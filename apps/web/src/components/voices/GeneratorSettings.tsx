@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/components/UiTextProvider";
-import { SEED_STRATEGIES, type SeedStrategy, type VoiceSettings } from "@/lib/generation/config";
+import { Slider } from "@/components/ui/slider";
+import { SEED_STRATEGIES, voiceSettingsOf, type SeedStrategy, type VoiceSettings } from "@/lib/generation/config";
 import { fill } from "@/lib/site-text/format";
 import type { Preference } from "@/lib/generation/preference";
 
@@ -117,6 +118,8 @@ export function ElevenLabsVoiceFields<T extends ElevenLabsVoice>({
   idPrefix?: string;
 }) {
   const words = useUiText().voices.settings;
+  // Only what the model takes: a v4 slider for style would move nothing.
+  const takes = voiceSettingsOf(draft.modelId);
   const setVoice = (change: Partial<VoiceSettings>) =>
     setDraft((current) => ({ ...current, voiceSettings: { ...current.voiceSettings, ...change } }));
   // The saved model stays offered even when the account no longer lists it, so opening the
@@ -147,33 +150,40 @@ export function ElevenLabsVoiceFields<T extends ElevenLabsVoice>({
         ))}
       </select>
 
-      {sliders(words).map(({ key, label, hint }) => (
-        <div key={key} className="contents">
-          <Label htmlFor={`${idPrefix}-${key}`} title={hint}>
-            {label}
-          </Label>
-          <Input
-            id={`${idPrefix}-${key}`}
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            title={hint}
-            value={draft.voiceSettings[key]}
-            onChange={(event) => setVoice({ [key]: Number(event.target.value) })}
-            className="h-8 w-24"
-          />
-        </div>
-      ))}
+      {sliders(words)
+        .filter(({ key }) => takes.includes(key))
+        .map(({ key, label, hint }) => (
+          <div key={key} className="contents">
+            <Label id={`${idPrefix}-${key}-label`} title={hint}>
+              {label}
+            </Label>
+            <div className="flex items-center gap-3" title={hint}>
+              <Slider
+                value={[draft.voiceSettings[key]]}
+                min={0}
+                max={1}
+                step={0.05}
+                aria-labelledby={`${idPrefix}-${key}-label`}
+                className="w-40 py-2"
+                onValueChange={([value]) => setVoice({ [key]: value })}
+              />
+              <span className="text-muted-foreground w-8 text-right text-xs tabular-nums">{draft.voiceSettings[key].toFixed(2)}</span>
+            </div>
+          </div>
+        ))}
 
-      <Label htmlFor={`${idPrefix}-boost`}>{words.speakerBoost}</Label>
-      <input
-        id={`${idPrefix}-boost`}
-        type="checkbox"
-        checked={draft.voiceSettings.use_speaker_boost}
-        onChange={(event) => setVoice({ use_speaker_boost: event.target.checked })}
-        className="size-4 justify-self-start"
-      />
+      {takes.includes("use_speaker_boost") ? (
+        <>
+          <Label htmlFor={`${idPrefix}-boost`}>{words.speakerBoost}</Label>
+          <input
+            id={`${idPrefix}-boost`}
+            type="checkbox"
+            checked={draft.voiceSettings.use_speaker_boost}
+            onChange={(event) => setVoice({ use_speaker_boost: event.target.checked })}
+            className="size-4 justify-self-start"
+          />
+        </>
+      ) : null}
     </>
   );
 }

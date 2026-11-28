@@ -2,8 +2,8 @@
  * Turning a line's text into an mp3.
  *
  * The only generator there is. The Python CLI had its own, synthesize.py, whose payload
- * this still matches -- same model, same voice_settings object, same optional seed, and no
- * output_format -- because much of the archive was cut by it, and the addon resolves a
+ * this still matches -- same model, same optional seed, no output_format, and the same
+ * voice_settings less what a model does not take (config.ts voiceSettingsOf) -- because much of the archive was cut by it, and the addon resolves a
  * sound by filename and cannot tell which made it. That generator is retired: every take
  * is cut here, by the site.
  *
@@ -20,7 +20,7 @@ import {
   type ElevenLabsOptions,
 } from "@/lib/voices/elevenlabs";
 
-import type { VoiceSettings } from "./config";
+import { sentVoiceSettings, type VoiceSettings } from "./config";
 import { classifyUpstream, failure, type Failure } from "./errors";
 import { trimLeadIn, withLeadIn } from "./leadin";
 import { wordStarts, type Alignment, type WordStart } from "./word-times";
@@ -142,7 +142,7 @@ export function buildPayload(request: SpeechRequest): Record<string, unknown> {
     // most damaged by the ramp-up, and it would never have thought to ask.
     text: withLeadIn(request.text, request.modelId),
     model_id: request.modelId,
-    voice_settings: request.voiceSettings,
+    voice_settings: sentVoiceSettings(request.modelId, request.voiceSettings),
   };
   // Omitted rather than sent as null when the strategy is "none": Python omits the key, and
   // a null seed is a value ElevenLabs would have to interpret.
