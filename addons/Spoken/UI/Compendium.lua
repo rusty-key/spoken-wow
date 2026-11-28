@@ -1458,10 +1458,12 @@ end
 -- line would otherwise keep the banner's bar.
 local function ShowStyle(row, style)
 	if row.bannerParts and style ~= "banner" then ShowAll(row.bannerParts, false) end
-	if row.progress and style ~= "zoneCard" then
-		row.progress:Hide()
-		row.cardBackground:Hide()
-		ShowAll(row.cardEdges, false)
+	if style ~= "zoneCard" then
+		if row.progress then row.progress:Hide() end
+		if row.cardBackground then
+			row.cardBackground:Hide()
+			ShowAll(row.cardEdges, false)
+		end
 	end
 	if style ~= nil then row.status:Hide() end
 	row.bannerArt = style == "banner" and row.bannerArt
@@ -1558,14 +1560,10 @@ local function Outline(frame, r, g, b, a)
 	return edges
 end
 
-local function DrawCard(row, item)
-	if not row.progress then
-		row.cardBackground = row:CreateTexture(nil, "BACKGROUND", nil, -1)
-		row.cardBackground:SetAllPoints(row)
-		row.cardEdges = Outline(row, 0.49, 0.38, 0.22, 0.65)
-		local bar = CreateFrame("StatusBar", nil, row)
-		bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 48, 9)
-		bar:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -7, 9)
+local function DrawProgress(row, item)
+	local bar = row.progress
+	if not bar then
+		bar = CreateFrame("StatusBar", nil, row)
 		bar:SetHeight(13)
 		bar:SetStatusBarTexture([[Interface\TargetingFrame\UI-StatusBar]])
 		bar:SetStatusBarColor(0.27, 0.56, 0.15)
@@ -1577,6 +1575,26 @@ local function DrawCard(row, item)
 		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		bar.text:SetPoint("CENTER")
 		row.progress = bar
+	end
+	bar:ClearAllPoints()
+	if item.continentHeader then
+		bar:SetWidth(112)
+		bar:SetPoint("RIGHT", row, "RIGHT", -ROW_END, 0)
+	else
+		bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 48, 9)
+		bar:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -7, 9)
+	end
+	bar:SetValue(Share(item))
+	bar.text:SetText(Number(item.count) .. " / " .. Number(item.total))
+	bar:Show()
+	return bar
+end
+
+local function DrawCard(row, item)
+	if not row.cardBackground then
+		row.cardBackground = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+		row.cardBackground:SetAllPoints(row)
+		row.cardEdges = Outline(row, 0.49, 0.38, 0.22, 0.65)
 	end
 
 	local art = C.PlaceIcon(item.mapID, item.dungeon)
@@ -1597,9 +1615,7 @@ local function DrawCard(row, item)
 	row.label:SetText(item.label)
 	Tint(row.label, NAME_INK)
 
-	row.progress:SetValue(Share(item))
-	row.progress.text:SetText(Number(item.count) .. " / " .. Number(item.total))
-	row.progress:Show()
+	DrawProgress(row, item)
 	row.cardBackground:Show()
 	ShowAll(row.cardEdges, true)
 end
@@ -1635,14 +1651,15 @@ local function DrawBanner(row, item, onlyFound)
 	row.lock:SetPoint("RIGHT", row, "RIGHT", -ROW_END, 0)
 	row.count:SetPoint("RIGHT", row, "RIGHT", -ROW_END, row.bannerArt and TEXT_LIFT or 0)
 	row.lock:SetShown(locked and true or false)
-	row.count:SetShown(not locked)
+	row.count:SetShown(not locked and not item.continentHeader)
+	local progress = item.continentHeader and DrawProgress(row, item)
 	RowFont(row, "banner", "GameFontNormal", "GameFontHighlightSmall")
 	Tint(row.count, BANNER_INK)
 	row.count:SetText(item.total and item.total > 0 and (Number(item.count) .. "/" .. Number(item.total)) or "")
 	-- Both on the bar's middle line, by their own middle.
 	if row.label.SetJustifyV then row.label:SetJustifyV("MIDDLE"); row.count:SetJustifyV("MIDDLE") end
 	row.label:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
-	row.label:SetPoint("RIGHT", locked and row.lock or row.count, "LEFT", -8, 0)
+	row.label:SetPoint("RIGHT", progress or (locked and row.lock or row.count), "LEFT", -8, 0)
 	if item.locked then Tint(row.label, LOCKED_INK) else Tint(row.label, NAME_INK) end
 	row.label:SetShadowColor(0, 0, 0, 1)
 	row.label:SetShadowOffset(0, -1)

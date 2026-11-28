@@ -17,7 +17,7 @@ end
 
 function Browser:Cards()
 	local cards, visible = {}, {}
-	local sections = {}
+	local sections, continentZones = {}, {}
 	local search = self.list.filter
 	local function Add(id, zone, dungeon)
 		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
@@ -25,6 +25,10 @@ function Browser:Cards()
 		local name = dungeon and C.DungeonName(dungeon) or (self.tab.zoneName and self.tab.zoneName(zone) or info.name)
 		local continent = C.IsContinent(zone) and zone or C.ContinentOf(zone)
 		local section = continent and C.MapName(continent)
+		if continent then
+			continentZones[continent] = continentZones[continent] or {}
+			continentZones[continent][zone] = true
+		end
 		if name and (string.find(string.lower(name), search, 1, true)
 			or (section and string.find(string.lower(section), search, 1, true))) then
 			local card = { style = "zoneCard", id = id, mapID = zone, dungeon = dungeon,
@@ -65,8 +69,9 @@ function Browser:Cards()
 	for _, id in ipairs(C.CONTINENTS) do
 		if sections[id] then
 			local open = search == "" and self.continentOpen[id] or search ~= "" and not self.searchClosed[id]
+			local count, total = self.tab.continentProgress(continentZones[id])
 			table.insert(headers, { style = "banner", continentHeader = id, id = id,
-				label = C.MapName(id), open = open == true })
+				label = C.MapName(id), open = open == true, count = count, total = total })
 		end
 	end
 	table.sort(headers, ByLabel)

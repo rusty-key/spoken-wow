@@ -1825,6 +1825,15 @@ local function ZoneProgress(mapID)
     return found - going, total
 end
 
+local function ContinentProgress(zones)
+    local quests = {}
+    for zone in pairs(zones) do
+        for _, id in ipairs(Index().zones[zone] or {}) do quests[id] = true end
+    end
+    local found, total, going = Tally(quests)
+    return found - going, total
+end
+
 local function ZoneEntries(mapID)
     local entries = {}
     for _, id in ipairs(Index().zones[mapID] or {}) do
@@ -1847,6 +1856,7 @@ function QuestsTab:Setup()
         browseZones = function() return Index().zones end,
         zoneEntries = ZoneEntries,
         zoneProgress = ZoneProgress,
+        continentProgress = ContinentProgress,
         -- The first tab, before Zones (1) and Books (2).
         order = 0,
         build = Build,

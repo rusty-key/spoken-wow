@@ -1231,6 +1231,12 @@ function SpokenReadables:ShowReadables(bookId)
 	SpokenReadables:RefreshReadables(true)
 end
 
+local function ContinentProgress(zones)
+	local books = {}
+	for zone in pairs(zones) do ZoneBooks(zone, books) end
+	return Tally(books)
+end
+
 local function ZoneEntries(mapID)
 	local entries = {}
 	for id in pairs(ZoneBooks(mapID)) do
@@ -1257,6 +1263,7 @@ function SpokenReadables:SetupReadables()
 			return function(id) ShowBook(bookPage, id) end
 		end,
 		zoneProgress = function(mapID) return Tally(ZoneBooks(mapID)) end,
+		continentProgress = ContinentProgress,
 		order = 2,
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,

@@ -40,6 +40,7 @@ local function Load(module, files)
 end
 Load("Spoken_Quests", { "Data/Compendium", "Data/QuestText", "Data/QuestFaces", "UI/QuestsTab" })
 SpokenQuestsCompendium.quests[990001] = { "An island quest", zones = { 2521 } }
+SpokenQuestsCompendium.quests[990002] = { "A quest in two zones", zones = { 1429, 1436 } }
 VO.QuestsTab:Setup()
 local books = Load("Spoken_Readables", { "Locale/enUS", "Checksum", "Core", "Language", "Reader", "Audio",
 	"Playlist", "Data/Books", "Data/Places", "UI/Readables" })
@@ -76,8 +77,12 @@ local deadmines = "dungeon:36"
 assert(Header(east).row.label == "Eastern Kingdoms" and Header(west).row.label == "Kalimdor")
 assert(not Header(east).row.open and not Header(west).row.open, "both continents start collapsed")
 assert(not Card(deadmines) and not Card(1444), "collapsed continents hide their grids")
+local easternBosses = Header(east).row.total
+assert(Header(east).progress:IsShown() and Header(east).progress.value == 0 and easternBosses > 0,
+	"collapsed headers show progress even when nothing has been found")
 Header(east):Click()
 assert(Header(east).row.open and not Header(west).row.open and not Card(1444), "opening the east only shows its zones")
+assert(Header(east).row.total == easternBosses and Header(east).progress:IsShown())
 assert(Card(deadmines).selected and Card(deadmines).row.label == "Deadmines", "land on the nearby dungeon")
 assert(not Card(1436), "Westfall has no world boss")
 assert(Card(deadmines).toggle:GetTexture() == Spoken:DungeonIcon(36), "use the dungeon picture")
@@ -121,11 +126,12 @@ local collapsedHeight = child:GetHeight()
 lockedBook:Click()
 assert(not panel.browser.expanded and child:GetHeight() == collapsedHeight, "locked books stay closed")
 
-local total = Card(1436).row.total
+local total, easternBooks = Card(1436).row.total, Header(east).row.total
 SpokenReadablesCharacter.found[bookID] = true
 SpokenReadablesSettings.unlockUnfound = true
 panel:Refresh()
 assert(Card(1436).progress.text:GetText() == "1 / " .. total, "count a found book without changing the total")
+assert(Header(east).progress.text:GetText() == "1 / " .. easternBooks, "a found book updates the continent too")
 local function Book(id)
 	return assert(Entry(function(entry) return entry.id == id end))
 end
@@ -184,6 +190,7 @@ panel:Refresh()
 assert(Card(1444).progress.value == 1 and Card(1444).progress.text:GetText() == "1 / 1",
 	"world-boss progress only counts bosses in that zone")
 assert(Card("dungeon:429").progress.value == 0, "the dungeon has its own progress")
+assert(Header(west).row.count == 1 and Header(east).row.count == 0, "world boss progress goes to its own continent")
 Card("dungeon:429"):Click()
 assert(Entry().entry.map == 429, "Dire Maul has its own card beside Feralas")
 Header(west):Click()
@@ -215,6 +222,13 @@ completed[36] = nil
 panel:Refresh()
 assert(Card(1436).progress.value == 0, "quest progress refreshes with completion data")
 completed[36] = true
+local easternQuests = Header(east).row.total
+local elwynnBefore = Card(1429).row.count
+completed[990002] = true
+panel:Refresh()
+assert(Card(1429).row.count == elwynnBefore + 1 and Card(1436).row.count == 2)
+assert(Header(east).row.count == 2 and Header(east).row.total == easternQuests,
+	"a quest listed in multiple zones counts once per continent")
 local search = assert(Find(panel, function(f) return f.frameType == "EditBox" end))
 local function Search(text)
 	search:SetText(text)
@@ -224,6 +238,7 @@ Header(east):Click()
 assert(not Card(1429), "collapse the continent before searching")
 Search("ELWYNN")
 assert(Header(east).row.open and Card(1429).selected and not Card(1436), "search reveals cards under their header")
+assert(Header(east).progress.text:GetText() == "2 / " .. easternQuests, "search does not narrow continent progress")
 Search("Eastern Kingdoms")
 assert(Card(1429) and Card(1436), "search can match a continent heading")
 Search("zzzzzz")

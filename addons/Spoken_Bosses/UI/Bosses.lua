@@ -749,6 +749,12 @@ local function ZoneProgress(zone, dungeon)
 	return found, total
 end
 
+local function ContinentProgress(zones)
+	local list = {}
+	for zone in pairs(zones) do table.insert(list, zone) end
+	return Tally(list)
+end
+
 local function ZoneEntries(zone, dungeon)
 	local entries = {}
 	local function Add(map, bosses)
@@ -780,6 +786,7 @@ function Bosses:SetupBosses()
 		currentCard = function() return DungeonCard(Bosses:InstanceMap()) end,
 		zoneEntries = ZoneEntries,
 		zoneProgress = ZoneProgress,
+		continentProgress = ContinentProgress,
 		order = 3,
 		build = Build,
 		open = function() Bosses:ShowBosses() end,

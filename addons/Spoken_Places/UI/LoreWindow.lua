@@ -949,14 +949,28 @@ local function EachZoneStory(zone, visit)
 	end
 end
 
-local function ZoneProgress(zone)
+local function ZoneProgress(zone, seen)
 	local found, total = 0, 0
 	EachZoneStory(zone, function(mapID, key)
+		if seen then
+			local id = mapID .. ":" .. (key or "")
+			if seen[id] then return end
+			seen[id] = true
+		end
 		if not OnlyVoiced() or Voiced(mapID, key) then
 			total = total + 1
 			if Found(mapID, key) then found = found + 1 end
 		end
 	end)
+	return found, total
+end
+
+local function ContinentProgress(zones)
+	local seen, found, total = {}, 0, 0
+	for zone in pairs(zones) do
+		local f, t = ZoneProgress(zone, seen)
+		found, total = found + f, total + t
+	end
 	return found, total
 end
 
@@ -982,6 +996,7 @@ function SpokenPlaces:SetupLoreWindow()
 		browseZones = function() return SpokenPlaces.Zones end,
 		zoneEntries = ZoneEntries,
 		zoneProgress = ZoneProgress,
+		continentProgress = ContinentProgress,
 		zoneName = ZoneName,
 		order = 1,
 		build = BuildPanel,
