@@ -1818,12 +1818,33 @@ local function OnEvent(_, event, a)
     end
 end
 
+local function ZoneEntries(mapID)
+    ReadCompleted()
+    ReadLog()
+    local voicing = Voicing()
+    if voicing ~= voicedFor then voicedSeen, voicedFor = {}, voicing end
+    local entries = {}
+    for _, id in ipairs(Index().zones[mapID] or {}) do
+        local found = Found(id)
+        if (found or not OnlyFound()) and (not OnlyVoiced() or AnyVoiced(id)) then
+            table.insert(entries, { id = id, label = Title(id),
+                icon = InProgress(id) and [[Interface\GossipFrame\ActiveQuestIcon]] or [[Interface\GossipFrame\AvailableQuestIcon]],
+                locked = not found and not Unlocked() })
+        end
+    end
+    return entries
+end
+
 --- Add the tab to Azeroth's Compendium.
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,
+        browseZones = function() return Index().zones end,
+        zoneEntries = ZoneEntries,
+        openEntry = function(row) QuestsTab:Open(row.id) end,
+        lockSetting = "OPT_UNLOCK_QUESTS",
         -- The first tab, before Zones (1) and Books (2).
         order = 0,
         build = Build,

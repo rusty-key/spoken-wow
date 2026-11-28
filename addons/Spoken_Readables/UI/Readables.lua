@@ -1220,10 +1220,33 @@ function SpokenReadables:ShowReadables(bookId)
 	SpokenReadables:RefreshReadables(true)
 end
 
+local function ZoneEntries(mapID)
+	titles, voiced = {}, {}
+	local entries, seen = {}, {}
+	local function Add(types)
+		for kind, ids in pairs(types or {}) do
+			for _, id in ipairs(ids) do
+				if not seen[id] and (not OnlyFound() or Found(id)) and (not OnlyVoiced() or Voiced(id)) then
+					seen[id] = true
+					table.insert(entries, { id = id, label = Name(id), icon = SpokenReadables:ReadableIcon(kind, id),
+						locked = not Found(id) and not Unlocked() })
+				end
+			end
+		end
+	end
+	Add(Index().zones[mapID])
+	for _, types in pairs(Index().dungeons[mapID] or {}) do Add(types) end
+	return entries
+end
+
 function SpokenReadables:SetupReadables()
 	if not SpokenCompendium or SpokenCompendium:Tab("readables") then return end
 	SpokenCompendium:Register("readables", {
 		label = L.COMPENDIUM_READABLES,
+		browseZones = function() return Index().zones end,
+		zoneEntries = ZoneEntries,
+		openEntry = function(row) SpokenReadables:ShowReadables(row.id) end,
+		lockSetting = "OPT_UNLOCK_READABLES",
 		order = 2,
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,

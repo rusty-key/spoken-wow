@@ -262,6 +262,10 @@ L.OPT_RELOAD_NOW = "지금 다시 불러오기"
 L.OPT_LATER = "나중에"
 
 -- Azeroth's Compendium, on Spoken's page.
+L.BROWSE_ZONES = "지역"
+L.BROWSE_ZONE_SEARCH = "지역 검색"
+L.BROWSE_ZONE_FILTERED = "이 지역에는 도감 필터에 맞는 항목이 없습니다."
+L.BROWSE_ZONE_EMPTY = "검색 결과가 없습니다."
 L.OPT_COMPENDIUM_TITLE = "아제로스 백과사전"
 L.OPT_COMPENDIUM_OPEN = "아제로스 백과사전 열기"
 L.OPT_COMPENDIUM_FONT_SIZE = "글자 크기"

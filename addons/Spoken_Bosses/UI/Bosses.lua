@@ -716,10 +716,28 @@ function Bosses:ShowBoss(map, key)
 	OpenTab()
 end
 
+local function ZoneEntries(zone)
+	local entries = {}
+	for map, bosses in pairs(Index().zones[zone] or {}) do
+		for _, boss in ipairs(bosses) do
+			local met = Found(map, boss.key)
+			if met or not OnlyFound() then
+				table.insert(entries, { id = map .. ":" .. boss.key, map = map, key = boss.key,
+					label = ShownName(map, boss), icon = SKULLS[BossBullet(map)], locked = not met and not Unlocked() })
+			end
+		end
+	end
+	return entries
+end
+
 function Bosses:SetupBosses()
 	if not SpokenCompendium or SpokenCompendium:Tab("bosses") then return end
 	SpokenCompendium:Register("bosses", {
 		label = L.COMPENDIUM_BOSSES,
+		browseZones = function() return Index().zones end,
+		zoneEntries = ZoneEntries,
+		openEntry = function(row) Bosses:ShowBoss(row.map, row.key) end,
+		lockSetting = "OPT_UNLOCK_BOSSES",
 		order = 3,
 		build = Build,
 		open = function() Bosses:ShowBosses() end,

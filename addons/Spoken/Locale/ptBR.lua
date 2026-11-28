@@ -262,6 +262,10 @@ L.OPT_RELOAD_NOW = "Recarregar agora"
 L.OPT_LATER = "Depois"
 
 -- Azeroth's Compendium, on Spoken's page.
+L.BROWSE_ZONES = "Zonas"
+L.BROWSE_ZONE_SEARCH = "Buscar zonas"
+L.BROWSE_ZONE_FILTERED = "Nenhuma entrada nesta zona corresponde aos filtros do compêndio."
+L.BROWSE_ZONE_EMPTY = "Nenhum resultado."
 L.OPT_COMPENDIUM_TITLE = "Compêndio de Azeroth"
 L.OPT_COMPENDIUM_OPEN = "Abrir o Compêndio de Azeroth"
 L.OPT_COMPENDIUM_FONT_SIZE = "Tamanho do texto"

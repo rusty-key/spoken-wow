@@ -127,7 +127,7 @@ B:ShowReadables()
 local window = _G.SpokenCompendium.window
 local panel = B.readables
 Expect("the readables are a tab of Azeroth's Compendium", window.title, SpokenEnv.L.OPT_COMPENDIUM_TITLE)
-Expect("...with no tabs while they are its only one", _G.SpokenCompendiumWindowTab1:IsShown(), false)
+Expect("the zone browser is available with Readables alone", _G.SpokenCompendiumWindowTab2.key, "zoneBrowser")
 
 local rows
 local function Collect(frame)
@@ -1616,7 +1616,7 @@ local on = { spare = false, readables = true }
 _G.SpokenCompendium:Register("spare", { label = "Spare", order = 3, build = function() end,
     enabled = function() return on.spare end })
 _G.SpokenCompendium:Tab("readables").enabled = function() return on.readables end
-Expect("a tab whose part is off has no tab", _G.SpokenCompendiumWindowTab3 == nil or not _G.SpokenCompendiumWindowTab3:IsShown(), true)
+Expect("a tab whose part is off has no tab", _G.SpokenCompendiumWindowTab3.key ~= "spare", true)
 Expect("...and is not opened", _G.SpokenCompendium:Select("spare") == nil and _G.SpokenCompendium:Active(), "readables")
 Expect("...the window open on the readables", window:IsShown(), true)
 on.readables = false

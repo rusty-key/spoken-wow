@@ -2,6 +2,10 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Browse Azeroth’s Compendium by zone.** Choose a zone picture on the Zones tab to find its readables, bosses, and quests. *([anon1231823](https://github.com/anon1231823))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.

@@ -647,9 +647,10 @@ local function LayOutTabs()
 	end
 	tabButtons = tabButtons or {}
 	for i, def in ipairs(list) do
-		local button = tabButtons[i] or NewTab(i, def.label)
+		local label = def.labelKey and SpokenEnv.L[def.labelKey] or def.label
+		local button = tabButtons[i] or NewTab(i, label)
 		tabButtons[i] = button
-		button:SetText(def.label)
+		button:SetText(label)
 		button.key = def.key
 		button:ClearAllPoints()
 		if i == 1 then
@@ -1500,6 +1501,7 @@ local function GapAbove(items, i)
 end
 
 local function RowHeight(item)
+	if item.style == "zoneCard" then return 54 end
 	if item.style == "banner" then return BANNER_ROW end
 	if item.style == "group" then return GROUP_ROW end
 	return LEAF_ROW
@@ -1673,6 +1675,23 @@ function List:Render()
 			DrawBanner(row, item, onlyFound)
 		elseif item.style == "group" then
 			DrawGroup(row, item, indent, onlyFound)
+		elseif item.style == "zoneCard" then
+			local art = C.PlaceIcon(item.mapID)
+			row.toggle:SetTexture(art.icon)
+			row.toggle:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
+			row.toggle:SetSize(46, 46)
+			row.toggle:SetPoint("LEFT", row, "LEFT", 4, 0)
+			row.toggle:Show()
+			row.lock:Hide()
+			RowFont(row, "zoneCard", "GameFontNormal")
+			row.label:SetPoint("LEFT", row, "LEFT", 62, 7)
+			row.label:SetPoint("RIGHT", row, "RIGHT", -8, 7)
+			row.label:SetText(item.label)
+			row.count:SetJustifyH("LEFT")
+			row.count:SetPoint("LEFT", row, "LEFT", 62, -10)
+			row.count:SetText(item.continent)
+			row.count:SetTextColor(0.72, 0.7, 0.66)
+			row.count:Show()
 		else
 			DrawLeaf(row, item, indent)
 		end
