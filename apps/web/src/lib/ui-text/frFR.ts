@@ -2679,8 +2679,6 @@ const frFR: Dictionary = {
     unnamed: "sans nom",
   },
   voiceDesign: {
-    addEnding: "L'ajouter",
-    endingMissing: "Terminez par la phrase convenue, qui garde les s doux.",
     harshWords: "Évitez {words} : parler de consonnes ou d'effets rend les s durs.",
     geminiRevision: "révision de {v} par Gemini",
     reviseCost: "Quelques centimes de ton compte Gemini. Gemini écoute le clip de référence, la prise en ligne d'une ligne d'exemple et la même ligne dans cette version (celle marquée fausse, sinon la première), lit les notes de toutes les versions et de la race, et remplit la version suivante. Rien n'est conçu avant que tu appuies sur Concevoir.",
@@ -2770,7 +2768,7 @@ const frFR: Dictionary = {
     startedFrom: "À partir de {from}. Corrigez ce qui n'allait pas, puis concevez une nouvelle version.",
     promptLabel: "Prompt",
     previewTextLabel: "Texte d'aperçu",
-    promptHint: "{n} sur {max} caractères. Terminez par la phrase sur la qualité audio.",
+    promptHint: "{n} sur {max} caractères.",
     previewTextHint: "{n} caractères, au moins {min}. Il oriente la voix autant que le prompt.",
     corpusLinesLabel: "Répliques de cet emplacement",
     designButton: "Concevoir 3 aperçus",

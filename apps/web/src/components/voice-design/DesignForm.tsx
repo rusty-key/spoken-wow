@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
-import { DESIGN_LIMITS, PREVIEWS_PER_DESIGN, promptLengthProblem, promptProblems, REMIX_CHANGES_MAX, withEnding } from "@/lib/voice-design/limits";
+import { DESIGN_LIMITS, PREVIEWS_PER_DESIGN, promptLengthProblem, promptProblems, REMIX_CHANGES_MAX } from "@/lib/voice-design/limits";
 
 import { designFrom, remixFrom, useWorkbench, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
@@ -26,7 +26,6 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
   const [error, setError] = useState<string | null>(null);
 
   const problems = promptProblems(prompt);
-  // Counted as sent: the server adds the ending, and the limit is on the whole prompt.
   const lengthProblem = promptLengthProblem(prompt);
   const changesOk = !remix || (changes.trim().length > 0 && changes.trim().length <= REMIX_CHANGES_MAX);
   const promptOk = lengthProblem === null;
@@ -76,19 +75,11 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
         <span className="bs-label">{t.promptLabel}</span>
         <textarea className="bs-textarea vd-input" rows={5} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
         <span className="vd-hint" data-bad={prompt.length > 0 && !promptOk ? "" : undefined}>
-          {fill(t.promptHint, { n: withEnding(prompt).length, max: promptMax })}
+          {fill(t.promptHint, { n: prompt.trim().length, max: promptMax })}
         </span>
         {problems.words.length > 0 ? (
           <span className="vd-hint" data-bad="">
             {fill(t.harshWords, { words: problems.words.join(", ") })}
-          </span>
-        ) : null}
-        {prompt.trim() && problems.missingEnding ? (
-          <span className="vd-hint" data-bad="">
-            {t.endingMissing}{" "}
-            <button type="button" className="vd-inline-btn" onClick={() => setPrompt(withEnding(prompt))}>
-              {t.addEnding}
-            </button>
           </span>
         ) : null}
       </label>

@@ -2678,8 +2678,6 @@ const esMX: Dictionary = {
     unnamed: "sin nombre",
   },
   voiceDesign: {
-    addEnding: "Agregarla",
-    endingMissing: "Termina con la frase acordada, que mantiene suaves las eses.",
     harshWords: "Evita {words}: hablar de consonantes o efectos hace ásperas las eses.",
     geminiRevision: "Revisión de {v} hecha por Gemini",
     reviseCost: "Unos centavos de tu cuenta de Gemini. Gemini escucha el clip de referencia, la toma actual de una línea de muestra y la misma línea en esta versión (la marcada como mal, si no la primera), lee las notas de todas las versiones y de la raza, y llena la siguiente versión. No se diseña nada hasta que presiones Diseñar.",
@@ -2769,7 +2767,7 @@ const esMX: Dictionary = {
     startedFrom: "Partiendo de {from}. Cambia lo que fallaba y diseña una versión nueva.",
     promptLabel: "Prompt",
     previewTextLabel: "Texto de vista previa",
-    promptHint: "{n} de {max} caracteres. Termina con la frase de calidad de audio.",
+    promptHint: "{n} de {max} caracteres.",
     previewTextHint: "{n} caracteres, al menos {min}. Orienta la voz tanto como el prompt.",
     corpusLinesLabel: "Líneas que dice este espacio",
     designButton: "Diseñar 3 vistas previas",

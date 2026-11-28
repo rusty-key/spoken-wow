@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const { deleteDesignVoice, designAndRemixVersion, designVersion, remixVersion, retireOlder, saveDesignVoice } = await import("./design");
-const { designName, PROMPT_ENDING, withEnding } = await import("./limits");
+const { designName } = await import("./limits");
 import type { DesignDeps } from "./design";
 import type { Design } from "./types";
 
@@ -81,11 +81,10 @@ describe("designVersion", () => {
     );
   });
 
-  it("sends every prompt with the ending that keeps s sounds soft, replacing the old one", async () => {
+  it("sends the prompt as written, adding nothing to it", async () => {
     const d = deps();
-    const old = "A gruff orc, a back-alley dealer. Perfect audio quality, dry close-mic studio recording, no reverb or effects.";
-    await designVersion({ ...base, slot: "orc-male-shady", prompt: old, previewText: DESIGN.previewText, analysisId: null }, d);
-    expect(vi.mocked(d.design).mock.calls[0][0].prompt).toBe(`A gruff orc, a back-alley dealer. ${PROMPT_ENDING}`);
+    await designVersion({ ...base, slot: "orc-male-shady", prompt: "  A gruff orc, a back-alley dealer.  ", previewText: DESIGN.previewText, analysisId: null }, d);
+    expect(vi.mocked(d.design).mock.calls[0][0].prompt).toBe("A gruff orc, a back-alley dealer.");
   });
 
   it("keeps who the voice is for and what Gemini heard on a revised version, within bounds", async () => {
@@ -315,7 +314,7 @@ describe("remixVersion", () => {
     expect(d.create).toHaveBeenCalledWith(
       expect.objectContaining({
         slot: DESIGN.slot,
-        prompt: withEnding("A gruff orc with a thick Scottish accent."),
+        prompt: "A gruff orc with a thick Scottish accent.",
         previews: [{ generatedVoiceId: "r0", sha256: "r".repeat(64), measures: { f0Hz: 100 } }],
         analysis: { archetype: "Back-alley dealer", remix_of: 3, remix_changes: "Add a thick Scottish accent.", remix_settings: settings },
       }),
@@ -348,7 +347,7 @@ describe("designAndRemixVersion", () => {
   it("keeps Voice Design's previews, then Voice Remix's, in one version", async () => {
     const d = deps(saved, { remix: vi.fn(async () => remixed) });
     await designAndRemixVersion(both, d);
-    expect(d.design).toHaveBeenCalledWith({ prompt: withEnding("A cold orc, a back-alley dealer."), text: "x".repeat(120) }, "k");
+    expect(d.design).toHaveBeenCalledWith({ prompt: "A cold orc, a back-alley dealer.", text: "x".repeat(120) }, "k");
     expect(d.remix).toHaveBeenCalledWith({ voiceId: "voice-9", changes: "Colder.", text: "x".repeat(120), ...settings }, "k");
     const input = vi.mocked(d.create).mock.calls[0][0];
     expect(input.previews.map((p) => p.generatedVoiceId)).toEqual(["g0", "g1", "g2", "r0", "r1", "r2"]);

@@ -2,13 +2,12 @@
  * What both judges of What's different share: the rules their prompts state the same way, and the
  * shape their answers are read into.
  */
-import { EFFECT_WORDS, PROMPT_ENDING, SIBILANT_WORDS } from "./limits";
+import { EFFECT_WORDS, SIBILANT_WORDS } from "./limits";
 
-/** Consonant wording and the old studio sentence make every s harsh; effects come out badly. */
+/** Consonant wording makes every s harsh; effects come out badly. */
 const quoted = (words: readonly string[]) => words.map((word) => `"${word}"`).join(", ");
 export const DRAFTING_RULES = `- Never describe consonants or sibilants (no ${quoted(SIBILANT_WORDS)}): it makes every s harsh.
-- Never describe post-processing (${EFFECT_WORDS.join(", ")}, filters). Describe a clean voice.
-- End the prompt exactly with: "${PROMPT_ENDING}"`;
+- Never describe post-processing (${EFFECT_WORDS.join(", ")}, filters). Describe a clean voice.`;
 
 /** How much an aspect's difference matters for directing the voice. */
 export type Weight = "high" | "medium" | "low";

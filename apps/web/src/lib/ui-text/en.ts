@@ -2762,8 +2762,6 @@ export const EN = {
     } satisfies Record<DecodeError, string>,
   },
   voiceDesign: {
-    addEnding: "Add it",
-    endingMissing: "End with the agreed sentence, which keeps s sounds soft.",
     harshWords: "Avoid {words}: wording about consonants or effects makes s sounds harsh.",
     geminiRevision: "Gemini's revision of {v}",
     reviseCost: "A few cents from your Gemini account. Gemini hears the reference clip, a sample line's live take and the same line in this version (the line marked wrong, else the first), reads every version's notes and the race's, and fills in the next version. Nothing is designed until you press Design.",
@@ -2853,7 +2851,7 @@ export const EN = {
     startedFrom: "Starting from {from}. Change what was wrong, then design a new version.",
     promptLabel: "Prompt",
     previewTextLabel: "Preview text",
-    promptHint: "{n} of {max} characters. End with the audio-quality sentence.",
+    promptHint: "{n} of {max} characters.",
     previewTextHint: "{n} characters, at least {min}. It steers the voice as much as the prompt does.",
     corpusLinesLabel: "Lines this slot speaks",
     designButton: "Design 3 previews",

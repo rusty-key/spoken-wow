@@ -2678,8 +2678,6 @@ const ptBR: Dictionary = {
     unnamed: "sem nome",
   },
   voiceDesign: {
-    addEnding: "Adicionar",
-    endingMissing: "Termine com a frase combinada, que mantém os s suaves.",
     harshWords: "Evite {words}: falar de consoantes ou efeitos deixa os s ásperos.",
     geminiRevision: "revisão de {v} pelo Gemini",
     reviseCost: "Alguns centavos da sua conta do Gemini. O Gemini ouve o clipe de referência, a gravação atual de uma fala de amostra e a mesma fala nesta versão (a marcada como errada, senão a primeira), lê as notas de todas as versões e da raça, e preenche a próxima versão. Nada é criado até você clicar em Criar.",
@@ -2769,7 +2767,7 @@ const ptBR: Dictionary = {
     startedFrom: "Partindo de {from}. Mude o que estava errado e crie uma versão nova.",
     promptLabel: "Prompt",
     previewTextLabel: "Texto da prévia",
-    promptHint: "{n} de {max} caracteres. Termine com a frase de qualidade de áudio.",
+    promptHint: "{n} de {max} caracteres.",
     previewTextHint: "{n} caracteres, no mínimo {min}. Ele molda a voz tanto quanto o prompt.",
     corpusLinesLabel: "Falas desta vaga",
     designButton: "Criar 3 prévias",
