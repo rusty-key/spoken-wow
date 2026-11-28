@@ -8,17 +8,28 @@ local function ByLabel(a, b)
 	return a.label < b.label
 end
 
+local function AddGrid(rows, cards)
+	for i, card in ipairs(cards) do
+		card.column = (i - 1) % 2 + 1
+		table.insert(rows, card)
+	end
+end
+
 function Browser:Cards()
-	local rows, visible = {}, {}
+	local cards, visible = {}, {}
+	local sections = {}
+	local search = self.list.filter
 	local function Add(id, zone, dungeon)
 		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
 		if not info then return end
 		local name = dungeon and C.DungeonName(dungeon) or (self.tab.zoneName and self.tab.zoneName(zone) or info.name)
-		if name and string.find(string.lower(name), self.list.filter, 1, true) then
-			local count, total = self.tab.zoneProgress(zone, dungeon)
+		local continent = C.IsContinent(zone) and zone or C.ContinentOf(zone)
+		local section = continent and C.MapName(continent)
+		if name and (string.find(string.lower(name), search, 1, true)
+			or (section and string.find(string.lower(section), search, 1, true))) then
 			local card = { style = "zoneCard", id = id, mapID = zone, dungeon = dungeon,
-				label = name, count = count, total = total }
-			table.insert(rows, card)
+				label = name, continent = continent }
+			table.insert(cards, card)
 			visible[id] = card
 		end
 	end
@@ -27,19 +38,48 @@ function Browser:Cards()
 	else
 		for zone in pairs(self.tab.browseZones()) do Add(zone, zone) end
 	end
-	table.sort(rows, ByLabel)
+	table.sort(cards, ByLabel)
 	local card = visible[self.selected]
 	if not card and self.tab.currentCard then card = visible[self.tab.currentCard()] end
 	if not card then
 		local nearby = {}
-		for _, row in ipairs(rows) do
+		for _, row in ipairs(cards) do
 			if not nearby[row.mapID] or not row.dungeon then nearby[row.mapID] = row end
 		end
 		local zone = C.PlayerZone(function(id) return nearby[id] end)
-		card = nearby[zone] or rows[1]
+		card = nearby[zone] or cards[1]
 	end
 	self.selected = card and card.id
 	self.card = card
+
+	local destination = visible[self.revealContinent]
+	if destination and destination.continent then self.continentOpen[destination.continent] = true end
+	self.revealContinent = nil
+	for _, item in ipairs(cards) do
+		local key = item.continent or false
+		sections[key] = sections[key] or {}
+		table.insert(sections[key], item)
+	end
+
+	local headers = {}
+	for _, id in ipairs(C.CONTINENTS) do
+		if sections[id] then
+			local open = search == "" and self.continentOpen[id] or search ~= "" and not self.searchClosed[id]
+			table.insert(headers, { style = "banner", continentHeader = id, id = id,
+				label = C.MapName(id), open = open == true })
+		end
+	end
+	table.sort(headers, ByLabel)
+
+	local rows = {}
+	for _, header in ipairs(headers) do
+		table.insert(rows, header)
+		if header.open then AddGrid(rows, sections[header.continentHeader]) end
+	end
+	if sections[false] then AddGrid(rows, sections[false]) end
+	for _, item in ipairs(rows) do
+		if item.style == "zoneCard" then item.count, item.total = self.tab.zoneProgress(item.mapID, item.dungeon) end
+	end
 	return rows
 end
 
@@ -257,7 +297,9 @@ end
 
 function C.PrepareZoneBrowser(list, retarget)
 	local opts = list.opts
-	local browser = setmetatable({ list = list, tab = list.panel.tab, retarget = retarget }, Browser)
+	local browser = setmetatable({
+		list = list, tab = list.panel.tab, retarget = retarget, continentOpen = {}, searchClosed = {},
+	}, Browser)
 	list.panel.browser = browser
 	local function Enabled()
 		return SpokenEnv.Addon.db.profile.CompendiumZoneCards ~= false
@@ -272,6 +314,7 @@ function C.PrepareZoneBrowser(list, retarget)
 	opts.onSearch = function(text)
 		browser.detail = false
 		browser.expanded = nil
+		browser.searchClosed = {}
 		onSearch(text)
 	end
 	local build, isSelected, onClick = opts.build, opts.isSelected, opts.onClick
@@ -280,15 +323,29 @@ function C.PrepareZoneBrowser(list, retarget)
 		local items = cards and browser:Cards()
 		-- A search for a title still reaches entries filed outside the geographical index.
 		if cards and #items == 0 and list.filter ~= "" then cards = false end
-		if not cards then items = build() end
+		if not cards then
+			browser.revealContinent = nil
+			items = build()
+		end
 		browser:Display(cards)
 		return items
 	end
 	opts.isSelected = function(row)
+		if row.continentHeader then return false end
 		if row.style == "zoneCard" then return row.id == browser.selected end
 		return isSelected(row)
 	end
 	opts.onClick = function(row)
+		if row.continentHeader then
+			local id = row.continentHeader
+			if list.filter == "" then
+				browser.continentOpen[id] = not browser.continentOpen[id]
+			else
+				browser.searchClosed[id] = not browser.searchClosed[id]
+			end
+			list.panel:Refresh()
+			return
+		end
 		if row.style ~= "zoneCard" then return onClick(row) end
 		browser.selected, browser.detail, browser.expanded = row.id, false, nil
 		C:Expand()

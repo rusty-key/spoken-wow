@@ -825,7 +825,10 @@ function C:Select(key, detail, zone)
 	local panel = Panel(key)
 	if panel.browser then
 		panel.browser.detail = detail == true
-		if zone then panel.browser.selected = zone end
+		if zone then
+			panel.browser.selected = zone
+			panel.browser.revealContinent = zone
+		end
 	end
 	panel:Show()
 	PaintTabs()
@@ -1473,11 +1476,11 @@ local function Toggle(row, item, onlyFound, bar)
 	local count = item.found or item.count or 0
 	-- A card with nothing inside it (a dungeon's, a city with no areas) has nothing to open: no
 	-- button, rather than a disabled one that does nothing.
-	if (item.total or count) <= 0 then
+	if not item.continentHeader and (item.total or count) <= 0 then
 		row.toggle:Hide()
 		return
 	end
-	local opens = not item.locked and not (onlyFound and count == 0)
+	local opens = not item.locked and (item.continentHeader or not (onlyFound and count == 0))
 	if bar then
 		-- The banner's own sign, white art in the bar's gold, dim where there is nothing to open.
 		row.toggle:SetSize(SIGN_SIZE, SIGN_SIZE)
@@ -1529,11 +1532,11 @@ end
 -- The gap above `items[i]` and its height, in whole screen pixels: unrounded, a 28 bar at 33.6 px drew 33 px
 -- tall here and 34 there.
 local function RowSpan(child, items, i)
-	local height = Pixels(child, RowHeight(items[i]), 1)
-	if items[i].style == "zoneCard" then
-		local line = math.floor((i - 1) / 2)
-		local y = Pixels(child, LIST_TOP + FIRST_GAP, 0) + line * (height + Pixels(child, CARD_GAP, 0))
-		return 0, height, y
+	local item, before = items[i], items[i - 1]
+	local height = Pixels(child, RowHeight(item), 1)
+	if item.style == "zoneCard" then
+		if item.column == 2 then return -height, height end
+		if before and before.style == "zoneCard" then return Pixels(child, CARD_GAP, 0), height end
 	end
 	return Pixels(child, GapAbove(items, i), 0), height
 end
@@ -1743,14 +1746,14 @@ function List:Render()
 		if item.style == "banner" then underBanner = true end
 		local row = self:AcquireRow(i)
 		row.row = item
-		local gap, height, cardTop = RowSpan(self.child, items, i)
-		y = cardTop or (y + gap)
+		local gap, height = RowSpan(self.child, items, i)
+		y = y + gap
 		row:SetHeight(height)
 		row:ClearAllPoints()
-		if cardTop and i % 2 == 1 then
+		if item.column == 1 then
 			row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
 			row:SetPoint("TOPRIGHT", self.child, "TOP", -CARD_GAP / 2, -y)
-		elseif cardTop then
+		elseif item.column == 2 then
 			row:SetPoint("TOPLEFT", self.child, "TOP", CARD_GAP / 2, -y)
 			row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
 		else
@@ -1761,7 +1764,7 @@ function List:Render()
 
 		ShowStyle(row, item.style)
 		local nest = item.style ~= "banner" and item.nest or 0
-		local indent = (underBanner and UNDER_BANNER_IN or 0) + nest * NEST_STEP
+		local indent = (underBanner and not item.column and UNDER_BANNER_IN or 0) + nest * NEST_STEP
 		row.indent = indent
 		row.label:ClearAllPoints()
 		row.lock:ClearAllPoints()
@@ -1778,7 +1781,9 @@ function List:Render()
 		end
 		-- A single row's light starts at the step's column, its gold edge over it.
 		local lit = indent
-		if item.style ~= "banner" and (nest > 0 or underBanner) then lit = indent - (NEST_STEP - RAIL_X) - 0.5 end
+		if item.style ~= "banner" and not item.column and (nest > 0 or underBanner) then
+			lit = indent - (NEST_STEP - RAIL_X) - 0.5
+		end
 		row.wash:ClearAllPoints()
 		row.wash:SetPoint("TOPLEFT", row, "TOPLEFT", lit, 0)
 		row.wash:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
@@ -1814,8 +1819,8 @@ end
 function List:ScrollToSelection(items)
 	local y = Pixels(self.child, LIST_TOP, 0)
 	for i, item in ipairs(items) do
-		local gap, height, cardTop = RowSpan(self.child, items, i)
-		y = cardTop or (y + gap)
+		local gap, height = RowSpan(self.child, items, i)
+		y = y + gap
 		if self.opts.isSelected and self.opts.isSelected(item) then
 			local viewHeight = self.scroll:GetHeight() or 0
 			-- GetVerticalScrollRange is stale until the next layout pass, right after

@@ -7,10 +7,14 @@ stub.SetClient("16001")
 stub.ResetFrames()
 stub.SetZone({ map = 1436 })
 _G.UISpecialFrames = {}
-local maps = { [1415] = "Eastern Kingdoms", [1429] = "Elwynn Forest", [1436] = "Westfall",
-	[1427] = "Searing Gorge", [1444] = "Feralas", [1431] = "Duskwood" }
+local east, west = 1415, 1414
+local maps = { [west] = "Kalimdor", [east] = "Eastern Kingdoms", [1429] = "Elwynn Forest", [1436] = "Westfall",
+	[1427] = "Searing Gorge", [1444] = "Feralas", [1431] = "Duskwood", [2521] = "Zephras Isle" }
 C_Map.GetMapInfo = function(id)
-	if maps[id] then return { name = maps[id], parentMapID = id ~= 1415 and 1415 or nil } end
+	if maps[id] then
+		local parent = id ~= east and id ~= west and id ~= 2521 and (id == 1444 and west or east) or nil
+		return { name = maps[id], parentMapID = parent }
+	end
 end
 _G.UnitRace = function() return "Human", "Human", 1 end
 _G.UnitClass = function() return "Mage", "MAGE", 8 end
@@ -35,6 +39,7 @@ local function Load(module, files)
 	return addon
 end
 Load("Spoken_Quests", { "Data/Compendium", "Data/QuestText", "Data/QuestFaces", "UI/QuestsTab" })
+SpokenQuestsCompendium.quests[990001] = { "An island quest", zones = { 2521 } }
 VO.QuestsTab:Setup()
 local books = Load("Spoken_Readables", { "Locale/enUS", "Checksum", "Core", "Language", "Reader", "Audio",
 	"Playlist", "Data/Books", "Data/Places", "UI/Readables" })
@@ -62,14 +67,24 @@ local function Find(frame, test)
 	end
 end
 local function Card(id)
-	return Find(panel, function(row) return row.row and row.row.id == id end)
+	return Find(panel, function(row) return row.row and row.row.style == "zoneCard" and row.row.id == id end)
+end
+local function Header(id)
+	return assert(Find(panel, function(row) return row.row and row.row.continentHeader == id end))
 end
 local deadmines = "dungeon:36"
+assert(Header(east).row.label == "Eastern Kingdoms" and Header(west).row.label == "Kalimdor")
+assert(not Header(east).row.open and not Header(west).row.open, "both continents start collapsed")
+assert(not Card(deadmines) and not Card(1444), "collapsed continents hide their grids")
+Header(east):Click()
+assert(Header(east).row.open and not Header(west).row.open and not Card(1444), "opening the east only shows its zones")
 assert(Card(deadmines).selected and Card(deadmines).row.label == "Deadmines", "land on the nearby dungeon")
 assert(not Card(1436), "Westfall has no world boss")
 assert(Card(deadmines).toggle:GetTexture() == Spoken:DungeonIcon(36), "use the dungeon picture")
 assert(Card(deadmines).progress.value == 0, "unmet dungeon bosses start at zero")
 panel = C:Select("readables")
+assert(not Header(east).row.open, "each tab starts collapsed")
+Header(east):Click()
 Card(1429):Click()
 assert(Card(1429).selected and not Card(1436).selected, "zone click switches cards")
 Card(1436):Click()
@@ -141,6 +156,7 @@ assert(panel.browser.page:IsShown() and panel.page.target == bookID, "direct boo
 
 for _, key in ipairs({ "bosses", "quests" }) do
 	panel = C:Select(key)
+	if not Header(east).row.open then Header(east):Click() end
 	local id = key == "bosses" and deadmines or 1436
 	assert(Card(id).selected)
 	local row = assert(Entry(), key)
@@ -158,6 +174,7 @@ for _, map in ipairs({ 230, 409 }) do
 	Card("dungeon:" .. map):Click()
 	assert(Entry().entry.map == map, "each instance at the same entrance lists its own bosses")
 end
+Header(west):Click()
 local world = assert(Card(1444))
 assert(world.row.label == "Feralas" and world.toggle:GetTexture() == Spoken:ZoneIcon(1444))
 world:Click()
@@ -169,6 +186,9 @@ assert(Card(1444).progress.value == 1 and Card(1444).progress.text:GetText() == 
 assert(Card("dungeon:429").progress.value == 0, "the dungeon has its own progress")
 Card("dungeon:429"):Click()
 assert(Entry().entry.map == 429, "Dire Maul has its own card beside Feralas")
+Header(west):Click()
+assert(not Card(1444) and Card(deadmines) and Entry().entry.map == 429,
+	"collapsing one continent leaves the other open and keeps the selected zone on the right")
 bosses:ShowBoss(2832, "emeriss")
 panel.browser.back:Click()
 assert(Card(1431).selected and Entry().entry.key == "emeriss", "a world boss link returns to its specific zone")
@@ -182,9 +202,10 @@ panel:Refresh()
 assert(Card(deadmines).row.label == "Minas de la Muerte", "instance cards use localized dungeon names")
 GetLocale = locale
 panel = C:Select("quests")
+assert(Card(2521) and not Card(2521).row.continent, "zones outside the two continents stay reachable")
 local rows = panel.browser.list.rows
-local _, _, firstColumn, _, firstY = rows[1]:GetPoint(1)
-local _, _, secondColumn, _, secondY = rows[2]:GetPoint(1)
+local _, _, firstColumn, _, firstY = rows[2]:GetPoint(1)
+local _, _, secondColumn, _, secondY = rows[3]:GetPoint(1)
 assert(firstY == secondY and firstColumn == "TOP" and secondColumn == "TOPRIGHT", "cards lay out in two columns")
 local westfall = Card(1436)
 local total = westfall.row.total
@@ -199,14 +220,19 @@ local function Search(text)
 	search:SetText(text)
 	for _, hook in ipairs(search.hooks.OnTextChanged) do hook(search) end
 end
+Header(east):Click()
+assert(not Card(1429), "collapse the continent before searching")
 Search("ELWYNN")
-assert(Card(1429).selected and not Card(1436), "filter by zone name")
+assert(Header(east).row.open and Card(1429).selected and not Card(1436), "search reveals cards under their header")
+Search("Eastern Kingdoms")
+assert(Card(1429) and Card(1436), "search can match a continent heading")
 Search("zzzzzz")
-assert(not Card(1429) and not panel.browser.results:IsShown(), "no stale entries after an empty search")
+assert(not Card(1429) and not Card(2521) and not panel.browser.results:IsShown(), "no stale entries after an empty search")
 assert(not rows[1]:IsShown(), "empty searches hide the old cards")
 completed[7] = true
 Search("Kobold Camp Cleanup")
-assert(rows[1]:IsShown() and not rows[1].progress:IsShown(), "recycled search rows do not show a progress bar")
+assert(rows[2]:IsShown() and not rows[2].progress:IsShown(), "recycled search rows do not show a progress bar")
 Search("")
-assert(Card(1436).selected, "clearing an empty search restores the player's zone")
+assert(not Header(east).row.open and not Card(1436), "clearing search restores the collapsed continent")
+assert(panel.browser.selected == 1436 and panel.browser.results:IsShown(), "clearing search restores the player’s zone")
 stub.print("Zone browser click-through tests passed")

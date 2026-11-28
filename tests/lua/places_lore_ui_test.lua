@@ -947,6 +947,12 @@ do
     SpokenEnv.Addon.db.profile.CompendiumZoneCards = true
     C:Select("places")
     local browser = window.browser
+    for _, button in ipairs(browser.list.rows) do
+        if button.row and button.row.continentHeader == 1414 then
+            button:Click()
+            break
+        end
+    end
     local card
     for _, button in ipairs(browser.list.rows) do
         if button.row and button.row.mapID == 1411 then card = button end

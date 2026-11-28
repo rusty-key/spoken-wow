@@ -130,6 +130,7 @@ LENGTHS["60-accept"] = 3
 -- The same shortcut works on the results beside a zone card.
 SpokenEnv.Addon.db.profile.CompendiumZoneCards = true
 Tab:Open()
+Click("Eastern Kingdoms")
 Click("Elwynn Forest")
 local browser = Tab.panel.browser
 local function QuestButton(id)
