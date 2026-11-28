@@ -39,7 +39,7 @@ describe("memoOn", () => {
 
   it("takes no async build, whose rejection it would keep", () => {
     // @ts-expect-error a promise is refused
-    expect(() => memoOn(Symbol("test"), [], async () => 1)).not.toThrow();
+    memoOn(Symbol("test"), [], async () => 1);
   });
 
   it("lets a source go once nothing else holds it", async () => {

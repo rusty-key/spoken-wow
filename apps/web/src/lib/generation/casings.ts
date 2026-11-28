@@ -69,7 +69,7 @@ export function scanCasings(
   );
 }
 
-const key = Symbol.for("spoken.grapheme-casings.by-lines");
+const key = Symbol.for("spoken.grapheme-casings");
 
 /**
  * Casings for the current lexicon, scanning only for names not already known.

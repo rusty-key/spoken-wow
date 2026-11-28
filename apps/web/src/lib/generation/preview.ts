@@ -126,7 +126,7 @@ export function scanSentences(graphemes: string[], lines: CorpusLine[]): Map<str
   );
 }
 
-const samplesKey = Symbol.for("spoken.preview-samples.by-lines");
+const samplesKey = Symbol.for("spoken.preview-samples");
 
 /**
  * Sample sentences, scanning only for the names not already known.

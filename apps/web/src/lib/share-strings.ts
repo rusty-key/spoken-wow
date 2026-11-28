@@ -5,24 +5,18 @@
  */
 export function shareStrings<T extends object>(rows: T[]): T[] {
   const seen = new Map<string, string>();
-  const share = (value: unknown): unknown => {
-    if (typeof value !== "string") return value;
-    const first = seen.get(value);
-    if (first !== undefined) return first;
-    seen.set(value, value);
-    return value;
-  };
-  for (const row of rows) {
-    const fields = row as Record<string, unknown>;
+  const shareFields = (fields: Record<string, unknown>, nested: boolean) => {
     for (const key of Object.keys(fields)) {
       const value = fields[key];
-      if (value && typeof value === "object" && !Array.isArray(value)) {
-        const nested = value as Record<string, unknown>;
-        for (const inner of Object.keys(nested)) nested[inner] = share(nested[inner]);
-      } else {
-        fields[key] = share(value);
+      if (typeof value === "string") {
+        const first = seen.get(value);
+        if (first === undefined) seen.set(value, value);
+        else fields[key] = first;
+      } else if (nested && value && typeof value === "object" && !Array.isArray(value)) {
+        shareFields(value as Record<string, unknown>, false);
       }
     }
-  }
+  };
+  for (const row of rows) shareFields(row as Record<string, unknown>, true);
   return rows;
 }

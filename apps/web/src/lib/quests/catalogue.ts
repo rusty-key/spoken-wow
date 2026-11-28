@@ -474,7 +474,7 @@ export async function defaultFlavorFor(race: string, gender: string): Promise<st
   );
 }
 
-const flavorTalliesKey = Symbol.for("spoken.quests-flavor-tallies.by-lines");
+const flavorTalliesKey = Symbol.for("spoken.quests-flavor-tallies");
 
 // race-gender -> flavor -> how many corpus lines carry it. Shared by flavorDefaults and
 // flavorsFor, which ask the identical question of the identical data, and tied to the
@@ -494,7 +494,7 @@ async function flavorTallies(): Promise<Map<string, Map<string, number>>> {
   });
 }
 
-const flavorDefaultsKey = Symbol.for("spoken.quests-default-flavors.by-tallies");
+const flavorDefaultsKey = Symbol.for("spoken.quests-default-flavors");
 
 // Tied to the tallies, as they are to the catalogue's own array, so it re-tallies exactly when
 // the tables move and never otherwise.
