@@ -709,6 +709,7 @@ test("keeps a ticked note in view when its round is folded", async () => {
   await userEvent.click(within(screen.getByText("note 4").closest("li")!).getByRole("checkbox"));
   await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
   expect(screen.getAllByText(/^note \d$/).map((el) => el.textContent)).toEqual(["note 0", "note 1", "note 2", "note 4"]);
+});
 
 test("offers only the voice settings the chosen model takes, as sliders", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [{ id: "eleven_v4", name: "Eleven v4" }, { id: "eleven_v3", name: "Eleven v3" }] })));
