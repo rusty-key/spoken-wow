@@ -34,7 +34,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 
 - Python 3.10+ — the pipeline
 - Node 24 and pnpm — **only** to run the web explorer locally
-- Docker — the vmangos MySQL when refreshing the corpus, and the explorer's Postgres
+- OrbStack `ubuntu` — the vmangos MariaDB when refreshing the corpus, and the explorer's Postgres
 
 ## Installation
 
@@ -65,7 +65,7 @@ column it didn't previously capture.
 
 ```bash
 pip install -r requirements-extract.txt   # adds pandas, numpy, PyMySQL
-docker compose up -d mysql                # the vmangos world DB
+orb -m ubuntu sudo systemctl enable --now mariadb   # the vmangos world DB, in OrbStack
 python cli-main.py init-db                # download and import the vmangos dump
 DATABASE_URL=… python cli-main.py extract # into Postgres, as import-corpus would take it
 make quests-export-corpus                 # then the committed file, from the database
