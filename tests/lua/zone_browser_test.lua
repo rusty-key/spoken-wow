@@ -152,11 +152,24 @@ function inlinePage.body.text:GetStringHeight() return 600 end
 panel:Refresh()
 assert(paper:GetHeight() > 600 and not inlinePage.body.bar:IsShown(), "long text flows into the list scroll")
 local nextBook = assert(Entry(function(entry) return entry.id ~= bookID end))
-local nextID = nextBook.entry.id
+local nextID, nextTitle = nextBook.entry.id, nextBook.entry.label
 nextBook:Click()
 assert(panel.browser.expanded == nextID and inlinePage.target == nextID, "replacing the expanded book keeps one reader open")
+local survivor = Book(bookID)
+local clearLabel = survivor.label.ClearAllPoints
+local labelResets = 0
+function survivor.label:ClearAllPoints()
+	labelResets = labelResets + 1
+	clearLabel(self)
+end
 Book(nextID):Click()
 assert(not paper:IsShown() and child:GetHeight() == collapsedHeight, "clicking the open title collapses the book")
+panel.browser.list.setOnly(true)
+assert(Book(bookID).label:GetText() == bookTitle and not Entry(function(entry) return entry.id == nextID end),
+	"Found Only keeps the found title and filters out the unread book")
+panel.browser.list.setOnly(false)
+assert(Book(nextID).label:GetText() == nextTitle, "the restored book has its title")
+assert(labelResets == 0, "book collapse and filter refreshes keep visible titles anchored")
 Book(bookID):Click()
 Card(1429):Click()
 assert(not paper:IsShown() and not panel.browser.expanded, "changing zones closes the expanded book")

@@ -89,14 +89,15 @@ function Browser:Cards()
 end
 
 local function NewRow(parent, browser)
-	local row = CreateFrame("Button", nil, nil)
-	row:SetParent(parent)
+	local row = CreateFrame("Button", nil, parent)
 	row:SetHeight(ROW_HEIGHT)
 	row:SetHighlightTexture([[Interface\QuestFrame\UI-QuestTitleHighlight]], "ADD")
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(20, 20)
 	row.icon:SetPoint("LEFT", 8, 0)
 	row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	row.label:SetPoint("LEFT", row, "LEFT", 36, 0)
+	row.label:SetPoint("RIGHT", row, "RIGHT", -40, 0)
 	row.label:SetJustifyH("LEFT")
 	row.label:SetWordWrap(false)
 	row.mark = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -137,15 +138,11 @@ end
 local function Paint(row, entry, top, open, inline)
 	if row.entry ~= entry and GameTooltip:IsOwned(row) then GameTooltip:Hide() end
 	row.entry = entry
-	row:ClearAllPoints()
 	row:SetPoint("TOPLEFT", 0, -top)
 	row:SetPoint("TOPRIGHT", 0, -top)
 
 	row.icon:SetTexture(entry.icon)
 	row.icon:SetDesaturated(entry.locked == true)
-	row.label:ClearAllPoints()
-	row.label:SetPoint("LEFT", 36, 0)
-	row.label:SetPoint("RIGHT", -40, 0)
 	local value = entry.locked and 0.55 or 0.95
 	row.label:SetTextColor(value, value, value)
 	row.label:SetText(entry.label)
