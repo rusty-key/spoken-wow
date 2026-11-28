@@ -37,3 +37,16 @@ export async function memoByTeamLang<T>(
 ): Promise<T> {
   return memoByLang(key, await scopeKey(lang), version, build);
 }
+
+/**
+ * A value derived from `source` alone, kept only while `source` is reachable. A slot holding
+ * `source` as its version would keep a replaced catalogue (~30 MB a language) alive.
+ */
+export function memoOn<S extends object, T>(key: symbol, source: S, build: () => T): T {
+  const holder = globalThis as unknown as Record<symbol, WeakMap<S, T>>;
+  const memo = (holder[key] ??= new WeakMap());
+  if (memo.has(source)) return memo.get(source) as T;
+  const value = build();
+  memo.set(source, value);
+  return value;
+}

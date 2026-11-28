@@ -20,6 +20,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { CorpusLine } from "@/lib/corpus";
+import { memoOn } from "@/lib/memo";
 import { corpus } from "@/lib/quests/catalogue";
 import { PREVIEW_DIR } from "@/lib/paths";
 import type { ElevenLabsOptions } from "@/lib/voices/elevenlabs";
@@ -125,9 +126,7 @@ export function scanSentences(graphemes: string[], lines: CorpusLine[]): Map<str
   );
 }
 
-const samplesKey = Symbol.for("wow-voiceover.preview-samples");
-type Memo = { lines: CorpusLine[]; samples: Map<string, Sample> };
-type SampleHolder = { [samplesKey]?: Memo };
+const samplesKey = Symbol.for("spoken.preview-samples.by-lines");
 
 /**
  * Sample sentences, scanning only for the names not already known.
@@ -147,20 +146,15 @@ type SampleHolder = { [samplesKey]?: Memo };
  * would be a wrong answer rather than a stale one.
  */
 export function sampleSentences(graphemes: string[], lines: CorpusLine[]): Map<string, Sample> {
-  const holder = globalThis as SampleHolder;
-  let memo = holder[samplesKey];
-  if (!memo || memo.lines !== lines) {
-    memo = holder[samplesKey] = { lines, samples: new Map() };
-  }
-
-  const missing = graphemes.filter((grapheme) => !memo!.samples.has(grapheme));
+  const samples = memoOn(samplesKey, lines, () => new Map<string, Sample>());
+  const missing = graphemes.filter((grapheme) => !samples.has(grapheme));
   if (missing.length > 0) {
     for (const [grapheme, sample] of scanSentences(missing, lines)) {
-      memo.samples.set(grapheme, sample);
+      samples.set(grapheme, sample);
     }
   }
 
-  return new Map(graphemes.map((grapheme) => [grapheme, memo!.samples.get(grapheme)!]));
+  return new Map(graphemes.map((grapheme) => [grapheme, samples.get(grapheme)!]));
 }
 
 /** One name's sample. See sampleSentences, which is the same thing for a whole lexicon. */

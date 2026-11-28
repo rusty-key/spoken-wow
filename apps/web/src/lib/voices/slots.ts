@@ -57,8 +57,8 @@ export async function voiceSlots(lang: Lang): Promise<VoiceSlot[]> {
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Per roster, as each team's is its own instance; each entry kept while its lines are the catalogue's. */
-const built = new WeakMap<Roster, { lines: unknown; slots: VoiceSlot[] }>();
+/** Per roster, as each team's is its own instance, then per catalogue array. Weak, so neither is kept alive. */
+const built = new WeakMap<Roster, WeakMap<object, VoiceSlot[]>>();
 
 /**
  * Tied to the catalogue's own array rather than memoised forever: the counts come from the
@@ -69,12 +69,14 @@ export async function slots(lang: Lang): Promise<VoiceSlot[]> {
   const lines = (await corpus()).lines;
   // A voice an admin just added is a slot before any line speaks in it.
   const roster = await loadRoster(lang);
-  let entry = built.get(roster);
-  if (!entry || entry.lines !== lines) {
-    entry = { lines, slots: await voiceSlots(lang) };
-    built.set(roster, entry);
+  let byLines = built.get(roster);
+  if (!byLines) built.set(roster, (byLines = new WeakMap()));
+  let value = byLines.get(lines);
+  if (!value) {
+    value = await voiceSlots(lang);
+    byLines.set(lines, value);
   }
-  return entry.slots;
+  return value;
 }
 
 /**
