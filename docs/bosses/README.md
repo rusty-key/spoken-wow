@@ -5,7 +5,9 @@ the Readables', laid out as the Places tab is.
 
 ## The tab
 
-A banner for each continent, a card for each of its dungeons and raids by name, and its bosses under
+With Zone Pictures on, choose a dungeon or raid to list its bosses. World bosses appear under their outdoor zone.
+
+The full index has a banner for each continent, a line for each of its dungeons and raids by name, and its bosses under
 an opened dungeon. World bosses have no card: each is listed straight under the continent of the zone
 it stands in, after the dungeons, by name. Zones are not listed; a dungeon's page names the zone of its
 entrance, a city's dungeons (the Stockade, Ragefire Chasm) the zone around the city. After the

@@ -7,7 +7,8 @@ stub.SetClient("16001")
 stub.ResetFrames()
 stub.SetZone({ map = 1436 })
 _G.UISpecialFrames = {}
-local maps = { [1415] = "Eastern Kingdoms", [1429] = "Elwynn Forest", [1436] = "Westfall" }
+local maps = { [1415] = "Eastern Kingdoms", [1429] = "Elwynn Forest", [1436] = "Westfall",
+	[1427] = "Searing Gorge", [1444] = "Feralas", [1431] = "Duskwood" }
 C_Map.GetMapInfo = function(id)
 	if maps[id] then return { name = maps[id], parentMapID = id ~= 1415 and 1415 or nil } end
 end
@@ -45,9 +46,12 @@ local function Find(frame, test)
 	end
 end
 local function Card(id)
-	return Find(panel, function(row) return row.row and row.row.mapID == id end)
+	return Find(panel, function(row) return row.row and row.row.id == id end)
 end
-assert(Card(1436).selected, "land on the player's zone")
+local deadmines = "dungeon:36"
+assert(Card(deadmines).selected and Card(deadmines).row.label == "Deadmines", "land on the nearby dungeon")
+assert(not Card(1436), "Westfall has no world boss")
+assert(Card(deadmines).toggle:GetTexture() == Spoken:DungeonIcon(36), "use the dungeon picture")
 panel = C:Select("readables")
 Card(1429):Click()
 assert(Card(1429).selected and not Card(1436).selected, "zone click switches cards")
@@ -78,7 +82,8 @@ SpokenReadablesSettings.unlockUnfound = true
 SpokenReadablesSettings.compendiumFoundOnly = false
 for _, key in ipairs({ "readables", "bosses", "quests" }) do
 	panel = C:Select(key)
-	assert(Card(1436).selected)
+	local id = key == "bosses" and deadmines or 1436
+	assert(Card(id).selected)
 	local row = assert(Entry(), key)
 	local title = row.entry.label
 	row:Click()
@@ -86,8 +91,32 @@ for _, key in ipairs({ "readables", "bosses", "quests" }) do
 	assert(C:Tab(key).panel.page.title:GetText() == title, "open the clicked entry " .. title)
 	assert(panel.browser.page:IsShown() and not panel.browser.results:IsShown())
 	panel.browser.back:Click()
-	assert(panel.browser.results:IsShown() and Card(1436).selected)
+	assert(panel.browser.results:IsShown() and Card(id).selected)
 end
+panel = C:Select("bosses")
+assert(Card("dungeon:230").row.label == "Blackrock Depths" and Card("dungeon:409").row.label == "Molten Core")
+for _, map in ipairs({ 230, 409 }) do
+	Card("dungeon:" .. map):Click()
+	assert(Entry().entry.map == map, "each instance at the same entrance lists its own bosses")
+end
+local world = assert(Card(1444))
+assert(world.row.label == "Feralas" and world.toggle:GetTexture() == Spoken:ZoneIcon(1444))
+world:Click()
+assert(Entry().entry.key == "lethon", "the Feralas card lists its outdoor dragon")
+Card("dungeon:429"):Click()
+assert(Entry().entry.map == 429, "Dire Maul has its own card beside Feralas")
+bosses:ShowBoss(2832, "emeriss")
+panel.browser.back:Click()
+assert(Card(1431).selected and Entry().entry.key == "emeriss", "a world boss link returns to its specific zone")
+local dungeonBoss = SpokenBosses.maps[409][1]
+bosses:ShowBoss(409, dungeonBoss.key)
+panel.browser.back:Click()
+assert(Card("dungeon:409").selected, "a raid boss link returns to the raid")
+local locale = GetLocale
+GetLocale = function() return "esMX" end
+panel:Refresh()
+assert(Card(deadmines).row.label == "Minas de la Muerte", "instance cards use localized dungeon names")
+GetLocale = locale
 panel = C:Select("quests")
 local search = assert(Find(panel, function(f) return f.frameType == "EditBox" end))
 local function Search(text)

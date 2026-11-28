@@ -1682,7 +1682,7 @@ function List:Render()
 		elseif item.style == "group" then
 			DrawGroup(row, item, indent, onlyFound)
 		elseif item.style == "zoneCard" then
-			local art = C.PlaceIcon(item.mapID)
+			local art = C.PlaceIcon(item.mapID, item.dungeon)
 			row.toggle:ClearAllPoints()
 			row.toggle:SetVertexColor(1, 1, 1)
 			row.toggle:SetAlpha(1)

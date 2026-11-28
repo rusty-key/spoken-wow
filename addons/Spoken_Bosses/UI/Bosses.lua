@@ -705,6 +705,11 @@ function Bosses:ShowBosses()
 	OpenTab()
 end
 
+-- Instance map IDs and outdoor UI map IDs belong to different namespaces.
+local function DungeonCard(map)
+	if map then return "dungeon:" .. map end
+end
+
 --- Open the Compendium on one boss's page, its dungeon and continent opened round it. A boss Found
 --- Only leaves out has no row: the bosses open where the player stands.
 function Bosses:ShowBoss(map, key)
@@ -714,18 +719,42 @@ function Bosses:ShowBoss(map, key)
 	if not Index().world[map] then dungeonOpen[map] = true end
 	local zone = BossZone(map, key)
 	if zone then OpenAround(zone) end
-	OpenTab(true, zone)
+	OpenTab(true, Index().world[map] and zone or DungeonCard(map))
 end
 
-local function ZoneEntries(zone)
+local function BrowseCards(add)
+	local index = Index()
+	for zone, maps in pairs(index.zones) do
+		local outdoors = false
+		for map in pairs(maps) do
+			if index.world[map] then
+				outdoors = true
+			else
+				add(DungeonCard(map), zone, map)
+			end
+		end
+		if outdoors then add(zone, zone) end
+	end
+end
+
+local function ZoneEntries(zone, dungeon)
 	local entries = {}
-	for map, bosses in pairs(Index().zones[zone] or {}) do
+	local function Add(map, bosses)
 		for _, boss in ipairs(bosses) do
 			local met = Found(map, boss.key)
 			if met or not OnlyFound() then
 				table.insert(entries, { id = map .. ":" .. boss.key, kind = "boss", map = map, key = boss.key,
 					label = ShownName(map, boss), icon = SKULLS[BossBullet(map)], locked = not met and not Unlocked() })
 			end
+		end
+	end
+	local index = Index()
+	local maps = index.zones[zone]
+	if dungeon then
+		Add(dungeon, maps[dungeon])
+	else
+		for map, bosses in pairs(maps) do
+			if index.world[map] then Add(map, bosses) end
 		end
 	end
 	return entries
@@ -735,7 +764,8 @@ function Bosses:SetupBosses()
 	if not SpokenCompendium or SpokenCompendium:Tab("bosses") then return end
 	SpokenCompendium:Register("bosses", {
 		label = L.COMPENDIUM_BOSSES,
-		browseZones = function() return Index().zones end,
+		browseCards = BrowseCards,
+		currentCard = function() return DungeonCard(Bosses:InstanceMap()) end,
 		zoneEntries = ZoneEntries,
 		order = 3,
 		build = Build,

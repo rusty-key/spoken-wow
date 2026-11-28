@@ -10,20 +10,36 @@ end
 
 function Browser:Cards()
 	local rows, visible = {}, {}
-	for id in pairs(self.tab.browseZones()) do
-		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
-		local name = info and (self.tab.zoneName and self.tab.zoneName(id) or info.name)
+	local function Add(id, zone, dungeon)
+		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
+		if not info then return end
+		local name = dungeon and C.DungeonName(dungeon) or (self.tab.zoneName and self.tab.zoneName(zone) or info.name)
 		if name and string.find(string.lower(name), self.list.filter, 1, true) then
-			local continent = C.ContinentOf(id)
-			table.insert(rows, { style = "zoneCard", id = id, mapID = id, label = name,
-				continent = continent and C.MapName(continent) or "" })
-			visible[id] = true
+			local continent = C.ContinentOf(zone)
+			local card = { style = "zoneCard", id = id, mapID = zone, dungeon = dungeon, label = name,
+				continent = continent and C.MapName(continent) or "" }
+			table.insert(rows, card)
+			visible[id] = card
 		end
 	end
-	table.sort(rows, ByLabel)
-	if not visible[self.selected] then
-		self.selected = C.PlayerZone(function(id) return visible[id] end) or (rows[1] and rows[1].mapID)
+	if self.tab.browseCards then
+		self.tab.browseCards(Add)
+	else
+		for zone in pairs(self.tab.browseZones()) do Add(zone, zone) end
 	end
+	table.sort(rows, ByLabel)
+	local card = visible[self.selected]
+	if not card and self.tab.currentCard then card = visible[self.tab.currentCard()] end
+	if not card then
+		local nearby = {}
+		for _, row in ipairs(rows) do
+			if not nearby[row.mapID] or not row.dungeon then nearby[row.mapID] = row end
+		end
+		local zone = C.PlayerZone(function(id) return nearby[id] end)
+		card = nearby[zone] or rows[1]
+	end
+	self.selected = card and card.id
+	self.card = card
 	return rows
 end
 
@@ -146,10 +162,10 @@ function Browser:Mount(parent)
 		detail:SetPoint("BOTTOMRIGHT")
 		if changed then self.retarget() end
 		if not showing then return end
-		rows = self.selected and self.tab.zoneEntries(self.selected) or {}
+		local card = self.card
+		rows = card and self.tab.zoneEntries(card.mapID, card.dungeon) or {}
 		table.sort(rows, ByLabel)
-		local name = self.tab.zoneName or C.MapName
-		title:SetText(self.selected and name(self.selected) or "")
+		title:SetText(card and card.label or "")
 		empty:SetShown(#rows == 0)
 		child:SetHeight(math.max(1, #rows * ROW_HEIGHT))
 		if self.selected ~= lastZone then scroll:SetVerticalScroll(0) end
@@ -187,12 +203,12 @@ function C.PrepareZoneBrowser(list, retarget)
 		return items
 	end
 	opts.isSelected = function(row)
-		if row.style == "zoneCard" then return row.mapID == browser.selected end
+		if row.style == "zoneCard" then return row.id == browser.selected end
 		return isSelected(row)
 	end
 	opts.onClick = function(row)
 		if row.style ~= "zoneCard" then return onClick(row) end
-		browser.selected, browser.detail = row.mapID, false
+		browser.selected, browser.detail = row.id, false
 		C:Expand()
 		list.panel:Refresh()
 	end
