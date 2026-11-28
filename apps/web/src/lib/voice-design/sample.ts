@@ -7,6 +7,7 @@ import "server-only";
 
 import type { CorpusLine } from "@/lib/corpus";
 import { shapedText } from "@/lib/generation/files";
+import { sentVoiceSettings } from "@/lib/generation/config";
 import { npcDirections } from "@/lib/generation/npc-direction";
 import { readPreference, speakingConfig, type ElevenLabsSettings } from "@/lib/generation/preference";
 import { elevenLabsSpeaker } from "@/lib/generation/speakers/elevenlabs";
@@ -112,6 +113,6 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
       };
     }),
   );
-  await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: settings.voiceSettings as Record<string, unknown> });
+  await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: sentVoiceSettings(settings.modelId, settings.voiceSettings) });
   return (await deps.read(input.lang, input.id))!;
 }
