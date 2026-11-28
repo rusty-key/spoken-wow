@@ -50,7 +50,7 @@ export default async function BackstageLayout({
                 <Image src="/landing/icons/spoken-192.png" alt="" width={96} height={96} priority unoptimized />
                 <span className="bn-brand-name bn-display">Spoken</span>
               </Link>
-              {/* Not waiting for the session: the explorers are public, and the row must not shift. */}
+              {/* Not waiting for the session, so the row does not shift. */}
               <span className="sn-area">{text.hub}</span>
             </div>
             <UserMenu />

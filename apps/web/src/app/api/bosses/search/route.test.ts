@@ -11,6 +11,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { closeDb, db } from "@/lib/db";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
+// Past Backstage's door, as a maintainer of some other language: still not one who works in these.
+vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
 
 const unseeded = vi.hoisted(() => ({ on: false }));
 vi.mock("@/lib/bosses/catalogue", async (importOriginal) => {

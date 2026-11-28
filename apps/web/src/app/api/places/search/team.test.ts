@@ -1,6 +1,6 @@
 /**
  * The places search as another team: `?team=<slug>` lists that team's live takes and the
- * overrides they speak, and nothing else of its rows. No session: an anonymous visitor.
+ * overrides they speak, and nothing else of its rows. Nobody who works in the language.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
  */
@@ -9,6 +9,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
+// Past Backstage's door, as a maintainer of some other language: still not one who works in these.
+vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
 
 const { closeDb, db } = await import("@/lib/db");
 const { baseCatalogue } = await import("@/lib/places/catalogue");
@@ -56,7 +58,7 @@ beforeEach(async () => {
   );
   lang = await uniqueLang();
   otherLang = await uniqueLang();
-  // Switched on, so an anonymous visitor may see it.
+  // Switched on, so somebody who works elsewhere may see it.
   await asSystem.query(`update "language" set "enabled" = true where "code" = $1`, [lang]);
   forgetLanguages();
   await loadLanguages();

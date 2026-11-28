@@ -15,22 +15,23 @@ import { useUiText } from "@/components/UiTextProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { signOut, useSession } from "@/lib/auth-client";
 import { BASE_LANG, stripLang } from "@/lib/lang";
-import { isAdmin, langsWhere, roleLabel } from "@/lib/permissions";
+import { isAdmin, langsWhere, roleLabel, seesBackstage } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
 import { cn } from "@/lib/utils";
 
-/**
- * What every visitor gets, signed in or not: the explorers, and the page an addon's
- * Contribute button leads to -- which is also where a player uploads what they gathered, and
- * had no way in from the site itself.
- */
-const SECTIONS = [
+/** The explorers, for whoever seesBackstage. */
+const EXPLORERS = [
   { href: "/quests", key: "quests" },
   { href: "/places", key: "places" },
   { href: "/bosses", key: "bosses" },
   { href: "/readables", key: "readables" },
-  { href: "/contribute", key: "contribute" },
 ] as const;
+
+/**
+ * What every visitor gets, signed in or not: the page an addon's Contribute button leads to,
+ * which is also where a player uploads what they gathered.
+ */
+const CONTRIBUTE = { href: "/contribute", key: "contribute" } as const;
 
 type MenuLink = {
   href: string;
@@ -109,7 +110,11 @@ export default function UserMenu() {
   const [pendingPacks] = usePendingPacks();
   const lang = useLang();
   const t = useUiText().menu;
-  const sections = SECTIONS.map((each) => ({ href: each.href, label: t.sectionsNav[each.key] }));
+  const staff = Boolean(session) && seesBackstage({ role: session?.user.role, grants });
+  const sections = [...(staff ? EXPLORERS : []), CONTRIBUTE].map((each) => ({
+    href: each.href,
+    label: t.sectionsNav[each.key],
+  }));
   const { offered, retry: retryLanguages } = useOfferedLanguages(
     !isPending,
     `${session?.user.id ?? ""}:${session?.user.role ?? ""}`,
