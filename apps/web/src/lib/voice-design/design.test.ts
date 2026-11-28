@@ -30,6 +30,7 @@ const DESIGN: Design = {
   isPublic: false,
   playersHearOlderLines: false,
   showings: [],
+  feedbackSummary: null,
   reviews: [],
   createdBy: "u1",
   createdByName: "Ann",

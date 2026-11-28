@@ -87,7 +87,7 @@ export default async function Page({
   const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
-    const design = designer ? found : { ...found, showings: [] };
+    const design = designer ? found : { ...found, showings: [], feedbackSummary: null };
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 

@@ -1,4 +1,5 @@
 import type { ReviewStatus } from "./groups";
+import type { Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -47,6 +48,12 @@ export type Verdict = "fits" | "close" | "off" | "skip";
 
 export const VERDICTS: readonly Verdict[] = ["fits", "close", "off", "skip"];
 
+/** The player's answer as a model reads it: prompt text, so English whatever the page's language. */
+export const VERDICT_PROMPT: Record<Verdict, string> = { fits: "Fits", close: "Close", off: "Doesn't fit", skip: "Skipped" };
+
+/** What a note is named by across the page, the stored summary and the verdict's picks. */
+export const noteKey = (showingId: number, voter: string) => `${showingId}|${voter}`;
+
 export type FeedbackNote = {
   /** `u:<userId>` or `a:<uuid>`: what Hide names the note by. */
   voter: string;
@@ -71,7 +78,35 @@ export type Showing = {
   linesChanged: boolean;
 };
 
+/** Every visible note of a version's rounds, newest first, with its key. */
+export function notesOf(showings: readonly Pick<Showing, "id" | "notes">[]): { key: string; note: FeedbackNote }[] {
+  return showings
+    .flatMap((showing) => showing.notes.map((note) => ({ key: noteKey(showing.id, note.voter), note })))
+    .sort((a, b) => b.note.at.localeCompare(a.note.at));
+}
+
 export type ShownLine = { sha256: string; text: string | null; npcName: string | null };
+
+/** One theme of players' notes, rated by how much it can direct the next version. */
+export type FeedbackCategory = {
+  name: string;
+  /** What these players want, in one or two sentences. */
+  summary: string;
+  usefulness: Weight;
+  why: string;
+  /** Its notes, as `<showingId>|<voter>`. */
+  notes: string[];
+};
+
+/** Claude's summary of a version's players' notes. */
+export type FeedbackSummary = {
+  /** Most useful first. */
+  categories: FeedbackCategory[];
+  /** Every note Claude read, by `<showingId>|<voter>`, as it read then: one in no category was left out. */
+  read: Record<string, string>;
+  createdByName: string | null;
+  createdAt: string;
+};
 
 /** A player's note a reviewer picked to act on, as it read when picked. */
 export type PlayerNote = { verdict: Verdict; note: string };
@@ -141,6 +176,7 @@ export type Design = {
   playersHearOlderLines: boolean;
   /** Newest first. */
   showings: Showing[];
+  feedbackSummary: FeedbackSummary | null;
   createdBy: string | null;
   createdByName: string | null;
   createdAt: string;

@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { isRevisable } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
-import { JUDGE_KEY, JUDGE_NAME, JUDGES, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
+import { JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
 import DifferencePanel, { type Answer } from "./DifferencePanel";
-import FeedbackResults, { pickKey, verdictLabels } from "./FeedbackResults";
+import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, type Draft } from "./context";
@@ -607,6 +607,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 return next;
               })
             }
+            summarising={busy === "summarise"}
+            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
           />
 
           {design.reviews.length > 0 ? (
@@ -687,7 +689,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     onClick={async () => {
                       // Only notes still listed: one hidden since it was ticked has no box left to untick.
                       const players = design.showings.flatMap((showing) =>
-                        showing.notes.filter((n) => picked.has(pickKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
+                        showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
                       );
                       const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, { body: { status: value, note, clips, players, observations } });
                       if (ok) {

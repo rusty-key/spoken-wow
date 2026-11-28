@@ -18,6 +18,7 @@ import type {
   Design,
   DesignPreview,
   DesignSample,
+  FeedbackCategory,
   FeedbackNote,
   GeminiResult,
   Measures,
@@ -94,11 +95,12 @@ function showingsOf(rows: ShowingRow[], byShowing: Map<string, FeedbackRow[]>, c
   });
 }
 type ReviewRow = Omit<Review, "createdAt" | "id"> & { id: string; designId: string; createdAt: Date };
+type SummaryRow = { designId: string; categories: FeedbackCategory[]; read: Record<string, string>; createdByName: string | null; createdAt: Date };
 
 async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const [samples, reviews, showings, feedback] = await Promise.all([
+  const [samples, reviews, showings, feedback, summaries] = await Promise.all([
     readAs<SampleRow>(
       lang,
       `select "designId", "position", "sha256", "lineId", "text", "npcName", "characters", "credits", "createdAt"
@@ -134,13 +136,22 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
         order by f."updatedAt" desc`,
       [ids],
     ),
+    readAs<SummaryRow>(
+      lang,
+      `select m."designId", m."result"->'categories' as "categories", m."notes" as "read", u."name" as "createdByName", m."createdAt"
+         from "voice_design_feedback_summary" m left join "user" u on u."id" = m."createdBy"
+        where m."designId" = any($1::uuid[])`,
+      [ids],
+    ),
   ]);
   const byShowing = new Map<string, FeedbackRow[]>();
   for (const f of feedback) byShowing.set(f.showingId, [...(byShowing.get(f.showingId) ?? []), f]);
+  const summaryOf = new Map(summaries.map((m) => [m.designId, m]));
   return rows.map((row) => {
     const shown = showings.filter((s) => s.designId === row.id);
     const own = samples.filter((s) => s.designId === row.id);
     const heard = shown.find((s) => s.isPublic);
+    const summary = summaryOf.get(row.id);
     return {
       ...row,
       voiceDeletedAt: row.voiceDeletedAt?.toISOString() ?? null,
@@ -154,6 +165,9 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
       isPublic: !!heard,
       playersHearOlderLines: !!heard?.samples && !sameLines(heard.samples, own),
       showings: showingsOf(shown, byShowing, own),
+      feedbackSummary: summary
+        ? { categories: summary.categories, read: summary.read, createdByName: summary.createdByName, createdAt: summary.createdAt.toISOString() }
+        : null,
     };
   });
 }
@@ -422,6 +436,24 @@ export async function removeReview(lang: Lang, designId: string, reviewId: numbe
     );
     return (rowCount ?? 0) > 0;
   });
+}
+
+/** Summarising again replaces the version's summary: the newer one has read every note. */
+export async function saveFeedbackSummary(
+  lang: Lang,
+  designId: string,
+  input: { categories: FeedbackCategory[]; read: Record<string, string>; model: string; userId: string },
+): Promise<void> {
+  await asTeamOf(lang, (client) =>
+    client.query(
+      `insert into "voice_design_feedback_summary" ("designId", "result", "notes", "model", "createdBy")
+       select d."id", $3, $4, $5, $6 from "voice_design" d where d."id" = $1 and d."lang" = $2
+       on conflict ("designId") do update
+         set "result" = excluded."result", "notes" = excluded."notes", "model" = excluded."model",
+             "createdBy" = excluded."createdBy", "createdAt" = now()`,
+      [designId, lang, JSON.stringify({ categories: input.categories }), JSON.stringify(input.read), input.model, input.userId],
+    ),
+  );
 }
 
 export async function markVoiceDeleted(lang: Lang, id: string): Promise<void> {

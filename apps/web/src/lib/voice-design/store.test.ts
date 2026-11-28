@@ -27,7 +27,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const team of teams) {
-    for (const table of ["voice_design_review", "voice_design_clip", "voice_design", "voice_design_analysis"]) {
+    for (const table of ["voice_design_feedback_summary", "voice_design_review", "voice_design_clip", "voice_design", "voice_design_analysis"]) {
       await asSystem.query(`delete from "${table}" where "teamId" = $1`, [team]);
     }
     await dropTeam(team);
@@ -142,6 +142,16 @@ describe("a design version", () => {
     await expect(store.deleteUnsavedVersion(lang, saved.id)).rejects.toThrow(/saved as a voice/);
     await design(slot);
     await expect(store.deleteUnsavedVersion(lang, first.id)).rejects.toThrow(/newest/);
+  });
+
+  it("keeps one feedback summary per version, the newest replacing the last", async () => {
+    const version = await design("orc-male-summary");
+    expect(version.feedbackSummary).toBeNull();
+    const theme = (name: string) => ({ name, summary: "s", usefulness: "high" as const, why: "w", notes: ["7|a:1"] });
+    await store.saveFeedbackSummary(lang, version.id, { categories: [theme("too human")], read: { "7|a:1": "too human" }, model: "m", userId: user.id });
+    await store.saveFeedbackSummary(lang, version.id, { categories: [theme("deeper")], read: { "7|a:1": "too human", "7|a:2": "deeper" }, model: "m", userId: user.id });
+    const read = await store.readDesign(lang, version.id);
+    expect(read?.feedbackSummary).toMatchObject({ categories: [theme("deeper")], read: { "7|a:1": "too human", "7|a:2": "deeper" } });
   });
 
   it("reads an id that is not a uuid as no design, not a database error", async () => {

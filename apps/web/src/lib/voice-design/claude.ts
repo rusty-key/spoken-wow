@@ -126,14 +126,42 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-/** A fenced answer is read too; malformed aspects and fixes are dropped. */
-export function parseClaudeDifference(raw: string): ClaudeDifference {
-  let answer: Record<string, unknown> | null;
+/** A fenced answer is read too. */
+export function parseJsonAnswer(raw: string): Record<string, unknown> | null {
   try {
-    answer = JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as Record<string, unknown> | null;
+    return JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")) as Record<string, unknown> | null;
   } catch {
     throw new Error(`Claude did not answer in JSON: ${raw.slice(0, 200)}`);
   }
+}
+
+/** One structured answer from Claude, as text for the caller's parser. */
+export async function askClaudeJson(input: {
+  apiKey: string;
+  system: string;
+  schema: Record<string, unknown>;
+  effort: "low" | "medium" | "high";
+  content: string | Anthropic.Beta.BetaContentBlockParam[];
+  declined: string;
+} & ClaudeOptions): Promise<string> {
+  const response = await client(input.apiKey, input).beta.messages.create({
+    model: CLAUDE_MODEL,
+    max_tokens: 16_000,
+    // A refusal falls back to the model Anthropic picks for its category instead of failing the press.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: input.system,
+    output_config: { effort: input.effort, format: { type: "json_schema", schema: input.schema } },
+    messages: [{ role: "user", content: input.content }],
+  });
+  if (response.stop_reason === "refusal") throw new Error(input.declined);
+  if (response.stop_reason === "max_tokens") throw new Error("Claude's answer was cut off");
+  return response.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+}
+
+/** Malformed aspects and fixes are dropped. */
+export function parseClaudeDifference(raw: string): ClaudeDifference {
+  const answer = parseJsonAnswer(raw);
   if (!text(answer?.summary)) throw new Error("Claude returned no summary of the difference");
   const aspects = parseAspects(answer!.aspects);
   return {
@@ -150,17 +178,7 @@ export async function describeDifferenceClaude(input: ClaudeDifferenceInput & { 
   if (input.image) content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: input.image.toString("base64") } });
   content.push({ type: "text", text: buildClaudeDifferenceText({ ...input, hasImage: input.image !== null }) });
 
-  const response = await client(input.apiKey, input).beta.messages.create({
-    model: CLAUDE_MODEL,
-    max_tokens: 16_000,
-    // A refusal falls back to the model Anthropic picks for its category instead of failing the press.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system: CLAUDE_SYSTEM,
-    output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
-    messages: [{ role: "user", content }],
-  });
-  if (response.stop_reason === "refusal") throw new Error("Claude declined to compare these takes");
-  if (response.stop_reason === "max_tokens") throw new Error("Claude's answer was cut off");
-  return parseClaudeDifference(response.content.map((block) => (block.type === "text" ? block.text : "")).join(""));
+  return parseClaudeDifference(
+    await askClaudeJson({ ...input, system: CLAUDE_SYSTEM, schema: SCHEMA, effort: "high", content, declined: "Claude declined to compare these takes" }),
+  );
 }
