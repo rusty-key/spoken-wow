@@ -22,6 +22,7 @@ import { keepDesignAudio } from "./audio";
 import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
 import { otherSampleLines, sameSampleLines } from "./lines";
+import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
 import { readDesign, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
 
@@ -34,6 +35,7 @@ export type SampleDeps = {
    */
   shaper: (lang: Lang, settings: ElevenLabsSettings, direction?: string) => Promise<(line: CorpusLine) => string>;
   settings: (userId: string, lang: Lang) => Promise<ElevenLabsSettings>;
+  override: (lang: Lang, slot: string) => Promise<SampleSettings | null>;
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
@@ -54,6 +56,7 @@ const LIVE: SampleDeps = {
   lines: async (lang) => (await corpus(lang)).lines,
   shaper,
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
+  override: readSampleSettings,
   speak: ({ text, voiceId, lang, apiKey, settings }) =>
     elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
   keepAudio: keepDesignAudio,
@@ -90,7 +93,8 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
   const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
   if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);
 
-  const settings = await deps.settings(input.userId, input.lang);
+  const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
+  const settings = withOverride(own, override);
   const shape = await deps.shaper(input.lang, settings, input.direction);
   const samples: DesignSample[] = await Promise.all(
     chosen.map(async (line, position) => {

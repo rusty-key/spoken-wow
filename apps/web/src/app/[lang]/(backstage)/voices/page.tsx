@@ -10,7 +10,7 @@ import { apiKeyStatus, readApiKey } from "@/lib/api-key";
 import { readPreference } from "@/lib/generation/preference";
 import { isProvider } from "@/lib/generation/providers";
 import { readSettings } from "@/lib/generation/settings";
-import { generationRoster } from "@/lib/generation/status";
+import { generationRoster, isReadable, modelOptions } from "@/lib/generation/status";
 import { viewerOf } from "@/lib/grants/store";
 import { can, canManageVoices, canViewVoices } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -60,12 +60,9 @@ export default async function Page({
     .then((key) => (key ? generationRoster({ apiKey: key }, lang) : null))
     .then((roster) => {
       if (!roster) return null;
-      const readable = !(roster.error && roster.voiceIds.size === 0);
       return {
-        models: readable
-          ? roster.models.map((model) => ({ id: model.id, name: model.name }))
-          : null,
-        existing: readable ? [...roster.voiceIds.keys()] : null,
+        models: modelOptions(roster),
+        existing: isReadable(roster) ? [...roster.voiceIds.keys()] : null,
         error: roster.error,
       };
     });
