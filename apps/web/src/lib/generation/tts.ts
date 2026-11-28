@@ -20,7 +20,7 @@ import {
   type ElevenLabsOptions,
 } from "@/lib/voices/elevenlabs";
 
-import type { VoiceSettings } from "./config";
+import { sentVoiceSettings, type VoiceSettings } from "./config";
 import { classifyUpstream, failure, type Failure } from "./errors";
 import { trimLeadIn, withLeadIn } from "./leadin";
 import { wordStarts, type Alignment, type WordStart } from "./word-times";
@@ -142,7 +142,7 @@ export function buildPayload(request: SpeechRequest): Record<string, unknown> {
     // most damaged by the ramp-up, and it would never have thought to ask.
     text: withLeadIn(request.text, request.modelId),
     model_id: request.modelId,
-    voice_settings: request.voiceSettings,
+    voice_settings: sentVoiceSettings(request.modelId, request.voiceSettings),
   };
   // Omitted rather than sent as null when the strategy is "none": Python omits the key, and
   // a null seed is a value ElevenLabs would have to interpret.

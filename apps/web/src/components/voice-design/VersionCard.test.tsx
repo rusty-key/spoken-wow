@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Design } from "@/lib/voice-design/types";
 
@@ -10,6 +10,9 @@ import { WorkbenchContext, type Workbench } from "./context";
 import type { SlotView } from "./Workbench";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+
+// jsdom has no ResizeObserver, which the settings dialog's sliders measure with.
+beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 
 afterEach(() => {
   cleanup();
@@ -615,4 +618,30 @@ test("tells someone who is not the voice's holder that the holder's own settings
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [] })));
   await userEvent.click(button);
   expect(within(await screen.findByRole("dialog")).getByText(/voiced by this voice's holder/)).toBeTruthy();
+});
+
+test("offers only the voice settings the chosen model takes, as sliders", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [{ id: "eleven_v4", name: "Eleven v4" }, { id: "eleven_v3", name: "Eleven v3" }] })));
+  render(card(DESIGN, { lang: "deDE" }));
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("option", { name: "Eleven v3" });
+
+  // v4 takes stability and similarity alone.
+  const names = () => within(dialog).queryAllByRole("slider").map((slider) => document.getElementById(slider.getAttribute("aria-labelledby")!)?.textContent);
+  expect(names()).toEqual(["Stability", "Similarity"]);
+  expect(within(dialog).getByRole("slider", { name: "Stability" }).getAttribute("aria-valuenow")).toBe(String(context.own.voiceSettings.stability));
+  expect(within(dialog).queryByLabelText("Speaker boost")).toBeNull();
+
+  await userEvent.selectOptions(within(dialog).getByLabelText("Model"), "eleven_v3");
+  expect(names()).toEqual(["Stability", "Similarity", "Style"]);
+  expect(within(dialog).getByLabelText("Speaker boost")).toBeTruthy();
+
+  // A step of the slider is what is saved.
+  within(dialog).getByRole("slider", { name: "Stability" }).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => Response.json({ settings: { ...JSON.parse(String(init.body)), rate: 1 } }));
+  vi.stubGlobal("fetch", fetchMock);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save for this voice" }));
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ modelId: "eleven_v3", voiceSettings: { stability: 0.55 } });
 });
