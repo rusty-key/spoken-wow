@@ -24,11 +24,13 @@ import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
 import { otherSampleLines, sameSampleLines } from "./lines";
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
-import { readDesign, replaceSamples } from "./store";
+import { listDesigns, readDesign, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
+  /** The slot's versions, newest first. */
+  slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   lines: (lang: Lang) => Promise<readonly CorpusLine[]>;
   /**
    * What the caller's request would send for a line, shaped as regeneration shapes it, with
@@ -54,6 +56,7 @@ async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: stri
 
 const LIVE: SampleDeps = {
   read: readDesign,
+  slotDesigns: listDesigns,
   lines: async (lang) => (await corpus(lang)).lines,
   shaper,
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
@@ -89,7 +92,9 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
   if (refused) throw new DesignError(refused, 403);
 
   const corpusLines = await deps.lines(input.lang);
-  const heard = design.samples.map((sample) => sample.lineId);
+  // A new version starts on the lines the slot was last judged on, so it is heard beside the last.
+  const source = design.samples.length > 0 ? design : (await deps.slotDesigns(input.lang, design.slot)).find((other) => other.samples.length > 0);
+  const heard = (source?.samples ?? []).map((sample) => sample.lineId);
   // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
   const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
   if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);

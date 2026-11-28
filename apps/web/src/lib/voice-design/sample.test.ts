@@ -31,6 +31,7 @@ const DESIGN = {
 function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): SampleDeps {
   return {
     read: vi.fn(async () => ({ ...DESIGN, ...design })),
+    slotDesigns: async () => [],
     lines: async () => LINES,
     shaper: async (_lang, _settings, direction) => (l) => `${direction ? `${direction} ` : ""}[gruff] ${l.text}`,
     settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 }, seedStrategy: "npc" }) as never,
@@ -109,6 +110,15 @@ describe("sampleDesign", () => {
     const ids = samples.map((s) => s.lineId);
     expect(ids).toHaveLength(3);
     expect(ids).toEqual(expect.arrayContaining(["g:def", "q:3:accept"]));
+  });
+
+  it("voices a new version on the lines the slot's previous version was last voiced on", async () => {
+    const more = [...LINES, line("g:def", "Another gossip line, a fresh one."), line("q:3:accept", "Another quest text.")];
+    // v1 was voiced on other lines; v2 has voiced nothing yet.
+    const v1 = { ...DESIGN, id: "d0", version: 1, samples: [{ lineId: "g:def" }, { lineId: "q:3:accept" }, { lineId: "f:1:orc-male-shady" }] } as Design;
+    const d = { ...deps(), lines: async () => more, slotDesigns: async () => [{ ...DESIGN, samples: [] }, v1] as Design[] };
+    await sampleDesign(input, d);
+    expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId)).toEqual(["g:def", "q:3:accept", "f:1:orc-male-shady"]);
   });
 
   it("is the holder's alone, and spends nothing for anybody else", async () => {
