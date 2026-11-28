@@ -8,7 +8,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 import type { Weight } from "@/lib/voice-design/judging";
-import { VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
+import { noteKey, notesOf, VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
 
 import { designAudioUrl, useWorkbench } from "./context";
 import PlayButton from "./PlayButton";
@@ -23,14 +23,16 @@ const USEFUL = { high: "usefulHigh", medium: "usefulMedium", low: "usefulLow" } 
 /** Where a note stands against the summary: its theme, read and left out, or not read. */
 type Placement = { theme: string; usefulness: Weight } | "left-out" | "new";
 
-function placementOf(summary: FeedbackSummary, key: string, note: FeedbackNote): Placement {
-  // Compared by text: a player who changes only their verdict bumps the note's time too.
-  if (summary.read[key] !== note.note) return "new";
-  const theme = summary.categories.find((category) => category.notes.includes(key));
-  return theme ? { theme: theme.name, usefulness: theme.usefulness } : "left-out";
+function themesOf(summary: FeedbackSummary): Map<string, FeedbackSummary["categories"][number]> {
+  return new Map(summary.categories.flatMap((category) => category.notes.map((key) => [key, category] as const)));
 }
 
-export const pickKey = (showingId: number, voter: string) => `${showingId}|${voter}`;
+function placementOf(summary: FeedbackSummary, themes: ReturnType<typeof themesOf>, key: string, note: FeedbackNote): Placement {
+  // Compared by text: a player who changes only their verdict bumps the note's time too.
+  if (summary.read[key] !== note.note) return "new";
+  const theme = themes.get(key);
+  return theme ? { theme: theme.name, usefulness: theme.usefulness } : "left-out";
+}
 
 export const verdictLabels = (t: ReturnType<typeof useUiText>["voiceDesign"]): Record<Verdict, string> => ({
   fits: t.verdictFits,
@@ -66,9 +68,10 @@ export default function FeedbackResults({
   if (design.showings.length === 0) return null;
   const verdict = verdictLabels(t);
   const summary = design.feedbackSummary;
-  const notes = design.showings.flatMap((showing) => showing.notes.map((note) => ({ key: pickKey(showing.id, note.voter), note })));
+  const notes = notesOf(design.showings);
   const visible = new Set(notes.map(({ key }) => key));
-  const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, key, note) === "new").length : notes.length;
+  const themes = summary ? themesOf(summary) : null;
+  const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, themes!, key, note) === "new").length : notes.length;
   return (
     <section className="vd-feedback" aria-label={t.feedbackLabel}>
       <div className="vd-feedback-head">
@@ -140,7 +143,7 @@ export default function FeedbackResults({
                 {(expanded.has(showing.id)
                   ? showing.notes
                   : // A ticked note still goes with the verdict, so folding never hides it.
-                    showing.notes.filter((note, index) => index < NOTES_SHOWN || picked.has(pickKey(showing.id, note.voter)))
+                    showing.notes.filter((note, index) => index < NOTES_SHOWN || picked.has(noteKey(showing.id, note.voter)))
                 ).map((note) => (
                   <li key={note.voter} className="vd-review">
                     {can ? (
@@ -148,9 +151,9 @@ export default function FeedbackResults({
                         className="vd-pick"
                         aria-label={t.pickNote}
                         title={t.pickNoteTitle}
-                        checked={picked.has(pickKey(showing.id, note.voter))}
+                        checked={picked.has(noteKey(showing.id, note.voter))}
                         disabled={disabled}
-                        onCheckedChange={(on) => onPick(pickKey(showing.id, note.voter), on === true)}
+                        onCheckedChange={(on) => onPick(noteKey(showing.id, note.voter), on === true)}
                       />
                     ) : null}
                     <span className="vd-tag" data-verdict={note.verdict}>
@@ -160,7 +163,7 @@ export default function FeedbackResults({
                       {note.who ?? t.anonymous} · {day(note.at)}
                     </span>
                     <span className="vd-review-note">{note.note}</span>
-                    {summary ? <PlacementTag placement={placementOf(summary, pickKey(showing.id, note.voter), note)} /> : null}
+                    {summary ? <PlacementTag placement={placementOf(summary, themes!, noteKey(showing.id, note.voter), note)} /> : null}
                     {can ? (
                       <button
                         type="button"
@@ -202,23 +205,15 @@ export default function FeedbackResults({
 
 function PlacementTag({ placement }: { placement: Placement }) {
   const t = useUiText().voiceDesign;
-  if (placement === "new") {
-    return (
-      <span className="vd-tag vd-tip" data-placement="new" data-tip={t.noteNewTitle} tabIndex={0}>
-        {t.noteNew}
-      </span>
-    );
-  }
-  if (placement === "left-out") {
-    return (
-      <span className="vd-tag vd-tip" data-placement="left-out" data-tip={t.noteLeftOutTitle} tabIndex={0}>
-        {t.noteLeftOut}
-      </span>
-    );
-  }
+  const [data, tip, label] =
+    placement === "new"
+      ? [{ "data-placement": "new" }, t.noteNewTitle, t.noteNew]
+      : placement === "left-out"
+        ? [{ "data-placement": "left-out" }, t.noteLeftOutTitle, t.noteLeftOut]
+        : [{ "data-useful": placement.usefulness }, t.noteInSummaryTitle, placement.theme];
   return (
-    <span className="vd-tag vd-tip" data-useful={placement.usefulness} data-tip={t.noteInSummaryTitle} tabIndex={0}>
-      {placement.theme}
+    <span className="vd-tag vd-tip" {...data} data-tip={tip} tabIndex={0}>
+      {label}
     </span>
   );
 }

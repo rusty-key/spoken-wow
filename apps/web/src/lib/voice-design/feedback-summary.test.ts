@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CLAUDE_MODEL } from "./claude";
-import { buildSummaryText, notesOf, parseSummary, summariseFeedback, type SummaryNote } from "./feedback-summary";
+import { buildSummaryText, parseSummary, summariseFeedback, type SummaryNote } from "./feedback-summary";
+import { notesOf, type Verdict } from "./types";
 
+const said = (voter: string, verdict: Verdict, note: string): SummaryNote => ({ key: `7|${voter}`, note: { voter, who: null, verdict, note, at: "2026-11-28T00:00:00Z" } });
 const NOTES: SummaryNote[] = [
-  { key: "7|a:1", verdict: "off", note: "Sounds like a gruff human, not an orc" },
-  { key: "7|a:2", verdict: "close", note: "needs to be deeper" },
-  { key: "7|a:3", verdict: "off", note: "Dont like the voice" },
-  { key: "7|a:4", verdict: "off", note: "All the voices should be British!" },
+  said("a:1", "off", "Sounds like a gruff human, not an orc"),
+  said("a:2", "close", "needs to be deeper"),
+  said("a:3", "off", "Dont like the voice"),
+  said("a:4", "off", "All the voices should be British!"),
 ];
 
 const category = (over: Record<string, unknown>) => ({ name: "x", summary: "s", usefulness: "medium", why: "w", notes: [], ...over });
@@ -46,8 +48,8 @@ describe("parseSummary", () => {
 describe("buildSummaryText", () => {
   it("numbers the notes in the order given, with each verdict", () => {
     const text = buildSummaryText({ slot: "orc-male-shady", version: 3, prompt: "A gruff orc.", notes: NOTES.slice(0, 2) });
-    expect(text).toContain('1. [doesn\'t fit] "Sounds like a gruff human, not an orc"');
-    expect(text).toContain('2. [close] "needs to be deeper"');
+    expect(text).toContain('1. [Doesn\'t fit] "Sounds like a gruff human, not an orc"');
+    expect(text).toContain('2. [Close] "needs to be deeper"');
     expect(text).toContain("v3");
   });
 });

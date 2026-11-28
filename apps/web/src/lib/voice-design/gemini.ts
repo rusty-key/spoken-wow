@@ -11,7 +11,7 @@ import { failure } from "@/lib/voices/elevenlabs";
 
 import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, type Difference } from "./judging";
 import { withEnding } from "./limits";
-import { JUDGE_NAME, type GeminiResult, type PlayerNote, type Review, type Verdict } from "./types";
+import { JUDGE_NAME, VERDICT_PROMPT, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -209,8 +209,6 @@ export type ReviseInput = {
   numbers: string;
 };
 
-/** The player's answer as Gemini reads it: prompt text, so English whatever the page's language. */
-const ANSWER: Record<Verdict, string> = { fits: "Fits", close: "Close", off: "Doesn't fit", skip: "Skipped" };
 
 /** How long an old version's prompt is shown: enough to see what it tried. */
 const OLD_PROMPT_CHARS = 200;
@@ -226,7 +224,7 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
   if (entry.reviews.length === 0) lines.push("  - not reviewed");
   for (const review of entry.reviews) {
     lines.push(`  - verdict ${review.status}. Reviewer's note: ${review.note ? `"${review.note}" [${state}]` : "(none)"}`);
-    for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${ANSWER[pick.verdict]}: ${pick.note}"`);
+    for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`);
     for (const seen of review.observations) {
       lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with the live take (how ${v} sounds, NOT a wish): "${seen.note}"`);
       if (seen.fixes?.length) lines.push(`    ${JUDGE_NAME[seen.by]}'s suggested prompt changes for ${v}: ${JSON.stringify(seen.fixes)}`);

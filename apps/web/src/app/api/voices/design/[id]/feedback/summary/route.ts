@@ -2,8 +2,9 @@
 import { requireApiKey } from "@/lib/generation/authz";
 import { DesignError, failed, requireDesigner } from "@/lib/voice-design/access";
 import { CLAUDE_MODEL } from "@/lib/voice-design/claude";
-import { notesOf, summariseFeedback } from "@/lib/voice-design/feedback-summary";
+import { summariseFeedback } from "@/lib/voice-design/feedback-summary";
 import { readDesign, saveFeedbackSummary } from "@/lib/voice-design/store";
+import { notesOf } from "@/lib/voice-design/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -22,7 +23,7 @@ export async function POST(request: Request, context: Context) {
     const notes = notesOf(design.showings);
     if (notes.length === 0) throw new DesignError(`players have left no notes on v${design.version} to summarise`);
     const categories = await summariseFeedback({ apiKey: key, slot: design.slot, version: design.version, prompt: design.prompt, notes });
-    const read = Object.fromEntries(notes.map((note) => [note.key, note.note]));
+    const read = Object.fromEntries(notes.map(({ key, note }) => [key, note.note]));
     await saveFeedbackSummary(lang, id, { categories, read, model: CLAUDE_MODEL, userId: session.user.id });
     // Deleted while Claude answered: the save wrote nothing.
     const saved = await readDesign(lang, id);

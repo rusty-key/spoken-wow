@@ -146,11 +146,12 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
   ]);
   const byShowing = new Map<string, FeedbackRow[]>();
   for (const f of feedback) byShowing.set(f.showingId, [...(byShowing.get(f.showingId) ?? []), f]);
+  const summaryOf = new Map(summaries.map((m) => [m.designId, m]));
   return rows.map((row) => {
     const shown = showings.filter((s) => s.designId === row.id);
     const own = samples.filter((s) => s.designId === row.id);
     const heard = shown.find((s) => s.isPublic);
-    const summary = summaries.find((m) => m.designId === row.id);
+    const summary = summaryOf.get(row.id);
     return {
       ...row,
       voiceDeletedAt: row.voiceDeletedAt?.toISOString() ?? null,

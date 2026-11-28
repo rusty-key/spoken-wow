@@ -48,6 +48,12 @@ export type Verdict = "fits" | "close" | "off" | "skip";
 
 export const VERDICTS: readonly Verdict[] = ["fits", "close", "off", "skip"];
 
+/** The player's answer as a model reads it: prompt text, so English whatever the page's language. */
+export const VERDICT_PROMPT: Record<Verdict, string> = { fits: "Fits", close: "Close", off: "Doesn't fit", skip: "Skipped" };
+
+/** What a note is named by across the page, the stored summary and the verdict's picks. */
+export const noteKey = (showingId: number, voter: string) => `${showingId}|${voter}`;
+
 export type FeedbackNote = {
   /** `u:<userId>` or `a:<uuid>`: what Hide names the note by. */
   voter: string;
@@ -71,6 +77,13 @@ export type Showing = {
   /** The version has been voiced again since: its votes are about `samples`, not its lines now. */
   linesChanged: boolean;
 };
+
+/** Every visible note of a version's rounds, newest first, with its key. */
+export function notesOf(showings: readonly Pick<Showing, "id" | "notes">[]): { key: string; note: FeedbackNote }[] {
+  return showings
+    .flatMap((showing) => showing.notes.map((note) => ({ key: noteKey(showing.id, note.voter), note })))
+    .sort((a, b) => b.note.at.localeCompare(a.note.at));
+}
 
 export type ShownLine = { sha256: string; text: string | null; npcName: string | null };
 
