@@ -24,11 +24,12 @@ import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
 import { otherSampleLines, sameSampleLines } from "./lines";
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
-import { readDesign, replaceSamples } from "./store";
+import { listDesigns, readDesign, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
+  slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   lines: (lang: Lang) => Promise<readonly CorpusLine[]>;
   /**
    * What the caller's request would send for a line, shaped as regeneration shapes it, with
@@ -54,6 +55,7 @@ async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: stri
 
 const LIVE: SampleDeps = {
   read: readDesign,
+  slotDesigns: listDesigns,
   lines: async (lang) => (await corpus(lang)).lines,
   shaper,
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
@@ -83,13 +85,26 @@ export async function sampleDesign(input: SampleInput, deps: SampleDeps = LIVE):
   return deps.lock(input.id, () => sampleLocked(input, deps));
 }
 
+/**
+ * The slot's latest version before `design` that has sample lines, so a new version is heard on the
+ * lines the last was judged on. Optional: unreadable, the default lines do.
+ */
+async function previousVoiced(design: Design, lang: Lang, deps: SampleDeps): Promise<Pick<Design, "samples">> {
+  const versions = await deps.slotDesigns(lang, design.slot).catch((error: unknown) => {
+    console.warn(`[voice-design] ${design.slot}'s earlier sample lines:`, error);
+    return [];
+  });
+  const earlier = versions.filter((other) => other.version < design.version && other.samples.length > 0);
+  return earlier.sort((a, b) => b.version - a.version)[0] ?? { samples: [] };
+}
+
 async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
 
   const corpusLines = await deps.lines(input.lang);
-  const heard = design.samples.map((sample) => sample.lineId);
+  const heard = (design.samples.length > 0 ? design : await previousVoiced(design, input.lang, deps)).samples.map((sample) => sample.lineId);
   // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
   const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
   if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);
