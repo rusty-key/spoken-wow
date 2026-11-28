@@ -563,9 +563,9 @@ test("sets this voice's own sample settings over the voicer's, and goes back to 
 
   await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
   const dialog = await screen.findByRole("dialog");
-  // Opened on the voicer's own settings, and nothing to save until one changes.
+  // Opened on the voicer's own settings, which can be pinned as they are.
   const save = within(dialog).getByRole("button", { name: "Save for this voice" }) as HTMLButtonElement;
-  expect(save.disabled).toBe(true);
+  expect(save.disabled).toBe(false);
   expect(within(dialog).queryByRole("button", { name: "Use my settings" })).toBeNull();
   await within(dialog).findByRole("option", { name: "Eleven v3" });
   await userEvent.selectOptions(within(dialog).getByLabelText("Model"), "eleven_v3");
@@ -580,7 +580,39 @@ test("sets this voice's own sample settings over the voicer's, and goes back to 
   rerender(card(DESIGN, { setSampleSettings, sampleSettings: { [DESIGN.slot]: { modelId: "eleven_v3", voiceSettings: context.own.voiceSettings, rate: 1 } } }));
   expect(screen.getByText(/with eleven_v3, this voice.s own settings/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
-  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Use my settings" }));
+  const saved = await screen.findByRole("dialog");
+  // Set, saving again means changing something first.
+  expect((within(saved).getByRole("button", { name: "Save for this voice" }) as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.click(within(saved).getByRole("button", { name: "Use my settings" }));
   expect(fetchMock.mock.calls.at(-1)![1].method).toBe("DELETE");
   expect(setSampleSettings).toHaveBeenLastCalledWith(DESIGN.slot, null);
+});
+
+test("asks for the models again after a failed ask, rather than offering none until a reload", async () => {
+  let calls = 0;
+  const fetchMock = vi.fn(async (url: string) => {
+    if (!url.includes("/models")) return Response.json({});
+    calls += 1;
+    return calls === 1 ? Response.json({ error: "ElevenLabs is down" }, { status: 500 }) : Response.json({ models: [{ id: "eleven_turbo", name: "Eleven Turbo" }] });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  // Another language than the other tests', so the shared ask starts afresh.
+  render(card(DESIGN, { lang: "frFR" }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await screen.findByRole("dialog");
+  await vi.waitFor(() => expect(calls).toBe(1));
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  expect(await within(await screen.findByRole("dialog")).findByRole("option", { name: "Eleven Turbo" })).toBeTruthy();
+  expect(calls).toBe(2);
+});
+
+test("tells someone who is not the voice's holder that the holder's own settings voice it", async () => {
+  render(card({ ...DESIGN, holderId: "someone-else" }));
+  const button = screen.getByRole("button", { name: "Voice settings" });
+  expect(button.getAttribute("title")).toMatch(/holder voices them with their own settings/);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [] })));
+  await userEvent.click(button);
+  expect(within(await screen.findByRole("dialog")).getByText(/voiced by this voice's holder/)).toBeTruthy();
 });

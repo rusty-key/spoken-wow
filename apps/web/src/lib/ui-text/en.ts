@@ -2919,6 +2919,8 @@ export const EN = {
     sampleSettingsHeading: "Voice settings for {slot}",
     sampleSettingsLede: "Sample lines use your own settings for this language ({model}) unless you set this voice's own here. Set here, they hold for every version of this voice, for the whole team.",
     sampleSettingsOwnLede: "This voice uses its own settings, for every version and the whole team. Go back to each voicer's own settings at any time.",
+    sampleSettingsHolderTitle: "Voice settings for this voice's sample lines. Its holder voices them with their own settings now.",
+    sampleSettingsHolderLede: "Sample lines are voiced by this voice's holder, with their own settings for this language, unless you set this voice's own here. Set here, they hold for every version of this voice, for the whole team.",
     sampleSettingsSave: "Save for this voice",
     sampleSettingsReset: "Use my settings",
     holderOnly: "The voice is in {who}'s ElevenLabs account, so only they can voice lines with it.",

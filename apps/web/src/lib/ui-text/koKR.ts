@@ -2833,6 +2833,8 @@ const koKR: Dictionary = {
     sampleSettingsHeading: "{slot} 음성 설정",
     sampleSettingsLede: "여기서 이 음성 전용 설정을 지정하지 않으면 샘플 대사는 이 언어의 내 설정({model})을 씁니다. 여기서 지정하면 이 음성의 모든 버전과 팀 전체에 적용됩니다.",
     sampleSettingsOwnLede: "이 음성은 모든 버전과 팀 전체에 전용 설정을 씁니다. 언제든 각자의 설정으로 되돌릴 수 있습니다.",
+    sampleSettingsHolderTitle: "이 음성의 샘플 대사 설정입니다. 지금은 음성 보유자가 자기 설정으로 만듭니다.",
+    sampleSettingsHolderLede: "여기서 이 음성 전용 설정을 지정하지 않으면 샘플 대사는 음성 보유자가 이 언어의 자기 설정으로 만듭니다. 여기서 지정하면 이 음성의 모든 버전과 팀 전체에 적용됩니다.",
     sampleSettingsSave: "이 음성에 저장",
     sampleSettingsReset: "내 설정 사용",
     holderOnly: "음성이 {who}의 ElevenLabs 계정에 있어서 그 사람만 이 음성으로 대사를 녹음할 수 있습니다.",

@@ -2836,6 +2836,8 @@ const frFR: Dictionary = {
     sampleSettingsHeading: "Réglages de voix pour {slot}",
     sampleSettingsLede: "Les lignes d'exemple utilisent tes propres réglages pour cette langue ({model}), sauf si tu fixes ici ceux de cette voix. Fixés ici, ils valent pour chaque version de cette voix et pour toute l'équipe.",
     sampleSettingsOwnLede: "Cette voix a ses propres réglages, pour chaque version et toute l'équipe. Tu peux revenir à tout moment aux réglages de chacun.",
+    sampleSettingsHolderTitle: "Réglages des lignes d'exemple de cette voix. Pour l'instant, son détenteur les dit avec ses propres réglages.",
+    sampleSettingsHolderLede: "Les lignes d'exemple sont dites par le détenteur de cette voix, avec ses propres réglages pour cette langue, sauf si tu fixes ici ceux de cette voix. Fixés ici, ils valent pour chaque version de cette voix et pour toute l'équipe.",
     sampleSettingsSave: "Enregistrer pour cette voix",
     sampleSettingsReset: "Utiliser mes réglages",
     holderOnly: "La voix est dans le compte ElevenLabs de {who}, seule cette personne peut doubler des répliques avec.",

@@ -2838,6 +2838,8 @@ const deDE: Dictionary = {
     sampleSettingsHeading: "Stimmeinstellungen für {slot}",
     sampleSettingsLede: "Beispielzeilen nutzen deine eigenen Einstellungen für diese Sprache ({model}), außer du setzt hier eigene für diese Stimme. Hier gesetzt, gelten sie für jede Version dieser Stimme und fürs ganze Team.",
     sampleSettingsOwnLede: "Diese Stimme nutzt eigene Einstellungen, für jede Version und das ganze Team. Du kannst jederzeit zu den Einstellungen der jeweiligen Person zurück.",
+    sampleSettingsHolderTitle: "Stimmeinstellungen für die Beispielzeilen dieser Stimme. Jetzt spricht sie die Person, die die Stimme hält, mit ihren eigenen Einstellungen.",
+    sampleSettingsHolderLede: "Beispielzeilen spricht die Person, die diese Stimme hält, mit ihren eigenen Einstellungen für diese Sprache, außer du setzt hier eigene für diese Stimme. Hier gesetzt, gelten sie für jede Version dieser Stimme und fürs ganze Team.",
     sampleSettingsSave: "Für diese Stimme speichern",
     sampleSettingsReset: "Meine Einstellungen nutzen",
     holderOnly: "Die Stimme liegt im ElevenLabs-Konto von {who}, nur diese Person kann damit Zeilen vertonen.",

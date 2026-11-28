@@ -2835,6 +2835,8 @@ const ptBR: Dictionary = {
     sampleSettingsHeading: "Ajustes de voz de {slot}",
     sampleSettingsLede: "As falas de amostra usam seus ajustes para este idioma ({model}), a menos que você defina aqui os desta voz. Definidos aqui, valem para cada versão desta voz e para toda a equipe.",
     sampleSettingsOwnLede: "Esta voz usa ajustes próprios, para cada versão e toda a equipe. Você pode voltar aos ajustes de cada um a qualquer momento.",
+    sampleSettingsHolderTitle: "Ajustes das falas de amostra desta voz. Agora quem tem a voz as grava com os próprios ajustes.",
+    sampleSettingsHolderLede: "As falas de amostra são gravadas por quem tem esta voz, com os próprios ajustes para este idioma, a menos que você defina aqui os desta voz. Definidos aqui, valem para cada versão desta voz e para toda a equipe.",
     sampleSettingsSave: "Salvar para esta voz",
     sampleSettingsReset: "Usar meus ajustes",
     holderOnly: "A voz está na conta do ElevenLabs de {who}, então só essa pessoa pode gravar falas com ela.",

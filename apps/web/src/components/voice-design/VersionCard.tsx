@@ -522,7 +522,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               </ul>
               {can && hasVoice ? (
                 <div className="vd-step">
-                  <SampleSettingsDialog slot={slot.name} disabled={busy !== null} />
+                  <SampleSettingsDialog slot={slot.name} holds={holds} disabled={busy !== null} />
                   {holds ? (
                     <>
                       <input

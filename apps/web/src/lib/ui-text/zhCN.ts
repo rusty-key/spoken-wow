@@ -2786,6 +2786,8 @@ const zhCN: Dictionary = {
     sampleSettingsHeading: "{slot} 的声音设置",
     sampleSettingsLede: "除非在这里为这个声音设定专属设置，示例台词会使用你在这个语言下的设置（{model}）。在这里设定后，对这个声音的每个版本和全队都生效。",
     sampleSettingsOwnLede: "这个声音使用专属设置，对每个版本和全队生效。随时可以改回各人自己的设置。",
+    sampleSettingsHolderTitle: "这个声音示例台词的设置。目前由声音的持有人用自己的设置生成。",
+    sampleSettingsHolderLede: "除非在这里为这个声音设定专属设置，示例台词由声音的持有人用其在这个语言下的设置生成。在这里设定后，对这个声音的每个版本和全队都生效。",
     sampleSettingsSave: "为这个声音保存",
     sampleSettingsReset: "使用我的设置",
     holderOnly: "这个语音在 {who} 的 ElevenLabs 账户中，只有对方能用它配台词。",

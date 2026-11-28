@@ -2835,6 +2835,8 @@ const esES: Dictionary = {
     sampleSettingsHeading: "Ajustes de voz de {slot}",
     sampleSettingsLede: "Las líneas de muestra usan tus ajustes para este idioma ({model}), salvo que fijes aquí los de esta voz. Fijados aquí, valen para cada versión de esta voz y para todo el equipo.",
     sampleSettingsOwnLede: "Esta voz usa sus propios ajustes, para cada versión y todo el equipo. Puedes volver cuando quieras a los ajustes de cada uno.",
+    sampleSettingsHolderTitle: "Ajustes de las líneas de muestra de esta voz. Ahora las dice quien tiene la voz, con sus propios ajustes.",
+    sampleSettingsHolderLede: "Las líneas de muestra las dice quien tiene esta voz, con sus propios ajustes para este idioma, salvo que fijes aquí los de esta voz. Fijados aquí, valen para cada versión de esta voz y para todo el equipo.",
     sampleSettingsSave: "Guardar para esta voz",
     sampleSettingsReset: "Usar mis ajustes",
     holderOnly: "La voz está en la cuenta de ElevenLabs de {who}, así que solo esa persona puede locutar frases con ella.",
