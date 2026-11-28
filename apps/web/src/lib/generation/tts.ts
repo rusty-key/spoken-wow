@@ -2,8 +2,8 @@
  * Turning a line's text into an mp3.
  *
  * The only generator there is. The Python CLI had its own, synthesize.py, whose payload
- * this still matches -- same model, same voice_settings object, same optional seed, and no
- * output_format -- because much of the archive was cut by it, and the addon resolves a
+ * this still matches -- same model, same optional seed, no output_format, and the same
+ * voice_settings less what a model does not take (config.ts voiceSettingsOf) -- because much of the archive was cut by it, and the addon resolves a
  * sound by filename and cannot tell which made it. That generator is retired: every take
  * is cut here, by the site.
  *

@@ -5,7 +5,8 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { VOICE_CONFIG_DIR } from "@/lib/paths";
-import { FALLBACK, fromFileShape, isSeedStrategy } from "./config";
+import { FALLBACK, fromFileShape, isSeedStrategy, voiceSettingsOf } from "./config";
+import { PHONEME_SYNTAX } from "./lexicon";
 import {
   generationPath,
   pronunciationPath,
@@ -143,5 +144,20 @@ describe("paths", () => {
   it("names the files the Python side reads", () => {
     expect(generationPath("/x")).toBe(path.join("/x", "generation.json"));
     expect(pronunciationPath("/x")).toBe(path.join("/x", "pronunciation.json"));
+  });
+});
+
+describe("voiceSettingsOf", () => {
+  it("gives v4 and v4 Turbo stability and similarity, and every other model all four", () => {
+    expect(voiceSettingsOf("eleven_v4")).toEqual(["stability", "similarity_boost"]);
+    expect(voiceSettingsOf("eleven_v4_turbo")).toEqual(["stability", "similarity_boost"]);
+    expect(voiceSettingsOf("eleven_v3")).toEqual(["stability", "similarity_boost", "style", "use_speaker_boost"]);
+    // A variant not yet known keeps what it took before.
+    expect(voiceSettingsOf("eleven_v4_flash")).toHaveLength(4);
+  });
+
+  it("agrees with the lexicon on which models are v4", () => {
+    const v4 = Object.keys(PHONEME_SYNTAX).filter((model) => PHONEME_SYNTAX[model as keyof typeof PHONEME_SYNTAX] === "slash");
+    expect(v4.every((model) => voiceSettingsOf(model).length === 2)).toBe(true);
   });
 });

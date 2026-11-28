@@ -24,7 +24,7 @@ import { corpus } from "@/lib/quests/catalogue";
 import { PREVIEW_DIR } from "@/lib/paths";
 import type { ElevenLabsOptions } from "@/lib/voices/elevenlabs";
 
-import type { GenerationConfig } from "./config";
+import { sentVoiceSettings, type GenerationConfig } from "./config";
 import { honoursPhonemes, kindOf, phonemeSyntax, type LexiconEntry } from "./lexicon";
 import type { PreviewMode } from "./preview-modes";
 
@@ -206,7 +206,7 @@ export function previewKey(input: {
         text: input.text,
         voiceId: input.voiceId,
         modelId: input.config.modelId,
-        settings: input.config.voiceSettings,
+        settings: sentVoiceSettings(input.config.modelId, input.config.voiceSettings),
       }),
     )
     .digest("hex");

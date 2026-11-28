@@ -80,6 +80,13 @@ describe("sampleDesign", () => {
     expect(vi.mocked(d.replace).mock.calls[0][3]).toEqual({ model: "eleven_multilingual_v2", settings: { stability: 0.8, similarity_boost: 0.5, style: 0, use_speaker_boost: false } });
   });
 
+  it("records only the settings a v4 model was sent", async () => {
+    const override = async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.8, similarity_boost: 0.5, style: 0.3, use_speaker_boost: true } });
+    const d = deps({}, { override });
+    await sampleDesign(input, d);
+    expect(vi.mocked(d.replace).mock.calls[0][3]).toEqual({ model: "eleven_v4", settings: { stability: 0.8, similarity_boost: 0.5 } });
+  });
+
   it("adds the direction asked for to every line", async () => {
     const d = deps();
     await sampleDesign({ ...input, direction: "[thick Scottish accent]" }, d);
