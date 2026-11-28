@@ -30,7 +30,7 @@ const ALL_SETTINGS: readonly VoiceSettingKey[] = ["stability", "similarity_boost
 /** ElevenLabs' v4 models, by exact id: a variant not yet listed keeps the settings every older model takes. */
 export const V4_MODELS = ["eleven_v4", "eleven_v4_turbo"] as const;
 
-export const isV4 = (modelId: string) => (V4_MODELS as readonly string[]).includes(modelId);
+const isV4 = (modelId: string) => (V4_MODELS as readonly string[]).includes(modelId);
 
 /**
  * The voice settings a model takes. ElevenLabs on v4: "Both variants use two voice settings:
