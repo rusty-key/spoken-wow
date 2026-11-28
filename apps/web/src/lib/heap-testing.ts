@@ -10,10 +10,16 @@ export function liveHeap(): number {
   return process.memoryUsage().heapUsed;
 }
 
-/** A WeakRef keeps its target alive until the current job ends, so this waits a turn before collecting. */
+/**
+ * A WeakRef keeps its target alive until the job that made it ends, and a busy test worker can
+ * still hold it a turn later, so this collects over several turns before answering no.
+ */
 export async function isCollected(make: () => object): Promise<boolean> {
   const ref = new WeakRef(make());
-  await new Promise((resolve) => setImmediate(resolve));
-  gc();
-  return ref.deref() === undefined;
+  for (let turn = 0; turn < 10; turn++) {
+    await new Promise((resolve) => setImmediate(resolve));
+    gc();
+    if (ref.deref() === undefined) return true;
+  }
+  return false;
 }
