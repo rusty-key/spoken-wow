@@ -532,7 +532,6 @@ end
 -- The list: a banner for each continent, its zones' lines under it, and the opened zones'
 -- areas. While searching, every match a click could reach, with what holds it opened to show it.
 local function BuildRowList()
-	voiced = {}
 	local list = {}
 	local function Add(rows) for _, row in ipairs(rows) do table.insert(list, row) end end
 	local searching = filter ~= ""
@@ -830,6 +829,7 @@ function SpokenPlaces:RefreshLoreWindow(scrollToSelection)
 	if not list then
 		return
 	end
+	voiced = {}
 	if not selection then
 		LandOnPlayer()
 		scrollToSelection = true
@@ -939,23 +939,37 @@ function SpokenPlaces:ShowLoreFor(mapID, areaKey)
 end
 
 
-local function ZoneEntries(zone)
-	voiced = {}
-	local entries = {}
-	local function Add(mapID, key, label, art)
-		local found = not SpokenPlaces:IsLocked(mapID, key)
-		if (found or not OnlyFound()) and (not OnlyVoiced() or Voiced(mapID, key)) then
-			table.insert(entries, { id = mapID .. ":" .. (key or ""), mapID = mapID, key = key,
-				label = label, icon = art.icon, locked = not found, kind = key and "subzone" or "zone", queueOnShift = key ~= nil })
-		end
-	end
-	Add(zone, nil, ZoneName(zone), C.PlaceIcon(zone))
+local function EachZoneStory(zone, visit)
+	visit(zone, nil, ZoneName(zone))
 	for _, area in ipairs(Areas(zone)) do
-		Add(area.mapID, area.key, area.entry.name or area.key, AreaIcon(area.mapID, area.key))
+		visit(area.mapID, area.key, area.entry.name or area.key)
 	end
 	for _, dungeon in ipairs(DungeonsIn(zone)) do
-		Add(dungeon.mapID, dungeon.key, dungeon.name, C.PlaceIcon(nil, dungeon.dungeon))
+		visit(dungeon.mapID, dungeon.key, dungeon.name, dungeon.dungeon)
 	end
+end
+
+local function ZoneProgress(zone)
+	local found, total = 0, 0
+	EachZoneStory(zone, function(mapID, key)
+		if not OnlyVoiced() or Voiced(mapID, key) then
+			total = total + 1
+			if Found(mapID, key) then found = found + 1 end
+		end
+	end)
+	return found, total
+end
+
+local function ZoneEntries(zone)
+	local entries = {}
+	EachZoneStory(zone, function(mapID, key, label, dungeon)
+		local locked = SpokenPlaces:IsLocked(mapID, key)
+		if (not locked or not OnlyFound()) and (not OnlyVoiced() or Voiced(mapID, key)) then
+			local art = dungeon and C.PlaceIcon(nil, dungeon) or (key and AreaIcon(mapID, key) or C.PlaceIcon(zone))
+			table.insert(entries, { id = mapID .. ":" .. (key or ""), mapID = mapID, key = key,
+				label = label, icon = art.icon, locked = locked, kind = key and "subzone" or "zone", queueOnShift = key ~= nil })
+		end
+	end)
 	return entries
 end
 
@@ -967,6 +981,7 @@ function SpokenPlaces:SetupLoreWindow()
 		label = L.COMPENDIUM_PLACES,
 		browseZones = function() return SpokenPlaces.Zones end,
 		zoneEntries = ZoneEntries,
+		zoneProgress = ZoneProgress,
 		zoneName = ZoneName,
 		order = 1,
 		build = BuildPanel,

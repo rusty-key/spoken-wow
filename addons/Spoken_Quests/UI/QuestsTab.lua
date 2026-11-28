@@ -1820,6 +1820,11 @@ local function OnEvent(_, event, a)
     end
 end
 
+local function ZoneProgress(mapID)
+    local found, total, going = Tally(SetOf(Index().zones[mapID]))
+    return found - going, total
+end
+
 local function ZoneEntries(mapID)
     local entries = {}
     for _, id in ipairs(Index().zones[mapID] or {}) do
@@ -1841,6 +1846,7 @@ function QuestsTab:Setup()
         label = L.COMPENDIUM_QUESTS,
         browseZones = function() return Index().zones end,
         zoneEntries = ZoneEntries,
+        zoneProgress = ZoneProgress,
         -- The first tab, before Zones (1) and Books (2).
         order = 0,
         build = Build,

@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Browse Azeroth’s Compendium by zone.** Choose a zone picture to see its entries. Bosses lists dungeons and raids by name and world bosses by zone. *([anon1231823](https://github.com/anon1231823))*
+- **Browse Azeroth’s Compendium by zone.** Each zone card shows your progress. The Bosses tab has cards for dungeons, raids, and world-boss zones. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.13.2 — 2026-11-27
 

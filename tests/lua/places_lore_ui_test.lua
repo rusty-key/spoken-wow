@@ -952,6 +952,7 @@ do
         if button.row and button.row.mapID == 1411 then card = button end
     end
     assert(card, "Durotar has a zone card on Places")
+    Expect("the card counts discoveries with Unlock Undiscovered Places on", card.progress.text:GetText(), "2 / 3")
     card:Click()
     local area
     for _, button in ipairs(browser.scroll:GetScrollChild().children) do

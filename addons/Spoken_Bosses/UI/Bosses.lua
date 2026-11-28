@@ -737,6 +737,18 @@ local function BrowseCards(add)
 	end
 end
 
+local function ZoneProgress(zone, dungeon)
+	if dungeon then return TallyOf(dungeon, zone) end
+	local found, total = 0, 0
+	for map in pairs(Index().zones[zone]) do
+		if Index().world[map] then
+			local met, all = TallyOf(map, zone)
+			found, total = found + met, total + all
+		end
+	end
+	return found, total
+end
+
 local function ZoneEntries(zone, dungeon)
 	local entries = {}
 	local function Add(map, bosses)
@@ -767,6 +779,7 @@ function Bosses:SetupBosses()
 		browseCards = BrowseCards,
 		currentCard = function() return DungeonCard(Bosses:InstanceMap()) end,
 		zoneEntries = ZoneEntries,
+		zoneProgress = ZoneProgress,
 		order = 3,
 		build = Build,
 		open = function() Bosses:ShowBosses() end,

@@ -333,16 +333,18 @@ local function DungeonReadables(mapID, map, into)
 	return into
 end
 
--- Every readable under `mapID`, its city's and its dungeons' included, each once.
-local function ReadablesIn(mapID, into)
+local function ZoneBooks(mapID, into)
 	into = into or {}
-	local zone = Index().zones[mapID]
-	if zone then
-		for _, ids in pairs(zone) do
-			for _, id in ipairs(ids) do into[id] = true end
-		end
+	for _, ids in pairs(Index().zones[mapID] or {}) do
+		for _, id in ipairs(ids) do into[id] = true end
 	end
 	for map in pairs(Index().dungeons[mapID] or {}) do DungeonReadables(mapID, map, into) end
+	return into
+end
+
+-- Every readable under `mapID`, its city's and its dungeons' included, each once.
+local function ReadablesIn(mapID, into)
+	into = ZoneBooks(mapID, into)
 	for city, around in pairs(CITY_IN) do
 		if around == mapID then ReadablesIn(city, into) end
 	end
@@ -693,8 +695,6 @@ end
 -- A banner for each continent, its zones' lines under it; Other Lands' and Battlegrounds'; then
 -- the groups' banners.
 local function BuildRows()
-	voiced = {}
-	titles = {}
 	if not ByZone() then return TypeRows() end
 	local out = {}
 	local function Add(rows) for _, row in ipairs(rows) do table.insert(out, row) end end
@@ -1123,6 +1123,7 @@ end
 
 function SpokenReadables:RefreshReadables(scrollToSelection)
 	if not list then return end
+	titles, voiced = {}, {}
 	if not selection then
 		LandOnPlayer()
 		scrollToSelection = true
@@ -1223,21 +1224,14 @@ function SpokenReadables:ShowReadables(bookId)
 end
 
 local function ZoneEntries(mapID)
-	titles, voiced = {}, {}
-	local entries, seen = {}, {}
-	local function Add(types)
-		for kind, ids in pairs(types or {}) do
-			for _, id in ipairs(ids) do
-				if not seen[id] and (not OnlyFound() or Found(id)) and (not OnlyVoiced() or Voiced(id)) then
-					seen[id] = true
-					table.insert(entries, { id = id, kind = "readable", book = id, label = Name(id), queueOnShift = true, icon = SpokenReadables:ReadableIcon(kind, id),
-						locked = not Found(id) and not Unlocked() })
-				end
-			end
+	local entries = {}
+	for id in pairs(ZoneBooks(mapID)) do
+		local found = Found(id)
+		if (not OnlyFound() or found) and (not OnlyVoiced() or Voiced(id)) then
+			table.insert(entries, { id = id, kind = "readable", book = id, label = Name(id), queueOnShift = true,
+				icon = SpokenReadables:ReadableIcon(Index().typeOf[id], id), locked = not found and not Unlocked() })
 		end
 	end
-	Add(Index().zones[mapID])
-	for _, types in pairs(Index().dungeons[mapID] or {}) do Add(types) end
 	return entries
 end
 
@@ -1247,6 +1241,7 @@ function SpokenReadables:SetupReadables()
 		label = L.COMPENDIUM_READABLES,
 		browseZones = function() return Index().zones end,
 		zoneEntries = ZoneEntries,
+		zoneProgress = function(mapID) return Tally(ZoneBooks(mapID)) end,
 		order = 2,
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,

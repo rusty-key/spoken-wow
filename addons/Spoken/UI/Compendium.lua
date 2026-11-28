@@ -1051,6 +1051,11 @@ local function Light(row)
 		row.edge:Hide()
 	end
 	row.wash:SetAlpha(chosen and 1 or 0.55)
+	if style == "zoneCard" and row.cardEdges then
+		local border = chosen and EDGE_INK or { 0.49, 0.38, 0.22, 0.65 }
+		for _, edge in ipairs(row.cardEdges) do edge:SetColorTexture(unpack(border)) end
+		row.cardBackground:SetColorTexture(0.16, 0.12, 0.075, chosen and 0.8 or (over and 0.6 or 0.35))
+	end
 	if row.glow then
 		ShowAll(row.glow, style == "banner" and row.bannerArt and (over or chosen))
 		for _, part in ipairs(row.glow) do part:SetAlpha(chosen and 0.25 or 0.15) end
@@ -1450,6 +1455,11 @@ end
 -- line would otherwise keep the banner's bar.
 local function ShowStyle(row, style)
 	if row.bannerParts and style ~= "banner" then ShowAll(row.bannerParts, false) end
+	if row.progress and style ~= "zoneCard" then
+		row.progress:Hide()
+		row.cardBackground:Hide()
+		ShowAll(row.cardEdges, false)
+	end
 	if style ~= nil then row.status:Hide() end
 	row.bannerArt = style == "banner" and row.bannerArt
 end
@@ -1496,6 +1506,9 @@ local function Toggle(row, item, onlyFound, bar)
 	row.toggle:Show()
 end
 
+do
+local CARD_GAP, CARD_HEIGHT = 6, 52
+
 local function GapAbove(items, i)
 	local item, before = items[i], items[i - 1]
 	if not before then return FIRST_GAP end
@@ -1507,7 +1520,7 @@ local function GapAbove(items, i)
 end
 
 local function RowHeight(item)
-	if item.style == "zoneCard" then return 54 end
+	if item.style == "zoneCard" then return CARD_HEIGHT end
 	if item.style == "banner" then return BANNER_ROW end
 	if item.style == "group" then return GROUP_ROW end
 	return LEAF_ROW
@@ -1516,7 +1529,76 @@ end
 -- The gap above `items[i]` and its height, in whole screen pixels: unrounded, a 28 bar at 33.6 px drew 33 px
 -- tall here and 34 there.
 local function RowSpan(child, items, i)
-	return Pixels(child, GapAbove(items, i), 0), Pixels(child, RowHeight(items[i]), 1)
+	local height = Pixels(child, RowHeight(items[i]), 1)
+	if items[i].style == "zoneCard" then
+		local line = math.floor((i - 1) / 2)
+		local y = Pixels(child, LIST_TOP + FIRST_GAP, 0) + line * (height + Pixels(child, CARD_GAP, 0))
+		return 0, height, y
+	end
+	return Pixels(child, GapAbove(items, i), 0), height
+end
+
+local function Outline(frame, r, g, b, a)
+	local edges = {}
+	local corners = {
+		{ "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+		{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" },
+	}
+	for i, points in ipairs(corners) do
+		local edge = frame:CreateTexture(nil, "BORDER", nil, 1)
+		edge:SetPoint(points[1], frame, points[1])
+		edge:SetPoint(points[2], frame, points[2])
+		if i <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+		edge:SetColorTexture(r, g, b, a)
+		edges[i] = edge
+	end
+	return edges
+end
+
+local function DrawCard(row, item)
+	if not row.progress then
+		row.cardBackground = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+		row.cardBackground:SetAllPoints(row)
+		row.cardEdges = Outline(row, 0.49, 0.38, 0.22, 0.65)
+		local bar = CreateFrame("StatusBar", nil, row)
+		bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 48, 9)
+		bar:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -7, 9)
+		bar:SetHeight(13)
+		bar:SetStatusBarTexture([[Interface\TargetingFrame\UI-StatusBar]])
+		bar:SetStatusBarColor(0.27, 0.56, 0.15)
+		bar:SetMinMaxValues(0, 1)
+		local background = bar:CreateTexture(nil, "BACKGROUND")
+		background:SetAllPoints(bar)
+		background:SetColorTexture(0, 0, 0, 0.78)
+		Outline(bar, 0.43, 0.36, 0.24, 0.95)
+		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		bar.text:SetPoint("CENTER")
+		row.progress = bar
+	end
+
+	local art = C.PlaceIcon(item.mapID, item.dungeon)
+	row.toggle:ClearAllPoints()
+	row.toggle:SetVertexColor(1, 1, 1)
+	row.toggle:SetAlpha(1)
+	row.toggle:SetDesaturated(false)
+	row.toggle:SetTexture(art.icon)
+	row.toggle:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
+	row.toggle:SetSize(34, 34)
+	row.toggle:SetPoint("LEFT", row, "LEFT", 7, 0)
+	row.toggle:Show()
+	row.lock:Hide()
+	row.count:Hide()
+	RowFont(row, "zoneCard", "GameFontNormalSmall")
+	row.label:SetPoint("LEFT", row, "LEFT", 48, 9)
+	row.label:SetPoint("RIGHT", row, "RIGHT", -7, 9)
+	row.label:SetText(item.label)
+	Tint(row.label, NAME_INK)
+
+	row.progress:SetValue(Share(item))
+	row.progress.text:SetText(Number(item.count) .. " / " .. Number(item.total))
+	row.progress:Show()
+	row.cardBackground:Show()
+	ShowAll(row.cardEdges, true)
 end
 
 local function DrawBanner(row, item, onlyFound)
@@ -1661,12 +1743,20 @@ function List:Render()
 		if item.style == "banner" then underBanner = true end
 		local row = self:AcquireRow(i)
 		row.row = item
-		local gap, height = RowSpan(self.child, items, i)
-		y = y + gap
+		local gap, height, cardTop = RowSpan(self.child, items, i)
+		y = cardTop or (y + gap)
 		row:SetHeight(height)
 		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
-		row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
+		if cardTop and i % 2 == 1 then
+			row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
+			row:SetPoint("TOPRIGHT", self.child, "TOP", -CARD_GAP / 2, -y)
+		elseif cardTop then
+			row:SetPoint("TOPLEFT", self.child, "TOP", CARD_GAP / 2, -y)
+			row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
+		else
+			row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
+			row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
+		end
 		y = y + height
 
 		ShowStyle(row, item.style)
@@ -1682,26 +1772,7 @@ function List:Render()
 		elseif item.style == "group" then
 			DrawGroup(row, item, indent, onlyFound)
 		elseif item.style == "zoneCard" then
-			local art = C.PlaceIcon(item.mapID, item.dungeon)
-			row.toggle:ClearAllPoints()
-			row.toggle:SetVertexColor(1, 1, 1)
-			row.toggle:SetAlpha(1)
-			row.toggle:SetDesaturated(false)
-			row.toggle:SetTexture(art.icon)
-			row.toggle:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
-			row.toggle:SetSize(46, 46)
-			row.toggle:SetPoint("LEFT", row, "LEFT", 4, 0)
-			row.toggle:Show()
-			row.lock:Hide()
-			RowFont(row, "zoneCard", "GameFontNormal")
-			row.label:SetPoint("LEFT", row, "LEFT", 62, 7)
-			row.label:SetPoint("RIGHT", row, "RIGHT", -8, 7)
-			row.label:SetText(item.label)
-			Tint(row.label, NAME_INK)
-			row.count:SetPoint("LEFT", row, "LEFT", 62, -10)
-			row.count:SetText(item.continent)
-			row.count:SetTextColor(0.72, 0.7, 0.66)
-			row.count:Show()
+			DrawCard(row, item)
 		else
 			DrawLeaf(row, item, indent)
 		end
@@ -1743,8 +1814,8 @@ end
 function List:ScrollToSelection(items)
 	local y = Pixels(self.child, LIST_TOP, 0)
 	for i, item in ipairs(items) do
-		local gap, height = RowSpan(self.child, items, i)
-		y = y + gap
+		local gap, height, cardTop = RowSpan(self.child, items, i)
+		y = cardTop or (y + gap)
 		if self.opts.isSelected and self.opts.isSelected(item) then
 			local viewHeight = self.scroll:GetHeight() or 0
 			-- GetVerticalScrollRange is stale until the next layout pass, right after
@@ -1757,6 +1828,7 @@ function List:ScrollToSelection(items)
 		y = y + height
 	end
 	return false
+end
 end
 
 --- Whether the list as last drawn holds a row `test(item)` says yes to.

@@ -15,9 +15,9 @@ function Browser:Cards()
 		if not info then return end
 		local name = dungeon and C.DungeonName(dungeon) or (self.tab.zoneName and self.tab.zoneName(zone) or info.name)
 		if name and string.find(string.lower(name), self.list.filter, 1, true) then
-			local continent = C.ContinentOf(zone)
-			local card = { style = "zoneCard", id = id, mapID = zone, dungeon = dungeon, label = name,
-				continent = continent and C.MapName(continent) or "" }
+			local count, total = self.tab.zoneProgress(zone, dungeon)
+			local card = { style = "zoneCard", id = id, mapID = zone, dungeon = dungeon,
+				label = name, count = count, total = total }
 			table.insert(rows, card)
 			visible[id] = card
 		end
