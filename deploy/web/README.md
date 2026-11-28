@@ -195,14 +195,16 @@ ssh -L 3002:127.0.0.1:3002 "$SPOKEN_DROPLET"     # then http://127.0.0.1:3002
 ### Checking it
 
 ```bash
-curl -fsS 'https://spoken.quest/api/quests/search?q=thrall&filter=npc' | grep Thrall
-curl -fsS 'https://spoken.quest/api/places/search' | head -c 200
+# the explorers' search routes need a maintainer's session, so the corpora are checked through
+# the report pages the addon links to
+curl -fsS 'https://spoken.quest/quests/r/quest/5/accept' | grep -o 'Growling Gut'
+curl -fsS 'https://spoken.quest/places/r/1411/razor-hill' | grep -o 'Razor Hill'
 curl -sI -H 'Range: bytes=0-1' 'https://spoken.quest/api/quests/audio/quests/5-accept.mp3' | head -1   # 206
 curl -sI 'https://spoken.quest/api/places/audio/1411/zone.mp3' | head -1
 
 # every address shape the two addons have ever emitted
 curl -sI 'https://spoken.rusty.one/quests' | grep -i location                 # https://spoken.quest/quests
-curl -s -o /dev/null -w '%{http_code}\n' 'https://spoken.rusty.one/api/places/search'  # 200, no redirect
+curl -s -o /dev/null -w '%{http_code}\n' 'https://spoken.rusty.one/api/places/search'  # 401, no redirect
 curl -sI 'https://voiceover.rusty.one/r/quest/5/accept'      | grep -i location  # /quests/r/quest/5/accept
 curl -sI 'https://lore.rusty.one/enUS/r/1411/razor-hill'     | grep -i location  # /places/r/1411/razor-hill
 curl -sI 'https://lore.rusty.one/r/1411/razor-hill'          | grep -i location  # the same
