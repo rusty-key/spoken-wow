@@ -6,7 +6,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Open a Readables title to read it right in the list.** Click the title again to collapse the parchment. *([anon1231823](https://github.com/anon1231823))*
 
-- **Expand a continent in Azeroth’s Compendium to browse its cards.** Progress bars show how far you’ve got in each continent, zone, dungeon, or raid. *([anon1231823](https://github.com/anon1231823))*
+- **Expand an illustrated continent header in Azeroth’s Compendium to browse its cards.** Progress bars show how far you’ve got in each continent, zone, dungeon, or raid. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.13.2 — 2026-11-27
 

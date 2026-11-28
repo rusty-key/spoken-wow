@@ -76,6 +76,10 @@ end
 local deadmines = "dungeon:36"
 assert(Header(east).row.label == "Eastern Kingdoms" and Header(west).row.label == "Kalimdor")
 assert(not Header(east).row.open and not Header(west).row.open, "both continents start collapsed")
+for _, id in ipairs({ east, west }) do
+	local icon = Header(id).continentIcon
+	assert(icon:IsShown() and icon:GetTexture() == Spoken:ZoneIcon(id), "use the continent's map artwork")
+end
 assert(not Card(deadmines) and not Card(1444), "collapsed continents hide their grids")
 local easternBosses = Header(east).row.total
 assert(Header(east).progress:IsShown() and Header(east).progress.value == 0 and easternBosses > 0,
@@ -247,6 +251,7 @@ assert(not rows[1]:IsShown(), "empty searches hide the old cards")
 completed[7] = true
 Search("Kobold Camp Cleanup")
 assert(rows[2]:IsShown() and not rows[2].progress:IsShown(), "recycled search rows do not show a progress bar")
+assert(rows[1].continentIcon and not rows[1].continentIcon:IsShown(), "full-index search banners hide the card header icon")
 Search("")
 assert(not Header(east).row.open and not Card(1436), "clearing search restores the collapsed continent")
 assert(panel.browser.selected == 1436 and panel.browser.results:IsShown(), "clearing search restores the player’s zone")

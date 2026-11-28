@@ -1458,6 +1458,7 @@ end
 -- line would otherwise keep the banner's bar.
 local function ShowStyle(row, style)
 	if row.bannerParts and style ~= "banner" then ShowAll(row.bannerParts, false) end
+	if row.continentIcon then row.continentIcon:Hide() end
 	if style ~= "zoneCard" then
 		if row.progress then row.progress:Hide() end
 		if row.cardBackground then
@@ -1658,7 +1659,22 @@ local function DrawBanner(row, item, onlyFound)
 	row.count:SetText(item.total and item.total > 0 and (Number(item.count) .. "/" .. Number(item.total)) or "")
 	-- Both on the bar's middle line, by their own middle.
 	if row.label.SetJustifyV then row.label:SetJustifyV("MIDDLE"); row.count:SetJustifyV("MIDDLE") end
-	row.label:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
+	if item.continentHeader then
+		if not row.continentIcon then
+			local icon = row:CreateTexture(nil, "ARTWORK")
+			icon:SetSize(20, 20)
+			icon:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
+			row.continentIcon = icon
+		end
+		local icon = row.continentIcon
+		local art = C.PlaceIcon(item.continentHeader)
+		icon:SetTexture(art.icon)
+		icon:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
+		icon:Show()
+		row.label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+	else
+		row.label:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
+	end
 	row.label:SetPoint("RIGHT", progress or (locked and row.lock or row.count), "LEFT", -8, 0)
 	if item.locked then Tint(row.label, LOCKED_INK) else Tint(row.label, NAME_INK) end
 	row.label:SetShadowColor(0, 0, 0, 1)
