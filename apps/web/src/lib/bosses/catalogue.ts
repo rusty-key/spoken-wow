@@ -13,7 +13,7 @@
 import "server-only";
 
 import { query } from "@/lib/db";
-import { memoByLang, memoByTeamLang } from "@/lib/memo";
+import { memoByLang, memoByTeamLang, memoOn } from "@/lib/memo";
 import { versionStamp } from "@/lib/stamp";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { EMPTY_CONTEXT, publicContext, sectionContext, type SearchContext, type Take } from "@/lib/places/catalogue";
@@ -180,7 +180,7 @@ async function build(lang: Lang): Promise<BossEntry[]> {
 
 const baseKey = Symbol.for("spoken.bosses-base.by-lang");
 const catalogueKey = Symbol.for("spoken.bosses-catalogue.by-lang");
-const byPathKey = Symbol.for("spoken.bosses-by-path.by-lang");
+const byPathKey = Symbol.for("spoken.bosses-by-path");
 
 /**
  * Every live boss as its original story says it, the same for every team of the language: built
@@ -244,7 +244,7 @@ export { stampOf as catalogueStamp };
 export async function lineByPath(map: number, slug: string, lang: Lang = BASE_LANG): Promise<BossEntry | undefined> {
   if (!Number.isInteger(map)) return undefined;
   const entries = await baseCatalogue(lang);
-  const byPath = await memoByLang(byPathKey, lang, entries, () => new Map(entries.map((e) => [e.file, e])));
+  const byPath = memoOn(byPathKey, entries, () => new Map(entries.map((e) => [e.file, e])));
   return byPath.get(`${map}/${slug}`);
 }
 
