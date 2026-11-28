@@ -22,8 +22,12 @@ export async function POST(request: Request, context: Context) {
     const notes = notesOf(design.showings);
     if (notes.length === 0) throw new DesignError(`players have left no notes on v${design.version} to summarise`);
     const categories = await summariseFeedback({ apiKey: key, slot: design.slot, version: design.version, prompt: design.prompt, notes });
-    await saveFeedbackSummary(lang, id, { categories, read: notes.map((note) => note.key), model: CLAUDE_MODEL, userId: session.user.id });
-    return Response.json({ design: await readDesign(lang, id) });
+    const read = Object.fromEntries(notes.map((note) => [note.key, note.note]));
+    await saveFeedbackSummary(lang, id, { categories, read, model: CLAUDE_MODEL, userId: session.user.id });
+    // Deleted while Claude answered: the save wrote nothing.
+    const saved = await readDesign(lang, id);
+    if (!saved) throw new DesignError("no such design", 404);
+    return Response.json({ design: saved });
   } catch (error) {
     return failed(error);
   }

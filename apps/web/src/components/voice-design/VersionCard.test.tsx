@@ -666,12 +666,13 @@ test("rates each theme and marks every note: its theme, left out, or not summari
       { name: "too human", summary: "Two players want it less human.", usefulness: "high" as const, why: "Shared and concrete.", notes: ["7|a:1", "7|a:2"] },
       { name: "dislike", summary: "One player dislikes it.", usefulness: "low" as const, why: "No direction.", notes: ["7|a:3"] },
     ],
-    // a:0 was left after the summary; a:3 was read before it changed.
-    read: ["7|a:1", "7|a:2", "7|a:3", "7|a:9"],
+    // a:0 was left after the summary; a:3 was read before its text changed.
+    read: { "7|a:1": "note 1", "7|a:2": "note 2", "7|a:3": "earlier words", "7|a:9": "note 9" },
     createdByName: "Ann",
     createdAt: "2026-11-27T08:30:00Z",
   };
-  const notes = round.notes.map((note) => (note.voter === "a:3" ? { ...note, at: "2026-11-27T09:30:00Z" } : note));
+  // a:1 changed only its verdict since: still summarised.
+  const notes = round.notes.map((note) => (note.voter === "a:1" ? { ...note, verdict: "close" as const, at: "2026-11-27T09:30:00Z" } : note));
   // a:9 was read and left out.
   const left = { voter: "a:9", who: null, verdict: "off" as const, note: "note 9", at: "2026-11-27T01:00:00Z" };
   render(card({ ...DESIGN, isPublic: true, showings: [{ ...round, notes: [...notes, left] }], feedbackSummary: summary }));
@@ -685,4 +686,24 @@ test("rates each theme and marks every note: its theme, left out, or not summari
   await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
   const tagOf = (text: string) => screen.getByText(text).closest("li")!.querySelector("[data-useful], [data-placement]")!.textContent;
   expect(["note 0", "note 1", "note 2", "note 3", "note 9"].map(tagOf)).toEqual(["Not summarised", "too human", "too human", "Not summarised", "Left out"]);
+});
+
+test("counts only the notes still shown under a theme, once one is hidden", () => {
+  const round = notesRound(2);
+  const summary = {
+    categories: [{ name: "too human", summary: "s", usefulness: "high" as const, why: "w", notes: ["7|a:0", "7|a:1", "7|a:gone"] }],
+    read: { "7|a:0": "note 0", "7|a:1": "note 1", "7|a:gone": "spam" },
+    createdByName: "Ann",
+    createdAt: "2026-11-27T10:00:00Z",
+  };
+  render(card({ ...DESIGN, isPublic: true, showings: [round], feedbackSummary: summary }));
+  expect(within(screen.getByRole("region", { name: "Summary of players' notes" })).getByText("Notes: 2")).toBeTruthy();
+});
+
+test("keeps a ticked note in view when its round is folded", async () => {
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(5)] }));
+  await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
+  await userEvent.click(within(screen.getByText("note 4").closest("li")!).getByRole("checkbox"));
+  await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+  expect(screen.getAllByText(/^note \d$/).map((el) => el.textContent)).toEqual(["note 0", "note 1", "note 2", "note 4"]);
 });

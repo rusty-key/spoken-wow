@@ -84,7 +84,7 @@ export function parseSummary(raw: string, notes: readonly SummaryNote[]): Feedba
   const categories: FeedbackCategory[] = [];
   for (const item of answer.categories as Record<string, unknown>[]) {
     if (!text(item?.name) || !WEIGHTS.includes(item.usefulness as Weight)) continue;
-    const own = (Array.isArray(item.notes) ? (item.notes as unknown[]) : [])
+    const own = [...new Set(Array.isArray(item.notes) ? (item.notes as unknown[]) : [])]
       .filter((n): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= notes.length && !placed.has(n as number));
     for (const n of own) placed.add(n);
     if (own.length === 0) continue;

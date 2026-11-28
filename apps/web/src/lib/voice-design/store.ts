@@ -95,7 +95,7 @@ function showingsOf(rows: ShowingRow[], byShowing: Map<string, FeedbackRow[]>, c
   });
 }
 type ReviewRow = Omit<Review, "createdAt" | "id"> & { id: string; designId: string; createdAt: Date };
-type SummaryRow = { designId: string; categories: FeedbackCategory[]; read: string[]; createdByName: string | null; createdAt: Date };
+type SummaryRow = { designId: string; categories: FeedbackCategory[]; read: Record<string, string>; createdByName: string | null; createdAt: Date };
 
 async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
   if (rows.length === 0) return [];
@@ -441,7 +441,7 @@ export async function removeReview(lang: Lang, designId: string, reviewId: numbe
 export async function saveFeedbackSummary(
   lang: Lang,
   designId: string,
-  input: { categories: FeedbackCategory[]; read: string[]; model: string; userId: string },
+  input: { categories: FeedbackCategory[]; read: Record<string, string>; model: string; userId: string },
 ): Promise<void> {
   await asTeamOf(lang, (client) =>
     client.query(

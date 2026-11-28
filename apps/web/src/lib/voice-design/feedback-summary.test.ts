@@ -29,9 +29,12 @@ describe("parseSummary", () => {
     ]);
   });
 
-  it("drops numbers that name no note, and a category left with none or with an unknown rating", () => {
-    const raw = "```json\n" + JSON.stringify({ categories: [category({ notes: [0, 5, 1.5] }), category({ name: "y", usefulness: "huge", notes: [1] }), category({ name: "z", notes: [4] })] }) + "\n```";
-    expect(parseSummary(raw, NOTES).map((c) => c.name)).toEqual(["z"]);
+  it("drops numbers that name no note or repeat one, and a category left with none or with an unknown rating", () => {
+    const raw = "```json\n" + JSON.stringify({ categories: [category({ notes: [0, 5, 1.5] }), category({ name: "twice", usefulness: "low", notes: [3, 3] }), category({ name: "y", usefulness: "huge", notes: [1] }), category({ name: "z", notes: [4] })] }) + "\n```";
+    expect(parseSummary(raw, NOTES).map((c) => [c.name, c.notes])).toEqual([
+      ["z", ["7|a:4"]],
+      ["twice", ["7|a:3"]],
+    ]);
   });
 
   it("says so when the answer is not JSON or has no categories", () => {

@@ -148,10 +148,10 @@ describe("a design version", () => {
     const version = await design("orc-male-summary");
     expect(version.feedbackSummary).toBeNull();
     const theme = (name: string) => ({ name, summary: "s", usefulness: "high" as const, why: "w", notes: ["7|a:1"] });
-    await store.saveFeedbackSummary(lang, version.id, { categories: [theme("too human")], read: ["7|a:1"], model: "m", userId: user.id });
-    await store.saveFeedbackSummary(lang, version.id, { categories: [theme("deeper")], read: ["7|a:1", "7|a:2"], model: "m", userId: user.id });
+    await store.saveFeedbackSummary(lang, version.id, { categories: [theme("too human")], read: { "7|a:1": "too human" }, model: "m", userId: user.id });
+    await store.saveFeedbackSummary(lang, version.id, { categories: [theme("deeper")], read: { "7|a:1": "too human", "7|a:2": "deeper" }, model: "m", userId: user.id });
     const read = await store.readDesign(lang, version.id);
-    expect(read?.feedbackSummary).toMatchObject({ categories: [theme("deeper")], read: ["7|a:1", "7|a:2"] });
+    expect(read?.feedbackSummary).toMatchObject({ categories: [theme("deeper")], read: { "7|a:1": "too human", "7|a:2": "deeper" } });
   });
 
   it("reads an id that is not a uuid as no design, not a database error", async () => {

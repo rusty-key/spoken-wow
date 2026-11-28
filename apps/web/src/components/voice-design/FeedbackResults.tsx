@@ -24,8 +24,8 @@ const USEFUL = { high: "usefulHigh", medium: "usefulMedium", low: "usefulLow" } 
 type Placement = { theme: string; usefulness: Weight } | "left-out" | "new";
 
 function placementOf(summary: FeedbackSummary, key: string, note: FeedbackNote): Placement {
-  // A note changed since was read as it said before.
-  if (!summary.read.includes(key) || note.at > summary.createdAt) return "new";
+  // Compared by text: a player who changes only their verdict bumps the note's time too.
+  if (summary.read[key] !== note.note) return "new";
   const theme = summary.categories.find((category) => category.notes.includes(key));
   return theme ? { theme: theme.name, usefulness: theme.usefulness } : "left-out";
 }
@@ -67,6 +67,7 @@ export default function FeedbackResults({
   const verdict = verdictLabels(t);
   const summary = design.feedbackSummary;
   const notes = design.showings.flatMap((showing) => showing.notes.map((note) => ({ key: pickKey(showing.id, note.voter), note })));
+  const visible = new Set(notes.map(({ key }) => key));
   const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, key, note) === "new").length : notes.length;
   return (
     <section className="vd-feedback" aria-label={t.feedbackLabel}>
@@ -92,12 +93,12 @@ export default function FeedbackResults({
             {unread > 0 ? ` · ${fill(t.summaryNewSince, { n: unread })}` : ""}
           </p>
           <ol className="vd-summary-themes">
-            {summary.categories.map((category) => (
-              <li key={category.name}>
+            {summary.categories.map((category, index) => (
+              <li key={index}>
                 <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
                   {t[USEFUL[category.usefulness]]}
                 </span>{" "}
-                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.length })}</span>
+                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((key) => visible.has(key)).length })}</span>
                 <p className="bs-text">{category.summary}</p>
               </li>
             ))}
@@ -136,7 +137,11 @@ export default function FeedbackResults({
             )}
             {showing.notes.length > 0 ? (
               <ol className="vd-feedback-notes">
-                {(expanded.has(showing.id) ? showing.notes : showing.notes.slice(0, NOTES_SHOWN)).map((note) => (
+                {(expanded.has(showing.id)
+                  ? showing.notes
+                  : // A ticked note still goes with the verdict, so folding never hides it.
+                    showing.notes.filter((note, index) => index < NOTES_SHOWN || picked.has(pickKey(showing.id, note.voter)))
+                ).map((note) => (
                   <li key={note.voter} className="vd-review">
                     {can ? (
                       <Checkbox

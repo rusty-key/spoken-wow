@@ -89,8 +89,8 @@ export type FeedbackCategory = {
 export type FeedbackSummary = {
   /** Most useful first. */
   categories: FeedbackCategory[];
-  /** Every note Claude read, as `<showingId>|<voter>`: one in no category was left out. */
-  read: string[];
+  /** Every note Claude read, by `<showingId>|<voter>`, as it read then: one in no category was left out. */
+  read: Record<string, string>;
   createdByName: string | null;
   createdAt: string;
 };
