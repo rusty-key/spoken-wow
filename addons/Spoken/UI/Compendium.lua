@@ -1900,6 +1900,9 @@ end
 
 C.WORLD = 947
 C.CONTINENTS = { 1414, 1415 } -- Kalimdor, the Eastern Kingdoms
+-- Forever's client can attach Zephras Isle to the Eastern Kingdoms even though it is a
+-- separate island in the Compendium. Keep it in Other Lands on every client.
+local NOT_ON_CONTINENT = { [2521] = true } -- Zephras Isle
 -- Where the client cannot say (C_Map's parents), Classic's own map ids: Kalimdor's zones and
 -- cities, then the Eastern Kingdoms'.
 local KNOWN_CONTINENT = {}
@@ -1942,9 +1945,14 @@ local continentCache = {}
 --- The continent a zone is on: up the game's map tree until one is reached, else Classic's ids.
 function C.ContinentOf(mapID)
 	if continentCache[mapID] ~= nil then return continentCache[mapID] or nil end
+	if NOT_ON_CONTINENT[mapID] then
+		continentCache[mapID] = false
+		return nil
+	end
 	local found
 	local current, steps = mapID, 0
 	while current and steps < 8 and C_Map and C_Map.GetMapInfo do
+		if NOT_ON_CONTINENT[current] then break end
 		local info = C_Map.GetMapInfo(current)
 		local parent = info and info.parentMapID
 		if not parent or parent == 0 then break end

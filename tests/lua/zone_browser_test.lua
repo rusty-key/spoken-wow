@@ -12,7 +12,7 @@ local maps = { [west] = "Kalimdor", [east] = "Eastern Kingdoms", [1429] = "Elwyn
 	[1427] = "Searing Gorge", [1444] = "Feralas", [1431] = "Duskwood", [2521] = "Zephras Isle" }
 C_Map.GetMapInfo = function(id)
 	if maps[id] then
-		local parent = id ~= east and id ~= west and id ~= 2521 and (id == 1444 and west or east) or nil
+		local parent = id ~= east and id ~= west and (id == 1444 and west or east) or nil
 		return { name = maps[id], parentMapID = parent }
 	end
 end
@@ -214,6 +214,7 @@ assert(Card(deadmines).row.label == "Minas de la Muerte", "instance cards use lo
 GetLocale = locale
 panel = C:Select("quests")
 assert(Card(2521) and not Card(2521).row.continent, "zones outside the two continents stay reachable")
+assert(C.ContinentOf(2521) == nil, "Zephras Isle stays out of Eastern Kingdoms when the client attaches it there")
 local rows = panel.browser.list.rows
 local _, _, firstColumn, _, firstY = rows[2]:GetPoint(1)
 local _, _, secondColumn, _, secondY = rows[3]:GetPoint(1)

@@ -8,6 +8,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Expand an illustrated continent header in Azeroth’s Compendium to browse its cards.** Progress bars show how far you’ve got in each continent, zone, dungeon, or raid. *([anon1231823](https://github.com/anon1231823))*
 
+- **Keep Zephras Isle in Other Lands** when the client reports it under Eastern Kingdoms. *([anon1231823](https://github.com/anon1231823))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.
