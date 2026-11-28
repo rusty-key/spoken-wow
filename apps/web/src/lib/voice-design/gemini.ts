@@ -10,7 +10,6 @@ import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
 import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, type Difference } from "./judging";
-import { withEnding } from "./limits";
 import { JUDGE_NAME, VERDICT_PROMPT, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -168,7 +167,7 @@ export async function compareBlind(
     if (typeof voice?.voice_design_prompt !== "string" || typeof voice.preview_text !== "string") {
       throw new Error(`Gemini wrote no prompt or preview text for recording ${label}`);
     }
-    voice.voice_design_prompt = withEnding(voice.voice_design_prompt);
+    voice.voice_design_prompt = voice.voice_design_prompt.trim();
   }
   return result;
 }
@@ -290,7 +289,7 @@ export async function reviseVoice(
   }
   return {
     heard: typeof answer.heard === "string" ? answer.heard : "",
-    prompt: withEnding(answer.prompt),
+    prompt: answer.prompt.trim(),
     preview_text: answer.preview_text.trim(),
     changes: typeof answer.changes === "string" ? answer.changes.trim() : "",
   };

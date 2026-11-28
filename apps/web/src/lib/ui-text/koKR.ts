@@ -2676,8 +2676,6 @@ const koKR: Dictionary = {
     unnamed: "이름 없음",
   },
   voiceDesign: {
-    addEnding: "추가",
-    endingMissing: "s 소리를 부드럽게 하는 약속된 문장으로 끝내세요.",
     harshWords: "{words}은(는) 피하세요: 자음이나 효과를 묘사하면 s 소리가 거칠어집니다.",
     geminiRevision: "Gemini가 수정한 {v}",
     reviseCost: "Gemini 계정에서 몇 센트가 듭니다. Gemini가 참고 클립, 샘플 대사 하나의 라이브 테이크, 이 버전의 같은 대사(틀렸다고 표시한 대사, 없으면 첫 대사)를 듣고, 모든 버전과 이 종족의 메모를 읽은 뒤 다음 버전을 채웁니다. 디자인을 누르기 전에는 아무것도 만들지 않습니다.",
@@ -2767,7 +2765,7 @@ const koKR: Dictionary = {
     startedFrom: "{from}에서 시작합니다. 문제였던 부분을 고친 뒤 새 버전을 디자인하세요.",
     promptLabel: "프롬프트",
     previewTextLabel: "미리 듣기 텍스트",
-    promptHint: "{max}자 중 {n}자. 음질 문장으로 끝내세요.",
+    promptHint: "{max}자 중 {n}자.",
     previewTextHint: "{n}자, 최소 {min}자. 프롬프트만큼 음성을 좌우합니다.",
     corpusLinesLabel: "이 슬롯의 대사",
     designButton: "미리 듣기 3개 디자인",

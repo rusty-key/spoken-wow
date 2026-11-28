@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseRemixSettings, PROMPT_ENDING, promptLengthProblem, promptProblems, recommendedPreview, withEnding } from "./limits";
+import { parseRemixSettings, promptLengthProblem, promptProblems, recommendedPreview } from "./limits";
 
 const m = (ess: number, decay: number, level: number) => ({ ess, decay, level });
 
@@ -23,37 +23,16 @@ describe("recommendedPreview", () => {
   });
 });
 
-describe("the prompt's ending", () => {
-  it("replaces the old studio sentence with the required ending", () => {
-    const old = "A gruff orc. General American accent. Perfect audio quality, dry close-mic studio recording, no reverb or effects.";
-    expect(withEnding(old)).toBe(`A gruff orc. General American accent. ${PROMPT_ENDING}`);
-    expect(withEnding(`A gruff orc. ${PROMPT_ENDING}`)).toBe(`A gruff orc. ${PROMPT_ENDING}`);
-  });
-
-  it("removes only the old sentence, never what the designer wrote after it", () => {
-    const old = "Perfect audio quality, dry close-mic studio recording, no reverb or effects.";
-    expect(withEnding(`A troll. ${old} Speaks slowly.`)).toBe(`A troll. Speaks slowly. ${PROMPT_ENDING}`);
-  });
-
-  it("checks the typed prompt's minimum and the sent prompt's maximum", () => {
+describe("the prompt", () => {
+  it("checks the prompt's length as written, with nothing added", () => {
     expect(promptLengthProblem("Hi")).toMatch(/20/);
-    expect(promptLengthProblem("x".repeat(900))).toMatch(/1000/);
-    expect(promptLengthProblem("x".repeat(500))).toBeNull();
-    expect(promptLengthProblem(`${"x".repeat(840)} ${PROMPT_ENDING}`)).toBeNull();
+    expect(promptLengthProblem("x".repeat(1001))).toMatch(/1000/);
+    expect(promptLengthProblem("x".repeat(1000))).toBeNull();
   });
 
-  it("names what makes s sounds harsh, and a missing ending", () => {
-    expect(promptProblems("A troll with crisp, snappy consonants and a hissing voice.")).toEqual({
-      missingEnding: true,
-      words: ["crisp", "hissing", "snappy consonants"],
-    });
-    expect(promptProblems(`A troll. ${PROMPT_ENDING}`)).toEqual({ missingEnding: false, words: [] });
-  });
-
-  it("is the agreed sentence, verbatim", () => {
-    expect(PROMPT_ENDING).toBe(
-      "Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied, no harshness, no room echo.",
-    );
+  it("names what makes s sounds harsh", () => {
+    expect(promptProblems("A troll with crisp, snappy consonants and a hissing voice.")).toEqual({ words: ["crisp", "hissing", "snappy consonants"] });
+    expect(promptProblems("A gruff orc.")).toEqual({ words: [] });
   });
 });
 

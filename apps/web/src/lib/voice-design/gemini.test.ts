@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { blindLabels, buildDifferencePrompt, buildPrompt, buildRevisePrompt, compareBlind, describeDifference, GEMINI_MODEL, reviseVoice, verifyGeminiKey } from "./gemini";
-import { PROMPT_ENDING } from "./limits";
 
 describe("verifyGeminiKey", () => {
   it("lists the models, which costs nothing, with the key in its header", async () => {
@@ -63,7 +62,7 @@ describe("compareBlind", () => {
       ],
       fetchImpl: fetchImpl as never,
     });
-    expect(result.voices.A.voice_design_prompt).toBe(`A gruff orc. ${PROMPT_ENDING}`);
+    expect(result.voices.A.voice_design_prompt).toBe("A gruff orc.");
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`);
     expect(GEMINI_MODEL).toBe("gemini-3.1-pro-preview");
@@ -116,10 +115,10 @@ describe("compareBlind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
-  it("asks for no consonant or effect wording, and the agreed ending", () => {
+  it("asks for no consonant or effect wording, and no fixed ending", () => {
     const prompt = buildPrompt({ group: "troll-male", flavors: [{ label: "A", npcs: [], measures: null }] });
     expect(prompt).toContain("Never describe consonants or sibilants");
-    expect(prompt).toContain(PROMPT_ENDING);
+    expect(prompt).not.toContain("audiobook recording");
     expect(prompt).not.toContain("Perfect audio quality");
   });
 });
@@ -167,7 +166,7 @@ describe("reviseVoice", () => {
 
   it("tells Gemini every version's notes, the siblings' notes and the old prompt", () => {
     const text = buildRevisePrompt({ ...input, hasLive: true });
-    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?", PROMPT_ENDING]) {
+    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
       expect(text).toContain(part);
     }
     // An old version's prompt is cut short; the one revised is given whole.
@@ -179,8 +178,8 @@ describe("reviseVoice", () => {
   it("hears the reference, the live take and the version's take, in that order", async () => {
     const fetchImpl = reply([{ heard: "No accent.", prompt: "A troll, thick Jamaican accent.", preview_text: "Hey mon, welcome." }]);
     const revision = await reviseVoice({ ...input, apiKey: "k", reference: Buffer.from("ref"), live: Buffer.from("live"), sample: Buffer.from("smp"), fetchImpl: fetchImpl as never });
-    // An array answer is read as its first element, and the prompt gets the agreed ending.
-    expect(revision).toEqual({ heard: "No accent.", prompt: `A troll, thick Jamaican accent. ${PROMPT_ENDING}`, preview_text: "Hey mon, welcome.", changes: "" });
+    // An array answer is read as its first element.
+    expect(revision).toEqual({ heard: "No accent.", prompt: "A troll, thick Jamaican accent.", preview_text: "Hey mon, welcome.", changes: "" });
     expect(heard(fetchImpl)).toEqual(["ref", "live", "smp"]);
 
     await reviseVoice({ ...input, apiKey: "k", reference: Buffer.from("ref"), live: null, sample: Buffer.from("smp"), fetchImpl: fetchImpl as never });

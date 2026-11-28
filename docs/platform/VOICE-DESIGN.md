@@ -51,20 +51,22 @@ from vN** under **⋯** at the foot of a version. The form opens under the newes
 Unmistakably [masculine/feminine], [pitch], [timbre], [texture].
 Speaks [pace], [energy], [attitude]. [What it is NOT, if needed.]
 [Accent].
-Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied, no harshness, no room echo.
 ```
 
-The last sentence is required, verbatim; the form offers to add it, and Gemini's drafts always end
-with it. Lessons from rounds one and two:
+Nothing is added to the prompt: what you write is what Voice Design gets. Lessons from rounds one
+and two:
 
-- **Soft s sounds come from the ending and from what you leave out (measured).** Round one's designed
-  voices had s sounds far harsher than the live takes: the 95th percentile of the 5-10 kHz energy
-  share was 0.40 in their sample lines against 0.09 in the live takes. Two things caused it. The old
-  ending ("Perfect audio quality, dry close-mic studio recording, no reverb or effects") and any
-  wording about consonants or sibilants ("crisp", "sharp", "hissing", "sibilant", "snappy
-  consonants"). With the new ending and no such words, the median s-level over 45 slots fell from
-  0.495 to 0.018 (live takes: 0.065). Voice settings do not fix it: speaker boost off and similarity
-  0.4 left it unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
+- **Leave out wording about consonants (measured).** Round one's designed voices had s sounds far
+  harsher than the live takes: the 95th percentile of the 5-10 kHz energy share was 0.40 in their
+  sample lines against 0.09 in the live takes. Two things caused it: the old ending ("Perfect audio
+  quality, dry close-mic studio recording, no reverb or effects") and wording about consonants or
+  sibilants ("crisp", "sharp", "hissing", "sibilant", "snappy consonants"). A soft-recording ending
+  ("Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio
+  microphone, natural and full-bodied, no harshness, no room echo.") brought the median s-level over
+  45 slots from 0.495 to 0.018 (live takes: 0.065), but it smoothed rough voices such as orcs and
+  undead, so it is no longer added. Add it yourself where it fits, and de-ess a voice that comes
+  out harsh. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
+  them unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
   more room echo.
 - **Words can shift the perceived gender.** "Higher than most", "slightly nasal", "wiry" and "tight"
   made a male orc sound female. Say "unmistakably masculine" (or feminine) and get attitude from the

@@ -2681,8 +2681,6 @@ const deDE: Dictionary = {
     unnamed: "unbenannt",
   },
   voiceDesign: {
-    addEnding: "Hinzufügen",
-    endingMissing: "Ende mit dem vereinbarten Satz, der die s-Laute weich hält.",
     harshWords: "Vermeide {words}: Wörter über Konsonanten oder Effekte machen s-Laute scharf.",
     geminiRevision: "Geminis Überarbeitung von {v}",
     reviseCost: "Ein paar Cent von deinem Gemini-Konto. Gemini hört den Referenzclip, die Live-Aufnahme einer Beispielzeile und dieselbe Zeile in dieser Version (die als falsch markierte, sonst die erste), liest die Notizen aller Versionen und des Volks und füllt die nächste Version aus. Entworfen wird erst, wenn du auf Entwerfen drückst.",
@@ -2772,7 +2770,7 @@ const deDE: Dictionary = {
     startedFrom: "Ausgehend von {from}. Ändere, was falsch war, und entwirf dann eine neue Version.",
     promptLabel: "Prompt",
     previewTextLabel: "Vorschautext",
-    promptHint: "{n} von {max} Zeichen. Ende mit dem Satz zur Audioqualität.",
+    promptHint: "{n} von {max} Zeichen.",
     previewTextHint: "{n} Zeichen, mindestens {min}. Er prägt die Stimme so sehr wie der Prompt.",
     corpusLinesLabel: "Zeilen dieses Stimmplatzes",
     designButton: "3 Vorschauen entwerfen",

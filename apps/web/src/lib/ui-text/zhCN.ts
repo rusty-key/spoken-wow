@@ -2629,8 +2629,6 @@ const zhCN: Dictionary = {
     unnamed: "未署名",
   },
   voiceDesign: {
-    addEnding: "添加",
-    endingMissing: "以约定的句子结尾，它能让 s 音保持柔和。",
     harshWords: "避免使用 {words}：描述辅音或效果会让 s 音变得刺耳。",
     geminiRevision: "Gemini 对 {v} 的修改",
     reviseCost: "从你的 Gemini 账户扣几美分。Gemini 听参考片段、一句示例台词的当前录音和这个版本里的同一句（标记为不对的那句，否则第一句），读所有版本和该种族的备注，然后填好下一个版本。按下“设计”前不会生成任何东西。",
@@ -2720,7 +2718,7 @@ const zhCN: Dictionary = {
     startedFrom: "基于{from}。改掉不对的地方，再设计一个新版本。",
     promptLabel: "提示词",
     previewTextLabel: "预览文本",
-    promptHint: "{n} / {max} 个字符。以音质那句话结尾。",
+    promptHint: "{n} / {max} 个字符。",
     previewTextHint: "{n} 个字符，至少 {min} 个。它和提示词一样影响声音。",
     corpusLinesLabel: "这个槽位说的台词",
     designButton: "设计 3 个预览",

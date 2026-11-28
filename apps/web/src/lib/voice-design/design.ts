@@ -19,7 +19,7 @@ import { isVoiceSlot } from "@/lib/voices/slots";
 
 import { DesignError } from "./access";
 import { keepDesignAudio } from "./audio";
-import { designName, previewTextProblem, promptLengthProblem, REMIX_CHANGES_MAX, withEnding, type RemixSettings } from "./limits";
+import { designName, previewTextProblem, promptLengthProblem, REMIX_CHANGES_MAX, type RemixSettings } from "./limits";
 import { withDesignLock } from "./lock";
 import { measureAudio } from "./measure";
 import { createDesign, isOwnAnalysis, listDesigns, markVoiceDeleted, readDesign, saveVoice, SHOWN_REFUSAL, type NewDesign } from "./store";
@@ -93,8 +93,7 @@ export async function designVersion(
   },
   deps: DesignDeps = LIVE,
 ): Promise<Made> {
-  // The ending keeps s sounds soft, so no prompt reaches ElevenLabs without it, whoever wrote it.
-  const prompt = withEnding(input.prompt);
+  const prompt = input.prompt.trim();
   const previewText = input.previewText.trim();
   const rejected = rejectDesign(input.prompt, previewText);
   if (rejected) throw new DesignError(rejected, 400);
@@ -141,7 +140,7 @@ type RemixInput = {
 /** The remix's checks, all before anything is spent, and what the new version records of it. */
 async function prepareRemix(input: RemixInput, deps: DesignDeps) {
   const changes = input.changes.trim();
-  const prompt = withEnding(input.prompt);
+  const prompt = input.prompt.trim();
   const previewText = input.previewText.trim();
   if (!changes || changes.length > REMIX_CHANGES_MAX) throw new DesignError(`the changes must be 1 to ${REMIX_CHANGES_MAX} characters`, 400);
   const rejected = rejectDesign(input.prompt, previewText);
