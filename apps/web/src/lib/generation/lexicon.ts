@@ -16,7 +16,6 @@
  * not do is carry both for one name: ElevenLabs would apply one of them and nothing here
  * could say which.
  */
-import { V4_MODELS } from "./config";
 
 export const CONFIDENCES = ["high", "check"] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
@@ -28,7 +27,8 @@ export type Confidence = (typeof CONFIDENCES)[number];
  */
 export const PHONEME_SYNTAX = {
   eleven_v3: "ssml",
-  ...(Object.fromEntries(V4_MODELS.map((model) => [model, "slash"])) as Record<(typeof V4_MODELS)[number], "slash">),
+  eleven_v4: "slash",
+  eleven_v4_turbo: "slash",
   eleven_flash_v2: "ssml",
 } as const satisfies Record<string, "ssml" | "slash">;
 
