@@ -385,8 +385,9 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   language with no badged icon wears English's mark; a page pack missing its badge is still an error.
   The language comes from the `language` table, not `pipelines/lib/locales.mjs`.
 - **Two indexes.** `index-v2.json` is the channel's record: every pack, each with `lang`, `section`,
-  `pack` (the quests side, else null) and `team` (`{ slug, name, official }`, null for a page pack),
-  and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
+  `pack` (the quests side, else null), `team` (`{ slug, name, official }`, null for a page pack) and
+  `authors` (the names of the releasing team's members in the language, admins first, then by who
+  joined first; a publish that names none keeps the live ones), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
   from it in the same publish with only the ids older Managers accept, in the shape they read, so
   they never see a team's pack. The first publish seeds `index-v2.json` from `index.json`. Spoken's
   own zips are `publish-addon.mjs`'s, which writes `index.json`; each pack publish copies them to

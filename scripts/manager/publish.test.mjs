@@ -408,7 +408,7 @@ test("a first publish onto a channel with only index.json seeds index-v2.json fr
   store.log.length = 0;
   await run(store, d, { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: later });
   const v2 = indexV2(store);
-  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null });
+  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null, authors: [] });
   assert.equal(v2.packs.SpokenPlacesAudio_frFR.lang, "frFR");
   assert.deepEqual(v2.addons, SPOKEN);
   assert.deepEqual(index(store).addons, SPOKEN);
@@ -494,6 +494,35 @@ test("a pack whose files are unchanged takes its new team and language names, at
   assert.deepEqual(index(store).packs, legacyBefore);
   // Nothing but the indexes: no blob, no manifest.
   assert.deepEqual(store.log.filter(([op]) => op === "put").map(([, k]) => k), ["index-v2.json", "index.json"]);
+});
+
+test("a pack's authors are in index-v2.json and not in index.json, and new ones relabel it at its rev", async () => {
+  const store = memoryStore();
+  const folder = "SpokenPlacesAudio_deDE";
+  const d = distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "eins" } });
+  const first = await run(store, d, { packs: [{ folder, section: "places", lang: "deDE", team: null, authors: ["Ada", "Bo"] }] });
+  assert.deepEqual(indexV2(store).packs[folder].authors, ["Ada", "Bo"]);
+  assert.equal(index(store).packs[folder].authors, undefined);
+  const out = await run(store, d, { packs: [{ folder, section: "places", lang: "deDE", team: null, authors: ["Cy", "Ada"] }], now: later });
+  assert.deepEqual(out.changed, []);
+  assert.equal(indexV2(store).packs[folder].rev, first.rev);
+  assert.deepEqual(indexV2(store).packs[folder].authors, ["Cy", "Ada"]);
+});
+
+test("a publish that names no authors keeps the live ones, changed files or not", async () => {
+  const store = memoryStore();
+  const folder = "SpokenPlacesAudio_deDE";
+  await run(store, distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "eins" } }), {
+    packs: [{ folder, section: "places", lang: "deDE", authors: ["Ada"] }],
+  });
+  const same = await run(store, distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "eins" } }), {
+    packs: [{ folder, section: "places", lang: "deDE" }], now: later,
+  });
+  assert.equal(same.rev, null);
+  await run(store, distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "zwei" } }), {
+    packs: [{ folder, section: "places", lang: "deDE" }], now: new Date(later.getTime() + 60_000),
+  });
+  assert.deepEqual(indexV2(store).packs[folder].authors, ["Ada"]);
 });
 
 test("a publish that finds index.json behind index-v2.json brings it up to date", async () => {

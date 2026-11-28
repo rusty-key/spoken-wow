@@ -83,6 +83,28 @@ describe('Voice Packs: every language, and who made each pack', () => {
     expect(section(draw(stateFor(official, { voiceLanguage: 'jaJP' })), 'Places')).not.toContain('by ')
   })
 
+  it("credits every pack to its people, after the team's name when it is not official", () => {
+    const credited = {
+      packs: {
+        SpokenPlacesAudio_frFR: { ...at('frFR', 'places', null, null), authors: ['Ada', 'Bo'] },
+        SpokenPlacesAudio_jaJP: { ...at('jaJP', 'places', null, NIHONGO), authors: ['Kei'] }
+      },
+      languages: LISTING.languages
+    }
+    expect(section(draw(stateFor(credited, { voiceLanguage: 'frFR' })), 'Places')).toContain('by Ada, Bo · ')
+    expect(section(draw(stateFor(credited, { voiceLanguage: 'jaJP' })), 'Places')).toContain('by Nihongo (Kei) · ')
+  })
+
+  it('credits each quests side and the bundle of a team the table does not name', () => {
+    const packs: ChannelListing['packs'] = {}
+    for (const side of ['alliance', 'horde', 'shared', 'gossip'] as const) {
+      packs[`SpokenQuestsAudio${side[0]!.toUpperCase()}${side.slice(1)}_jaJP`] = { ...at('jaJP', 'quests', side, NIHONGO), authors: ['Kei'] }
+    }
+    const quests = productsFor({ packs, languages: {} }).filter((p) => p.lang === 'jaJP' && p.section === 'quests')
+    expect(quests).toHaveLength(5)
+    for (const p of quests) expect(p.authors).toEqual(['Kei'])
+  })
+
   it('says it in Chinese too', () => {
     setUiLanguage('zhCN')
     expect(draw(stateFor(LISTING, { voiceLanguage: 'jaJP' }))).toContain('由 Nihongo 制作')

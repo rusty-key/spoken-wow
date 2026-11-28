@@ -30,6 +30,11 @@ export function formatTime(iso: string | null | undefined): string {
   return d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
 }
 
+/** Listed with the language's separator and no "and": a pack credits people, it does not count them. */
+export function formatNames(names: readonly string[]): string {
+  return new Intl.ListFormat(localeTag(), { type: 'unit' }).format(names)
+}
+
 /** The dictionary supplies a word per plural category; `Intl` picks the one the language's rule wants. */
 export function pluralForm(n: number, forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }): string {
   const rule = new Intl.PluralRules(localeTag()).select(n)

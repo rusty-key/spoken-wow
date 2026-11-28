@@ -4,6 +4,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
+- **Every voice pack names the people who made it,** on the Voice Packs page, the team's admins
+  first. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken and its voice packs show their release date when up to date,** on Home, the Spoken
   page and Voice Packs. *([anon1231823](https://github.com/anon1231823))*
 
