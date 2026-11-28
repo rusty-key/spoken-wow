@@ -83,7 +83,7 @@ export async function graphemeCasings(
   lang: Lang = BASE_LANG,
 ): Promise<Record<string, string[]>> {
   const lines = (await corpus(lang)).lines;
-  const casings = memoOn(key, lines, (): Record<string, string[]> => ({}));
+  const casings = memoOn(key, lines, (): Record<string, string[]> => Object.create(null));
   const missing = graphemes.filter((grapheme) => !(grapheme in casings));
   if (missing.length > 0) Object.assign(casings, scanCasings(missing, lines));
 

@@ -37,6 +37,11 @@ describe("memoOn", () => {
     expect(memoOn(key, first, build)).toBe(1);
   });
 
+  it("takes no async build, whose rejection it would keep", () => {
+    // @ts-expect-error a promise is refused
+    expect(() => memoOn(Symbol("test"), [], async () => 1)).not.toThrow();
+  });
+
   it("lets a source go once nothing else holds it", async () => {
     const key = Symbol("test");
     expect(

@@ -42,7 +42,8 @@ export async function memoByTeamLang<T>(
  * A value derived from `source` alone, kept only while `source` is reachable. A slot holding
  * `source` as its version would keep a replaced catalogue (~30 MB a language) alive.
  */
-export function memoOn<S extends object, T>(key: symbol, source: S, build: () => T): T {
+// Synchronous only: a rejected promise would be kept for as long as its source lives.
+export function memoOn<S extends object, T>(key: symbol, source: S, build: () => T extends PromiseLike<unknown> ? never : T): T {
   const holder = globalThis as unknown as Record<symbol, WeakMap<S, T>>;
   const memo = (holder[key] ??= new WeakMap());
   if (memo.has(source)) return memo.get(source) as T;
