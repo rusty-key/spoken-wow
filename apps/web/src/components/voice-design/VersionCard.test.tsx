@@ -51,9 +51,7 @@ const context: Workbench = {
   lang: "enUS",
   viewer: { id: "u1", designs: true, admin: false },
   keys: { elevenlabs: true, gemini: true, anthropic: false },
-  rate: 0.5,
-  model: "eleven_v4",
-  own: { modelId: "eleven_v4", voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true } },
+  own: { modelId: "eleven_v4", voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true }, rate: 0.5 },
   sampleSettings: {},
   setSampleSettings: () => {},
   live: {},
@@ -556,7 +554,7 @@ test("says which step failed and what the proxy answered when a call dies withou
 test("sets this voice's own sample settings over the voicer's, and goes back to the voicer's", async () => {
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url.includes("/models")) return Response.json({ models: [{ id: "eleven_v4", name: "Eleven v4" }, { id: "eleven_v3", name: "Eleven v3" }] });
-    if (init.method === "PUT") return Response.json({ settings: JSON.parse(String(init.body)), rate: 1 });
+    if (init.method === "PUT") return Response.json({ settings: { ...JSON.parse(String(init.body)), rate: 1 } });
     return Response.json({ settings: null });
   });
   vi.stubGlobal("fetch", fetchMock);

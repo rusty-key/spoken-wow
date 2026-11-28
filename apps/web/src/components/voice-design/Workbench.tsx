@@ -16,7 +16,9 @@ import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePane
 import DeleteOlder from "./DeleteOlder";
 import ImportForm from "./ImportForm";
 import SlotRow from "./SlotRow";
-import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type SlotSettings, type Workbench as WorkbenchState } from "./context";
+import type { PricedSettings } from "@/lib/voice-design/sample-settings";
+
+import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
 
 
 export type SlotView = {
@@ -121,8 +123,6 @@ export default function Workbench({
   live: initialLive,
   viewer,
   keys,
-  rate,
-  model,
   own,
   sampleSettings: initialSampleSettings,
   initialFilter,
@@ -133,8 +133,6 @@ export default function Workbench({
   live: Record<string, string>;
   viewer: WorkbenchState["viewer"];
   keys: WorkbenchState["keys"];
-  rate: number;
-  model: string;
   own: WorkbenchState["own"];
   sampleSettings: WorkbenchState["sampleSettings"];
   /** From the URL, so a reload or a shared link keeps what was being looked at. */
@@ -246,11 +244,9 @@ export default function Workbench({
     lang,
     viewer,
     keys,
-    rate,
-    model,
     own,
     sampleSettings,
-    setSampleSettings: (slot: string, settings: SlotSettings | null) =>
+    setSampleSettings: (slot: string, settings: PricedSettings | null) =>
       setSampleSettings((current) => {
         const next = { ...current };
         if (settings) next[slot] = settings;

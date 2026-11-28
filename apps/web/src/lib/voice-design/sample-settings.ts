@@ -4,17 +4,29 @@
  */
 import "server-only";
 
+import { observedRate } from "@/lib/generation/calibration";
 import type { Lang } from "@/lib/lang";
 import { PreferenceError, validateElevenLabs, type ElevenLabsSettings } from "@/lib/generation/preference";
 import { asTeamOf, readAs } from "@/lib/teams/store";
+import { objectOf } from "@/lib/api-body";
 
 import { DesignError } from "./access";
 
 export type SampleSettings = Pick<ElevenLabsSettings, "modelId" | "voiceSettings">;
 
+/** Settings with what their model has cost per character, for the page's cost of voicing the lines. */
+export type PricedSettings = SampleSettings & { rate: number };
+
+/** Each model priced once: slots mostly share a model or two, and a price is a query. */
+export async function priced<T extends SampleSettings>(all: readonly T[]): Promise<(T & { rate: number })[]> {
+  const models = [...new Set(all.map((settings) => settings.modelId))];
+  const rates = new Map(await Promise.all(models.map(async (model) => [model, (await observedRate(model)).rate] as const)));
+  return all.map((settings) => ({ ...settings, rate: rates.get(settings.modelId)! }));
+}
+
 /** Checked as /voices checks the voicer's own, so the two can never disagree on what is valid. */
 export function parseSampleSettings(input: unknown): SampleSettings {
-  const raw = (input ?? {}) as Record<string, unknown>;
+  const raw = objectOf(input) ?? {};
   try {
     const { modelId, voiceSettings } = validateElevenLabs({ modelId: raw.modelId, voiceSettings: raw.voiceSettings, seedStrategy: "none" });
     return { modelId, voiceSettings };

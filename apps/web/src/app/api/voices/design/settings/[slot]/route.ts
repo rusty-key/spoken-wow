@@ -3,8 +3,8 @@
  * goes back to each voicer's own. Spends nothing.
  */
 import { DesignError, failed, requireDesigner } from "@/lib/voice-design/access";
-import { clearSampleSettings, parseSampleSettings, writeSampleSettings } from "@/lib/voice-design/sample-settings";
-import { observedRate } from "@/lib/generation/calibration";
+import { bodyOf } from "@/lib/api-body";
+import { clearSampleSettings, parseSampleSettings, priced, writeSampleSettings } from "@/lib/voice-design/sample-settings";
 import { isVoiceSlot } from "@/lib/voices/slots";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +17,10 @@ export async function PUT(request: Request, context: Context) {
   if (denied) return denied;
   try {
     if (!(await isVoiceSlot(slot, lang))) throw new DesignError(`no voice slot ${slot}`, 404);
-    const settings = parseSampleSettings(await request.json().catch(() => null));
-    await writeSampleSettings(lang, slot, settings, session.user.id);
-    // The model's price per character, so the page's cost for voicing the lines stays right.
-    return Response.json({ settings, rate: (await observedRate(settings.modelId)).rate });
+    const settings = parseSampleSettings(await bodyOf(request));
+    // Priced so the page's cost of voicing the lines stays right without a reload.
+    const [, [withRate]] = await Promise.all([writeSampleSettings(lang, slot, settings, session.user.id), priced([settings])]);
+    return Response.json({ settings: withRate });
   } catch (error) {
     return failed(error);
   }

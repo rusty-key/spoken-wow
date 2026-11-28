@@ -169,11 +169,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const t = useUiText().voiceDesign;
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
-  const { lang, viewer, keys, rate: ownRate, model: ownModel, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
-  // The slot's own sample settings, when the team set them, decide what voicing the lines costs.
+  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
   const slotSettings = sampleSettings[slot.name];
-  const rate = slotSettings?.rate ?? ownRate;
-  const model = slotSettings?.modelId ?? ownModel;
+  const { rate, modelId: model } = slotSettings ?? own;
   const last = design.reviews.at(-1);
   const [note, setNote] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());

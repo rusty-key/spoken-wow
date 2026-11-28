@@ -5,14 +5,32 @@ import { useState } from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useUiText } from "@/components/UiTextProvider";
-import { ElevenLabsVoiceFields, type ElevenLabsModelOption, type ElevenLabsVoice } from "@/components/voices/GeneratorSettings";
-import { withLang } from "@/lib/lang";
+import { ElevenLabsVoiceFields, type ElevenLabsModelOption } from "@/components/voices/GeneratorSettings";
+import { withLang, type Lang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
+import type { PricedSettings, SampleSettings } from "@/lib/voice-design/sample-settings";
 
-import { send, useWorkbench, type SlotSettings } from "./context";
+import { send, useWorkbench } from "./context";
 
-const same = (a: ElevenLabsVoice, b: ElevenLabsVoice) => JSON.stringify([a.modelId, a.voiceSettings]) === JSON.stringify([b.modelId, b.voiceSettings]);
+const pick = ({ modelId, voiceSettings }: SampleSettings): SampleSettings => ({ modelId, voiceSettings });
+const same = (a: SampleSettings, b: SampleSettings) => JSON.stringify(pick(a)) === JSON.stringify(pick(b));
+
+/**
+ * Asked on the first open, not with the page, so ElevenLabs never holds up its load; then shared by
+ * every card's dialog, a reopen mid-request included.
+ */
+const modelsAsked = new Map<Lang, Promise<ElevenLabsModelOption[]>>();
+function accountModels(lang: Lang): Promise<ElevenLabsModelOption[]> {
+  let asked = modelsAsked.get(lang);
+  if (!asked) {
+    asked = send<{ models: ElevenLabsModelOption[] | null }>(withLang(lang, "/api/voices/design/models"), { method: "GET" })
+      .then((answer) => answer.models ?? [])
+      .catch(() => []);
+    modelsAsked.set(lang, asked);
+  }
+  return asked;
+}
 
 /** A slot's sample lines' model and voice settings: the viewer's own unless the team set the slot's. */
 export default function SampleSettingsDialog({ slot, disabled }: { slot: string; disabled: boolean }) {
@@ -20,7 +38,7 @@ export default function SampleSettingsDialog({ slot, disabled }: { slot: string;
   const { lang, own, sampleSettings, setSampleSettings } = useWorkbench();
   const current = sampleSettings[slot] ?? null;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<ElevenLabsVoice>(current ?? own);
+  const [draft, setDraft] = useState<SampleSettings>(() => pick(own));
   const [models, setModels] = useState<ElevenLabsModelOption[] | null>(null);
   const [busy, setBusy] = useState<"save" | "reset" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,17 +46,12 @@ export default function SampleSettingsDialog({ slot, disabled }: { slot: string;
   const show = (next: boolean) => {
     setOpen(next);
     if (!next) return;
-    setDraft(current ?? own);
+    setDraft(pick(current ?? own));
     setError(null);
-    // Asked when opened, not with the page: the account read is ElevenLabs' and the page must not wait on it.
-    if (models === null) {
-      void send<{ models: ElevenLabsModelOption[] | null }>(withLang(lang, "/api/voices/design/models"), { method: "GET" })
-        .then((answer) => setModels(answer.models ?? []))
-        .catch(() => setModels([]));
-    }
+    void accountModels(lang).then(setModels);
   };
 
-  const act = async (what: "save" | "reset", work: () => Promise<SlotSettings | null>) => {
+  const act = async (what: "save" | "reset", work: () => Promise<PricedSettings | null>) => {
     setBusy(what);
     setError(null);
     try {
@@ -53,8 +66,8 @@ export default function SampleSettingsDialog({ slot, disabled }: { slot: string;
   const url = withLang(lang, `/api/voices/design/settings/${encodeURIComponent(slot)}`);
   const save = () =>
     act("save", async () => {
-      const { settings, rate } = await send<{ settings: ElevenLabsVoice; rate: number }>(url, { method: "PUT", body: draft });
-      return { ...settings, rate };
+      const { settings } = await send<{ settings: PricedSettings }>(url, { method: "PUT", body: draft });
+      return settings;
     });
   const reset = () =>
     act("reset", async () => {
@@ -82,7 +95,7 @@ export default function SampleSettingsDialog({ slot, disabled }: { slot: string;
             <DialogDescription>{current ? t.sampleSettingsOwnLede : fill(t.sampleSettingsLede, { model: own.modelId })}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
-            <ElevenLabsVoiceFields draft={draft} setDraft={(update) => setDraft(update)} models={models} idPrefix="sample" />
+            <ElevenLabsVoiceFields draft={draft} setDraft={setDraft} models={models} idPrefix="sample" />
           </div>
           {error ? (
             <p role="alert" className="text-destructive text-xs">
@@ -99,7 +112,7 @@ export default function SampleSettingsDialog({ slot, disabled }: { slot: string;
             <button
               type="button"
               className="bs-btn bs-btn-primary"
-              disabled={busy !== null || (current ? same(draft, current) : same(draft, own))}
+              disabled={busy !== null || same(draft, current ?? own)}
               onClick={() => void save()}
             >
               {busy === "save" ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}

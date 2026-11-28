@@ -78,3 +78,16 @@ describe("withOverride", () => {
     expect(settings.withOverride(own, null)).toBe(own);
   });
 });
+
+describe("priced", () => {
+  it("gives each settings its model's rate per character, keeping what else it carries", async () => {
+    const all = await settings.priced([
+      { modelId: "eleven_v3", voiceSettings: VOICE, slot: "a" },
+      { modelId: "eleven_multilingual_v2", voiceSettings: VOICE, slot: "b" },
+      { modelId: "eleven_v3", voiceSettings: VOICE, slot: "c" },
+    ]);
+    expect(all.map((entry) => entry.slot)).toEqual(["a", "b", "c"]);
+    expect(all.every((entry) => typeof entry.rate === "number" && entry.rate > 0)).toBe(true);
+    expect(all[0].rate).toBe(all[2].rate);
+  });
+});
