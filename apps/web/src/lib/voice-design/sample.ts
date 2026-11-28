@@ -29,7 +29,6 @@ import type { Design, DesignSample } from "./types";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
-  /** The slot's versions, newest first. */
   slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   lines: (lang: Lang) => Promise<readonly CorpusLine[]>;
   /**
@@ -86,15 +85,26 @@ export async function sampleDesign(input: SampleInput, deps: SampleDeps = LIVE):
   return deps.lock(input.id, () => sampleLocked(input, deps));
 }
 
+/**
+ * The slot's latest version before `design` that has sample lines, so a new version is heard on the
+ * lines the last was judged on. Optional: unreadable, the default lines do.
+ */
+async function previousVoiced(design: Design, lang: Lang, deps: SampleDeps): Promise<Pick<Design, "samples">> {
+  const versions = await deps.slotDesigns(lang, design.slot).catch((error: unknown) => {
+    console.warn(`[voice-design] ${design.slot}'s earlier sample lines:`, error);
+    return [];
+  });
+  const earlier = versions.filter((other) => other.version < design.version && other.samples.length > 0);
+  return earlier.sort((a, b) => b.version - a.version)[0] ?? { samples: [] };
+}
+
 async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
 
   const corpusLines = await deps.lines(input.lang);
-  // A new version starts on the lines the slot was last judged on, so it is heard beside the last.
-  const source = design.samples.length > 0 ? design : (await deps.slotDesigns(input.lang, design.slot)).find((other) => other.samples.length > 0);
-  const heard = (source?.samples ?? []).map((sample) => sample.lineId);
+  const heard = (design.samples.length > 0 ? design : await previousVoiced(design, input.lang, deps)).samples.map((sample) => sample.lineId);
   // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
   const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
   if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);

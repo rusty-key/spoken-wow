@@ -121,6 +121,38 @@ describe("sampleDesign", () => {
     expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId)).toEqual(["g:def", "q:3:accept", "f:1:orc-male-shady"]);
   });
 
+  it("keeps its own lines once a version has some, whatever the slot's other versions were voiced on", async () => {
+    const own = [{ lineId: "g:abc" }, { lineId: "q:1:accept" }, { lineId: "f:1:orc-male-shady" }] as Design["samples"];
+    const slotDesigns = vi.fn(async () => [] as Design[]);
+    const d = { ...deps({ samples: own }), slotDesigns };
+    await sampleDesign(input, d);
+    expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId)).toEqual(["g:abc", "q:1:accept", "f:1:orc-male-shady"]);
+    expect(slotDesigns).not.toHaveBeenCalled();
+  });
+
+  it("borrows from an earlier version, never a later one, whatever order they come in", async () => {
+    const more = [...LINES, line("g:def", "Another gossip line, a fresh one."), line("q:3:accept", "Another quest text.")];
+    const v1 = { ...DESIGN, id: "d0", version: 1, samples: [{ lineId: "g:def" }, { lineId: "q:3:accept" }, { lineId: "f:1:orc-male-shady" }] } as Design;
+    const v3 = { ...DESIGN, id: "d3", version: 3, samples: [{ lineId: "g:abc" }] } as Design;
+    const d = { ...deps(), lines: async () => more, slotDesigns: async () => [v3, v1] };
+    await sampleDesign(input, d);
+    expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId)).toEqual(["g:def", "q:3:accept", "f:1:orc-male-shady"]);
+  });
+
+  it("picks other lines than the borrowed ones when asked", async () => {
+    const more = [...LINES, line("g:def", "Another gossip line, a fresh one."), line("q:3:accept", "Another quest text.")];
+    const v1 = { ...DESIGN, id: "d0", version: 1, samples: [{ lineId: "g:def" }, { lineId: "q:3:accept" }] } as Design;
+    const d = { ...deps(), lines: async () => more, slotDesigns: async () => [v1] };
+    await sampleDesign({ ...input, lines: "other" }, d);
+    expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId)).toEqual(expect.arrayContaining(["g:abc", "q:1:accept"]));
+  });
+
+  it("voices the default lines when the slot's other versions cannot be read", async () => {
+    const d = { ...deps(), slotDesigns: async () => Promise.reject(new Error("connection lost")) };
+    await sampleDesign(input, d);
+    expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId).sort()).toEqual(["f:1:orc-male-shady", "g:abc", "q:1:accept"]);
+  });
+
   it("is the holder's alone, and spends nothing for anybody else", async () => {
     const d = deps({ holderId: "u2", holderName: "Bo" });
     await expect(sampleDesign(input, d)).rejects.toThrow(/Bo's ElevenLabs account/);

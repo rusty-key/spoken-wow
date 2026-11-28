@@ -112,8 +112,8 @@ no harshness, no room echo.
 gossip line) the way regeneration would for you: your model and voice settings for the language,
 and its accent tags. Play each **New** beside **Live**, what players hear now. Judge against that,
 not only against the reference clip. **Voice the lines again** replaces them; **Voice other lines** under its arrow picks
-three others. A new version is first voiced on the lines the slot's last voiced version was, so the two are heard side
-by side. Samples are kept with the version and never become takes.
+three others. A version is first voiced on the lines of the slot's latest earlier version that has some, so the two are
+heard side by side. Samples are kept with the version and never become takes.
 
 The settings button beside **Voice 3 lines** opens the voice's own model and voice settings,
 as sliders: stability and similarity for v4 and v4 Turbo, which take nothing else, and style and
