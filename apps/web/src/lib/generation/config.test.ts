@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { VOICE_CONFIG_DIR } from "@/lib/paths";
-import { FALLBACK, fromFileShape, isSeedStrategy, voiceSettingsOf } from "./config";
+import { FALLBACK, fromFileShape, isSeedStrategy, V4_MODELS, voiceSettingsOf } from "./config";
 import { PHONEME_SYNTAX } from "./lexicon";
 import {
   generationPath,
@@ -156,8 +156,9 @@ describe("voiceSettingsOf", () => {
     expect(voiceSettingsOf("eleven_v4_flash")).toHaveLength(4);
   });
 
+  // Both say which models are v4; a model added to one and not the other would be half a v4.
   it("agrees with the lexicon on which models are v4", () => {
-    const v4 = Object.keys(PHONEME_SYNTAX).filter((model) => PHONEME_SYNTAX[model as keyof typeof PHONEME_SYNTAX] === "slash");
-    expect(v4.every((model) => voiceSettingsOf(model).length === 2)).toBe(true);
+    const slash = Object.entries(PHONEME_SYNTAX).filter(([, syntax]) => syntax === "slash").map(([model]) => model);
+    expect(slash.sort()).toEqual([...V4_MODELS].sort());
   });
 });
