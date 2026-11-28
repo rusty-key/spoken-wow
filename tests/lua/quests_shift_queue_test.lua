@@ -50,6 +50,8 @@ end
 for _, quest in pairs(SpokenQuestsCompendium.quests) do quest.prev = nil end
 local L, Tab = VO.L, VO.QuestsTab
 stub.FireEvent("PLAYER_ENTERING_WORLD")
+-- These checks follow rows in the full hierarchical index.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 Tab:Open()
 local page = Tab.panel.page
 
@@ -124,6 +126,23 @@ LENGTHS["60-accept"] = nil
 local ok = pcall(Click, "Kobold Candles", true)
 Expect("a shift-click on a quest no pack has queues nothing, without an error", tostring(ok) .. " " .. Queued(), "true ")
 LENGTHS["60-accept"] = 3
+
+-- The same shortcut works on the results beside a zone card.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = true
+Tab:Open()
+Click("Elwynn Forest")
+local browser = Tab.panel.browser
+local function QuestButton(id)
+    for _, button in ipairs(browser.scroll:GetScrollChild().children) do
+        if button.entry and button.entry.id == id then return button end
+    end
+end
+shift = true
+assert(QuestButton(CANDLES)):Click()
+shift = false
+Expect("shift-click in the zone results plays its quest", Queued(), "60-accept")
+Expect("queueing leaves the zone results open", browser.results:IsShown(), true)
+Spoken:StopAll()
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll quests shift-queue tests passed")

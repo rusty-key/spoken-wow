@@ -35,7 +35,8 @@ bosses:InitDB()
 bosses:SetupBosses()
 
 local C = SpokenCompendium
-local panel = C:Open("zoneBrowser")
+assert(not C:Tab("zoneBrowser"), "browsing zones belongs to the existing tabs")
+local panel = C:Open("bosses")
 local function Find(frame, test)
 	for _, child in ipairs(frame.children) do
 		if test(child) then return child end
@@ -47,41 +48,47 @@ local function Card(id)
 	return Find(panel, function(row) return row.row and row.row.mapID == id end)
 end
 assert(Card(1436).selected, "land on the player's zone")
+panel = C:Select("readables")
 Card(1429):Click()
 assert(Card(1429).selected and not Card(1436).selected, "zone click switches cards")
 Card(1436):Click()
-local scroll = assert(Find(panel.pageInset, function(f) return f.frameType == "ScrollFrame" end))
-local function Entry(key)
+
+local function Entry()
+	local scroll = panel.browser.scroll
 	local limit = scroll:GetScrollChild():GetHeight()
 	for offset = 0, limit, scroll:GetHeight() do
 		scroll:SetVerticalScroll(offset)
 		for _, hook in ipairs(scroll.hooks.OnVerticalScroll) do hook(scroll, offset) end
-		local button = Find(panel.pageInset, function(row)
-			return row.shown and row.entry and row.entry.source == C:Tab(key)
+		local button = Find(panel.browser.results, function(row)
+			return row.shown and row.entry
 		end)
 		if button then return button end
 	end
 end
-assert(not Entry("bosses"), "Found Only leaves unmet bosses out")
+panel = C:Select("bosses")
+assert(not Entry(), "Found Only leaves unmet bosses out")
 SpokenBossesSettings.compendiumFoundOnly = false
 panel:Refresh()
-local locked = assert(Entry("bosses"))
+local locked = assert(Entry())
 assert(locked.entry.locked)
 locked:Click()
-assert(C:Active() == "zoneBrowser", "locked rows keep their page closed")
+assert(panel.browser.results:IsShown(), "locked rows keep their page closed")
 SpokenBossesSettings.unlockUnfound = true
 SpokenReadablesSettings.unlockUnfound = true
 SpokenReadablesSettings.compendiumFoundOnly = false
 for _, key in ipairs({ "readables", "bosses", "quests" }) do
-	C:Select("zoneBrowser")
+	panel = C:Select(key)
 	assert(Card(1436).selected)
-	local row = assert(Entry(key), key)
+	local row = assert(Entry(), key)
 	local title = row.entry.label
 	row:Click()
 	assert(C:Active() == key, "open " .. key)
 	assert(C:Tab(key).panel.page.title:GetText() == title, "open the clicked entry " .. title)
+	assert(panel.browser.page:IsShown() and not panel.browser.results:IsShown())
+	panel.browser.back:Click()
+	assert(panel.browser.results:IsShown() and Card(1436).selected)
 end
-C:Select("zoneBrowser")
+panel = C:Select("quests")
 local search = assert(Find(panel, function(f) return f.frameType == "EditBox" end))
 local function Search(text)
 	search:SetText(text)
@@ -90,7 +97,7 @@ end
 Search("ELWYNN")
 assert(Card(1429).selected and not Card(1436), "filter by zone name")
 Search("zzzzzz")
-assert(not Card(1429) and not Entry("quests"), "no stale entries after an empty search")
+assert(not Card(1429) and not panel.browser.results:IsShown(), "no stale entries after an empty search")
 Search("")
 assert(Card(1436).selected, "clearing an empty search restores the player's zone")
 stub.print("Zone browser click-through tests passed")

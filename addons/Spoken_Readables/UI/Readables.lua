@@ -849,6 +849,7 @@ local function Holder(chosen)
 end
 
 local function ShowEntry()
+	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if not page then return end
 	if not selection then
 		page:Show({ title = L.COMPENDIUM_READABLES, subtitle = Count(Tally(Index().all)), icon = READABLES_ICON })
@@ -1215,7 +1216,8 @@ function SpokenReadables:ShowReadables(bookId)
 		list:ClearSearch()
 		filter = ""
 	end
-	SpokenCompendium:Open("readables")
+	local at = bookId and Index().at[bookId]
+	SpokenCompendium:Open("readables", bookId ~= nil, at and at.mapID)
 	SpokenCompendium:Expand()
 	SpokenReadables:RefreshReadables(true)
 end
@@ -1228,7 +1230,7 @@ local function ZoneEntries(mapID)
 			for _, id in ipairs(ids) do
 				if not seen[id] and (not OnlyFound() or Found(id)) and (not OnlyVoiced() or Voiced(id)) then
 					seen[id] = true
-					table.insert(entries, { id = id, label = Name(id), icon = SpokenReadables:ReadableIcon(kind, id),
+					table.insert(entries, { id = id, kind = "readable", book = id, label = Name(id), queueOnShift = true, icon = SpokenReadables:ReadableIcon(kind, id),
 						locked = not Found(id) and not Unlocked() })
 				end
 			end
@@ -1245,8 +1247,6 @@ function SpokenReadables:SetupReadables()
 		label = L.COMPENDIUM_READABLES,
 		browseZones = function() return Index().zones end,
 		zoneEntries = ZoneEntries,
-		openEntry = function(row) SpokenReadables:ShowReadables(row.id) end,
-		lockSetting = "OPT_UNLOCK_READABLES",
 		order = 2,
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,

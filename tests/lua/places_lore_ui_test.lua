@@ -21,6 +21,8 @@ local ellesmereCallback, ellesmereLook
 _G.EllesmereUI = { RegisterSkin = function(_, fn) ellesmereCallback = fn end,
     RenderedLook = function() return ellesmereLook end }
 stub.LoadSpoken(here .. "/../../addons/Spoken/").Addon:Enable()
+-- Exercise the hierarchical index selected from the filter menu.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 
 -- The atlases the client has, as Blizzard's own frames use them (wow-ui-source, forever).
 local ATLASES = { ["spellbook-Page-Right-C60"] = true, ["spellbook-divider"] = true, ["LFG-lock"] = true,
@@ -939,6 +941,31 @@ RowFor("Dun Morogh").scripts.OnClick(RowFor("Dun Morogh"))
 Expect("...a zone not found tells its story", page.body.text.text, _G.SpokenCompendium.NotWritten())
 Expect("...or a zone on a continent with none found, whose zones have no areas to count", RowFor("Eastern Kingdoms").count.text, "")
 RowFor("Dun Morogh").scripts.OnClick(RowFor("Dun Morogh"))
+-- Both the zone's own story and its individual areas open inside the Places tab.
+do
+    local C = SpokenCompendium
+    SpokenEnv.Addon.db.profile.CompendiumZoneCards = true
+    C:Select("places")
+    local browser = window.browser
+    local card
+    for _, button in ipairs(browser.list.rows) do
+        if button.row and button.row.mapID == 1411 then card = button end
+    end
+    assert(card, "Durotar has a zone card on Places")
+    card:Click()
+    local area
+    for _, button in ipairs(browser.scroll:GetScrollChild().children) do
+        if button.entry and button.entry.key == "valley of trials" then area = button end
+    end
+    assert(area, "the zone lists its areas")
+    area:Click()
+    Expect("the area opens in Places", browser.page:IsShown() and page.title:GetText(), "Valley of Trials")
+    browser.back:Click()
+    Expect("Back returns to Durotar's entries", browser.results:IsShown() and browser.selected, 1411)
+    Z:ShowLoreFor(1411, "sen'jin village")
+    Expect("a map link opens the named area directly", browser.page:IsShown() and page.title:GetText(), "Sen'jin Village")
+    SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
+end
 Z:ShowLoreFor(1411, nil)
 showAll = false
 

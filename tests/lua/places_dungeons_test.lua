@@ -172,6 +172,8 @@ function Z:ClearSubzone() self.selected = nil; self:RefreshPanel() end
 for _, file in ipairs({ "UI/LorePage", "UI/LoreWindow", "UI/OpenMap", "UI/MapPanel" }) do
     assert(loadfile(PLACES .. file .. ".lua"))("Spoken_Places", Z)
 end
+-- These checks follow rows in the full hierarchical index.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 Z:SetupLoreWindow()
 local window = Z.window
 local page = window.page

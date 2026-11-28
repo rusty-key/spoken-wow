@@ -647,10 +647,9 @@ local function LayOutTabs()
 	end
 	tabButtons = tabButtons or {}
 	for i, def in ipairs(list) do
-		local label = def.labelKey and SpokenEnv.L[def.labelKey] or def.label
-		local button = tabButtons[i] or NewTab(i, label)
+		local button = tabButtons[i] or NewTab(i, def.label)
 		tabButtons[i] = button
-		button:SetText(label)
+		button:SetText(def.label)
 		button.key = def.key
 		button:ClearAllPoints()
 		if i == 1 then
@@ -814,7 +813,7 @@ function C:Window()
 end
 
 --- Show `key`'s tab in the window, building either the first time.
-function C:Select(key)
+function C:Select(key, detail, zone)
 	if not C.tabs[key] or not Enabled(C.tabs[key]) then return end
 	self:Window()
 	LayOutTabs()
@@ -824,6 +823,10 @@ function C:Select(key)
 		if tab.panel then tab.panel:SetShown(k == key) end
 	end
 	local panel = Panel(key)
+	if panel.browser then
+		panel.browser.detail = detail == true
+		if zone then panel.browser.selected = zone end
+	end
 	panel:Show()
 	PaintTabs()
 	if previous ~= key and window:IsShown() and C.tabs[key].onShow then C.tabs[key].onShow(panel) end
@@ -834,8 +837,8 @@ function C:Select(key)
 end
 
 --- Open the window on `key`'s tab.
-function C:Open(key)
-	local panel = self:Select(key)
+function C:Open(key, detail, zone)
+	local panel = self:Select(key, detail, zone)
 	if panel and not window:IsShown() then window:Show() end
 	return panel
 end
@@ -1084,6 +1087,9 @@ List.__index = List
 function C.NewList(panel, opts)
 	local list = setmetatable({ panel = panel, opts = opts, rows = {}, filter = "" }, List)
 	table.insert(lists, list)
+	if panel.tab and panel.tab.zoneEntries and C.PrepareZoneBrowser then
+		C.PrepareZoneBrowser(list, Pad.Retarget)
+	end
 	local left, _, top = C.Margins()
 	local filtered = opts.only ~= nil or opts.checks ~= nil or opts.arrange ~= nil
 
@@ -1677,6 +1683,10 @@ function List:Render()
 			DrawGroup(row, item, indent, onlyFound)
 		elseif item.style == "zoneCard" then
 			local art = C.PlaceIcon(item.mapID)
+			row.toggle:ClearAllPoints()
+			row.toggle:SetVertexColor(1, 1, 1)
+			row.toggle:SetAlpha(1)
+			row.toggle:SetDesaturated(false)
 			row.toggle:SetTexture(art.icon)
 			row.toggle:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
 			row.toggle:SetSize(46, 46)
@@ -1687,7 +1697,7 @@ function List:Render()
 			row.label:SetPoint("LEFT", row, "LEFT", 62, 7)
 			row.label:SetPoint("RIGHT", row, "RIGHT", -8, 7)
 			row.label:SetText(item.label)
-			row.count:SetJustifyH("LEFT")
+			Tint(row.label, NAME_INK)
 			row.count:SetPoint("LEFT", row, "LEFT", 62, -10)
 			row.count:SetText(item.continent)
 			row.count:SetTextColor(0.72, 0.7, 0.66)
@@ -1902,7 +1912,7 @@ function C.PageHolder(panel, list)
 	if type(inset.NineSlice) == "table" and inset.NineSlice.SetFrameLevel then
 		inset.NineSlice:SetFrameLevel(holder:GetFrameLevel() + 5)
 	end
-	return holder
+	return panel.browser and panel.browser:Mount(holder) or holder
 end
 
 --------------------------------------------------------------------------------
@@ -2025,8 +2035,18 @@ end
 --- as the cursor moves down it.
 function Pad.Retarget()
 	if not (joined and SmartNavigation and SmartNavigation.SetScrollFrameForFrame) or CombatRestricted() then return end
-	local page = not minimized and ShownPage()
-	SmartNavigation:SetScrollFrameForFrame(window, page and page.body.frame or nil)
+	local scroll
+	if not minimized then
+		local tab = active and C.tabs[active]
+		local browser = tab and tab.panel and tab.panel.browser
+		if browser and browser.results:IsVisible() then
+			scroll = browser.scroll
+		else
+			local page = ShownPage()
+			scroll = page and page.body.frame
+		end
+	end
+	SmartNavigation:SetScrollFrameForFrame(window, scroll)
 end
 
 --- Every tab whose part is on, built now: as the window joins the manager (`joining`), or while

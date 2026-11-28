@@ -1449,6 +1449,7 @@ local function GroupIcon(sort, section)
 end
 
 local function ShowEntry()
+    if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
     if not page then return end
     if not selection then
         page:Show({ title = L.COMPENDIUM_QUESTS, subtitle = Count(Index().all), icon = QUESTS_ICON })
@@ -1739,10 +1740,11 @@ end
 --- shows though Started Only or Voiced Only leaves its row out; the list keeps its filters.
 function QuestsTab:Open(questID)
     if not C then return end
+    local zone
     local quest = questID and Index().all[questID] and Quests()[questID]
     if quest then
         selection = { quest = questID }
-        local zone = KnownZones(quest)[1]
+        zone = KnownZones(quest)[1]
         local chain
         if zone then
             OpenZone(zone)
@@ -1767,16 +1769,16 @@ function QuestsTab:Open(questID)
         -- Opened from the minimap, on where the player stands now.
         selection = nil
     end
-    self:Reveal()
+    self:Reveal(quest ~= nil, zone)
 end
 
 --- Show the window on the Quests tab with nothing searched, on what is chosen.
-function QuestsTab:Reveal()
+function QuestsTab:Reveal(detail, zone)
     if list then
         list:ClearSearch()
         filter = ""
     end
-    C:Open("quests")
+    C:Open("quests", detail, zone)
     C:Expand()
     self:Refresh(true)
 end
@@ -1819,15 +1821,11 @@ local function OnEvent(_, event, a)
 end
 
 local function ZoneEntries(mapID)
-    ReadCompleted()
-    ReadLog()
-    local voicing = Voicing()
-    if voicing ~= voicedFor then voicedSeen, voicedFor = {}, voicing end
     local entries = {}
     for _, id in ipairs(Index().zones[mapID] or {}) do
         local found = Found(id)
         if (found or not OnlyFound()) and (not OnlyVoiced() or AnyVoiced(id)) then
-            table.insert(entries, { id = id, label = Title(id),
+            table.insert(entries, { id = id, kind = "quest", quest = id, label = Title(id, true), queueOnShift = true,
                 icon = InProgress(id) and [[Interface\GossipFrame\ActiveQuestIcon]] or [[Interface\GossipFrame\AvailableQuestIcon]],
                 locked = not found and not Unlocked() })
         end
@@ -1843,8 +1841,6 @@ function QuestsTab:Setup()
         label = L.COMPENDIUM_QUESTS,
         browseZones = function() return Index().zones end,
         zoneEntries = ZoneEntries,
-        openEntry = function(row) QuestsTab:Open(row.id) end,
-        lockSetting = "OPT_UNLOCK_QUESTS",
         -- The first tab, before Zones (1) and Books (2).
         order = 0,
         build = Build,

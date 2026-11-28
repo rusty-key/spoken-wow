@@ -1,59 +1,33 @@
 local C, L = SpokenCompendium, SpokenEnv.L
-local sections = { "readables", "bosses", "quests" }
 local ROW_HEIGHT = 30
-
-local function Source(key)
-	local tab = C:Tab(key)
-	return tab and tab.browseZones and (not tab.enabled or tab.enabled()) and tab
-end
+local Browser = {}
+Browser.__index = Browser
 
 local function ByLabel(a, b)
 	if a.label == b.label then return tostring(a.id) < tostring(b.id) end
 	return a.label < b.label
 end
 
-local function ZoneCards(filter)
-	local zones, rows = {}, {}
-	for _, key in ipairs(sections) do
-		local tab = Source(key)
-		if tab then
-			for id in pairs(tab.browseZones()) do zones[id] = true end
-		end
-	end
-	for id in pairs(zones) do
-		local info = C_Map.GetMapInfo(id)
-		if info and info.name and string.find(string.lower(info.name), filter, 1, true) then
+function Browser:Cards()
+	local rows, visible = {}, {}
+	for id in pairs(self.tab.browseZones()) do
+		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+		local name = info and (self.tab.zoneName and self.tab.zoneName(id) or info.name)
+		if name and string.find(string.lower(name), self.list.filter, 1, true) then
 			local continent = C.ContinentOf(id)
-			table.insert(rows, { style = "zoneCard", id = id, mapID = id, label = info.name,
+			table.insert(rows, { style = "zoneCard", id = id, mapID = id, label = name,
 				continent = continent and C.MapName(continent) or "" })
-		else
-			zones[id] = nil
+			visible[id] = true
 		end
 	end
 	table.sort(rows, ByLabel)
-	return rows, zones
-end
-
-local function Entries(zone)
-	local rows = {}
-	for _, key in ipairs(sections) do
-		local tab = Source(key)
-		if tab and tab.browseZones()[zone] then
-			local entries = tab.zoneEntries(zone)
-			if #entries > 0 then
-				table.sort(entries, ByLabel)
-				table.insert(rows, { label = tab.label, count = #entries })
-				for _, entry in ipairs(entries) do
-					entry.source = tab
-					table.insert(rows, entry)
-				end
-			end
-		end
+	if not visible[self.selected] then
+		self.selected = C.PlayerZone(function(id) return visible[id] end) or (rows[1] and rows[1].mapID)
 	end
 	return rows
 end
 
-local function NewRow(parent)
+local function NewRow(parent, browser)
 	local row = CreateFrame("Button", nil, nil)
 	row:SetParent(parent)
 	row:SetHeight(ROW_HEIGHT)
@@ -68,16 +42,18 @@ local function NewRow(parent)
 	row.mark:SetPoint("RIGHT", -10, 0)
 	row:SetScript("OnClick", function(self)
 		local entry = self.entry
-		if entry and entry.source and not entry.locked then entry.source.openEntry(entry) end
+		if not entry or entry.locked then return end
+		if not (entry.queueOnShift and IsShiftKeyDown and IsShiftKeyDown()) then browser.detail = true end
+		browser.list.opts.onClick(entry)
 	end)
 	row:SetScript("OnEnter", function(self)
 		local entry = self.entry
-		if not entry or not entry.source then return end
+		if not entry then return end
 		if entry.locked or self.label:IsTruncated() then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(entry.label)
 			if entry.locked then
-				local reason = C.LockedReason(entry.source.lockSetting)
+				local reason = browser.list.opts.locked(entry)
 				if reason then GameTooltip:AddLine(reason, 1, 0.65, 0.3, true) end
 			end
 			GameTooltip:Show()
@@ -95,51 +71,33 @@ local function Paint(row, entry, index)
 	row:ClearAllPoints()
 	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
 	row:SetPoint("TOPRIGHT", 0, -(index - 1) * ROW_HEIGHT)
-	row:EnableMouse(entry.source ~= nil)
+
 	row.icon:SetTexture(entry.icon)
 	row.icon:SetDesaturated(entry.locked == true)
 	row.label:ClearAllPoints()
-	row.label:SetPoint("LEFT", entry.source and 36 or 8, 0)
+	row.label:SetPoint("LEFT", 36, 0)
 	row.label:SetPoint("RIGHT", -40, 0)
-	row.label:SetFontObject(entry.source and GameFontHighlight or GameFontNormal)
-	if entry.source then
-		local value = entry.locked and 0.55 or 0.95
-		row.label:SetTextColor(value, value, value)
-	else
-		row.label:SetTextColor(1, 0.82, 0)
-	end
+	local value = entry.locked and 0.55 or 0.95
+	row.label:SetTextColor(value, value, value)
 	row.label:SetText(entry.label)
-	row.mark:SetText(entry.count or (entry.locked and "" or "›"))
+	row.mark:SetText(entry.locked and "" or "›")
 	row:Show()
 end
 
-local function Build(panel)
-	local list, selected
-	local filter = ""
-	local rows, buttons = {}, {}
-	local lastZone
-	list = C.NewList(panel, {
-		search = L.BROWSE_ZONE_SEARCH, none = L.BROWSE_ZONE_EMPTY,
-		build = function()
-			local cards, visible = ZoneCards(filter)
-			if not visible[selected] then
-				selected = C.PlayerZone(function(id) return visible[id] end) or (cards[1] and cards[1].mapID)
-			end
-			return cards
-		end,
-		isSelected = function(item) return selected == item.mapID end,
-		onClick = function(item)
-			selected = item.mapID
-			C:Expand()
-			panel:Refresh()
-		end,
-		onSearch = function(text)
-			filter = text
-			panel:Refresh(true)
-		end,
-		addScrollBar = SpokenTextView.AddScrollBar,
-	})
-	local holder = C.PageHolder(panel, list)
+function Browser:Mount(parent)
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetAllPoints()
+	self.results = holder
+	local detail = CreateFrame("Frame", nil, parent)
+	self.page = detail
+	self.back = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	self.back:SetSize(100, 22)
+	self.back:SetPoint("TOPLEFT", 5, -4)
+	self.back:SetText(BACK or L.BROWSE_ZONES)
+	self.back:SetScript("OnClick", function()
+		self.detail = false
+		self.list.panel:Refresh()
+	end)
 	local title = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 14, -13)
 	title:SetPoint("TOPRIGHT", -14, -13)
@@ -162,11 +120,13 @@ local function Build(panel)
 		self:SetVerticalScroll(math.max(0, math.min(limit, self:GetVerticalScroll() - delta * ROW_HEIGHT * 3)))
 	end)
 
+	self.scroll = scroll
+	local rows, buttons, lastZone = {}, {}, nil
 	local function Draw()
 		local offset = math.floor(scroll:GetVerticalScroll() / ROW_HEIGHT)
 		local count = math.max(0, math.min(#rows - offset, math.ceil(scroll:GetHeight() / ROW_HEIGHT) + 1))
 		for i = 1, count do
-			local row = buttons[i] or NewRow(child)
+			local row = buttons[i] or NewRow(child, self)
 			buttons[i] = row
 			Paint(row, rows[offset + i], offset + i)
 		end
@@ -175,28 +135,65 @@ local function Build(panel)
 	scroll:HookScript("OnVerticalScroll", Draw)
 	scroll:HookScript("OnSizeChanged", Draw)
 
-	function panel:Refresh(searchChanged)
-		local cards = list:Render()
-		if searchChanged and selected == lastZone then return end
-		rows = selected and Entries(selected) or {}
-		title:SetText(selected and C.MapName(selected) or "")
-		empty:SetShown(selected ~= nil and #rows == 0)
+	function self:Display(cards)
+		local showing = cards and not self.detail
+		local changed = holder:IsShown() ~= showing
+		holder:SetShown(showing)
+		detail:SetShown(not showing)
+		self.back:SetShown(cards and self.detail)
+		detail:ClearAllPoints()
+		detail:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, cards and self.detail and -30 or 0)
+		detail:SetPoint("BOTTOMRIGHT")
+		if changed then self.retarget() end
+		if not showing then return end
+		rows = self.selected and self.tab.zoneEntries(self.selected) or {}
+		table.sort(rows, ByLabel)
+		local name = self.tab.zoneName or C.MapName
+		title:SetText(self.selected and name(self.selected) or "")
+		empty:SetShown(#rows == 0)
 		child:SetHeight(math.max(1, #rows * ROW_HEIGHT))
-		if selected ~= lastZone then
-			scroll:SetVerticalScroll(0)
-			if not lastZone and selected then list:ScrollToChosen(cards) end
-		end
-		lastZone = selected
+		if self.selected ~= lastZone then scroll:SetVerticalScroll(0) end
+		lastZone = self.selected
 		Draw()
 	end
+	return detail
 end
 
-C:Register("zoneBrowser", {
-	labelKey = "BROWSE_ZONES",
-	order = 4,
-	enabled = function()
-		for _, key in ipairs(sections) do if Source(key) then return true end end
-		return false
-	end,
-	build = Build,
-})
+function C.PrepareZoneBrowser(list, retarget)
+	local opts = list.opts
+	local browser = setmetatable({ list = list, tab = list.panel.tab, retarget = retarget }, Browser)
+	list.panel.browser = browser
+	local function Enabled()
+		return SpokenEnv.Addon.db.profile.CompendiumZoneCards ~= false
+	end
+	opts.checks = opts.checks or {}
+	table.insert(opts.checks, { label = L.BROWSE_ZONES, get = Enabled, set = function(on)
+		SpokenEnv.Addon.db.profile.CompendiumZoneCards = on
+		browser.detail = false
+	end })
+	local onSearch = opts.onSearch
+	opts.onSearch = function(text)
+		browser.detail = false
+		onSearch(text)
+	end
+	local build, isSelected, onClick = opts.build, opts.isSelected, opts.onClick
+	opts.build = function()
+		local cards = Enabled() and (not opts.arrange or opts.arrange.get() == "zone")
+		local items = cards and browser:Cards()
+		-- A search for a title still reaches entries filed outside the geographical index.
+		if cards and #items == 0 and list.filter ~= "" then cards = false end
+		if not cards then items = build() end
+		browser:Display(cards)
+		return items
+	end
+	opts.isSelected = function(row)
+		if row.style == "zoneCard" then return row.mapID == browser.selected end
+		return isSelected(row)
+	end
+	opts.onClick = function(row)
+		if row.style ~= "zoneCard" then return onClick(row) end
+		browser.selected, browser.detail = row.mapID, false
+		C:Expand()
+		list.panel:Refresh()
+	end
+end

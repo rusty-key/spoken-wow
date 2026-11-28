@@ -559,6 +559,7 @@ function Bosses:Head(map, boss)
 end
 
 local function ShowEntry()
+	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if not page then return end
 	if not selection then
 		page:Show({ title = L.COMPENDIUM_BOSSES, subtitle = Count(Tally(AllZones())), icon = SECTION_ICON })
@@ -687,12 +688,12 @@ local function Build(panel)
 	Bosses.bosses, Bosses.list = panel, list
 end
 
-local function OpenTab()
+local function OpenTab(detail, zone)
 	if list then
 		list:ClearSearch()
 		filter = ""
 	end
-	SpokenCompendium:Open("bosses")
+	SpokenCompendium:Open("bosses", detail, zone)
 	SpokenCompendium:Expand()
 	Bosses:RefreshBosses(true)
 end
@@ -713,7 +714,7 @@ function Bosses:ShowBoss(map, key)
 	if not Index().world[map] then dungeonOpen[map] = true end
 	local zone = BossZone(map, key)
 	if zone then OpenAround(zone) end
-	OpenTab()
+	OpenTab(true, zone)
 end
 
 local function ZoneEntries(zone)
@@ -722,7 +723,7 @@ local function ZoneEntries(zone)
 		for _, boss in ipairs(bosses) do
 			local met = Found(map, boss.key)
 			if met or not OnlyFound() then
-				table.insert(entries, { id = map .. ":" .. boss.key, map = map, key = boss.key,
+				table.insert(entries, { id = map .. ":" .. boss.key, kind = "boss", map = map, key = boss.key,
 					label = ShownName(map, boss), icon = SKULLS[BossBullet(map)], locked = not met and not Unlocked() })
 			end
 		end
@@ -736,8 +737,6 @@ function Bosses:SetupBosses()
 		label = L.COMPENDIUM_BOSSES,
 		browseZones = function() return Index().zones end,
 		zoneEntries = ZoneEntries,
-		openEntry = function(row) Bosses:ShowBoss(row.map, row.key) end,
-		lockSetting = "OPT_UNLOCK_BOSSES",
 		order = 3,
 		build = Build,
 		open = function() Bosses:ShowBosses() end,

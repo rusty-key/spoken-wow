@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Browse Azeroth’s Compendium by zone.** Choose a zone picture on the Zones tab to find its readables, bosses, and quests. *([anon1231823](https://github.com/anon1231823))*
+- **Browse Azeroth’s Compendium by zone.** Choose a zone picture on Quests, Places, Readables, or Bosses, then select an entry to open its page. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.13.2 — 2026-11-27
 

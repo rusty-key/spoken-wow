@@ -662,6 +662,7 @@ local function AreaIcon(mapID, key)
 end
 
 local function ShowEntry()
+	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if selection.dungeons then
 		local zone = selection.dungeons
 		page:Show({ title = L.DUNGEONS, subtitle = InAndCount(zone, DungeonCount(zone)) })
@@ -930,12 +931,33 @@ function SpokenPlaces:ShowLoreFor(mapID, areaKey)
 	selection = { mapID = mapID, key = areaKey }
 	list:ClearSearch()
 	SetFilter("")
-	SpokenCompendium:Open("places")
+	local zone = areaKey and (self:DungeonOf(mapID, areaKey) or self:AreaZone(mapID, areaKey)) or mapID
+	SpokenCompendium:Open("places", true, zone)
 	-- Asked for an entry, so show it: a window closed collapsed would reopen as the bare list.
 	SpokenCompendium:Expand()
 	SpokenPlaces:RefreshLoreWindow(true)
 end
 
+
+local function ZoneEntries(zone)
+	voiced = {}
+	local entries = {}
+	local function Add(mapID, key, label, art)
+		local found = not SpokenPlaces:IsLocked(mapID, key)
+		if (found or not OnlyFound()) and (not OnlyVoiced() or Voiced(mapID, key)) then
+			table.insert(entries, { id = mapID .. ":" .. (key or ""), mapID = mapID, key = key,
+				label = label, icon = art.icon, locked = not found, kind = key and "subzone" or "zone", queueOnShift = key ~= nil })
+		end
+	end
+	Add(zone, nil, ZoneName(zone), C.PlaceIcon(zone))
+	for _, area in ipairs(Areas(zone)) do
+		Add(area.mapID, area.key, area.entry.name or area.key, AreaIcon(area.mapID, area.key))
+	end
+	for _, dungeon in ipairs(DungeonsIn(zone)) do
+		Add(dungeon.mapID, dungeon.key, dungeon.name, C.PlaceIcon(nil, dungeon.dungeon))
+	end
+	return entries
+end
 
 function SpokenPlaces:SetupLoreWindow()
 	if list then
@@ -943,6 +965,9 @@ function SpokenPlaces:SetupLoreWindow()
 	end
 	SpokenCompendium:Register("places", {
 		label = L.COMPENDIUM_PLACES,
+		browseZones = function() return SpokenPlaces.Zones end,
+		zoneEntries = ZoneEntries,
+		zoneName = ZoneName,
 		order = 1,
 		build = BuildPanel,
 		-- A place found since the window last opened is listed now. Come back to from another tab,
@@ -981,7 +1006,7 @@ function SpokenPlaces:SetupLoreWindow()
 		local p = CreateFrame("Frame", nil, window)
 		p:SetAllPoints(window)
 		p:Hide()
-		tab.panel = p
+		tab.panel, p.tab = p, tab
 		BuildPanel(p)
 		p:Refresh()
 	end

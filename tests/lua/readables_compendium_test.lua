@@ -49,6 +49,8 @@ end
 -- The spellbook's colour, which the places' page writes in too, as the game has it before Spoken loads.
 _G.SPELLBOOK_FONT_COLOR = { GetRGB = function() return 0.2, 0.09, 0 end }
 local env = stub.LoadSpoken(SPOKEN)
+-- Exercise the hierarchical index selected from the filter menu.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 env.Addon:Enable()
 _G.SpokenReadablesSettings, _G.SpokenReadablesCharacter = nil, nil
 local B = {}
@@ -127,7 +129,7 @@ B:ShowReadables()
 local window = _G.SpokenCompendium.window
 local panel = B.readables
 Expect("the readables are a tab of Azeroth's Compendium", window.title, SpokenEnv.L.OPT_COMPENDIUM_TITLE)
-Expect("the zone browser is available with Readables alone", _G.SpokenCompendiumWindowTab2.key, "zoneBrowser")
+Expect("Readables alone has no extra tab", _G.SpokenCompendiumWindowTab1:IsShown(), false)
 
 local rows
 local function Collect(frame)
@@ -760,9 +762,9 @@ local function Menu()
     return table.concat(entries, "|"), stub.OpenDropdown(panel.filterMenu)
 end
 Expect("the filter menu holds Found Only and Voiced Only, then By Zone and By Type", (Menu()),
-    L.READABLES_FOUND_ONLY .. "|" .. L.READABLES_VOICED_ONLY .. "|--|" .. L.READABLES_BY_ZONE .. "|" .. L.READABLES_BY_TYPE)
+    L.READABLES_FOUND_ONLY .. "|" .. L.READABLES_VOICED_ONLY .. "|" .. SpokenEnv.L.BROWSE_ZONES .. "|--|" .. L.READABLES_BY_ZONE .. "|" .. L.READABLES_BY_TYPE)
 local _, choices = Menu()
-Expect("...By Zone the one chosen", choices[4].checked and not choices[5].checked, true)
+Expect("...By Zone the one chosen", choices[5].checked and not choices[6].checked, true)
 
 -- Voiced Only: what no installed voice pack reads is left out, with what holds nothing else.
 local hasAudio = B.HasAudio
@@ -1545,7 +1547,7 @@ local placed = 0
 for _ in pairs(SpokenReadablesPlaces.books) do placed = placed + 1 end
 
 _, choices = Menu()
-choices[5].func()
+choices[6].func()
 list = Shown()
 local counted = 0
 for _, row in ipairs(rows) do if row.shown ~= false and row.row and row.row.kind == "type" then counted = counted + row.row.total end end
@@ -1555,7 +1557,7 @@ Expect("By Type does not list one the places leave out", RowFor("Test Language I
 Click(L.TYPE_OTHER)
 Expect("By Type: the list is a card for each kind alone", Has(list, L.TYPE_PLAQUE) and Has(list, L.TYPE_LETTER) and not Has(list, "Elwynn Forest"), true)
 _, choices = Menu()
-Expect("...and the menu says so", choices[5].checked and not choices[4].checked, true)
+Expect("...and the menu says so", choices[6].checked and not choices[5].checked, true)
 Expect("...a search naming a kind lists every one of it", Has(Search(L.TYPE_PLAQUE:lower()), "Kurdran Wildhammer"), true)
 Search("")
 Click(L.TYPE_PLAQUE)
@@ -1575,7 +1577,7 @@ Click(L.TYPE_PICTURE)
 Expect("...the Snapshot of Gammerita among the pictures", Has(Shown(), "Snapshot of Gammerita"), true)
 Click(L.TYPE_PICTURE)
 _, choices = Menu()
-choices[4].func()
+choices[5].func()
 Expect("...and By Zone again, the zones", Has(Shown(), "Elwynn Forest"), true)
 
 -- The groups after the continents: a card for each kind inside, the writings under it.
@@ -1616,7 +1618,7 @@ local on = { spare = false, readables = true }
 _G.SpokenCompendium:Register("spare", { label = "Spare", order = 3, build = function() end,
     enabled = function() return on.spare end })
 _G.SpokenCompendium:Tab("readables").enabled = function() return on.readables end
-Expect("a tab whose part is off has no tab", _G.SpokenCompendiumWindowTab3.key ~= "spare", true)
+Expect("a tab whose part is off has no tab", _G.SpokenCompendiumWindowTab3 == nil or not _G.SpokenCompendiumWindowTab3:IsShown(), true)
 Expect("...and is not opened", _G.SpokenCompendium:Select("spare") == nil and _G.SpokenCompendium:Active(), "readables")
 Expect("...the window open on the readables", window:IsShown(), true)
 on.readables = false
