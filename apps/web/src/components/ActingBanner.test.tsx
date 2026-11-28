@@ -32,6 +32,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
 
 import ActingBanner, { actingIn } from "./ActingBanner";
+import { BannerShown } from "./TeamPicker";
 
 let lang: Lang;
 let single: Lang;
@@ -45,9 +46,16 @@ let owner: Awaited<ReturnType<typeof testUser>>;
 const choose = (choice: Record<string, string>) => {
   mocks.cookie = encodeURIComponent(JSON.stringify(choice));
 };
+// Inside BannerShown, as the language layout renders every page: the banner is one of its children.
 const banner = async (at: Lang) => {
   const acting = await actingIn(at);
-  return acting === null ? null : renderToStaticMarkup(<ActingBanner {...acting} />);
+  return acting === null
+    ? null
+    : renderToStaticMarkup(
+        <BannerShown shown>
+          <ActingBanner {...acting} />
+        </BannerShown>,
+      );
 };
 
 beforeAll(async () => {
