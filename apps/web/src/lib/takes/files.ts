@@ -10,6 +10,7 @@
 import "server-only";
 
 import { fileIndex } from "@/lib/audio";
+import { barkCatalogue } from "@/lib/barks/catalogue";
 import { addressableFiles as readablesFiles } from "@/lib/readables/audio";
 
 import { addressableFiles as placesFiles } from "@/lib/places/audio";
@@ -23,6 +24,9 @@ import type { Source } from "@/lib/sections";
  * one, and its catalogue is the cheaper of the two to keep current.
  */
 export async function isAddressableFile(source: Source, file: string, lang: Lang = BASE_LANG): Promise<boolean> {
+  if (source === "quests" && file.startsWith("barks/")) {
+    return (await barkCatalogue(lang)).some((entry) => entry.file === file);
+  }
   if (source === "quests") {
     return (await fileIndex()).has(file) || (lang !== BASE_LANG && (await fileIndex(lang)).has(file));
   }
