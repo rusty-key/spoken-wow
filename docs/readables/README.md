@@ -358,7 +358,9 @@ the repack's world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the r
 folder; it stops without them). A quest places a readable only when the quests corpus or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 
-**The list.** A banner for each continent, Kalimdor and the Eastern Kingdoms, each opening and
+Click a title in the zone’s list to open its parchment and playback controls directly beneath it. Click the title again to collapse it. A long book scrolls with the same list.
+
+**The full index.** A banner for each continent, Kalimdor and the Eastern Kingdoms, each opening and
 closing on its own. Under a continent each zone is a line (its name, and how many of its readables are
 found out of all with the share), a city a line inside the zone around it, and
 after the city the line of each dungeon or raid whose entrance is in the zone (a zone with several

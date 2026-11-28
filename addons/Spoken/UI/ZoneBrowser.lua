@@ -1,5 +1,5 @@
 local C, L = SpokenCompendium, SpokenEnv.L
-local ROW_HEIGHT = 30
+local ROW_HEIGHT, BOOK_GAP = 30, 6
 local Browser = {}
 Browser.__index = Browser
 
@@ -59,8 +59,16 @@ local function NewRow(parent, browser)
 	row:SetScript("OnClick", function(self)
 		local entry = self.entry
 		if not entry or entry.locked then return end
-		if not (entry.queueOnShift and IsShiftKeyDown and IsShiftKeyDown()) then browser.detail = true end
-		browser.list.opts.onClick(entry)
+		if entry.queueOnShift and IsShiftKeyDown and IsShiftKeyDown() then
+			browser.list.opts.onClick(entry)
+		elseif browser.tab.buildInline then
+			browser.expanded = browser.expanded ~= entry.id and entry.id or nil
+			browser.revealBook = browser.expanded ~= nil
+			browser.list.panel:Refresh()
+		else
+			browser.detail = true
+			browser.list.opts.onClick(entry)
+		end
 	end)
 	row:SetScript("OnEnter", function(self)
 		local entry = self.entry
@@ -81,12 +89,12 @@ local function NewRow(parent, browser)
 	return row
 end
 
-local function Paint(row, entry, index)
+local function Paint(row, entry, top, open, inline)
 	if row.entry ~= entry and GameTooltip:IsOwned(row) then GameTooltip:Hide() end
 	row.entry = entry
 	row:ClearAllPoints()
-	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
-	row:SetPoint("TOPRIGHT", 0, -(index - 1) * ROW_HEIGHT)
+	row:SetPoint("TOPLEFT", 0, -top)
+	row:SetPoint("TOPRIGHT", 0, -top)
 
 	row.icon:SetTexture(entry.icon)
 	row.icon:SetDesaturated(entry.locked == true)
@@ -96,7 +104,8 @@ local function Paint(row, entry, index)
 	local value = entry.locked and 0.55 or 0.95
 	row.label:SetTextColor(value, value, value)
 	row.label:SetText(entry.label)
-	row.mark:SetText(entry.locked and "" or "›")
+	row.mark:SetText(entry.locked and "" or (open and "-" or (inline and "+" or "›")))
+	if open then row:LockHighlight() else row:UnlockHighlight() end
 	row:Show()
 end
 
@@ -137,16 +146,56 @@ function Browser:Mount(parent)
 	end)
 
 	self.scroll = scroll
-	local rows, buttons, lastZone = {}, {}, nil
+	local rows, buttons = {}, {}
+	local lastZone, openIndex, bookPane, showBook
+	local bookHeight = 1
+
 	local function Draw()
-		local offset = math.floor(scroll:GetVerticalScroll() / ROW_HEIGHT)
-		local count = math.max(0, math.min(#rows - offset, math.ceil(scroll:GetHeight() / ROW_HEIGHT) + 1))
-		for i = 1, count do
-			local row = buttons[i] or NewRow(child, self)
-			buttons[i] = row
-			Paint(row, rows[offset + i], offset + i)
+		local extra = openIndex and bookHeight + 2 * BOOK_GAP or 0
+		local offset = scroll:GetVerticalScroll()
+		local bottom = offset + scroll:GetHeight()
+		-- A long book can fill the viewport by itself. Skip straight to the first list
+		-- row that could be visible on either side of the open book.
+		local first = math.floor(offset / ROW_HEIGHT) + 1
+		if openIndex and first > openIndex then
+			first = math.max(openIndex + 1, math.floor((offset - extra) / ROW_HEIGHT) + 1)
+		end
+		local count = 0
+		for i = first, #rows do
+			local top = (i - 1) * ROW_HEIGHT
+			if openIndex and i > openIndex then top = top + extra end
+			if top >= bottom then break end
+			count = count + 1
+			local row = buttons[count] or NewRow(child, self)
+			buttons[count] = row
+			Paint(row, rows[i], top, i == openIndex, bookPane ~= nil)
 		end
 		for i = count + 1, #buttons do buttons[i]:Hide() end
+	end
+
+	local function ResizeList()
+		local extra = 0
+		if openIndex then
+			local top = openIndex * ROW_HEIGHT + BOOK_GAP
+			bookPane:ClearAllPoints()
+			bookPane:SetPoint("TOPLEFT", child, "TOPLEFT", 8, -top)
+			bookPane:SetPoint("TOPRIGHT", child, "TOPRIGHT", -8, -top)
+			if bookPane:GetHeight() ~= bookHeight then bookPane:SetHeight(bookHeight) end
+			extra = bookHeight + 2 * BOOK_GAP
+		end
+		child:SetHeight(math.max(1, #rows * ROW_HEIGHT + extra))
+		Draw()
+	end
+
+	if self.tab.buildInline then
+		bookPane = CreateFrame("Frame", nil, child)
+		bookPane:Hide()
+		showBook = self.tab.buildInline(bookPane, function(height)
+			height = math.ceil(height)
+			if height == bookHeight then return end
+			bookHeight = height
+			if openIndex then ResizeList() end
+		end)
 	end
 	scroll:HookScript("OnVerticalScroll", Draw)
 	scroll:HookScript("OnSizeChanged", Draw)
@@ -161,16 +210,47 @@ function Browser:Mount(parent)
 		detail:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, cards and self.detail and -30 or 0)
 		detail:SetPoint("BOTTOMRIGHT")
 		if changed then self.retarget() end
-		if not showing then return end
+		if not showing then
+			if bookPane then bookPane:Hide() end
+			self.expanded, openIndex = nil, nil
+			return
+		end
 		local card = self.card
 		rows = card and self.tab.zoneEntries(card.mapID, card.dungeon) or {}
 		table.sort(rows, ByLabel)
 		title:SetText(card and card.label or "")
 		empty:SetShown(#rows == 0)
-		child:SetHeight(math.max(1, #rows * ROW_HEIGHT))
-		if self.selected ~= lastZone then scroll:SetVerticalScroll(0) end
+		openIndex = nil
+		if self.selected ~= lastZone then
+			self.expanded = nil
+			scroll:SetVerticalScroll(0)
+		end
 		lastZone = self.selected
-		Draw()
+		if bookPane then
+			for i, entry in ipairs(rows) do
+				if self.expanded == entry.id and not entry.locked then
+					openIndex = i
+					break
+				end
+			end
+			if openIndex then
+				ResizeList()
+				bookPane:Show()
+				showBook(self.expanded)
+			else
+				self.expanded = nil
+				bookPane:Hide()
+			end
+		end
+		ResizeList()
+		if openIndex and self.revealBook then
+			if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+			local top = (openIndex - 1) * ROW_HEIGHT
+			local offset, height = scroll:GetVerticalScroll(), scroll:GetHeight()
+			local room = math.min(bookHeight + ROW_HEIGHT, 96)
+			scroll:SetVerticalScroll(math.max(0, math.min(top, math.max(offset, top + room - height))))
+		end
+		self.revealBook = nil
 	end
 	return detail
 end
@@ -186,10 +266,12 @@ function C.PrepareZoneBrowser(list, retarget)
 	table.insert(opts.checks, { label = L.BROWSE_ZONES, get = Enabled, set = function(on)
 		SpokenEnv.Addon.db.profile.CompendiumZoneCards = on
 		browser.detail = false
+		browser.expanded = nil
 	end })
 	local onSearch = opts.onSearch
 	opts.onSearch = function(text)
 		browser.detail = false
+		browser.expanded = nil
 		onSearch(text)
 	end
 	local build, isSelected, onClick = opts.build, opts.isSelected, opts.onClick
@@ -208,7 +290,7 @@ function C.PrepareZoneBrowser(list, retarget)
 	end
 	opts.onClick = function(row)
 		if row.style ~= "zoneCard" then return onClick(row) end
-		browser.selected, browser.detail = row.id, false
+		browser.selected, browser.detail, browser.expanded = row.id, false, nil
 		C:Expand()
 		list.panel:Refresh()
 	end

@@ -2626,8 +2626,8 @@ local SPELLBOOK_PAGE = { file = ZONES_ART .. "spellbook-Page-Right-C60", coords 
 --- `look`, where given, changes the page's art from the spellbook's for the Compendium:
 --- { art = { file, coords } the parchment; top, right, the heading's room from the page's top and
 --- its right edge; titleSize; oneLine, a title cut short at one line rather than two; backplate = { full,
---- height }; noFace, no round picture by the title unless an entry has `face` }. Spoken Places' page beside the map is the quest
---- log's details page this way.
+--- height }; noFace, no round picture by the title unless an entry has `face`; inlineHeight(height),
+--- reports the full page height to the list that scrolls it }.
 function C.NewPage(parent, addon, play, report, look)
 	look = look or {}
 	local top, right = look.top or TOP, look.right or RIGHT
@@ -2635,7 +2635,7 @@ function C.NewPage(parent, addon, play, report, look)
 	local self = setmetatable({ playing = play, reporting = report, defaultPlaying = play,
 		defaultReporting = report, top = top, right = right,
 		titleSize = titleSize, extra = {}, shift = 0, ink = INK, link = LINK, addon = addon,
-		noFace = look.noFace }, Page)
+		noFace = look.noFace, inlineHeight = look.inlineHeight }, Page)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetAllPoints()
 	self.frame = frame
@@ -2767,7 +2767,7 @@ function C.NewPage(parent, addon, play, report, look)
 	-- A narrower page can wrap the title onto its second line.
 	frame:HookScript("OnSizeChanged", function() self:PlaceDivider() end)
 
-	local body = SpokenTextView.Create(frame, addon)
+	local body = SpokenTextView.Create(frame, addon, look.inlineHeight ~= nil)
 	body.cameraPlace = look.place
 	body.frame:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 6, -2)
 	body.frame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, PAD - 6)
@@ -2776,6 +2776,9 @@ function C.NewPage(parent, addon, play, report, look)
 	-- Text cut off at an edge fades into the parchment under it.
 	if file then body:SetFadeSource(frame, file, coords) end
 	self.body = body
+	if self.inlineHeight then
+		body.child:HookScript("OnSizeChanged", function() self:PlaceDivider() end)
+	end
 	Pad.NoStop(body.bar)
 	table.insert(Pad.pages, self)
 	if not self.noFace then self:MakeFace() end
@@ -3055,7 +3058,13 @@ function Page:PlaceDivider()
 	if not title or title <= 0 then title = self.titleSize end
 	local under = self.top + title + 2 + (self.sub:GetHeight() or 0)
 	local face = self.face and (self.top - 4 + FACE_SIZE) or 0
-	self.divider:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", -6 - self.shift, -(10 + math.max(0, face - under)))
+	local offset = 10 + math.max(0, face - under)
+	self.divider:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", -6 - self.shift, -offset)
+	if self.inlineHeight and self.body then
+		local view = self.body
+		local height = under + offset + self.divider:GetHeight() + 2 + view.child:GetHeight() + PAD - 6
+		self.inlineHeight(height)
+	end
 end
 
 --- entry = { title, subtitle, onSubtitle, text, target = what Play and Report act on, or nil for

@@ -46,6 +46,13 @@ bosses:SetupBosses()
 
 local C = SpokenCompendium
 assert(not C:Tab("zoneBrowser"), "browsing zones belongs to the existing tabs")
+local inlinePage
+local NewPage = C.NewPage
+C.NewPage = function(parent, addon, play, report, look)
+	local page = NewPage(parent, addon, play, report, look)
+	if look and look.inlineHeight then inlinePage = page end
+	return page
+end
 local panel = C:Open("bosses")
 local function Find(frame, test)
 	for _, child in ipairs(frame.children) do
@@ -68,14 +75,14 @@ assert(Card(1429).selected and not Card(1436).selected, "zone click switches car
 Card(1436):Click()
 assert(Card(1436).progress.value == 0, "unread books start at zero")
 
-local function Entry()
+local function Entry(test)
 	local scroll = panel.browser.scroll
 	local limit = scroll:GetScrollChild():GetHeight()
 	for offset = 0, limit, scroll:GetHeight() do
 		scroll:SetVerticalScroll(offset)
 		for _, hook in ipairs(scroll.hooks.OnVerticalScroll) do hook(scroll, offset) end
 		local button = Find(panel.browser.results, function(row)
-			return row.shown and row.entry
+			return row.shown and row.entry and (not test or test(row.entry))
 		end)
 		if button then return button end
 	end
@@ -89,21 +96,55 @@ assert(locked.entry.locked)
 locked:Click()
 assert(panel.browser.results:IsShown(), "locked rows keep their page closed")
 SpokenBossesSettings.unlockUnfound = true
-SpokenReadablesSettings.unlockUnfound = true
 SpokenReadablesSettings.compendiumFoundOnly = false
-for _, key in ipairs({ "readables", "bosses", "quests" }) do
+panel = C:Select("readables")
+local lockedBook = assert(Entry())
+local bookID, bookTitle = lockedBook.entry.id, lockedBook.entry.label
+local scroll = panel.browser.scroll
+local child = scroll:GetScrollChild()
+local collapsedHeight = child:GetHeight()
+lockedBook:Click()
+assert(not panel.browser.expanded and child:GetHeight() == collapsedHeight, "locked books stay closed")
+
+local total = Card(1436).row.total
+SpokenReadablesCharacter.found[bookID] = true
+SpokenReadablesSettings.unlockUnfound = true
+panel:Refresh()
+assert(Card(1436).progress.text:GetText() == "1 / " .. total, "count a found book without changing the total")
+local function Book(id)
+	return assert(Entry(function(entry) return entry.id == id end))
+end
+Book(bookID):Click()
+local paper = inlinePage.frame:GetParent()
+assert(paper:IsShown() and paper:GetParent() == child and inlinePage.bg:IsShown(), "show the page art inside the scrolling list")
+assert(panel.browser.results:IsShown() and not panel.browser.page:IsShown() and not panel.browser.back:IsShown())
+assert(inlinePage.title:GetText() == bookTitle and inlinePage.body.text:GetText() ~= "", "show the opened book's words")
+assert(inlinePage.target == bookID and inlinePage.report:IsShown(), "reuse the book's reading controls")
+assert(child:GetHeight() > collapsedHeight and Book(bookID).highlightLocked, "expand the book's row")
+
+-- A long book increases the outer scroll range and has no separate reading scrollbar.
+function inlinePage.body.text:GetStringHeight() return 600 end
+panel:Refresh()
+assert(paper:GetHeight() > 600 and not inlinePage.body.bar:IsShown(), "long text flows into the list scroll")
+local nextBook = assert(Entry(function(entry) return entry.id ~= bookID end))
+local nextID = nextBook.entry.id
+nextBook:Click()
+assert(panel.browser.expanded == nextID and inlinePage.target == nextID, "replacing the expanded book keeps one reader open")
+Book(nextID):Click()
+assert(not paper:IsShown() and child:GetHeight() == collapsedHeight, "clicking the open title collapses the book")
+Book(bookID):Click()
+Card(1429):Click()
+assert(not paper:IsShown() and not panel.browser.expanded, "changing zones closes the expanded book")
+
+books:ShowReadables(bookID)
+assert(panel.browser.page:IsShown() and panel.page.target == bookID, "direct book links open the requested title")
+
+for _, key in ipairs({ "bosses", "quests" }) do
 	panel = C:Select(key)
 	local id = key == "bosses" and deadmines or 1436
 	assert(Card(id).selected)
 	local row = assert(Entry(), key)
 	local title = row.entry.label
-	if key == "readables" then
-		local total = Card(id).row.total
-		SpokenReadablesCharacter.found[row.entry.id] = true
-		panel:Refresh()
-		assert(Card(id).progress.text:GetText() == "1 / " .. total, "count a found book without changing the total")
-		row = assert(Entry(), key)
-	end
 	row:Click()
 	assert(C:Active() == key, "open " .. key)
 	assert(C:Tab(key).panel.page.title:GetText() == title, "open the clicked entry " .. title)

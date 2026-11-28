@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Open a Readables title to read it right in the list.** Click the title again to collapse the parchment. *([anon1231823](https://github.com/anon1231823))*
+
 - **Browse Azeroth’s Compendium by zone.** Each zone card shows your progress. The Bosses tab has cards for dungeons, raids, and world-boss zones. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.13.2 — 2026-11-27

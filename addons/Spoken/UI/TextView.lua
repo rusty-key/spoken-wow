@@ -121,7 +121,7 @@ function TextView:UpdateScrollBar()
 	local viewHeight = self.frame:GetHeight() or 0
 	local contentHeight = self.child:GetHeight() or 0
 	local range = contentHeight - viewHeight
-	local scrollable = range > 1 and viewHeight > 0
+	local scrollable = not self.inline and range > 1 and viewHeight > 0
 
 	-- Back inside the range where it has shrunk under the offset: closing a branch of the lore
 	-- window's tree left the list scrolled past its end, blank below the last row. Only when it
@@ -172,7 +172,7 @@ end
 -- header buttons stand over the words' right edge.
 function TextView:Settle(again)
 	local high = self.frame:GetHeight() or 0
-	local runsPast = high > 0 and (self.child:GetHeight() or 0) - high > 1
+	local runsPast = not self.inline and high > 0 and (self.child:GetHeight() or 0) - high > 1
 	local need = runsPast and (self.barWidth + BAR_GAP) or 0
 	if need == (self.room or 0) or self.settling then return end
 	self.room = need
@@ -604,16 +604,16 @@ end
 
 -- Anchor the returned view's `frame` yourself. Width is read at SetText time, so
 -- it copes with the frame being resized after creation. `owner` is the module whose words it shows,
--- for the font its language is written in (FontFile).
-function SpokenTextView.Create(parent, owner)
-	local view = setmetatable({ owner = owner }, TextView)
+-- for the font its language is written in (FontFile). An inline view scrolls with its parent.
+function SpokenTextView.Create(parent, owner, inline)
+	local view = setmetatable({ owner = owner, inline = inline, fadeHeld = inline }, TextView)
 	view.range = 0
 
 	local scroll = CreateFrame("ScrollFrame", nil, parent)
 	if scroll.SetClipsChildren then
 		scroll:SetClipsChildren(true)
 	end
-	scroll:EnableMouseWheel(true)
+	scroll:EnableMouseWheel(not inline)
 	scroll:SetScript("OnMouseWheel", function(_, delta)
 		view:ScrollTo(scroll:GetVerticalScroll() - (delta * SCROLL_STEP))
 	end)
@@ -777,7 +777,8 @@ function TextView:SetText(str)
 	-- no story yet.
 	self:Paint(self.text)
 
-	self.child:SetHeight((self.text:GetStringHeight() or 0) + pictureRoom + PAD_TOP + PAD_BOTTOM)
+	local extra = self.inline and (self.extraBelow or 0) or 0
+	self.child:SetHeight((self.text:GetStringHeight() or 0) + pictureRoom + PAD_TOP + PAD_BOTTOM + extra)
 	self:Settle(function() self:SetText(self.lastText) end)
 	self.frame:SetVerticalScroll(0)
 	self:UpdateScrollBar()

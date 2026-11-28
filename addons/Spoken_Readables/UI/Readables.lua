@@ -848,6 +848,28 @@ local function Holder(chosen)
 	return { zones = "lands" }
 end
 
+local function ShowBook(bookPage, id)
+	local place = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books[id] or {}
+	local where
+	if place.event then
+		where = L.GROUP_EVENTS
+	elseif place.wide then
+		where = L.GROUP_WIDE
+	elseif place.zones and #place.zones > 0 then
+		where = InZones(place.zones)
+	else
+		where = L.GROUP_UNKNOWN
+	end
+	local icon = TypeIcon(Index().typeOf[id], id)
+	if not Found(id) and not Unlocked() then
+		bookPage:Show({ title = Name(id), subtitle = where, text = L.READABLE_NOT_FOUND, icon = icon })
+		return
+	end
+	local words = Words(id)
+	bookPage:Show({ title = Name(id), subtitle = where, text = words, target = id,
+		icon = icon, unwritten = words == "" })
+end
+
 local function ShowEntry()
 	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if not page then return end
@@ -856,25 +878,7 @@ local function ShowEntry()
 		return
 	end
 	if selection.book then
-		local id = selection.book
-		local place = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books[id] or {}
-		local where
-		if place.event then
-			where = L.GROUP_EVENTS
-		elseif place.wide then
-			where = L.GROUP_WIDE
-		elseif place.zones and #place.zones > 0 then
-			where = InZones(place.zones)
-		else
-			where = L.GROUP_UNKNOWN
-		end
-		if not Found(id) and not Unlocked() then
-			page:Show({ title = Name(id), subtitle = where, text = L.READABLE_NOT_FOUND, icon = TypeIcon(Index().typeOf[id], id) })
-			return
-		end
-		local words = Words(id)
-		page:Show({ title = Name(id), subtitle = where, text = words, target = id,
-			icon = TypeIcon(Index().typeOf[id], id), unwritten = words == "" })
+		ShowBook(page, selection.book)
 		return
 	end
 	-- A zone, a continent, a group, a type: where it is and what it holds. A kind of writing across
@@ -1166,7 +1170,11 @@ local function Build(panel)
 
 	page = C.NewPage(C.PageHolder(panel, list), SpokenReadables, PLAY, REPORT)
 	-- Text Size, on Spoken's page, fires no game event: the page is drawn again at the new size.
-	if Spoken and Spoken.RegisterCallback then Spoken:RegisterCallback("COMPENDIUM_FONT_CHANGED", ShowEntry) end
+	if Spoken and Spoken.RegisterCallback then
+		Spoken:RegisterCallback("COMPENDIUM_FONT_CHANGED", function()
+			if panel.browser and panel.browser.expanded then SpokenReadables:RefreshReadables() else ShowEntry() end
+		end)
+	end
 	panel.page = page
 	SpokenReadables.readables = panel
 end
@@ -1241,6 +1249,13 @@ function SpokenReadables:SetupReadables()
 		label = L.COMPENDIUM_READABLES,
 		browseZones = function() return Index().zones end,
 		zoneEntries = ZoneEntries,
+		buildInline = function(holder, resize)
+			local bookPage = C.NewPage(holder, SpokenReadables, PLAY, REPORT, {
+				top = 14, right = 20, titleSize = 18, noFace = true,
+				backplate = { full = 400, height = 62 }, inlineHeight = resize,
+			})
+			return function(id) ShowBook(bookPage, id) end
+		end,
 		zoneProgress = function(mapID) return Tally(ZoneBooks(mapID)) end,
 		order = 2,
 		build = Build,
