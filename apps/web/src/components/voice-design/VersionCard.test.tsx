@@ -42,6 +42,7 @@ const DESIGN: Design = {
   isPublic: false,
   playersHearOlderLines: false,
   showings: [],
+  feedbackSummary: null,
   createdBy: "u1",
   createdByName: "Ann",
   createdAt: "2026-11-26T00:00:00Z",
@@ -615,4 +616,73 @@ test("tells someone who is not the voice's holder that the holder's own settings
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [] })));
   await userEvent.click(button);
   expect(within(await screen.findByRole("dialog")).getByText(/voiced by this voice's holder/)).toBeTruthy();
+});
+
+const notesRound = (count: number) => ({
+  id: 7,
+  createdAt: "2026-11-26T00:00:00Z",
+  createdByName: "Ann",
+  counts: { fits: 0, close: 0, off: count, skip: 0 },
+  samples: null,
+  linesChanged: false,
+  // Newest first, as the store reads them.
+  notes: Array.from({ length: count }, (_, i) => ({ voter: `a:${i}`, who: null, verdict: "off" as const, note: `note ${i}`, at: `2026-11-27T0${9 - i}:00:00Z` })),
+});
+
+test("shows a round's newest three notes until Show all is pressed", async () => {
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(5)] }));
+  expect(screen.getAllByText(/^note \d$/).map((el) => el.textContent)).toEqual(["note 0", "note 1", "note 2"]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
+  expect(screen.getAllByText(/^note \d$/)).toHaveLength(5);
+  await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+  expect(screen.getAllByText(/^note \d$/)).toHaveLength(3);
+});
+
+test("offers no Show all for a round of three notes or fewer", () => {
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(3)] }));
+  expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+});
+
+test("summarises on the viewer's Anthropic key, and asks for one without it", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { rerender } = render(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)] }));
+  const without = screen.getByRole("button", { name: "Summarise" });
+  expect((without as HTMLButtonElement).disabled).toBe(true);
+  expect(without.getAttribute("data-tip")).toBe("Add an Anthropic key on your profile to summarise.");
+
+  rerender(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)] }, { keys: { ...context.keys, anthropic: true } }));
+  await userEvent.click(screen.getByRole("button", { name: "Summarise" }));
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toContain(`/api/voices/design/${DESIGN.id}/feedback/summary`);
+  expect(init.method).toBe("POST");
+});
+
+test("rates each theme and marks every note: its theme, left out, or not summarised", async () => {
+  const round = notesRound(4);
+  const summary = {
+    categories: [
+      { name: "too human", summary: "Two players want it less human.", usefulness: "high" as const, why: "Shared and concrete.", notes: ["7|a:1", "7|a:2"] },
+      { name: "dislike", summary: "One player dislikes it.", usefulness: "low" as const, why: "No direction.", notes: ["7|a:3"] },
+    ],
+    // a:0 was left after the summary; a:3 was read before it changed.
+    read: ["7|a:1", "7|a:2", "7|a:3", "7|a:9"],
+    createdByName: "Ann",
+    createdAt: "2026-11-27T08:30:00Z",
+  };
+  const notes = round.notes.map((note) => (note.voter === "a:3" ? { ...note, at: "2026-11-27T09:30:00Z" } : note));
+  // a:9 was read and left out.
+  const left = { voter: "a:9", who: null, verdict: "off" as const, note: "note 9", at: "2026-11-27T01:00:00Z" };
+  render(card({ ...DESIGN, isPublic: true, showings: [{ ...round, notes: [...notes, left] }], feedbackSummary: summary }));
+
+  const themes = within(screen.getByRole("region", { name: "Summary of players' notes" }));
+  expect(themes.getByText("Useful").getAttribute("data-tip")).toBe("Shared and concrete.");
+  expect(themes.getByText("Two players want it less human.")).toBeTruthy();
+  expect(themes.getByText("Not useful")).toBeTruthy();
+  expect(themes.getByText("Notes not in the summary: 2", { exact: false })).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
+  const tagOf = (text: string) => screen.getByText(text).closest("li")!.querySelector("[data-useful], [data-placement]")!.textContent;
+  expect(["note 0", "note 1", "note 2", "note 3", "note 9"].map(tagOf)).toEqual(["Not summarised", "too human", "too human", "Not summarised", "Left out"]);
 });

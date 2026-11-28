@@ -41,6 +41,7 @@ function design(slot: string, version: number, review: Design["reviews"][number]
     isPublic: false,
     playersHearOlderLines: false,
     showings: [],
+    feedbackSummary: null,
     createdBy: null,
     createdByName: "Ann",
     createdAt: "2026-11-26T00:00:00Z",

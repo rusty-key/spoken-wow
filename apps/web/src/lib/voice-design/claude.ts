@@ -18,7 +18,7 @@ export type ClaudeOptions = { fetchImpl?: typeof globalThis.fetch; baseURL?: str
  */
 const CLAUDE_TIMEOUT_MS = 150_000;
 
-function client(apiKey: string, options: ClaudeOptions, timeout = CLAUDE_TIMEOUT_MS): Anthropic {
+export function client(apiKey: string, options: ClaudeOptions, timeout = CLAUDE_TIMEOUT_MS): Anthropic {
   return new Anthropic({ apiKey, fetch: options.fetchImpl, baseURL: options.baseURL, maxRetries: 0, timeout });
 }
 

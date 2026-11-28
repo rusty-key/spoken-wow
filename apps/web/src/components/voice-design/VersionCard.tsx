@@ -607,6 +607,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 return next;
               })
             }
+            summarising={busy === "summarise"}
+            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
           />
 
           {design.reviews.length > 0 ? (

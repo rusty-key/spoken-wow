@@ -1,4 +1,5 @@
 import type { ReviewStatus } from "./groups";
+import type { Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -73,6 +74,27 @@ export type Showing = {
 
 export type ShownLine = { sha256: string; text: string | null; npcName: string | null };
 
+/** One theme of players' notes, rated by how much it can direct the next version. */
+export type FeedbackCategory = {
+  name: string;
+  /** What these players want, in one or two sentences. */
+  summary: string;
+  usefulness: Weight;
+  why: string;
+  /** Its notes, as `<showingId>|<voter>`. */
+  notes: string[];
+};
+
+/** Claude's summary of a version's players' notes. */
+export type FeedbackSummary = {
+  /** Most useful first. */
+  categories: FeedbackCategory[];
+  /** Every note Claude read, as `<showingId>|<voter>`: one in no category was left out. */
+  read: string[];
+  createdByName: string | null;
+  createdAt: string;
+};
+
 /** A player's note a reviewer picked to act on, as it read when picked. */
 export type PlayerNote = { verdict: Verdict; note: string };
 
@@ -141,6 +163,7 @@ export type Design = {
   playersHearOlderLines: boolean;
   /** Newest first. */
   showings: Showing[];
+  feedbackSummary: FeedbackSummary | null;
   createdBy: string | null;
   createdByName: string | null;
   createdAt: string;

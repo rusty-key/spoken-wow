@@ -1,16 +1,34 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Loader2, Sparkles, X } from "lucide-react";
+import { useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { VERDICTS, type Design, type Verdict } from "@/lib/voice-design/types";
+import { cn } from "@/lib/utils";
+import type { Weight } from "@/lib/voice-design/judging";
+import { VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
 
 import { designAudioUrl, useWorkbench } from "./context";
 import PlayButton from "./PlayButton";
 
 const day = (iso: string) => iso.slice(0, 10);
+
+/** Notes a round shows until "Show all" is pressed: the newest. */
+export const NOTES_SHOWN = 3;
+
+const USEFUL = { high: "usefulHigh", medium: "usefulMedium", low: "usefulLow" } as const satisfies Record<Weight, string>;
+
+/** Where a note stands against the summary: its theme, read and left out, or not read. */
+type Placement = { theme: string; usefulness: Weight } | "left-out" | "new";
+
+function placementOf(summary: FeedbackSummary, key: string, note: FeedbackNote): Placement {
+  // A note changed since was read as it said before.
+  if (!summary.read.includes(key) || note.at > summary.createdAt) return "new";
+  const theme = summary.categories.find((category) => category.notes.includes(key));
+  return theme ? { theme: theme.name, usefulness: theme.usefulness } : "left-out";
+}
 
 export const pickKey = (showingId: number, voter: string) => `${showingId}|${voter}`;
 
@@ -29,6 +47,8 @@ export default function FeedbackResults({
   onHide,
   picked,
   onPick,
+  summarising,
+  onSummarise,
 }: {
   design: Design;
   can: boolean;
@@ -37,14 +57,53 @@ export default function FeedbackResults({
   /** Notes ticked to go with the next verdict, as `<showingId>|<voter>`. */
   picked: ReadonlySet<string>;
   onPick: (key: string, on: boolean) => void;
+  summarising: boolean;
+  onSummarise: () => void;
 }) {
   const t = useUiText().voiceDesign;
-  const { lang } = useWorkbench();
+  const { lang, keys } = useWorkbench();
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   if (design.showings.length === 0) return null;
   const verdict = verdictLabels(t);
+  const summary = design.feedbackSummary;
+  const notes = design.showings.flatMap((showing) => showing.notes.map((note) => ({ key: pickKey(showing.id, note.voter), note })));
+  const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, key, note) === "new").length : notes.length;
   return (
     <section className="vd-feedback" aria-label={t.feedbackLabel}>
-      <p className="bs-label">{t.feedbackLabel}</p>
+      <div className="vd-feedback-head">
+        <p className="bs-label">{t.feedbackLabel}</p>
+        {can && notes.length > 0 ? (
+          <button
+            type="button"
+            className={cn("bs-btn vd-tip", unread > 0 && "bs-btn-primary")}
+            data-tip={keys.anthropic ? t.summariseTitle : t.summariseNoKey}
+            disabled={disabled || !keys.anthropic}
+            onClick={onSummarise}
+          >
+            {summarising ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+            {summary ? t.summariseAgain : t.summarise}
+          </button>
+        ) : null}
+      </div>
+      {summary ? (
+        <section className="vd-summary" aria-label={t.summaryLabel}>
+          <p className="vd-muted">
+            {fill(t.summaryBy, { who: summary.createdByName ?? t.someone, when: day(summary.createdAt) })}
+            {unread > 0 ? ` · ${fill(t.summaryNewSince, { n: unread })}` : ""}
+          </p>
+          <ol className="vd-summary-themes">
+            {summary.categories.map((category) => (
+              <li key={category.name}>
+                <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
+                  {t[USEFUL[category.usefulness]]}
+                </span>{" "}
+                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.length })}</span>
+                <p className="bs-text">{category.summary}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
       {design.showings.map((showing) => {
         const total = Object.values(showing.counts).reduce((sum, n) => sum + n, 0);
         return (
@@ -77,7 +136,7 @@ export default function FeedbackResults({
             )}
             {showing.notes.length > 0 ? (
               <ol className="vd-feedback-notes">
-                {showing.notes.map((note) => (
+                {(expanded.has(showing.id) ? showing.notes : showing.notes.slice(0, NOTES_SHOWN)).map((note) => (
                   <li key={note.voter} className="vd-review">
                     {can ? (
                       <Checkbox
@@ -96,6 +155,7 @@ export default function FeedbackResults({
                       {note.who ?? t.anonymous} · {day(note.at)}
                     </span>
                     <span className="vd-review-note">{note.note}</span>
+                    {summary ? <PlacementTag placement={placementOf(summary, pickKey(showing.id, note.voter), note)} /> : null}
                     {can ? (
                       <button
                         type="button"
@@ -112,9 +172,48 @@ export default function FeedbackResults({
                 ))}
               </ol>
             ) : null}
+            {showing.notes.length > NOTES_SHOWN ? (
+              <button
+                type="button"
+                className="bs-btn bs-btn-text vd-notes-toggle"
+                aria-expanded={expanded.has(showing.id)}
+                onClick={() =>
+                  setExpanded((current) => {
+                    const next = new Set(current);
+                    if (!next.delete(showing.id)) next.add(showing.id);
+                    return next;
+                  })
+                }
+              >
+                {expanded.has(showing.id) ? t.notesShowFewer : fill(t.notesShowAll, { n: showing.notes.length })}
+              </button>
+            ) : null}
           </div>
         );
       })}
     </section>
+  );
+}
+
+function PlacementTag({ placement }: { placement: Placement }) {
+  const t = useUiText().voiceDesign;
+  if (placement === "new") {
+    return (
+      <span className="vd-tag vd-tip" data-placement="new" data-tip={t.noteNewTitle} tabIndex={0}>
+        {t.noteNew}
+      </span>
+    );
+  }
+  if (placement === "left-out") {
+    return (
+      <span className="vd-tag vd-tip" data-placement="left-out" data-tip={t.noteLeftOutTitle} tabIndex={0}>
+        {t.noteLeftOut}
+      </span>
+    );
+  }
+  return (
+    <span className="vd-tag vd-tip" data-useful={placement.usefulness} data-tip={t.noteInSummaryTitle} tabIndex={0}>
+      {placement.theme}
+    </span>
   );
 }
