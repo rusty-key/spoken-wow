@@ -183,7 +183,7 @@ function parseTeam(v: unknown): ChannelTeam | null | undefined {
   return { slug: t.slug, name: t.name, official: t.official }
 }
 
-// A long list would push the row's size and version out of sight.
+// Bounds what a bad index can make the Manager hold; the row shows only the first few.
 const AUTHORS_MAX = 50
 
 /** The names that pass their check: a bad credit loses its name, never the pack. */

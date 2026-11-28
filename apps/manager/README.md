@@ -60,7 +60,7 @@ The Voice Packs page lists every language that has a release, today's twelve fir
 other language the channel carries, named in its own words (日本語). Its packs come from the
 channel's signed `index-v2.json`, which also names the team that made each pack and its people,
 the team's admins first. Every row credits its people ("by Ada, Bo"); a pack by a team that is not
-official names the team first ("by Stimmen (Ada, Bo)"). A pack released before the channel named
+official names the team first ("by Stimmen (Ada, Bo)"). Past three names, the row counts the rest ("by Ada, Bo, Cy, +2"). A pack released before the channel named
 anyone shows only a team that is not official. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
 

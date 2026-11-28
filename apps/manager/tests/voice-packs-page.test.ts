@@ -95,6 +95,17 @@ describe('Voice Packs: every language, and who made each pack', () => {
     expect(section(draw(stateFor(credited, { voiceLanguage: 'jaJP' })), 'Places')).toContain('by Nihongo (Kei) · ')
   })
 
+  it('names the first three people and counts the rest', () => {
+    const many = { packs: { SpokenPlacesAudio_frFR: { ...at('frFR', 'places', null, null), authors: ['Ada', 'Bo', 'Cy', 'Di', 'Ed'] } }, languages: {} }
+    expect(section(draw(stateFor(many, { voiceLanguage: 'frFR' })), 'Places')).toContain('by Ada, Bo, Cy, +2 · ')
+  })
+
+  it('brackets the people in full-width brackets in Chinese', () => {
+    setUiLanguage('zhCN')
+    const credited = { packs: { SpokenPlacesAudio_jaJP: { ...at('jaJP', 'places', null, NIHONGO), authors: ['Kei'] } }, languages: LISTING.languages }
+    expect(draw(stateFor(credited, { voiceLanguage: 'jaJP' }))).toContain('由 Nihongo（Kei） 制作')
+  })
+
   it('credits each quests side and the bundle of a team the table does not name', () => {
     const packs: ChannelListing['packs'] = {}
     for (const side of ['alliance', 'horde', 'shared', 'gossip'] as const) {

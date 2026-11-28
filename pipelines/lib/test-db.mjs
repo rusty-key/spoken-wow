@@ -58,11 +58,11 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
       return { id, slug, name: name ?? slug };
     },
 
-    /** A user named `name` holding `capabilities` in `team` and `lang`, granted at `grantedAt` (now by default). */
-    member(team, lang, { name, capabilities = ["regenerate"], grantedAt = null, banned = false }) {
+    /** A user named `name` holding `capabilities` in `team` and `lang`, granted at `grantedAt` (now by default), banned until `banExpires` (null: for good). */
+    member(team, lang, { name, capabilities = ["regenerate"], grantedAt = null, banned = false, banExpires = null }) {
       const id = `test-${randomUUID()}`;
-      sql(`insert into "user" ("id", "name", "email", "emailVerified", "banned")
-           values (${lit(id)}, ${lit(name)}, ${lit(`${id}@test.invalid`)}, true, ${banned})`);
+      sql(`insert into "user" ("id", "name", "email", "emailVerified", "banned", "banExpires")
+           values (${lit(id)}, ${lit(name)}, ${lit(`${id}@test.invalid`)}, true, ${banned}, ${lit(banExpires)}::timestamptz)`);
       users.push(id);
       for (const capability of capabilities) {
         sql(`insert into "team_member" ("teamId", "userId", "lang", "capability", "grantedAt")

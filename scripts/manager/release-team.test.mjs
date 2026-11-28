@@ -48,9 +48,12 @@ test("a team's packs are credited to its members in the language, admins first, 
   seed.member(team.id, lang, { name: "Admin", capabilities: ["regenerate", "admin"], grantedAt: "2026-06-01" });
   seed.member(team.id, lang, { name: "Late", capabilities: ["record", "ignore"], grantedAt: "2026-03-01" });
   seed.member(team.id, lang, { name: "Banned", grantedAt: "2025-01-01", banned: true });
+  seed.member(team.id, lang, { name: "Pardoned", grantedAt: "2026-09-01", banned: true, banExpires: "2026-01-01" });
+  seed.member(team.id, lang, { name: "Suspended", grantedAt: "2025-01-01", banned: true, banExpires: "2999-01-01" });
   seed.member(team.id, lang, { name: "  ", grantedAt: "2025-01-01" });
+  seed.member(team.id, lang, { name: "\u3000\t", grantedAt: "2025-01-01" });
   seed.member(team.id, other, { name: "Elsewhere", capabilities: ["admin"] });
-  assert.deepEqual((await releaseTeam(db, lang, team.slug)).authors, ["Admin", "Early", "Late"]);
+  assert.deepEqual((await releaseTeam(db, lang, team.slug)).authors, ["Admin", "Early", "Late", "Pardoned"]);
 });
 
 test("a team whose packs carry its slug builds those", { skip }, async () => {
