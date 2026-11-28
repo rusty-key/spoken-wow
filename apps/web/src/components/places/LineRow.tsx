@@ -16,7 +16,7 @@ import ReportsBadge from "@/components/ReportsBadge";
 import TakeSelector from "@/components/TakeSelector";
 import TextOverrideDrift from "@/components/TextOverrideDrift";
 import { cn, endsSelection } from "@/lib/utils";
-import { canPlay, type ExplorerLine, type ExplorerSection } from "@/components/explorer/section";
+import { canPlay, narratedOf, type ExplorerLine, type ExplorerSection } from "@/components/explorer/section";
 
 export type RowState =
   | { phase: "busy" }
@@ -191,9 +191,9 @@ export function LineRow<L extends ExplorerLine>({
                   {line.override.text}
                 </span>
               )}
-              {line.override?.drifted && canRegenerate && (
+              {line.override?.drifted && canRegenerate && narratedOf(section.source) && (
                 <TextOverrideDrift
-                  source={section.source}
+                  source={narratedOf(section.source)!}
                   lineId={line.id}
                   text={line.override.text}
                   onAnswered={() => onOverrideAnswered(line)}

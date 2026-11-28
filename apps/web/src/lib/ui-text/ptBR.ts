@@ -682,6 +682,7 @@ const ptBR: Dictionary = {
       bosses: "Chefes",
       readables: "Livros",
       names: "Nomes",
+      barks: "Falas",
     },
     ledes: {
       quests:
@@ -692,6 +693,7 @@ const ptBR: Dictionary = {
         "A história contada quando um chefe de instância cai. Escrita para o Spoken, então dá para corrigir aqui.",
       readables:
         "Cada livro, carta e placa, página por página. As palavras da Blizzard, corrigidas só onde um narrador tropeçaria.",
+      barks: "O que os PNJs dizem quando você abre a janela deles, fecha ou continua clicando, para que nossas vozes substituam as do jogo.",
     },
   },
   /** A página de relatórios: a fila de queixas dos jogadores, e a fila de ordem. */
@@ -1864,6 +1866,13 @@ const ptBR: Dictionary = {
       ownLine: "Fala da zona",
       search: "Buscar lore, nomes, zonas…",
       text: "Lore",
+    },
+    barks: {
+      facet: "Tipo de PNJ",
+      name: "Tipo",
+      text: "Texto",
+      search: "Buscar falas e tipos de PNJ…",
+      ownLine: "linha do tipo",
     },
   },
   voices: {

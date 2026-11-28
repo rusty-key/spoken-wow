@@ -681,6 +681,7 @@ const frFR: Dictionary = {
       bosses: "Boss",
       readables: "Livres",
       names: "Noms",
+      barks: "Répliques",
     },
     ledes: {
       quests:
@@ -691,6 +692,7 @@ const frFR: Dictionary = {
         "L'histoire racontée quand un boss d'instance tombe. Écrite pour Spoken, donc corrigeable ici.",
       readables:
         "Chaque livre, lettre et plaque, page après page. Les mots de Blizzard, corrigés seulement là où un narrateur buterait.",
+      barks: "Ce que disent les PNJ quand vous ouvrez leur fenêtre, la fermez ou cliquez sur eux sans cesse, pour que nos voix remplacent celles du jeu.",
     },
   },
   /** Le journal d'activité : ses filtres, son état vide et sa barre. */
@@ -1866,6 +1868,13 @@ const frFR: Dictionary = {
       ownLine: "Réplique de zone",
       search: "Chercher du lore, des noms, des zones…",
       text: "Lore",
+    },
+    barks: {
+      facet: "Type de PNJ",
+      name: "Genre",
+      text: "Texte",
+      search: "Rechercher répliques et types de PNJ…",
+      ownLine: "ligne du type",
     },
   },
   voices: {

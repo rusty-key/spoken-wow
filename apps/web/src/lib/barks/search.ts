@@ -40,6 +40,8 @@ export type ResultLine = {
   dirty: boolean;
   madeBy: MadeBy | null;
   override: null;
+  /** Actor recordings are not offered for barks. */
+  recording?: null;
 };
 
 export type SearchResult = {

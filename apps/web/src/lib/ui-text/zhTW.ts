@@ -675,6 +675,7 @@ const zhTW: Dictionary = {
       bosses: "首領",
       readables: "書籍",
       names: "名稱",
+      barks: "招呼語",
     },
     ledes: {
       quests:
@@ -684,6 +685,7 @@ const zhTW: Dictionary = {
       bosses: "副本首領倒下時講述的故事。為 Spoken 而寫，所以可以在這裡修正。",
       readables:
         "每一本書、信件與銘牌，逐頁呈現。暴雪的原話，只在旁白會讀錯的地方修正。",
+      barks: "打開、關閉 NPC 視窗或反覆點擊 NPC 時它說的話，讓我們的聲音代替遊戲原聲。",
     },
   },
   /** The activity log: its filters, its empty state and the bar that plays a take. */
@@ -1854,6 +1856,13 @@ const zhTW: Dictionary = {
       ownLine: "區域台詞",
       search: "搜尋劇情、名稱、區域…",
       text: "劇情",
+    },
+    barks: {
+      facet: "NPC 類型",
+      name: "種類",
+      text: "文字",
+      search: "搜尋招呼語和 NPC 類型…",
+      ownLine: "類型條目",
     },
   },
   voices: {
