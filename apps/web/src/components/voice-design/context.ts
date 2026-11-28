@@ -6,6 +6,7 @@ import { withLang, type Lang } from "@/lib/lang";
 import type { KeyProvider } from "@/lib/generation/providers";
 import type { Revision } from "@/lib/voice-design/gemini";
 import type { RemixSettings } from "@/lib/voice-design/limits";
+import type { SampleSettings } from "@/lib/voice-design/sample-settings";
 import type { Analysis, Design } from "@/lib/voice-design/types";
 
 export type Playing = { src: string; title: string; meta?: string; subtitle?: string };
@@ -24,6 +25,8 @@ export type Draft = {
   changes?: string;
 };
 
+export type SlotSettings = SampleSettings & { rate: number };
+
 export type Workbench = {
   lang: Lang;
   viewer: { id: string; designs: boolean; admin: boolean };
@@ -31,6 +34,11 @@ export type Workbench = {
   /** Credits per character the caller's model has been billed at. */
   rate: number;
   model: string;
+  /** The viewer's own model and voice settings for the language, which sample lines use by default. */
+  own: SampleSettings;
+  /** Slots whose sample lines use their own settings instead, with what their model costs per character. */
+  sampleSettings: Record<string, SlotSettings>;
+  setSampleSettings: (slot: string, settings: SlotSettings | null) => void;
   /** A sampled line's live take, by line id. */
   live: Record<string, string>;
   /** Starts the clip, or pauses or resumes it when it is the one already in the player. */

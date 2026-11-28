@@ -99,6 +99,85 @@ function Footer({
   );
 }
 
+export type ElevenLabsVoice = Pick<Settings["elevenlabs"], "modelId" | "voiceSettings">;
+
+/**
+ * The model picker and the voice settings, for /voices' own form and for a voice-design slot's
+ * sample settings. `idPrefix` keeps two of them on a page from sharing label targets.
+ */
+export function ElevenLabsVoiceFields<T extends ElevenLabsVoice>({
+  draft,
+  setDraft,
+  models,
+  idPrefix = "eleven",
+}: {
+  draft: T;
+  setDraft: (update: (current: T) => T) => void;
+  models: ElevenLabsModelOption[] | null;
+  idPrefix?: string;
+}) {
+  const words = useUiText().voices.settings;
+  const setVoice = (change: Partial<VoiceSettings>) =>
+    setDraft((current) => ({ ...current, voiceSettings: { ...current.voiceSettings, ...change } }));
+  // The saved model stays offered even when the account no longer lists it, so opening the
+  // page never silently changes it.
+  const options = [
+    ...(models ?? []),
+    ...(models?.some((model) => model.id === draft.modelId)
+      ? []
+      : [{ id: draft.modelId, name: draft.modelId }]),
+  ];
+
+  return (
+    <>
+      <Label htmlFor={`${idPrefix}-model`}>{words.model}</Label>
+      <select
+        id={`${idPrefix}-model`}
+        value={draft.modelId}
+        onChange={(event) => {
+          const modelId = event.target.value;
+          setDraft((current) => ({ ...current, modelId }));
+        }}
+        className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+      >
+        {options.map((model) => (
+          <option key={model.id} value={model.id}>
+            {model.name}
+          </option>
+        ))}
+      </select>
+
+      {sliders(words).map(({ key, label, hint }) => (
+        <div key={key} className="contents">
+          <Label htmlFor={`${idPrefix}-${key}`} title={hint}>
+            {label}
+          </Label>
+          <Input
+            id={`${idPrefix}-${key}`}
+            type="number"
+            min={0}
+            max={1}
+            step={0.05}
+            title={hint}
+            value={draft.voiceSettings[key]}
+            onChange={(event) => setVoice({ [key]: Number(event.target.value) })}
+            className="h-8 w-24"
+          />
+        </div>
+      ))}
+
+      <Label htmlFor={`${idPrefix}-boost`}>{words.speakerBoost}</Label>
+      <input
+        id={`${idPrefix}-boost`}
+        type="checkbox"
+        checked={draft.voiceSettings.use_speaker_boost}
+        onChange={(event) => setVoice({ use_speaker_boost: event.target.checked })}
+        className="size-4 justify-self-start"
+      />
+    </>
+  );
+}
+
 export function ElevenLabsSettingsForm({
   saved,
   models,
@@ -114,61 +193,11 @@ export function ElevenLabsSettingsForm({
 }) {
   const words = useUiText().voices.settings;
   const { draft, setDraft, busy, error, changed, submit } = useDraft(saved, onSave);
-  const setVoice = (change: Partial<VoiceSettings>) =>
-    setDraft((current) => ({ ...current, voiceSettings: { ...current.voiceSettings, ...change } }));
-  // The saved model stays offered even when the account no longer lists it, so opening the
-  // page never silently changes it.
-  const options = [
-    ...(models ?? []),
-    ...(models?.some((model) => model.id === draft.modelId)
-      ? []
-      : [{ id: draft.modelId, name: draft.modelId }]),
-  ];
 
   return (
     <div className="space-y-3">
       <div className="grid max-w-md grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
-        <Label htmlFor="eleven-model">{words.model}</Label>
-        <select
-          id="eleven-model"
-          value={draft.modelId}
-          onChange={(event) => setDraft({ ...draft, modelId: event.target.value })}
-          className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-        >
-          {options.map((model) => (
-            <option key={model.id} value={model.id}>
-              {model.name}
-            </option>
-          ))}
-        </select>
-
-        {sliders(words).map(({ key, label, hint }) => (
-          <div key={key} className="contents">
-            <Label htmlFor={`eleven-${key}`} title={hint}>
-              {label}
-            </Label>
-            <Input
-              id={`eleven-${key}`}
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              title={hint}
-              value={draft.voiceSettings[key]}
-              onChange={(event) => setVoice({ [key]: Number(event.target.value) })}
-              className="h-8 w-24"
-            />
-          </div>
-        ))}
-
-        <Label htmlFor="eleven-boost">{words.speakerBoost}</Label>
-        <input
-          id="eleven-boost"
-          type="checkbox"
-          checked={draft.voiceSettings.use_speaker_boost}
-          onChange={(event) => setVoice({ use_speaker_boost: event.target.checked })}
-          className="size-4 justify-self-start"
-        />
+        <ElevenLabsVoiceFields draft={draft} setDraft={setDraft} models={models} />
 
         <Label htmlFor="eleven-seed">{words.seed}</Label>
         <select

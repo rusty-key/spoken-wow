@@ -28,12 +28,13 @@ const DESIGN = {
   samples: [] as Design["samples"],
 } as Design;
 
-function deps(design: Partial<Design> = {}): SampleDeps {
+function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): SampleDeps {
   return {
     read: vi.fn(async () => ({ ...DESIGN, ...design })),
     lines: async () => LINES,
     shaper: async (_lang, _settings, direction) => (l) => `${direction ? `${direction} ` : ""}[gruff] ${l.text}`,
-    settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 } }) as never,
+    settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 }, seedStrategy: "npc" }) as never,
+    override: async () => null,
     speak: vi.fn(async ({ text }) => ({
       ok: true as const,
       audio: Buffer.from(text),
@@ -47,6 +48,7 @@ function deps(design: Partial<Design> = {}): SampleDeps {
     keepAudio: async (data) => data.length.toString(16).padStart(64, "0"),
     replace: vi.fn(async () => {}),
     lock: (_id, work) => work(),
+    ...over,
   };
 }
 
@@ -66,6 +68,16 @@ describe("sampleDesign", () => {
     expect(samples[0].text.startsWith("[gruff] ")).toBe(true);
     expect(samples[0]).toMatchObject({ credits: 7, npcName: "Ulathek" });
     expect(made).toEqual({ model: "eleven_v4", settings: { stability: 0.4 } });
+  });
+
+  it("voices with the slot's own model and voice settings over the caller's, and records them", async () => {
+    const override = vi.fn(async () => ({ modelId: "eleven_multilingual_v2", voiceSettings: { stability: 0.8, similarity_boost: 0.5, style: 0, use_speaker_boost: false } }));
+    const d = deps({}, { override });
+    await sampleDesign(input, d);
+    expect(override).toHaveBeenCalledWith("enUS", DESIGN.slot);
+    const [call] = vi.mocked(d.speak).mock.calls[0];
+    expect(call.settings).toMatchObject({ modelId: "eleven_multilingual_v2", voiceSettings: { stability: 0.8 }, seedStrategy: "npc" });
+    expect(vi.mocked(d.replace).mock.calls[0][3]).toEqual({ model: "eleven_multilingual_v2", settings: { stability: 0.8, similarity_boost: 0.5, style: 0, use_speaker_boost: false } });
   });
 
   it("adds the direction asked for to every line", async () => {

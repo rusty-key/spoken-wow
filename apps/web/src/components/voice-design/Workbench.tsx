@@ -16,7 +16,7 @@ import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePane
 import DeleteOlder from "./DeleteOlder";
 import ImportForm from "./ImportForm";
 import SlotRow from "./SlotRow";
-import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
+import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type SlotSettings, type Workbench as WorkbenchState } from "./context";
 
 
 export type SlotView = {
@@ -123,6 +123,8 @@ export default function Workbench({
   keys,
   rate,
   model,
+  own,
+  sampleSettings: initialSampleSettings,
   initialFilter,
   initialQuery,
   initialPlayers,
@@ -133,6 +135,8 @@ export default function Workbench({
   keys: WorkbenchState["keys"];
   rate: number;
   model: string;
+  own: WorkbenchState["own"];
+  sampleSettings: WorkbenchState["sampleSettings"];
   /** From the URL, so a reload or a shared link keeps what was being looked at. */
   initialFilter?: string;
   initialQuery?: string;
@@ -142,6 +146,7 @@ export default function Workbench({
   const lang = useLang();
   const [groups, setGroups] = useState(initialGroups);
   const [live, setLive] = useState(initialLive);
+  const [sampleSettings, setSampleSettings] = useState(initialSampleSettings);
   const [filter, setFilter] = useState<Filter>(isFilter(initialFilter) ? initialFilter : "all");
   const [query, setQuery] = useState(initialQuery ?? "");
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
@@ -243,6 +248,15 @@ export default function Workbench({
     keys,
     rate,
     model,
+    own,
+    sampleSettings,
+    setSampleSettings: (slot: string, settings: SlotSettings | null) =>
+      setSampleSettings((current) => {
+        const next = { ...current };
+        if (settings) next[slot] = settings;
+        else delete next[slot];
+        return next;
+      }),
     live,
     play: (clip: Playing) => {
       const el = audio.current;

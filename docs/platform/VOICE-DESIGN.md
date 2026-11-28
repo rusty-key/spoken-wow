@@ -113,6 +113,13 @@ gossip line) the way regeneration would for you: your model and voice settings f
 and its accent tags. Play each **New** beside **Live**, what players hear now. Judge against that,
 not only against the reference clip. **Voice the lines again** replaces them. Samples are kept with the version and never become takes.
 
+The settings button beside **Voice 3 lines** opens the voice's own model and voice settings
+(stability, similarity, style, speaker boost). Until someone sets them, sample lines use the
+voicer's own settings for the language, as on `/voices`. Saved there, they hold for every version
+of that voice (its race-gender-flavor slot) and for the whole team, and the cost beside the button
+says so. **Use my settings** goes back to each voicer's own. A sample line keeps the model and
+settings it was voiced with.
+
 **What's different?** beside a line asks two judges at once, each on your own key, and shows their
 answers side by side. Without a key, that judge is left out.
 

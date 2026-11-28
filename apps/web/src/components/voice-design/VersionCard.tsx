@@ -20,6 +20,7 @@ import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
+import SampleSettingsDialog from "./SampleSettingsDialog";
 import type { SlotView } from "./Workbench";
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -168,7 +169,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const t = useUiText().voiceDesign;
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
-  const { lang, viewer, keys, rate, model, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
+  const { lang, viewer, keys, rate: ownRate, model: ownModel, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
+  // The slot's own sample settings, when the team set them, decide what voicing the lines costs.
+  const slotSettings = sampleSettings[slot.name];
+  const rate = slotSettings?.rate ?? ownRate;
+  const model = slotSettings?.modelId ?? ownModel;
   const last = design.reviews.at(-1);
   const [note, setNote] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -519,6 +524,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               </ul>
               {can && hasVoice ? (
                 <div className="vd-step">
+                  <SampleSettingsDialog slot={slot.name} disabled={busy !== null} />
                   {holds ? (
                     <>
                       <input
@@ -564,7 +570,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           </Popover>
                         ) : null}
                       </span>
-                      <span className="vd-cost">{fill(t.sampleCost, { credits: Math.round(sampleChars * rate), model })}</span>
+                      <span className="vd-cost">{fill(slotSettings ? t.sampleCostOwn : t.sampleCost, { credits: Math.round(sampleChars * rate), model })}</span>
                     </>
                   ) : (
                     <span className="vd-muted">{fill(t.holderOnly, { who: design.holderName ?? t.someone })}</span>

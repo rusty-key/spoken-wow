@@ -18,6 +18,7 @@ import { uiText } from "@/lib/ui-text";
 import { groupOf } from "@/lib/voice-design/groups";
 import { defaultSampleLines, previewTextCandidates, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
+import { listSampleSettings } from "@/lib/voice-design/sample-settings";
 import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
@@ -45,7 +46,7 @@ export default async function Page({
   if (!session || !canViewVoices(viewer, lang)) notFound();
   const userId = session.user.id;
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, rate] = await Promise.all([
+  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, rate, overrides] = await Promise.all([
     slots(lang),
     listDesigns(lang),
     latestAnalyses(lang),
@@ -57,8 +58,14 @@ export default async function Page({
     apiKeyStatus(userId, "anthropic"),
     readPreference(userId, lang).then(async (preference) => ({
       model: preference.elevenlabs.modelId,
+      own: { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings },
       perCharacter: (await observedRate(preference.elevenlabs.modelId)).rate,
     })),
+    listSampleSettings(lang).then(async (bySlot) =>
+      Object.fromEntries(
+        await Promise.all(Object.entries(bySlot).map(async ([slot, settings]) => [slot, { ...settings, rate: (await observedRate(settings.modelId)).rate }] as const)),
+      ),
+    ),
   ]);
   // One pass over the corpus: each slot's helpers then read only its own lines.
   const byVoice = new Map<string, CorpusLine[]>();
@@ -130,6 +137,8 @@ export default async function Page({
         keys={{ elevenlabs: eleven !== null, gemini: gemini !== null, anthropic: anthropic !== null }}
         rate={rate.perCharacter}
         model={rate.model}
+        own={rate.own}
+        sampleSettings={overrides}
         initialFilter={status}
         initialQuery={q}
         initialPlayers={players}
