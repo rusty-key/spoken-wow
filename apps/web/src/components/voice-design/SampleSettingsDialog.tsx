@@ -39,12 +39,17 @@ function accountModels(lang: Lang): Promise<ElevenLabsModelOption[] | null> {
 
 /**
  * A slot's sample lines' model and voice settings: the voicer's own unless the team set the slot's.
- * Only the holder voices, so only to the holder are "your own" settings the ones that apply.
+ * Only the holder voices, so only the holder is told "your own".
  */
 export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: string; holds: boolean; disabled: boolean }) {
   const t = useUiText().voiceDesign;
   const { lang, own, sampleSettings, setSampleSettings } = useWorkbench();
   const current = sampleSettings[slot] ?? null;
+    const [title, lede] = current
+    ? [fill(t.sampleSettingsOwnTitle, { model: current.modelId }), t.sampleSettingsOwnLede]
+    : holds
+      ? [fill(t.sampleSettingsTitle, { model: own.modelId }), fill(t.sampleSettingsLede, { model: own.modelId })]
+      : [t.sampleSettingsHolderTitle, t.sampleSettingsHolderLede];
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<SampleSettings>(() => pick(own));
   const [models, setModels] = useState<ElevenLabsModelOption[] | null>(null);
@@ -89,13 +94,7 @@ export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: 
         type="button"
         className={cn("bs-btn", current && "vd-btn-own")}
         aria-label={t.sampleSettings}
-        title={
-          current
-            ? fill(t.sampleSettingsOwnTitle, { model: current.modelId })
-            : holds
-              ? fill(t.sampleSettingsTitle, { model: own.modelId })
-              : t.sampleSettingsHolderTitle
-        }
+        title={title}
         disabled={disabled}
         onClick={() => show(true)}
       >
@@ -106,9 +105,7 @@ export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: 
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{fill(t.sampleSettingsHeading, { slot })}</DialogTitle>
-            <DialogDescription>
-              {current ? t.sampleSettingsOwnLede : holds ? fill(t.sampleSettingsLede, { model: own.modelId }) : t.sampleSettingsHolderLede}
-            </DialogDescription>
+            <DialogDescription>{lede}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
             <ElevenLabsVoiceFields draft={draft} setDraft={setDraft} models={models} idPrefix="sample" />
