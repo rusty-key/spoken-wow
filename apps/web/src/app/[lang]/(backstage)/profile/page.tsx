@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 
 import ApiKeySection from "@/components/ApiKeySection";
 import ApiTokenSection, { type TokenLang } from "@/components/ApiTokenSection";
+import DeveloperCharactersSection from "@/components/DeveloperCharactersSection";
 import UiLanguageSetting from "@/components/UiLanguageSetting";
 import Link from "@/components/LocaleLink";
 import { apiKeyStatus } from "@/lib/api-key";
+import { charactersOf, memberTeams } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
@@ -48,13 +50,15 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // that decides what the browser can possibly learn.
   // Gemini and Claude judge voices on /voices/design, which is for whoever configures a language.
   const designs = langsWhere(viewer, "configure").length > 0;
-  const [tokens, status, fishStatus, geminiStatus, anthropicStatus, uiLang] = await Promise.all([
+  const [tokens, status, fishStatus, geminiStatus, anthropicStatus, uiLang, teams, characters] = await Promise.all([
     listTokens(session.user.id),
     spends ? apiKeyStatus(session.user.id) : null,
     spends ? apiKeyStatus(session.user.id, "fish") : null,
     designs ? apiKeyStatus(session.user.id, "gemini") : null,
     designs ? apiKeyStatus(session.user.id, "anthropic") : null,
     uiLangOf(session.user.id),
+    memberTeams(session.user.id),
+    charactersOf(session.user.id),
   ]);
 
   return (
@@ -108,6 +112,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
         )}
         {/* Shown to every member: any of them may submit a community pack with a token. */}
         <ApiTokenSection langs={tokenLangs} initial={tokens} />
+        {/* Only a team has an admin to approve a character. */}
+        {teams.length > 0 ? <DeveloperCharactersSection teams={teams} initial={characters} /> : null}
       </Contained>
     </main>
   );
