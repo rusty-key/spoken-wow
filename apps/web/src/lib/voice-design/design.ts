@@ -328,7 +328,7 @@ async function freeAccountVoice(lang: Lang, design: Design, apiKey: string, deps
   // A version picked since may voice its lines with this very voice.
   const sharing = await deps.voiceUsedBy(lang, design.voiceId!, design.id);
   if (sharing) throw new DesignError(`${sharing.lang} ${sharing.slot} v${sharing.version} uses this voice too, so it stays`);
-  const slot = await deps.pointedSlot(lang, design.voiceId!);
+  const slot = await deps.pointedSlot(design.voiceId!, design.holderId!);
   if (slot) throw new DesignError(`the voice is ${slot}'s voice now, so it stays`);
   const inAccount = (await deps.accountVoices(apiKey)).find((voice) => voice.voiceId === design.voiceId);
   if (inAccount && inAccount.name !== design.voiceName) {

@@ -16,7 +16,7 @@
  * show a balance should still be able to run.
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { listPointers, withPointers } from "@/lib/voices/pointers";
+import { pointersOf, withPointers } from "@/lib/voices/pointers";
 import { parseCloneName } from "@/lib/voices/clone-name";
 import {
   getSubscription,
@@ -138,12 +138,14 @@ async function readSubscription(options: ElevenLabsOptions): Promise<Subscriptio
 export function generationStatus(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
+  userId?: string,
 ): Promise<GenerationStatus> {
   const entry = account(options);
   return Promise.all([entry.roster, entry.subscription]).then(([roster, read]) =>
     inLanguage(
       { ...roster, subscription: read.subscription, error: roster.error ?? read.error },
       lang,
+      userId,
     ),
   );
 }
@@ -157,8 +159,9 @@ export function generationStatus(
 export function generationRoster(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
+  userId?: string,
 ): Promise<Omit<GenerationStatus, "subscription">> {
-  return account(options).roster.then((roster) => inLanguage(roster, lang));
+  return account(options).roster.then((roster) => inLanguage(roster, lang, userId));
 }
 
 /** A roster that failed and read no voice is unreadable: its empty lists are not the account's. */
@@ -174,10 +177,11 @@ export function accountSubscription(options: ElevenLabsOptions = {}): Promise<Su
 }
 
 /**
- * The account read once, for every language: which one is asked about is a filter. Pointers are
- * read on every call rather than kept with the account, as they are the team's, not the key's.
+ * The account read once, for every language: which one is asked about is a filter. A slot the
+ * key's owner pointed at a voice they hold is voiced with that one; without an owner, by name.
+ * Pointers are read per call, as they change without the account changing.
  */
-async function inLanguage<T extends Roster>(status: T, lang: Lang): Promise<T & Pick<GenerationStatus, "voices" | "voiceIds">> {
+async function inLanguage<T extends Roster>(status: T, lang: Lang, userId?: string): Promise<T & Pick<GenerationStatus, "voices" | "voiceIds">> {
   const named = new Map<string, string>();
   for (const [name, id] of status.clones) {
     const clone = parseCloneName(name);
@@ -185,9 +189,9 @@ async function inLanguage<T extends Roster>(status: T, lang: Lang): Promise<T & 
   }
   let voiceIds = named;
   let error = status.error;
-  if (status.accountIds.size > 0) {
+  if (userId && status.accountIds.size > 0) {
     try {
-      voiceIds = withPointers(named, await listPointers(lang), status.accountIds);
+      voiceIds = withPointers(named, await pointersOf(lang, userId), status.accountIds);
     } catch (caught) {
       // Voicing a pointed slot with its named voice instead would make takes in the wrong voice.
       voiceIds = new Map();

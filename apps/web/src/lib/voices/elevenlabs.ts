@@ -2,7 +2,7 @@
  * Talking to ElevenLabs about voices.
  *
  * listVoices resolves the roster by name, and the name filter is the whole contract for a
- * voice this app creates; a slot pointed at a voice by its id (pointers.ts) needs no name.
+ * voice this app creates; a slot pointed at a voice by its id needs no name.
  *
  * `fetch` and the base URL are both injectable: no test should need an ElevenLabs account,
  * and none should ever spend money.
@@ -111,7 +111,7 @@ export type AccountVoice = {
  * Every voice in the account, slot-named or not, by name.
  *
  * listVoices is the roster; this is the account as the ElevenLabs dashboard shows it, so a
- * voice designed or added from the library there can be made a slot's voice (pointers.ts).
+ * voice designed or added from the library there can be made a slot's voice.
  */
 export async function listAccountVoices(options: ElevenLabsOptions = {}): Promise<AccountVoice[]> {
   const body = (await readAccount(options, "/v1/voices", "listing ElevenLabs voices")) as {
