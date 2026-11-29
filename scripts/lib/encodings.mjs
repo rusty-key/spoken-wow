@@ -15,6 +15,8 @@ export const SOFT = "ogg-q0-44k-soft";
 
 export const PROFILES = [PLAIN, SOFT];
 
+// Mono first, in the chain as in its measure: ffmpeg's -ac 1 after it downmixes at another level.
+const MONO = "aformat=channel_layouts=mono";
 export const SOFT_EQ = "equalizer=f=6500:t=q:w=1.0:g=-3.5";
 export const SOFT_CEILING_LUFS = -18;
 // -3 dBFS. At -2 dBFS, 2 of the 300 newest enUS takes still decoded past full scale.
@@ -33,12 +35,12 @@ export function parseLoudness(stderr) {
 /** The soft chain for a take measured at `loudness` LUFS after its EQ. */
 export function softChain(loudness) {
   const gain = loudness === null ? 0 : Math.min(0, SOFT_CEILING_LUFS - loudness);
-  return `${SOFT_EQ},volume=${gain.toFixed(2)}dB,${SOFT_LIMITER}`;
+  return `${MONO},${SOFT_EQ},volume=${gain.toFixed(2)}dB,${SOFT_LIMITER}`;
 }
 
 function measure(ffmpeg, input) {
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, "-af", `${SOFT_EQ},ebur128`, "-f", "null", "-"], {
+    const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, "-af", `${MONO},${SOFT_EQ},ebur128`, "-f", "null", "-"], {
       stdio: ["ignore", "ignore", "pipe"],
       timeout: 60_000,
     });

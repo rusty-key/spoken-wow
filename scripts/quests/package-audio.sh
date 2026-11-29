@@ -220,12 +220,15 @@ else
       # one it knows.
       local part="$CACHE/$2.$$.part"
       if [ "$FORMAT" = ogg ]; then
-        local filter=()
+        local filter=() chain
         if [ "$ENCODE" = ogg-q0-44k-soft ]; then
-          filter=(-af "$(node --input-type=module -e '
+          # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
+          chain="$(node --input-type=module -e '
             const { filterArgs } = await import(process.argv[1]);
             console.log((await filterArgs(process.argv[2], ["-f", "mp3", "-i", process.argv[3]]))[1]);
-          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1")")
+          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1")" && [ -n "$chain" ] \
+            || { echo "error: measuring $1 for $ENCODE failed" >&2; exit 1; }
+          filter=(-af "$chain")
         fi
         # Unquoted on purpose: OGG_FLAGS is several arguments, set by this script and
         # nothing else.

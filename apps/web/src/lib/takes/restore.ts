@@ -41,12 +41,13 @@ export async function restoreTake(
   if (bytes.kind === "gone") {
     throw new Error(`the audio of version ${version} of ${file} was not kept, so it cannot be restored`);
   }
+  // Before the take goes live: a failure after it would report a done restore as failed.
+  const profile = await profileOf(await teamOf(lang));
   await setLiveTake(source, file, version, lang, by);
   // By its hash rather than by where it is read from: in dual mode a take is read from disk, but
   // its master is in the bucket too, which is all an encoding needs.
   const take = await takeMaster(source, file, version, lang);
   if (take) {
-    const profile = await profileOf(await teamOf(lang));
     await encodeArchivedForPack(source, take.sha256, profile, { lang, file, version });
     await cutArchivedForPack(source, take.sha256, profile, {
       lang,

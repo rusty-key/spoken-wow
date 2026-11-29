@@ -29,7 +29,7 @@ if (!process.env.DATABASE_URL) {
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const ahead = await profileOption(args);
-const named = args.filter((arg) => arg !== "--dry-run" && !arg.startsWith("--"));
+const named = args.filter((arg) => arg !== "--dry-run" && !arg.startsWith("--team=") && !arg.startsWith("--profile="));
 const unknown = named.filter((arg) => !(SOURCES as readonly string[]).includes(arg));
 if (unknown.length) {
   console.error(`not a section: ${unknown.join(", ")}`);
