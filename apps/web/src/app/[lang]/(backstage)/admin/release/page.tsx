@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import AdminHeader from "@/components/AdminHeader";
+import DeveloperCharactersReview from "@/components/DeveloperCharactersReview";
 import ReleasePanel from "@/components/ReleasePanel";
 import { Contained } from "@/components/Width";
+import { waitingIn } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { readingLang } from "@/lib/lang-server";
@@ -38,7 +40,9 @@ export default async function Page({
   const t = (await uiText(await readingLang((await params).lang))).admin;
   const { lang: asked } = await searchParams;
   const lang = administered.find((code) => code === asked) ?? administered[0];
-  const closed = releasesClosedFor(await actingTeamRow(lang));
+  const team = await actingTeamRow(lang);
+  const closed = releasesClosedFor(team);
+  const characters = team ? await waitingIn(team.id) : [];
 
   return (
     <main className="pb-36">
@@ -53,7 +57,11 @@ export default async function Page({
         {closed ? (
           <p className="text-muted-foreground text-sm">{t.releasesClosed}</p>
         ) : (
-          <ReleasePanel key={lang} lang={lang} initial={await releaseView(lang)} />
+          <>
+            {/* Decided before the release that ships them. */}
+            <DeveloperCharactersReview key={`characters-${lang}`} lang={lang} initial={characters} />
+            <ReleasePanel key={lang} lang={lang} initial={await releaseView(lang)} />
+          </>
         )}
       </Contained>
     </main>
