@@ -2,6 +2,17 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **NPCs you have talked to stay quiet after a login that came without the realm's name.** Since
+  3.9 the game may not know the realm yet as Spoken loads, and Spoken kept the character a second
+  time without it, with settings and greetings heard of its own, so greetings you had heard read
+  again. Spoken now keeps the character under its realm, and a character saved twice is put back
+  together once: greetings heard and NPCs muted under both count, and the settings you last played
+  with stay. *([ThoWie187](https://github.com/ThoWie187))*
+- For feature addons: `Spoken:NewSettingsDB(name, defaults, defaultProfile)` is AceDB-3.0's `New`
+  that keeps the character under its realm in the same way. *([ThoWie187](https://github.com/ThoWie187))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.
