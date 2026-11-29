@@ -773,6 +773,7 @@ local function Build()
         rows:Section(L.OPT_FIX_TITLE)
         rows:Columns(2)
         rows:Button(L.OPT_DIAGNOSTICS, 200, function() Options:ShowDiagnostics() end)
+        rows:Button(L.OPT_HISTORY, 200, function() History:Show() end)
         -- For what belongs to no one line; each line has its own Report. The game cannot open a
         -- link, so it hands over the address to copy.
         if Spoken.ShowContribution then

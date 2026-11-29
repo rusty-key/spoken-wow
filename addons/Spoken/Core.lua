@@ -540,6 +540,7 @@ local function RegisterSlashCommand()
             { "/sp compendium", L.OPT_COMPENDIUM_OPEN },
             { "/sp reset", L.OPT_RESET },
             { "/sp diagnostics", L.OPT_DIAGNOSTICS },
+            { "/sp history", L.OPT_HISTORY },
             { "/sp settings", L.SETTINGS },
         }
         table.insert(lines, { "/sp collect", L.OPT_GATHER })
@@ -612,6 +613,8 @@ local function RegisterSlashCommand()
             end
         elseif command == "diagnostics" then
             Options:ShowDiagnostics()
+        elseif command == "history" then
+            History:Show()
         else
             Help()
         end
