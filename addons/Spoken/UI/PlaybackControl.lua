@@ -14,8 +14,12 @@ local SURFACE_INSET = 8
 local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
-local BORDER_FALLBACK = ART .. "PlaybackControlRing"
-local BORDER_ATLASES = { "TalkingHeads-Alliance-PortraitFrame", "TalkingHeads-PortraitFrame" }
+local BORDER_TEXTURE = ART .. "PortraitFrameAtlas"
+local BORDER_SEGMENTS = 64
+local BORDER_RADIUS = 66
+local BORDER_TILE_SIZE = 9
+local BORDER_U0, BORDER_U1 = 160 / 512, 208 / 512
+local BORDER_V0, BORDER_V1 = 0, 48 / 512
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -81,12 +85,6 @@ end
 
 local function ProgressEnabled()
     return Addon:Profile("Transcript").SubtitleProgress ~= false
-end
-
-local function BorderAtlas()
-    for _, atlas in ipairs(BORDER_ATLASES) do
-        if Actions.HasAtlas(atlas) then return atlas end
-    end
 end
 
 local function ReportAction(clip)
@@ -385,15 +383,24 @@ function PlaybackControl:Initialize()
         background:AddMaskTexture(mask)
         self.backgroundMask = mask
     end
-    local rim = frame:CreateTexture(nil, "BORDER")
-    -- Use the same circular portrait border as the Large Window where the client exposes it. The
-    -- bundled ring is only a fallback for clients without the Talking Head atlas.
-    local borderAtlas = BorderAtlas()
-    if borderAtlas then rim:SetAtlas(borderAtlas) else rim:SetTexture(BORDER_FALLBACK) end
-    rim:SetAllPoints()
-    Actions.TintWithRings(rim)
-    rim:SetAlpha(1)
-    self.rim = rim
+    -- The narrator border artwork is a square atlas cell. Sample its top edge into small tiles
+    -- and rotate those tiles around the controller; that keeps the same texture while making the
+    -- border genuinely circular instead of displaying the atlas cell's four corners.
+    self.rimSegments = {}
+    for index = 1, BORDER_SEGMENTS do
+        local rim = frame:CreateTexture(nil, "BORDER", nil, index)
+        rim:SetTexture(BORDER_TEXTURE)
+        rim:SetTexCoord(BORDER_U0, BORDER_U1, BORDER_V0, BORDER_V1)
+        rim:SetSize(BORDER_TILE_SIZE, BORDER_TILE_SIZE)
+        local angle = (index - 1) * (2 * math.pi / BORDER_SEGMENTS)
+        rim:SetPoint("CENTER", frame, "CENTER", math.sin(angle) * BORDER_RADIUS,
+            math.cos(angle) * BORDER_RADIUS)
+        rim:SetRotation(-angle)
+        Actions.TintWithRings(rim)
+        rim:SetAlpha(1)
+        self.rimSegments[index] = rim
+    end
+    self.rim = self.rimSegments[1]
     self:RefreshBackground()
 
     self.progressSegments = {}
