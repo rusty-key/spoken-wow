@@ -25,9 +25,9 @@ export function barkLineId(gameFile: number, race: string, gender: string, flavo
   return `n:${gameFile}:${[race, gender, flavor].filter(Boolean).join("-")}`;
 }
 
-/** A bark's file, named after the voice rather than the type, as a follow-up's is. */
+/** A bark's file, named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
 export function barkFileName(gameFile: number, voice: string): string {
-  return `${gameFile}-${voice}`;
+  return `n${gameFile}-${voice}`;
 }
 
 /** md5(originalText + race + gender), unprefixed -- get_hash/templateText_race_gender_hash. */

@@ -117,6 +117,6 @@ describe("barks", () => {
   it("names a bark as naming.py does", () => {
     expect(barkLineId(557779, "orc", "female", "standard")).toBe("n:557779:orc-female-standard");
     expect(barkLineId(7744795, "bloodelf", "female", null)).toBe("n:7744795:bloodelf-female");
-    expect(barkFileName(557779, "orc-female-standard")).toBe("557779-orc-female-standard");
+    expect(barkFileName(557779, "orc-female-standard")).toBe("n557779-orc-female-standard");
   });
 });
