@@ -614,6 +614,33 @@ the code that makes a second team.
    a language's teams through its privileged one. Nothing is lost; it all comes back when the
    release goes forward again.
 
+### Core English
+
+English gets a second team, `en` (Core English), which takes English's plain packs and starts
+voicing afresh. The team that voiced English until now is renamed `og` (OG): it keeps its voices,
+takes and members, and from its next release its packs carry `_og`. It needs migration 0145, so
+deploy that first.
+
+1. **Preview.** The script prints the English teams as they would be after the change, then
+   rolls back:
+
+   ```bash
+   psql "$PROD_DATABASE_URL" -f deploy/web/bin/core-english.sql
+   ```
+
+2. **Apply** with `-v apply=on`. A second run refuses.
+
+   ```bash
+   psql "$PROD_DATABASE_URL" -v apply=on -f deploy/web/bin/core-english.sql
+   ```
+
+3. **Save og's lexicon once** on its lexicon page. The pinned ElevenLabs dictionary moved to Core
+   English, so og generates without pronunciations until it uploads a dictionary of its own.
+4. **Release og**, so players can install its `_og` packs. Installed plain packs keep og's audio
+   until Core English's first release replaces it.
+
+There is no rollback script. Undo it by hand, in the reverse order of the script.
+
 ### Promoting the first admin
 
 There is deliberately no bootstrap path through the UI. Register normally, then, on the
