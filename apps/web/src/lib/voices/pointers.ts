@@ -7,7 +7,6 @@ import { ALL_TEAMS, queryIn } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { asTeamOf, readAs } from "@/lib/teams/store";
 
-/** One member's pointers in `lang`, by slot. */
 export async function pointersOf(lang: Lang, userId: string): Promise<Map<string, string>> {
   const rows = await readAs<{ slot: string; voiceId: string }>(
     lang,
