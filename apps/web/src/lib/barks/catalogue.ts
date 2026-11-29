@@ -34,7 +34,7 @@ export type BarkEntry = {
   version: number;
   /** The voice that reads the type, or null when none has been chosen. */
   voice: string | null;
-  /** 'barks/557779-orc-female-standard.mp3', or null without a voice. */
+  /** 'barks/n557779-orc-female-standard.mp3', or null without a voice. */
   file: string | null;
   /** The game's voice sets that play this clip. */
   sets: number[];

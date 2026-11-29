@@ -83,10 +83,10 @@ describe("regenerateLine on a bark", () => {
     const said: string[] = [];
     const result = await regenerateLine(`n:${FILE}:orc-female-standard`, USER,
       { speaker: speaker({ [voice]: "vid" }, said) });
-    expect(result.ok && result.file).toBe(`barks/${FILE}-${voice}.mp3`);
+    expect(result.ok && result.file).toBe(`barks/n${FILE}-${voice}.mp3`);
     expect(said.join(" ")).toContain("Mok'ra.");
     const { rows } = await asSystem.query(
       `select "source", "file" from "take" where "lineId" = $1`, [`n:${FILE}:orc-female-standard`]);
-    expect(rows).toEqual([{ source: "quests", file: `barks/${FILE}-${voice}.mp3` }]);
+    expect(rows).toEqual([{ source: "quests", file: `barks/n${FILE}-${voice}.mp3` }]);
   });
 });

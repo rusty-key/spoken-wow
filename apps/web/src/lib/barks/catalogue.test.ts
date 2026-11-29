@@ -20,7 +20,7 @@ describe("entryOf", () => {
     const entry = entryOf({ gameFile: 557779, race: "orc", gender: "female", flavor: "standard",
       kind: "farewell", text: "May your blades never dull.", version: 1, voice: "orc-female-v2", sets: [57] });
     expect(entry.id).toBe("n:557779:orc-female-standard");
-    expect(entry.file).toBe("barks/557779-orc-female-v2.mp3");
+    expect(entry.file).toBe("barks/n557779-orc-female-v2.mp3");
   });
 
   it("has no file without a voice", () => {
@@ -57,7 +57,7 @@ describe("planBarks", () => {
     const id = `n:${FILE + 2}:orc-female-standard`;
     const plan = await planBarks([id, "n:1:nobody-male"], "enUS");
     expect(plan.jobs.map((job) => job.lineId)).toEqual([id]);
-    expect(plan.jobs[0].file).toMatch(new RegExp(`^barks/${FILE + 2}-.+\\.mp3$`));
+    expect(plan.jobs[0].file).toMatch(new RegExp(`^barks/n${FILE + 2}-.+\\.mp3$`));
     expect(plan.unknown).toEqual(["n:1:nobody-male"]);
   });
 });
