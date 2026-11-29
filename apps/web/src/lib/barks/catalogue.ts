@@ -6,7 +6,7 @@
 
 import "server-only";
 
-import { barkFileName, barkLineId } from "@/lib/contributions/naming";
+import { barkFileName, barkLineId, barkType } from "@/lib/contributions/naming";
 import { shapedText } from "@/lib/generation/files";
 import { PROVIDERS } from "@/lib/generation/providers";
 import { currentConfig } from "@/lib/generation/settings";
@@ -46,7 +46,7 @@ export function entryOf(row: BarkRow): BarkEntry {
   return {
     ...row,
     id: barkLineId(row.gameFile, row.race, row.gender, row.flavor),
-    type: [row.race, row.gender, row.flavor].filter(Boolean).join("-"),
+    type: barkType(row.race, row.gender, row.flavor),
     file: row.voice ? `barks/${barkFileName(row.gameFile, row.voice)}.mp3` : null,
   };
 }

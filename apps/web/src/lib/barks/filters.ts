@@ -1,5 +1,5 @@
-// The barks filter vocabulary, and its translation to and from a query string. Client-safe, as
-// lib/bosses/filters.ts is.
+// The barks filter vocabulary, and its translation to and from a query string. Client-safe: the
+// catalogue is server-only, and the explorer's client components need these values.
 //
 // The explorer's facet filter is named `mapID` everywhere it is read (SearchBar, Explorer), so a
 // bark's NPC type rides in it as its 1-based place in the catalogue's type list.
