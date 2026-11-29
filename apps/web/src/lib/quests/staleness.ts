@@ -17,8 +17,7 @@ import { BASE_LANG, type Lang } from "../lang";
 import { fileIndex } from "../audio";
 import type { CorpusLine } from "../corpus";
 import { readAs } from "../teams/store";
-import { shapedText } from "../generation/files";
-import { spokenHash } from "../generation/spoken-hash";
+import { shapedText, takeHash } from "../generation/files";
 import { npcDirections } from "../generation/npc-direction";
 import { currentConfig } from "../generation/settings";
 import { overrideOf } from "./override";
@@ -89,7 +88,7 @@ export async function staleAmong(
     // dwarf line reads as stale forever rather than once. By the provider that made the take:
     // what it would be sent now is its question.
     const shaped = shapedText(text, lang, line, row.provider, raceTags, npcDirectionOf(line));
-    if (spokenHash(shaped) !== row.spokenHash) {
+    if (takeHash(shaped, row.provider) !== row.spokenHash) {
       stale.add(row.file);
     }
   }
