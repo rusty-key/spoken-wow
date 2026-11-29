@@ -649,6 +649,8 @@ local defaults = {
             -- On, the NPC's own greeting is heard and what Spoken reads waits for it
             -- (GreetingFirst.lua); off, Silence NPC Voices cuts it where a pack has one.
             GreetingFirst = false,
+            -- With a pack that carries barks, the game's NPC greetings are muted and ours play.
+            Barks = true,
             -- Off, no quest dialog, greeting or gossip reads itself: nothing plays until
             -- the Play button on the window is pressed (UI/DialogPlayButton.lua) or
             -- /spq read is typed. GossipFrequency then has nothing to decide.
@@ -771,6 +773,7 @@ function Addon:OnInitialize()
 
     Player:Setup()
     GreetingFirst:Setup()
+    if Barks then Barks:Setup() end
     WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
     -- The copy-link popup behind the Report button. Guarded because a failure to build a
     -- dialog must not stop playback initializing.

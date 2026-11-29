@@ -601,7 +601,20 @@ local function SeeSpeaker()
     if name then
         fields[#fields + 1] = { "name", name }
     end
+    -- The body the model shows, so the site can give an NPC it has no row for a type to bark in.
+    local body = kind == "creature" and Utils:GetBodyForGUID(Utils:GetNPCGUID())
+    if body then
+        fields[#fields + 1] = { "body", body }
+    end
     Spoken.Gather:See(npc, zones, Spoken.Contribute:Envelope("seen", fields), name)
+end
+
+--- SeeSpeaker for the NPC on screen, where the contribution log is on: Barks asks it of an NPC
+--- its pack has no type for.
+function Contribute:SeeSpeaker()
+    if Spoken and Spoken.Gather and Spoken.Gather.IsEnabled and Spoken.Gather:IsEnabled() then
+        pcall(SeeSpeaker)
+    end
 end
 
 --- Keep the line on screen for later. Only reached once a caller has established it is

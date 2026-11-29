@@ -15,6 +15,8 @@ Enums.SoundEvent =
     QuestFollowup = 6,
     -- What an NPC says out loud in the world with no quest behind it.
     NPCChatter = 7,
+    -- An NPC's greeting, farewell or pissed clip in our voice, standing in for the game's (Barks.lua).
+    NPCBark = 8,
 }
 ---@param event SoundEvent
 ---@return boolean isQuestEvent Is event related to a quest (`SoundData.questID` must be present)

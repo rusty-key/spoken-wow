@@ -30,6 +30,7 @@
     <Include file="DataModules.lua"/>
     <Include file="Player.lua"/>
     <Include file="GreetingFirst.lua"/>
+    <Include file="Barks.lua"/>
     <Include file="VoiceOver.lua"/>
     <Include file="FollowupLines.lua"/>
     <Include file="Followup.lua"/>

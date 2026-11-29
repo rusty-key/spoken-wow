@@ -52,6 +52,18 @@ export async function recordSightings(sightings: readonly Sighting[], uploader: 
       zones.push(zone);
     }
   }
+  // An NPC the database has no row for gets the body a player's model showed, as a client answer:
+  // the next pack then knows its type. Never over a row that exists, whoever wrote it.
+  const bodied = sightings.filter((s) => s.npcType === "creature" && s.body);
+  if (bodied.length > 0) {
+    await query(
+      `insert into "npc" ("npcKind", "npcId", "race", "gender", "provenance")
+       select 'creature', i, r, g, 'client' from unnest($1::int[], $2::text[], $3::text[]) as s (i, r, g)
+       where exists (select 1 from "gender" x where x."race" = r and x."gender" = g)
+       on conflict do nothing`,
+      [bodied.map((s) => s.npcId), bodied.map((s) => s.body!.race), bodied.map((s) => s.body!.gender)],
+    );
+  }
   if (zones.length === 0) return 0;
   const rows = await query<{ npcId: number }>(
     `insert into "npc_sighting" ("npcType", "npcId", "uiMapID", "uploader")
