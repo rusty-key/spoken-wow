@@ -193,5 +193,10 @@ describe("contributeReport", () => {
       [lineId],
     );
     expect(rows).toEqual([{ text: "你真是个了不起的人物，$N。" }]);
+    // The retry is the same player's text, already stored by the refused accept.
+    const { rows: counted } = await asSystem.query(`select "count" from "contribution" where "dedup" = $1`, [
+      submission.dedup,
+    ]);
+    expect(counted).toEqual([{ count: 1 }]);
   });
 });

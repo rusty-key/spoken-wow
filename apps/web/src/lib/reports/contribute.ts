@@ -118,13 +118,16 @@ export async function contributeReport(
     return { ok: false, reason: "refused", message: "The line already speaks this text, so it is not a contribution." };
   }
 
-  await storeSubmission(submission, {
-    body: report.body,
-    name: report.name,
-    email: report.email,
-    userId: report.userId,
-    ip: null,
-  });
+  // A refused accept already stored it, and storing again would count the player twice.
+  if (!(await contributionByDedup(submission.dedup))) {
+    await storeSubmission(submission, {
+      body: report.body,
+      name: report.name,
+      email: report.email,
+      userId: report.userId,
+      ip: null,
+    });
+  }
   const stored = await contributionByDedup(submission.dedup);
   if (!stored) return { ok: false, reason: "not-found" };
 
