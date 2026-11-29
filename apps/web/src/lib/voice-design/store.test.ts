@@ -50,6 +50,22 @@ const design = (slot = "orc-male-shady") =>
   });
 
 describe("a design version", () => {
+  it("names a picked account voice and its holder from the start", async () => {
+    const picked = await store.createDesign({
+      lang,
+      slot: "orc-female-standard",
+      prompt: "",
+      previewText: "",
+      previews: [],
+      analysisId: null,
+      analysis: { picked: true },
+      voice: { voiceId: "voice-7", voiceName: "Grizzled Orc" },
+      userId: user.id,
+    });
+    expect(picked).toMatchObject({ voiceId: "voice-7", voiceName: "Grizzled Orc", holderId: user.id, chosenPreview: null, analysis: { picked: true } });
+    expect((await design("orc-female-standard")).holderId).toBeNull();
+  });
+
   it("numbers versions per slot, one after another", async () => {
     const first = await design();
     const second = await design();

@@ -35,6 +35,14 @@ export const DONENESS: readonly Doneness[] = ["none", "pending", "needs-work", "
  * Whether Revise from review applies: needs work, or not reviewed yet (a sibling's notes may
  * already say what to change), and Gemini has a sample line to listen to.
  */
+/**
+ * A version voiced by a voice the holder already had in ElevenLabs, picked rather than designed
+ * here: the site never deletes it from their account, and never remixes it.
+ */
+export function isPicked(design: { analysis: Record<string, unknown> | null }): boolean {
+  return design.analysis?.picked === true;
+}
+
 export function isRevisable(design: { reviews: readonly { status: ReviewStatus }[]; samples: readonly unknown[] }): boolean {
   return design.reviews.at(-1)?.status !== "good" && design.samples.length > 0;
 }

@@ -18,6 +18,7 @@ import {
 import { isVoiceSlot } from "@/lib/voices/slots";
 
 import { DesignError } from "./access";
+import { isPicked } from "./groups";
 import { keepDesignAudio } from "./audio";
 import { designName, previewTextProblem, promptLengthProblem, REMIX_CHANGES_MAX, type RemixSettings } from "./limits";
 import { withDesignLock } from "./lock";
@@ -34,7 +35,8 @@ export type DesignDeps = {
   measure: (clips: Buffer[]) => Promise<(Measures | null)[] | null>;
   create: (input: NewDesign) => Promise<Design>;
   read: (lang: Lang, id: string) => Promise<Design | null>;
-  slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
+  /** Every version in the language when `slot` is null. */
+  slotDesigns: (lang: Lang, slot: string | null) => Promise<Design[]>;
   save: typeof saveVoice;
   createVoice: (input: { name: string; prompt: string; generatedVoiceId: string }, apiKey: string) => Promise<string>;
   accountVoices: (apiKey: string) => Promise<AccountVoice[]>;
@@ -148,6 +150,8 @@ async function prepareRemix(input: RemixInput, deps: DesignDeps) {
   const parent = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(parent, input.userId);
   if (refused) throw new DesignError(refused, 403);
+  // Voice Remix is for voices designed here: a picked one may be a clone of somebody's real voice.
+  if (isPicked(parent)) throw new DesignError(`v${parent.version}'s voice was picked from ElevenLabs, not designed here, so it is not remixed`);
   const parentArchetype = typeof parent.analysis?.archetype === "string" ? parent.analysis.archetype : null;
   const described = describedBy(input.revisionHeard, input.archetype || parentArchetype);
   const remix = () => deps.remix({ voiceId: parent.voiceId!, changes, text: previewText, ...input.settings }, input.apiKey);
@@ -213,6 +217,27 @@ export async function designAndRemixVersion(input: RemixInput, deps: DesignDeps 
 
 const nonEmpty = (analysis: Record<string, unknown>) => (Object.keys(analysis).length > 0 ? analysis : null);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * The next version, voiced by a voice already in the caller's ElevenLabs account: one designed on
+ * their dashboard or added from the library. Nothing is spent and no account slot is taken.
+ */
+export async function pickVersion(input: { lang: Lang; slot: string; voiceId: string; userId: string; apiKey: string }, deps: DesignDeps = LIVE): Promise<Design> {
+  if (!(await deps.isSlot(input.slot, input.lang))) throw new DesignError(`no voice slot ${input.slot}`, 404);
+  const voice = (await deps.accountVoices(input.apiKey)).find((candidate) => candidate.voiceId === input.voiceId);
+  if (!voice) throw new DesignError("that voice is not in your ElevenLabs account", 404);
+  return deps.create({
+    lang: input.lang,
+    slot: input.slot,
+    prompt: "",
+    previewText: "",
+    previews: [],
+    analysisId: null,
+    analysis: { picked: true },
+    voice: { voiceId: voice.voiceId, voiceName: voice.name },
+    userId: input.userId,
+  });
+}
 
 export async function found(read: (lang: Lang, id: string) => Promise<Design | null>, lang: Lang, id: string): Promise<Design> {
   const design = await read(lang, id);
@@ -289,6 +314,10 @@ export async function deleteDesignVoice(
     const design = await found(deps.read, input.lang, input.id);
     const refused = holderRefusal(design, input.userId);
     if (refused) throw new DesignError(refused, 403);
+    if (isPicked(design)) throw new DesignError(`v${design.version}'s voice was picked from the account, so it stays there; delete it on ElevenLabs if you mean to`);
+    // A version picked since may voice its lines with this very voice.
+    const sharing = (await deps.slotDesigns(input.lang, null)).find((other) => other.id !== design.id && other.voiceId === design.voiceId && !other.voiceDeletedAt);
+    if (sharing) throw new DesignError(`${sharing.slot} v${sharing.version} uses this voice too, so it stays`);
 
     await freeAccountVoice(design, input.apiKey, deps);
     await deps.markDeleted(input.lang, input.id);
@@ -318,7 +347,7 @@ export async function retireOlder(
     return [];
   });
   for (const design of versions) {
-    if (design.version >= input.kept.version || holderRefusal(design, input.userId)) continue;
+    if (design.version >= input.kept.version || holderRefusal(design, input.userId) || isPicked(design)) continue;
     try {
       retired.push(await deleteDesignVoice({ lang: input.lang, id: design.id, userId: input.userId, apiKey: input.apiKey }, deps));
     } catch (error) {

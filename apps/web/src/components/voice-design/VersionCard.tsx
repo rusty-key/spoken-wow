@@ -9,7 +9,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
-import { isRevisable } from "@/lib/voice-design/groups";
+import { isPicked, isRevisable } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import { JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
@@ -180,17 +180,20 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const recommended = recommendedPreview(design.previews.map((preview) => preview.measures));
   const [clips, setClips] = useState<Record<string, ClipMark>>(() => currentMarks(design));
   // A removed verdict or lines voiced again: the marks start over from what still applies.
-  const marksBasis = `${last?.id}|${design.samples.map((sample) => sample.sha256).join()}`;
-  const [marksFor, setMarksFor] = useState(marksBasis);
+  const takes = design.samples.map((sample) => sample.sha256);
+  const [marksFor, setMarksFor] = useState({ review: last?.id, takes });
   // Each judge's answer, by sample position; lines voiced again are other takes, so they go too.
   const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
   const [observations, setObservations] = useState<Observation[]>([]);
-  if (marksFor !== marksBasis) {
-    setMarksFor(marksBasis);
-    setClips(currentMarks(design));
-    setDifferences({});
+  if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join()) {
+    // One line voiced again: what was marked and compared on the others still holds.
+    const kept = marksFor.review === last?.id ? new Set(takes.flatMap((sha, position) => (marksFor.takes[position] === sha ? [position] : []))) : new Set<number>();
+    const keeps = (key: string) => !key.startsWith("sample:") || kept.has(Number(key.slice("sample:".length)));
+    setMarksFor({ review: last?.id, takes });
+    setClips(kept.size > 0 ? Object.fromEntries(Object.entries(clips).filter(([key]) => keeps(key))) : currentMarks(design));
+    setDifferences(Object.fromEntries(Object.entries(differences).filter(([position]) => kept.has(Number(position)))));
     // Observations describe the takes that were compared; voiced again, those takes are gone.
-    setObservations([]);
+    if (kept.size === 0) setObservations([]);
   }
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +209,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const holds = design.holderId === viewer.id;
   const hasVoice = design.voiceId !== null && design.voiceDeletedAt === null;
   const can = viewer.designs;
+  const fromAccount = isPicked(design);
   const sampleChars = design.samples.length > 0 ? design.samples.reduce((sum, s) => sum + s.text.length, 0) : slot.sampleChars;
   const tag = `v${design.version}`;
   const again = design.samples.length > 0;
@@ -247,8 +251,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     </button>
   );
 
-  const sample = (lines: "same" | "other") =>
-    act("sample", `/api/voices/design/${design.id}/samples`, { body: { lines, ...(direction.trim() ? { direction: direction.trim() } : {}) } });
+  const voice = (lines: "same" | "other", position?: number) =>
+    act(position === undefined ? "sample" : `sample-${position}-${lines}`, `/api/voices/design/${design.id}/samples`, {
+      body: { lines, ...(position === undefined ? {} : { position }), ...(direction.trim() ? { direction: direction.trim() } : {}) },
+    });
+  const voicesLines = can && hasVoice && holds;
 
   /**
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
@@ -300,7 +307,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const revision = () => requestRevision(lang, design, fill(t.geminiRevision, { v: tag }));
   const revise = () => run("revise", async () => setDraft(slot.name, await revision()));
   // Only the holder can remix: the voice is in their account and the call spends from their key.
-  const remixable = hasVoice && holds;
+  const remixable = hasVoice && holds && !fromAccount;
   const remixDraft = (from: Partial<Draft>) => ({
     prompt: design.prompt,
     previewText: design.previewText,
@@ -372,10 +379,19 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
           <div className="vd-version-body">
             <div className="vd-prompt">
-              <p className="bs-label">{t.promptLabel}</p>
-              <p className="bs-text">{design.prompt}</p>
-              <p className="bs-label vd-gap">{t.previewTextLabel}</p>
-              <p className="bs-text bs-text-en">{design.previewText}</p>
+              {fromAccount ? <p className="vd-muted">{fill(t.pickedNote, { name: design.voiceName ?? "" })}</p> : null}
+              {design.prompt ? (
+                <>
+                  <p className="bs-label">{t.promptLabel}</p>
+                  <p className="bs-text">{design.prompt}</p>
+                </>
+              ) : null}
+              {design.previewText ? (
+                <>
+                  <p className="bs-label vd-gap">{t.previewTextLabel}</p>
+                  <p className="bs-text bs-text-en">{design.previewText}</p>
+                </>
+              ) : null}
               <Field label={t.archetypeLabel} value={design.analysis?.archetype} />
               <Field label={t.heardLabel} value={design.analysis?.revision_heard} />
               {typeof design.analysis?.remix_of === "number" ? (
@@ -512,6 +528,27 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           </button>
                         ) : null}
                         {can ? <Marks value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        {voicesLines ? (
+                          <span className="vd-split">
+                            {(["same", "other"] as const).map((lines) => {
+                              const Icon = busy === `sample-${sample.position}-${lines}` ? Loader2 : lines === "same" ? RefreshCw : Shuffle;
+                              const label = lines === "same" ? t.resampleLine : t.resampleLineOther;
+                              return (
+                                <button
+                                  key={lines}
+                                  type="button"
+                                  className="bs-btn vd-btn-again"
+                                  aria-label={label}
+                                  title={`${label}. ${fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}`}
+                                  disabled={busy !== null || !keys.elevenlabs}
+                                  onClick={() => void voice(lines, sample.position)}
+                                >
+                                  <Icon size={14} className={Icon === Loader2 ? "animate-spin" : undefined} aria-hidden="true" />
+                                </button>
+                              );
+                            })}
+                          </span>
+                        ) : null}
                       </div>
                       {differences[sample.position] ? (
                         <DifferencePanel answers={differences[sample.position]} version={tag} can={can} onAdd={addToReview} />
@@ -541,7 +578,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           className={cn("bs-btn", again && "vd-btn-again")}
                           title={design.isPublic ? t.resampleShownTitle : undefined}
                           disabled={busy !== null || !keys.elevenlabs}
-                          onClick={() => void sample("same")}
+                          onClick={() => void voice("same")}
                         >
                           <SampleIcon size={14} className={busy === "sample" ? "animate-spin" : undefined} aria-hidden="true" />
                           {again ? t.resample : t.sample}
@@ -558,7 +595,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                                 type="button"
                                 onClick={() => {
                                   setLinesMenuOpen(false);
-                                  void sample("other");
+                                  void voice("other");
                                 }}
                               >
                                 <Shuffle size={14} aria-hidden="true" />
@@ -820,7 +857,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   {t.adoptAfter}
                 </span>
               ) : null}
-              {hasVoice && holds ? (
+              {hasVoice && holds && !fromAccount ? (
                 <span className="vd-push">
                   <Confirm
                     question={t.deleteConfirm}

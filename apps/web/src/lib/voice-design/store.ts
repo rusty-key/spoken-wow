@@ -198,6 +198,8 @@ export type NewDesign = {
   analysisId: string | null;
   /** Gemini's description, for a version drafted by a revision. */
   analysis?: Record<string, unknown> | null;
+  /** A voice already in the caller's account, which they hold from the start. */
+  voice?: { voiceId: string; voiceName: string };
   userId: string;
 };
 
@@ -244,8 +246,9 @@ export async function createDesign(input: NewDesign): Promise<Design> {
   const id = await asTeamOf(input.lang, async (client) => {
     await client.query(`select pg_advisory_xact_lock(hashtext('voice_design:' || $1 || ':' || $2))`, [input.lang, input.slot]);
     const { rows } = await client.query<{ id: string }>(
-      `insert into "voice_design" ("lang", "slot", "version", "prompt", "previewText", "previews", "analysisId", "createdBy", "analysis")
-       select $1, $2, coalesce(max("version"), 0) + 1, $3, $4, $5, $6, $7, $8
+      `insert into "voice_design" ("lang", "slot", "version", "prompt", "previewText", "previews", "analysisId", "createdBy", "analysis",
+                                   "voiceId", "voiceName", "holderId")
+       select $1, $2, coalesce(max("version"), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, case when $9::text is not null then $7 end
          from "voice_design" where "lang" = $1 and "slot" = $2
        returning "id"`,
       [
@@ -257,6 +260,8 @@ export async function createDesign(input: NewDesign): Promise<Design> {
         input.analysisId,
         input.userId,
         input.analysis ? JSON.stringify(input.analysis) : null,
+        input.voice?.voiceId ?? null,
+        input.voice?.voiceName ?? null,
       ],
     );
     await insertPreviews(client, rows[0].id, input.previews);

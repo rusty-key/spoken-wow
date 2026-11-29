@@ -22,7 +22,7 @@ import { DesignError } from "./access";
 import { keepDesignAudio } from "./audio";
 import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
-import { otherSampleLines, sameSampleLines } from "./lines";
+import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines } from "./lines";
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
 import { listDesigns, readDesign, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
@@ -76,6 +76,8 @@ type SampleInput = {
   userId: string;
   apiKey: string;
   lines?: SampleLines;
+  /** One line alone, by its position: the others are kept as they are. */
+  position?: number;
   /** A direction to try on top of what regeneration would send, in its stored, bracketed form. */
   direction?: string;
 };
@@ -98,22 +100,38 @@ async function previousVoiced(design: Design, lang: Lang, deps: SampleDeps): Pro
   return earlier.sort((a, b) => b.version - a.version)[0] ?? { samples: [] };
 }
 
+type Chosen = { line: CorpusLine; position: number };
+
+async function allLines(design: Design, corpusLines: readonly CorpusLine[], input: SampleInput, deps: SampleDeps): Promise<Chosen[]> {
+  const heard = (design.samples.length > 0 ? design : await previousVoiced(design, input.lang, deps)).samples.map((sample) => sample.lineId);
+  // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
+  const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
+  if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);
+  return chosen.map((line, position) => ({ line, position }));
+}
+
+function oneLine(design: Design, corpusLines: readonly CorpusLine[], position: number, lines: SampleLines = "same"): Chosen[] {
+  const old = design.samples.find((sample) => sample.position === position);
+  if (!old) throw new DesignError(`v${design.version} has no sample line ${position + 1}`, 400);
+  const heard = design.samples.map((sample) => sample.lineId);
+  const line = lines === "other" ? otherSampleLine(corpusLines, design.slot, old.lineId, heard) : sameSampleLine(corpusLines, design.slot, old.lineId);
+  if (!line) throw new DesignError(lines === "other" ? `${design.slot} has no other line to voice` : `${old.lineId} is no longer one of ${design.slot}'s lines`, 409);
+  return [{ line, position }];
+}
+
 async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
 
   const corpusLines = await deps.lines(input.lang);
-  const heard = (design.samples.length > 0 ? design : await previousVoiced(design, input.lang, deps)).samples.map((sample) => sample.lineId);
-  // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
-  const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
-  if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);
+  const chosen = input.position === undefined ? await allLines(design, corpusLines, input, deps) : oneLine(design, corpusLines, input.position, input.lines);
 
   const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
   const settings = withOverride(own, override);
   const shape = await deps.shaper(input.lang, settings, input.direction);
-  const samples: DesignSample[] = await Promise.all(
-    chosen.map(async (line, position) => {
+  const voiced = await Promise.all(
+    chosen.map(async ({ line, position }): Promise<DesignSample> => {
       const text = shape(line);
       const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
       if (!spoken.ok) throw new Error(`voicing ${line.lineId}: ${spoken.failure.message}`);
@@ -128,6 +146,8 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
       };
     }),
   );
+  const kept = input.position === undefined ? [] : design.samples.filter((sample) => sample.position !== input.position);
+  const samples = [...kept, ...voiced].sort((a, b) => a.position - b.position);
   await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: sentVoiceSettings(settings.modelId, settings.voiceSettings) });
   return (await deps.read(input.lang, input.id))!;
 }

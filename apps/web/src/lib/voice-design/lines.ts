@@ -112,6 +112,25 @@ export function otherSampleLines(lines: readonly CorpusLine[], slot: string, hea
   );
 }
 
+/** The slot's line `lineId` as it reads now, for one line voiced again; null once the corpus lost it. */
+export function sameSampleLine(lines: readonly CorpusLine[], slot: string, lineId: string): CorpusLine | null {
+  const { usable, longer } = usableLines(lines, slot);
+  return [...usable, ...longer].find((line) => line.lineId === lineId) ?? null;
+}
+
+/**
+ * A line in place of `replaced`, picked at random: of its kind if the slot has one not heard yet,
+ * else of any kind. Null when every usable line is already heard.
+ */
+export function otherSampleLine(lines: readonly CorpusLine[], slot: string, replaced: string, heard: readonly string[], random = Math.random): CorpusLine | null {
+  const { usable, longer } = usableLines(lines, slot);
+  const old = new Set([...heard, replaced]);
+  const fresh = usable.filter((line) => !old.has(line.lineId));
+  const sameKind = replaced.startsWith("f:") ? fresh.filter(isBark) : fresh.filter((line) => line.lineId.startsWith(replaced.slice(0, 2)));
+  const pool = [sameKind, fresh, longer.filter((line) => !old.has(line.lineId))].find((list) => list.length > 0) ?? [];
+  return pool[Math.floor(random() * pool.length)] ?? null;
+}
+
 /** Lines long enough to be Voice Design's preview text, in the character's own register. */
 export function previewTextCandidates(lines: readonly CorpusLine[], slot: string, limit = 8): string[] {
   const texts = new Set<string>();

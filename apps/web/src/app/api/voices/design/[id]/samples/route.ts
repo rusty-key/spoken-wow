@@ -1,4 +1,4 @@
-/** Voice a version's sample lines, on the holder's own ElevenLabs key. */
+/** Voice a version's sample lines, or one of them, on the holder's own ElevenLabs key. */
 import { bodyOf, objectOf } from "@/lib/api-body";
 import { requireApiKey } from "@/lib/generation/authz";
 import { SettingsError, validateDirection } from "@/lib/generation/settings";
@@ -21,9 +21,13 @@ export async function POST(request: Request, context: Context) {
   try {
     const body = objectOf(await bodyOf(request));
     const lines: SampleLines = body?.lines === "other" ? "other" : "same";
+    if (body?.position !== undefined && !(Number.isInteger(body.position) && (body.position as number) >= 0)) {
+      return Response.json({ error: "position is a sample line's index" }, { status: 400 });
+    }
+    const position = body?.position as number | undefined;
     const typed = typeof body?.direction === "string" ? body.direction.trim() : "";
     const direction = typed ? validateDirection(typed, "direction") : undefined;
-    const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, direction });
+    const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
     // The page knew live takes only for lines sampled before it loaded.
     return Response.json({ design, live: liveTakes(lang, await lineIndex(lang), design.samples) });
   } catch (error) {

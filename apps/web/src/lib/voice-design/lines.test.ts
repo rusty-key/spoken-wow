@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CorpusLine } from "@/lib/corpus";
 
-import { defaultSampleLines, otherSampleLines, previewTextCandidates, sameSampleLines, slotExamples, slotNpcs } from "./lines";
+import { defaultSampleLines, otherSampleLine, otherSampleLines, previewTextCandidates, sameSampleLine, sameSampleLines, slotExamples, slotNpcs } from "./lines";
 
 const SLOT = "orc-male-shady";
 
@@ -97,6 +97,39 @@ describe("otherSampleLines", () => {
 
   it("never picks a line with narration", () => {
     expect(otherSampleLines(lines, SLOT, [], () => 0.99).map((l) => l.lineId)).not.toContain("q:3:accept");
+  });
+});
+
+describe("otherSampleLine", () => {
+  const lines = [
+    line("q:1:accept", words(30)),
+    line("q:2:accept", words(60)),
+    line("f:1:orc-male-shady", "You dog! Now I'll trap your soul!"),
+    line("f:3:orc-male-shady", "For the Horde, and for my own pocket!"),
+    line("g:a", words(10)),
+    line("g:b", words(20)),
+  ];
+  const heard = ["q:2:accept", "f:1:orc-male-shady", "g:b"];
+
+  it("replaces a line with one of its kind not heard yet", () => {
+    for (const roll of [0, 0.99]) {
+      expect(otherSampleLine(lines, SLOT, "f:1:orc-male-shady", heard, () => roll)?.lineId).toBe("f:3:orc-male-shady");
+      expect(otherSampleLine(lines, SLOT, "g:b", heard, () => roll)?.lineId).toBe("g:a");
+    }
+  });
+
+  it("takes another kind when the slot has no other line of this one, and nothing when every line is heard", () => {
+    const few = [line("q:1:accept", words(30)), line("g:a", words(10))];
+    expect(otherSampleLine(few, SLOT, "q:1:accept", ["q:1:accept"], () => 0)?.lineId).toBe("g:a");
+    expect(otherSampleLine(few, SLOT, "q:1:accept", ["q:1:accept", "g:a"], () => 0)).toBeNull();
+  });
+});
+
+describe("sameSampleLine", () => {
+  it("finds the line as the corpus has it now, and nothing once the corpus lost it", () => {
+    const lines = [line("q:1:accept", words(30))];
+    expect(sameSampleLine(lines, SLOT, "q:1:accept")?.text).toBe(words(30));
+    expect(sameSampleLine(lines, SLOT, "q:9:accept")).toBeNull();
   });
 });
 

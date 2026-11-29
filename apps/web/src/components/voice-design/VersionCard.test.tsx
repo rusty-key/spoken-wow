@@ -326,6 +326,36 @@ test("voices the same lines again in one press, and other lines from the button'
   expect(JSON.parse(String(sent()[1].body))).toEqual({ lines: "other" });
 });
 
+test("voices one line again, or another line in its place, and keeps the marks on the lines left as they were", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { rerender } = render(card(DESIGN));
+  const sent = () => JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body));
+
+  await userEvent.click(screen.getAllByRole("button", { name: "Voice this line again" })[1]);
+  expect(sent()).toEqual({ lines: "same", position: 1 });
+  await userEvent.click(screen.getAllByRole("button", { name: "Voice another line here" })[0]);
+  expect(sent()).toEqual({ lines: "other", position: 0 });
+
+  rerender(card({ ...DESIGN, samples: [sample(0, "d"), sample(1, "b"), sample(2, "c")], sampledAt: "2026-11-27T00:00:00Z" }));
+  await userEvent.click(verdict("Good"));
+  expect(sent().clips).toEqual({ "sample:2": "off" });
+});
+
+test("offers one line again only to the voice's holder", () => {
+  render(card({ ...DESIGN, holderId: "u2" }));
+  expect(screen.queryByRole("button", { name: "Voice this line again" })).toBeNull();
+});
+
+test("says a picked voice came from ElevenLabs, and offers neither remix nor delete for it", () => {
+  render(card({ ...DESIGN, prompt: "", previewText: "", previews: [], chosenPreview: null, voiceName: "Grizzled Orc", analysis: { picked: true } }));
+  expect(screen.getByText(/Picked from ElevenLabs: Grizzled Orc/)).toBeTruthy();
+  expect(screen.queryByText("Prompt")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remix from review" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Voice this line again" })).toHaveLength(3);
+});
+
 test("voices the lines with a direction typed before pressing, as long as it stays typed", async () => {
   const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
   vi.stubGlobal("fetch", fetchMock);
