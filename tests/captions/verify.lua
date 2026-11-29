@@ -29,7 +29,7 @@ LibStub=function(name)
         return { Embed=function(_,obj) for k,v in pairs(Timer) do obj[k]=v end; return obj end }
     end
     assert(name=='AceDB-3.0')
-    return { New=function(_,_,defaults) local db=Copy(defaults); db.global={}; return db end }
+    return { New=function(_,_,defaults) local db=Copy(defaults); db.global={}; db.keys={}; return db end }
 end
 
 dofile(addons .. 'Spoken/Environment.lua')
