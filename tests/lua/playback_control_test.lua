@@ -81,6 +81,7 @@ Expect("half progress lights half the circular track", progressShown, 24)
 env.Addon.db.profile.Transcript.SubtitleProgress = false
 Controls:RefreshConfig()
 Expect("turning off the shared progress option clears the circular progress", Controls.progressSegments[1]:IsShown(), false)
+Expect("turning off progress does not leave a cached progress count", Controls.progressCount, 0)
 
 frame.PlaybackControl.Buttons.previous = false
 Controls:RefreshConfig()

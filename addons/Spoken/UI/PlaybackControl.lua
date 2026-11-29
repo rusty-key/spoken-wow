@@ -15,7 +15,7 @@ local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
 local BORDER_TEXTURE = ART .. "PlaybackControlRing"
-local ATLAS_TINT = .72
+local BORDER_TINT = .72
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -143,15 +143,23 @@ end
 
 function PlaybackControl:SetProgress(share)
     if not self.progressSegments then return end
-    local count = math.ceil(math.max(0, math.min(1, tonumber(share) or 0)) * PROGRESS_SEGMENTS)
-    local shown = ProgressEnabled() and self.frame:IsShown()
-    for index, segment in ipairs(self.progressSegments) do
-        segment:SetShown(shown and index <= count)
+    local count = ProgressEnabled() and self.frame:IsShown()
+        and math.ceil(math.max(0, math.min(1, tonumber(share) or 0)) * PROGRESS_SEGMENTS) or 0
+    local previous = self.progressCount or 0
+    if count == previous then return end
+    self.progressCount = count
+    local first, last = math.min(count, previous) + 1, math.max(count, previous)
+    for index = first, last do
+        self.progressSegments[index]:SetShown(index <= count)
     end
 end
 
 function PlaybackControl:UpdateProgress()
     if not self.frame or not self.progressSegments then return end
+    if not ProgressEnabled() then
+        self:SetProgress(0)
+        return
+    end
     local clip = SoundQueue:GetCurrentSound()
     if clip ~= self.progressClip then
         self.progressClip = clip
@@ -162,8 +170,7 @@ function PlaybackControl:UpdateProgress()
     else
         self.progressSeconds = 0
     end
-    self.progressShare = clip and SoundQueue:Share(clip, self.progressSeconds) or 0
-    self:SetProgress(self.progressShare)
+    self:SetProgress(clip and SoundQueue:Share(clip, self.progressSeconds) or 0)
 end
 
 function PlaybackControl:RefreshProgress()
@@ -173,10 +180,10 @@ function PlaybackControl:RefreshProgress()
     for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(1, .82, 0) end
     local bronze = Actions.Bronze()
     if bronze then
-        self.rim:SetVertexColor(bronze[1] * ATLAS_TINT, bronze[2] * ATLAS_TINT,
-            bronze[3] * ATLAS_TINT)
+        self.rim:SetVertexColor(bronze[1] * BORDER_TINT, bronze[2] * BORDER_TINT,
+            bronze[3] * BORDER_TINT)
     else
-        self.rim:SetVertexColor(ATLAS_TINT, ATLAS_TINT, ATLAS_TINT)
+        self.rim:SetVertexColor(BORDER_TINT, BORDER_TINT, BORDER_TINT)
     end
     self.rim:SetAlpha(1)
     self:UpdateProgress()
@@ -418,8 +425,6 @@ function PlaybackControl:Initialize()
     self.stopall = Actions.EjectButton(frame)
     self.report = Actions.NewRound(frame, "report")
     self.report:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    self.buttons = { self.previous, self.stop, self.skip, self.stopall, self.report }
-
     SetButtonSize(self.previous, BUTTON_SIZE)
     SetButtonSize(self.stop, CENTRE_SIZE)
     SetButtonSize(self.skip, BUTTON_SIZE)
