@@ -241,6 +241,11 @@ end
 --- running out of MAX_LOAD_ATTEMPTS is allowed to give up for real; this is not that, so an
 --- empty read here simply leaves the guid exactly as it was and omits the field for this one
 --- capture.
+--- Whether a load has answered for this guid, with a model or with none.
+function NPCModel:HasAnswered(guid)
+    return guid ~= nil and modelCache[guid] ~= nil
+end
+
 function NPCModel:Get(guid)
     if not guid then
         return nil
@@ -273,7 +278,8 @@ end
 local function PrimeUnit(unit)
     local guid = UnitGUID and UnitGUID(unit)
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
-    if not (id and DataModules and DataModules:IsSplit(id)) then
+    -- A creature whose barks go by its model needs it too, as soon as the window opens.
+    if not (id and DataModules and (DataModules:IsSplit(id) or (Barks and Barks:NeedsModel(id)))) then
         return
     end
     NPCModel:Prime(guid, unit)

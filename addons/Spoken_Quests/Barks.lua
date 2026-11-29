@@ -7,29 +7,39 @@ setfenv(1, VoiceOver)
 -- for the greeting, whose length is known.
 Barks = {}
 
--- Windows an NPC greets with, and the ones whose closing ends a visit.
-local OPEN_EVENTS = { "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "MERCHANT_SHOW", "TRAINER_SHOW",
-    "BANKFRAME_OPENED", "TAXIMAP_OPENED" }
+-- Every window the game greets with, and the events that close them.
+local OPEN_EVENTS = { "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",
+    "MERCHANT_SHOW", "TRAINER_SHOW", "BANKFRAME_OPENED", "TAXIMAP_OPENED", "AUCTION_HOUSE_SHOW",
+    "PET_STABLE_SHOW", "CONFIRM_BINDER", "PETITION_VENDOR_SHOW", "OPEN_TABARD_FRAME" }
 local CLOSE_EVENTS = { "GOSSIP_CLOSED", "QUEST_FINISHED", "MERCHANT_CLOSED", "TRAINER_CLOSED",
-    "BANKFRAME_CLOSED", "TAXIMAP_CLOSED" }
+    "BANKFRAME_CLOSED", "TAXIMAP_CLOSED", "AUCTION_HOUSE_CLOSED", "PET_STABLE_CLOSED",
+    "PETITION_VENDOR_CLOSED", "CLOSE_TABARD_FRAME" }
 local WINDOWS = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFrame", "BankFrame", "TaxiFrame",
-    "DUIQuestFrame", "ImmersionFrame" }
+    "AuctionFrame", "PetStableFrame", "PetitionFrame", "TabardFrame", "DUIQuestFrame", "ImmersionFrame" }
 -- The game is annoyed by the third visit to one NPC in a short while.
 local PISSED_VISITS, PISSED_WINDOW = 3, 10
--- A window opening as another closes (gossip turning into a quest) is still one visit.
-local CLOSE_GRACE = 0.1
+-- After the last window hides, how long the NPC may open another and still be the same visit: a
+-- quest accepted or turned in closes its window, and the next one comes back from the server.
+local REVISIT_GRACE = 0.5
+-- How often a closing visit looks again for windows still on screen (a dialog addon fades out),
+-- and how long before it stops looking.
+local POLL, POLL_LIMIT = 0.1, 5
 
 local muted = {}         -- the game's files this addon muted, to give back
 local visit              -- the NPC whose windows are open
-local opened = 0         -- windows opened, to tell a closing visit from one window following another
+local closing            -- the close being waited out, until a window opens or it ends the visit
+local pending            -- a visit waiting for its NPC's model before it can greet
 local visits = {}        -- recent visit start times per NPC, for the pissed count
 local busyUntil = 0      -- a bark plays until then
 local greetingUntil = 0  -- Spoken's lines wait until then
 
---- The pack whose bark tables are used: the first that carries them.
+--- The pack whose bark tables are used: the first that carries them, in the voice language. A
+--- pack in another language would replace the game's own greetings in the client's language.
 function Barks:Module()
+    local wanted = Language:GetVoiceLanguage()
     for _, module in DataModules:GetModules() do
-        if module.BarkPoolsByType then
+        local language = module.METADATA and module.METADATA.Language or "enUS"
+        if module.BarkPoolsBySet and language == wanted then
             return module
         end
     end
@@ -64,30 +74,48 @@ function Barks:IsWaiting()
     return GetTime() < greetingUntil
 end
 
+--- Whether a creature's barks depend on its model, which then has to be loaded before it greets.
+function Barks:NeedsModel(id)
+    local module = self:IsOn() and self:Module()
+    return module and not (module.BarkSetByNPCID and module.BarkSetByNPCID[id])
+        and not (module.BarkTypeByNPCID and module.BarkTypeByNPCID[id]) or false
+end
+
 --- Which of `count` lines to say; a seam for tests.
 function Barks.Random(count)
     return math.random(count)
 end
 
---- The NPC type a GUID speaks as: the pack's own answer, else its model's race and gender with
---- that race-gender's default flavor. Nil for an NPC the pack does not voice.
-local function TypeOf(module, guid)
+--- The pools an NPC plays from, or nil where the game's own voice stays. False while its model,
+--- which decides, is still loading.
+local function PoolsOf(module, guid)
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
     if not id then
         return nil
     end
+    local set = module.BarkSetByNPCID and module.BarkSetByNPCID[id]
+    if set then
+        -- Only a muted set has pools: an NPC with a voice of its own keeps it.
+        return module.BarkPoolsBySet[set]
+    end
     local known = module.BarkTypeByNPCID and module.BarkTypeByNPCID[id]
-    if known and module.BarkPoolsByType[known] then
-        return known
+    if known then
+        return module.BarkPoolsByType[known]
     end
     -- Not in the pack: the site learns its body from the contribution log.
-    if not known and Contribute and Contribute.SeeSpeaker then
+    if Contribute and Contribute.SeeSpeaker then
         Contribute:SeeSpeaker()
     end
     local body = Utils:GetBodyForGUID(guid)
-    local flavor = body and module.BarkDefaultFlavor and module.BarkDefaultFlavor[body]
-    local guess = flavor and body .. "-" .. flavor
-    return guess and module.BarkPoolsByType[guess] and guess or nil
+    if not body then
+        -- Never asked for, or on its way: worth waiting for. A model that came back empty is not.
+        if NPCModel and not NPCModel:HasAnswered(guid) then
+            return false
+        end
+        return nil
+    end
+    local flavor = module.BarkDefaultFlavor and module.BarkDefaultFlavor[body]
+    return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
 local function Retry()
@@ -96,15 +124,16 @@ local function Retry()
     end
 end
 
---- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length.
+--- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length, or
+--- false while the NPC's model is still loading.
 local function Say(guid, kinds)
     if GetTime() < busyUntil or not Barks:IsOn() then
         return nil
     end
     local module = Barks:Module()
-    local pools = module.BarkPoolsByType[TypeOf(module, guid) or ""]
+    local pools = PoolsOf(module, guid)
     if not pools then
-        return nil
+        return pools
     end
     local choices = {}
     for _, kind in ipairs(kinds) do
@@ -131,10 +160,25 @@ local function Say(guid, kinds)
     return length
 end
 
+local function Greet(guid, kinds)
+    local length = Say(guid, kinds)
+    if length == false then
+        pending = { guid = guid, kinds = kinds }
+        NPCModel:Prime(guid, "npc")
+    elseif length and kinds[1] ~= "pissed" then
+        greetingUntil = GetTime() + length
+        Addon:ScheduleTimer(Retry, length)
+    end
+end
+
 local function Opened(event)
-    opened = opened + 1
     local guid = Utils:GetNPCGUID()
-    if not guid or visit == guid then
+    if not guid then
+        return
+    end
+    -- Another window of the visit, or the NPC's next one coming back from the server.
+    closing = nil
+    if visit == guid then
         return
     end
     visit = guid
@@ -144,30 +188,42 @@ local function Opened(event)
     end
     recent[#recent + 1] = now
     visits[guid] = recent
-    local kinds = #recent >= PISSED_VISITS and { "pissed" }
-        or event == "MERCHANT_SHOW" and { "greeting", "shop" } or { "greeting" }
-    local length = Say(guid, kinds)
-    if length and kinds[1] ~= "pissed" then
-        greetingUntil = now + length
-        Addon:ScheduleTimer(Retry, length)
+    -- The shopkeeper's lines are in a shopkeeper's set already; `shop` is for one known by type.
+    Greet(guid, #recent >= PISSED_VISITS and { "pissed" }
+        or event == "MERCHANT_SHOW" and { "greeting", "shop" } or { "greeting" })
+end
+
+local function AnyWindowShown()
+    for _, name in ipairs(WINDOWS) do
+        local frame = _G[name]
+        if frame and frame.IsVisible and frame:IsVisible() then
+            return true
+        end
     end
+    return false
 end
 
 local function Closed()
-    local before, guid = opened, visit
-    Addon:ScheduleTimer(function()
-        if opened ~= before or visit ~= guid then
+    local token, started = {}, GetTime()
+    closing = token
+    local function Settle()
+        if closing ~= token then
             return
         end
-        for _, name in ipairs(WINDOWS) do
-            local frame = _G[name]
-            if frame and frame.IsVisible and frame:IsVisible() then
+        if AnyWindowShown() and GetTime() - started < POLL_LIMIT then
+            return Addon:ScheduleTimer(Settle, POLL)
+        end
+        Addon:ScheduleTimer(function()
+            if closing ~= token or AnyWindowShown() then
                 return
             end
-        end
-        visit = nil
-        Say(guid, { "farewell" })
-    end, CLOSE_GRACE)
+            closing, pending = nil, nil
+            local guid = visit
+            visit = nil
+            if guid then Say(guid, { "farewell" }) end
+        end, REVISIT_GRACE)
+    end
+    Addon:ScheduleTimer(Settle, POLL)
 end
 
 function Barks:Setup()
@@ -182,11 +238,20 @@ function Barks:Setup()
             end
         end)
     end
+    -- A greeting that waited for the NPC's model says itself once the model is in, if the visit is
+    -- still on.
+    table.insert(NPCModel.onLoaded, function(guid)
+        if pending and pending.guid == guid and visit == guid then
+            local kinds = pending.kinds
+            pending = nil
+            Greet(guid, kinds)
+        end
+    end)
     local frame = CreateFrame("Frame")
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     frame:SetScript("OnEvent", function(_, event)
-        if event:find("CLOSED$") or event == "QUEST_FINISHED" then
+        if event:find("CLOSED$") or event == "QUEST_FINISHED" or event == "CLOSE_TABARD_FRAME" then
             Closed()
         else
             Opened(event)

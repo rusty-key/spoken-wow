@@ -22,11 +22,16 @@ VO.DataModules:Register("TestPack", {
     SoundLengthLookupByFileName = { ["gossip-hash"] = 3, ["n1-orc-v1"] = 1.5, ["n2-orc-v1"] = 1,
         ["n3-orc-v1"] = 1, ["n5-orc-v1"] = 1 },
     GossipLookupByNPCID = { [3052] = { ["Hail."] = "gossip-hash" } },
+    BarkPoolsBySet = { [124] = { greeting = { "n1-orc-v1", "n5-orc-v1" }, farewell = { "n2-orc-v1" },
+        pissed = { "n3-orc-v1" } } },
+    -- Jayka plays a shopkeeper's set; 3776 is a named NPC's own, never muted.
+    BarkSetByNPCID = { [3052] = 124, [4100] = 3776 },
     BarkPoolsByType = { ["orc-female-standard"] = { greeting = { "n1-orc-v1" }, shop = { "n5-orc-v1" },
         farewell = { "n2-orc-v1" }, pissed = { "n3-orc-v1" } } },
     BarkMuteFiles = { 557764, 557771 },
-    BarkTypeByNPCID = { [3052] = "orc-female-standard" },
+    BarkTypeByNPCID = {},
     BarkDefaultFlavor = { ["orc-female"] = "standard" },
+    BodyByModelFileID = { [9001] = "orc-female" },
     GetSoundPath = function(_, fileName, event)
         return (event == VO.Enums.SoundEvent.NPCBark and "barks/" or "") .. fileName .. ".ogg"
     end,
@@ -34,6 +39,7 @@ VO.DataModules:Register("TestPack", {
 _G.SpokenEnv.Callbacks:Fire("VOICE_PACKS_LOADED")
 stub.Advance(2)
 local Spoken = _G.Spoken
+VO.Barks.Random = function() return 1 end
 world.npcName, world.npcGUID = "Innkeeper Jayka", "Creature-0-0-0-0-3052-0"
 
 local function Bark(file)
@@ -46,7 +52,7 @@ local function Reset() for i = #world.played, 1, -1 do world.played[i] = nil end
 local function CloseAll(event)
     stub.HidePanels()
     stub.FireEvent(event or "GOSSIP_CLOSED")
-    stub.Advance(0.2)
+    stub.Advance(0.8)
 end
 
 Expect("the game's clips are muted at login", muted[557764] and muted[557771], true)
@@ -99,8 +105,78 @@ VO.Barks.Random = function() return 2 end
 world.npcPresent = true
 stub.FireEvent("MERCHANT_SHOW")
 stub.Advance(0.1)
-Expect("a shop greets from its shopkeeper's lines too", Bark("n5-orc-v1"), true)
+Expect("a shopkeeper greets from its own set's shop lines too", Bark("n5-orc-v1"), true)
 CloseAll("MERCHANT_CLOSED")
+VO.Barks.Random = function() return 1 end
+stub.Advance(15)
+
+-- A quest turned in closes its window, and the gossip comes back from the server a moment later.
+Reset()
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(2)
+stub.HidePanels()
+stub.FireEvent("QUEST_FINISHED")
+stub.Advance(0.3)
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(1)
+Expect("a window back from the server is the same visit: no goodbye", Bark("n2-orc-v1"), false)
+Expect("...and no second greeting", #world.played > 0 and select(2, table.concat(world.played, " "):gsub("n1%-orc", "")) or 0, 1)
+Spoken:StopAll()
+CloseAll()
+stub.Advance(15)
+
+-- A turn-in opens straight on its progress page, with no gossip first.
+Reset()
+world.npcPresent = true
+world.questID = 8
+stub.ShowPanel("QuestFrameProgressPanel")
+stub.FireEvent("QUEST_PROGRESS")
+stub.Advance(0.1)
+Expect("a quest's progress page greets too", Bark("n1-orc-v1"), true)
+Spoken:StopAll()
+CloseAll("QUEST_FINISHED")
+stub.Advance(15)
+
+-- A dialog addon fading out keeps its frame on screen a moment after the close.
+Reset()
+_G.ImmersionFrame = { IsVisible = function() return true end }
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(2)
+stub.HidePanels()
+stub.FireEvent("GOSSIP_CLOSED")
+stub.Advance(0.5)
+_G.ImmersionFrame = { IsVisible = function() return false end }
+stub.Advance(1)
+Expect("a fading dialog still ends the visit with a goodbye", Bark("n2-orc-v1"), true)
+_G.ImmersionFrame = nil
+stub.Advance(15)
+
+-- A named NPC greets in a set of its own, which is never muted.
+Reset()
+world.npcName, world.npcGUID = "Thrall", "Creature-0-0-0-0-4100-0"
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.1)
+Expect("an NPC with a voice of its own keeps the game's", Bark("n"), false)
+Spoken:StopAll()
+CloseAll()
+
+-- A vendor the pack does not know greets once its model says what it is.
+Reset()
+world.npcName, world.npcGUID = "Vendor", "Creature-0-0-0-0-4200-0"
+world.modelFileID = 9001
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.05)
+stub.FinishModelLoad()
+stub.Advance(0.1)
+Expect("an NPC the pack lacks greets by its model's race once it loads", Bark("n1-orc-v1"), true)
+Spoken:StopAll()
+CloseAll()
+world.modelFileID = nil
 stub.Advance(15)
 
 Reset()
@@ -114,6 +190,12 @@ Expect("an NPC of no type we know stays the game's", Bark("n"), false)
 Expect("...and is noted for the contribution log", noted, true)
 Spoken:StopAll()
 CloseAll()
+
+local pack = VO.DataModules:GetModule("TestPack")
+pack.METADATA.Language = "deDE"
+Expect("a pack in another language than the voice does not replace the game's greetings",
+    VO.Barks:IsAvailable(), false)
+pack.METADATA.Language = nil
 
 VO.Addon.db.profile.Audio.Barks = false
 VO.Barks:Apply()
