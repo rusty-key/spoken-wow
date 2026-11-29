@@ -824,7 +824,7 @@ local function Build()
     local progress = layout:Checkbox(L.OPT_SUBTITLE_PROGRESS, nil,
         function() return transcript().SubtitleProgress ~= false end,
         function(v) transcript().SubtitleProgress = v end, function() refreshSubtitle(); refresh() end)
-    Only(progress, function() return Subtitles() or InWindow() end)
+    Only(progress, function() return Subtitles() or InWindow() or Style() == "none" end)
     Requires(progress, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     -- Forever only, where it matches the game's own frames: every frame Spoken draws, whatever
     -- the style.

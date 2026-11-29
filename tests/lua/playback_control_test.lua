@@ -59,6 +59,20 @@ Expect("Stop All sits above the middle", Controls.stopall.anchor.y, 44)
 Expect("Report sits below the middle", Controls.report.anchor.y, -44)
 Expect("Report is hidden without a report action", Controls.report:IsShown(), false)
 
+env.Addon.db.profile.Transcript.SubtitleProgress = true
+Controls:RefreshConfig()
+Expect("the circular progress uses a high-resolution arc segment", Controls.progressSegments[1].texture,
+    [[Interface\AddOns\Spoken\Textures\PlaybackControlProgressSegment]])
+Controls:SetProgress(.5)
+local progressShown = 0
+for _, segment in ipairs(Controls.progressSegments) do
+    if segment:IsShown() then progressShown = progressShown + 1 end
+end
+Expect("half progress lights half the circular track", progressShown, 24)
+env.Addon.db.profile.Transcript.SubtitleProgress = false
+Controls:RefreshConfig()
+Expect("turning off the shared progress option clears the circular progress", Controls.progressSegments[1]:IsShown(), false)
+
 frame.PlaybackControl.Buttons.previous = false
 Controls:RefreshConfig()
 Expect("Edit Mode settings can hide the previous button", Controls.previous:IsShown(), false)
@@ -68,11 +82,15 @@ Expect("the controls hide when a narrator window is selected", Controls.frame:Is
 Addon:SetPlayerStyle("none")
 Expect("they return when Voice Only is selected", Controls.frame:IsShown(), true)
 env.Options:UpdateRows()
-local themeRow
+local themeRow, progressRow
 for _, entry in ipairs(_G.SpokenOptionsPanel.layout.entries or {}) do
-    if entry.label == env.L.OPT_DUI_THEME then themeRow = entry.frame; break end
+    if entry.label == env.L.OPT_DUI_THEME and (not themeRow or entry.frame:IsShown()) then
+        themeRow = entry.frame
+    end
+    if entry.label == env.L.OPT_SUBTITLE_PROGRESS then progressRow = entry.frame end
 end
 Expect("the theme dropdown is available for Voice Only", themeRow and themeRow:IsShown(), true)
+Expect("the progress option is available for Voice Only", progressRow and progressRow:IsShown(), true)
 
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("they hide when the queue is empty", Controls.frame:IsShown(), false)

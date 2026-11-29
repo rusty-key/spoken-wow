@@ -12,6 +12,8 @@ local BUTTON_SIZE = 34
 local RADIUS = 44
 local SURFACE_INSET = 8
 local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
+local PROGRESS_SEGMENTS = 48
+local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -75,6 +77,10 @@ local function FrameEnabled()
     return PlaybackConfig().Enabled ~= false
 end
 
+local function ProgressEnabled()
+    return Addon:Profile("Transcript").SubtitleProgress ~= false
+end
+
 local function ReportAction(clip)
     local list = clip and clip.present and clip.present.actions or {}
     local hidden = FrameConfig().HiddenActions or {}
@@ -133,6 +139,42 @@ function PlaybackControl:RefreshBackground()
     end
 end
 
+function PlaybackControl:SetProgress(share)
+    if not self.progressSegments then return end
+    local count = math.ceil(math.max(0, math.min(1, tonumber(share) or 0)) * PROGRESS_SEGMENTS)
+    local shown = ProgressEnabled() and self.frame:IsShown()
+    for index, segment in ipairs(self.progressSegments) do
+        segment:SetShown(shown and index <= count)
+    end
+end
+
+function PlaybackControl:UpdateProgress()
+    if not self.frame or not self.progressSegments then return end
+    local clip = SoundQueue:GetCurrentSound()
+    if clip ~= self.progressClip then
+        self.progressClip = clip
+        self.progressSeconds = 0
+    end
+    if clip then
+        self.progressSeconds = Actions.Elapsed(clip, self.progressSeconds)
+    else
+        self.progressSeconds = 0
+    end
+    self.progressShare = clip and SoundQueue:Share(clip, self.progressSeconds) or 0
+    self:SetProgress(self.progressShare)
+end
+
+function PlaybackControl:RefreshProgress()
+    if not self.progressSegments then return end
+    local bronze = Actions.Bronze()
+    -- The active portion follows the Forever bronze when the option is on. Without it, the
+    -- silver perimeter remains the track and a warm gold sweep makes progress easy to see.
+    local r, g, b = bronze and bronze[1] or 1, bronze and bronze[2] or .82, bronze and bronze[3] or .15
+    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(r, g, b) end
+    self.rim:SetAlpha(ProgressEnabled() and .42 or 1)
+    self:UpdateProgress()
+end
+
 function PlaybackControl:RefreshReport(clip)
     self.clip = clip
     self.reportAction = ReportAction(clip)
@@ -177,6 +219,7 @@ function PlaybackControl:Update()
     self:RefreshReport(SoundQueue:GetCurrentSound())
     local shown = FrameEnabled() and (self.editing or (self:IsEnabled() and self:HasQueue()))
     self.frame:SetShown(shown)
+    self:UpdateProgress()
     if self.selection then self.selection:SetShown(self.editing and FrameEnabled()) end
     self:ApplyButtons()
 end
@@ -344,6 +387,16 @@ function PlaybackControl:Initialize()
     self.rim = rim
     self:RefreshBackground()
 
+    self.progressSegments = {}
+    for index = 1, PROGRESS_SEGMENTS do
+        local segment = frame:CreateTexture(nil, "OVERLAY", nil, -1)
+        segment:SetTexture(PROGRESS_TEXTURE)
+        segment:SetAllPoints()
+        segment:SetRotation(-(index - 1) * (2 * math.pi / PROGRESS_SEGMENTS))
+        segment:Hide()
+        self.progressSegments[index] = segment
+    end
+
     local function Current() return SoundQueue:GetCurrentSound() ~= nil end
     self.previous = Actions.PreviousButton(frame)
     self.stop = Actions.StopButton(frame, Current)
@@ -368,6 +421,13 @@ function PlaybackControl:Initialize()
     self:BuildEditMode()
     Callbacks:Register("AUDIO_CHANGED", function() self:Update() end)
     Callbacks:Register("REPORT_SETTINGS_CHANGED", function() self:Update() end)
+    frame:SetScript("OnUpdate", function(_, elapsed)
+        self.progressPoll = (self.progressPoll or 0) + elapsed
+        if self.progressPoll >= .05 then
+            self.progressPoll = 0
+            self:UpdateProgress()
+        end
+    end)
     self:RefreshConfig()
 end
 
@@ -376,5 +436,6 @@ function PlaybackControl:RefreshConfig()
     self.frame:SetFrameStrata(FrameConfig().FrameStrata or "HIGH")
     Actions.RefreshRings()
     self:RefreshBackground()
+    self:RefreshProgress()
     self:Update()
 end
