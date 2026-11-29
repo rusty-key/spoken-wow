@@ -23,8 +23,9 @@ import "server-only";
 
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
+import { teamOf } from "@/lib/teams/store";
 
-import { encodeArchivedForPack } from "./encode";
+import { encodeArchivedForPack, profileOf } from "./encode";
 import { cutArchivedForPack } from "./pieces";
 import { setLiveTake, takePath, takeMaster } from "./store";
 
@@ -45,7 +46,14 @@ export async function restoreTake(
   // its master is in the bucket too, which is all an encoding needs.
   const take = await takeMaster(source, file, version, lang);
   if (take) {
-    await encodeArchivedForPack(source, take.sha256, { lang, file, version });
-    await cutArchivedForPack(source, take.sha256, { lang, file, version, shownText: take.shownText, wordTimes: take.wordTimes });
+    const profile = await profileOf(await teamOf(lang));
+    await encodeArchivedForPack(source, take.sha256, profile, { lang, file, version });
+    await cutArchivedForPack(source, take.sha256, profile, {
+      lang,
+      file,
+      version,
+      shownText: take.shownText,
+      wordTimes: take.wordTimes,
+    });
   }
 }

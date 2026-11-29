@@ -48,3 +48,16 @@ export function scriptTeam(database, lang, slug = null) {
 export function scriptTeamId(database, lang, slug = null) {
   return scriptTeam(database, lang, slug).id;
 }
+
+/**
+ * The encoding profile the build of `lang`'s pack ships: its team's packProfile (`team`, else the
+ * release's), else ogg-q0-44k, which is also what a database from before migration 0146 has.
+ */
+export function packProfile(database, lang, team = null, env = process.env) {
+  if (team && !UUID.test(team)) throw new Error(`${team} is not a team id`);
+  const psql = (sql) =>
+    execFileSync("psql", [database, "-tAX", "-v", "ON_ERROR_STOP=1", "-v", `lang=${lang}`, "-f", "-"], { input: sql, encoding: "utf8" }).trim();
+  const column = psql(`select 1 from information_schema.columns where table_name = 'team' and column_name = 'packProfile'`);
+  if (!column) return "ogg-q0-44k";
+  return psql(`select coalesce((select "packProfile" from "team" where "id" = ${team ? `'${team}'::uuid` : releaseTeamSql(`:'lang'`, env)}), 'ogg-q0-44k')`);
+}

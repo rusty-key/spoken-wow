@@ -35,7 +35,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { historyDirOf } from "./adapters";
 import { archiveName, withLocalCopy } from "./bytes";
-import { encodeForPack } from "./encode";
+import { encodeForPack, profileOf } from "./encode";
 import { cutForPack } from "./pieces";
 import type { Provider } from "@/lib/generation/providers";
 
@@ -135,8 +135,9 @@ export async function commitTake(
     // After the row, so the take is live even when its pack encoding fails. Only for a
     // master in the bucket, which is where a build finds its encoding.
     if (sha256) {
-      await encodeForPack(source, sha256, clip, { lang, file, version: next, lineId: fields.lineId });
-      await cutForPack(source, sha256, clip, {
+      const profile = await profileOf(team);
+      await encodeForPack(source, sha256, clip, profile, { lang, file, version: next, lineId: fields.lineId });
+      await cutForPack(source, sha256, clip, profile, {
         lang,
         file,
         version: next,
