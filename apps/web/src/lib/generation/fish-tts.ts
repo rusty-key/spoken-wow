@@ -5,13 +5,10 @@
  * transcript, so nothing has to exist in the spending account first. That is also why the
  * body is msgpack -- fish.audio takes inline references only as msgpack, never JSON.
  *
- * Several paragraphs, and several voices, are several requests. fish.audio's S2 models fill
- * a paragraph break with a sound nobody wrote -- a laugh, a moan, a mumble -- in roughly a
- * third of takes, and flattening the break removes the sound and the pause with it: fish.audio
- * pauses no longer there than at any full stop, and neither [pause] nor [long pause] changes
- * that. A `<|speaker:N|>` change does the same, a sob where the narrator takes over. So each
- * paragraph of each voice is spoken on its own and the parts are joined with a silence of our
- * choosing (stitch.ts, which re-encodes, so the result measures right).
+ * Each paragraph of each voice is its own request. fish.audio's S2 models fill a paragraph
+ * break or a `<|speaker:N|>` change with a sound nobody wrote: a laugh, a sob or a moan.
+ * Flattening a break drops its pause too, and no [pause] tag brings it back, so the parts are
+ * joined with a silence of our choosing (stitch.ts re-encodes, so the result measures right).
  *
  * Every request goes to the timed endpoint, which says when each word starts at no extra cost.
  */
@@ -100,11 +97,7 @@ export type FishSpeechResult =
   | { ok: false; failure: Failure };
 
 /**
- * The request as one request per paragraph of one voice, in order.
- *
- * A turn is cut at each break in it, and a part ends wherever the voice changes. Each part
- * carries only its own voice's reference, renumbered from 0, so it is sent bare, as a
- * single-speaker line always is.
+ * Each part carries only its own voice's reference, renumbered from 0, so it is sent bare.
  */
 export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
   const parts: FishSpeechRequest["turns"][] = [[]];
@@ -130,7 +123,7 @@ export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
 }
 
 /**
- * The line, spoken: one request per part (requestParts), one after another, joined into one mp3.
+ * The line, spoken one part after another and joined into one mp3.
  *
  * In turn rather than at once, because fish.audio limits the requests an account has in
  * flight and the batch's concurrency is already set to that limit. Any part failing fails the
