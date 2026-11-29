@@ -388,7 +388,7 @@ function PlaybackControl:Initialize()
     -- border genuinely circular instead of displaying the atlas cell's four corners.
     self.rimSegments = {}
     for index = 1, BORDER_SEGMENTS do
-        local rim = frame:CreateTexture(nil, "BORDER", nil, index)
+        local rim = frame:CreateTexture(nil, "BORDER", nil, 0)
         rim:SetTexture(BORDER_TEXTURE)
         rim:SetTexCoord(BORDER_U0, BORDER_U1, BORDER_V0, BORDER_V1)
         rim:SetSize(BORDER_TILE_SIZE, BORDER_TILE_SIZE)

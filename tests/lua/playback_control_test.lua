@@ -70,6 +70,7 @@ Expect("the active circular progress uses the narrator gold",
     "1.00 0.82 0.00")
 Expect("the perimeter uses many rotated border tiles", #Controls.rimSegments, 64)
 Expect("the perimeter uses a cropped border tile", Controls.rim.texCoord[2], 208 / 512)
+Expect("the perimeter tiles use the border draw layer", Controls.rim.layer, "BORDER")
 Expect("the perimeter remains fully visible as the bronze progress track", Controls.rim.alpha, 1)
 Controls:SetProgress(.5)
 local progressShown = 0
