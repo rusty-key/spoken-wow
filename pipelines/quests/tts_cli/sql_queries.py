@@ -818,3 +818,23 @@ ORDER BY d.entry, d.slot
         rows = cursor.fetchall()
     db.close()
     return rows
+
+
+def query_creature_display_ids():
+    """Every display of every creature, as (entry, display id), from the latest patch's
+    creature_template row."""
+    slots = " UNION ALL ".join(
+        f"SELECT entry, patch, display_id{n} AS display_id FROM creature_template WHERE display_id{n} <> 0"
+        for n in range(1, 5))
+    sql = f"""
+SELECT d.entry, d.display_id FROM ({slots}) d
+JOIN (SELECT entry, MAX(patch) AS patch FROM creature_template GROUP BY entry) latest
+  ON latest.entry = d.entry AND latest.patch = d.patch
+ORDER BY d.entry
+"""
+    db = make_connection()
+    with db.cursor() as cursor:
+        cursor.execute(sql)
+        rows = cursor.fetchall()
+    db.close()
+    return rows
