@@ -149,6 +149,28 @@ test("offers no other preview to save while the voice is in someone else's accou
   expect(screen.queryByRole("button", { name: "Save as voice" })).toBeNull();
 });
 
+test("makes the saved voice the slot's voice once confirmed, renaming the slot's voice before aside", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ voice: DESIGN.slot, voiceId: DESIGN.voiceId, replaced: true }, { status: 201 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(card(DESIGN));
+
+  await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toContain(`/api/voices/${DESIGN.slot}/adopt`);
+  expect(JSON.parse(String(init.body))).toEqual({ voiceId: DESIGN.voiceId, replace: true });
+  expect(await screen.findByText("The slot's voice now")).toBeTruthy();
+  // Deleting it now would silence the slot.
+  expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
+});
+
+test("leaves making a voice the slot's to the account that holds it", () => {
+  render(card({ ...DESIGN, holderId: "u2", holderName: "Bo", reviews: [{ ...DESIGN.reviews[0], status: "good" }] }));
+  expect(screen.queryByRole("button", { name: "Make it the slot's voice" })).toBeNull();
+  expect(screen.getByText(/only they can make it the slot's voice/)).toBeTruthy();
+});
+
 test("offers to save another preview once the voice is deleted from ElevenLabs", () => {
   render(card({ ...DESIGN, voiceDeletedAt: "2026-11-26T00:00:00Z" }));
   expect(screen.getAllByRole("button", { name: "Save as voice" })).toHaveLength(DESIGN.previews.length);
