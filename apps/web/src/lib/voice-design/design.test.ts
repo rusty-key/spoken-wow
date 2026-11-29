@@ -248,9 +248,9 @@ describe("deleteDesignVoice", () => {
   });
 
   it("never deletes a voice a slot points at", async () => {
-    const d = deps(saved, { pointedSlot: vi.fn(async () => "orc-male-shady") });
-    await expect(deleteDesignVoice({ ...base, id: "d1" }, d)).rejects.toThrow(/orc-male-shady's voice now/);
-    expect(d.pointedSlot).toHaveBeenCalledWith("enUS", "voice-9");
+    const d = deps(saved, { pointedSlot: vi.fn(async () => "deDE orc-male-shady") });
+    await expect(deleteDesignVoice({ ...base, id: "d1" }, d)).rejects.toThrow(/deDE orc-male-shady's voice now/);
+    expect(d.pointedSlot).toHaveBeenCalledWith("voice-9", saved.holderId);
     expect(d.deleteVoice).not.toHaveBeenCalled();
   });
 

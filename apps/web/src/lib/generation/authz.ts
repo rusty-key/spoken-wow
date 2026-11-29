@@ -200,7 +200,7 @@ export async function requireSpeaker(
   const chosen = provider ?? preference.provider;
   const { key, denied } = await requireApiKey(userId, chosen);
   if (denied) return { speaker: null, provider: chosen, key: null, denied };
-  return { speaker: speakerFrom(chosen, key, preference), provider: chosen, key, denied: null };
+  return { speaker: speakerFrom(chosen, key, preference, userId), provider: chosen, key, denied: null };
 }
 
 //------------------------------------------------------------------------------

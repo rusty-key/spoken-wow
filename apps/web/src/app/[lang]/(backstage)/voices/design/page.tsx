@@ -21,7 +21,7 @@ import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
-import { listPointers } from "@/lib/voices/pointers";
+import { pointersOf } from "@/lib/voices/pointers";
 import { listReferences } from "@/lib/voices/references";
 import { listSamples } from "@/lib/voices/samples";
 import { slots } from "@/lib/voices/slots";
@@ -58,9 +58,8 @@ export default async function Page({
     apiKeyStatus(userId, "anthropic"),
     readPreference(userId, lang),
     listSampleSettings(lang),
-    listPointers(lang),
+    pointersOf(lang, userId),
   ]);
-  const pointedByViewer = new Map(pointers.filter((pointer) => pointer.userId === userId).map((pointer) => [pointer.slot, pointer.voiceId]));
   const [own, ...slotSettings] = await priced([
     { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
     ...Object.entries(overrides).map(([slot, settings]) => ({ ...settings, slot })),
@@ -119,7 +118,7 @@ export default async function Page({
         sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
         previewLines,
         designs: designed,
-        pointedVoiceId: pointedByViewer.get(slot.name) ?? null,
+        pointedVoiceId: pointers.get(slot.name) ?? null,
       };
     });
   const groups: GroupView[] = [...new Set(views.map((slot) => slot.group))].map((group) => ({

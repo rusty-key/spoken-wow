@@ -37,7 +37,7 @@ export const OUTPUT_FORMAT = "mp3_44100_128";
  * spending account does not own.
  */
 export function elevenLabsSpeaker(
-  options: ElevenLabsOptions & { settings: ElevenLabsSettings },
+  options: ElevenLabsOptions & { settings: ElevenLabsSettings; userId?: string },
 ): Speaker {
   // The collaborator's own (see preference.ts).
   const config = options.settings;
@@ -49,7 +49,7 @@ export function elevenLabsSpeaker(
     async voices(lang: Lang): Promise<Voices> {
       // The account, not the provenance table: a voice created in the ElevenLabs dashboard
       // is just as real, and refusing to notice it would block a usable voice.
-      const status = await generationStatus(options, lang);
+      const status = await generationStatus(options, lang, options.userId);
       return { ids: status.voiceIds, error: status.error };
     },
 

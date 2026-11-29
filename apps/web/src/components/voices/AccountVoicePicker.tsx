@@ -4,8 +4,8 @@
  * Fill a slot with a voice already in the caller's ElevenLabs account: one designed in their
  * dashboard or added from the voice library, rather than cloned here from clips.
  *
- * The slot points at the voice's id (api/voices/[voice]/adopt): nothing in the account is
- * renamed, so a premade voice or one already filling another slot can be chosen as well.
+ * The slot points at the voice's id and nothing in the account is renamed, so a premade voice
+ * or one already filling another slot can be chosen as well.
  */
 import { Library, Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -44,6 +44,7 @@ export default function AccountVoicePicker({
   const target = cloneName(voice, lang);
   const [open, setOpen] = useState(false);
   const [voices, setVoices] = useState<AccountVoice[] | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<AccountVoice | null>(null);
@@ -53,10 +54,11 @@ export default function AccountVoicePicker({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/voices/account"), { cache: "no-store" });
+      const response = await fetch(withLang(lang, `/api/voices/account?slot=${encodeURIComponent(voice)}`), { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? fill(words.listFailed, { status: response.status }));
       setVoices(body.voices);
+      setPointed(body.pointed);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
       setOpen(false);
@@ -78,6 +80,8 @@ export default function AccountVoicePicker({
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? fill(words.useFailed, { name: picked.name, status: response.status }));
       if (body.warning) setError(body.warning);
+      // Which voice the slot uses changed, so the list read before marks the wrong one.
+      setVoices(null);
       onAdopted();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -116,24 +120,27 @@ export default function AccountVoicePicker({
                 {loading ? words.loading : words.nothing}
               </CommandEmpty>
               <CommandGroup>
-                {(voices ?? []).map((candidate) => (
+                {(voices ?? []).map((candidate) => {
+                  const current = pointed ? candidate.voiceId === pointed : candidate.name === target;
+                  return (
                   <CommandItem
                     key={candidate.voiceId}
                     value={`${candidate.name} ${candidate.voiceId}`}
-                    disabled={candidate.name === target}
+                    disabled={current}
                     className="text-xs"
                     onSelect={() => pick(candidate)}
                   >
                     <span className="min-w-0 flex-1 truncate">{candidate.name}</span>
                     <span className="text-muted-foreground shrink-0">
-                      {candidate.name === target
+                      {current
                         ? words.thisSlot
                         : candidate.slot
                           ? words.fillsSlot
                           : candidate.category}
                     </span>
                   </CommandItem>
-                ))}
+                  );
+                })}
               </CommandGroup>
             </CommandList>
           </Command>

@@ -61,7 +61,7 @@ export async function GET(request: Request) {
   // The rate is calibrated from what this account has actually been charged for this model,
   // because it is a property of the plan and cannot be read from the API. See billing.ts.
   const [status, rate, pinned] = await Promise.all([
-    generationStatus(apiKey ? { apiKey } : {}, lang),
+    generationStatus(apiKey ? { apiKey } : {}, lang, session.user.id),
     observedRate(preference.elevenlabs.modelId),
     pinnedStatus(session.user.id, lang, preference),
   ]);

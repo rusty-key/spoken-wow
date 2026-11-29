@@ -306,7 +306,7 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
     // recorded on the job, never a rejection that nothing awaits.
     let speaker: Speaker;
     try {
-      speaker = speakerFrom(job.provider, apiKey, await preferenceFor(job.createdBy ?? ""));
+      speaker = speakerFrom(job.provider, apiKey, await preferenceFor(job.createdBy ?? ""), job.createdBy ?? undefined);
     } catch (error) {
       const message = `could not read the settings of the account that started this batch: ${
         error instanceof Error ? error.message : String(error)

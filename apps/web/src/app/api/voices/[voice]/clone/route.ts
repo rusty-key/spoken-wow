@@ -142,7 +142,7 @@ export async function POST(request: Request, context: Context) {
     }
   }
 
-  return Response.json({ voice, voiceId, replaced: Boolean(current), warning: unpointed ?? warning }, { status: 201 });
+  return Response.json({ voice, voiceId, replaced: Boolean(current), warning: [unpointed, warning].filter(Boolean).join("; ") || undefined }, { status: 201 });
 }
 
 function message(error: unknown): string {

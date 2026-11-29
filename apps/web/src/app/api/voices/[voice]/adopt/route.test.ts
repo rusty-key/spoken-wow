@@ -4,9 +4,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listAccountVoices, pointVoice, recordClone, recordActivity } = vi.hoisted(() => ({
+const { listAccountVoices, pointVoice, clearPointer, recordClone, recordActivity } = vi.hoisted(() => ({
   listAccountVoices: vi.fn(),
   pointVoice: vi.fn(async () => {}),
+  clearPointer: vi.fn(async () => {}),
   recordClone: vi.fn(async () => {}),
   recordActivity: vi.fn(async () => {}),
 }));
@@ -25,7 +26,7 @@ vi.mock("@/lib/generation/authz", () => ({
 vi.mock("@/lib/generation/status", () => ({ invalidateStatus: () => {} }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity }));
 vi.mock("@/lib/voices/clones", () => ({ recordClone }));
-vi.mock("@/lib/voices/pointers", () => ({ pointVoice }));
+vi.mock("@/lib/voices/pointers", () => ({ pointVoice, clearPointer }));
 vi.mock("@/lib/voices/elevenlabs", () => ({ listAccountVoices }));
 
 import { POST } from "./route";
@@ -46,6 +47,7 @@ function adopt(body: unknown) {
 describe("POST /api/voices/[voice]/adopt", () => {
   beforeEach(() => {
     pointVoice.mockClear();
+    clearPointer.mockClear();
     recordClone.mockClear();
     listAccountVoices.mockResolvedValue([
       { voiceId: "lib1", name: "Grim Sage", category: "professional" },
@@ -66,6 +68,12 @@ describe("POST /api/voices/[voice]/adopt", () => {
   it("takes a premade voice, which cannot be renamed", async () => {
     expect((await adopt({ voiceId: "stock1" })).status).toBe(201);
     expect(pointVoice).toHaveBeenCalledWith(expect.objectContaining({ voiceId: "stock1" }));
+  });
+
+  it("goes back to the voice named for the slot by dropping the pointer", async () => {
+    expect((await adopt({ voiceId: "old" })).status).toBe(201);
+    expect(clearPointer).toHaveBeenCalledWith({ lang: "deDE", slot: SLOT, userId: "admin" });
+    expect(pointVoice).not.toHaveBeenCalled();
   });
 
   it("refuses a voice that is not in the account", async () => {
