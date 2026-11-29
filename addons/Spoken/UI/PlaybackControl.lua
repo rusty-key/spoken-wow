@@ -166,12 +166,10 @@ end
 
 function PlaybackControl:RefreshProgress()
     if not self.progressSegments then return end
-    local bronze = Actions.Bronze()
-    -- The active portion follows the Forever bronze when the option is on. Without it, the
-    -- silver perimeter remains the track and a warm gold sweep makes progress easy to see.
-    local r, g, b = bronze and bronze[1] or 1, bronze and bronze[2] or .82, bronze and bronze[3] or .15
-    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(r, g, b) end
-    self.rim:SetAlpha(ProgressEnabled() and .42 or 1)
+    -- The perimeter is the progress track: its inactive portion stays in the same bronze as the
+    -- other narrator styles, while the active portion is the narrator gold used by Spoken's bars.
+    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(1, .82, 0) end
+    self.rim:SetAlpha(1)
     self:UpdateProgress()
 end
 

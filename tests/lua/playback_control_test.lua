@@ -63,6 +63,11 @@ env.Addon.db.profile.Transcript.SubtitleProgress = true
 Controls:RefreshConfig()
 Expect("the circular progress uses a high-resolution arc segment", Controls.progressSegments[1].texture,
     [[Interface\AddOns\Spoken\Textures\PlaybackControlProgressSegment]])
+Expect("the active circular progress uses the narrator gold",
+    string.format("%.2f %.2f %.2f", Controls.progressSegments[1].vertexColor[1],
+        Controls.progressSegments[1].vertexColor[2], Controls.progressSegments[1].vertexColor[3]),
+    "1.00 0.82 0.00")
+Expect("the perimeter remains fully visible as the bronze progress track", Controls.rim.alpha, 1)
 Controls:SetProgress(.5)
 local progressShown = 0
 for _, segment in ipairs(Controls.progressSegments) do
