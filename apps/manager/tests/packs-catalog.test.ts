@@ -95,8 +95,8 @@ describe('withChannel', () => {
       generatedAt: '',
       languages: {},
       packs: {
-        SpokenPlacesAudio_deDE: { ...entry('20261018T000000Z'), lang: 'deDE', section: 'places', pack: null, team: null },
-        SpokenPlacesAudio_deDE_stimmen: { ...entry('20261019T000000Z'), lang: 'deDE', section: 'places', pack: null, team: stimmen }
+        SpokenPlacesAudio_deDE: { ...entry('20261018T000000Z'), lang: 'deDE', section: 'places', pack: null, team: null, authors: [] },
+        SpokenPlacesAudio_deDE_stimmen: { ...entry('20261019T000000Z'), lang: 'deDE', section: 'places', pack: null, team: stimmen, authors: [] }
       }
     }
     const cat = withChannel(emptyCatalog(), productsFor(v2), v2, BASE)

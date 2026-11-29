@@ -143,6 +143,7 @@ export const S_EN = {
     packNames: { all: 'All Quests', alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
     splitHint: 'Or Only Part of It',
     by: (name: string) => `by ${name}`,
+    teamWith: (team: string, people: string) => `${team} (${people})`,
     // Page packs: index-v2.json names no team for them.
     pageAuthor: 'Official',
     author: 'Author',
