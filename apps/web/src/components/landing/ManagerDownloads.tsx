@@ -4,7 +4,6 @@ import WithLink from "@/lib/site-text/WithLink";
 import BrandIcon from "./BrandIcon";
 import { MANAGER_DOWNLOADS, MANAGER_URL } from "./links";
 
-/** One button per system, then the release page for every other file. */
 export default function ManagerDownloads({ t, newTab }: { t: SiteText["install"]; newTab: string }) {
   return (
     <>

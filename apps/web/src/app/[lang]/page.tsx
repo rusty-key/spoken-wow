@@ -11,6 +11,7 @@ import HeroLine from "@/components/landing/HeroLine";
 import InstallTabs, { type InstallLanguage, type InstallLink, type InstallRow } from "@/components/landing/InstallTabs";
 import { MANAGER_URL, WAGO, githubReleases } from "@/components/landing/links";
 import LoginPanel from "@/components/landing/LoginPanel";
+import ManagerSteps from "@/components/landing/ManagerSteps";
 import ManagerWindow from "@/components/landing/ManagerWindow";
 import LandingFooter from "@/components/landing/LandingFooter";
 import LandingHeader from "@/components/landing/LandingHeader";
@@ -206,20 +207,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                   </div>
                   <p className="bn-note">{t.manager.files}</p>
                 </div>
-                <ol className="bn-steps">
-                  <li>
-                    <strong>{t.manager.step1}</strong>
-                    <span>{t.manager.step1Text}</span>
-                  </li>
-                  <li>
-                    <strong>{t.manager.step2}</strong>
-                    <span>{t.manager.step2Text}</span>
-                  </li>
-                  <li>
-                    <strong>{t.manager.step3}</strong>
-                    <span>{t.manager.step3Text}</span>
-                  </li>
-                </ol>
+                <ManagerSteps t={t.manager} />
               </div>
 
               <div className="bn-stage">

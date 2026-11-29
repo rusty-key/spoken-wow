@@ -4,6 +4,7 @@ import { body, display } from "@/components/landing/fonts";
 import LandingFooter from "@/components/landing/LandingFooter";
 import LandingHeader from "@/components/landing/LandingHeader";
 import ManagerDownloads from "@/components/landing/ManagerDownloads";
+import ManagerSteps from "@/components/landing/ManagerSteps";
 import ManagerWindow from "@/components/landing/ManagerWindow";
 import { SiteTextProvider } from "@/components/landing/SiteTextProvider";
 import { pageLang } from "@/lib/lang-server";
@@ -40,20 +41,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                   </ul>
                   <ManagerDownloads t={t.install} newTab={t.newTab} />
                 </div>
-                <ol className="bn-steps">
-                  <li>
-                    <strong>{t.manager.step1}</strong>
-                    <span>{t.manager.step1Text}</span>
-                  </li>
-                  <li>
-                    <strong>{t.manager.step2}</strong>
-                    <span>{t.manager.step2Text}</span>
-                  </li>
-                  <li>
-                    <strong>{t.manager.step3}</strong>
-                    <span>{t.manager.step3Text}</span>
-                  </li>
-                </ol>
+                <ManagerSteps t={t.manager} />
               </div>
 
               <div className="bn-stage">
