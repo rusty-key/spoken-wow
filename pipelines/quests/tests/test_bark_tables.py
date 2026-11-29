@@ -11,9 +11,9 @@ def set_(set_id, greeting, farewell=(), pissed=(), race="orc", gender="female", 
             "greeting": list(greeting), "farewell": list(farewell), "pissed": list(pissed)}
 
 
-def export(barks, sets, creatures=None, defaults=None):
+def export(barks, sets, creatures=None, defaults=None, creature_sets=None):
     return {"barks": barks, "sets": sets, "creatures": creatures or {},
-            "defaults": defaults or {"orc-female": "standard"}}
+            "defaults": defaults or {"orc-female": "standard"}, "creatureSets": creature_sets or {}}
 
 
 def audio(*game_files, voice="orc-female-v1"):
@@ -54,3 +54,22 @@ def test_a_kind_a_set_lacks_is_not_needed():
 def test_an_untyped_set_is_never_muted():
     data = export(ORC["barks"], ORC["sets"] + [set_(3742, [7], race=None, gender=None, flavor=None)])
     assert 7 not in bark_tables(data, audio(1, 2, 3, 5))["BarkMuteFiles"]
+
+
+def test_each_muted_set_has_its_own_pools_and_creatures_name_their_set():
+    data = export(ORC["barks"], ORC["sets"], creatures={"100": "orc-female-standard", "200": "orc-female-standard"},
+                  creature_sets={"100": 124})
+    tables = bark_tables(data, audio(1, 2, 3, 5))
+    assert tables["BarkPoolsBySet"][124] == {"greeting": ["n1-orc-female-v1", "n5-orc-female-v1"],
+                                             "farewell": ["n2-orc-female-v1"], "pissed": ["n3-orc-female-v1"]}
+    assert tables["BarkSetByNPCID"] == {100: 124}
+    # A creature whose set is known is never guessed by its type.
+    assert tables["BarkTypeByNPCID"] == {200: "orc-female-standard"}
+
+
+def test_a_creature_with_a_voice_of_its_own_keeps_its_set_and_so_the_game_s_voice():
+    data = export(ORC["barks"], ORC["sets"] + [set_(3776, [9], race=None, gender=None, flavor=None)],
+                  creatures={"300": "orc-female-standard"}, creature_sets={"300": 3776})
+    tables = bark_tables(data, audio(1, 2, 3, 5))
+    assert tables["BarkSetByNPCID"] == {300: 3776}
+    assert 3776 not in tables["BarkPoolsBySet"]

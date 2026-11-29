@@ -135,14 +135,17 @@ never enters the repo or the database. `import-barks` reruns safely: unchanged t
 changed transcript becomes a new version, and an edited bark is never replaced.
 `import-npc-types` gives every one-body creature of the world database that `npc` lacks its type
 from its displays, as provenance `display`, and never changes a row that exists: the vendors,
-guards and trainers with no lines greet the player too.
+guards and trainers with no lines greet the player too. It also writes `npc_bark_creature`, the
+voice set each creature's displays name in Forever's tables: a bark plays only for a creature
+whose own set is muted, since most named NPCs have a voice of their own that never is.
 
 The Gossip pack (and All) carries the barks. `make quests-export-barks` writes
 `corpus/barks.json` from the database: current barks with their voice, the game's sets, every
 creature's type and each race-gender's default flavor. `package-audio` exports it before an
-English build. The build turns it and the bark audio the pack carries into four tables
-(`tts_cli/bark_tables.py`): each type's pools by kind, the game's files to mute, each creature's
-type, and the default flavors. A race-gender is muted only when each kind each of its sets plays
+English build. The build turns it and the bark audio the pack carries into tables (`tts_cli/bark_tables.py`):
+each muted set's pools and each creature's set, which the addon plays by; each type's pools, each
+type-known creature and the default flavors, for a creature whose set is unknown; and the game's
+files to mute. A race-gender is muted only when each kind each of its sets plays
 has a bark with audio, because a mute is global: an NPC the pack does not know then still has its
 race-gender's barks to play, and a race-gender with a gap keeps the game's voice whole.
 

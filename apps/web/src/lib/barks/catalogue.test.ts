@@ -61,3 +61,20 @@ describe("planBarks", () => {
     expect(plan.unknown).toEqual(["n:1:nobody-male"]);
   });
 });
+
+describe("barkLineIdSql", () => {
+  it("names a bark as barkLineId does", async () => {
+    const { barkLineId, barkLineIdSql } = await import("@/lib/contributions/naming");
+    for (const flavor of ["standard", null]) {
+      await asSystem.query(
+        `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
+                                 "isCurrent", "origin", "text", "originalText")
+         values ($1, 'orc', 'female', $2, 'greeting', 'enUS', 1, true, 'extracted', 'Hi.', 'Hi.')`,
+        [FILE + 3, flavor]);
+      const { rows } = await asSystem.query(
+        `select ${barkLineIdSql("b")} as id from "npc_bark" b where "gameFile" = $1`, [FILE + 3]);
+      expect(rows[0].id).toBe(barkLineId(FILE + 3, "orc", "female", flavor));
+      await asSystem.query(`delete from "npc_bark" where "gameFile" = $1`, [FILE + 3]);
+    }
+  });
+});

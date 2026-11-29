@@ -196,8 +196,10 @@ elif args.mode == "import-npc-bodies":
 
 elif args.mode == "import-npc-types":
     from tts_cli.corpus_db import import_npc_types
-    from tts_cli.sql_queries import query_creature_displays
-    import_npc_types(query_creature_displays())
+    from tts_cli.creature_sets import creature_sets, forever_display_sounds
+    from tts_cli.sql_queries import query_creature_display_ids, query_creature_displays
+    import_npc_types(query_creature_displays(),
+                     creature_sets(query_creature_display_ids(), forever_display_sounds()))
 
 elif args.mode == "import-barks":
     from tts_cli.corpus_db import import_barks

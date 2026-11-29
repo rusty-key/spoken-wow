@@ -1,6 +1,5 @@
-// Voicing one bark, on the shared queue's terms: regenerateLine's refusals, lock, request and
-// commit, over the bark catalogue. A bark has no NPC, so no NPC direction, and its seed is its
-// game file, which is as stable.
+// Voicing one bark on the shared queue. A bark has no NPC, so no NPC direction, and its seed is its
+// game file, which is as stable as an NPC id.
 
 import "server-only";
 

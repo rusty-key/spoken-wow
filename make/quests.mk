@@ -459,7 +459,8 @@ export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh exp
 
 sync: require-droplet ## Replace the local quests corpus and takes with the droplet's (DESTRUCTIVE)
 	@$(DB_ENV) scripts/db/sync-section.sh quests \
-	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore npc_bark_set npc_bark
+	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore npc_bark_set npc_bark \
+	  npc_bark_creature
 	@echo "==> rebuild the committed corpus with:  make quests-export-corpus"
 
 # Refuses to let a stale laptop ship a pack, or asks first. scripts/db/check-synced.sh has
