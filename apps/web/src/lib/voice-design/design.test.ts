@@ -53,6 +53,7 @@ function deps(design: Partial<Design> = {}, over: Partial<DesignDeps> = {}): Des
     create: vi.fn(async (input) => ({ ...current, ...input, version: 1 })),
     read: vi.fn(async () => current),
     slotDesigns: vi.fn(async () => [current]),
+    voiceUsedBy: vi.fn(async () => null),
     save: vi.fn(async () => {}),
     createVoice: vi.fn(async () => "voice-9"),
     accountVoices: vi.fn(async () => [{ voiceId: "voice-9", name: "design-orc-male-shady-v3", category: "generated" }]),
@@ -152,6 +153,14 @@ describe("saveDesignVoice", () => {
     expect(d.save).toHaveBeenCalledWith("enUS", "d1", { chosenPreview: 2, voiceId: "voice-9", voiceName: "design-orc-male-shady-v3", holderId: "u1" });
   });
 
+  it("keeps the saved voice when a version picked since uses it", async () => {
+    const saved = { voiceId: "voice-9", voiceName: "design-orc-male-shady-v3", chosenPreview: 0, holderId: "u1", holderName: "Ann" };
+    const d = deps(saved, { voiceUsedBy: vi.fn(async () => ({ lang: "enUS", slot: "orc-male-shady", version: 5 })) });
+    await expect(saveDesignVoice({ ...base, id: "d1", preview: 2 }, d)).rejects.toThrow(/v5 uses this voice/);
+    expect(d.deleteVoice).not.toHaveBeenCalled();
+    expect(d.createVoice).not.toHaveBeenCalled();
+  });
+
   it("keeps the saved voice when the same preview is saved again, or the version is shown to players", async () => {
     const saved = { voiceId: "voice-9", voiceName: "design-orc-male-shady-v3", chosenPreview: 0, holderId: "u1", holderName: "Ann" };
     const same = deps(saved);
@@ -240,8 +249,9 @@ describe("deleteDesignVoice", () => {
   it("never deletes a voice picked from the account, nor one another version uses", async () => {
     const picked = deps({ ...saved, analysis: { picked: true } });
     await expect(deleteDesignVoice({ ...base, id: "d1" }, picked)).rejects.toThrow(/picked/);
-    const shared = deps(saved, { slotDesigns: vi.fn(async () => [{ ...DESIGN, ...saved }, { ...DESIGN, ...saved, id: "d5", version: 5, analysis: { picked: true } }]) });
-    await expect(deleteDesignVoice({ ...base, id: "d1" }, shared)).rejects.toThrow(/v5 uses this voice/);
+    const shared = deps(saved, { voiceUsedBy: vi.fn(async () => ({ lang: "frFR", slot: "orc-male-shady", version: 5 })) });
+    await expect(deleteDesignVoice({ ...base, id: "d1" }, shared)).rejects.toThrow(/frFR orc-male-shady v5 uses this voice/);
+    expect(shared.voiceUsedBy).toHaveBeenCalledWith("enUS", "voice-9", "d1");
     expect(picked.deleteVoice).not.toHaveBeenCalled();
     expect(shared.deleteVoice).not.toHaveBeenCalled();
   });

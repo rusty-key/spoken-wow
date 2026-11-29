@@ -60,6 +60,8 @@ function usableLines(lines: readonly CorpusLine[], slot: string): { usable: Corp
 }
 
 const isBark = (line: CorpusLine) => kind(line) === "f:" && line.text.length >= MIN_BARK_CHARS;
+/** A quest line, a bark or a gossip line, as `prefix` names it: "q:", "f:" or "g:". */
+const ofKind = (prefix: string) => (prefix === "f:" ? isBark : (line: CorpusLine) => kind(line) === prefix);
 
 /** Tops `picked` up to three from `rest`, in the order given. */
 function topUp(picked: (CorpusLine | undefined)[], rest: readonly CorpusLine[]): CorpusLine[] {
@@ -72,9 +74,9 @@ function topUp(picked: (CorpusLine | undefined)[], rest: readonly CorpusLine[]):
 }
 
 const pickDefaults = ({ usable, longer }: ReturnType<typeof usableLines>): CorpusLine[] => {
-  const gossip = usable.filter((line) => kind(line) === "g:");
+  const gossip = usable.filter(ofKind("g:"));
   return topUp(
-    [usable.filter((line) => kind(line) === "q:").at(-1), usable.find(isBark), gossip[Math.floor(gossip.length / 2)]],
+    [usable.filter(ofKind("q:")).at(-1), usable.find(isBark), gossip[Math.floor(gossip.length / 2)]],
     [...[...usable].reverse(), ...longer],
   );
 };
@@ -107,7 +109,7 @@ export function otherSampleLines(lines: readonly CorpusLine[], slot: string, hea
   const fresh = usable.filter((line) => !old.has(line.lineId));
   const pick = (list: readonly CorpusLine[]) => list[Math.floor(random() * list.length)];
   return topUp(
-    [pick(fresh.filter((line) => kind(line) === "q:")), pick(fresh.filter(isBark)), pick(fresh.filter((line) => kind(line) === "g:"))],
+    [pick(fresh.filter(ofKind("q:"))), pick(fresh.filter(isBark)), pick(fresh.filter(ofKind("g:")))],
     [...shuffle(fresh, random), ...shuffle(usable.filter((line) => old.has(line.lineId)), random), ...longer],
   );
 }
@@ -126,7 +128,7 @@ export function otherSampleLine(lines: readonly CorpusLine[], slot: string, repl
   const { usable, longer } = usableLines(lines, slot);
   const old = new Set([...heard, replaced]);
   const fresh = usable.filter((line) => !old.has(line.lineId));
-  const sameKind = replaced.startsWith("f:") ? fresh.filter(isBark) : fresh.filter((line) => line.lineId.startsWith(replaced.slice(0, 2)));
+  const sameKind = fresh.filter(ofKind(replaced.slice(0, 2)));
   const pool = [sameKind, fresh, longer.filter((line) => !old.has(line.lineId))].find((list) => list.length > 0) ?? [];
   return pool[Math.floor(random() * pool.length)] ?? null;
 }

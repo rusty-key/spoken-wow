@@ -9,10 +9,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import type { Design } from "@/lib/voice-design/types";
+import type { AccountVoice } from "@/lib/voices/elevenlabs";
 
 import { send, useWorkbench } from "./context";
-
-type AccountVoice = { voiceId: string; name: string; category: string };
 
 export default function PickVoice({ slot }: { slot: string }) {
   const t = useUiText().voiceDesign;
@@ -22,14 +21,11 @@ export default function PickVoice({ slot }: { slot: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  async function run(work: () => Promise<void>) {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/voices/account"), { cache: "no-store" });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? `${response.status}`);
-      setVoices(body.voices);
+      await work();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
       setOpen(false);
@@ -38,23 +34,25 @@ export default function PickVoice({ slot }: { slot: string }) {
     }
   }
 
-  async function pick(voice: AccountVoice) {
+  const load = () =>
+    run(async () => {
+      const response = await fetch(withLang(lang, "/api/voices/account"), { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? `${response.status}`);
+      setVoices(body.voices);
+    });
+
+  const pick = (voice: AccountVoice) => {
     setOpen(false);
-    setBusy(true);
-    setError(null);
-    try {
+    return run(async () => {
       const { design } = await send<{ design: Design }>(withLang(lang, "/api/voices/design/pick"), { body: { slot, voiceId: voice.voiceId } });
       updateDesign(design);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
+    });
+  };
 
   return (
     // The slot's header folds on a click, and React carries the list's clicks out of its portal to it.
-    <div className="vd-pick" onClick={(event) => event.stopPropagation()}>
+    <div className="vd-slot-actions" onClick={(event) => event.stopPropagation()}>
       <Popover
         open={open}
         onOpenChange={(next) => {

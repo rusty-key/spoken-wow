@@ -23,7 +23,7 @@ import { keepDesignAudio } from "./audio";
 import { designName, previewTextProblem, promptLengthProblem, REMIX_CHANGES_MAX, type RemixSettings } from "./limits";
 import { withDesignLock } from "./lock";
 import { measureAudio } from "./measure";
-import { createDesign, isOwnAnalysis, listDesigns, markVoiceDeleted, readDesign, saveVoice, SHOWN_REFUSAL, type NewDesign } from "./store";
+import { createDesign, isOwnAnalysis, listDesigns, markVoiceDeleted, readDesign, saveVoice, SHOWN_REFUSAL, voiceUsedBy, type NewDesign } from "./store";
 import type { Design, Measures } from "./types";
 
 export type DesignDeps = {
@@ -35,8 +35,8 @@ export type DesignDeps = {
   measure: (clips: Buffer[]) => Promise<(Measures | null)[] | null>;
   create: (input: NewDesign) => Promise<Design>;
   read: (lang: Lang, id: string) => Promise<Design | null>;
-  /** Every version in the language when `slot` is null. */
-  slotDesigns: (lang: Lang, slot: string | null) => Promise<Design[]>;
+  slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
+  voiceUsedBy: typeof voiceUsedBy;
   save: typeof saveVoice;
   createVoice: (input: { name: string; prompt: string; generatedVoiceId: string }, apiKey: string) => Promise<string>;
   accountVoices: (apiKey: string) => Promise<AccountVoice[]>;
@@ -55,6 +55,7 @@ const LIVE: DesignDeps = {
   create: createDesign,
   read: readDesign,
   slotDesigns: listDesigns,
+  voiceUsedBy,
   save: saveVoice,
   createVoice: (input, apiKey) => createDesignedVoice(input, { apiKey }),
   accountVoices: (apiKey) => listAccountVoices({ apiKey }),
@@ -218,13 +219,11 @@ export async function designAndRemixVersion(input: RemixInput, deps: DesignDeps 
 const nonEmpty = (analysis: Record<string, unknown>) => (Object.keys(analysis).length > 0 ? analysis : null);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/**
- * The next version, voiced by a voice already in the caller's ElevenLabs account: one designed on
- * their dashboard or added from the library. Nothing is spent and no account slot is taken.
- */
+/** The voice is already in the caller's account, so nothing is spent and no account slot is taken. */
 export async function pickVersion(input: { lang: Lang; slot: string; voiceId: string; userId: string; apiKey: string }, deps: DesignDeps = LIVE): Promise<Design> {
-  if (!(await deps.isSlot(input.slot, input.lang))) throw new DesignError(`no voice slot ${input.slot}`, 404);
-  const voice = (await deps.accountVoices(input.apiKey)).find((candidate) => candidate.voiceId === input.voiceId);
+  const [isSlot, voices] = await Promise.all([deps.isSlot(input.slot, input.lang), deps.accountVoices(input.apiKey)]);
+  if (!isSlot) throw new DesignError(`no voice slot ${input.slot}`, 404);
+  const voice = voices.find((candidate) => candidate.voiceId === input.voiceId);
   if (!voice) throw new DesignError("that voice is not in your ElevenLabs account", 404);
   return deps.create({
     lang: input.lang,
@@ -264,7 +263,7 @@ export async function saveDesignVoice(
       }
       // The store refuses a shown version only after the old voice would already be gone.
       if (design.isPublic) throw new DesignError(SHOWN_REFUSAL);
-      await freeAccountVoice(design, input.apiKey, deps);
+      await freeAccountVoice(input.lang, design, input.apiKey, deps);
     }
 
     const voiceName = designName(design);
@@ -315,17 +314,17 @@ export async function deleteDesignVoice(
     const refused = holderRefusal(design, input.userId);
     if (refused) throw new DesignError(refused, 403);
     if (isPicked(design)) throw new DesignError(`v${design.version}'s voice was picked from the account, so it stays there; delete it on ElevenLabs if you mean to`);
-    // A version picked since may voice its lines with this very voice.
-    const sharing = (await deps.slotDesigns(input.lang, null)).find((other) => other.id !== design.id && other.voiceId === design.voiceId && !other.voiceDeletedAt);
-    if (sharing) throw new DesignError(`${sharing.slot} v${sharing.version} uses this voice too, so it stays`);
 
-    await freeAccountVoice(design, input.apiKey, deps);
+    await freeAccountVoice(input.lang, design, input.apiKey, deps);
     await deps.markDeleted(input.lang, input.id);
     return (await deps.read(input.lang, input.id))!;
   });
 }
 
-async function freeAccountVoice(design: Design, apiKey: string, deps: DesignDeps): Promise<void> {
+async function freeAccountVoice(lang: Lang, design: Design, apiKey: string, deps: DesignDeps): Promise<void> {
+  // A version picked since may voice its lines with this very voice.
+  const sharing = await deps.voiceUsedBy(lang, design.voiceId!, design.id);
+  if (sharing) throw new DesignError(`${sharing.lang} ${sharing.slot} v${sharing.version} uses this voice too, so it stays`);
   const inAccount = (await deps.accountVoices(apiKey)).find((voice) => voice.voiceId === design.voiceId);
   if (inAccount && inAccount.name !== design.voiceName) {
     throw new DesignError(`the voice is now named "${inAccount.name}" in the account, so it may be in use; delete it on ElevenLabs if it is not`);

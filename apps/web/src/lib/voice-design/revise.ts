@@ -18,7 +18,7 @@ import { isRevisable } from "./groups";
 import { measureAudio } from "./measure";
 import { archetypeOf, corpusLine, liveTake } from "./sources";
 import { listDesigns, readAnalysis, readDesign } from "./store";
-import type { Analysis, Design, Measures } from "./types";
+import { heldSampleMarks, type Analysis, type Design, type Measures } from "./types";
 
 export type ReviseDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
@@ -86,9 +86,8 @@ export async function reviseDesign(
       409,
     );
   }
-  // The line a reviewer marked off is the one worth hearing; else the first. Marks from before
-  // the lines were voiced again name other lines.
-  const marks = last && (!design.sampledAt || last.createdAt >= design.sampledAt) ? last.clips : {};
+  // The line a reviewer marked off is the one worth hearing; else the first.
+  const marks = heldSampleMarks(last, design);
   const chosen = design.samples.find((sample) => marks[`sample:${sample.position}`] === "off") ?? design.samples[0];
 
   const [reference, sample, live, designs, archetype] = await Promise.all([

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { isPicked, isRevisable } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
-import { JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
+import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
 import DifferencePanel, { type Answer } from "./DifferencePanel";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
@@ -65,17 +65,8 @@ function Field({ label, value }: { label: string; value: unknown }) {
   );
 }
 
-/**
- * The newest verdict's marks on the lines the version has now. Marks from before the lines were
- * voiced again name other lines, and the server refuses a mark on a line that is gone. Preview
- * marks are left out: nothing here shows them, so they would ride along unseen.
- */
-function currentMarks(design: Design): Record<string, ClipMark> {
-  const last = design.reviews.at(-1);
-  if (!last || (design.sampledAt && last.createdAt < design.sampledAt)) return {};
-  const lines = new Set(design.samples.map((sample) => `sample:${sample.position}`));
-  return Object.fromEntries(Object.entries(last.clips).filter(([key]) => lines.has(key)));
-}
+/** Preview marks are left out: nothing here shows them, so they would ride along unseen. */
+const currentMarks = (design: Design): Record<string, ClipMark> => heldSampleMarks(design.reviews.at(-1), design);
 
 function Confirm({
   question,
@@ -186,14 +177,19 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
   const [observations, setObservations] = useState<Observation[]>([]);
   if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join()) {
-    // One line voiced again: what was marked and compared on the others still holds.
-    const kept = marksFor.review === last?.id ? new Set(takes.flatMap((sha, position) => (marksFor.takes[position] === sha ? [position] : []))) : new Set<number>();
-    const keeps = (key: string) => !key.startsWith("sample:") || kept.has(Number(key.slice("sample:".length)));
     setMarksFor({ review: last?.id, takes });
-    setClips(kept.size > 0 ? Object.fromEntries(Object.entries(clips).filter(([key]) => keeps(key))) : currentMarks(design));
-    setDifferences(Object.fromEntries(Object.entries(differences).filter(([position]) => kept.has(Number(position)))));
-    // Observations describe the takes that were compared; voiced again, those takes are gone.
-    if (kept.size === 0) setObservations([]);
+    if (marksFor.review === last?.id) {
+      // Lines voiced again: what was marked and compared on the lines left as they were still holds.
+      const kept = new Set(takes.flatMap((sha, position) => (marksFor.takes[position] === sha ? [position] : [])));
+      const keeps = (key: string) => !key.startsWith("sample:") || kept.has(Number(key.slice("sample:".length)));
+      setClips(Object.fromEntries(Object.entries(clips).filter(([key]) => keeps(key))));
+      setDifferences(Object.fromEntries(Object.entries(differences).filter(([position]) => kept.has(Number(position)))));
+    } else {
+      setClips(currentMarks(design));
+      setDifferences({});
+    }
+    // Observations describe the takes that were compared and name no line, so any take voiced again clears them.
+    setObservations([]);
   }
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -253,7 +249,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const voice = (lines: "same" | "other", position?: number) =>
     act(position === undefined ? "sample" : `sample-${position}-${lines}`, `/api/voices/design/${design.id}/samples`, {
-      body: { lines, ...(position === undefined ? {} : { position }), ...(direction.trim() ? { direction: direction.trim() } : {}) },
+      body: { lines, position, ...(direction.trim() ? { direction: direction.trim() } : {}) },
     });
   const voicesLines = can && hasVoice && holds;
 
@@ -457,7 +453,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 ))}
               </ul>
               {/* Before a preview is saved, a version whose previews are all wrong can simply go. */}
-              {can && newest && design.voiceId === null && slot.designs[1] ? (
+              {can && newest && (design.voiceId === null || fromAccount) && design.showings.length === 0 && slot.designs[1] ? (
                 <div className="vd-step">
                   <Confirm
                     question={fill(t.backConfirm, { v: tag, previous: `v${slot.designs[1].version}` })}

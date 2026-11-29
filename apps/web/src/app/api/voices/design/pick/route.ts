@@ -1,4 +1,5 @@
 /** A new version of a slot voiced by a voice already in the caller's ElevenLabs account. */
+import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireApiKey } from "@/lib/generation/authz";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { pickVersion } from "@/lib/voice-design/design";
@@ -8,9 +9,9 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const { session, lang, denied } = await requireDesigner(request);
   if (denied) return denied;
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = objectOf(await bodyOf(request)) ?? {};
   if (typeof body.slot !== "string" || typeof body.voiceId !== "string" || !body.voiceId) {
-    return Response.json({ error: "say which slot and which voice" }, { status: 400 });
+    return bad("say which slot and which voice");
   }
 
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");

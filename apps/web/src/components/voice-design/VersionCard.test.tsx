@@ -462,6 +462,45 @@ test("drops the observations added to a review when the lines are voiced again",
   expect(screen.queryByRole("list", { name: "Observations" })).toBeNull();
 });
 
+test("drops the observations when only one line is voiced again: they name no line", async () => {
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).by === "gemini"
+      ? Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } })
+      : Response.json({ design: DESIGN }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const view = (design: Design) => card(design, { live: { "q:1": "/live/1.mp3" } });
+  const { rerender } = render(view(DESIGN));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add to review" }));
+  rerender(view({ ...DESIGN, samples: [sample(0, "a"), sample(1, "e"), sample(2, "c")] }));
+  expect(screen.queryByRole("list", { name: "Observations" })).toBeNull();
+});
+
+test("keeps a verdict's marks on the lines voiced before it, after one line is voiced again and the page reloads", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const at = (s: ReturnType<typeof sample>, voicedAt: string) => ({ ...s, voicedAt });
+  render(card({ ...DESIGN, samples: [at(sample(0, "a"), "2026-11-25T00:00:00Z"), at(sample(1, "b"), "2026-11-25T00:00:00Z"), at(sample(2, "d"), "2026-11-27T00:00:00Z")], sampledAt: "2026-11-27T00:00:00Z", reviews: [{ ...DESIGN.reviews[0], clips: { "sample:0": "good", "sample:2": "off" } }] }));
+  await userEvent.click(verdict("Good"));
+  expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body)).clips).toEqual({ "sample:0": "good" });
+});
+
+test("goes back from a picked version, but not once players were shown it", () => {
+  const older = { ...DESIGN, id: "d0", version: 1 };
+  const picked = { ...DESIGN, previews: [], chosenPreview: null, analysis: { picked: true } };
+  const withSlot = (design: Design) => (
+    <WorkbenchContext.Provider value={context}>
+      <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design, older] } as unknown as SlotView} newest />
+    </WorkbenchContext.Provider>
+  );
+  render(withSlot(picked));
+  expect(screen.getByRole("button", { name: "Back to v1" })).toBeTruthy();
+  cleanup();
+  render(withSlot({ ...picked, showings: [{ id: 1, createdAt: "2026-11-27T00:00:00Z", createdByName: "Ann", counts: { fits: 0, close: 0, off: 0, skip: 0 }, notes: [], samples: null, linesChanged: false }] }));
+  expect(screen.queryByRole("button", { name: "Back to v1" })).toBeNull();
+});
+
 test("shows one judge's failure beside the other's answer, and asks only the judges the viewer has a key for", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "claude"

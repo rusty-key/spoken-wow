@@ -1838,14 +1838,6 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   justify-content: flex-end;
   gap: 8px;
 }
-
-.vd-pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
 .vd-npcs {
   grid-column: 1 / -1;
   margin: 0;
