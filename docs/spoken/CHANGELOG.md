@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Playback History lists every line this session played, and a click copies its report link.**
+  Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.
