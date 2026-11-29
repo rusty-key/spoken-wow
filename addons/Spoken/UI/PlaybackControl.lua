@@ -170,9 +170,7 @@ function PlaybackControl:RefreshProgress()
     if not self.progressSegments then return end
     -- The perimeter is the progress track: its inactive portion stays in the same bronze as the
     -- other narrator styles, while the active portion is the narrator gold used by Spoken's bars.
-    local r, g, b = 1, 1, 1
-    if not self.progressUsesAtlas then r, g, b = 1, .82, 0 end
-    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(r, g, b) end
+    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(1, .82, 0) end
     self.rim:SetAlpha(1)
     self:UpdateProgress()
 end
@@ -392,25 +390,15 @@ function PlaybackControl:Initialize()
     self:RefreshBackground()
 
     self.progressSegments = {}
-    self.progressUsesAtlas = Actions.HasAtlas("widgetstatusbar-fill-yellow")
     for index = 1, PROGRESS_SEGMENTS do
         local segment = frame:CreateTexture(nil, "OVERLAY", nil, -1)
+        -- A status-bar atlas is rectangular and this client does not apply a radial mask to it;
+        -- using it directly leaves its square backing visible. The high-resolution arc is the
+        -- same narrator gold, without that artifact.
+        segment:SetTexture(PROGRESS_TEXTURE)
         segment:SetAllPoints()
         local rotation = -(index - 1) * (2 * math.pi / PROGRESS_SEGMENTS)
-        if self.progressUsesAtlas and frame.CreateMaskTexture
-            and segment.AddMaskTexture then
-            -- Reuse the narrator bars' exact yellow fill and reveal it through one rotated arc
-            -- mask. The mask is only geometry; the visible progress art remains the client atlas.
-            segment:SetAtlas("widgetstatusbar-fill-yellow")
-            local mask = frame:CreateMaskTexture()
-            mask:SetAllPoints(segment)
-            mask:SetTexture(PROGRESS_TEXTURE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            mask:SetRotation(rotation)
-            segment:AddMaskTexture(mask)
-        else
-            segment:SetTexture(PROGRESS_TEXTURE)
-            segment:SetRotation(rotation)
-        end
+        segment:SetRotation(rotation)
         segment:Hide()
         self.progressSegments[index] = segment
     end
