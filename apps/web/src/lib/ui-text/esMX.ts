@@ -2587,6 +2587,7 @@ const esMX: Dictionary = {
       reject: "Rechazar",
       by: "pedido por {email}",
       failed: "No se guardó.",
+      shipping: "Se publican ahora",
     },
     bumps: {
       major: "Mayor",

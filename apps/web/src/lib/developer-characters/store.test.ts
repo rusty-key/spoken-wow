@@ -15,6 +15,8 @@ import {
   DuplicateCharacterError,
   memberTeams,
   NotMemberError,
+  approvedIn,
+  dropApproved,
   removeCharacter,
   waitingIn,
 } from "./store";
@@ -102,5 +104,14 @@ describe("developer characters", () => {
     expect(await decideCharacter(team, theirs.id, true, admin.id)).toBe(false);
     expect(await statusOf(theirs.id)).toBe("pending");
     expect((await waitingIn(team)).some((c) => c.id === theirs.id)).toBe(false);
+  });
+
+  it("lets the team admin remove an approved character, even one whose owner left", async () => {
+    const left = await addCharacter(member.id, team, guid(), null);
+    await decideCharacter(team, left.id, true, admin.id);
+    expect((await approvedIn(team)).map((c) => c.id)).toContain(left.id);
+    expect(await dropApproved(other, left.id)).toBe(false);
+    expect(await dropApproved(team, left.id)).toBe(true);
+    expect(await statusOf(left.id)).toBeNull();
   });
 });

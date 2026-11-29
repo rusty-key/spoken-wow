@@ -1,8 +1,9 @@
 /**
- * GET `?lang=`: the developer characters the acting team's admin has to decide before releasing.
+ * GET `?lang=`: the developer characters the acting team's admin has to decide before releasing,
+ * and the ones it ships now.
  * Open to whoever may release the language, as the release route is.
  */
-import { waitingIn } from "@/lib/developer-characters/store";
+import { approvedIn, waitingIn } from "@/lib/developer-characters/store";
 import { requireCapability } from "@/lib/generation/authz";
 import { langParam } from "@/lib/lang-server";
 import { actingTeamRow } from "@/lib/teams/store";
@@ -15,5 +16,7 @@ export async function GET(request: Request) {
   const { denied } = await requireCapability("admin", lang);
   if (denied) return denied;
   const team = await actingTeamRow(lang);
-  return Response.json({ characters: team ? await waitingIn(team.id) : [] });
+  if (!team) return Response.json({ characters: [], approved: [] });
+  const [characters, approved] = await Promise.all([waitingIn(team.id), approvedIn(team.id)]);
+  return Response.json({ characters, approved });
 }

@@ -2588,6 +2588,7 @@ const frFR: Dictionary = {
       reject: "Refuser",
       by: "demandé par {email}",
       failed: "L’enregistrement a échoué.",
+      shipping: "Publiés actuellement",
     },
     bumps: {
       major: "Majeure",

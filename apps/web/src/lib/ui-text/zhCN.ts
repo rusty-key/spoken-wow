@@ -2538,6 +2538,7 @@ const zhCN: Dictionary = {
       reject: "拒绝",
       by: "由 {email} 提出",
       failed: "保存失败。",
+      shipping: "当前随包发布",
     },
     bumps: {
       major: "主版本",

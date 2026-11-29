@@ -2590,6 +2590,7 @@ const deDE: Dictionary = {
       reject: "Ablehnen",
       by: "angefragt von {email}",
       failed: "Das wurde nicht gespeichert.",
+      shipping: "Wird ausgeliefert",
     },
     bumps: {
       major: "Major",

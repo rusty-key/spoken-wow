@@ -2577,6 +2577,7 @@ const zhTW: Dictionary = {
       reject: "拒絕",
       by: "由 {email} 提出",
       failed: "儲存失敗。",
+      shipping: "目前隨包發布",
     },
     bumps: {
       major: "主版本",

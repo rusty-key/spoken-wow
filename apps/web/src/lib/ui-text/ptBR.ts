@@ -2587,6 +2587,7 @@ const ptBR: Dictionary = {
       reject: "Recusar",
       by: "pedido por {email}",
       failed: "Não foi salvo.",
+      shipping: "Publicados agora",
     },
     bumps: {
       major: "Maior",

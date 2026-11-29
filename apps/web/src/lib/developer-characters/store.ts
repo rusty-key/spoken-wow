@@ -2,7 +2,7 @@
  * Game characters a team member asks to have tagged "Spoken Developer" in game. A team admin
  * approves each addition and removal; a team's release ships its `approved` and `removing` rows
  * (scripts/manager/developers.mjs). A member who leaves the team keeps their approved rows until
- * a team admin removes them.
+ * a team admin removes them (dropApproved).
  */
 import { ALL_TEAMS, query, withTeam } from "@/lib/db";
 import type { TeamId, TeamRef } from "@/lib/teams/store";
@@ -119,5 +119,25 @@ export async function decideCharacter(team: TeamId, id: string, approve: boolean
       [id, team, keep, by],
     );
     return Boolean(kept.rowCount);
+  });
+}
+
+/** What `team` ships now, which its admin may take out without being asked. */
+export async function approvedIn(team: TeamId): Promise<DeveloperCharacter[]> {
+  return withTeam(team, async (client) =>
+    (await client.query<DeveloperCharacter>(
+      `${SELECT} where c."teamId" = $1 and c."status" = 'approved' order by c."created"`,
+      [team],
+    )).rows);
+}
+
+/** A team admin's own removal, for a character nobody asked to remove. False when not `team`'s. */
+export async function dropApproved(team: TeamId, id: string): Promise<boolean> {
+  return withTeam(team, async (client) => {
+    const dropped = await client.query(
+      `delete from "developer_character" where "id" = $1 and "teamId" = $2 and "status" = 'approved'`,
+      [id, team],
+    );
+    return Boolean(dropped.rowCount);
   });
 }

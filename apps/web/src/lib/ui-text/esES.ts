@@ -2587,6 +2587,7 @@ const esES: Dictionary = {
       reject: "Rechazar",
       by: "pedido por {email}",
       failed: "No se ha guardado.",
+      shipping: "Se publican ahora",
     },
     bumps: {
       major: "Mayor",

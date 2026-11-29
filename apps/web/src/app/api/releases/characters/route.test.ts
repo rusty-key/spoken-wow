@@ -12,7 +12,7 @@ vi.mock("@/lib/session", () => ({
 }));
 
 import { GET } from "./route";
-import { POST } from "./[id]/route";
+import { DELETE, POST } from "./[id]/route";
 
 let admin: Awaited<ReturnType<typeof testUser>>;
 let member: Awaited<ReturnType<typeof testUser>>;
@@ -71,5 +71,18 @@ describe("/api/releases/characters", () => {
     who.id = admin.id;
     expect((await decide("frFR", theirs.id, true)).status).toBe(404);
     expect(await statusOf(theirs.id)).toBe("pending");
+  });
+
+  it("lets the team admin remove an approved character, and nobody else", async () => {
+    const approved = await addCharacter(member.id, fr.team, guid(), null);
+    await asSystem.query(`update "developer_character" set "status" = 'approved' where "id" = $1`, [approved.id]);
+    const drop = (id: string) =>
+      DELETE(new Request(`http://x/api/releases/characters/${id}?lang=frFR`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
+    who.id = member.id;
+    expect((await drop(approved.id)).status).toBe(403);
+    who.id = admin.id;
+    expect((await list("frFR").then((r) => r.json())).approved.map((c: { id: string }) => c.id)).toContain(approved.id);
+    expect((await drop(approved.id)).status).toBe(200);
+    expect(await statusOf(approved.id)).toBeNull();
   });
 });

@@ -2585,6 +2585,7 @@ const koKR: Dictionary = {
       reject: "거절",
       by: "{email} 요청",
       failed: "저장하지 못했습니다.",
+      shipping: "현재 배포 중",
     },
     bumps: {
       major: "메이저",

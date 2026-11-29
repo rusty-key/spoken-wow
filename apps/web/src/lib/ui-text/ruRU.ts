@@ -2588,6 +2588,7 @@ const ruRU: Dictionary = {
       reject: "Отклонить",
       by: "запросил {email}",
       failed: "Не удалось сохранить.",
+      shipping: "Сейчас в пакетах",
     },
     bumps: {
       major: "Мажор",

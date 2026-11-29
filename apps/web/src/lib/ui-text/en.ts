@@ -2538,6 +2538,7 @@ export const EN = {
       reject: "Reject",
       by: "asked by {email}",
       failed: "That did not save.",
+      shipping: "Shipping now",
     },
     /** A count of audio lines, as its number asks. */
     lineOne: "{n} line",
