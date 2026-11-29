@@ -262,6 +262,8 @@ L.OPT_RELOAD_NOW = "立即重新载入"
 L.OPT_LATER = "稍后"
 
 -- Azeroth's Compendium, on Spoken's page.
+L.BROWSE_ZONES = "区域图片"
+L.BROWSE_ZONE_FILTERED = "该区域没有符合典籍筛选条件的条目。"
 L.OPT_COMPENDIUM_TITLE = "艾泽拉斯百科"
 L.OPT_COMPENDIUM_OPEN = "打开艾泽拉斯百科"
 L.OPT_COMPENDIUM_FONT_SIZE = "文字大小"

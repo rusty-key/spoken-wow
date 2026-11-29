@@ -24,7 +24,13 @@ when Places is installed.
 in the window and on the quest log's details page beside the map. The beside-the-map page also
 has a button that opens the place in the tab.
 
-## The list
+## Browsing by zone
+
+On the Places tab, choose a zone picture on the left to list its story, areas, and dungeons on the right. Select a row to read its story. Back returns to the same zone. Discovered Only and Voiced Only filter the entries.
+
+Quests, Readables, and Bosses use the same layout for their own entries. The Zone Pictures checkbox in the filter menu switches between the pictures and the full index across tabs.
+
+## The full Places index
 
 First Azeroth's banner, which opens the world's story. Nothing is listed or counted under it, and it is
 never locked: the line under its name says how many continents and zones the tab holds. Then a banner

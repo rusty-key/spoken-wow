@@ -44,6 +44,7 @@ _G.GetSubZoneText = function() return "" end
 _G.tinsert = _G.tinsert or table.insert
 _G.GameFontHighlight = _G.GameFontHighlight or { GetFont = function() return "font.ttf", 12 end }
 
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 local Z = H.NewZoneLore()
 -- The world's name is the client's: no story of its own to take it from.
 local mapName = Z.GetMapName

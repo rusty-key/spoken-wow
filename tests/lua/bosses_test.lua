@@ -150,6 +150,8 @@ end
 Expect("the tab is registered once the world is up", SpokenCompendium:Tab("bosses") ~= nil, false)
 Bosses:InitDB()
 Bosses:SetupBosses()
+-- Exercise the hierarchical index selected from the filter menu.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 local tab = SpokenCompendium:Tab("bosses")
 Expect("...after Setup", tab ~= nil and tab.label, "Bosses")
 Expect("...a tab of its own after the readables'", tab.order, 3)

@@ -61,7 +61,7 @@ local function Shown()
     local labels = {}
     local function Collect(frame)
         for _, child in ipairs(frame.children or {}) do
-            if child.row and child.shown ~= false then table.insert(labels, child.label.text) end
+            if child.entry and child.shown ~= false then table.insert(labels, child.label.text) end
             Collect(child)
         end
     end

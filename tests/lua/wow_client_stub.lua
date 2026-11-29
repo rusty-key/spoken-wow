@@ -1464,6 +1464,7 @@ function M.LoadSpoken(addonDirectory)
     dofile(addonDirectory .. "Data/Dungeons.lua")
     dofile(addonDirectory .. "UI/TextView.lua")
     dofile(addonDirectory .. "UI/Compendium.lua")
+    dofile(addonDirectory .. "UI/ZoneBrowser.lua")
     local env = _G.SpokenEnv
     env.Addon:InitDB()
     env.Texts:Load()

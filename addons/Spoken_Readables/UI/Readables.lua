@@ -333,16 +333,18 @@ local function DungeonReadables(mapID, map, into)
 	return into
 end
 
--- Every readable under `mapID`, its city's and its dungeons' included, each once.
-local function ReadablesIn(mapID, into)
+local function ZoneBooks(mapID, into)
 	into = into or {}
-	local zone = Index().zones[mapID]
-	if zone then
-		for _, ids in pairs(zone) do
-			for _, id in ipairs(ids) do into[id] = true end
-		end
+	for _, ids in pairs(Index().zones[mapID] or {}) do
+		for _, id in ipairs(ids) do into[id] = true end
 	end
 	for map in pairs(Index().dungeons[mapID] or {}) do DungeonReadables(mapID, map, into) end
+	return into
+end
+
+-- Every readable under `mapID`, its city's and its dungeons' included, each once.
+local function ReadablesIn(mapID, into)
+	into = ZoneBooks(mapID, into)
 	for city, around in pairs(CITY_IN) do
 		if around == mapID then ReadablesIn(city, into) end
 	end
@@ -693,8 +695,6 @@ end
 -- A banner for each continent, its zones' lines under it; Other Lands' and Battlegrounds'; then
 -- the groups' banners.
 local function BuildRows()
-	voiced = {}
-	titles = {}
 	if not ByZone() then return TypeRows() end
 	local out = {}
 	local function Add(rows) for _, row in ipairs(rows) do table.insert(out, row) end end
@@ -848,32 +848,37 @@ local function Holder(chosen)
 	return { zones = "lands" }
 end
 
+local function ShowBook(bookPage, id)
+	local place = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books[id] or {}
+	local where
+	if place.event then
+		where = L.GROUP_EVENTS
+	elseif place.wide then
+		where = L.GROUP_WIDE
+	elseif place.zones and #place.zones > 0 then
+		where = InZones(place.zones)
+	else
+		where = L.GROUP_UNKNOWN
+	end
+	local icon = TypeIcon(Index().typeOf[id], id)
+	if not Found(id) and not Unlocked() then
+		bookPage:Show({ title = Name(id), subtitle = where, text = L.READABLE_NOT_FOUND, icon = icon })
+		return
+	end
+	local words = Words(id)
+	bookPage:Show({ title = Name(id), subtitle = where, text = words, target = id,
+		icon = icon, unwritten = words == "" })
+end
+
 local function ShowEntry()
+	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if not page then return end
 	if not selection then
 		page:Show({ title = L.COMPENDIUM_READABLES, subtitle = Count(Tally(Index().all)), icon = READABLES_ICON })
 		return
 	end
 	if selection.book then
-		local id = selection.book
-		local place = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books[id] or {}
-		local where
-		if place.event then
-			where = L.GROUP_EVENTS
-		elseif place.wide then
-			where = L.GROUP_WIDE
-		elseif place.zones and #place.zones > 0 then
-			where = InZones(place.zones)
-		else
-			where = L.GROUP_UNKNOWN
-		end
-		if not Found(id) and not Unlocked() then
-			page:Show({ title = Name(id), subtitle = where, text = L.READABLE_NOT_FOUND, icon = TypeIcon(Index().typeOf[id], id) })
-			return
-		end
-		local words = Words(id)
-		page:Show({ title = Name(id), subtitle = where, text = words, target = id,
-			icon = TypeIcon(Index().typeOf[id], id), unwritten = words == "" })
+		ShowBook(page, selection.book)
 		return
 	end
 	-- A zone, a continent, a group, a type: where it is and what it holds. A kind of writing across
@@ -1122,6 +1127,7 @@ end
 
 function SpokenReadables:RefreshReadables(scrollToSelection)
 	if not list then return end
+	titles, voiced = {}, {}
 	if not selection then
 		LandOnPlayer()
 		scrollToSelection = true
@@ -1164,7 +1170,11 @@ local function Build(panel)
 
 	page = C.NewPage(C.PageHolder(panel, list), SpokenReadables, PLAY, REPORT)
 	-- Text Size, on Spoken's page, fires no game event: the page is drawn again at the new size.
-	if Spoken and Spoken.RegisterCallback then Spoken:RegisterCallback("COMPENDIUM_FONT_CHANGED", ShowEntry) end
+	if Spoken and Spoken.RegisterCallback then
+		Spoken:RegisterCallback("COMPENDIUM_FONT_CHANGED", function()
+			if panel.browser and panel.browser.expanded then SpokenReadables:RefreshReadables() else ShowEntry() end
+		end)
+	end
 	panel.page = page
 	SpokenReadables.readables = panel
 end
@@ -1215,15 +1225,45 @@ function SpokenReadables:ShowReadables(bookId)
 		list:ClearSearch()
 		filter = ""
 	end
-	SpokenCompendium:Open("readables")
+	local at = bookId and Index().at[bookId]
+	SpokenCompendium:Open("readables", bookId ~= nil, at and at.mapID)
 	SpokenCompendium:Expand()
 	SpokenReadables:RefreshReadables(true)
+end
+
+local function ContinentProgress(zones)
+	local books = {}
+	for zone in pairs(zones) do ZoneBooks(zone, books) end
+	return Tally(books)
+end
+
+local function ZoneEntries(mapID)
+	local entries = {}
+	for id in pairs(ZoneBooks(mapID)) do
+		local found = Found(id)
+		if (not OnlyFound() or found) and (not OnlyVoiced() or Voiced(id)) then
+			table.insert(entries, { id = id, kind = "readable", book = id, label = Name(id), queueOnShift = true,
+				icon = SpokenReadables:ReadableIcon(Index().typeOf[id], id), locked = not found and not Unlocked() })
+		end
+	end
+	return entries
 end
 
 function SpokenReadables:SetupReadables()
 	if not SpokenCompendium or SpokenCompendium:Tab("readables") then return end
 	SpokenCompendium:Register("readables", {
 		label = L.COMPENDIUM_READABLES,
+		browseZones = function() return Index().zones end,
+		zoneEntries = ZoneEntries,
+		buildInline = function(holder, resize)
+			local bookPage = C.NewPage(holder, SpokenReadables, PLAY, REPORT, {
+				top = 14, right = 20, titleSize = 18, noFace = true,
+				backplate = { full = 400, height = 62 }, inlineHeight = resize,
+			})
+			return function(id) ShowBook(bookPage, id) end
+		end,
+		zoneProgress = function(mapID) return Tally(ZoneBooks(mapID)) end,
+		continentProgress = ContinentProgress,
 		order = 2,
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,

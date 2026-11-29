@@ -813,7 +813,7 @@ function C:Window()
 end
 
 --- Show `key`'s tab in the window, building either the first time.
-function C:Select(key)
+function C:Select(key, detail, zone)
 	if not C.tabs[key] or not Enabled(C.tabs[key]) then return end
 	self:Window()
 	LayOutTabs()
@@ -823,6 +823,13 @@ function C:Select(key)
 		if tab.panel then tab.panel:SetShown(k == key) end
 	end
 	local panel = Panel(key)
+	if panel.browser then
+		panel.browser.detail = detail == true
+		if zone then
+			panel.browser.selected = zone
+			panel.browser.revealContinent = zone
+		end
+	end
 	panel:Show()
 	PaintTabs()
 	if previous ~= key and window:IsShown() and C.tabs[key].onShow then C.tabs[key].onShow(panel) end
@@ -833,8 +840,8 @@ function C:Select(key)
 end
 
 --- Open the window on `key`'s tab.
-function C:Open(key)
-	local panel = self:Select(key)
+function C:Open(key, detail, zone)
+	local panel = self:Select(key, detail, zone)
 	if panel and not window:IsShown() then window:Show() end
 	return panel
 end
@@ -1047,6 +1054,11 @@ local function Light(row)
 		row.edge:Hide()
 	end
 	row.wash:SetAlpha(chosen and 1 or 0.55)
+	if style == "zoneCard" and row.cardEdges then
+		local border = chosen and EDGE_INK or { 0.49, 0.38, 0.22, 0.65 }
+		for _, edge in ipairs(row.cardEdges) do edge:SetColorTexture(unpack(border)) end
+		row.cardBackground:SetColorTexture(0.16, 0.12, 0.075, chosen and 0.8 or (over and 0.6 or 0.35))
+	end
 	if row.glow then
 		ShowAll(row.glow, style == "banner" and row.bannerArt and (over or chosen))
 		for _, part in ipairs(row.glow) do part:SetAlpha(chosen and 0.25 or 0.15) end
@@ -1083,6 +1095,9 @@ List.__index = List
 function C.NewList(panel, opts)
 	local list = setmetatable({ panel = panel, opts = opts, rows = {}, filter = "" }, List)
 	table.insert(lists, list)
+	if panel.tab and panel.tab.zoneEntries and C.PrepareZoneBrowser then
+		C.PrepareZoneBrowser(list, Pad.Retarget)
+	end
 	local left, _, top = C.Margins()
 	local filtered = opts.only ~= nil or opts.checks ~= nil or opts.arrange ~= nil
 
@@ -1443,6 +1458,14 @@ end
 -- line would otherwise keep the banner's bar.
 local function ShowStyle(row, style)
 	if row.bannerParts and style ~= "banner" then ShowAll(row.bannerParts, false) end
+	if row.continentIcon then row.continentIcon:Hide() end
+	if style ~= "zoneCard" then
+		if row.progress then row.progress:Hide() end
+		if row.cardBackground then
+			row.cardBackground:Hide()
+			ShowAll(row.cardEdges, false)
+		end
+	end
 	if style ~= nil then row.status:Hide() end
 	row.bannerArt = style == "banner" and row.bannerArt
 end
@@ -1456,11 +1479,11 @@ local function Toggle(row, item, onlyFound, bar)
 	local count = item.found or item.count or 0
 	-- A card with nothing inside it (a dungeon's, a city with no areas) has nothing to open: no
 	-- button, rather than a disabled one that does nothing.
-	if (item.total or count) <= 0 then
+	if not item.continentHeader and (item.total or count) <= 0 then
 		row.toggle:Hide()
 		return
 	end
-	local opens = not item.locked and not (onlyFound and count == 0)
+	local opens = not item.locked and (item.continentHeader or not (onlyFound and count == 0))
 	if bar then
 		-- The banner's own sign, white art in the bar's gold, dim where there is nothing to open.
 		row.toggle:SetSize(SIGN_SIZE, SIGN_SIZE)
@@ -1489,6 +1512,9 @@ local function Toggle(row, item, onlyFound, bar)
 	row.toggle:Show()
 end
 
+do
+local CARD_GAP, CARD_HEIGHT = 6, 52
+
 local function GapAbove(items, i)
 	local item, before = items[i], items[i - 1]
 	if not before then return FIRST_GAP end
@@ -1500,6 +1526,7 @@ local function GapAbove(items, i)
 end
 
 local function RowHeight(item)
+	if item.style == "zoneCard" then return CARD_HEIGHT end
 	if item.style == "banner" then return BANNER_ROW end
 	if item.style == "group" then return GROUP_ROW end
 	return LEAF_ROW
@@ -1508,7 +1535,90 @@ end
 -- The gap above `items[i]` and its height, in whole screen pixels: unrounded, a 28 bar at 33.6 px drew 33 px
 -- tall here and 34 there.
 local function RowSpan(child, items, i)
-	return Pixels(child, GapAbove(items, i), 0), Pixels(child, RowHeight(items[i]), 1)
+	local item, before = items[i], items[i - 1]
+	local height = Pixels(child, RowHeight(item), 1)
+	if item.style == "zoneCard" then
+		if item.column == 2 then return -height, height end
+		if before and before.style == "zoneCard" then return Pixels(child, CARD_GAP, 0), height end
+	end
+	return Pixels(child, GapAbove(items, i), 0), height
+end
+
+local function Outline(frame, r, g, b, a)
+	local edges = {}
+	local corners = {
+		{ "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+		{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" },
+	}
+	for i, points in ipairs(corners) do
+		local edge = frame:CreateTexture(nil, "BORDER", nil, 1)
+		edge:SetPoint(points[1], frame, points[1])
+		edge:SetPoint(points[2], frame, points[2])
+		if i <= 2 then edge:SetHeight(1) else edge:SetWidth(1) end
+		edge:SetColorTexture(r, g, b, a)
+		edges[i] = edge
+	end
+	return edges
+end
+
+local function DrawProgress(row, item)
+	local bar = row.progress
+	if not bar then
+		bar = CreateFrame("StatusBar", nil, row)
+		bar:SetHeight(13)
+		bar:SetStatusBarTexture([[Interface\TargetingFrame\UI-StatusBar]])
+		bar:SetStatusBarColor(0.27, 0.56, 0.15)
+		bar:SetMinMaxValues(0, 1)
+		local background = bar:CreateTexture(nil, "BACKGROUND")
+		background:SetAllPoints(bar)
+		background:SetColorTexture(0, 0, 0, 0.78)
+		Outline(bar, 0.43, 0.36, 0.24, 0.95)
+		bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		bar.text:SetPoint("CENTER")
+		row.progress = bar
+	end
+	bar:ClearAllPoints()
+	if item.continentHeader then
+		bar:SetWidth(112)
+		bar:SetPoint("RIGHT", row, "RIGHT", -ROW_END, 0)
+	else
+		bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 48, 9)
+		bar:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -7, 9)
+	end
+	bar:SetValue(Share(item))
+	bar.text:SetText(Number(item.count) .. " / " .. Number(item.total))
+	bar:Show()
+	return bar
+end
+
+local function DrawCard(row, item)
+	if not row.cardBackground then
+		row.cardBackground = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+		row.cardBackground:SetAllPoints(row)
+		row.cardEdges = Outline(row, 0.49, 0.38, 0.22, 0.65)
+	end
+
+	local art = C.PlaceIcon(item.mapID, item.dungeon)
+	row.toggle:ClearAllPoints()
+	row.toggle:SetVertexColor(1, 1, 1)
+	row.toggle:SetAlpha(1)
+	row.toggle:SetDesaturated(false)
+	row.toggle:SetTexture(art.icon)
+	row.toggle:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
+	row.toggle:SetSize(34, 34)
+	row.toggle:SetPoint("LEFT", row, "LEFT", 7, 0)
+	row.toggle:Show()
+	row.lock:Hide()
+	row.count:Hide()
+	RowFont(row, "zoneCard", "GameFontNormalSmall")
+	row.label:SetPoint("LEFT", row, "LEFT", 48, 9)
+	row.label:SetPoint("RIGHT", row, "RIGHT", -7, 9)
+	row.label:SetText(item.label)
+	Tint(row.label, NAME_INK)
+
+	DrawProgress(row, item)
+	row.cardBackground:Show()
+	ShowAll(row.cardEdges, true)
 end
 
 local function DrawBanner(row, item, onlyFound)
@@ -1542,14 +1652,30 @@ local function DrawBanner(row, item, onlyFound)
 	row.lock:SetPoint("RIGHT", row, "RIGHT", -ROW_END, 0)
 	row.count:SetPoint("RIGHT", row, "RIGHT", -ROW_END, row.bannerArt and TEXT_LIFT or 0)
 	row.lock:SetShown(locked and true or false)
-	row.count:SetShown(not locked)
+	row.count:SetShown(not locked and not item.continentHeader)
+	local progress = item.continentHeader and DrawProgress(row, item)
 	RowFont(row, "banner", "GameFontNormal", "GameFontHighlightSmall")
 	Tint(row.count, BANNER_INK)
 	row.count:SetText(item.total and item.total > 0 and (Number(item.count) .. "/" .. Number(item.total)) or "")
 	-- Both on the bar's middle line, by their own middle.
 	if row.label.SetJustifyV then row.label:SetJustifyV("MIDDLE"); row.count:SetJustifyV("MIDDLE") end
-	row.label:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
-	row.label:SetPoint("RIGHT", locked and row.lock or row.count, "LEFT", -8, 0)
+	if item.continentHeader then
+		if not row.continentIcon then
+			local icon = row:CreateTexture(nil, "ARTWORK")
+			icon:SetSize(20, 20)
+			icon:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
+			row.continentIcon = icon
+		end
+		local icon = row.continentIcon
+		local art = C.PlaceIcon(item.continentHeader)
+		icon:SetTexture(art.icon)
+		icon:SetTexCoord(unpack(art.iconCrop or { 0, 1, 0, 1 }))
+		icon:Show()
+		row.label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+	else
+		row.label:SetPoint("LEFT", row, "LEFT", BANNER_TEXT, 0)
+	end
+	row.label:SetPoint("RIGHT", progress or (locked and row.lock or row.count), "LEFT", -8, 0)
 	if item.locked then Tint(row.label, LOCKED_INK) else Tint(row.label, NAME_INK) end
 	row.label:SetShadowColor(0, 0, 0, 1)
 	row.label:SetShadowOffset(0, -1)
@@ -1657,13 +1783,21 @@ function List:Render()
 		y = y + gap
 		row:SetHeight(height)
 		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
-		row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
+		if item.column == 1 then
+			row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
+			row:SetPoint("TOPRIGHT", self.child, "TOP", -CARD_GAP / 2, -y)
+		elseif item.column == 2 then
+			row:SetPoint("TOPLEFT", self.child, "TOP", CARD_GAP / 2, -y)
+			row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
+		else
+			row:SetPoint("TOPLEFT", self.child, "TOPLEFT", LIST_LEFT, -y)
+			row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -LIST_RIGHT, -y)
+		end
 		y = y + height
 
 		ShowStyle(row, item.style)
 		local nest = item.style ~= "banner" and item.nest or 0
-		local indent = (underBanner and UNDER_BANNER_IN or 0) + nest * NEST_STEP
+		local indent = (underBanner and not item.column and UNDER_BANNER_IN or 0) + nest * NEST_STEP
 		row.indent = indent
 		row.label:ClearAllPoints()
 		row.lock:ClearAllPoints()
@@ -1673,12 +1807,16 @@ function List:Render()
 			DrawBanner(row, item, onlyFound)
 		elseif item.style == "group" then
 			DrawGroup(row, item, indent, onlyFound)
+		elseif item.style == "zoneCard" then
+			DrawCard(row, item)
 		else
 			DrawLeaf(row, item, indent)
 		end
 		-- A single row's light starts at the step's column, its gold edge over it.
 		local lit = indent
-		if item.style ~= "banner" and (nest > 0 or underBanner) then lit = indent - (NEST_STEP - RAIL_X) - 0.5 end
+		if item.style ~= "banner" and not item.column and (nest > 0 or underBanner) then
+			lit = indent - (NEST_STEP - RAIL_X) - 0.5
+		end
 		row.wash:ClearAllPoints()
 		row.wash:SetPoint("TOPLEFT", row, "TOPLEFT", lit, 0)
 		row.wash:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
@@ -1729,6 +1867,7 @@ function List:ScrollToSelection(items)
 	end
 	return false
 end
+end
 
 --- Whether the list as last drawn holds a row `test(item)` says yes to.
 function List:ListsAny(test)
@@ -1761,6 +1900,9 @@ end
 
 C.WORLD = 947
 C.CONTINENTS = { 1414, 1415 } -- Kalimdor, the Eastern Kingdoms
+-- Forever's client can attach Zephras Isle to the Eastern Kingdoms even though it is a
+-- separate island in the Compendium. Keep it in Other Lands on every client.
+local NOT_ON_CONTINENT = { [2521] = true } -- Zephras Isle
 -- Where the client cannot say (C_Map's parents), Classic's own map ids: Kalimdor's zones and
 -- cities, then the Eastern Kingdoms'.
 local KNOWN_CONTINENT = {}
@@ -1803,9 +1945,14 @@ local continentCache = {}
 --- The continent a zone is on: up the game's map tree until one is reached, else Classic's ids.
 function C.ContinentOf(mapID)
 	if continentCache[mapID] ~= nil then return continentCache[mapID] or nil end
+	if NOT_ON_CONTINENT[mapID] then
+		continentCache[mapID] = false
+		return nil
+	end
 	local found
 	local current, steps = mapID, 0
 	while current and steps < 8 and C_Map and C_Map.GetMapInfo do
+		if NOT_ON_CONTINENT[current] then break end
 		local info = C_Map.GetMapInfo(current)
 		local parent = info and info.parentMapID
 		if not parent or parent == 0 then break end
@@ -1883,7 +2030,7 @@ function C.PageHolder(panel, list)
 	if type(inset.NineSlice) == "table" and inset.NineSlice.SetFrameLevel then
 		inset.NineSlice:SetFrameLevel(holder:GetFrameLevel() + 5)
 	end
-	return holder
+	return panel.browser and panel.browser:Mount(holder) or holder
 end
 
 --------------------------------------------------------------------------------
@@ -2006,8 +2153,18 @@ end
 --- as the cursor moves down it.
 function Pad.Retarget()
 	if not (joined and SmartNavigation and SmartNavigation.SetScrollFrameForFrame) or CombatRestricted() then return end
-	local page = not minimized and ShownPage()
-	SmartNavigation:SetScrollFrameForFrame(window, page and page.body.frame or nil)
+	local scroll
+	if not minimized then
+		local tab = active and C.tabs[active]
+		local browser = tab and tab.panel and tab.panel.browser
+		if browser and browser.results:IsVisible() then
+			scroll = browser.scroll
+		else
+			local page = ShownPage()
+			scroll = page and page.body.frame
+		end
+	end
+	SmartNavigation:SetScrollFrameForFrame(window, scroll)
 end
 
 --- Every tab whose part is on, built now: as the window joins the manager (`joining`), or while
@@ -2515,8 +2672,8 @@ local SPELLBOOK_PAGE = { file = ZONES_ART .. "spellbook-Page-Right-C60", coords 
 --- `look`, where given, changes the page's art from the spellbook's for the Compendium:
 --- { art = { file, coords } the parchment; top, right, the heading's room from the page's top and
 --- its right edge; titleSize; oneLine, a title cut short at one line rather than two; backplate = { full,
---- height }; noFace, no round picture by the title unless an entry has `face` }. Spoken Places' page beside the map is the quest
---- log's details page this way.
+--- height }; noFace, no round picture by the title unless an entry has `face`; inlineHeight(height),
+--- reports the full page height to the list that scrolls it }.
 function C.NewPage(parent, addon, play, report, look)
 	look = look or {}
 	local top, right = look.top or TOP, look.right or RIGHT
@@ -2524,7 +2681,7 @@ function C.NewPage(parent, addon, play, report, look)
 	local self = setmetatable({ playing = play, reporting = report, defaultPlaying = play,
 		defaultReporting = report, top = top, right = right,
 		titleSize = titleSize, extra = {}, shift = 0, ink = INK, link = LINK, addon = addon,
-		noFace = look.noFace }, Page)
+		noFace = look.noFace, inlineHeight = look.inlineHeight }, Page)
 	local frame = CreateFrame("Frame", nil, parent)
 	frame:SetAllPoints()
 	self.frame = frame
@@ -2656,7 +2813,7 @@ function C.NewPage(parent, addon, play, report, look)
 	-- A narrower page can wrap the title onto its second line.
 	frame:HookScript("OnSizeChanged", function() self:PlaceDivider() end)
 
-	local body = SpokenTextView.Create(frame, addon)
+	local body = SpokenTextView.Create(frame, addon, look.inlineHeight ~= nil)
 	body.cameraPlace = look.place
 	body.frame:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 6, -2)
 	body.frame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -right, PAD - 6)
@@ -2665,6 +2822,9 @@ function C.NewPage(parent, addon, play, report, look)
 	-- Text cut off at an edge fades into the parchment under it.
 	if file then body:SetFadeSource(frame, file, coords) end
 	self.body = body
+	if self.inlineHeight then
+		body.child:HookScript("OnSizeChanged", function() self:PlaceDivider() end)
+	end
 	Pad.NoStop(body.bar)
 	table.insert(Pad.pages, self)
 	if not self.noFace then self:MakeFace() end
@@ -2944,7 +3104,13 @@ function Page:PlaceDivider()
 	if not title or title <= 0 then title = self.titleSize end
 	local under = self.top + title + 2 + (self.sub:GetHeight() or 0)
 	local face = self.face and (self.top - 4 + FACE_SIZE) or 0
-	self.divider:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", -6 - self.shift, -(10 + math.max(0, face - under)))
+	local offset = 10 + math.max(0, face - under)
+	self.divider:SetPoint("TOPLEFT", self.sub, "BOTTOMLEFT", -6 - self.shift, -offset)
+	if self.inlineHeight and self.body then
+		local view = self.body
+		local height = under + offset + self.divider:GetHeight() + 2 + view.child:GetHeight() + PAD - 6
+		self.inlineHeight(height)
+	end
 end
 
 --- entry = { title, subtitle, onSubtitle, text, target = what Play and Report act on, or nil for

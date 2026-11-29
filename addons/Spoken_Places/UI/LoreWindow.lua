@@ -532,7 +532,6 @@ end
 -- The list: a banner for each continent, its zones' lines under it, and the opened zones'
 -- areas. While searching, every match a click could reach, with what holds it opened to show it.
 local function BuildRowList()
-	voiced = {}
 	local list = {}
 	local function Add(rows) for _, row in ipairs(rows) do table.insert(list, row) end end
 	local searching = filter ~= ""
@@ -662,6 +661,7 @@ local function AreaIcon(mapID, key)
 end
 
 local function ShowEntry()
+	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if selection.dungeons then
 		local zone = selection.dungeons
 		page:Show({ title = L.DUNGEONS, subtitle = InAndCount(zone, DungeonCount(zone)) })
@@ -829,6 +829,7 @@ function SpokenPlaces:RefreshLoreWindow(scrollToSelection)
 	if not list then
 		return
 	end
+	voiced = {}
 	if not selection then
 		LandOnPlayer()
 		scrollToSelection = true
@@ -930,12 +931,61 @@ function SpokenPlaces:ShowLoreFor(mapID, areaKey)
 	selection = { mapID = mapID, key = areaKey }
 	list:ClearSearch()
 	SetFilter("")
-	SpokenCompendium:Open("places")
+	local zone = areaKey and (self:DungeonOf(mapID, areaKey) or self:AreaZone(mapID, areaKey)) or mapID
+	SpokenCompendium:Open("places", true, zone)
 	-- Asked for an entry, so show it: a window closed collapsed would reopen as the bare list.
 	SpokenCompendium:Expand()
 	SpokenPlaces:RefreshLoreWindow(true)
 end
 
+
+local function EachZoneStory(zone, visit)
+	visit(zone, nil, ZoneName(zone))
+	for _, area in ipairs(Areas(zone)) do
+		visit(area.mapID, area.key, area.entry.name or area.key)
+	end
+	for _, dungeon in ipairs(DungeonsIn(zone)) do
+		visit(dungeon.mapID, dungeon.key, dungeon.name, dungeon.dungeon)
+	end
+end
+
+local function ZoneProgress(zone, seen)
+	local found, total = 0, 0
+	EachZoneStory(zone, function(mapID, key)
+		if seen then
+			local id = mapID .. ":" .. (key or "")
+			if seen[id] then return end
+			seen[id] = true
+		end
+		if not OnlyVoiced() or Voiced(mapID, key) then
+			total = total + 1
+			if Found(mapID, key) then found = found + 1 end
+		end
+	end)
+	return found, total
+end
+
+local function ContinentProgress(zones)
+	local seen, found, total = {}, 0, 0
+	for zone in pairs(zones) do
+		local f, t = ZoneProgress(zone, seen)
+		found, total = found + f, total + t
+	end
+	return found, total
+end
+
+local function ZoneEntries(zone)
+	local entries = {}
+	EachZoneStory(zone, function(mapID, key, label, dungeon)
+		local locked = SpokenPlaces:IsLocked(mapID, key)
+		if (not locked or not OnlyFound()) and (not OnlyVoiced() or Voiced(mapID, key)) then
+			local art = dungeon and C.PlaceIcon(nil, dungeon) or (key and AreaIcon(mapID, key) or C.PlaceIcon(zone))
+			table.insert(entries, { id = mapID .. ":" .. (key or ""), mapID = mapID, key = key,
+				label = label, icon = art.icon, locked = locked, kind = key and "subzone" or "zone", queueOnShift = key ~= nil })
+		end
+	end)
+	return entries
+end
 
 function SpokenPlaces:SetupLoreWindow()
 	if list then
@@ -943,6 +993,11 @@ function SpokenPlaces:SetupLoreWindow()
 	end
 	SpokenCompendium:Register("places", {
 		label = L.COMPENDIUM_PLACES,
+		browseZones = function() return SpokenPlaces.Zones end,
+		zoneEntries = ZoneEntries,
+		zoneProgress = ZoneProgress,
+		continentProgress = ContinentProgress,
+		zoneName = ZoneName,
 		order = 1,
 		build = BuildPanel,
 		-- A place found since the window last opened is listed now. Come back to from another tab,
@@ -981,7 +1036,7 @@ function SpokenPlaces:SetupLoreWindow()
 		local p = CreateFrame("Frame", nil, window)
 		p:SetAllPoints(window)
 		p:Hide()
-		tab.panel = p
+		tab.panel, p.tab = p, tab
 		BuildPanel(p)
 		p:Refresh()
 	end

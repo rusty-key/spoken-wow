@@ -559,6 +559,7 @@ function Bosses:Head(map, boss)
 end
 
 local function ShowEntry()
+	if list and list.panel.browser and list.panel.browser.results:IsShown() then return end
 	if not page then return end
 	if not selection then
 		page:Show({ title = L.COMPENDIUM_BOSSES, subtitle = Count(Tally(AllZones())), icon = SECTION_ICON })
@@ -687,12 +688,12 @@ local function Build(panel)
 	Bosses.bosses, Bosses.list = panel, list
 end
 
-local function OpenTab()
+local function OpenTab(detail, zone)
 	if list then
 		list:ClearSearch()
 		filter = ""
 	end
-	SpokenCompendium:Open("bosses")
+	SpokenCompendium:Open("bosses", detail, zone)
 	SpokenCompendium:Expand()
 	Bosses:RefreshBosses(true)
 end
@@ -704,6 +705,11 @@ function Bosses:ShowBosses()
 	OpenTab()
 end
 
+-- Instance map IDs and outdoor UI map IDs belong to different namespaces.
+local function DungeonCard(map)
+	if map then return "dungeon:" .. map end
+end
+
 --- Open the Compendium on one boss's page, its dungeon and continent opened round it. A boss Found
 --- Only leaves out has no row: the bosses open where the player stands.
 function Bosses:ShowBoss(map, key)
@@ -713,13 +719,74 @@ function Bosses:ShowBoss(map, key)
 	if not Index().world[map] then dungeonOpen[map] = true end
 	local zone = BossZone(map, key)
 	if zone then OpenAround(zone) end
-	OpenTab()
+	OpenTab(true, Index().world[map] and zone or DungeonCard(map))
+end
+
+local function BrowseCards(add)
+	local index = Index()
+	for zone, maps in pairs(index.zones) do
+		local outdoors = false
+		for map in pairs(maps) do
+			if index.world[map] then
+				outdoors = true
+			else
+				add(DungeonCard(map), zone, map)
+			end
+		end
+		if outdoors then add(zone, zone) end
+	end
+end
+
+local function ZoneProgress(zone, dungeon)
+	if dungeon then return TallyOf(dungeon, zone) end
+	local found, total = 0, 0
+	for map in pairs(Index().zones[zone]) do
+		if Index().world[map] then
+			local met, all = TallyOf(map, zone)
+			found, total = found + met, total + all
+		end
+	end
+	return found, total
+end
+
+local function ContinentProgress(zones)
+	local list = {}
+	for zone in pairs(zones) do table.insert(list, zone) end
+	return Tally(list)
+end
+
+local function ZoneEntries(zone, dungeon)
+	local entries = {}
+	local function Add(map, bosses)
+		for _, boss in ipairs(bosses) do
+			local met = Found(map, boss.key)
+			if met or not OnlyFound() then
+				table.insert(entries, { id = map .. ":" .. boss.key, kind = "boss", map = map, key = boss.key,
+					label = ShownName(map, boss), icon = SKULLS[BossBullet(map)], locked = not met and not Unlocked() })
+			end
+		end
+	end
+	local index = Index()
+	local maps = index.zones[zone]
+	if dungeon then
+		Add(dungeon, maps[dungeon])
+	else
+		for map, bosses in pairs(maps) do
+			if index.world[map] then Add(map, bosses) end
+		end
+	end
+	return entries
 end
 
 function Bosses:SetupBosses()
 	if not SpokenCompendium or SpokenCompendium:Tab("bosses") then return end
 	SpokenCompendium:Register("bosses", {
 		label = L.COMPENDIUM_BOSSES,
+		browseCards = BrowseCards,
+		currentCard = function() return DungeonCard(Bosses:InstanceMap()) end,
+		zoneEntries = ZoneEntries,
+		zoneProgress = ZoneProgress,
+		continentProgress = ContinentProgress,
 		order = 3,
 		build = Build,
 		open = function() Bosses:ShowBosses() end,

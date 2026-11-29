@@ -282,6 +282,8 @@ L.WELCOME_DONE = "Terminé"
 L.WELCOME_PACK_WHERE = "Téléchargez-en un sous Tous les paramètres, sur la page de Quêtes, Lieux ou Lectures."
 
 -- Azeroth's Compendium, on Spoken's page.
+L.BROWSE_ZONES = "Images des zones"
+L.BROWSE_ZONE_FILTERED = "Aucune entrée de cette zone ne correspond aux filtres du compendium."
 L.OPT_COMPENDIUM_TITLE = "Compendium d'Azeroth"
 L.OPT_COMPENDIUM_OPEN = "Ouvrir le Compendium d'Azeroth"
 L.OPT_COMPENDIUM_FONT_SIZE = "Taille du texte"

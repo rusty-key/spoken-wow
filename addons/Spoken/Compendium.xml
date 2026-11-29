@@ -6,4 +6,5 @@
     <Include file="Data\Dungeons.lua"/>
     <Include file="UI\TextView.lua"/>
     <Include file="UI\Compendium.lua"/>
+    <Include file="UI\ZoneBrowser.lua"/>
 </Ui>

@@ -1928,7 +1928,9 @@ out the quests no voice pack has the offer, the progress or the hand-in of, with
 only what it lists. That switch and both filters are kept in
 `SpokenQuestsSettings.global.Compendium`.
 
-The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
+On the Quests tab, select a zone picture to list its quests, then select a quest for its page. Turn off Zone Pictures in the filter menu to browse the full index, including class and profession quests.
+
+The Quests tab's list uses the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
 for each zone with quests (a city a line inside its zone's); an Other Lands banner holding
 a line for each zone on no continent the client knows (Zephras Isle, whose map hangs under
 Azeroth), as the Places tab lists them; a Battlegrounds banner holding Alterac Valley, Warsong

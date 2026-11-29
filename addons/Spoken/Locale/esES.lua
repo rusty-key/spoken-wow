@@ -285,6 +285,8 @@ L.WELCOME_DONE = "Hecho"
 L.WELCOME_PACK_WHERE = "Descarga uno en Toda la configuración, en la página de Misiones, Lugares o Lecturas."
 
 -- Azeroth's Compendium, on Spoken's page.
+L.BROWSE_ZONES = "Imágenes de zonas"
+L.BROWSE_ZONE_FILTERED = "Ninguna entrada de esta zona coincide con los filtros del compendio."
 L.OPT_COMPENDIUM_TITLE = "Compendio de Azeroth"
 L.OPT_COMPENDIUM_OPEN = "Abrir el Compendio de Azeroth"
 L.OPT_COMPENDIUM_FONT_SIZE = "Tamaño del texto"

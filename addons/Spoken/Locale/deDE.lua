@@ -262,6 +262,8 @@ L.OPT_RELOAD_NOW = "Jetzt neu laden"
 L.OPT_LATER = "Später"
 
 -- Azeroth's Compendium, on Spoken's page.
+L.BROWSE_ZONES = "Zonenbilder"
+L.BROWSE_ZONE_FILTERED = "Für diese Zone gibt es keine Einträge, die deinen Kompendiumsfiltern entsprechen."
 L.OPT_COMPENDIUM_TITLE = "Kompendium von Azeroth"
 L.OPT_COMPENDIUM_OPEN = "„Kompendium von Azeroth“ öffnen"
 L.OPT_COMPENDIUM_FONT_SIZE = "Textgröße"

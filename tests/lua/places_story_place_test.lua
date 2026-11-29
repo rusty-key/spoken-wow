@@ -94,6 +94,8 @@ Z:Set("highlightOpacity", 0)
 Spoken:StopAll()
 for _, file in ipairs({ "UI/LorePage" }) do assert(loadfile(PLACES .. file .. ".lua"))("Spoken_Places", Z) end
 Z.Zones[1414] = { name = "Kalimdor", full = "West." }
+-- These checks follow rows in the full hierarchical index.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 Z:SetupLoreWindow()
 Z:ToggleLoreWindow()
 local function RowFor(label, frame)

@@ -56,6 +56,8 @@ local completed = { [KOBOLDS] = true }
 _G.GetQuestsCompleted = function() return completed end
 
 local VO = stub.LoadQuests(QUESTS, SPOKEN)
+-- Exercise the hierarchical index selected from the filter menu.
+SpokenEnv.Addon.db.profile.CompendiumZoneCards = false
 VO.Addon:OnInitialize()
 local Spoken = _G.Spoken
 -- The window is Spoken's: no other module is loaded.
@@ -1168,7 +1170,7 @@ local function Menu()
     for _, info in ipairs(stub.OpenDropdown(panel.filterMenu)) do table.insert(entries, info.text) end
     return table.concat(entries, "|"), stub.OpenDropdown(panel.filterMenu)
 end
-Expect("the filter menu holds Started Only, then Voiced Only", (Menu()), L.QUESTS_FOUND_ONLY .. "|" .. L.QUESTS_VOICED_ONLY)
+Expect("the filter menu holds Started Only, then Voiced Only", (Menu()), L.QUESTS_FOUND_ONLY .. "|" .. L.QUESTS_VOICED_ONLY .. "|" .. SpokenEnv.L.BROWSE_ZONES)
 local _, choices = Menu()
 choices[2].func()
 list = Shown()
