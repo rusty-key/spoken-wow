@@ -15,6 +15,7 @@ import {
   type AccountVoice,
   type DesignedPreview,
 } from "@/lib/voices/elevenlabs";
+import { pointedSlot } from "@/lib/voices/pointers";
 import { isVoiceSlot } from "@/lib/voices/slots";
 
 import { DesignError } from "./access";
@@ -37,6 +38,7 @@ export type DesignDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
   slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   voiceUsedBy: typeof voiceUsedBy;
+  pointedSlot: typeof pointedSlot;
   save: typeof saveVoice;
   createVoice: (input: { name: string; prompt: string; generatedVoiceId: string }, apiKey: string) => Promise<string>;
   accountVoices: (apiKey: string) => Promise<AccountVoice[]>;
@@ -56,6 +58,7 @@ const LIVE: DesignDeps = {
   read: readDesign,
   slotDesigns: listDesigns,
   voiceUsedBy,
+  pointedSlot,
   save: saveVoice,
   createVoice: (input, apiKey) => createDesignedVoice(input, { apiKey }),
   accountVoices: (apiKey) => listAccountVoices({ apiKey }),
@@ -302,8 +305,8 @@ export function holderRefusal(design: Design, userId: string): string | null {
 }
 
 /**
- * Frees an account slot. The audio stays. A voice since renamed to a slot on /voices is that
- * slot's live voice, and deleting it would silence the slot, so it is refused.
+ * Frees an account slot. The audio stays. A voice since made a slot's voice is that slot's live
+ * voice, and deleting it would silence the slot, so it is refused.
  */
 export async function deleteDesignVoice(
   input: { lang: Lang; id: string; userId: string; apiKey: string },
@@ -325,6 +328,8 @@ async function freeAccountVoice(lang: Lang, design: Design, apiKey: string, deps
   // A version picked since may voice its lines with this very voice.
   const sharing = await deps.voiceUsedBy(lang, design.voiceId!, design.id);
   if (sharing) throw new DesignError(`${sharing.lang} ${sharing.slot} v${sharing.version} uses this voice too, so it stays`);
+  const slot = await deps.pointedSlot(design.voiceId!, design.holderId!);
+  if (slot) throw new DesignError(`the voice is ${slot}'s voice now, so it stays`);
   const inAccount = (await deps.accountVoices(apiKey)).find((voice) => voice.voiceId === design.voiceId);
   if (inAccount && inAccount.name !== design.voiceName) {
     throw new DesignError(`the voice is now named "${inAccount.name}" in the account, so it may be in use; delete it on ElevenLabs if it is not`);
@@ -334,7 +339,7 @@ async function freeAccountVoice(lang: Lang, design: Design, apiKey: string, deps
 
 /**
  * Frees the caller's account of the older versions' voices; their rows and audio stay. Voices held
- * by someone else or adopted on /voices are kept, and no failure here fails the paid-for version.
+ * by someone else or made a slot's voice are kept, and no failure here fails the paid-for version.
  */
 export async function retireOlder(
   input: { lang: Lang; kept: Design; userId: string; apiKey: string },

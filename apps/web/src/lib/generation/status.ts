@@ -16,11 +16,13 @@
  * show a balance should still be able to run.
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { pointersOf, withPointers } from "@/lib/voices/pointers";
 import { parseCloneName } from "@/lib/voices/clone-name";
 import {
   getSubscription,
+  listAccountVoices,
   listModels,
-  listVoices,
+  slotNamed,
   type ElevenLabsOptions,
   type Model,
   type Subscription,
@@ -44,6 +46,8 @@ export type GenerationStatus = {
   voiceIds: Map<string, string>;
   /** Every clone in the account, by its full name, whatever its language. */
   clones: Map<string, string>;
+  /** Every voice id in the account, named for a slot or not: what a pointer may fill a slot with. */
+  accountIds: Set<string>;
   /**
    * Models the account may generate with.
    *
@@ -83,6 +87,26 @@ function memo(): Map<string, Entry> {
  */
 export function invalidateStatus(): void {
   delete (globalThis as Holder)[cacheKey];
+  pointerMemo.clear();
+}
+
+/**
+ * A member's pointers, kept as long as the account read: a batch asks once per line. Pointing
+ * a slot calls invalidateStatus, so a change is seen at once.
+ */
+const pointerMemo = new Map<string, { at: number; value: Promise<Map<string, string>> }>();
+
+function memoPointers(lang: Lang, userId: string): Promise<Map<string, string>> {
+  const key = `${lang}:${userId}`;
+  const cached = pointerMemo.get(key);
+  if (cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value;
+  const value = pointersOf(lang, userId);
+  // A failed read is retried by the next line rather than served for a minute.
+  value.catch(() => pointerMemo.delete(key));
+  pointerMemo.delete(key);
+  pointerMemo.set(key, { at: Date.now(), value });
+  while (pointerMemo.size > MEMO_MAX) pointerMemo.delete(pointerMemo.keys().next().value!);
+  return value;
 }
 
 /**
@@ -106,10 +130,10 @@ async function readRoster(options: ElevenLabsOptions): Promise<Roster> {
   try {
     // Both together: they fail for the same reasons (no key, bad key, ElevenLabs down), so
     // serialising them would only make the failure slower.
-    const [clones, models] = await Promise.all([listVoices(options), listModels(options)]);
-    return { clones, models, error: null, fetchedAt };
+    const [account, models] = await Promise.all([listAccountVoices(options), listModels(options)]);
+    return { clones: await slotNamed(account), accountIds: new Set(account.map((voice) => voice.voiceId)), models, error: null, fetchedAt };
   } catch (error) {
-    return { clones: new Map(), models: [], error: message(error), fetchedAt };
+    return { clones: new Map(), accountIds: new Set(), models: [], error: message(error), fetchedAt };
   }
 }
 
@@ -140,6 +164,7 @@ export function generationStatus(
     inLanguage(
       { ...roster, subscription: read.subscription, error: roster.error ?? read.error },
       lang,
+      options.userId,
     ),
   );
 }
@@ -154,7 +179,7 @@ export function generationRoster(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
 ): Promise<Omit<GenerationStatus, "subscription">> {
-  return account(options).roster.then((roster) => inLanguage(roster, lang));
+  return account(options).roster.then((roster) => inLanguage(roster, lang, options.userId));
 }
 
 /** A roster that failed and read no voice is unreadable: its empty lists are not the account's. */
@@ -169,14 +194,29 @@ export function accountSubscription(options: ElevenLabsOptions = {}): Promise<Su
   return account(options).subscription;
 }
 
-/** The account read once, for every language: which one is asked about is a filter. */
-function inLanguage<T extends Roster>(status: T, lang: Lang): T & Pick<GenerationStatus, "voices" | "voiceIds"> {
-  const voiceIds = new Map<string, string>();
+/**
+ * The account read once, for every language: which one is asked about is a filter. A slot the
+ * key's owner pointed at a voice they hold is voiced with that one; without an owner, by name.
+ */
+async function inLanguage<T extends Roster>(status: T, lang: Lang, userId?: string): Promise<T & Pick<GenerationStatus, "voices" | "voiceIds">> {
+  const named = new Map<string, string>();
   for (const [name, id] of status.clones) {
     const clone = parseCloneName(name);
-    if (clone && clone.lang === lang) voiceIds.set(clone.voice, id);
+    if (clone && clone.lang === lang) named.set(clone.voice, id);
   }
-  return { ...status, voices: [...voiceIds.keys()].sort(), voiceIds };
+  const { voiceIds, error } = await pointed(named, status, lang, userId);
+  return { ...status, error, voices: [...voiceIds.keys()].sort(), voiceIds };
+}
+
+async function pointed(named: Map<string, string>, status: Roster, lang: Lang, userId?: string): Promise<{ voiceIds: Map<string, string>; error: string | null }> {
+  if (!userId || status.accountIds.size === 0) return { voiceIds: named, error: status.error };
+  try {
+    const pointers = await memoPointers(lang, userId);
+    return { voiceIds: pointers.size ? withPointers(named, pointers, status.accountIds) : named, error: status.error };
+  } catch (caught) {
+    // Voicing a pointed slot with its named voice instead would make takes in the wrong voice.
+    return { voiceIds: new Map(), error: `reading which voices the slots point at: ${message(caught)}` };
+  }
 }
 
 function account(options: ElevenLabsOptions): Omit<Entry, "at"> {

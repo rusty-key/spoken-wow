@@ -37,7 +37,7 @@ export const OUTPUT_FORMAT = "mp3_44100_128";
  * spending account does not own.
  */
 export function elevenLabsSpeaker(
-  options: ElevenLabsOptions & { settings: ElevenLabsSettings },
+  options: ElevenLabsOptions & { settings: ElevenLabsSettings; userId?: string },
 ): Speaker {
   // The collaborator's own (see preference.ts).
   const config = options.settings;

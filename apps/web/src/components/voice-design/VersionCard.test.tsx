@@ -66,6 +66,7 @@ const context: Workbench = {
   updateDesign: () => {},
   updateAnalysis: () => {},
   removeDesign: () => {},
+  pointSlot: () => {},
   remixSettings: { promptStrength: 0.5, guidanceScale: null, loudness: null, seed: 9 },
   setRemixSettings: () => {},
 };
@@ -73,9 +74,9 @@ const context: Workbench = {
 /** A verdict button: the sample lines' marks are named Good too. */
 const verdict = (name: string) => within(screen.getByRole("textbox", { name: "Note" }).closest(".vd-review-form") as HTMLElement).getByRole("button", { name });
 
-const card = (design: Design, over: Partial<Workbench> = {}) => (
+const card = (design: Design, over: Partial<Workbench> = {}, pointedVoiceId: string | null = null) => (
   <WorkbenchContext.Provider value={{ ...context, ...over }}>
-    <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design] } as unknown as SlotView} newest />
+    <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design], pointedVoiceId } as unknown as SlotView} newest />
   </WorkbenchContext.Provider>
 );
 
@@ -149,19 +150,25 @@ test("offers no other preview to save while the voice is in someone else's accou
   expect(screen.queryByRole("button", { name: "Save as voice" })).toBeNull();
 });
 
-test("makes the saved voice the slot's voice once confirmed, renaming the slot's voice before aside", async () => {
-  const fetchMock = vi.fn(async () => Response.json({ voice: DESIGN.slot, voiceId: DESIGN.voiceId, replaced: true }, { status: 201 }));
+test("points the slot at the saved voice once confirmed, renaming nothing", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ voice: DESIGN.slot, voiceId: DESIGN.voiceId }, { status: 201 }));
   vi.stubGlobal("fetch", fetchMock);
-  render(card(DESIGN));
+  const pointSlot = vi.fn();
+  render(card(DESIGN, { pointSlot }));
 
   await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
   expect(fetchMock).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toContain(`/api/voices/${DESIGN.slot}/adopt`);
-  expect(JSON.parse(String(init.body))).toEqual({ voiceId: DESIGN.voiceId, replace: true });
-  expect(await screen.findByText("The slot's voice now")).toBeTruthy();
-  // Deleting it now would silence the slot.
+  expect(JSON.parse(String(init.body))).toEqual({ voiceId: DESIGN.voiceId });
+  expect(pointSlot).toHaveBeenCalledWith(DESIGN.slot, DESIGN.voiceId);
+});
+
+test("says a voice the slot points at is its voice, and offers no delete that would silence it", () => {
+  render(card(DESIGN, {}, DESIGN.voiceId));
+  expect(screen.getByText("The slot's voice now")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Make it the slot's voice" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
 });
 

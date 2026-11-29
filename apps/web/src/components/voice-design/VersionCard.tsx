@@ -161,7 +161,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const t = useUiText().voiceDesign;
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
-  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
+  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings, pointSlot } = useWorkbench();
   const slotSettings = sampleSettings[slot.name];
   const { rate, modelId: model } = slotSettings ?? own;
   const last = design.reviews.at(-1);
@@ -197,7 +197,6 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmBack, setConfirmBack] = useState(false);
   const [confirmAdopt, setConfirmAdopt] = useState(false);
-  const [adopted, setAdopted] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -209,6 +208,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const hasVoice = design.voiceId !== null && design.voiceDeletedAt === null;
   const can = viewer.designs;
   const fromAccount = isPicked(design);
+  const adopted = hasVoice && slot.pointedVoiceId === design.voiceId;
   const sampleChars = design.samples.length > 0 ? design.samples.reduce((sum, s) => sum + s.text.length, 0) : slot.sampleChars;
   const tag = `v${design.version}`;
   const again = design.samples.length > 0;
@@ -250,13 +250,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     </button>
   );
 
-  // The generator finds a slot's voice by name, so renaming it into the slot is the whole switch;
-  // the slot's voice before is renamed aside, not deleted, as it may have no clips to rebuild it from.
   const adopt = () =>
     run("adopt", async () => {
-      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId, replace: true } });
+      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
       setConfirmAdopt(false);
-      setAdopted(true);
+      pointSlot(slot.name, design.voiceId!);
     });
 
   const voice = (lines: "same" | "other", position?: number) =>
@@ -345,6 +343,35 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
+
+  const adoptControl = !hasVoice ? null : !holds ? (
+    last?.status === "good" ? <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span> : null
+  ) : adopted ? (
+    <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
+  ) : (
+    <Confirm
+      question={t.adoptConfirm}
+      label={t.adopt}
+      open={confirmAdopt}
+      working={busy === "adopt"}
+      disabled={busy !== null}
+      onCancel={() => setConfirmAdopt(false)}
+      onConfirm={() => void adopt()}
+      Icon={UserCheck}
+      trigger={
+        <button
+          type="button"
+          className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
+          title={t.adoptTitle}
+          disabled={busy !== null || !keys.elevenlabs}
+          onClick={() => setConfirmAdopt(true)}
+        >
+          <UserCheck size={14} aria-hidden="true" />
+          {t.adopt}
+        </button>
+      }
+    />
+  );
 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
@@ -856,36 +883,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   ) : null}
                 </PopoverContent>
               </Popover>
-              {hasVoice && holds ? (
-                adopted ? (
-                  <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
-                ) : (
-                  <Confirm
-                    question={fill(t.adoptConfirm, { name: design.voiceName ?? tag })}
-                    label={t.adopt}
-                    open={confirmAdopt}
-                    working={busy === "adopt"}
-                    disabled={busy !== null}
-                    onCancel={() => setConfirmAdopt(false)}
-                    onConfirm={() => void adopt()}
-                    Icon={UserCheck}
-                    trigger={
-                      <button
-                        type="button"
-                        className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
-                        title={t.adoptTitle}
-                        disabled={busy !== null || !keys.elevenlabs}
-                        onClick={() => setConfirmAdopt(true)}
-                      >
-                        <UserCheck size={14} aria-hidden="true" />
-                        {t.adopt}
-                      </button>
-                    }
-                  />
-                )
-              ) : hasVoice && last?.status === "good" ? (
-                <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span>
-              ) : null}
+              {adoptControl}
               {hasVoice && holds && !fromAccount && !adopted ? (
                 <span className="vd-push">
                   <Confirm
