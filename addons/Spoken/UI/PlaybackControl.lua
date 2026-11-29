@@ -14,12 +14,13 @@ local SURFACE_INSET = 8
 local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
+local BORDER_ATLAS = "TalkingHeads-Alliance-PortraitFrame"
 local BORDER_TEXTURE = ART .. "PortraitFrameAtlas"
 local BORDER_SEGMENTS = 64
 local BORDER_RADIUS = 66
-local BORDER_TILE_SIZE = 9
+local BORDER_TILE_SIZE = 12
 local BORDER_U0, BORDER_U1 = 160 / 512, 208 / 512
-local BORDER_V0, BORDER_V1 = 0, 48 / 512
+local BORDER_V0, BORDER_V1 = 0, 64 / 512
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -85,6 +86,14 @@ end
 
 local function ProgressEnabled()
     return Addon:Profile("Transcript").SubtitleProgress ~= false
+end
+
+local function NativeBorderInfo()
+    if not (C_Texture and C_Texture.GetAtlasInfo) then return nil end
+    local info = C_Texture.GetAtlasInfo(BORDER_ATLAS)
+    if type(info) ~= "table" or not info.file or not info.leftTexCoord or not info.rightTexCoord
+        or not info.topTexCoord or not info.bottomTexCoord then return nil end
+    return info
 end
 
 local function ReportAction(clip)
@@ -387,10 +396,22 @@ function PlaybackControl:Initialize()
     -- and rotate those tiles around the controller; that keeps the same texture while making the
     -- border genuinely circular instead of displaying the atlas cell's four corners.
     self.rimSegments = {}
+    local nativeBorder = NativeBorderInfo()
+    local borderFile = nativeBorder and nativeBorder.file or BORDER_TEXTURE
+    local u0, u1, v0, v1
+    if nativeBorder then
+        local width = nativeBorder.rightTexCoord - nativeBorder.leftTexCoord
+        local height = nativeBorder.bottomTexCoord - nativeBorder.topTexCoord
+        u0, u1 = nativeBorder.leftTexCoord + width * (160 / 416),
+            nativeBorder.leftTexCoord + width * (208 / 416)
+        v0, v1 = nativeBorder.topTexCoord, nativeBorder.topTexCoord + height * (64 / 416)
+    else
+        u0, u1, v0, v1 = BORDER_U0, BORDER_U1, BORDER_V0, BORDER_V1
+    end
     for index = 1, BORDER_SEGMENTS do
         local rim = frame:CreateTexture(nil, "BORDER", nil, 0)
-        rim:SetTexture(BORDER_TEXTURE)
-        rim:SetTexCoord(BORDER_U0, BORDER_U1, BORDER_V0, BORDER_V1)
+        rim:SetTexture(borderFile)
+        rim:SetTexCoord(u0, u1, v0, v1)
         rim:SetSize(BORDER_TILE_SIZE, BORDER_TILE_SIZE)
         local angle = (index - 1) * (2 * math.pi / BORDER_SEGMENTS)
         rim:SetPoint("CENTER", frame, "CENTER", math.sin(angle) * BORDER_RADIUS,
