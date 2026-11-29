@@ -209,3 +209,16 @@ test("a staged release carries the takes its pointers were made from, when they 
   assert.deepEqual(await stagedWithTakes(staged, join(dir, "selected-takes.json")), { ...staged, takes });
   assert.deepEqual(await stagedWithTakes(staged, join(dir, "none.json")), staged);
 });
+
+test("a release's own developer list wins over the repo's", async () => {
+  const root = stageRoot();
+  tree(join(root, "addons/SpokenPlacesAudio"), source);
+  tree(root, { "build/Developers.lua": "team list" });
+  process.env.SPOKEN_DEVELOPER_LIST = join(root, "build/Developers.lua");
+  try {
+    await stagePack("places", "enUS", { root, plan: planOf({ folder: "SpokenPlacesAudio", title: "Spoken Audio: Places", version: null }) });
+  } finally {
+    delete process.env.SPOKEN_DEVELOPER_LIST;
+  }
+  assert.equal(files(root)("SpokenPlacesAudio/Developers.lua"), "team list");
+});

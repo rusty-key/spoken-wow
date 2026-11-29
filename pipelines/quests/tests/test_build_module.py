@@ -662,3 +662,13 @@ def test_a_pack_carries_spokens_developer_list(tmp_path):
     with open(DEVELOPER_LIST, encoding="utf-8") as f:
         assert (module / "Developers.lua").read_text(encoding="utf-8") == f.read()
     assert "\nDevelopers.lua\n" in (module / "Mod.toc").read_text(encoding="utf-8")
+
+
+def test_a_release_s_own_developer_list_wins(tmp_path, monkeypatch):
+    own = tmp_path / "Developers.lua"
+    own.write_text("team list", encoding="utf-8")
+    monkeypatch.setenv("SPOKEN_DEVELOPER_LIST", str(own))
+
+    build_module(CORPUS, _store(tmp_path, "quests/5-accept.mp3"), str(tmp_path / "dist"), "Mod")
+
+    assert (tmp_path / "dist" / "Mod" / "Developers.lua").read_text(encoding="utf-8") == "team list"

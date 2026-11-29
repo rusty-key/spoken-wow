@@ -28,6 +28,7 @@ import { loadEnv } from "../../pipelines/lib/env.mjs";
 import { parseFrontmatter, forStore } from "../lib/frontmatter.mjs";
 import { PUBLISHERS_DIR } from "../lib/packs.mjs";
 import { errorText, publishFromEnv } from "./channel.mjs";
+import { writeDeveloperList } from "./developers.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
@@ -122,6 +123,16 @@ try {
   const dryRun = flags.includes("--dry-run");
   let published = null;
   const steps = [
+    ["developer list", async () => {
+      const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await db.connect();
+      try {
+        // Every build step after this copies it into the pack it builds.
+        process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList(db, { root: ROOT, team: team.id, out: join(ROOT, "build", "Developers.lua") });
+      } finally {
+        await db.end();
+      }
+    }],
     ["clip pointers", async () => {
       await rm(selectionFile, { force: true });
       await mkdir(dirname(selectionFile), { recursive: true });
