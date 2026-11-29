@@ -27,12 +27,9 @@ export async function GET(request: Request) {
   }
 
   const slot = new URL(request.url).searchParams.get("slot");
-  const [slotted, pointers] = await Promise.all([
-    slotClones(voices.map((voice) => voice.name)),
-    slot ? pointersOf(lang, session.user.id) : new Map<string, string>(),
-  ]);
+  const [slotted, pointers] = await Promise.all([slotClones(voices.map((voice) => voice.name)), pointersOf(lang, session.user.id)]);
   return Response.json({
-    pointed: (slot && pointers.get(slot)) ?? null,
+    pointed: slot ? (pointers.get(slot) ?? null) : null,
     voices: voices.map((voice) => ({
       ...voice,
       slot: slotted.has(voice.name) ? voice.name : null,

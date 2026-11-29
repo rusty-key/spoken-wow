@@ -19,6 +19,8 @@ export type ElevenLabsOptions = {
   fetchImpl?: Fetch;
   /** For tests: how long an account read may take (ACCOUNT_READ_TIMEOUT_MS otherwise). */
   timeoutMs?: number;
+  /** The key's owner, whose slot pointers the roster follows; without one, voices go by name. */
+  userId?: string;
 };
 
 function config(options: ElevenLabsOptions = {}) {

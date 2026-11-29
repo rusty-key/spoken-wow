@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // Started before anything else is awaited, and not awaited here: the editor draws at once
   // and the cache markers stream in after it. English only: the preview sentences are
   // English's (see the preview route). No key, no account, and every marker stays off.
-  const roster = english && apiKey ? generationRoster({ apiKey }, lang, session.user.id) : null;
+  const roster = english && apiKey ? generationRoster({ apiKey, userId: session.user.id }, lang) : null;
 
   const [lexicon, preference] = await Promise.all([
     readLexicon(lang),
