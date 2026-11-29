@@ -560,9 +560,11 @@ function Player:Setup()
         Spoken:RegisterOptionalAction("report", L.OPT_REPORT)
     end
 
-    Spoken:RegisterBullet("quest-accept",   TEXTURES .. "SoundQueueBulletAccept", 14)
-    Spoken:RegisterBullet("quest-progress", TEXTURES .. "SoundQueueBulletProgress", 14)
-    Spoken:RegisterBullet("quest-complete", TEXTURES .. "SoundQueueBulletComplete", 14)
+    -- `moment` names the part of the quest each line is, for a list of what played: the three
+    -- are read from three different texts under the one quest title.
+    Spoken:RegisterBullet("quest-accept",   TEXTURES .. "SoundQueueBulletAccept", 14, L.QUEST_PART_ACCEPT)
+    Spoken:RegisterBullet("quest-progress", TEXTURES .. "SoundQueueBulletProgress", 14, L.QUEST_PART_PROGRESS)
+    Spoken:RegisterBullet("quest-complete", TEXTURES .. "SoundQueueBulletComplete", 14, L.QUEST_PART_COMPLETE)
     Spoken:RegisterBullet("gossip",         TEXTURES .. "SoundQueueBulletGossip", 14)
 
     -- Switched off or on in Spoken's settings: the buttons on the log and the dialog follow, and

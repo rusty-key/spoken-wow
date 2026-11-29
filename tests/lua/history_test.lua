@@ -100,6 +100,30 @@ env.History.frame = nil
 env.Minimap:FindEntry("History").onClick()
 Expect("...and opens the list", env.History.frame ~= nil and env.History.frame:IsShown(), true)
 
+---------------------------------------------------------------- a quest's three moments differ
+-- The three are one title and three texts, so a list of titles names the same line three times.
+Boot()
+local VO = stub.LoadQuests(here .. "/../../addons/Spoken_Quests/", SPOKEN)
+VO.Addon:OnInitialize()
+VO.Player:Setup()
+local titles, seen, row = {}, {}, nil
+for _, moment in ipairs({ "quest-accept", "quest-progress", "quest-complete" }) do
+    local clip = H.Clip()
+    clip.present.header, clip.present.label = "Marshal McBride", "Wolves Across the Border"
+    clip.present.bullet = moment
+    env.Callbacks:Fire("CLIP_STARTED", clip)
+    History:Show()
+    row = History.rows[1]
+    titles[#titles + 1] = row.label:GetText()
+    seen[moment] = titles[#titles]
+end
+Expect("the offer, progress and hand-in are told apart", #titles, 3)
+Expect("...the offer named", seen["quest-accept"]:find(VO.L.QUEST_PART_ACCEPT, 1, true) ~= nil, true)
+Expect("...progress named", seen["quest-progress"]:find(VO.L.QUEST_PART_PROGRESS, 1, true) ~= nil, true)
+Expect("...the hand-in named", seen["quest-complete"]:find(VO.L.QUEST_PART_COMPLETE, 1, true) ~= nil, true)
+Expect("...each still saying the quest", seen["quest-complete"]:find("Wolves Across the Border", 1, true) ~= nil, true)
+Expect("...and no two rows alike", titles[1] ~= titles[2] and titles[2] ~= titles[3] and titles[1] ~= titles[3], true)
+
 ---------------------------------------------------------------- an empty session
 Boot()
 History:Show()

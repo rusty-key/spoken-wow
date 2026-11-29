@@ -26,9 +26,25 @@ local function ReportAction(clip)
     end
 end
 
---- What a row says: who speaks the line, then what it is.
+-- Where a moment's own words live: the module registers them beside the line's bullet, which is
+-- the one thing its clips already carry that says which moment they are. A quest is offered,
+-- turned in and asked about in three different texts under one title, and a list of titles would
+-- show the same line three times.
+local function MomentName(clip)
+    local present = clip and clip.present
+    local bullet = present and present.bullet
+    local entry = bullet and Spoken.GetBullet and Spoken:GetBullet(bullet)
+    return entry and entry.moment
+end
+
+--- What a row says: who speaks the line, what it is, and which moment of it where the module
+--- names one.
 local function TextFor(clip)
     local label = Actions.Label(clip) or ""
+    local moment = MomentName(clip)
+    if moment then
+        label = moment .. (label ~= "" and (": " .. label) or "")
+    end
     local speaker = Actions.Speaker(clip)
     return speaker ~= "" and format("%s · %s", speaker, label) or label
 end

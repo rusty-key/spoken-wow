@@ -197,10 +197,12 @@ function Spoken:RegisterOptionalAction(id, label)
 end
 
 --- A row bullet, registered once by a feature addon so SpokenReadables needs no change to
---- the player to have one of its own.
-function Spoken:RegisterBullet(id, texture, size)
+--- the player to have one of its own. `moment`, optional, names the part of one thing a line is:
+--- a quest is offered, asked after and turned in in three texts under one title, and a list of
+--- its lines wants "Offer" over the title to tell them apart.
+function Spoken:RegisterBullet(id, texture, size, moment)
     Require(type(id) == "string", "RegisterBullet needs a string id")
-    Put(Bullets, "bullet", id, { texture = texture, size = size })
+    Put(Bullets, "bullet", id, { texture = texture, size = size, moment = moment })
 end
 
 function Spoken:GetBullet(id)
