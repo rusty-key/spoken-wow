@@ -1,5 +1,5 @@
 /**
- * Sample: three corpus lines in a designed voice, made the way regeneration would make them for
+ * Sample: the first sentence of three corpus lines in a designed voice, made the way regeneration would make them for
  * the caller (their ElevenLabs settings, the language's accent tags and shaping), so a version is
  * judged by what it would really sound like. Kept beside the version, never committed as takes.
  */
@@ -22,7 +22,7 @@ import { DesignError } from "./access";
 import { keepDesignAudio } from "./audio";
 import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
-import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines } from "./lines";
+import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines, sampleText } from "./lines";
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
 import { listDesigns, readDesign, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
@@ -47,7 +47,7 @@ export type SampleDeps = {
 async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: string): Promise<(line: CorpusLine) => string> {
   const [config, overrides, npcDirectionOf] = await Promise.all([speakingConfig(settings, lang), readOverrides(lang), npcDirections(lang)]);
   return (line) => {
-    const source = overrideOf(overrides, audioRelPath(line))?.text ?? line.text;
+    const source = sampleText(overrideOf(overrides, audioRelPath(line))?.text ?? line.text);
     const npc = [npcDirectionOf(line), direction].filter(Boolean).join(" ") || undefined;
     return shapedText(source, lang, line, "elevenlabs", config.raceTags, npc);
   };

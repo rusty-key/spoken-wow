@@ -15,7 +15,7 @@ import { currentSession } from "@/lib/session";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
 import { groupOf } from "@/lib/voice-design/groups";
-import { defaultSampleLines, previewTextCandidates, slotNpcs } from "@/lib/voice-design/lines";
+import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
 import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
@@ -113,7 +113,7 @@ export default async function Page({
         npcs: slotNpcs(own, slot.name),
         reference: referenceUrl(slot.name),
         candidates,
-        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + line.text.length, 0),
+        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
         previewLines,
         designs: designed,
       };
