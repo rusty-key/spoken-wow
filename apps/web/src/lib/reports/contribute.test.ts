@@ -172,10 +172,15 @@ describe("contributeReport", () => {
   });
 
   it("takes a correction without a token the moderator says the line has wrongly", async () => {
-    const current = `"lineId" = $1 and "lang" = 'enUS' and "isCurrent"`;
-    await asSystem.query(`update "quest_line" set "text" = 'Greetings, $N, you $R.' where ${current}`, [lineId]);
-    const filed = await report("Greetings, $N, you hero.");
-    const submission = reportSubmission(filed);
+    // As zhCN q:4132:complete, whose $r stands where the game prints words of its own.
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText")
+       values ($1, 0, 'zhCN', 1, true, 'extracted', 'complete', $3, $2, '你是个不平凡的$r，$N。', '你是个不平凡的$r，$N。')`,
+      [lineId, `${quest}-complete`, quest],
+    );
+    const filed = await report("你真是个了不起的人物，$N。");
+    const submission = reportSubmission({ ...filed, context: { ...filed.context!, fields: { ...fields, locale: "zhCN" } } });
     if (typeof submission === "string") throw new Error(submission);
 
     const refused = await contributeReport(filed, "enUS", submission, ACCEPTER);
@@ -183,7 +188,10 @@ describe("contributeReport", () => {
 
     const outcome = await contributeReport(filed, "enUS", submission, ACCEPTER, { drops: ["$R"] });
     expect(outcome.ok && outcome.report.status).toBe("fixed");
-    const { rows } = await asSystem.query(`select "text" from "quest_line" where ${current}`, [lineId]);
-    expect(rows).toEqual([{ text: "Greetings, $N, you hero." }]);
+    const { rows } = await asSystem.query(
+      `select "text" from "quest_line" where "lineId" = $1 and "lang" = 'zhCN' and "isCurrent"`,
+      [lineId],
+    );
+    expect(rows).toEqual([{ text: "你真是个了不起的人物，$N。" }]);
   });
 });
