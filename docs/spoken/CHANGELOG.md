@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **The Compendium's list shows the professions window's background on Forever.**
+  *([Nucabe](https://github.com/Nucabe))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.

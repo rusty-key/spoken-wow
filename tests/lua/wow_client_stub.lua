@@ -305,6 +305,8 @@ local function Widget(kind, name)
     function w:SetTexture(t) self.texture = t; self.atlas = nil; return true end
     function w:GetTexture() return self.texture end
     function w:SetAtlas(name) self.atlas = name; self.texture = nil end
+    function w:SetHorizTile(on) self.horizTile = on end
+    function w:SetVertTile(on) self.vertTile = on end
     -- A gradient stays on a texture until another replaces it, as the client keeps it.
     function w:SetGradient(orientation, from, to) self.gradient = { orientation = orientation, from = from, to = to } end
     function w:GetAtlas() return self.atlas end
@@ -531,8 +533,10 @@ function _G.CreateFrame(kind, name, parent, template)
     local f = name and Frame(name) or MakeFrame(nil)
     f.frameType = kind
     f.parent = parent
-    -- The game's inset has its background as a texture of its own.
-    if template == "InsetFrameTemplate" then f.Bg = f:CreateTexture(nil, "BACKGROUND") end
+    -- The game's inset has its background as a texture of its own, tiled.
+    if template == "InsetFrameTemplate" then
+        f.Bg = f:CreateTexture(nil, "BACKGROUND"); f.Bg.horizTile = true; f.Bg.vertTile = true
+    end
     if name then _G[name] = f end
     -- Recorded so a test can ask what a panel built, the way a player reads it: a row is
     -- a control with a label, and a panel that lost one is a setting nobody can reach.

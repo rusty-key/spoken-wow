@@ -120,6 +120,8 @@ end
 -- atlas draws nothing at all.
 local function Atlas(texture, atlas, useAtlasSize)
 	if texture.SetAtlas and HasAtlas(atlas) then
+		-- A tiled atlas draws as one pixel of its sheet, and a template's texture may be tiled.
+		if texture.SetHorizTile then texture:SetHorizTile(false); texture:SetVertTile(false) end
 		texture:SetAtlas(atlas, useAtlasSize)
 		return true
 	end
