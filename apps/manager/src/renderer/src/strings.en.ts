@@ -26,6 +26,7 @@ export const S_EN = {
     label: 'Refresh the List of Releases'
   },
   banners: {
+    listen: 'Share feedback on upcoming voices:',
     offline: "Can't reach GitHub. Showing the last list.",
     updateReady: (v: string) => `Update ready: restart to use ${v}`,
     updating: (pct: number) => `Downloading a manager update: ${pct}%`,
@@ -142,6 +143,7 @@ export const S_EN = {
     packNames: { all: 'All Quests', alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
     splitHint: 'Or Only Part of It',
     by: (name: string) => `by ${name}`,
+    teamWith: (team: string, people: string) => `${team} (${people})`,
     // Page packs: index-v2.json names no team for them.
     pageAuthor: 'Official',
     author: 'Author',

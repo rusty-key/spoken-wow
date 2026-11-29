@@ -4,11 +4,29 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **The Compendium's list background draws again on Forever.** It showed as one flat tan.
+- **The Compendium's list shows the professions window's background on Forever.**
   *([Nucabe](https://github.com/Nucabe))*
+
+## 3.13.2 — 2026-11-27
+
+- **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.
+  Turn it off with Hide Voice Feedback Invitation under Contribute & Report. *([rusty-key](https://github.com/rusty-key))*
+- **The game no longer stutters as a line starts or a moment after the last one ends.**
+  *([svengabr](https://github.com/svengabr))*
+- **With Stop When Window Closes on, a quest's progress text keeps reading on its reward page,**
+  and gossip and greetings keep reading when the NPC opens its trainer, vendor or quest window. *([anon1231823](https://github.com/anon1231823))*
+- **One more character now shows “Spoken Developer” in its tooltip.** *([anon1231823](https://github.com/anon1231823))*
 - For feature addons: `Spoken:Supports(feature)` says what this Spoken can do, such as
   `"story:boss"`, and a registration with the wrong arguments now raises at your line.
   *([rusty-key](https://github.com/rusty-key))*
+- For feature addons: `Spoken:RegisterNarrator` adds a narrator style your addon draws itself, with
+  its own card and settings, and Spoken's captions, portrait and buttons to put in it. *([rusty-key](https://github.com/rusty-key))*
+- For feature addons: `Spoken:GetSpeaker(clip)` says who speaks a line, with their race where
+  Spoken knows it. *([rusty-key](https://github.com/rusty-key))*
+- For feature addons: `Spoken:CreateControl(parent, "pause")` gives a narrator style of your own
+  the Pause button, on lines a pack keeps as sentences. *([rusty-key](https://github.com/rusty-key))*
+- **A Pause button resumes the line from its sentence,** on lines your voice pack keeps as
+  sentences. Play after Stop goes back to the text on screen. *([ScottStevenWhite](https://github.com/ScottStevenWhite))*
 
 ## 3.13.1 — 2026-11-25
 

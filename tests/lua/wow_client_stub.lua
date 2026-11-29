@@ -14,6 +14,9 @@ local world = {
     rewardText = "",
     npcName = "Innkeeper Test",
     npcGUID = "Creature-0-0-0-0-1234-0",
+    -- False once the player has left the NPC: the client's "npc" and "questnpc" units last only
+    -- while some window of that NPC (gossip, quest, trainer, vendor) is open.
+    npcPresent = true,
     npcFriendly = false,  -- UnitCanAttack: false for townsfolk the player cannot fight
     playerDead = false,   -- UnitIsDeadOrGhost: dead or released as a ghost
     modelFileID = nil,    -- what a loaded PlayerModel answers for the unit on screen
@@ -81,6 +84,7 @@ function M.ShowPanel(name)
     world.panels = {}
     if name then
         world.panels[name] = true
+        world.npcPresent = true
     end
 end
 
@@ -91,6 +95,7 @@ function M.HidePanels()
     M.ShowPanel(nil)
     world.gossipText = nil
     world.gossipOptions = nil
+    world.npcPresent = false
 end
 
 --- The game's secret values: in an instance or in combat the Forever client hands addons some
@@ -300,6 +305,8 @@ local function Widget(kind, name)
     function w:SetTexture(t) self.texture = t; self.atlas = nil; return true end
     function w:GetTexture() return self.texture end
     function w:SetAtlas(name) self.atlas = name; self.texture = nil end
+    function w:SetHorizTile(on) self.horizTile = on end
+    function w:SetVertTile(on) self.vertTile = on end
     -- A gradient stays on a texture until another replaces it, as the client keeps it.
     function w:SetGradient(orientation, from, to) self.gradient = { orientation = orientation, from = from, to = to } end
     function w:GetAtlas() return self.atlas end
@@ -313,7 +320,7 @@ local function Widget(kind, name)
         local c = self.vertexColor or {}
         return c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1
     end
-    function w:CreateTexture(n, layer) local t = Widget("Texture", n); t.parent = self; t.layer = layer; self.textures = self.textures or {}; self.textures[#self.textures + 1] = t; return t end
+    function w:CreateTexture(n, layer) local t = Widget("Texture", n); t.parent = self; t.layer = layer; return t end
     -- A mask, as the client hands one back: the small window rounds a portrait with it.
     function w:CreateMaskTexture(n) local t = Widget("MaskTexture", n); t.parent = self; return t end
     function w:CreateFontString(n, layer, template)
@@ -482,7 +489,10 @@ function _G.UnitName(unit) return unit == "player" and (world.playerName or "Tes
 function _G.UnitClass() return world.playerClass, world.playerClassFile, world.playerClassID end
 function _G.UnitRace() return world.playerRace, world.playerRaceFile end
 function _G.GetRealmName() return "Realm" end
-function _G.UnitGUID() return world.npcGUID end
+function _G.UnitGUID(unit)
+    if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
+    return world.npcGUID
+end
 function _G.UnitExists() return true end
 function _G.UnitIsPlayer() return false end
 function _G.UnitCanAttack() return not world.npcFriendly end
@@ -523,8 +533,10 @@ function _G.CreateFrame(kind, name, parent, template)
     local f = name and Frame(name) or MakeFrame(nil)
     f.frameType = kind
     f.parent = parent
-    -- The game's inset has its background as a texture of its own.
-    if template == "InsetFrameTemplate" then f.Bg = f:CreateTexture(nil, "BACKGROUND") end
+    -- The game's inset has its background as a texture of its own, tiled.
+    if template == "InsetFrameTemplate" then
+        f.Bg = f:CreateTexture(nil, "BACKGROUND"); f.Bg.horizTile = true; f.Bg.vertTile = true
+    end
     if name then _G[name] = f end
     -- Recorded so a test can ask what a panel built, the way a player reads it: a row is
     -- a control with a label, and a panel that lost one is a setting nobody can reach.
@@ -722,6 +734,34 @@ M.SetClient("16001")
 -- What the Places addon's playback and autoplay files reach for.
 M.chat = {}
 _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) table.insert(M.chat, text) end }
+
+-- EventRegistry as CallbackRegistryMixin keeps it: one callback per owner and event, called with
+-- the owner first.
+local registry = {}
+_G.EventRegistry = {
+    RegisterCallback = function(_, event, func, owner)
+        assert(type(event) == "string", "RegisterCallback 'event' requires string type")
+        assert(type(func) == "function", "RegisterCallback 'func' requires function type")
+        registry[event] = registry[event] or {}
+        owner = owner or {}
+        registry[event][owner] = func
+        return owner
+    end,
+    TriggerEvent = function(_, event, ...)
+        for owner, func in pairs(registry[event] or {}) do func(owner, ...) end
+    end,
+}
+-- SetItemRef as Forever, Classic Era and TBC Anniversary have it: only the "addon" type reaches
+-- an addon, through EventRegistry; any other goes to the item tooltip (M.itemRefShown).
+M.itemRefShown = {}
+function _G.SetItemRef(link, text, button, frame)
+    local linkType = link:match("^([^:]*)")
+    if linkType == "addon" then
+        _G.EventRegistry:TriggerEvent("SetItemRef", link, text, button, frame)
+        return
+    end
+    table.insert(M.itemRefShown, link)
+end
 world.inCombat = false
 function _G.UnitAffectingCombat() return world.inCombat end
 function _G.GetSubZoneText() return world.subZone or "" end
@@ -765,6 +805,7 @@ function M.ShowGossip(text, options)
     world.gossipText = text
     world.gossipOptions = options
     world.panels.GossipFrame = true
+    world.npcPresent = true
 end
 local function GossipOptionID(i) return 1000 + i end
 --- The namespaced gossip API. SetClient hands it to the clients that have one.
@@ -1416,11 +1457,11 @@ end
 function M.LoadSpoken(addonDirectory)
     for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
         "BackgroundSound", "Strings", "Locale/deDE", "Locale/esES", "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN",
-        "Locale/zhTW", "Data/DeveloperList", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/PlayerFrame",
+        "Locale/zhTW", "Data/DeveloperList", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Feedback" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).

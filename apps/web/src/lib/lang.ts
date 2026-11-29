@@ -155,11 +155,8 @@ export function langName(lang: Lang): string {
   return languageInfo(lang)?.name ?? lang;
 }
 
-/** Every language but English with its name, for a picker of the languages a team can have. */
 export function languageOptions(): { code: Lang; name: string }[] {
-  return allLangs()
-    .filter((code) => code !== BASE_LANG)
-    .map((code) => ({ code, name: langName(code) }));
+  return allLangs().map((code) => ({ code, name: langName(code) }));
 }
 
 /** The ISO 639-1 code a synthesis request in this language sends as language_code. */
@@ -169,6 +166,22 @@ export function elevenLabsCode(lang: Lang): string {
 
 export function langTag(lang: Lang): string {
   return languageInfo(lang)?.bcp47 ?? "en-US";
+}
+
+/** The CJK face a language's glyphs need: Simplified, Traditional and Japanese disagree on how a codepoint is drawn. */
+export function cjkFace(lang: Lang): "SC" | "TC" | "JP" | null {
+  const tag = langTag(lang);
+  if (tag.startsWith("zh")) return /-(TW|HK|MO|Hant)/.test(tag) ? "TC" : "SC";
+  if (tag.startsWith("ja")) return "JP";
+  return null;
+}
+
+/**
+ * The face Backstage loads for a reader's interface on a page. None on a Chinese or Japanese page:
+ * the face would draw the page's own lines too, and <html lang> already picks their shapes.
+ */
+export function interfaceFace(page: Lang, reading: Lang): "SC" | "TC" | "JP" | null {
+  return cjkFace(page) ? null : cjkFace(reading);
 }
 
 /**

@@ -10,7 +10,7 @@ import { apiKeyStatus, readApiKey } from "@/lib/api-key";
 import { readPreference } from "@/lib/generation/preference";
 import { isProvider } from "@/lib/generation/providers";
 import { readSettings } from "@/lib/generation/settings";
-import { generationRoster } from "@/lib/generation/status";
+import { generationRoster, isReadable, modelOptions } from "@/lib/generation/status";
 import { viewerOf } from "@/lib/grants/store";
 import { can, canManageVoices, canViewVoices } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -20,6 +20,7 @@ import { listReferences } from "@/lib/voices/references";
 import { listSamples, type Sample } from "@/lib/voices/samples";
 import { slots } from "@/lib/voices/slots";
 import BackstagePage from "@/components/backstage/BackstagePage";
+import Link from "@/components/LocaleLink";
 import { langName } from "@/lib/lang";
 
 export const metadata: Metadata = { title: "Voices · Spoken" };
@@ -56,15 +57,12 @@ export default async function Page({
   // A key row that will not open reads as none; /profile says which of the two it was.
   const account = readApiKey(userId)
     .catch(() => null)
-    .then((key) => (key ? generationRoster({ apiKey: key }, lang) : null))
+    .then((key) => (key ? generationRoster({ apiKey: key, userId }, lang) : null))
     .then((roster) => {
       if (!roster) return null;
-      const readable = !(roster.error && roster.voiceIds.size === 0);
       return {
-        models: readable
-          ? roster.models.map((model) => ({ id: model.id, name: model.name }))
-          : null,
-        existing: readable ? [...roster.voiceIds.keys()] : null,
+        models: modelOptions(roster),
+        existing: isReadable(roster) ? [...roster.voiceIds.keys()] : null,
         error: roster.error,
       };
     });
@@ -108,6 +106,13 @@ export default async function Page({
     <BackstagePage
       title={fill(t.title, { lang: langName(lang) })}
       description={t.lede}
+      actions={
+        can(viewer, "configure", lang) ? (
+          <Link href="/voices/design" className="bs-btn">
+            {t.designLink}
+          </Link>
+        ) : null
+      }
     >
       <VoicesTabs
         initialTab={isProvider(tab) ? tab : preference.provider}

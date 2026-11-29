@@ -91,6 +91,9 @@ no longer lives in is one somebody sets on the wrong box.
 | `SPOKEN_QUESTS_AUDIO_HISTORY` | `shared/audio-history/quests` | shared; **must be set**, or the archive of every take — including audio nothing can reproduce — lands in a release |
 | `SPOKEN_QUESTS_VOICE_SAMPLES` | `shared/voices` | shared; **must be set**, or clone clips land where nothing backs them up |
 | `SPOKEN_QUESTS_VOICE_REFERENCES` | `shared/voice-references` | shared; **must be set**, or fish.audio references are cut into a release and lost on the next deploy |
+| `SPOKEN_QUESTS_VOICE_DESIGNS` | `shared/voice-designs` | shared; **must be set**, or the previews and samples of designed voices land in a release and are lost on the next deploy |
+| `VOICE_ANALYSIS_SCRIPT` | `current/apps/web/scripts/voice_measure.py` | per release |
+| `VOICE_ANALYSIS_PYTHON` | a Python with `opensmile`, `librosa` and `matplotlib` installed, set in `shared/app.env` | the droplet's; unset, `/voices/design` shows no measurements and Claude has nothing to read (docs/platform/VOICE-DESIGN.md) |
 | `SPOKEN_QUESTS_SEED_CLIPS` | `shared/seed-clips` | shared; unset, it points inside a release, which has none, and **Seed from clips** finds nothing |
 | `SPOKEN_QUESTS_PREVIEWS` | `shared/audio-previews` | shared; **must be set**, or previews land inside `releases/`, where `prune.sh` counts them as a release and eventually deletes them |
 | `SPOKEN_PLACES_ROOT` | `current` | per release; the places pipeline resolves its own paths from it |
@@ -192,14 +195,16 @@ ssh -L 3002:127.0.0.1:3002 "$SPOKEN_DROPLET"     # then http://127.0.0.1:3002
 ### Checking it
 
 ```bash
-curl -fsS 'https://spoken.quest/api/quests/search?q=thrall&filter=npc' | grep Thrall
-curl -fsS 'https://spoken.quest/api/places/search' | head -c 200
+# the explorers' search routes need a maintainer's session, so the corpora are checked through
+# the report pages the addon links to
+curl -fsS 'https://spoken.quest/quests/r/quest/5/accept' | grep -o 'Growling Gut'
+curl -fsS 'https://spoken.quest/places/r/1411/razor-hill' | grep -o 'Razor Hill'
 curl -sI -H 'Range: bytes=0-1' 'https://spoken.quest/api/quests/audio/quests/5-accept.mp3' | head -1   # 206
 curl -sI 'https://spoken.quest/api/places/audio/1411/zone.mp3' | head -1
 
 # every address shape the two addons have ever emitted
 curl -sI 'https://spoken.rusty.one/quests' | grep -i location                 # https://spoken.quest/quests
-curl -s -o /dev/null -w '%{http_code}\n' 'https://spoken.rusty.one/api/places/search'  # 200, no redirect
+curl -s -o /dev/null -w '%{http_code}\n' 'https://spoken.rusty.one/api/places/search'  # 401, no redirect
 curl -sI 'https://voiceover.rusty.one/r/quest/5/accept'      | grep -i location  # /quests/r/quest/5/accept
 curl -sI 'https://lore.rusty.one/enUS/r/1411/razor-hill'     | grep -i location  # /places/r/1411/razor-hill
 curl -sI 'https://lore.rusty.one/r/1411/razor-hill'          | grep -i location  # the same
@@ -648,8 +653,8 @@ version, a page's `version:` or `docs/quests/CHANGELOG.md` counts only for a pac
 yet. A press that changes nothing, or that fails, releases nothing, and the page says so.
 
 Quests needs `python3` with psycopg2, once, as root: `apt-get install python3-psycopg2`. Its other
-imports ship in `release-tools/`. Its clips are the Oggs in `take_encoding`, so nothing is encoded
-during a release. A press first spends up to 30 seconds encoding, on the site and newest first, the
+imports ship in `release-tools/`. Every section's clips are the Oggs in `take_encoding`, so nothing
+is encoded during a release. A press first spends up to 30 seconds encoding, on the site and newest first, the
 language's live takes whose encoding failed at commit or has no duration. A live take still without
 either stops the release with its name, and the next press carries on. Each failed encode is in the
 language's activity log with its error.

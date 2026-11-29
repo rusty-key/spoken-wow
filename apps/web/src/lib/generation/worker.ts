@@ -38,6 +38,7 @@ import { readGenerationSettings, type Preference } from "./preference";
 import { speakerFrom } from "./speakers/for";
 import type { Provider, Speaker } from "./speakers/speaker";
 import { PROVIDER_NAME } from "./providers";
+import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 /**
  * How many times a rate-limited job is retried before it is failed.
@@ -305,7 +306,8 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
     // recorded on the job, never a rejection that nothing awaits.
     let speaker: Speaker;
     try {
-      speaker = speakerFrom(job.provider, apiKey, await preferenceFor(job.createdBy ?? ""));
+      const owner = job.createdBy ?? undefined;
+      speaker = speakerFrom(job.provider, apiKey, await preferenceFor(owner ?? ""), owner);
     } catch (error) {
       const message = `could not read the settings of the account that started this batch: ${
         error instanceof Error ? error.message : String(error)
@@ -345,7 +347,7 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
         failure: {
           kind: "upstream",
           message: error instanceof Error ? error.message : String(error),
-          status: 502,
+          status: UPSTREAM_FAILED,
           fatal: false,
         },
       }),

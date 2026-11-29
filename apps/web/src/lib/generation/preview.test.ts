@@ -207,6 +207,12 @@ describe("previewKey", () => {
     ]);
     expect(keys.size).toBe(5);
   });
+
+  it("does not change with a setting the model is not sent", () => {
+    const v4 = { text: "hello", voiceId: "v1", config: { ...CONFIG, modelId: "eleven_v4" } };
+    const otherStyle = { ...v4, config: { ...v4.config, voiceSettings: { ...CONFIG.voiceSettings, style: 0.9, use_speaker_boost: !CONFIG.voiceSettings.use_speaker_boost } } };
+    expect(previewKey(otherStyle)).toBe(previewKey(v4));
+  });
 });
 
 describe("voicePicker", () => {

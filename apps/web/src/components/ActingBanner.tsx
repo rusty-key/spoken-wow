@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import TeamPicker from "@/components/TeamPicker";
+import TeamPicker, { BannerShown } from "@/components/TeamPicker";
 import { Contained } from "@/components/Width";
 import type { Lang } from "@/lib/lang";
 import { isAdmin } from "@/lib/permissions";
@@ -41,12 +41,16 @@ export default function ActingBanner({ teams, team }: Acting) {
     <div className="bg-muted/40 border-b">
       <Contained className="flex flex-wrap items-center gap-x-4 py-2 text-sm">
         <p className="font-medium">{`Working as ${team.name}`}</p>
-        <TeamPicker
-          teams={teams}
-          viewed={{ team: team.id, slug: team.slug, name: team.name, own: true }}
-          home={team.slug}
-          className=""
-        />
+        {/* The layout marks every page as below the banner, this one included: without this
+            reset the banner's picker hides itself too, and no picker is left to switch back. */}
+        <BannerShown shown={false}>
+          <TeamPicker
+            teams={teams}
+            viewed={{ team: team.id, slug: team.slug, name: team.name, own: true }}
+            home={team.slug}
+            className=""
+          />
+        </BannerShown>
       </Contained>
     </div>
   );

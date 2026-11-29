@@ -56,7 +56,6 @@ picker, and reports that carry the pack's team. See *Phase 2* below.
   there. Team releases reach players through the Manager only.
 - **Provider accounts per team.** Payment stays as it is: every member brings their own ElevenLabs
   or fish key, and a queued job runs on its owner's key.
-- **Several English teams.** English is one team in phase 1.
 - Quotas, abuse limits, review before a take goes live, terms of service. Still open, as in
   [`PLAN.md`](PLAN.md).
 
@@ -99,6 +98,11 @@ language has `plain`, else `slug`. One team per language at most has `plain`.
   the team the site owner acts in.
 - Where a language lets its teams appoint text maintainers (`textByTeam`), an admin of any of its
   teams may. *(My call.)*
+- English takes several teams like any other language. Its first team (the one with plain packs)
+  stays the one others are built from: a new team starts from its roster, a language nobody voices
+  reads its settings, answers every language shares (the npc table, a speaker's voice) use its
+  roster, and only its lexicon updates the dictionary `ELEVENLABS_DICTIONARY_ID` pins. It cannot be
+  deleted; English's other teams can.
 
 ### Site owners
 
@@ -346,10 +350,9 @@ carry its slug (*A language's teams*).
 
 Every section publishes from the droplet, whose copy of the signing key sits in
 `shared/release.env`, as PLAN.md decided.
-Only quests ship Ogg Vorbis
-(`scripts/quests/package-audio.sh`, via `oggenc`). Places, readables and bosses ship the take's own
-MP3: readables and bosses pack the files as they are, and Places copies them for its full tier and
-transcodes only its 64 kbps tier, to MP3 as well.
+Every section ships Ogg Vorbis (`ogg-q0-44k`): the site encodes each take when it is committed
+(`apps/web/src/lib/takes/encode.ts`), a release points at those Oggs, and a build from the archive
+encodes the same way (`scripts/quests/package-audio.sh`, `scripts/lib/ogg.mjs`).
 
 ### Team releases
 
@@ -382,8 +385,9 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   language with no badged icon wears English's mark; a page pack missing its badge is still an error.
   The language comes from the `language` table, not `pipelines/lib/locales.mjs`.
 - **Two indexes.** `index-v2.json` is the channel's record: every pack, each with `lang`, `section`,
-  `pack` (the quests side, else null) and `team` (`{ slug, name, official }`, null for a page pack),
-  and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
+  `pack` (the quests side, else null), `team` (`{ slug, name, official }`, null for a page pack) and
+  `authors` (the names of the releasing team's members in the language, admins first, then by who
+  joined first; a publish that names none keeps the live ones), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
   from it in the same publish with only the ids older Managers accept, in the shape they read, so
   they never see a team's pack. The first publish seeds `index-v2.json` from `index.json`. Spoken's
   own zips are `publish-addon.mjs`'s, which writes `index.json`; each pack publish copies them to
@@ -436,7 +440,7 @@ run and cancels it for a newer one, so a press waiting behind a manual build can
 
 ## Deleting a team
 
-A site owner can delete any team but English's from its row on `/admin/teams`
+A site owner can delete any team but English's first (the one with plain packs) from its row on `/admin/teams`
 (`lib/teams/delete.ts`). The dialog lists what goes: its packs on the channel, takes and recordings,
 voices and clones, pending generation, overrides, releases, the text reports that move and the
 open voice reports that close, its bucket, its members, and
@@ -551,7 +555,7 @@ Designed now so phase 1 does not paint it into a corner; built when the first su
 Delisting a team's packs (site-owner moderation; no team needs it while teams are today's
 maintainers); per-clip progress; encode-at-commit for sections other than quests; the quests
 builder port;
-team-owned publishing; clients per team; several English teams; team-owned storage, channels and signing keys; CurseForge
+team-owned publishing; clients per team; team-owned storage, channels and signing keys; CurseForge
 releases for teams; quotas and abuse limits; review before a take or release goes live; terms of
 service; publishing community packs (`SpokenCommunity_*`).
 

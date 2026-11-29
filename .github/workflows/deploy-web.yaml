@@ -57,10 +57,51 @@ on:
 # a push that modifies it, so a freshly cloned or recreated repo needs one such push before
 # dispatch works.
 
-# Two jobs, so an approval on the production environment comes after the proof and before the
-# droplet: GitHub can only pause a whole job. build holds no secrets, and ship runs nothing from
-# the repository, only this file and the bundle.
+# ship is its own job, so an approval on the production environment comes after the proof and
+# before the droplet: GitHub can only pause a whole job. test and build hold no secrets, and ship
+# runs nothing from the repository, only this file and the bundle.
 jobs:
+  # The gate, beside the build so a deploy waits for the slower of the two, not their sum.
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # Without them the encoding, reference and recording suites skip themselves.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg vorbis-tools
+      # A real Postgres: what the suites protect lives in schema constraints a mock would skip.
+      - run: deploy/web/bin/migrate.sh "$PWD/apps/web"
+      - uses: actions/setup-python@v5
+        with:
+          # requirements-extract pins pandas 1.5.3, whose last wheels are cp311.
+          python-version: "3.11"
+          cache: pip
+      - name: Seed the quests corpus
+        working-directory: pipelines/quests
+        run: |
+          pip install -r requirements-extract.txt
+          python cli-main.py import-corpus
+      - name: Test
+        working-directory: apps/web
+        run: pnpm test
+
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -113,10 +154,6 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        working-directory: apps/web
-        run: pnpm typecheck
-
       # The places pipeline's own checks: that the Lua and the JS agree on slugs, locales
       # and normalisation. The addon's report links are built by the Lua half and resolved
       # by the JS half, so a drift here is a link that 404s in a player's browser.
@@ -125,10 +162,6 @@ jobs:
 
       # Applied with the same script the droplet uses, so a migration that only works under
       # a hand-run psql fails here instead of mid-deploy.
-      #
-      # Before the tests, not after: history.test.ts exercises the take table against a
-      # real Postgres, because what it protects -- one live take per file, files never
-      # rewritten -- is exactly what a mocked database would stop testing.
       - name: Migrate
         run: deploy/web/bin/migrate.sh "$PWD/apps/web"
 
@@ -143,19 +176,14 @@ jobs:
         with:
           # requirements-extract pins pandas 1.5.3, whose last wheels are cp311.
           python-version: "3.11"
+          cache: pip
       - name: Seed the quests corpus
         working-directory: pipelines/quests
         run: |
           pip install -r requirements-extract.txt
           python cli-main.py import-corpus
 
-      # The gate. range.test.ts covers Safari's bytes=0-1 probe, and the places catalogue
-      # tests cover the stamp that keeps two workers agreeing; none should reach the
-      # droplet red.
-      - name: Test
-        working-directory: apps/web
-        run: pnpm test
-
+      # Also the typecheck: next build runs tsc over the whole project and fails on an error.
       - name: Build
         working-directory: apps/web
         run: pnpm build
@@ -196,6 +224,10 @@ jobs:
           mkdir -p "$R"/pipelines/places/tools/voice
           cp pipelines/places/tools/voice/*.json "$R"/pipelines/places/tools/voice/
 
+          # Run by the app with the droplet's Python to measure voices on /voices/design.
+          mkdir -p "$R"/apps/web/scripts
+          cp apps/web/scripts/voice_measure.py "$R"/apps/web/scripts/
+
           # Migrations ship with the release too: activate.sh runs migrate.sh against the
           # release directory, so without this a deploy has nothing to apply.
           cp -a apps/web/migrations "$R"/migrations
@@ -210,6 +242,7 @@ jobs:
           test -L "$R"/apps/web/node_modules/next   # symlink survived the copy
           test -f "$R"/migrations/0001_auth.sql
           test -f "$R"/migrations/0020_take.sql
+          test -f "$R"/apps/web/scripts/voice_measure.py
           test -f "$R"/pipelines/quests/voice/generation.json
           test -f "$R"/pipelines/quests/voice/pronunciation.json
           test -f "$R"/pipelines/places/tools/voice/pronunciation.json
@@ -267,24 +300,9 @@ jobs:
           pid=$!
           trap 'kill $pid 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do
-            curl -fsS -o /dev/null "http://127.0.0.1:3999/api/quests/search?q=thrall" && break
+            curl -fsS -o /dev/null "http://127.0.0.1:3999/login" && break
             sleep 1
           done
-
-          # Scoped to the NPC on purpose. Results are one flat page of fifty in
-          # alphabetical order, and an unscoped "thrall" also matches every line that
-          # merely mentions him, which is enough to push Thrall's own lines off page one.
-          curl -fsS "http://127.0.0.1:3999/api/quests/search?q=thrall&filter=npc" \
-            | grep -q '"npcName":"Thrall"'
-          echo "the quests corpus is served"
-
-          # The places half, which proves rather more: the catalogue is built from the rows
-          # seeded above, through pipeline modules compiled into this bundle. A tracing
-          # mistake that left them out fails here.
-          total=$(curl -fsS "http://127.0.0.1:3999/api/places/search" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s).total)))')
-          echo "the places catalogue has $total lines"
-          [ "$total" -gt 800 ] || { echo "::error::expected the whole places corpus, got $total"; exit 1; }
 
           # Auth has to survive the standalone bundle too: pg and better-auth are traced
           # into it, and the schema has to be the one migrate.sh just applied. A registered
@@ -293,11 +311,35 @@ jobs:
           signup=$(curl -fsS -X POST "http://127.0.0.1:3999/api/auth/sign-up/email" \
             -H 'Content-Type: application/json' \
             -H "Origin: $BETTER_AUTH_URL" \
-            -D headers.txt \
+            -D headers.txt -c cookies.txt \
             -d '{"name":"CI","email":"ci-'"$GITHUB_RUN_ID"'@example.com","password":"ci-smoke-password"}')
           echo "$signup" | grep -q '"role":"member"'
           grep -qi '^set-cookie: better-auth.session_token=' headers.txt
           echo "sign-up works against the shipped bundle"
+
+          # The explorers' routes are closed to somebody signed out and to a member, so the
+          # corpus is read as an admin, promoted with SQL the way the first admin is.
+          code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3999/api/quests/search?q=thrall")
+          [ "$code" = "401" ] || { echo "::error::/api/quests/search answered $code signed out"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -b cookies.txt "http://127.0.0.1:3999/api/quests/search?q=thrall")
+          [ "$code" = "403" ] || { echo "::error::/api/quests/search answered $code to a member"; exit 1; }
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qc \
+            "update \"user\" set \"role\" = 'admin' where \"email\" = 'ci-$GITHUB_RUN_ID@example.com'"
+
+          # Scoped to the NPC on purpose. Results are one flat page of fifty in
+          # alphabetical order, and an unscoped "thrall" also matches every line that
+          # merely mentions him, which is enough to push Thrall's own lines off page one.
+          curl -fsS -b cookies.txt "http://127.0.0.1:3999/api/quests/search?q=thrall&filter=npc" \
+            | grep -q '"npcName":"Thrall"'
+          echo "the quests corpus is served"
+
+          # The places half, which proves rather more: the catalogue is built from the rows
+          # seeded above, through pipeline modules compiled into this bundle. A tracing
+          # mistake that left them out fails here.
+          total=$(curl -fsS -b cookies.txt "http://127.0.0.1:3999/api/places/search" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s).total)))')
+          echo "the places catalogue has $total lines"
+          [ "$total" -gt 800 ] || { echo "::error::expected the whole places corpus, got $total"; exit 1; }
 
           # Nothing that spends money may be reachable without a key. A member is refused
           # by role and a keyless collaborator by credential; this covers the first, which
@@ -310,7 +352,7 @@ jobs:
           echo "the paid routes are closed"
 
           # The stylesheet must resolve, or .next/static did not make it into the release.
-          css=$(curl -fsS http://127.0.0.1:3999/quests | grep -o '_next/static/css/[^"]*' | head -1)
+          css=$(curl -fsS http://127.0.0.1:3999/login | grep -o '_next/static/css/[^"]*' | head -1)
           curl -fsS -o /dev/null "http://127.0.0.1:3999/$css"
           # And an icon, for the same reason one directory over: public/ is copied by hand
           # and a missing one is three broken images on the front page, which nothing else
@@ -338,7 +380,7 @@ jobs:
           retention-days: 7
 
   ship:
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     environment: production
     # Never let two deploys interleave a symlink swap. The group is shared with the two frozen
@@ -421,27 +463,20 @@ jobs:
           PORT=${PORT:-3000}
           echo "checking the app on port $PORT"
 
-          # Quests must serve. Places must ANSWER: 200 when the corpus is loaded, or 503
-          # with `corpus_empty` before the cutover import has been run, which is a
-          # deployment state rather than a bad release. Anything else -- a 500, a refused
-          # connection, a 404 from some other app on that port -- fails and rolls back.
-          #
-          # That the places half is compiled into the bundle at all is proven earlier, by
-          # the in-CI smoke test against a seeded throwaway database. This step is about
-          # whether the release boots and serves on the droplet, not about whether somebody
-          # has run a one-time import.
+          # Quests and places must each serve a line, through the report pages the addon links
+          # to: the explorers' routes are closed to somebody signed out. Those pages stream, so
+          # an unknown line is a 200 too, and only the line's own words prove the corpus is
+          # loaded. Anything else -- a 500, a refused connection, some other app on that
+          # port -- fails and rolls back.
           #
           # The script goes to `bash -s` on stdin because ssh hands a command string to the
           # remote user's LOGIN shell, and that is fish, which cannot parse `code=$(...)`.
           smoke='set -e
           port=$1
-          curl -fsS --max-time 10 -o /dev/null "http://127.0.0.1:$port/api/quests/search?q=thrall"
-          code=$(curl -s --max-time 10 -o /tmp/places-smoke -w "%{http_code}" "http://127.0.0.1:$port/api/places/search?state=current")
-          case $code in
-            200) exit 0 ;;
-            503) grep -q corpus_empty /tmp/places-smoke && { echo "  places: not seeded yet, which is expected before the cutover"; exit 0; } ;;
-          esac
-          echo "  places answered $code"; exit 1'
+          curl -fsS --max-time 10 "http://127.0.0.1:$port/quests/r/quest/5/accept" | grep -q "Growling Gut" \
+            || { echo "  quests: quest 5 did not resolve"; exit 1; }
+          curl -fsS --max-time 10 "http://127.0.0.1:$port/places/r/1411/razor-hill" | grep -q "Razor Hill" \
+            || { echo "  places: Razor Hill did not resolve"; exit 1; }'
           ok=""
           for i in $(seq 1 10); do
             if ssh -i ~/.ssh/deploy_key "$TARGET" bash -s -- "$PORT" <<< "$smoke"

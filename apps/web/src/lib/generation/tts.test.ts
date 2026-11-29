@@ -77,6 +77,12 @@ describe("buildPayload", () => {
     });
   });
 
+  it("sends v4 only the stability and similarity it takes", () => {
+    for (const modelId of ["eleven_v4", "eleven_v4_turbo"]) {
+      expect(buildPayload({ ...REQUEST, modelId }).voice_settings).toEqual({ stability: SETTINGS.stability, similarity_boost: SETTINGS.similarity_boost });
+    }
+  });
+
   /**
    * A multilingual model infers the language from the text, and a short input gives it
    * almost nothing to go on - a bare name in a word preview gives it nothing at all, which is

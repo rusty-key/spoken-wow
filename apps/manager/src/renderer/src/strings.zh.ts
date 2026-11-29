@@ -24,6 +24,7 @@ export const S_ZH: Dict = {
     label: '刷新版本列表'
   },
   banners: {
+    listen: '对即将推出的语音提出反馈：',
     offline: '连不上 GitHub，显示上次的列表。',
     updateReady: (v: string) => `更新已就绪：重启后即可使用 ${v}`,
     updating: (pct: number) => `正在下载管理器更新：${pct}%`,
@@ -140,6 +141,7 @@ export const S_ZH: Dict = {
     packNames: { all: '全部任务', alliance: '联盟', horde: '部落', shared: '通用', gossip: '闲聊' },
     splitHint: '或只装其中一部分',
     by: (name: string) => `由 ${name} 制作`,
+    teamWith: (team: string, people: string) => `${team}（${people}）`,
     pageAuthor: '官方',
     author: '作者',
     allAuthors: '全部',

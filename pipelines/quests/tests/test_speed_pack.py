@@ -1,8 +1,9 @@
 """scripts/community/speed-pack.py over packs as the generators write them.
 
 The script rewrites generated Lua it does not own: the quests tables come from build.py here,
-and the places and readables tables are the committed exports in addons/. Building from the
-generators themselves means a change to their output breaks these tests, not players' packs.
+and the places and readables tables are fixtures in tests/fixtures/, which their generators' Node
+tests hold to the generators' output. So a change to that output breaks these tests, not
+players' packs.
 """
 import importlib.util
 import json
@@ -167,9 +168,12 @@ def sounds_rows(path, addon):
 
 @needs_luajit
 @pytest.mark.parametrize("addon,section", [("SpokenPlacesAudio", "places"), ("SpokenReadablesAudio", "readables")])
-def test_every_row_of_a_committed_sounds_table_is_scaled(tmp_path, addon, section):
+def test_every_row_of_a_generated_sounds_table_is_scaled(tmp_path, addon, section):
     source_dir = tmp_path / addon
     shutil.copytree(os.path.join(ROOT, "addons", addon), source_dir)
+    # The pack's lookup is build output; the fixture is what the generator writes.
+    (source_dir / "Data").mkdir(exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "tests", "fixtures", section, "Sounds.lua"), source_dir / "Data" / "Sounds.lua")
     (source_dir / "Sounds").mkdir(exist_ok=True)
     shutil.copy(os.path.join(FIXTURES, "tone.mp3"), source_dir / "Sounds" / "1.mp3")
 
@@ -184,6 +188,33 @@ def test_every_row_of_a_committed_sounds_table_is_scaled(tmp_path, addon, sectio
         if times:
             scaled = [float(t) / 1.5 for t in times.split()]
             assert [float(t) for t in after[key][1].split()] == pytest.approx(scaled, abs=0.006), key
+
+
+@needs_luajit
+def test_a_line_kept_as_pieces_has_each_piece_sped_up_and_their_lengths_scaled(tmp_path):
+    store = _store(tmp_path, "quests/5-accept.ogg", "gossip/abc123.ogg")
+    folder = os.path.join(store, "quests", "5-accept")
+    os.makedirs(folder)
+    for n in ("01", "02"):
+        shutil.copy(os.path.join(store, "quests", "5-accept.ogg"), os.path.join(folder, f"{n}.ogg"))
+    os.remove(os.path.join(store, "quests", "5-accept.ogg"))
+    (tmp_path / "store" / "pieces.json").write_text(json.dumps({"quests/5-accept": "3.5 2.25"}))
+    source_dir = build_module(CORPUS, store, str(tmp_path / "dist"), "SpokenQuestsAudio_enUS", version="2.5.0")["moduleDir"]
+
+    plan, built = speed_up(tmp_path, source_dir)
+
+    assert sorted(os.listdir(built / "generated" / "sounds" / "quests" / "5-accept")) == ["01.ogg", "02.ogg"]
+    out = load_quests(built, plan.folder, tmp_path / "after.lua",
+                      f'print(registered["{plan.folder}"].SoundPiecesByFileName["5-accept"])\n')
+    assert out.split("\n")[0] == "1.75 1.13"
+
+
+def test_a_sounds_tables_piece_lengths_are_scaled_with_its_times():
+    source = 'local pack = { rows = { [1] = { file = "1", len = 6, times = "0 3", pieces = "4 2" } } }'
+    scaled, count = speed_pack.scale_values(source, 2.0, speed_pack.field_value("len"),
+                                            speed_pack.any_of(speed_pack.field_value("times"), speed_pack.field_value("pieces")))
+    assert count == 3
+    assert 'len = 3, times = "0 1.5", pieces = "2 1"' in scaled
 
 
 def test_numbers_inside_a_lines_text_are_left_alone():
@@ -341,3 +372,14 @@ def test_a_pack_with_a_version_waiting_is_left_alone(tmp_path, monkeypatch, caps
         "maker-quests-enus-x200": {"live": None, "pending": {"version": "2.5.0"}}})
     assert code == 1 and calls == [] and uploads == []
     assert "waiting for review" in capsys.readouterr().err
+
+
+def test_an_upload_reports_its_progress_every_tenth(tmp_path):
+    zip_path = tmp_path / "pack.zip"
+    zip_path.write_bytes(b"x" * 1000)
+    lines = []
+    body = speed_pack.ProgressReader(zip_path, lines.append)
+    while body.read(64):
+        pass
+    body.close()
+    assert [line.split("(")[1] for line in lines] == [f"{n}%)" for n in range(0, 101, 10)]

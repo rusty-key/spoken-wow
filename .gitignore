@@ -46,6 +46,9 @@ superpowers/
 # samples if lost, but a take records the clip's hash, so a re-cut is a different reference.
 /pipelines/quests/voice/references/
 
+# Previews and sample lines of voices designed on /voices/design, kept by the site.
+/pipelines/quests/voice/designs/
+
 # NPC voice lines kept locally while working on voices. Audio never goes in git.
 /pipelines/quests/voice/npc-lines/
 
@@ -94,6 +97,11 @@ superpowers/
 # and a trailing slash matches only a real directory, leaving the link to be committed.
 /addons/SpokenPlacesAudio/Sounds
 /addons/SpokenBossesAudio/Sounds
+# English's lookups, written by `make <section>-lookup` before every build, as every other
+# language's are under build/. A committed copy went stale between releases, and nothing reads it.
+/addons/SpokenPlacesAudio/Data/Sounds.lua
+/addons/SpokenBossesAudio/Data/Sounds.lua
+/addons/SpokenReadablesAudio/Data/Sounds.lua
 # Another language's pack, staged by `make <section>-sounds LOCALE=xx` and the lookups and
 # manifests built beside it. Build output, never committed: the pages under publishers/ are
 # what says a language has a pack.
@@ -108,10 +116,12 @@ superpowers/
 # Every readables take, pulled from the droplet.
 /pipelines/readables/audio-history/
 
-# Transcoded sound-pack clips, keyed by the checksum of the master they came from.
-# A build cache: scripts/places/package-audio.sh refills it, and prunes entries whose
-# master has been re-cut. Outside dist/ so `make clean` does not cost a five-minute
-# re-encode. Roughly half the size of Sounds/ per tier.
+# Readables clips encoded to Ogg; the same cache as places' above.
+/pipelines/readables/audio-transcoded/
+
+# Places' and Bosses' clips encoded to Ogg, keyed by the hash of the master each came from.
+# A build cache: scripts/audio/sounds.mjs fills it, and anything in it can be deleted and
+# encoded again. Outside dist/ so `make clean` does not cost a long re-encode.
 /pipelines/places/audio-transcoded/
 
 # Every places take, pulled from the droplet: the only places audio there is. Grows without

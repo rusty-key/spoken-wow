@@ -2,6 +2,19 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Every voice pack names the people who made it,** on the Voice Packs page, the team's admins
+  first. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken and its voice packs show their release date when up to date,** on Home, the Spoken
+  page and Voice Packs. *([anon1231823](https://github.com/anon1231823))*
+
+## 0.2.6 — 2026-11-27
+
+- **Share feedback on upcoming English voices** from the new line at the top of the Manager. Close
+  it with the X. *([rusty-key](https://github.com/rusty-key))*
+- **The spoken.quest button in Settings opens the site.** *([rusty-key](https://github.com/rusty-key))*
+
 ## 0.2.5 — 2026-11-25
 
 - **Enter a missing CurseForge project id right on the Release page,** beside the pack that

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { CorpusLine } from "./corpus";
+import { isCollected } from "./heap-testing";
 import { corpus as catalogue } from "./quests/catalogue";
-import { audioRelPath, subfolder, fileIndex } from "./audio";
+import { audioRelPath, subfolder, fileIndex, fileIndexOf } from "./audio";
 
 describe("audio paths", () => {
   it("puts quest lines under quests/", () => {
@@ -77,5 +79,18 @@ describe("fileIndex as the whitelist of addressable paths", async () => {
 
   it("memoises", async () => {
     expect(await fileIndex()).toBe(files);
+  });
+});
+
+describe("fileIndexOf", () => {
+  it("lets a corpus go once the catalogue has replaced it", async () => {
+    const line = (n: number) => ({ lineId: `q:${n}:accept`, fileName: `${n}-accept` }) as CorpusLine;
+    expect(
+      await isCollected(() => {
+        const lines = Array.from({ length: 1000 }, (_, n) => line(n));
+        fileIndexOf({ lines });
+        return lines;
+      }),
+    ).toBe(true);
   });
 });

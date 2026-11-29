@@ -1112,13 +1112,10 @@ function C.NewList(panel, opts)
 	-- The game's dark marble under the list, at its own colour.
 	-- Forever has the professions list's background; Era keeps the marble.
 	if type(inset.Bg) == "table" and inset.Bg.SetTexture then
-		if not IS_ERA and HasAtlas(LIST_BACKGROUND) and inset.CreateTexture then
-			-- The template's own background tiles, and a tiled atlas draws as one pixel of its sheet:
-			-- a texture of the list's own is not tiled.
-			inset.Bg:SetAlpha(0)
-			local back = inset:CreateTexture(nil, "BACKGROUND", nil, -4)
-			back:SetAllPoints(inset)
-			Atlas(back, LIST_BACKGROUND)
+		if not IS_ERA and HasAtlas(LIST_BACKGROUND) then
+			-- The template tiles its background, and a tiled atlas draws as one pixel of its sheet.
+			inset.Bg:SetHorizTile(false); inset.Bg:SetVertTile(false)
+			Atlas(inset.Bg, LIST_BACKGROUND)
 		else
 			inset.Bg:SetTexture([[Interface\FrameGeneral\UI-Background-Marble]], "REPEAT", "REPEAT")
 			if inset.Bg.SetHorizTile then inset.Bg:SetHorizTile(true); inset.Bg:SetVertTile(true) end

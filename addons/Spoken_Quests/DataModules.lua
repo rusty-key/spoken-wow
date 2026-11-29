@@ -73,6 +73,7 @@ local LOAD_ALL_MODULES = true
 ---@field TextByFileName? table<string, string> Maps sound filenames to the words their takes were voiced from
 ---@field LineTextByFileName? table<string, string> Maps the filenames of lines with no take to their words
 ---@field TitleByQuestID? table<number, string> Maps Quest ID to its title in the pack's language
+---@field SoundPiecesByFileName? table<string, string> Maps sound filenames kept as sentence pieces to each piece's seconds, packed as clip.pieces takes them
 ---@field QuestFileLookupByNPCID? table<string, table<number, string>> Maps a quest line's filename and its giver's Creature ID to the line in that giver's own voice, where it differs
 ---@field QuestFileLookupByObjectID? table<string, table<number, string>> Maps a quest line's filename and its giver's GameObject ID to the line in that giver's own voice, where it differs
 ---@field GossipFileLookupByNPCSex? table<number, table<number, table<string, string>>> Maps a split Creature ID, the sex it is drawn as (UnitSex) and a gossip line's hash to the file that sex hears
@@ -1063,6 +1064,38 @@ function DataModules:IsSplit(id)
     return (FirstIn("GossipFileLookupByNPCBody", id) or FirstIn("GossipFileLookupByNPCSex", id)) ~= nil
 end
 
+local SEX_NAMES = { [2] = "male", [3] = "female" }
+
+--- Who speaks a line, for Spoken:GetSpeaker: the creature, the sex it is drawn as, and its body,
+--- from its model where it was read or, for a creature the packs voice as one body only, that
+--- body. It reads no model: the probe reads one NPC at a time, and the voice files need its reads.
+---@param soundData SoundData
+---@return table|nil
+function DataModules:Speaker(soundData)
+    local id, sex, body = CreatureBody(soundData)
+    if not id then return nil end
+    if not body then
+        local bodies = FirstIn("NPCBodiesByNPCID", id)
+        local only = bodies and next(bodies)
+        -- The one body it is voiced as, unless it is drawn as another sex: a creature can be drawn
+        -- as a body its voice is not (IsOtherBody).
+        if only and next(bodies, only) == nil and (not sex or only:match("%-(%a+)$") == SEX_NAMES[sex]) then
+            body = only
+        end
+    end
+    -- Bodies are named "race-sex" ("nightelf-female") by the pack builder.
+    return { creatureID = id, guid = soundData.unitGUID, sex = SEX_NAMES[sex], body = body,
+        race = body and body:match("^(%a+)%-") or nil }
+end
+
+-- A speaker's model in with a body: Spoken tells whoever asked about its lines still queued.
+table.insert(NPCModel.onLoaded, function(guid)
+    if not Utils:GetBodyForGUID(guid) then return end
+    for _, clip in ipairs(Player:Queued()) do
+        if clip.unitGUID == guid then SpokenEnv.Callbacks:Fire("SPEAKER_CHANGED", clip) end
+    end
+end)
+
 --- Whether any installed pack lists a creature's bodies, so that its model is worth reading.
 ---@param id number
 ---@return boolean
@@ -1182,6 +1215,7 @@ function DataModules:ResolveSoundFile(soundData, instead)
                         -- soundData.text stays the window's: matching reads it.
                         soundData.packText = inTextLanguage
                             and module.TextByFileName and module.TextByFileName[fileName] or nil
+                        soundData.pieces = module.SoundPiecesByFileName and module.SoundPiecesByFileName[fileName] or nil
                         soundData.module = module
                         soundData.language = language
                         EasterEggs:Apply(soundData)

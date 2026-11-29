@@ -231,6 +231,19 @@ writes the live takes' `wordTimes` into `audio/word-times.json` when it assemble
 (`WordTimesByFileName`) for the clips the pack carries. A pack built without the file ships an
 empty table, and its captions are estimated.
 
+Sentence pieces, so a paused line resumes from its sentence, are cut by the site when a take is
+committed (`apps/web/src/lib/takes/pieces.ts`): at the take's word times where they fit its shown
+words, each cut then moved into the nearest pause the audio has (or dropped where none is within
+0.3 s), else at its measured pauses. A take from before `shownText` is timed against its line's
+current text. Each piece is encoded as the whole clip is, and `take_pieces`
+records them, or `whole` where no cut was found. `apps/web/scripts/cut-pieces.mts` cuts the live
+takes committed before that. A Manager build with `SPOKEN_PIECES=1` ships a cut line as a folder of
+pointers, `quests/5-accept/01.ogg`, `02.ogg`, ..., and their lengths in `audio/pieces.json`, which
+`build` writes into `sound_pieces_table.lua` (`SoundPiecesByFileName`). Places, Readables and Bosses
+packs ship pieces the same way, their lengths in each entry's `pieces` (`docs/places/ADDON.md`). It is off by default: the
+line's file becomes a folder, so every player downloads it again and only a Spoken that plays pieces
+finds it, and turning it on needs the pack's `MIN_SPOKEN` raised with it. A zip build ships no pieces.
+
 Each clip's words reach the build the same way, as `audio/take-text.json`: the take's `shownText`,
 else the current `quest_line` text of the line that names the file, its tokens as the voice says
 them. `build` writes `text_table.lua` (`TextByFileName`) for the clips the pack carries, and the addon
@@ -538,6 +551,13 @@ it lists them.
 **The player filter is for voicing one side of a split line first.** `?playerGender=m` or `f` keeps
 that side's `:m` or `:f` lines and every line that does not branch on the player, and a batch started
 from the page uses it too.
+
+**The narrator filter is for re-voicing the NPCs without paying for the narrator.** `?nonarrator=1`
+(Hide narrator-only lines) leaves out every line `narrator-male` reads every word of, by the voice
+the viewed team's roster gives its speaker, and a batch started from the page uses it too. That
+includes an NPC's line that is nothing but a stage direction. A narrator line that a rewrite hands
+partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
+its stage direction.
 
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
@@ -1208,7 +1228,10 @@ line from two characters is kept once. Class and race are swapped wherever they 
 whole words, so a warrior's "a warrior's discipline" arrives as "a `$c`'s discipline"; that
 false positive is accepted over voicing one player's class at everyone, except on a quest only
 that class can take (`questClasses` is that one class), where the class is left as
-written. A quest whose text names a class as a word of its own ("There's a priest out in the
+written. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
+game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
+whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
+names a class as a word of its own ("There's a priest out in the
 mountains") is marked from its row on the corrections tab, per language (`quest_class_word`,
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
 `$cs` too) lines up with one to three plain words in the corpus line, before the row is
@@ -2163,8 +2186,9 @@ the Forever one.
 The web suite runs against a **real Postgres**, because the invariants it protects — archive
 the current take before anything overwrites it, never hand the same file to two jobs — live in
 schema constraints rather than in code. It reads `DATABASE_URL` from the environment or from
-`apps/web/.env.local`, and runs one file at a time, since claiming from a shared queue is global by
-definition. `audio.test.ts` is the one that stops a naming change going unnoticed: it asserts
+`apps/web/.env.local`. Claiming from a shared queue is global by definition, so when the role may
+create databases each worker runs on its own clone of that one, and otherwise the suite runs one
+file at a time. `audio.test.ts` is the one that stops a naming change going unnoticed: it asserts
 every file in the store is addressed by some corpus line.
 
 ## Contributing

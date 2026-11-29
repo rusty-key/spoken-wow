@@ -86,6 +86,8 @@ Defaults = {
             -- One switch for every feature addon's Contribute button, since they all hand
             -- the player the same box and a player who does not want one wants none.
             HideButtons = false,
+            -- The chat line inviting English-voice players to rate upcoming voices (Feedback.lua).
+            HideFeedback = false,
         },
         Transcript = {
             Enabled = true,
@@ -467,7 +469,7 @@ end
 --- DialogueUI. The setting is kept, so installing DialogueUI later brings its window back.
 function Addon:PlayerStyle()
     local style = self:Profile("Frame").Style
-    if style == "none" or style == "classic" then return style end
+    if style == "none" or style == "classic" or Narrators.byId[style] then return style end
     if style == "subtitle" then return "subtitle" end
     if style == "dialogueui" and DialogueUITheme and DialogueUITheme:Available() then return "dialogueui" end
     return "minimal"
@@ -526,6 +528,8 @@ local function RegisterSlashCommand()
     local function Help()
         local lines = {
             { "/sp replay", L.BIND_STOP_REPLAY },
+            { "/sp pause", L.BIND_PAUSE },
+            { "/sp resume", L.RESUME },
             { "/sp skip", L.BIND_SKIP_FORWARD },
             { "/sp previous", L.BIND_SKIP_BACKWARD },
             { "/sp stopall", L.BIND_EJECT },
@@ -540,6 +544,7 @@ local function RegisterSlashCommand()
         }
         table.insert(lines, { "/sp collect", L.OPT_GATHER })
         table.insert(lines, { "/sp send", L.OPT_GATHER_SHARE })
+        table.insert(lines, { "/sp feedback", L.FEEDBACK_HELP })
         if Developer.provider then table.insert(lines, { "/sp log", "Spoken Developer" }) end
         print("|cff66bbffSpoken|r")
         for _, line in ipairs(lines) do print("  " .. line[1] .. ": " .. line[2]) end
@@ -548,8 +553,18 @@ local function RegisterSlashCommand()
         local command = strlower(strtrim(input or ""))
         local _, _, verb, rest = string.find(command, "^(%S*)%s*(.-)$")
         -- play, pause and stop are the words Bindings.xml and players' macros send: kept.
-        if command == "replay" or command == "play" or command == "pause" or command == "" then
+        if command == "replay" or command == "play" or command == "" then
+            -- A paused line plays on from its sentence; otherwise this is the Stop or Replay button.
+            if SoundQueue:HaltedBy() == "pause" then
+                SoundQueue:ResumeQueue()
+            else
+                SoundQueue:ToggleStopQueue()
+            end
+        elseif command == "pause" then
+            -- On a line kept whole this is Stop, as "pause" always was.
             SoundQueue:TogglePauseQueue()
+        elseif command == "resume" then
+            SoundQueue:ResumeQueue()
         elseif command == "stopall" or command == "stop" then
             SoundQueue:RemoveAllSoundsFromQueue()
         elseif command == "skip" then
@@ -580,6 +595,8 @@ local function RegisterSlashCommand()
             Options:Open()
         elseif (command == "send" or command == "share") and Gather then
             Spoken:ShowGatherInstructions()
+        elseif command == "feedback" and Feedback then
+            Feedback:Print()
         elseif command == "collect" and Gather then
             Gather:SetEnabled(not Gather:IsEnabled())
             print("Spoken: " .. L.OPT_GATHER .. " " .. (Gather:IsEnabled() and L.ON or L.OFF))
@@ -616,6 +633,7 @@ function Addon:Enable()
     Minimap:Setup()
     Options:Setup()
     RegisterSlashCommand()
+    Narrators:Gather()
 end
 
 -- Said the first time a line waits behind a stop with nothing on screen to show it: with voice

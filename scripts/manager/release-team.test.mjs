@@ -37,9 +37,23 @@ after(async () => {
 test("a team with plain packs builds them", { skip }, async () => {
   const team = await releaseTeam(db, lang, first.slug);
   assert.deepEqual(team, {
-    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain",
+    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", authors: [],
     language: { code: lang, name: "Xq German", native: "Xq Deutsch", client: false },
   });
+});
+
+test("a team's packs are credited to its members in the language, admins first, then by who joined first", { skip }, async () => {
+  const team = await seed.team(lang, { packName: "slug", official: false });
+  seed.member(team.id, lang, { name: "Early", grantedAt: "2026-01-01" });
+  seed.member(team.id, lang, { name: "Admin", capabilities: ["regenerate", "admin"], grantedAt: "2026-06-01" });
+  seed.member(team.id, lang, { name: "Late", capabilities: ["record", "ignore"], grantedAt: "2026-03-01" });
+  seed.member(team.id, lang, { name: "Banned", grantedAt: "2025-01-01", banned: true });
+  seed.member(team.id, lang, { name: "Pardoned", grantedAt: "2026-09-01", banned: true, banExpires: "2026-01-01" });
+  seed.member(team.id, lang, { name: "Suspended", grantedAt: "2025-01-01", banned: true, banExpires: "2999-01-01" });
+  seed.member(team.id, lang, { name: "  ", grantedAt: "2025-01-01" });
+  seed.member(team.id, lang, { name: "\u3000\t", grantedAt: "2025-01-01" });
+  seed.member(team.id, other, { name: "Elsewhere", capabilities: ["admin"] });
+  assert.deepEqual((await releaseTeam(db, lang, team.slug)).authors, ["Admin", "Early", "Late", "Pardoned"]);
 });
 
 test("a team whose packs carry its slug builds those", { skip }, async () => {

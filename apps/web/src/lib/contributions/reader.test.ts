@@ -62,6 +62,21 @@ describe("detemplated", () => {
 
   it("ends a name at a particle written straight after it", () => {
     expect(detemplated(shown("홍길동님, 어서 오세요.", { reader: "홍길동" }))).toBe("$N님, 어서 오세요.");
+    expect(detemplated(shown("홍길동이여, 홍길동에게 맡기겠소. 홍길동!", { reader: "홍길동" }))).toBe(
+      "$N이여, $N에게 맡기겠소. $N!",
+    );
+    expect(nameless(shown("홍길동입니다. 홍길동에서 홍길동으로.", { reader: "홍길동" })).text).toBe(
+      "$N입니다. $N에서 $N으로.",
+    );
+  });
+
+  it("leaves a Korean name that is only the syllables of a longer word", () => {
+    expect(detemplated(shown("어서 오게. 이에 대해서도 레이크샤이어에서 들었네.", { reader: "서" }))).toBe(
+      "어서 오게. 이에 대해서도 레이크샤이어에서 들었네.",
+    );
+    expect(detemplated(shown("우리 기사들을 보게.", { reader: "사" }))).toBe("우리 기사들을 보게.");
+    expect(detemplated(shown("대사제께 가 보게, 사제여.", { readerClass: "사제" }))).toBe("대사제께 가 보게, $C여.");
+    expect(nameless(shown("어서 오게, 서.", { reader: "서" })).text).toBe("어서 오게, $N.");
   });
 
   it("reads an envelope from an older addon as the template it already is", () => {
@@ -110,5 +125,144 @@ describe("a reader no game would send", () => {
   it("swaps nothing from a class or race too long to be one", () => {
     const envelope = shown("A warrior, Tester.", { readerClass: `Warrior${" x".repeat(40)}` });
     expect(detemplated(envelope)).toBe("A warrior, $N.");
+  });
+});
+
+const druid = { readerClass: "德鲁伊", readerRace: "暗夜精灵" };
+
+describe("a Chinese class or race word on a page", () => {
+  const page = (text: string, fields: Record<string, string> = {}): Envelope => ({
+    source: "readables",
+    fields: { page: "1", shown: "1", locale: "zhCN", reader: "小明", ...druid, ...fields },
+    text,
+  });
+
+  it("is a noun in 资深德鲁伊会避开 (experienced druids partake)", () => {
+    const text = "有时候，几位资深德鲁伊会避开永夜港的其他人，偷偷进行暴力的仪式。";
+    expect(detemplated(page(text))).toBe(text);
+  });
+
+  it("is a possessive noun in 我的德鲁伊之力 (my powers as a druid)", () => {
+    const text = "我的德鲁伊之力早已不如从前。";
+    expect(detemplated(page(text))).toBe(text);
+  });
+
+  it("is an adjective in 德鲁伊咒语 (a druidic incantation)", () => {
+    const text = "他低声念起德鲁伊咒语，树枝的光芒随之愈发明亮。";
+    expect(detemplated(page(text))).toBe(text);
+  });
+
+  it("is the reader when a pause surrounds it: 你好，德鲁伊。", () => {
+    expect(detemplated(page("你好，德鲁伊。"))).toBe("你好，$C。");
+  });
+
+  // The known cost: a modifier against the address hides it.
+  it("is missed behind a glued modifier: 年轻的德鲁伊。", () => {
+    expect(detemplated(page("年轻的德鲁伊。"))).toBe("年轻的德鲁伊。");
+  });
+
+  it("leaves a name its loose boundary: 做法小明。", () => {
+    expect(detemplated(page("做法小明。"))).toBe("做法$N。");
+  });
+
+  it("takes the strict boundary on a zhTW page too", () => {
+    expect(detemplated(page("他低声念起德魯伊咒語。", { locale: "zhTW", readerClass: "德魯伊" }))).toBe(
+      "他低声念起德魯伊咒語。",
+    );
+  });
+});
+
+describe("a race a Chinese line names by a shorter word", () => {
+  const skyborne = { readerRace: "高阶会天裔" };
+  const gossip = (text: string, fields: Record<string, string> = {}): Envelope => ({
+    source: "quests",
+    fields: { npc: "12345", shown: "1", locale: "zhCN", reader: "小明", ...skyborne, ...fields },
+    text,
+  });
+  const page = (text: string, fields: Record<string, string> = {}): Envelope => ({
+    source: "readables",
+    fields: { page: "1", shown: "1", locale: "zhCN", reader: "小明", ...skyborne, ...fields },
+    text,
+  });
+
+  // UnitRace answers 高阶会天裔, the game's own lines say 天裔, and intake swapped only the
+  // long name, so the word stayed in the text and every player would hear it.
+  it("is the reader in gossip: 你好，天裔。", () => {
+    expect(detemplated(gossip("你好，天裔。我们出发吧。"))).toBe("你好，$R。我们出发吧。");
+  });
+
+  // Intake takes the name out first and detemplates what is left (submission.ts), so the fields
+  // the swap reads are the ones that survive that.
+  it("is still the reader after the name has been taken out", () => {
+    expect(detemplated(nameless(gossip("小明，你好，天裔。")))).toBe("$N，你好，$R。");
+  });
+
+  it("is the reader in quest text, behind a modifier, as the class word is", () => {
+    expect(detemplated(gossip("年轻的天裔，我们出发吧。"))).toBe("年轻的$R，我们出发吧。");
+  });
+
+  it("is the other branch of the race, 塑风者天裔, on the same word", () => {
+    expect(detemplated(gossip("你好，天裔。", { readerRace: "塑风者天裔" }))).toBe("你好，$R。");
+  });
+
+  it("is the reader on a page when a pause surrounds it", () => {
+    expect(detemplated(page("你好，天裔。"))).toBe("你好，$R。");
+  });
+
+  // A page is prose: 天裔精灵 is a creature's kind, not the reader, and a strict boundary keeps
+  // it. The cost is the same one the class word pays, an address behind a glued modifier.
+  it("is a noun on a page: 天裔精灵 and 年轻的天裔 stay", () => {
+    expect(detemplated(page("天裔精灵从林中走出来。"))).toBe("天裔精灵从林中走出来。");
+    expect(detemplated(page("年轻的天裔走进了酒馆。"))).toBe("年轻的天裔走进了酒馆。");
+  });
+
+  it("leaves another race's name the only word it swaps", () => {
+    const other = { readerRace: "暗夜精灵" };
+    expect(detemplated(gossip("你好，天裔。", other))).toBe("你好，天裔。");
+    expect(detemplated(gossip("你好，暗夜精灵。", other))).toBe("你好，$R。");
+  });
+
+  it("still swaps the full name whole, where a line has it", () => {
+    expect(detemplated(gossip("你好，高阶会天裔。"))).toBe("你好，$R。");
+  });
+
+  // The other branch's name is not 天裔 alone: its own half would be taken by the loose boundary
+  // and the name would come apart as 塑风者$R.
+  it("keeps the other branch's name whole, whichever branch reads it", () => {
+    const other = "塑风者天裔的长老说：天裔应当远行。";
+    expect(detemplated(gossip(other))).toBe("塑风者天裔的长老说：$R应当远行。");
+    expect(detemplated(gossip(other, { readerRace: "塑风者天裔" }))).toBe("$R的长老说：$R应当远行。");
+    expect(detemplated(gossip("高阶会天裔的长老说：天裔应当远行。", { readerRace: "塑风者天裔" }))).toBe(
+      "高阶会天裔的长老说：$R应当远行。",
+    );
+  });
+
+  // The envelope is a public paste, so a `readerRace` no client sends must not reach an object's
+  // prototype and throw the batch.
+  it("takes a race no client sends as no race word at all", () => {
+    for (const readerRace of ["constructor", "__proto__", "toString"]) {
+      expect(detemplated(gossip("你好，天裔。", { readerRace }))).toBe("你好，天裔。");
+    }
+  });
+});
+
+describe("a Chinese class word on quest text or in gossip", () => {
+  const quest = (text: string): Envelope => ({
+    source: "quests",
+    fields: { quest: "9123", event: "accept", shown: "1", locale: "zhCN", reader: "小明", ...druid },
+    text,
+  });
+  const gossip = (text: string): Envelope => ({
+    source: "quests",
+    fields: { npc: "12345", shown: "1", locale: "zhCN", reader: "小明", ...druid },
+    text,
+  });
+
+  it("still swaps behind a modifier on a quest: 尊贵的德鲁伊。", () => {
+    expect(detemplated(quest("尊贵的德鲁伊。"))).toBe("尊贵的$C。");
+  });
+
+  it("still swaps in gossip, which greets the reader", () => {
+    expect(detemplated(gossip("你好，德鲁伊。我给你的建议是：要当心魔法。"))).toBe("你好，$C。我给你的建议是：要当心魔法。");
   });
 });

@@ -6,6 +6,7 @@
  */
 import { baseCatalogue, catalogue, isCorpusEmpty, loadContext, publicContext } from "@/lib/readables/catalogue";
 import type { Lang } from "@/lib/lang";
+import { backstageDenied } from "@/lib/backstage";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { recordingsFor } from "@/lib/recordings/store";
 import { PAGE_SIZE } from "@/lib/page-size";
@@ -63,6 +64,8 @@ async function heard(lang: Lang, team: TeamId, filters: PageFilters) {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const page = Math.max(1, Number(params.get("page")) || 1);

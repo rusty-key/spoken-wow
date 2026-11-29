@@ -23,7 +23,7 @@ const ICONS = {
 };
 
 const plain = (lang) => ({
-  id: "0b7e6a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d", slug: "x", name: "X", official: true, packName: "plain",
+  id: "0b7e6a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d", slug: "x", name: "X", official: true, packName: "plain", authors: ["Ada", "Bo"],
   language: { code: lang, name: "X", native: "X", client: true },
 });
 
@@ -48,6 +48,7 @@ test("every page pack stages as it did before teams released", async () => {
   for (const was of GOLDEN) {
     const plan = releasePlan(was.section, was.lang, plain(was.lang));
     assert.deepEqual(plan.folders.map((p) => p.team), plan.folders.map(() => null), `${was.section} ${was.lang}`);
+    assert.deepEqual(plan.folders.map((p) => p.authors), plan.folders.map(() => ["Ada", "Bo"]), `${was.section} ${was.lang}`);
     assert.deepEqual(plan.toc, {}, `${was.section} ${was.lang}`);
     assert.deepEqual(plan.folders.map(({ folder, section, lang }) => ({ folder, section, lang })), was.folders, `${was.section} ${was.lang}`);
     if (was.section === "quests") {
@@ -79,6 +80,7 @@ test("a pack carrying its team's slug is derived from English's folders, with th
     folders: [{
       folder: "SpokenPlacesAudio_deDE_stimmen", section: "places", lang: "deDE", pack: null,
       title: "Spoken German Audio: Places (Stimmen)", version: "1.0.0", team: { slug: "stimmen", name: "Stimmen", official: false },
+      authors: ["Ada", "Bo"],
     }],
     toc: { team: "stimmen", teamName: "Stimmen" },
     readmePage: null,
