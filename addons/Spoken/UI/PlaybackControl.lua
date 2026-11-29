@@ -14,8 +14,8 @@ local SURFACE_INSET = 8
 local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
-local BORDER_TEXTURE = ART .. "PortraitFrameAtlas"
-local BORDER_UV = 416 / 512
+local BORDER_FALLBACK = ART .. "PlaybackControlRing"
+local BORDER_ATLASES = { "TalkingHeads-Alliance-PortraitFrame", "TalkingHeads-PortraitFrame" }
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -81,6 +81,12 @@ end
 
 local function ProgressEnabled()
     return Addon:Profile("Transcript").SubtitleProgress ~= false
+end
+
+local function BorderAtlas()
+    for _, atlas in ipairs(BORDER_ATLASES) do
+        if Actions.HasAtlas(atlas) then return atlas end
+    end
 end
 
 local function ReportAction(clip)
@@ -380,9 +386,10 @@ function PlaybackControl:Initialize()
         self.backgroundMask = mask
     end
     local rim = frame:CreateTexture(nil, "BORDER")
-    -- This is the same sharp circular border cell used by the Large Window's own portrait.
-    rim:SetTexture(BORDER_TEXTURE)
-    rim:SetTexCoord(0, BORDER_UV, 0, BORDER_UV)
+    -- Use the same circular portrait border as the Large Window where the client exposes it. The
+    -- bundled ring is only a fallback for clients without the Talking Head atlas.
+    local borderAtlas = BorderAtlas()
+    if borderAtlas then rim:SetAtlas(borderAtlas) else rim:SetTexture(BORDER_FALLBACK) end
     rim:SetAllPoints()
     Actions.TintWithRings(rim)
     rim:SetAlpha(1)

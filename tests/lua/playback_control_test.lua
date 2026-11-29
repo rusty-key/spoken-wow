@@ -9,6 +9,9 @@ local SPOKEN = here .. "/../../addons/Spoken/"
 
 stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
 stub.settingsCategories = {}; stub.ldbObjects = {}; stub.dbIcons = {}
+_G.C_Texture = { GetAtlasInfo = function(name)
+    return name == "TalkingHeads-Alliance-PortraitFrame" and { width = 143, height = 143 } or nil
+end }
 local env = stub.LoadSpoken(SPOKEN)
 local Addon, Controls = env.Addon, env.PlaybackControl
 local frame = Addon.db.profile.Frame
@@ -28,8 +31,8 @@ source:Enqueue(Clip("control-line"))
 Expect("it appears while Voice Only has a line", Controls.frame:IsShown(), true)
 Expect("it follows the parchment theme", Controls.background.texture,
     [[Interface\AddOns\Spoken\Textures\MinimalParchment]])
-Expect("it uses the narrator portrait border asset", Controls.rim.texture,
-    [[Interface\AddOns\Spoken\Textures\PortraitFrameAtlas]])
+Expect("it uses the narrator portrait border asset", Controls.rim.atlas,
+    "TalkingHeads-Alliance-PortraitFrame")
 frame.BronzeTint = true
 Controls:RefreshConfig()
 Expect("the perimeter follows Bronze Border when enabled",
@@ -68,9 +71,9 @@ Expect("the active circular progress uses the narrator gold",
     string.format("%.2f %.2f %.2f", Controls.progressSegments[1].vertexColor[1],
         Controls.progressSegments[1].vertexColor[2], Controls.progressSegments[1].vertexColor[3]),
     "1.00 0.82 0.00")
-Expect("the perimeter reuses the narrator portrait border texture", Controls.rim.texture,
-    [[Interface\AddOns\Spoken\Textures\PortraitFrameAtlas]])
-Expect("the perimeter uses the portrait border cell", Controls.rim.texCoord[2], 416 / 512)
+Expect("the perimeter is not using the square fallback texture", Controls.rim.texture == nil, true)
+Expect("the perimeter uses the narrator's circular portrait border atlas",
+    Controls.rim.atlas, "TalkingHeads-Alliance-PortraitFrame")
 Expect("the perimeter remains fully visible as the bronze progress track", Controls.rim.alpha, 1)
 Controls:SetProgress(.5)
 local progressShown = 0
