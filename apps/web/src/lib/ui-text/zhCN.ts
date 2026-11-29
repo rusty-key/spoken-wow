@@ -2154,6 +2154,21 @@ const zhCN: Dictionary = {
     fishUnusedTitle: "fish.audio 用不了这个词条：它在英语之外不读 IPA，而这段 IPA 转换不了。给它写个重拼，fish.audio 才能用。",
   },
   profile: {
+    characters: {
+      title: "我的角色",
+      lede: "在这里添加的角色，经团队管理员批准并发布音频包后，会在游戏中显示“Spoken Developer”。",
+      guidHint: "在游戏中输入 /dump UnitGUID(\"player\")，然后粘贴输出的内容。",
+      label: "名字和服务器（可选）",
+      team: "团队",
+      add: "添加",
+      remove: "移除",
+      none: "你还没有添加角色。",
+      pending: "等待批准",
+      approved: "已批准",
+      removing: "移除等待批准",
+      failed: "保存失败。",
+      guid: "Player-1234-0ABC12EF",
+    },
     keyCheckedGemini: "保存前会先向 Gemini 验证，不产生费用。",
     keyCheckedAnthropic: "存储前会向 Anthropic 验证，不产生费用。",
     tokens: {
@@ -2514,6 +2529,16 @@ const zhCN: Dictionary = {
     working: "处理中…",
   },
   releases: {
+    characters: {
+      title: "等待处理的开发者角色",
+      lede: "批准的角色会随本团队的下一次发布一起发出，并在游戏中显示“Spoken Developer”。",
+      add: "添加",
+      remove: "移除",
+      approve: "批准",
+      reject: "拒绝",
+      by: "由 {email} 提出",
+      failed: "保存失败。",
+    },
     bumps: {
       major: "主版本",
       patch: "补丁版本",

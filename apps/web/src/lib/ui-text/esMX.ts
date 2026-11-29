@@ -2203,6 +2203,21 @@ const esMX: Dictionary = {
     fishUnusedTitle: "fish.audio no puede usar esta entrada: fuera del inglés no lee IPA, y este IPA no se convierte. Dale una transcripción para que fish.audio la use.",
   },
   profile: {
+    characters: {
+      title: "Mis personajes",
+      lede: "Los personajes que agregues aquí mostrarán «Spoken Developer» en el juego cuando el admin de tu equipo los apruebe y publique un paquete.",
+      guidHint: "Escribe /dump UnitGUID(\"player\") en el juego y pega lo que aparezca.",
+      label: "Nombre y reino (opcional)",
+      team: "Equipo",
+      add: "Agregar",
+      remove: "Quitar",
+      none: "Todavía no agregaste ningún personaje.",
+      pending: "Pendiente de aprobación",
+      approved: "Aprobado",
+      removing: "Retiro pendiente de aprobación",
+      failed: "No se guardó.",
+      guid: "Player-1234-0ABC12EF",
+    },
     keyCheckedGemini: "Se comprueba con Gemini antes de guardarla, lo que no cuesta nada.",
     keyCheckedAnthropic: "Se verifica con Anthropic antes de guardarla, sin costo.",
     tokens: {
@@ -2563,6 +2578,16 @@ const esMX: Dictionary = {
     working: "Trabajando…",
   },
   releases: {
+    characters: {
+      title: "Personajes de desarrolladores pendientes",
+      lede: "Los personajes aprobados van en la próxima publicación de este equipo y muestran «Spoken Developer» en el juego.",
+      add: "Agregar",
+      remove: "Quitar",
+      approve: "Aprobar",
+      reject: "Rechazar",
+      by: "pedido por {email}",
+      failed: "No se guardó.",
+    },
     bumps: {
       major: "Mayor",
       patch: "Parche",
