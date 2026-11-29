@@ -120,6 +120,8 @@ end
 -- atlas draws nothing at all.
 local function Atlas(texture, atlas, useAtlasSize)
 	if texture.SetAtlas and HasAtlas(atlas) then
+		-- A tiled atlas draws as one pixel of its sheet, and a template's texture may be tiled.
+		if texture.SetHorizTile then texture:SetHorizTile(false); texture:SetVertTile(false) end
 		texture:SetAtlas(atlas, useAtlasSize)
 		return true
 	end
@@ -1111,16 +1113,11 @@ function C.NewList(panel, opts)
 	local inset = NewInset(panel)
 	-- The game's dark marble under the list, at its own colour.
 	-- Forever has the professions list's background; Era keeps the marble.
-	if type(inset.Bg) == "table" and inset.Bg.SetTexture then
-		if not IS_ERA and HasAtlas(LIST_BACKGROUND) then
-			-- The template tiles its background, and a tiled atlas draws as one pixel of its sheet.
-			inset.Bg:SetHorizTile(false); inset.Bg:SetVertTile(false)
-			Atlas(inset.Bg, LIST_BACKGROUND)
-		else
-			inset.Bg:SetTexture([[Interface\FrameGeneral\UI-Background-Marble]], "REPEAT", "REPEAT")
-			if inset.Bg.SetHorizTile then inset.Bg:SetHorizTile(true); inset.Bg:SetVertTile(true) end
-			if inset.Bg.SetVertexColor then inset.Bg:SetVertexColor(1, 1, 1, 1) end
-		end
+	if type(inset.Bg) == "table" and inset.Bg.SetTexture
+		and (IS_ERA or not Atlas(inset.Bg, LIST_BACKGROUND)) then
+		inset.Bg:SetTexture([[Interface\FrameGeneral\UI-Background-Marble]], "REPEAT", "REPEAT")
+		if inset.Bg.SetHorizTile then inset.Bg:SetHorizTile(true); inset.Bg:SetVertTile(true) end
+		if inset.Bg.SetVertexColor then inset.Bg:SetVertexColor(1, 1, 1, 1) end
 	end
 	inset:SetPoint("TOPLEFT", panel, "TOPLEFT", left, top - 38)
 	-- Down to the window's foot, level with the page beside it.
