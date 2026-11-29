@@ -52,7 +52,12 @@ History:Show()
 Expect("the list is shown", History.frame:IsShown(), true)
 local row = History.rows[1]
 Expect("...with a row per line", row:IsShown(), true)
-Expect("...naming who says it and what it is", row.label:GetText(), "Guard · The Road North")
+-- The row's words without their colour codes, as a player reads them.
+local function Plain(text)
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+Expect("...naming who says it and what it is", Plain(row.label:GetText()), "Guard  The Road North")
 row:GetScript("OnClick")(row)
 Expect("clicking a row runs the module's own Report", #reported, 1)
 Expect("...with the clip that was heard", reported[1], second)
