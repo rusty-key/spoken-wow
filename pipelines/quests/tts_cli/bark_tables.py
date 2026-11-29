@@ -18,7 +18,12 @@ def _race_gender(row) -> str:
 
 
 def bark_tables(barks: dict, audio_stems: set) -> dict:
-    """{table name: data} for BarkPoolsByType, BarkMuteFiles, BarkTypeByNPCID, BarkDefaultFlavor.
+    """{table name: data} for BarkPoolsBySet, BarkSetByNPCID, BarkPoolsByType, BarkMuteFiles,
+    BarkTypeByNPCID and BarkDefaultFlavor.
+
+    A creature whose own set is known plays from that set's pools, and only when the set is muted:
+    most named NPCs greet in a set of their own that is never muted. The type pools are for a
+    creature whose set is not known.
 
     `audio_stems` are the store-relative stems the pack carries ('barks/n557779-orc-female-v1').
     """
@@ -56,11 +61,20 @@ def bark_tables(barks: dict, audio_stems: set) -> dict:
     for pool in pools.values():
         del pool["plain"]
 
+    set_pools = {}
+    for row in typed:
+        if _race_gender(row) not in covered:
+            continue
+        type_ = bark_type(row["race"], row["gender"], row["flavor"])
+        set_pools[row["setId"]] = {kind: [file_of[(game_file, type_)] for game_file in row[kind]
+                                          if (game_file, type_) in file_of] for kind in KINDS}
+
     mutes = sorted({game_file for row in typed if _race_gender(row) in covered
                     for kind in KINDS for game_file in row[kind]})
+    creature_sets = {int(npc_id): int(set_id) for npc_id, set_id in barks.get("creatureSets", {}).items()}
     creatures = {int(npc_id): type_ for npc_id, type_ in barks["creatures"].items()
-                 if type_ in pools}
+                 if type_ in pools and int(npc_id) not in creature_sets}
     defaults = {race_gender: flavor for race_gender, flavor in barks["defaults"].items()
                 if race_gender in covered}
-    return {"BarkPoolsByType": pools, "BarkMuteFiles": mutes, "BarkTypeByNPCID": creatures,
-            "BarkDefaultFlavor": defaults}
+    return {"BarkPoolsBySet": set_pools, "BarkSetByNPCID": creature_sets, "BarkPoolsByType": pools,
+            "BarkMuteFiles": mutes, "BarkTypeByNPCID": creatures, "BarkDefaultFlavor": defaults}

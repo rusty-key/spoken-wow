@@ -1371,8 +1371,10 @@ def read_barks(cur) -> dict:
     npcs = cur.fetchall()
     creatures = {str(npc_id): bark_type(race, gender, flavor) for npc_id, race, gender, flavor in npcs}
     defaults = fallback_flavors([(f"{race}-{gender}", flavor) for _, race, gender, flavor in npcs])
+    cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
+    creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
     return {"barks": barks, "sets": sets, "creatures": creatures,
-            "defaults": dict(sorted(defaults.items()))}
+            "defaults": dict(sorted(defaults.items())), "creatureSets": creature_sets}
 
 
 def render_barks(data: dict) -> str:
@@ -1383,7 +1385,8 @@ def render_barks(data: dict) -> str:
     creatures = ",\n".join(f'  "{npc_id}":"{type_}"' for npc_id, type_ in data["creatures"].items())
     return ("{\n" + items("barks", data["barks"]) + ",\n" + items("sets", data["sets"]) + ",\n"
             + f' "creatures": {{\n{creatures}\n }},\n'
-            + f' "defaults": {json.dumps(data["defaults"], separators=(",", ":"))}\n}}\n')
+            + f' "defaults": {json.dumps(data["defaults"], separators=(",", ":"))},\n'
+            + f' "creatureSets": {json.dumps(data["creatureSets"], separators=(",", ":"))}\n}}\n')
 
 
 def export_barks(path=DEFAULT_BARKS_PATH, check=False, verbose=True) -> bool:
