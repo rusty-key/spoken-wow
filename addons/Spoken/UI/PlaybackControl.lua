@@ -22,6 +22,12 @@ local BORDER_TILE_SIZE = 12
 local BORDER_U0, BORDER_U1 = 160 / 512, 208 / 512
 local BORDER_V0, BORDER_V1 = 0, 64 / 512
 
+-- The client looks up Vector2DMixin while resolving atlas info, so this call must run in the
+-- global environment rather than SpokenEnv. Actions uses the same boundary for its atlas helper.
+local GetNativeAtlasInfo = setfenv(function(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) or nil
+end, _G)
+
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
     { key = "stop", label = function() return L.BIND_STOP_REPLAY end },
@@ -89,8 +95,7 @@ local function ProgressEnabled()
 end
 
 local function NativeBorderInfo()
-    if not (C_Texture and C_Texture.GetAtlasInfo) then return nil end
-    local info = C_Texture.GetAtlasInfo(BORDER_ATLAS)
+    local info = GetNativeAtlasInfo(BORDER_ATLAS)
     if type(info) ~= "table" or not info.file or not info.leftTexCoord or not info.rightTexCoord
         or not info.topTexCoord or not info.bottomTexCoord then return nil end
     return info
