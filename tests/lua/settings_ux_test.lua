@@ -199,7 +199,8 @@ do
         subtitle = "Subtitle Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, subtitles' wheel note, Shadow Behind Words, "
             .. "Show Name and Title, Hide Portrait, Show Progress Bar, Sentences at Once, Auto-Scroll (subtitles), "
             .. "Highlight Words, Type Words Out, Type Out By",
-        none = "",
+        -- Voice Only uses the same theme for its compact playback controller.
+        none = "Theme, Show Progress Bar",
     }
     for _, style in ipairs({ "minimal", "classic", "subtitle", "none" }) do
         env.Addon:SetPlayerStyle(style); Options:UpdateRows()
@@ -214,13 +215,14 @@ do
         "Window Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, wheel note, Theme, Show Progress Bar, "
         .. "Rows at Once, Fit Window to Words, Auto-Scroll, Highlight Words, Type Words Out, Type Out By")
     chosen = "none"; Options:UpdateRows()
-    Expect("voice only shows no words' rows without DialogueUI: nothing of Spoken's is on screen", StyleRows(), "")
+    Expect("voice only shows its playback theme and progress option without DialogueUI", StyleRows(),
+        "Theme, Show Progress Bar")
     -- DialogueUI's own quest text is marked by them, whatever the style.
     local installed = Theme.Installed
     Theme.Installed = function() return true end
     Options:UpdateRows()
-    Expect("voice only, with DialogueUI installed, keeps the rows that mark DialogueUI's text", StyleRows(),
-        "Show Narrator, Quests, Gossip, Highlight Words, Type Words Out, Type Out By")
+    Expect("voice only, with DialogueUI installed, keeps its theme and the rows that mark DialogueUI's text", StyleRows(),
+        "Show Narrator, Quests, Gossip, Theme, Show Progress Bar, Highlight Words, Type Words Out, Type Out By")
     Theme.Installed = installed
     Theme.Available, env.Addon.PlayerStyle = available, playerStyle
     words.Enabled, words.Typewriter, words.SubtitleScroll = saved[1], saved[2], saved[3]

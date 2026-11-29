@@ -478,10 +478,15 @@ local function Build()
         return style == "minimal" or style == "classic" or style == "dialogueui"
     end
     local function Small() return Style() == "minimal" end
+    local function ThemeBackground() return (Small() or Style() == "none") and not Ellesmere:On() end
     local function Subtitles() return Style() == "subtitle" end
     local function DUI() return Style() == "dialogueui" end
     local function Narrator() return transcript().Enabled end
-    local refresh = function() PlayerFrame:RefreshConfig(); Options:UpdateRows() end
+    local refresh = function()
+        PlayerFrame:RefreshConfig()
+        if PlaybackControl and PlaybackControl.RefreshConfig then PlaybackControl:RefreshConfig() end
+        Options:UpdateRows()
+    end
     local refreshTranscript = function() Transcript:RefreshConfig(); Options:UpdateRows() end
     -- The subtitle's own: redrawing it is enough, on every step of a drag, without the captions'
     -- full refresh and every row's.
@@ -791,7 +796,7 @@ local function Build()
     Only(layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
         function() return cfg().MinimalBackground end, function(v) cfg().MinimalBackground = v end, refresh,
         function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end),
-        function() return Small() and not Ellesmere:On() end)
+        ThemeBackground)
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,
@@ -819,7 +824,7 @@ local function Build()
     local progress = layout:Checkbox(L.OPT_SUBTITLE_PROGRESS, nil,
         function() return transcript().SubtitleProgress ~= false end,
         function(v) transcript().SubtitleProgress = v end, function() refreshSubtitle(); refresh() end)
-    Only(progress, function() return Subtitles() or InWindow() end)
+    Only(progress, function() return Subtitles() or InWindow() or Style() == "none" end)
     Requires(progress, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     -- Forever only, where it matches the game's own frames: every frame Spoken draws, whatever
     -- the style.

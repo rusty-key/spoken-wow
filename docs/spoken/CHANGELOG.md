@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Voice Only has a movable circular playback control** with Previous, Stop, Next, Stop All and Report buttons.
+  Each button can be hidden from Edit Mode. *([anon1231823](https://github.com/anon1231823))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.
