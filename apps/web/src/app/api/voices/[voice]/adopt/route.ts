@@ -1,10 +1,6 @@
 /**
- * Fill a slot with a voice already in the caller's ElevenLabs account, by pointing the slot at
- * the voice's id. Nothing in the account is renamed: the voice keeps its name, premade ones
- * included, and the voice named for the slot stays as it was.
- *
- * The pointer counts only for the account holding the voice, so it is open to the same callers
- * as cloning, for the same reason: it changes what only the caller's own key voices with.
+ * Fill a slot with a voice already in the caller's ElevenLabs account, by its id, renaming
+ * nothing. The pointer voices only the caller's own lines, so it is open to anyone who may clone.
  */
 import { recordActivity } from "@/lib/activity/store";
 import { requireApiKey } from "@/lib/generation/authz";

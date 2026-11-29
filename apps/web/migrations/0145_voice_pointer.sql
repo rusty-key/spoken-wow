@@ -1,7 +1,5 @@
--- A slot voiced by a voice the member chose by its id, whatever the voice is called in their
--- ElevenLabs account. An id lives in one account only, so a row fills the slot for the account
--- holding the voice and is ignored by every other. One per member, language and slot.
--- Additive: the previous release reads nothing here and finds voices by name as before.
+-- The voice a member chose by its id for a slot, whatever it is called in their ElevenLabs
+-- account. It voices that member's lines only. Additive: the previous release finds voices by name.
 create table "voice_pointer" (
   "teamId"  uuid        not null default spoken_team() references "team" ("id"),
   "lang"    text        not null,

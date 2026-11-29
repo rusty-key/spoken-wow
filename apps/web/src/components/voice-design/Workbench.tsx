@@ -35,7 +35,7 @@ export type SlotView = {
   sampleChars: number;
   /** Newest version first. */
   designs: Design[];
-  /** The voice the viewer pointed the slot at, if they did. */
+  /** The viewer's own: another member's pointer does not voice their lines. */
   pointedVoiceId: string | null;
 };
 
