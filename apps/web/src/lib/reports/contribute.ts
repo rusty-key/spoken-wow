@@ -56,13 +56,18 @@ export type ReportContribution = {
   stored: { id: number; status: ContributionStatus } | null;
 };
 
-/** How a correction is accepted: as a fix of a wording (the closest, unless one is picked), or as another wording. */
-export type CorrectionAccept = { as: "wording" } | { pick?: WordingPick };
+/**
+ * How a correction is accepted: as a fix of a wording (the closest, unless one is picked), or as
+ * another wording. `drops` are the player tokens a refusal named and the moderator says the line
+ * has wrongly, as on the corrections tab.
+ */
+export type CorrectionAccept = { as: "wording" } | { pick?: WordingPick; drops?: string[] };
 
 export type ContributeOutcome =
   | { ok: true; report: Report; contribution: Contribution }
   | { ok: false; reason: "not-found" }
-  | { ok: false; reason: "refused"; message: string };
+  /** `dropped`: the player tokens the line would lose, where that alone refused it. */
+  | { ok: false; reason: "refused"; message: string; dropped?: string[] };
 
 /** The submission a report's context makes, or why it makes none. */
 export function reportSubmission(report: Report): Submission | string {
@@ -128,13 +133,14 @@ export async function contributeReport(
       ? await resolveContribution(stored.id, "accepted", userId)
       : "as" in accept
         ? await acceptAsWording(stored.id, userId)
-        : await acceptCorrection(stored.id, userId, accept.pick, state);
+        : await acceptCorrection(stored.id, userId, accept.pick, state, undefined, accept.drops);
   if (!outcome.ok) {
     if (outcome.reason === "not-found") return outcome;
     return {
       ok: false,
       reason: "refused",
       message: `${outcome.message} It is stored as contribution #${stored.id}, waiting on the contributions page.`,
+      ...("dropped" in outcome && outcome.dropped ? { dropped: outcome.dropped } : {}),
     };
   }
 

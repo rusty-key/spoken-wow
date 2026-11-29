@@ -170,4 +170,20 @@ describe("contributeReport", () => {
     expect(outcome.ok).toBe(false);
     expect(await count()).toBe(before);
   });
+
+  it("takes a correction without a token the moderator says the line has wrongly", async () => {
+    const current = `"lineId" = $1 and "lang" = 'enUS' and "isCurrent"`;
+    await asSystem.query(`update "quest_line" set "text" = 'Greetings, $N, you $R.' where ${current}`, [lineId]);
+    const filed = await report("Greetings, $N, you hero.");
+    const submission = reportSubmission(filed);
+    if (typeof submission === "string") throw new Error(submission);
+
+    const refused = await contributeReport(filed, "enUS", submission, ACCEPTER);
+    expect(refused).toMatchObject({ ok: false, reason: "refused", dropped: ["$R"] });
+
+    const outcome = await contributeReport(filed, "enUS", submission, ACCEPTER, { drops: ["$R"] });
+    expect(outcome.ok && outcome.report.status).toBe("fixed");
+    const { rows } = await asSystem.query(`select "text" from "quest_line" where ${current}`, [lineId]);
+    expect(rows).toEqual([{ text: "Greetings, $N, you hero." }]);
+  });
 });
