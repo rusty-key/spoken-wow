@@ -96,11 +96,11 @@ export async function POST(request: Request, context: Context) {
   }
 
   // A pointer the caller set earlier would keep voicing the slot with that voice instead.
-  let unpointed: string | undefined;
+  const warnings: string[] = [];
   try {
     await clearPointer({ lang, slot: voice, userId: session.user.id });
   } catch (error) {
-    unpointed = `the voice was created, but the slot still points at the voice chosen before: ${message(error)}`;
+    warnings.push(`the voice was created, but the slot still points at the voice chosen before: ${message(error)}`);
   }
 
   // The explorer asks which voices exist through a memo with a minute-long TTL, and the
@@ -125,7 +125,6 @@ export async function POST(request: Request, context: Context) {
   // An admin's clone only. The table holds one row per voice and language, and is the answer
   // to where the roster came from; every collaborator populating their own account would
   // otherwise overwrite it with themselves.
-  let warning: string | undefined;
   if (manager) {
     try {
       await recordClone({
@@ -137,12 +136,12 @@ export async function POST(request: Request, context: Context) {
         lang,
       });
     } catch (error) {
-      warning = `the voice was created but its provenance was not recorded: ${message(error)}`;
+      warnings.push(`the voice was created but its provenance was not recorded: ${message(error)}`);
       console.error(`voice_clone insert failed for ${clone}:`, error);
     }
   }
 
-  return Response.json({ voice, voiceId, replaced: Boolean(current), warning: [unpointed, warning].filter(Boolean).join("; ") || undefined }, { status: 201 });
+  return Response.json({ voice, voiceId, replaced: Boolean(current), warning: warnings.join("; ") || undefined }, { status: 201 });
 }
 
 function message(error: unknown): string {

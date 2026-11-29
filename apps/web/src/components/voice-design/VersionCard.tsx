@@ -344,6 +344,35 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
 
+  const adoptControl = !hasVoice ? null : !holds ? (
+    last?.status === "good" ? <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span> : null
+  ) : adopted ? (
+    <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
+  ) : (
+    <Confirm
+      question={t.adoptConfirm}
+      label={t.adopt}
+      open={confirmAdopt}
+      working={busy === "adopt"}
+      disabled={busy !== null}
+      onCancel={() => setConfirmAdopt(false)}
+      onConfirm={() => void adopt()}
+      Icon={UserCheck}
+      trigger={
+        <button
+          type="button"
+          className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
+          title={t.adoptTitle}
+          disabled={busy !== null || !keys.elevenlabs}
+          onClick={() => setConfirmAdopt(true)}
+        >
+          <UserCheck size={14} aria-hidden="true" />
+          {t.adopt}
+        </button>
+      }
+    />
+  );
+
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
       <header className={cn("vd-version-head", folded && "vd-version-head-fold", !open && "vd-version-head-closed")} onClick={folded ? () => setOpen(!open) : undefined}>
@@ -854,36 +883,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   ) : null}
                 </PopoverContent>
               </Popover>
-              {hasVoice && holds ? (
-                adopted ? (
-                  <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
-                ) : (
-                  <Confirm
-                    question={t.adoptConfirm}
-                    label={t.adopt}
-                    open={confirmAdopt}
-                    working={busy === "adopt"}
-                    disabled={busy !== null}
-                    onCancel={() => setConfirmAdopt(false)}
-                    onConfirm={() => void adopt()}
-                    Icon={UserCheck}
-                    trigger={
-                      <button
-                        type="button"
-                        className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
-                        title={t.adoptTitle}
-                        disabled={busy !== null || !keys.elevenlabs}
-                        onClick={() => setConfirmAdopt(true)}
-                      >
-                        <UserCheck size={14} aria-hidden="true" />
-                        {t.adopt}
-                      </button>
-                    }
-                  />
-                )
-              ) : hasVoice && last?.status === "good" ? (
-                <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span>
-              ) : null}
+              {adoptControl}
               {hasVoice && holds && !fromAccount && !adopted ? (
                 <span className="vd-push">
                   <Confirm

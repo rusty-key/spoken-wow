@@ -87,6 +87,26 @@ function memo(): Map<string, Entry> {
  */
 export function invalidateStatus(): void {
   delete (globalThis as Holder)[cacheKey];
+  pointerMemo.clear();
+}
+
+/**
+ * A member's pointers, kept as long as the account read: a batch asks once per line. Pointing
+ * a slot calls invalidateStatus, so a change is seen at once.
+ */
+const pointerMemo = new Map<string, { at: number; value: Promise<Map<string, string>> }>();
+
+function memoPointers(lang: Lang, userId: string): Promise<Map<string, string>> {
+  const key = `${lang}:${userId}`;
+  const cached = pointerMemo.get(key);
+  if (cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.value;
+  const value = pointersOf(lang, userId);
+  // A failed read is retried by the next line rather than served for a minute.
+  value.catch(() => pointerMemo.delete(key));
+  pointerMemo.delete(key);
+  pointerMemo.set(key, { at: Date.now(), value });
+  while (pointerMemo.size > MEMO_MAX) pointerMemo.delete(pointerMemo.keys().next().value!);
+  return value;
 }
 
 /**
@@ -138,14 +158,13 @@ async function readSubscription(options: ElevenLabsOptions): Promise<Subscriptio
 export function generationStatus(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
-  userId?: string,
 ): Promise<GenerationStatus> {
   const entry = account(options);
   return Promise.all([entry.roster, entry.subscription]).then(([roster, read]) =>
     inLanguage(
       { ...roster, subscription: read.subscription, error: roster.error ?? read.error },
       lang,
-      userId,
+      options.userId,
     ),
   );
 }
@@ -159,9 +178,8 @@ export function generationStatus(
 export function generationRoster(
   options: ElevenLabsOptions = {},
   lang: Lang = BASE_LANG,
-  userId?: string,
 ): Promise<Omit<GenerationStatus, "subscription">> {
-  return account(options).roster.then((roster) => inLanguage(roster, lang, userId));
+  return account(options).roster.then((roster) => inLanguage(roster, lang, options.userId));
 }
 
 /** A roster that failed and read no voice is unreadable: its empty lists are not the account's. */
@@ -179,7 +197,6 @@ export function accountSubscription(options: ElevenLabsOptions = {}): Promise<Su
 /**
  * The account read once, for every language: which one is asked about is a filter. A slot the
  * key's owner pointed at a voice they hold is voiced with that one; without an owner, by name.
- * Pointers are read per call, as they change without the account changing.
  */
 async function inLanguage<T extends Roster>(status: T, lang: Lang, userId?: string): Promise<T & Pick<GenerationStatus, "voices" | "voiceIds">> {
   const named = new Map<string, string>();
@@ -187,18 +204,19 @@ async function inLanguage<T extends Roster>(status: T, lang: Lang, userId?: stri
     const clone = parseCloneName(name);
     if (clone && clone.lang === lang) named.set(clone.voice, id);
   }
-  let voiceIds = named;
-  let error = status.error;
-  if (userId && status.accountIds.size > 0) {
-    try {
-      voiceIds = withPointers(named, await pointersOf(lang, userId), status.accountIds);
-    } catch (caught) {
-      // Voicing a pointed slot with its named voice instead would make takes in the wrong voice.
-      voiceIds = new Map();
-      error = `reading which voices the slots point at: ${message(caught)}`;
-    }
-  }
+  const { voiceIds, error } = await pointed(named, status, lang, userId);
   return { ...status, error, voices: [...voiceIds.keys()].sort(), voiceIds };
+}
+
+async function pointed(named: Map<string, string>, status: Roster, lang: Lang, userId?: string): Promise<{ voiceIds: Map<string, string>; error: string | null }> {
+  if (!userId || status.accountIds.size === 0) return { voiceIds: named, error: status.error };
+  try {
+    const pointers = await memoPointers(lang, userId);
+    return { voiceIds: pointers.size ? withPointers(named, pointers, status.accountIds) : named, error: status.error };
+  } catch (caught) {
+    // Voicing a pointed slot with its named voice instead would make takes in the wrong voice.
+    return { voiceIds: new Map(), error: `reading which voices the slots point at: ${message(caught)}` };
+  }
 }
 
 function account(options: ElevenLabsOptions): Omit<Entry, "at"> {

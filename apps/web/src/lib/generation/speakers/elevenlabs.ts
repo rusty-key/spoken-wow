@@ -49,7 +49,7 @@ export function elevenLabsSpeaker(
     async voices(lang: Lang): Promise<Voices> {
       // The account, not the provenance table: a voice created in the ElevenLabs dashboard
       // is just as real, and refusing to notice it would block a usable voice.
-      const status = await generationStatus(options, lang, options.userId);
+      const status = await generationStatus(options, lang);
       return { ids: status.voiceIds, error: status.error };
     },
 
