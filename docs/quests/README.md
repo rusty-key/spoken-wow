@@ -122,7 +122,7 @@ Our text for those clips lives in two tables (migration 0142). `npc_bark_set` is
 as `npc-sounds.json` lists them, each with the NPC type that reads it; a set with no type whose
 files all belong to one typed set takes that set's type, or muting the typed set would silence
 its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
-by `voice_for` of its type, its file `barks/{gameFile}-{voice}`. A bark belongs to a type, not to
+by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
 an NPC, so it has no speakers.
 
 ```bash

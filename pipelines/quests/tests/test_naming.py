@@ -179,7 +179,7 @@ def test_a_quest_line_s_stem_and_moment():
 def test_bark_ids():
     assert bark_line_id(557779, "orc", "female", "standard") == "n:557779:orc-female-standard"
     assert bark_line_id(7744795, "bloodelf", "female", None) == "n:7744795:bloodelf-female"
-    assert bark_file_name(557779, "orc-female-standard") == "557779-orc-female-standard"
+    assert bark_file_name(557779, "orc-female-standard") == "n557779-orc-female-standard"
     assert subfolder_from_line_id("n:557779:orc-female-standard") == "barks"
 
 
