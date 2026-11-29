@@ -16,11 +16,13 @@
  * show a balance should still be able to run.
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { listPointers, withPointers } from "@/lib/voices/pointers";
 import { parseCloneName } from "@/lib/voices/clone-name";
 import {
   getSubscription,
+  listAccountVoices,
   listModels,
-  listVoices,
+  slotNamed,
   type ElevenLabsOptions,
   type Model,
   type Subscription,
@@ -44,6 +46,8 @@ export type GenerationStatus = {
   voiceIds: Map<string, string>;
   /** Every clone in the account, by its full name, whatever its language. */
   clones: Map<string, string>;
+  /** Every voice id in the account, named for a slot or not: what a pointer may fill a slot with. */
+  accountIds: Set<string>;
   /**
    * Models the account may generate with.
    *
@@ -106,10 +110,10 @@ async function readRoster(options: ElevenLabsOptions): Promise<Roster> {
   try {
     // Both together: they fail for the same reasons (no key, bad key, ElevenLabs down), so
     // serialising them would only make the failure slower.
-    const [clones, models] = await Promise.all([listVoices(options), listModels(options)]);
-    return { clones, models, error: null, fetchedAt };
+    const [account, models] = await Promise.all([listAccountVoices(options), listModels(options)]);
+    return { clones: await slotNamed(account), accountIds: new Set(account.map((voice) => voice.voiceId)), models, error: null, fetchedAt };
   } catch (error) {
-    return { clones: new Map(), models: [], error: message(error), fetchedAt };
+    return { clones: new Map(), accountIds: new Set(), models: [], error: message(error), fetchedAt };
   }
 }
 
@@ -169,14 +173,28 @@ export function accountSubscription(options: ElevenLabsOptions = {}): Promise<Su
   return account(options).subscription;
 }
 
-/** The account read once, for every language: which one is asked about is a filter. */
-function inLanguage<T extends Roster>(status: T, lang: Lang): T & Pick<GenerationStatus, "voices" | "voiceIds"> {
-  const voiceIds = new Map<string, string>();
+/**
+ * The account read once, for every language: which one is asked about is a filter. Pointers are
+ * read on every call rather than kept with the account, as they are the team's, not the key's.
+ */
+async function inLanguage<T extends Roster>(status: T, lang: Lang): Promise<T & Pick<GenerationStatus, "voices" | "voiceIds">> {
+  const named = new Map<string, string>();
   for (const [name, id] of status.clones) {
     const clone = parseCloneName(name);
-    if (clone && clone.lang === lang) voiceIds.set(clone.voice, id);
+    if (clone && clone.lang === lang) named.set(clone.voice, id);
   }
-  return { ...status, voices: [...voiceIds.keys()].sort(), voiceIds };
+  let voiceIds = named;
+  let error = status.error;
+  if (status.accountIds.size > 0) {
+    try {
+      voiceIds = withPointers(named, await listPointers(lang), status.accountIds);
+    } catch (caught) {
+      // Voicing a pointed slot with its named voice instead would make takes in the wrong voice.
+      voiceIds = new Map();
+      error = `reading which voices the slots point at: ${message(caught)}`;
+    }
+  }
+  return { ...status, error, voices: [...voiceIds.keys()].sort(), voiceIds };
 }
 
 function account(options: ElevenLabsOptions): Omit<Entry, "at"> {

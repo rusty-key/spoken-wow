@@ -19,6 +19,7 @@ import { invalidateStatus } from "@/lib/generation/status";
 import { requireVoiceViewer } from "@/lib/voices/authz";
 import { recordClone } from "@/lib/voices/clones";
 import { addVoice, deleteVoice, listVoices } from "@/lib/voices/elevenlabs";
+import { clearPointer } from "@/lib/voices/pointers";
 import { listSamples, readSample } from "@/lib/voices/samples";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
@@ -94,6 +95,14 @@ export async function POST(request: Request, context: Context) {
     return Response.json({ error: message(error) + lost }, { status: UPSTREAM_FAILED });
   }
 
+  // A pointer the caller set earlier would keep voicing the slot with that voice instead.
+  let unpointed: string | undefined;
+  try {
+    await clearPointer({ lang, slot: voice, userId: session.user.id });
+  } catch (error) {
+    unpointed = `the voice was created, but the slot still points at the voice chosen before: ${message(error)}`;
+  }
+
   // The explorer asks which voices exist through a memo with a minute-long TTL, and the
   // Regenerate button is disabled while a slot reads as empty. Without this, a voice created
   // here stays unusable for up to a minute with nothing on screen explaining why.
@@ -133,7 +142,7 @@ export async function POST(request: Request, context: Context) {
     }
   }
 
-  return Response.json({ voice, voiceId, replaced: Boolean(current), warning }, { status: 201 });
+  return Response.json({ voice, voiceId, replaced: Boolean(current), warning: unpointed ?? warning }, { status: 201 });
 }
 
 function message(error: unknown): string {

@@ -161,7 +161,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const t = useUiText().voiceDesign;
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
-  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
+  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings, pointSlot } = useWorkbench();
   const slotSettings = sampleSettings[slot.name];
   const { rate, modelId: model } = slotSettings ?? own;
   const last = design.reviews.at(-1);
@@ -197,7 +197,6 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmBack, setConfirmBack] = useState(false);
   const [confirmAdopt, setConfirmAdopt] = useState(false);
-  const [adopted, setAdopted] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -209,6 +208,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const hasVoice = design.voiceId !== null && design.voiceDeletedAt === null;
   const can = viewer.designs;
   const fromAccount = isPicked(design);
+  const adopted = hasVoice && slot.pointedVoiceId === design.voiceId;
   const sampleChars = design.samples.length > 0 ? design.samples.reduce((sum, s) => sum + s.text.length, 0) : slot.sampleChars;
   const tag = `v${design.version}`;
   const again = design.samples.length > 0;
@@ -250,13 +250,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     </button>
   );
 
-  // The generator finds a slot's voice by name, so renaming it into the slot is the whole switch;
-  // the slot's voice before is renamed aside, not deleted, as it may have no clips to rebuild it from.
   const adopt = () =>
     run("adopt", async () => {
-      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId, replace: true } });
+      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
       setConfirmAdopt(false);
-      setAdopted(true);
+      pointSlot(slot.name, design.voiceId!);
     });
 
   const voice = (lines: "same" | "other", position?: number) =>
@@ -861,7 +859,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
                 ) : (
                   <Confirm
-                    question={fill(t.adoptConfirm, { name: design.voiceName ?? tag })}
+                    question={t.adoptConfirm}
                     label={t.adopt}
                     open={confirmAdopt}
                     working={busy === "adopt"}
