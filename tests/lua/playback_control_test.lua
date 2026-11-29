@@ -34,12 +34,12 @@ frame.BronzeTint = true
 Controls:RefreshConfig()
 Expect("the perimeter follows Bronze Border when enabled",
     string.format("%.2f %.2f %.2f", Controls.rim.vertexColor[1], Controls.rim.vertexColor[2], Controls.rim.vertexColor[3]),
-    "0.95 0.68 0.35")
+    "0.68 0.49 0.25")
 frame.BronzeTint = false
 Controls:RefreshConfig()
 Expect("the perimeter returns to silver when Bronze Border is disabled",
     string.format("%.2f %.2f %.2f", Controls.rim.vertexColor[1], Controls.rim.vertexColor[2], Controls.rim.vertexColor[3]),
-    "1.00 1.00 1.00")
+    "0.72 0.72 0.72")
 frame.BronzeTint = true
 frame.MinimalBackground = "dark"
 Controls:RefreshConfig()

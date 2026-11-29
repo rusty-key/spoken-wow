@@ -15,6 +15,7 @@ local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
 local BORDER_TEXTURE = ART .. "PlaybackControlRing"
+local ATLAS_TINT = .72
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -170,6 +171,13 @@ function PlaybackControl:RefreshProgress()
     -- The perimeter is the progress track: its inactive portion stays in the same bronze as the
     -- other narrator styles, while the active portion is the narrator gold used by Spoken's bars.
     for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(1, .82, 0) end
+    local bronze = Actions.Bronze()
+    if bronze then
+        self.rim:SetVertexColor(bronze[1] * ATLAS_TINT, bronze[2] * ATLAS_TINT,
+            bronze[3] * ATLAS_TINT)
+    else
+        self.rim:SetVertexColor(ATLAS_TINT, ATLAS_TINT, ATLAS_TINT)
+    end
     self.rim:SetAlpha(1)
     self:UpdateProgress()
 end
