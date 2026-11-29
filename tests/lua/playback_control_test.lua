@@ -9,6 +9,9 @@ local SPOKEN = here .. "/../../addons/Spoken/"
 
 stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
 stub.settingsCategories = {}; stub.ldbObjects = {}; stub.dbIcons = {}
+_G.C_Texture = { GetAtlasInfo = function(name)
+    return name == "widgetstatusbar-fill-yellow" and { width = 256, height = 15 } or nil
+end }
 local env = stub.LoadSpoken(SPOKEN)
 local Addon, Controls = env.Addon, env.PlaybackControl
 local frame = Addon.db.profile.Frame
@@ -28,8 +31,8 @@ source:Enqueue(Clip("control-line"))
 Expect("it appears while Voice Only has a line", Controls.frame:IsShown(), true)
 Expect("it follows the parchment theme", Controls.background.texture,
     [[Interface\AddOns\Spoken\Textures\MinimalParchment]])
-Expect("it uses the circular portrait ring asset", Controls.rim.texture,
-    [[Interface\AddOns\Spoken\Textures\PlaybackControlRing]])
+Expect("it uses the narrator portrait border asset", Controls.rim.texture,
+    [[Interface\AddOns\Spoken\Textures\PortraitFrameAtlas]])
 frame.BronzeTint = true
 Controls:RefreshConfig()
 Expect("the perimeter follows Bronze Border when enabled",
@@ -61,12 +64,15 @@ Expect("Report is hidden without a report action", Controls.report:IsShown(), fa
 
 env.Addon.db.profile.Transcript.SubtitleProgress = true
 Controls:RefreshConfig()
-Expect("the circular progress uses a high-resolution arc segment", Controls.progressSegments[1].texture,
-    [[Interface\AddOns\Spoken\Textures\PlaybackControlProgressSegment]])
-Expect("the active circular progress uses the narrator gold",
+Expect("the circular progress reuses the narrator yellow progress atlas",
+    Controls.progressSegments[1].atlas, "widgetstatusbar-fill-yellow")
+Expect("the active circular progress keeps the narrator texture's own color",
     string.format("%.2f %.2f %.2f", Controls.progressSegments[1].vertexColor[1],
         Controls.progressSegments[1].vertexColor[2], Controls.progressSegments[1].vertexColor[3]),
-    "1.00 0.82 0.00")
+    "1.00 1.00 1.00")
+Expect("the perimeter reuses the narrator portrait border texture", Controls.rim.texture,
+    [[Interface\AddOns\Spoken\Textures\PortraitFrameAtlas]])
+Expect("the perimeter uses the portrait border cell", Controls.rim.texCoord[2], 416 / 512)
 Expect("the perimeter remains fully visible as the bronze progress track", Controls.rim.alpha, 1)
 Controls:SetProgress(.5)
 local progressShown = 0

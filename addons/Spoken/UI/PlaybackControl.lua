@@ -14,6 +14,8 @@ local SURFACE_INSET = 8
 local SURFACE_SIZE = FRAME_SIZE - SURFACE_INSET * 2
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
+local BORDER_TEXTURE = ART .. "PortraitFrameAtlas"
+local BORDER_UV = 416 / 512
 
 local BUTTONS = {
     { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end },
@@ -168,7 +170,9 @@ function PlaybackControl:RefreshProgress()
     if not self.progressSegments then return end
     -- The perimeter is the progress track: its inactive portion stays in the same bronze as the
     -- other narrator styles, while the active portion is the narrator gold used by Spoken's bars.
-    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(1, .82, 0) end
+    local r, g, b = 1, 1, 1
+    if not self.progressUsesAtlas then r, g, b = 1, .82, 0 end
+    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(r, g, b) end
     self.rim:SetAlpha(1)
     self:UpdateProgress()
 end
@@ -378,7 +382,9 @@ function PlaybackControl:Initialize()
         self.backgroundMask = mask
     end
     local rim = frame:CreateTexture(nil, "BORDER")
-    rim:SetTexture(ART .. "PlaybackControlRing")
+    -- This is the same sharp circular border cell used by the Large Window's own portrait.
+    rim:SetTexture(BORDER_TEXTURE)
+    rim:SetTexCoord(0, BORDER_UV, 0, BORDER_UV)
     rim:SetAllPoints()
     Actions.TintWithRings(rim)
     rim:SetAlpha(1)
@@ -386,11 +392,25 @@ function PlaybackControl:Initialize()
     self:RefreshBackground()
 
     self.progressSegments = {}
+    self.progressUsesAtlas = Actions.HasAtlas("widgetstatusbar-fill-yellow")
     for index = 1, PROGRESS_SEGMENTS do
         local segment = frame:CreateTexture(nil, "OVERLAY", nil, -1)
-        segment:SetTexture(PROGRESS_TEXTURE)
         segment:SetAllPoints()
-        segment:SetRotation(-(index - 1) * (2 * math.pi / PROGRESS_SEGMENTS))
+        local rotation = -(index - 1) * (2 * math.pi / PROGRESS_SEGMENTS)
+        if self.progressUsesAtlas and frame.CreateMaskTexture
+            and segment.AddMaskTexture then
+            -- Reuse the narrator bars' exact yellow fill and reveal it through one rotated arc
+            -- mask. The mask is only geometry; the visible progress art remains the client atlas.
+            segment:SetAtlas("widgetstatusbar-fill-yellow")
+            local mask = frame:CreateMaskTexture()
+            mask:SetAllPoints(segment)
+            mask:SetTexture(PROGRESS_TEXTURE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetRotation(rotation)
+            segment:AddMaskTexture(mask)
+        else
+            segment:SetTexture(PROGRESS_TEXTURE)
+            segment:SetRotation(rotation)
+        end
         segment:Hide()
         self.progressSegments[index] = segment
     end
