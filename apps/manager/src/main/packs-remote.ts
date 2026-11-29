@@ -186,7 +186,7 @@ function parseTeam(v: unknown): ChannelTeam | null | undefined {
 // Bounds what a bad index can make the Manager hold; the row shows only the first few.
 const AUTHORS_MAX = 50
 
-/** The names that pass their check: a bad credit loses its name, never the pack. */
+/** A bad name is dropped, never the pack. */
 function parseAuthors(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
 }

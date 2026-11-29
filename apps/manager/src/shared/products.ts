@@ -207,12 +207,12 @@ export function installedVoiceProduct(id: string): Product | null {
 
 /** What products and languages are read from in the channel's index-v2.json. */
 export interface ChannelListing {
-  packs: Record<string, { lang: string; section: Section; pack: QuestsSide | null; team: ChannelTeam | null; authors?: readonly string[] }>
+  packs: Record<string, { lang: string; section: Section; pack: QuestsSide | null; team: ChannelTeam | null; authors: readonly string[] }>
   languages: Record<string, { name: string; native: string }>
 }
 
 /** A pack the table does not name, from its folders as the index lists them. */
-function channelProduct(section: Section, lang: string, slug: string | null, pack: QuestsPack, folders: string[], team: ChannelTeam | null, authors: readonly string[] | undefined): Product {
+function channelProduct(section: Section, lang: string, slug: string | null, pack: QuestsPack, folders: string[], team: ChannelTeam | null, authors: readonly string[]): Product {
   return { ...voiceProduct(section, lang, pack, folders, slug), team, authors }
 }
 
@@ -234,7 +234,7 @@ export function productsFor(index: ChannelListing | null): Product[] {
     const entry = p.kind === 'voices' ? index.packs[p.folders![0]!] : undefined
     return entry ? { ...p, team: entry.team, authors: entry.authors } : p
   })
-  const groups = new Map<string, { section: Section; lang: string; slug: string | null; team: ChannelTeam | null; authors: readonly string[] | undefined; folders: Map<QuestsSide | null, string> }>()
+  const groups = new Map<string, { section: Section; lang: string; slug: string | null; team: ChannelTeam | null; authors: readonly string[]; folders: Map<QuestsSide | null, string> }>()
   for (const [folder, entry] of Object.entries(index.packs)) {
     if (named.has(folder)) continue
     const slug = folderSlug(folder, entry.lang)
@@ -256,7 +256,7 @@ export function productsFor(index: ChannelListing | null): Product[] {
     }
     const present = QUESTS_SIDES.filter((s) => g.folders.has(s))
     if (present.length === QUESTS_SIDES.length) add(channelProduct('quests', g.lang, g.slug, 'all', present.map((s) => g.folders.get(s)!), g.team, g.authors))
-    for (const side of present) add(channelProduct('quests', g.lang, g.slug, side, [g.folders.get(side)!], g.team, index.packs[g.folders.get(side)!]!.authors))
+    for (const side of present) add(channelProduct('quests', g.lang, g.slug, side, [g.folders.get(side)!], g.team, g.authors))
   }
   return out
 }

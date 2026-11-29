@@ -14,7 +14,7 @@ const STIMMEN: ChannelTeam = { slug: 'stimmen', name: 'Stimmen', official: false
 const KLANG: ChannelTeam = { slug: 'klang', name: 'Klang', official: false }
 const NIHONGO: ChannelTeam = { slug: 'nihongo', name: 'Nihongo', official: false }
 
-const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team })
+const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team, authors: [] as string[] })
 
 /** deDE: the page packs and Stimmen's places; jaJP: one team; frFR: page packs only. */
 const LISTING: ChannelListing = {

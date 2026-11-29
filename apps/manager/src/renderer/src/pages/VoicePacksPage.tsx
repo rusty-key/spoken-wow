@@ -239,15 +239,10 @@ function packName(p: Product): string {
   return S.voices.sections[p.section ?? 'quests'].title
 }
 
-// More names than this would push the row's size and version out of sight.
-const NAMED_AUTHORS = 3
-
 /** A team that is not official is named, so a player knows whose code they install; its people follow. */
 function makerOf(p: Product): string | null {
   const team = p.team?.official === false ? p.team.name : null
-  const authors = p.authors ?? []
-  const shown = authors.length > NAMED_AUTHORS ? [...authors.slice(0, NAMED_AUTHORS), `+${authors.length - NAMED_AUTHORS}`] : authors
-  const people = shown.length > 0 ? formatNames(shown) : null
+  const people = p.authors?.length ? formatNames(p.authors, 3) : null
   return team && people ? S.voices.teamWith(team, people) : (team ?? people)
 }
 
