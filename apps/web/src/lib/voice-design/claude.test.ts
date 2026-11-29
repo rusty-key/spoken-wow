@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { buildClaudeDifferenceText, CLAUDE_MODEL, CLAUDE_SYSTEM, describeDifferenceClaude, parseClaudeDifference, verifyAnthropicKey } from "./claude";
-import { PROMPT_ENDING } from "./limits";
 
 /** An Anthropic Messages answer whose text is `text`. */
 const message = (text: string, stop = "end_turn") =>
@@ -51,7 +50,7 @@ describe("parseClaudeDifference", () => {
 
 describe("the prompt", () => {
   it("tells Claude how to read the evidence, with the trial's findings as examples", () => {
-    for (const part of ["F1/F2/F3", "under 150 Hz", "2.5-3 kHz", "above 4-5 kHz", "H1-H2", "HNR", "136 vs 89 Hz", "F1 636 vs 481 Hz", "cartoony twang", PROMPT_ENDING]) {
+    for (const part of ["F1/F2/F3", "under 150 Hz", "2.5-3 kHz", "above 4-5 kHz", "H1-H2", "HNR", "136 vs 89 Hz", "F1 636 vs 481 Hz", "cartoony twang"]) {
       expect(CLAUDE_SYSTEM).toContain(part);
     }
     // Rhythm and intonation are read from the numbers; what needs ears is left to Gemini.
@@ -92,7 +91,6 @@ describe("describeDifferenceClaude", () => {
     notes: [],
     numbers: "| F0 | 89 | 110 | 136 |",
     image: Buffer.from("png"),
-    maxRetries: 0,
   };
 
   it("sends the picture and the numbers to the model, with fallbacks on, and reads the answer", async () => {
@@ -114,8 +112,7 @@ describe("describeDifferenceClaude", () => {
 
   it("asks once: a retry past the request's end would bill for an answer nobody sees", async () => {
     const overloaded = vi.fn(async () => Response.json({ type: "error", error: { type: "overloaded_error", message: "busy" } }, { status: 529 }));
-    const { maxRetries: _, ...asked } = input;
-    await expect(describeDifferenceClaude({ ...asked, fetchImpl: overloaded as never })).rejects.toThrow();
+    await expect(describeDifferenceClaude({ ...input, fetchImpl: overloaded as never })).rejects.toThrow();
     expect(overloaded).toHaveBeenCalledTimes(1);
   });
 

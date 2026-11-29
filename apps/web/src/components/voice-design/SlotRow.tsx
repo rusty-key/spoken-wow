@@ -8,6 +8,7 @@ import { fill } from "@/lib/site-text/format";
 import { onPage, type Doneness } from "@/lib/voice-design/groups";
 
 import DesignForm from "./DesignForm";
+import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
@@ -56,6 +57,7 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
               {t.firstVersion}
             </button>
           ) : null}
+          {viewer.designs ? <PickVoice slot={slot.name} /> : null}
         </div>
         {/* Folded, a slot is just its name: the header is for finding it. */}
         {shown ? (

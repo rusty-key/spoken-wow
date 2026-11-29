@@ -55,6 +55,8 @@ export interface ChannelPackV2 extends ChannelPack {
   pack: QuestsSide | null
   /** Null for a page pack: today's packs, which name no team. */
   team: ChannelTeam | null
+  /** Empty when the channel names nobody. */
+  authors: string[]
 }
 export interface ChannelIndexV2 {
   generatedAt: string
@@ -181,6 +183,14 @@ function parseTeam(v: unknown): ChannelTeam | null | undefined {
   return { slug: t.slug, name: t.name, official: t.official }
 }
 
+// Bounds what a bad index can make the Manager hold; the row shows only the first few.
+const AUTHORS_MAX = 50
+
+/** A bad name is dropped, never the pack. */
+function parseAuthors(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
+}
+
 /**
  * index-v2.json. Unlike index.json, an entry that fails a check is dropped and logged rather than refusing the whole
  * index: one team's broken entry must not hide every other pack. The signature still covers the whole file.
@@ -199,7 +209,7 @@ export function parseIndexV2(signed: string, report: (line: string) => void = (l
       report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
       continue
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team }
+    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors) }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {
@@ -221,7 +231,7 @@ export function fromV1(index: ChannelIndex): ChannelIndexV2 {
   const packs: Record<string, ChannelPackV2> = {}
   for (const [id, pack] of Object.entries(index.packs)) {
     const place = PLACES.get(id)
-    if (place) packs[id] = { ...pack, ...place, team: null }
+    if (place) packs[id] = { ...pack, ...place, team: null, authors: [] }
   }
   return { generatedAt: index.generatedAt, packs, ...(index.addons ? { addons: index.addons } : {}), languages: {} }
 }

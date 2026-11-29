@@ -5,6 +5,7 @@
  * with null text and `written: false`, never another language's story.
  */
 import type { Lang } from "@/lib/lang";
+import { backstageDenied } from "@/lib/backstage";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { recordingsFor } from "@/lib/recordings/store";
 import { baseCatalogue, catalogue, loadContext, publicContext } from "@/lib/bosses/catalogue";
@@ -65,6 +66,8 @@ async function heard(lang: Lang, team: TeamId, filters: LineFilters) {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const page = Math.max(1, Number(params.get("page")) || 1);

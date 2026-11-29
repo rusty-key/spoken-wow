@@ -110,7 +110,7 @@ async function setup(o: Options = {}) {
     write(path.join(game.addOnsPath, folder, `${folder}.toc`), `## Title: ${title}\n## Version: ${version}\n`)
     write(path.join(game.addOnsPath, folder, 'sounds', 'a.ogg'), 'clip')
     savePackState(game, { packId: folder, rev, files: {} })
-    svc.channel!.packs[folder] = { rev, manifestSha256: 'x', fileCount: 1, totalSize: 1, requires: { Spoken: '>=3.0.0' }, lang: 'deDE', section: 'places', pack: null, team: null }
+    svc.channel!.packs[folder] = { rev, manifestSha256: 'x', fileCount: 1, totalSize: 1, requires: { Spoken: '>=3.0.0' }, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
   }
 
   const jobs = (): JobProgress[] => events.filter((e) => e.channel === CHANNELS.jobProgress).map((e) => e.payload as JobProgress)

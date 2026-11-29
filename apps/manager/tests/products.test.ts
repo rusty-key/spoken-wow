@@ -5,7 +5,7 @@ import type { ChannelTeam, QuestsSide, Section } from '../src/shared/types'
 const STIMMEN: ChannelTeam = { slug: 'stimmen', name: 'Stimmen', official: false }
 const NIHONGO: ChannelTeam = { slug: 'nihongo', name: 'Nihongo', official: false }
 
-const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team })
+const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team, authors: [] as string[] })
 const sides = (lang: string, suffix: string, team: ChannelTeam | null, which: QuestsSide[] = ['alliance', 'horde', 'shared', 'gossip']) =>
   Object.fromEntries(which.map((s) => [`SpokenQuestsAudio${s[0]!.toUpperCase()}${s.slice(1)}_${lang}${suffix}`, at(lang, 'quests', s, team)]))
 

@@ -14,7 +14,7 @@ const STIMMEN: ChannelTeam = { slug: 'stimmen', name: 'Stimmen', official: false
 const KLANG: ChannelTeam = { slug: 'klang', name: 'Klang', official: false }
 const NIHONGO: ChannelTeam = { slug: 'nihongo', name: 'Nihongo', official: false }
 
-const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team })
+const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team, authors: [] as string[] })
 
 /** deDE: the page packs and Stimmen's places; jaJP: one team; frFR: page packs only. */
 const LISTING: ChannelListing = {
@@ -81,6 +81,39 @@ describe('Voice Packs: every language, and who made each pack', () => {
     expect(section(fr, 'Places')).not.toContain('by ')
     const official = { ...LISTING, packs: { SpokenPlacesAudio_jaJP: at('jaJP', 'places', null, { ...NIHONGO, official: true }) } }
     expect(section(draw(stateFor(official, { voiceLanguage: 'jaJP' })), 'Places')).not.toContain('by ')
+  })
+
+  it("credits every pack to its people, after the team's name when it is not official", () => {
+    const credited = {
+      packs: {
+        SpokenPlacesAudio_frFR: { ...at('frFR', 'places', null, null), authors: ['Ada', 'Bo'] },
+        SpokenPlacesAudio_jaJP: { ...at('jaJP', 'places', null, NIHONGO), authors: ['Kei'] }
+      },
+      languages: LISTING.languages
+    }
+    expect(section(draw(stateFor(credited, { voiceLanguage: 'frFR' })), 'Places')).toContain('by Ada, Bo · ')
+    expect(section(draw(stateFor(credited, { voiceLanguage: 'jaJP' })), 'Places')).toContain('by Nihongo (Kei) · ')
+  })
+
+  it('names the first three people and counts the rest', () => {
+    const many = { packs: { SpokenPlacesAudio_frFR: { ...at('frFR', 'places', null, null), authors: ['Ada', 'Bo', 'Cy', 'Di', 'Ed'] } }, languages: {} }
+    expect(section(draw(stateFor(many, { voiceLanguage: 'frFR' })), 'Places')).toContain('by Ada, Bo, Cy, +2 · ')
+  })
+
+  it('brackets the people in full-width brackets in Chinese', () => {
+    setUiLanguage('zhCN')
+    const credited = { packs: { SpokenPlacesAudio_jaJP: { ...at('jaJP', 'places', null, NIHONGO), authors: ['Kei'] } }, languages: LISTING.languages }
+    expect(draw(stateFor(credited, { voiceLanguage: 'jaJP' }))).toContain('由 Nihongo（Kei） 制作')
+  })
+
+  it('credits each quests side and the bundle of a team the table does not name', () => {
+    const packs: ChannelListing['packs'] = {}
+    for (const side of ['alliance', 'horde', 'shared', 'gossip'] as const) {
+      packs[`SpokenQuestsAudio${side[0]!.toUpperCase()}${side.slice(1)}_jaJP`] = { ...at('jaJP', 'quests', side, NIHONGO), authors: ['Kei'] }
+    }
+    const quests = productsFor({ packs, languages: {} }).filter((p) => p.lang === 'jaJP' && p.section === 'quests')
+    expect(quests).toHaveLength(5)
+    for (const p of quests) expect(p.authors).toEqual(['Kei'])
   })
 
   it('says it in Chinese too', () => {

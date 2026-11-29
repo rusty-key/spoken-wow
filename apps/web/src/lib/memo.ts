@@ -6,14 +6,14 @@ import { scopeKey } from "@/lib/teams/store";
  *
  * On globalThis because `next dev` re-evaluates modules and each evaluation would otherwise
  * start empty; per language because a site switching between two would rebuild on every
- * other request if there were one slot. `version` is compared with ===: a stamp string, or
- * the identity of the array a derived index was built from.
+ * other request if there were one slot. `version` is a stamp: a value derived from the
+ * catalogue belongs in memoOn, since a slot holding the catalogue would keep it alive.
  *
  * A build that returns a promise is cached as the promise, so concurrent callers share one
  * build -- and dropped again if it rejects. Otherwise one timeout would be the answer for
  * that language until the tables next moved.
  */
-export function memoByLang<T>(key: symbol, lang: string, version: unknown, build: () => T): T {
+export function memoByLang<T>(key: symbol, lang: string, version: string | null, build: () => T): T {
   const holder = globalThis as unknown as Record<symbol, Map<string, { version: unknown; value: T }>>;
   const memo = (holder[key] ??= new Map());
   const existing = memo.get(lang);
@@ -32,8 +32,22 @@ export function memoByLang<T>(key: symbol, lang: string, version: unknown, build
 export async function memoByTeamLang<T>(
   key: symbol,
   lang: Lang,
-  version: unknown,
+  version: string | null,
   build: () => T | Promise<T>,
 ): Promise<T> {
   return memoByLang(key, await scopeKey(lang), version, build);
+}
+
+/**
+ * A value derived from `source` alone, kept only while `source` is reachable. A slot holding
+ * `source` as its version would keep a replaced catalogue (~30 MB a language) alive.
+ */
+// Synchronous only: a rejected promise would be kept for as long as its source lives.
+export function memoOn<S extends object, T>(key: symbol, source: S, build: () => T extends PromiseLike<unknown> ? never : T): T {
+  const holder = globalThis as unknown as Record<symbol, WeakMap<S, T>>;
+  const memo = (holder[key] ??= new WeakMap());
+  if (memo.has(source)) return memo.get(source) as T;
+  const value = build();
+  memo.set(source, value);
+  return value;
 }

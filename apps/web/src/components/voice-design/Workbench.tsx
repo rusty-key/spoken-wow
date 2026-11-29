@@ -16,6 +16,8 @@ import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePane
 import DeleteOlder from "./DeleteOlder";
 import ImportForm from "./ImportForm";
 import SlotRow from "./SlotRow";
+import type { PricedSettings } from "@/lib/voice-design/sample-settings";
+
 import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
 
 
@@ -121,8 +123,8 @@ export default function Workbench({
   live: initialLive,
   viewer,
   keys,
-  rate,
-  model,
+  own,
+  sampleSettings: initialSampleSettings,
   initialFilter,
   initialQuery,
   initialPlayers,
@@ -130,9 +132,9 @@ export default function Workbench({
   groups: GroupView[];
   live: Record<string, string>;
   viewer: WorkbenchState["viewer"];
-  keys: { elevenlabs: boolean; gemini: boolean; anthropic: boolean };
-  rate: number;
-  model: string;
+  keys: WorkbenchState["keys"];
+  own: WorkbenchState["own"];
+  sampleSettings: WorkbenchState["sampleSettings"];
   /** From the URL, so a reload or a shared link keeps what was being looked at. */
   initialFilter?: string;
   initialQuery?: string;
@@ -142,6 +144,7 @@ export default function Workbench({
   const lang = useLang();
   const [groups, setGroups] = useState(initialGroups);
   const [live, setLive] = useState(initialLive);
+  const [sampleSettings, setSampleSettings] = useState(initialSampleSettings);
   const [filter, setFilter] = useState<Filter>(isFilter(initialFilter) ? initialFilter : "all");
   const [query, setQuery] = useState(initialQuery ?? "");
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
@@ -241,8 +244,15 @@ export default function Workbench({
     lang,
     viewer,
     keys,
-    rate,
-    model,
+    own,
+    sampleSettings,
+    setSampleSettings: (slot: string, settings: PricedSettings | null) =>
+      setSampleSettings((current) => {
+        const next = { ...current };
+        if (settings) next[slot] = settings;
+        else delete next[slot];
+        return next;
+      }),
     live,
     play: (clip: Playing) => {
       const el = audio.current;

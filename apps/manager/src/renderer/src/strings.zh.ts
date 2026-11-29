@@ -141,6 +141,7 @@ export const S_ZH: Dict = {
     packNames: { all: '全部任务', alliance: '联盟', horde: '部落', shared: '通用', gossip: '闲聊' },
     splitHint: '或只装其中一部分',
     by: (name: string) => `由 ${name} 制作`,
+    teamWith: (team: string, people: string) => `${team}（${people}）`,
     pageAuthor: '官方',
     author: '作者',
     allAuthors: '全部',

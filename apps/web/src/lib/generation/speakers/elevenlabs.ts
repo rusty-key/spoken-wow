@@ -11,6 +11,7 @@ import "server-only";
 import { elevenLabsCode, type Lang } from "@/lib/lang";
 import type { ElevenLabsOptions } from "@/lib/voices/elevenlabs";
 
+import { sentVoiceSettings } from "../config";
 import { dictionaryFor } from "../dictionary";
 import { failure } from "../errors";
 import type { ElevenLabsSettings } from "../preference";
@@ -109,7 +110,7 @@ export function elevenLabsSpeaker(
           modelId: config.modelId,
           // What was actually sent: the dialogue endpoint takes only stability, and a row
           // claiming the other three would describe a take that never had them.
-          settings: dialogue ? { stability: config.voiceSettings.stability } : config.voiceSettings,
+          settings: dialogue ? { stability: config.voiceSettings.stability } : sentVoiceSettings(config.modelId, config.voiceSettings),
           outputFormat: OUTPUT_FORMAT,
           dictionaryId: dictionary?.dictionaryId ?? null,
           dictionaryVersion: dictionary?.versionId ?? null,

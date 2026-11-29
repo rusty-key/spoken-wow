@@ -94,6 +94,8 @@ export interface Product {
    * its name.
    */
   team?: ChannelTeam | null
+  /** The people a voice pack is credited to, as the channel names them, its team's admins first. */
+  authors?: readonly string[]
 }
 
 /**

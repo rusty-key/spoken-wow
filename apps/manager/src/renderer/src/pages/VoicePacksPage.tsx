@@ -6,7 +6,7 @@ import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
 import { PackRow } from '../components/PackRow'
-import { formatBytes, formatDate } from '../format'
+import { formatBytes, formatDate, formatNames } from '../format'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
 import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
@@ -239,6 +239,13 @@ function packName(p: Product): string {
   return S.voices.sections[p.section ?? 'quests'].title
 }
 
+/** A team that is not official is named, so a player knows whose code they install; its people follow. */
+function makerOf(p: Product): string | null {
+  const team = p.team?.official === false ? p.team.name : null
+  const people = p.authors?.length ? formatNames(p.authors, 3) : null
+  return team && people ? S.voices.teamWith(team, people) : (team ?? people)
+}
+
 function VoiceRow({ product, gameId, writable }: { product: Product; gameId: string; writable: boolean }): ReactNode {
   const { state } = useStore()
   const status = statusOf(state, gameId, product.id)
@@ -247,7 +254,8 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
   const present = s !== 'not-installed'
   const channel = isChannelRelease(latest)
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
-  const maker = product.team?.official === false ? product.team.name : null
+  const releaseDate = s === 'up-to-date' ? formatDate(latest?.publishedAt) : ''
+  const maker = makerOf(product)
   return (
     <PackRow
       gameId={gameId}
@@ -261,6 +269,7 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
           {s === 'update-available' && latest ? ` → ${channel ? formatDate(latest.publishedAt) : latest.version}` : ''}
+          {releaseDate ? ` · ${releaseDate}` : ''}
         </>
       }
     />

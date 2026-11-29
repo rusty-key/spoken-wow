@@ -13,7 +13,7 @@
 import { db, queryIn } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
-import { memoByTeamLang } from "@/lib/memo";
+import { memoOn } from "@/lib/memo";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { matchingLines } from "@/lib/search";
 import { ownerOrAll } from "@/lib/teams/store";
@@ -79,7 +79,7 @@ export type MissingAudioRow = {
 /** Rows the page shows: the head of the list is what to voice next, the tail can wait. */
 export const RANKING_LIMIT = 200;
 
-const hiddenKey = Symbol.for("spoken.quests-hidden-by-default.by-lang");
+const hiddenKey = Symbol.for("spoken.quests-hidden-by-default");
 
 /**
  * Every line id in `lang` none of whose rows the explorer's filters show by default, under its
@@ -90,7 +90,7 @@ const hiddenKey = Symbol.for("spoken.quests-hidden-by-default.by-lang");
  */
 async function hiddenByDefaultLineIds(lang: Lang): Promise<ReadonlySet<string>> {
   const quests = await corpus(lang);
-  return memoByTeamLang(hiddenKey, lang, quests.lines, () => {
+  return memoOn(hiddenKey, quests.lines, () => {
     const shown = new Set(matchingLines(quests, new Set()).map((line) => line.lineId));
     const hidden = new Map<string, boolean>();
     for (const line of quests.lines) {

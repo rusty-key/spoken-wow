@@ -1,4 +1,5 @@
 import type { ReviewStatus } from "./groups";
+import type { Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -38,14 +39,42 @@ export type DesignSample = {
   npcName: string | null;
   characters: number | null;
   credits: number | null;
+  /** When this line was voiced; absent on a line not stored yet. */
+  voicedAt?: string;
 };
 
 export type ClipMark = "good" | "off";
+
+/**
+ * A verdict's marks on the sample lines as it heard them. A line voiced after the verdict is
+ * another take, and a position the version no longer has names a line that is gone.
+ */
+export function heldSampleMarks(
+  review: { createdAt: string; clips: Record<string, ClipMark> } | undefined,
+  design: { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null },
+): Record<string, ClipMark> {
+  if (!review) return {};
+  const held = new Set(
+    design.samples
+      .filter((sample) => {
+        const voiced = sample.voicedAt ?? design.sampledAt;
+        return !voiced || review.createdAt >= voiced;
+      })
+      .map((sample) => `sample:${sample.position}`),
+  );
+  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
+}
 
 /** A player's answer to "Does this fit the character?" on /listen. */
 export type Verdict = "fits" | "close" | "off" | "skip";
 
 export const VERDICTS: readonly Verdict[] = ["fits", "close", "off", "skip"];
+
+/** The player's answer as a model reads it: prompt text, so English whatever the page's language. */
+export const VERDICT_PROMPT: Record<Verdict, string> = { fits: "Fits", close: "Close", off: "Doesn't fit", skip: "Skipped" };
+
+/** What a note is named by across the page, the stored summary and the verdict's picks. */
+export const noteKey = (showingId: number, voter: string) => `${showingId}|${voter}`;
 
 export type FeedbackNote = {
   /** `u:<userId>` or `a:<uuid>`: what Hide names the note by. */
@@ -71,7 +100,35 @@ export type Showing = {
   linesChanged: boolean;
 };
 
+/** Every visible note of a version's rounds, newest first, with its key. */
+export function notesOf(showings: readonly Pick<Showing, "id" | "notes">[]): { key: string; note: FeedbackNote }[] {
+  return showings
+    .flatMap((showing) => showing.notes.map((note) => ({ key: noteKey(showing.id, note.voter), note })))
+    .sort((a, b) => b.note.at.localeCompare(a.note.at));
+}
+
 export type ShownLine = { sha256: string; text: string | null; npcName: string | null };
+
+/** One theme of players' notes, rated by how much it can direct the next version. */
+export type FeedbackCategory = {
+  name: string;
+  /** What these players want, in one or two sentences. */
+  summary: string;
+  usefulness: Weight;
+  why: string;
+  /** Its notes, as `<showingId>|<voter>`. */
+  notes: string[];
+};
+
+/** Claude's summary of a version's players' notes. */
+export type FeedbackSummary = {
+  /** Most useful first. */
+  categories: FeedbackCategory[];
+  /** Every note Claude read, by `<showingId>|<voter>`, as it read then: one in no category was left out. */
+  read: Record<string, string>;
+  createdByName: string | null;
+  createdAt: string;
+};
 
 /** A player's note a reviewer picked to act on, as it read when picked. */
 export type PlayerNote = { verdict: Verdict; note: string };
@@ -80,6 +137,10 @@ export type PlayerNote = { verdict: Verdict; note: string };
 export type Judge = "gemini" | "claude";
 
 export const JUDGES: readonly Judge[] = ["gemini", "claude"];
+
+export const JUDGE_NAME: Record<Judge, string> = { gemini: "Gemini", claude: "Claude" };
+
+export const JUDGE_KEY: Record<Judge, "gemini" | "anthropic"> = { gemini: "gemini", claude: "anthropic" };
 
 /**
  * A What's different finding added to a verdict: how the version's take sounds next to the live
@@ -127,7 +188,6 @@ export type Design = {
   /** Gemini's description of the voice: its archetype and, for a revision, what it heard. */
   analysis: Record<string, unknown> | null;
   samples: DesignSample[];
-  /** When the sample lines were voiced: a verdict older than this marked other lines. */
   sampledAt: string | null;
   /** Oldest first: the last is the version's verdict. */
   reviews: Review[];
@@ -137,6 +197,7 @@ export type Design = {
   playersHearOlderLines: boolean;
   /** Newest first. */
   showings: Showing[];
+  feedbackSummary: FeedbackSummary | null;
   createdBy: string | null;
   createdByName: string | null;
   createdAt: string;

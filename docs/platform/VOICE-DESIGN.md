@@ -51,20 +51,22 @@ from vN** under **⋯** at the foot of a version. The form opens under the newes
 Unmistakably [masculine/feminine], [pitch], [timbre], [texture].
 Speaks [pace], [energy], [attitude]. [What it is NOT, if needed.]
 [Accent].
-Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied, no harshness, no room echo.
 ```
 
-The last sentence is required, verbatim; the form offers to add it, and Gemini's drafts always end
-with it. Lessons from rounds one and two:
+Nothing is added to the prompt: what you write is what Voice Design gets. Lessons from rounds one
+and two:
 
-- **Soft s sounds come from the ending and from what you leave out (measured).** Round one's designed
-  voices had s sounds far harsher than the live takes: the 95th percentile of the 5-10 kHz energy
-  share was 0.40 in their sample lines against 0.09 in the live takes. Two things caused it. The old
-  ending ("Perfect audio quality, dry close-mic studio recording, no reverb or effects") and any
-  wording about consonants or sibilants ("crisp", "sharp", "hissing", "sibilant", "snappy
-  consonants"). With the new ending and no such words, the median s-level over 45 slots fell from
-  0.495 to 0.018 (live takes: 0.065). Voice settings do not fix it: speaker boost off and similarity
-  0.4 left it unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
+- **Leave out wording about consonants (measured).** Round one's designed voices had s sounds far
+  harsher than the live takes: the 95th percentile of the 5-10 kHz energy share was 0.40 in their
+  sample lines against 0.09 in the live takes. Two things caused it: the old ending ("Perfect audio
+  quality, dry close-mic studio recording, no reverb or effects") and wording about consonants or
+  sibilants ("crisp", "sharp", "hissing", "sibilant", "snappy consonants"). A soft-recording ending
+  ("Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio
+  microphone, natural and full-bodied, no harshness, no room echo.") brought the median s-level over
+  45 slots from 0.495 to 0.018 (live takes: 0.065), but it smoothed rough voices such as orcs and
+  undead, so it is no longer added. Add it yourself where it fits, and de-ess a voice that comes
+  out harsh. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
+  them unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
   more room echo.
 - **Words can shift the perceived gender.** "Higher than most", "slightly nasal", "wiry" and "tight"
   made a male orc sound female. Say "unmistakably masculine" (or feminine) and get attitude from the
@@ -106,12 +108,36 @@ no harshness, no room echo.
   then save the other one; the old voice's sample lines go with it.
   Its verdicts stay: remove those that judged the old voice.
 
+### Or use a voice you already have
+
+**Use an ElevenLabs voice** in a slot's header lists the voices in your ElevenLabs account: ones
+designed on the ElevenLabs dashboard, added from the library, or the slot's live voice. The one you
+pick becomes the slot's next version, held by you, with no prompt and no previews; voice its lines
+and review it like any other. Nothing is spent. The site never deletes a picked voice from your
+account, nor a designed voice that a picked version of your team uses, and never remixes a picked
+voice: it may be a clone of somebody's real voice. **Back to vN** removes a picked version until
+players are shown it. Re-cloning a slot on `/voices` still replaces its live voice, even when a
+picked version uses it.
+
 ## 4. Hear it on real lines
 
 **Voice 3 lines** voices three lines of NPCs using the slot (a long quest text, a short bark, a
 gossip line) the way regeneration would for you: your model and voice settings for the language,
 and its accent tags. Play each **New** beside **Live**, what players hear now. Judge against that,
-not only against the reference clip. **Voice the lines again** replaces them. Samples are kept with the version and never become takes.
+not only against the reference clip. **Voice the lines again** replaces them; **Voice other lines** under its arrow picks
+three others. A version is first voiced on the lines of the slot's latest earlier version that has some, so the two are
+heard side by side. Samples are kept with the version and never become takes. The two buttons
+beside a line voice that line alone: again, or another line of its kind in its place. The other two
+lines stay as they were, with their marks.
+
+The settings button beside **Voice 3 lines** opens the voice's own model and voice settings,
+as sliders: stability and similarity for v4 and v4 Turbo, which take nothing else, and style and
+speaker boost too for older models. Only what the model takes is sent, here and everywhere lines are
+voiced. Until someone sets them, sample lines use the
+voicer's own settings for the language, as on `/voices`. Saved there, they hold for every version
+of that voice (its race-gender-flavor slot) and for the whole team, and the cost beside the button
+says so. **Use my settings** goes back to each voicer's own. A sample line keeps the model and
+settings it was voiced with.
 
 **What's different?** beside a line asks two judges at once, each on your own key, and shows their
 answers side by side. Without a key, that judge is left out.

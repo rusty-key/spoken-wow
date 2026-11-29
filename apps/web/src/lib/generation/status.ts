@@ -157,6 +157,13 @@ export function generationRoster(
   return account(options).roster.then((roster) => inLanguage(roster, lang));
 }
 
+/** A roster that failed and read no voice is unreadable: its empty lists are not the account's. */
+export const isReadable = (roster: Pick<GenerationStatus, "error" | "voiceIds">) => !(roster.error && roster.voiceIds.size === 0);
+
+/** The models to offer in a picker, or null when the account could not be read. */
+export const modelOptions = (roster: Pick<GenerationStatus, "error" | "voiceIds" | "models">) =>
+  isReadable(roster) ? roster.models.map((model) => ({ id: model.id, name: model.name })) : null;
+
 /** The subscription half of the same memoised read. */
 export function accountSubscription(options: ElevenLabsOptions = {}): Promise<SubscriptionRead> {
   return account(options).subscription;

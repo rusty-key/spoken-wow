@@ -5,7 +5,6 @@ import BackstagePage from "@/components/backstage/BackstagePage";
 import Workbench, { type GroupView, type SlotView } from "@/components/voice-design/Workbench";
 import { apiKeyStatus } from "@/lib/api-key";
 import type { CorpusLine } from "@/lib/corpus";
-import { observedRate } from "@/lib/generation/calibration";
 import { readPreference } from "@/lib/generation/preference";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
@@ -16,8 +15,9 @@ import { currentSession } from "@/lib/session";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
 import { groupOf } from "@/lib/voice-design/groups";
-import { defaultSampleLines, previewTextCandidates, slotNpcs } from "@/lib/voice-design/lines";
+import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
+import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
@@ -45,7 +45,7 @@ export default async function Page({
   if (!session || !canViewVoices(viewer, lang)) notFound();
   const userId = session.user.id;
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, rate] = await Promise.all([
+  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides] = await Promise.all([
     slots(lang),
     listDesigns(lang),
     latestAnalyses(lang),
@@ -55,11 +55,14 @@ export default async function Page({
     apiKeyStatus(userId),
     apiKeyStatus(userId, "gemini"),
     apiKeyStatus(userId, "anthropic"),
-    readPreference(userId, lang).then(async (preference) => ({
-      model: preference.elevenlabs.modelId,
-      perCharacter: (await observedRate(preference.elevenlabs.modelId)).rate,
-    })),
+    readPreference(userId, lang),
+    listSampleSettings(lang),
   ]);
+  const [own, ...slotSettings] = await priced([
+    { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
+    ...Object.entries(overrides).map(([slot, settings]) => ({ ...settings, slot })),
+  ]);
+  const sampleSettings = Object.fromEntries(slotSettings.map(({ slot, ...settings }) => [slot, settings]));
   // One pass over the corpus: each slot's helpers then read only its own lines.
   const byVoice = new Map<string, CorpusLine[]>();
   for (const line of lines) {
@@ -84,7 +87,7 @@ export default async function Page({
   const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
-    const design = designer ? found : { ...found, showings: [] };
+    const design = designer ? found : { ...found, showings: [], feedbackSummary: null };
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
@@ -110,7 +113,7 @@ export default async function Page({
         npcs: slotNpcs(own, slot.name),
         reference: referenceUrl(slot.name),
         candidates,
-        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + line.text.length, 0),
+        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
         previewLines,
         designs: designed,
       };
@@ -128,8 +131,8 @@ export default async function Page({
         live={live}
         viewer={{ id: userId, designs: designer, admin: isAdmin(session.user.role) }}
         keys={{ elevenlabs: eleven !== null, gemini: gemini !== null, anthropic: anthropic !== null }}
-        rate={rate.perCharacter}
-        model={rate.model}
+        own={{ modelId: own.modelId, voiceSettings: own.voiceSettings, rate: own.rate }}
+        sampleSettings={sampleSettings}
         initialFilter={status}
         initialQuery={q}
         initialPlayers={players}

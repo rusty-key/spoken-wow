@@ -13,6 +13,7 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
   if (!url) return null;
   const langs = [];
   const teams = [];
+  const users = [];
   const undo = [];
 
   /** The rows of one statement, each a list of its columns as text: `-q`, or psql adds its status line, `INSERT 0 0`, as a row. */
@@ -57,6 +58,19 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
       return { id, slug, name: name ?? slug };
     },
 
+    /** A user named `name` holding `capabilities` in `team` and `lang`, granted at `grantedAt` (now by default), banned until `banExpires` (null: for good). */
+    member(team, lang, { name, capabilities = ["regenerate"], grantedAt = null, banned = false, banExpires = null }) {
+      const id = `test-${randomUUID()}`;
+      sql(`insert into "user" ("id", "name", "email", "emailVerified", "banned", "banExpires")
+           values (${lit(id)}, ${lit(name)}, ${lit(`${id}@test.invalid`)}, true, ${banned}, ${lit(banExpires)}::timestamptz)`);
+      users.push(id);
+      for (const capability of capabilities) {
+        sql(`insert into "team_member" ("teamId", "userId", "lang", "capability", "grantedAt")
+             values (${lit(team)}, ${lit(id)}, ${lit(lang)}, ${lit(capability)}, coalesce(${lit(grantedAt)}::timestamptz, now()))`);
+      }
+      return id;
+    },
+
     /** A live take of `team`. */
     take({ team, source, lang, file, lineId, sha256, archiveFile = null, shownText = null, version = 1 }) {
       sql(`insert into "take" ("teamId", "source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes",
@@ -75,6 +89,7 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
       sql(`delete from "team_language" where "teamId" = any(${ids}) or "lang" = any(${codes})`);
       sql(`delete from "team" where "id" = any(${ids})`);
       sql(`delete from "language" where "code" = any(${codes})`);
+      sql(`delete from "user" where "id" = any(array[${users.map(lit).join(", ") || "null"}]::text[])`);
     },
   };
 }

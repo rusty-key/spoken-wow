@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Design } from "@/lib/voice-design/types";
 
@@ -10,6 +10,9 @@ import { WorkbenchContext, type Workbench } from "./context";
 import type { SlotView } from "./Workbench";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+
+// jsdom has no ResizeObserver, which the settings dialog's sliders measure with.
+beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 
 afterEach(() => {
   cleanup();
@@ -42,6 +45,7 @@ const DESIGN: Design = {
   isPublic: false,
   playersHearOlderLines: false,
   showings: [],
+  feedbackSummary: null,
   createdBy: "u1",
   createdByName: "Ann",
   createdAt: "2026-11-26T00:00:00Z",
@@ -51,8 +55,9 @@ const context: Workbench = {
   lang: "enUS",
   viewer: { id: "u1", designs: true, admin: false },
   keys: { elevenlabs: true, gemini: true, anthropic: false },
-  rate: 0.5,
-  model: "eleven_v4",
+  own: { modelId: "eleven_v4", voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true }, rate: 0.5 },
+  sampleSettings: {},
+  setSampleSettings: () => {},
   live: {},
   play: () => {},
   isPlaying: () => false,
@@ -68,8 +73,8 @@ const context: Workbench = {
 /** A verdict button: the sample lines' marks are named Good too. */
 const verdict = (name: string) => within(screen.getByRole("textbox", { name: "Note" }).closest(".vd-review-form") as HTMLElement).getByRole("button", { name });
 
-const card = (design: Design) => (
-  <WorkbenchContext.Provider value={context}>
+const card = (design: Design, over: Partial<Workbench> = {}) => (
+  <WorkbenchContext.Provider value={{ ...context, ...over }}>
     <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design] } as unknown as SlotView} newest />
   </WorkbenchContext.Provider>
 );
@@ -120,6 +125,28 @@ test("removes a verdict only after it is confirmed", async () => {
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toContain(`/api/voices/design/${DESIGN.id}/reviews/1`);
   expect(init.method).toBe("DELETE");
+});
+
+test("lets the holder save another preview in place of the saved one", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const previews = [0, 1, 2].map((n) => ({ generatedVoiceId: `g${n}`, sha256: String(n).repeat(64), measures: null }));
+  render(card({ ...DESIGN, previews, chosenPreview: 2 }));
+  const saves = screen.getAllByRole("button", { name: "Save as voice" });
+  expect(saves).toHaveLength(2);
+
+  await userEvent.click(saves[1]);
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Replace" }));
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toContain(`/api/voices/design/${DESIGN.id}/voice`);
+  expect(JSON.parse(String(init.body))).toEqual({ preview: 1 });
+});
+
+test("offers no other preview to save while the voice is in someone else's account", () => {
+  const previews = [0, 1].map((n) => ({ generatedVoiceId: `g${n}`, sha256: String(n).repeat(64), measures: null }));
+  render(card({ ...DESIGN, previews, holderId: "u2", holderName: "Bo" }));
+  expect(screen.queryByRole("button", { name: "Save as voice" })).toBeNull();
 });
 
 test("offers to save another preview once the voice is deleted from ElevenLabs", () => {
@@ -299,6 +326,36 @@ test("voices the same lines again in one press, and other lines from the button'
   expect(JSON.parse(String(sent()[1].body))).toEqual({ lines: "other" });
 });
 
+test("voices one line again, or another line in its place, and keeps the marks on the lines left as they were", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { rerender } = render(card(DESIGN));
+  const sent = () => JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body));
+
+  await userEvent.click(screen.getAllByRole("button", { name: "Voice this line again" })[1]);
+  expect(sent()).toEqual({ lines: "same", position: 1 });
+  await userEvent.click(screen.getAllByRole("button", { name: "Voice another line here" })[0]);
+  expect(sent()).toEqual({ lines: "other", position: 0 });
+
+  rerender(card({ ...DESIGN, samples: [sample(0, "d"), sample(1, "b"), sample(2, "c")], sampledAt: "2026-11-27T00:00:00Z" }));
+  await userEvent.click(verdict("Good"));
+  expect(sent().clips).toEqual({ "sample:2": "off" });
+});
+
+test("offers one line again only to the voice's holder", () => {
+  render(card({ ...DESIGN, holderId: "u2" }));
+  expect(screen.queryByRole("button", { name: "Voice this line again" })).toBeNull();
+});
+
+test("says a picked voice came from ElevenLabs, and offers neither remix nor delete for it", () => {
+  render(card({ ...DESIGN, prompt: "", previewText: "", previews: [], chosenPreview: null, voiceName: "Grizzled Orc", analysis: { picked: true } }));
+  expect(screen.getByText(/Picked from ElevenLabs: Grizzled Orc/)).toBeTruthy();
+  expect(screen.queryByText("Prompt")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remix from review" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "Voice this line again" })).toHaveLength(3);
+});
+
 test("voices the lines with a direction typed before pressing, as long as it stays typed", async () => {
   const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
   vi.stubGlobal("fetch", fetchMock);
@@ -344,9 +401,7 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
   });
   vi.stubGlobal("fetch", fetchMock);
   render(
-    <WorkbenchContext.Provider value={{ ...context, keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }}>
-      <VersionCard design={DESIGN} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {} } as unknown as SlotView} newest />
-    </WorkbenchContext.Provider>,
+    card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }),
   );
   expect(screen.getAllByRole("button", { name: "What's different?" })).toHaveLength(1);
 
@@ -396,9 +451,7 @@ test("drops the observations added to a review when the lines are voiced again",
   );
   vi.stubGlobal("fetch", fetchMock);
   const view = (design: Design) => (
-    <WorkbenchContext.Provider value={{ ...context, live: { "q:1": "/live/1.mp3" } }}>
-      <VersionCard design={design} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {} } as unknown as SlotView} newest />
-    </WorkbenchContext.Provider>
+    card(design, { live: { "q:1": "/live/1.mp3" } })
   );
   const { rerender } = render(view(DESIGN));
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
@@ -409,6 +462,45 @@ test("drops the observations added to a review when the lines are voiced again",
   expect(screen.queryByRole("list", { name: "Observations" })).toBeNull();
 });
 
+test("drops the observations when only one line is voiced again: they name no line", async () => {
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).by === "gemini"
+      ? Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } })
+      : Response.json({ design: DESIGN }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const view = (design: Design) => card(design, { live: { "q:1": "/live/1.mp3" } });
+  const { rerender } = render(view(DESIGN));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add to review" }));
+  rerender(view({ ...DESIGN, samples: [sample(0, "a"), sample(1, "e"), sample(2, "c")] }));
+  expect(screen.queryByRole("list", { name: "Observations" })).toBeNull();
+});
+
+test("keeps a verdict's marks on the lines voiced before it, after one line is voiced again and the page reloads", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const at = (s: ReturnType<typeof sample>, voicedAt: string) => ({ ...s, voicedAt });
+  render(card({ ...DESIGN, samples: [at(sample(0, "a"), "2026-11-25T00:00:00Z"), at(sample(1, "b"), "2026-11-25T00:00:00Z"), at(sample(2, "d"), "2026-11-27T00:00:00Z")], sampledAt: "2026-11-27T00:00:00Z", reviews: [{ ...DESIGN.reviews[0], clips: { "sample:0": "good", "sample:2": "off" } }] }));
+  await userEvent.click(verdict("Good"));
+  expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body)).clips).toEqual({ "sample:0": "good" });
+});
+
+test("goes back from a picked version, but not once players were shown it", () => {
+  const older = { ...DESIGN, id: "d0", version: 1 };
+  const picked = { ...DESIGN, previews: [], chosenPreview: null, analysis: { picked: true } };
+  const withSlot = (design: Design) => (
+    <WorkbenchContext.Provider value={context}>
+      <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design, older] } as unknown as SlotView} newest />
+    </WorkbenchContext.Provider>
+  );
+  render(withSlot(picked));
+  expect(screen.getByRole("button", { name: "Back to v1" })).toBeTruthy();
+  cleanup();
+  render(withSlot({ ...picked, showings: [{ id: 1, createdAt: "2026-11-27T00:00:00Z", createdByName: "Ann", counts: { fits: 0, close: 0, off: 0, skip: 0 }, notes: [], samples: null, linesChanged: false }] }));
+  expect(screen.queryByRole("button", { name: "Back to v1" })).toBeNull();
+});
+
 test("shows one judge's failure beside the other's answer, and asks only the judges the viewer has a key for", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "claude"
@@ -417,9 +509,7 @@ test("shows one judge's failure beside the other's answer, and asks only the jud
   );
   vi.stubGlobal("fetch", fetchMock);
   const { rerender } = render(
-    <WorkbenchContext.Provider value={{ ...context, keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }}>
-      <VersionCard design={DESIGN} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {} } as unknown as SlotView} newest />
-    </WorkbenchContext.Provider>,
+    card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }),
   );
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   expect(await screen.findByText("Faster.")).toBeTruthy();
@@ -427,9 +517,7 @@ test("shows one judge's failure beside the other's answer, and asks only the jud
 
   fetchMock.mockClear();
   rerender(
-    <WorkbenchContext.Provider value={{ ...context, keys: { ...context.keys, gemini: false, anthropic: true }, live: { "q:1": "/live/1.mp3" } }}>
-      <VersionCard design={DESIGN} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {} } as unknown as SlotView} newest />
-    </WorkbenchContext.Provider>,
+    card(DESIGN, { keys: { ...context.keys, gemini: false, anthropic: true }, live: { "q:1": "/live/1.mp3" } }),
   );
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)).by)).toEqual(["claude"]);
@@ -534,4 +622,186 @@ test("says which step failed and what the proxy answered when a call dies withou
   expect(alert.textContent).toContain("502 Bad Gateway");
   expect(alert.textContent).toContain("POST /api/voices/design");
   expect(alert.textContent).toContain("nginx");
+});
+
+test("sets this voice's own sample settings over the voicer's, and goes back to the voicer's", async () => {
+  const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.includes("/models")) return Response.json({ models: [{ id: "eleven_v4", name: "Eleven v4" }, { id: "eleven_v3", name: "Eleven v3" }] });
+    if (init.method === "PUT") return Response.json({ settings: { ...JSON.parse(String(init.body)), rate: 1 } });
+    return Response.json({ settings: null });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const setSampleSettings = vi.fn();
+  const { rerender } = render(card(DESIGN, { setSampleSettings }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  const dialog = await screen.findByRole("dialog");
+  // Opened on the voicer's own settings, which can be pinned as they are.
+  const save = within(dialog).getByRole("button", { name: "Save for this voice" }) as HTMLButtonElement;
+  expect(save.disabled).toBe(false);
+  expect(within(dialog).queryByRole("button", { name: "Use my settings" })).toBeNull();
+  await within(dialog).findByRole("option", { name: "Eleven v3" });
+  await userEvent.selectOptions(within(dialog).getByLabelText("Model"), "eleven_v3");
+  await userEvent.click(save);
+
+  const put = fetchMock.mock.calls.find(([, init]) => init.method === "PUT")!;
+  expect(put[0]).toContain(`/api/voices/design/settings/${DESIGN.slot}`);
+  expect(JSON.parse(String(put[1].body))).toEqual({ modelId: "eleven_v3", voiceSettings: context.own.voiceSettings });
+  expect(setSampleSettings).toHaveBeenCalledWith(DESIGN.slot, { modelId: "eleven_v3", voiceSettings: context.own.voiceSettings, rate: 1 });
+
+  // With the slot's own settings, voicing the lines costs and names its model, and it can go back.
+  rerender(card(DESIGN, { setSampleSettings, sampleSettings: { [DESIGN.slot]: { modelId: "eleven_v3", voiceSettings: context.own.voiceSettings, rate: 1 } } }));
+  expect(screen.getByText(/with eleven_v3, this voice.s own settings/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  const saved = await screen.findByRole("dialog");
+  // Set, saving again means changing something first.
+  expect((within(saved).getByRole("button", { name: "Save for this voice" }) as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.click(within(saved).getByRole("button", { name: "Use my settings" }));
+  expect(fetchMock.mock.calls.at(-1)![1].method).toBe("DELETE");
+  expect(setSampleSettings).toHaveBeenLastCalledWith(DESIGN.slot, null);
+});
+
+test("asks for the models again after a failed ask, rather than offering none until a reload", async () => {
+  let calls = 0;
+  const fetchMock = vi.fn(async (url: string) => {
+    if (!url.includes("/models")) return Response.json({});
+    calls += 1;
+    return calls === 1 ? Response.json({ error: "ElevenLabs is down" }, { status: 500 }) : Response.json({ models: [{ id: "eleven_turbo", name: "Eleven Turbo" }] });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  // Another language than the other tests', so the shared ask starts afresh.
+  render(card(DESIGN, { lang: "frFR" }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await screen.findByRole("dialog");
+  await vi.waitFor(() => expect(calls).toBe(1));
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  expect(await within(await screen.findByRole("dialog")).findByRole("option", { name: "Eleven Turbo" })).toBeTruthy();
+  expect(calls).toBe(2);
+});
+
+test("tells someone who is not the voice's holder that the holder's own settings voice it", async () => {
+  render(card({ ...DESIGN, holderId: "someone-else" }));
+  const button = screen.getByRole("button", { name: "Voice settings" });
+  expect(button.getAttribute("title")).toMatch(/holder voices them with their own settings/);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [] })));
+  await userEvent.click(button);
+  expect(within(await screen.findByRole("dialog")).getByText(/voiced by this voice's holder/)).toBeTruthy();
+});
+
+const notesRound = (count: number) => ({
+  id: 7,
+  createdAt: "2026-11-26T00:00:00Z",
+  createdByName: "Ann",
+  counts: { fits: 0, close: 0, off: count, skip: 0 },
+  samples: null,
+  linesChanged: false,
+  // Newest first, as the store reads them.
+  notes: Array.from({ length: count }, (_, i) => ({ voter: `a:${i}`, who: null, verdict: "off" as const, note: `note ${i}`, at: `2026-11-27T0${9 - i}:00:00Z` })),
+});
+
+test("shows a round's newest three notes until Show all is pressed", async () => {
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(5)] }));
+  expect(screen.getAllByText(/^note \d$/).map((el) => el.textContent)).toEqual(["note 0", "note 1", "note 2"]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
+  expect(screen.getAllByText(/^note \d$/)).toHaveLength(5);
+  await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+  expect(screen.getAllByText(/^note \d$/)).toHaveLength(3);
+});
+
+test("offers no Show all for a round of three notes or fewer", () => {
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(3)] }));
+  expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+});
+
+test("summarises on the viewer's Anthropic key, and asks for one without it", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { rerender } = render(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)] }));
+  const without = screen.getByRole("button", { name: "Summarise" });
+  expect((without as HTMLButtonElement).disabled).toBe(true);
+  expect(without.getAttribute("data-tip")).toBe("Add an Anthropic key on your profile to summarise.");
+
+  rerender(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)] }, { keys: { ...context.keys, anthropic: true } }));
+  await userEvent.click(screen.getByRole("button", { name: "Summarise" }));
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toContain(`/api/voices/design/${DESIGN.id}/feedback/summary`);
+  expect(init.method).toBe("POST");
+});
+
+test("rates each theme and marks every note: its theme, left out, or not summarised", async () => {
+  const round = notesRound(4);
+  const summary = {
+    categories: [
+      { name: "too human", summary: "Two players want it less human.", usefulness: "high" as const, why: "Shared and concrete.", notes: ["7|a:1", "7|a:2"] },
+      { name: "dislike", summary: "One player dislikes it.", usefulness: "low" as const, why: "No direction.", notes: ["7|a:3"] },
+    ],
+    // a:0 was left after the summary; a:3 was read before its text changed.
+    read: { "7|a:1": "note 1", "7|a:2": "note 2", "7|a:3": "earlier words", "7|a:9": "note 9" },
+    createdByName: "Ann",
+    createdAt: "2026-11-27T08:30:00Z",
+  };
+  // a:1 changed only its verdict since: still summarised.
+  const notes = round.notes.map((note) => (note.voter === "a:1" ? { ...note, verdict: "close" as const, at: "2026-11-27T09:30:00Z" } : note));
+  // a:9 was read and left out.
+  const left = { voter: "a:9", who: null, verdict: "off" as const, note: "note 9", at: "2026-11-27T01:00:00Z" };
+  render(card({ ...DESIGN, isPublic: true, showings: [{ ...round, notes: [...notes, left] }], feedbackSummary: summary }));
+
+  const themes = within(screen.getByRole("region", { name: "Summary of players' notes" }));
+  expect(themes.getByText("Useful").getAttribute("data-tip")).toBe("Shared and concrete.");
+  expect(themes.getByText("Two players want it less human.")).toBeTruthy();
+  expect(themes.getByText("Not useful")).toBeTruthy();
+  expect(themes.getByText("Notes not in the summary: 2", { exact: false })).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
+  const tagOf = (text: string) => screen.getByText(text).closest("li")!.querySelector("[data-useful], [data-placement]")!.textContent;
+  expect(["note 0", "note 1", "note 2", "note 3", "note 9"].map(tagOf)).toEqual(["Not summarised", "too human", "too human", "Not summarised", "Left out"]);
+});
+
+test("counts only the notes still shown under a theme, once one is hidden", () => {
+  const round = notesRound(2);
+  const summary = {
+    categories: [{ name: "too human", summary: "s", usefulness: "high" as const, why: "w", notes: ["7|a:0", "7|a:1", "7|a:gone"] }],
+    read: { "7|a:0": "note 0", "7|a:1": "note 1", "7|a:gone": "spam" },
+    createdByName: "Ann",
+    createdAt: "2026-11-27T10:00:00Z",
+  };
+  render(card({ ...DESIGN, isPublic: true, showings: [round], feedbackSummary: summary }));
+  expect(within(screen.getByRole("region", { name: "Summary of players' notes" })).getByText("Notes: 2")).toBeTruthy();
+});
+
+test("keeps a ticked note in view when its round is folded", async () => {
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(5)] }));
+  await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));
+  await userEvent.click(within(screen.getByText("note 4").closest("li")!).getByRole("checkbox"));
+  await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+  expect(screen.getAllByText(/^note \d$/).map((el) => el.textContent)).toEqual(["note 0", "note 1", "note 2", "note 4"]);
+});
+
+test("offers only the voice settings the chosen model takes, as sliders", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [{ id: "eleven_v4", name: "Eleven v4" }, { id: "eleven_v3", name: "Eleven v3" }] })));
+  render(card(DESIGN, { lang: "deDE" }));
+  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("option", { name: "Eleven v3" });
+
+  // v4 takes stability and similarity alone.
+  const names = () => within(dialog).queryAllByRole("slider").map((slider) => document.getElementById(slider.getAttribute("aria-labelledby")!)?.textContent);
+  expect(names()).toEqual(["Stability", "Similarity"]);
+  expect(within(dialog).getByRole("slider", { name: "Stability" }).getAttribute("aria-valuenow")).toBe(String(context.own.voiceSettings.stability));
+  expect(within(dialog).queryByLabelText("Speaker boost")).toBeNull();
+
+  await userEvent.selectOptions(within(dialog).getByLabelText("Model"), "eleven_v3");
+  expect(names()).toEqual(["Stability", "Similarity", "Style"]);
+  expect(within(dialog).getByLabelText("Speaker boost")).toBeTruthy();
+
+  // A step of the slider is what is saved.
+  within(dialog).getByRole("slider", { name: "Stability" }).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => Response.json({ settings: { ...JSON.parse(String(init.body)), rate: 1 } }));
+  vi.stubGlobal("fetch", fetchMock);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save for this voice" }));
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ modelId: "eleven_v3", voiceSettings: { stability: 0.55 } });
 });

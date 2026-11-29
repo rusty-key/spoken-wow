@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Explorer from "@/components/Explorer";
 import { facets } from "@/lib/facets";
 import { pageLang } from "@/lib/lang-server";
+import { requireBackstage } from "@/lib/backstage";
 import AudioPage from "@/components/catalogue/AudioPage";
 import { viewKey } from "@/lib/teams/view";
 import { asViewed, teamView } from "@/lib/teams/viewing";
@@ -18,6 +19,7 @@ export default async function Page({
   searchParams: Promise<{ team?: string | string[] }>;
 }) {
   const lang = await pageLang(params);
+  await requireBackstage(lang);
   // An unknown team slug falls back to the default team.
   const { team } = await searchParams;
   const view = await teamView(lang, typeof team === "string" ? team : null);
