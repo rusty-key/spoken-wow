@@ -10,6 +10,7 @@
  * can differ. A new take is a row of its own; putting an older version back writes none, so
  * restores come from the activity log.
  */
+import { barkLineIdSql } from "@/lib/contributions/naming";
 import "server-only";
 
 import type { Lang } from "@/lib/lang";
@@ -36,7 +37,7 @@ const TEXT: Record<ReleaseSection, string> = {
             (select concat_ws('-', b."race", b."gender", b."flavor") || ' ' || b."kind", b."text"
                from "npc_bark" b
               where c."lineId" like 'n:%' and b."lang" = $2 and b."isCurrent"
-                and c."lineId" = 'n:' || b."gameFile" || ':' || concat_ws('-', b."race", b."gender", b."flavor"))
+                and c."lineId" = ${barkLineIdSql("b")})
             limit 1`,
   places: `select l."name" as "title", coalesce(l."full", l."short") as "text" from "lore_line" l
             where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" limit 1`,

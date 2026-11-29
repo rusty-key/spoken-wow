@@ -135,7 +135,9 @@ never enters the repo or the database. `import-barks` reruns safely: unchanged t
 changed transcript becomes a new version, and an edited bark is never replaced.
 `import-npc-types` gives every one-body creature of the world database that `npc` lacks its type
 from its displays, as provenance `display`, and never changes a row that exists: the vendors,
-guards and trainers with no lines greet the player too.
+guards and trainers with no lines greet the player too. It also writes `npc_bark_creature`, the
+voice set each creature's displays name in Forever's tables: a bark plays only for a creature
+whose own set is muted, since most named NPCs have a voice of their own that never is.
 
 The Gossip pack (and All) carries the barks. `make quests-export-barks` writes
 `corpus/barks.json` from the database: current barks with their voice, the game's sets, every

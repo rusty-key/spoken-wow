@@ -1,5 +1,4 @@
-// A bark's text in one language: its versions, and the writes that change them, as boss stories
-// are written (lib/bosses/story.ts). One current row per (game file, type, language); the next
+// A bark's text in one language: its versions, and the writes that change them. One current row per (game file, type, language); the next
 // version is the highest plus one; an unchanged text records nothing. The activity rows say
 // source 'quests', the section a bark's takes and releases belong to.
 

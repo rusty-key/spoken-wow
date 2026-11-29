@@ -20,9 +20,22 @@ export type QuestEvent = "accept" | "progress" | "complete";
 
 export const QUEST_EVENTS: readonly QuestEvent[] = ["accept", "progress", "complete"];
 
+/** An NPC type as one word, 'orc-female-standard', or 'bloodelf-female' with no flavor. */
+export function barkType(race: string, gender: string, flavor: string | null): string {
+  return [race, gender, flavor].filter(Boolean).join("-");
+}
+
 /** A bark's id, e.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
 export function barkLineId(gameFile: number, race: string, gender: string, flavor: string | null): string {
-  return `n:${gameFile}:${[race, gender, flavor].filter(Boolean).join("-")}`;
+  return `n:${gameFile}:${barkType(race, gender, flavor)}`;
+}
+
+/**
+ * barkLineId in SQL, for a query that has to name a bark by its npc_bark row (`alias`). The
+ * same format, held to it by lib/barks/catalogue.test.ts.
+ */
+export function barkLineIdSql(alias: string): string {
+  return `'n:' || ${alias}."gameFile" || ':' || concat_ws('-', ${alias}."race", ${alias}."gender", ${alias}."flavor")`;
 }
 
 /** A bark's file, named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */

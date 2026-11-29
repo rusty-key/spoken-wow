@@ -1,5 +1,4 @@
-// Filtering the bark catalogue, as a pure function of it and a SearchContext, as
-// lib/bosses/search.ts does for bosses.
+// Filtering the bark catalogue, as a pure function of it and a SearchContext.
 //
 // A take is current when its hash is the bark's text as either provider shapes it: a take does
 // not say which provider cut it, and the two shape a sound like <grunts> differently.

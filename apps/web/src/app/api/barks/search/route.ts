@@ -1,6 +1,6 @@
 /**
- * The barks explorer's only read, as /api/bosses/search is for bosses. The acting team's barks
- * and takes only: another team's view, recordings and text overrides are not offered for barks.
+ * The barks explorer's only read: the acting team's barks and takes. Another team's view,
+ * recordings and text overrides are not offered for barks.
  */
 import { barkContext, voicedCatalogue } from "@/lib/barks/catalogue";
 import { filtersFromParams } from "@/lib/barks/filters";

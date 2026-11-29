@@ -1,6 +1,5 @@
 /**
- * A bark's text in one language, read, rewritten and restored: /api/bosses/story's contract.
- * Guarded by `text` in `?lang=`; editing never voices, so the row reads stale until somebody does.
+ * A bark's text in one language, read, rewritten and restored. Guarded by `text` in `?lang=`; editing never voices, so the row reads stale until somebody does.
  */
 import { BarkConflict, BarkMissing, barkHistory, restoreBark, saveBark } from "@/lib/barks/text";
 import { requireIn } from "@/lib/generation/authz";

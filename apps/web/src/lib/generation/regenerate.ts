@@ -85,7 +85,7 @@ export async function regenerateLine(
   createdBy: string,
   options: { speaker: Speaker; lang?: Lang; batchId?: string },
 ): Promise<RegenerateResult> {
-  // A bark belongs to an NPC type, not to the corpus's speakers; see lib/barks/regenerate.ts.
+  // A bark belongs to an NPC type, not to the corpus's speakers, so it is never in the line index.
   if (lineId.startsWith("n:")) return regenerateBark(lineId, createdBy, options);
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;

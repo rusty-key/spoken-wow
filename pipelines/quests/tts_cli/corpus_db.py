@@ -1304,9 +1304,10 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
     return counts
 
 
-def import_npc_types(display_rows, verbose=True) -> int:
+def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
     """A `display` npc row for every one-body world-database creature the table lacks. An existing
-    row is never changed, whatever its provenance. Returns the rows added."""
+    row is never changed, whatever its provenance. `creature_sets` ({npcId: setId}) replaces
+    npc_bark_creature, which is game data. Returns the npc rows added."""
     import psycopg2.extras
 
     from tts_cli.flavors import fallback_flavors
@@ -1329,10 +1330,17 @@ def import_npc_types(display_rows, verbose=True) -> int:
                         on conflict ("npcKind", "npcId") do nothing returning 1""",
                 [("creature", row["npcId"], row["race"], row["gender"], row["flavor"], "display",
                   row["sex"]) for row in rows], fetch=True)) if rows else 0
+            if creature_sets is not None:
+                cur.execute('delete from "npc_bark_creature"')
+                psycopg2.extras.execute_values(
+                    cur, 'insert into "npc_bark_creature" ("npcId", "setId") values %s',
+                    sorted(creature_sets.items()))
     finally:
         conn.close()
     if verbose:
         print(f"{added} creatures given a type from their displays")
+        if creature_sets is not None:
+            print(f"{len(creature_sets)} creatures' voice sets")
     return added
 
 
