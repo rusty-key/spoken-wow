@@ -210,3 +210,11 @@ export function worksIn(viewer: Viewer | null, lang: Lang): boolean {
   if (!viewer) return false;
   return viewer.role === "admin" || viewer.grants.some((grant) => grant.lang === lang);
 }
+
+/**
+ * Whether somebody may open Backstage's explorers: a site admin, or anybody holding a grant in
+ * any language. A member with no grant, like somebody signed out, sees only their own pages.
+ */
+export function seesBackstage(viewer: Viewer | null): boolean {
+  return viewer?.role === "admin" || (viewer?.grants.length ?? 0) > 0;
+}
