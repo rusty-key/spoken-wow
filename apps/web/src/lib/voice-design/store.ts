@@ -156,9 +156,8 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
       ...row,
       voiceDeletedAt: row.voiceDeletedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
-      samples: own.map(({ designId: _, createdAt: __, ...sample }) => sample),
-      // A version's lines are always written together, in one statement's transaction.
-      sampledAt: own[0]?.createdAt.toISOString() ?? null,
+      samples: own.map(({ designId: _, createdAt, ...sample }) => ({ ...sample, voicedAt: createdAt.toISOString() })),
+      sampledAt: own.reduce<Date | null>((newest, s) => (!newest || s.createdAt > newest ? s.createdAt : newest), null)?.toISOString() ?? null,
       reviews: reviews
         .filter((r) => r.designId === row.id)
         .map(({ designId: _, ...review }) => ({ ...review, id: Number(review.id), createdAt: review.createdAt.toISOString() })),
@@ -198,6 +197,8 @@ export type NewDesign = {
   analysisId: string | null;
   /** Gemini's description, for a version drafted by a revision. */
   analysis?: Record<string, unknown> | null;
+  /** A voice already in the caller's account, which they hold from the start. */
+  voice?: { voiceId: string; voiceName: string };
   userId: string;
 };
 
@@ -210,13 +211,16 @@ async function insertPreviews(client: PoolClient, designId: string, previews: De
   }
 }
 
-/** `at` dates imported lines to their version, so its imported verdicts count as given on them. */
+/**
+ * A kept line keeps its date, so a verdict's marks on it still hold. `at` dates imported lines to
+ * their version, so its imported verdicts count as given on them.
+ */
 async function insertSamples(client: PoolClient, designId: string, samples: DesignSample[], at: string | null = null): Promise<void> {
   for (const sample of samples) {
     await client.query(
       `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "lineId", "text", "npcName", "characters", "credits", "createdAt")
        values ($1, 'sample', $2, $3, $4, $5, $6, $7, $8, coalesce($9::timestamptz, now()))`,
-      [designId, sample.position, sample.sha256, sample.lineId, sample.text, sample.npcName, sample.characters, sample.credits, at],
+      [designId, sample.position, sample.sha256, sample.lineId, sample.text, sample.npcName, sample.characters, sample.credits, sample.voicedAt ?? at],
     );
   }
 }
@@ -244,8 +248,9 @@ export async function createDesign(input: NewDesign): Promise<Design> {
   const id = await asTeamOf(input.lang, async (client) => {
     await client.query(`select pg_advisory_xact_lock(hashtext('voice_design:' || $1 || ':' || $2))`, [input.lang, input.slot]);
     const { rows } = await client.query<{ id: string }>(
-      `insert into "voice_design" ("lang", "slot", "version", "prompt", "previewText", "previews", "analysisId", "createdBy", "analysis")
-       select $1, $2, coalesce(max("version"), 0) + 1, $3, $4, $5, $6, $7, $8
+      `insert into "voice_design" ("lang", "slot", "version", "prompt", "previewText", "previews", "analysisId", "createdBy", "analysis",
+                                   "voiceId", "voiceName", "holderId")
+       select $1, $2, coalesce(max("version"), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, case when $9::text is not null then $7 end
          from "voice_design" where "lang" = $1 and "slot" = $2
        returning "id"`,
       [
@@ -257,6 +262,8 @@ export async function createDesign(input: NewDesign): Promise<Design> {
         input.analysisId,
         input.userId,
         input.analysis ? JSON.stringify(input.analysis) : null,
+        input.voice?.voiceId ?? null,
+        input.voice?.voiceName ?? null,
       ],
     );
     await insertPreviews(client, rows[0].id, input.previews);
@@ -351,20 +358,23 @@ async function refuseIfPublic(client: PoolClient, id: string): Promise<void> {
 /**
  * Back to the version before: the slot's newest version goes, with its verdicts, while none of its
  * previews was ever saved. A saved one names a voice in somebody's ElevenLabs account and has lines
- * players may have voted on. The archived preview audio stays, and the next version takes its number.
+ * players may have voted on. A picked voice was never the site's to make, so its version may go
+ * until players are shown it. The archived audio stays, and the next version takes its number.
  */
 export async function deleteUnsavedVersion(lang: Lang, id: string): Promise<void> {
   await asTeamOf(lang, async (client) => {
     if (!(await lockSlot(client, lang, id))) throw new DesignError("no such design version", 404);
-    const { rows } = await client.query<{ version: number; voiceId: string | null; newest: number; versions: number }>(
-      `select d."version", d."voiceId",
+    const { rows } = await client.query<{ version: number; voiceId: string | null; picked: boolean; shown: boolean; newest: number; versions: number }>(
+      `select d."version", d."voiceId", coalesce((d."analysis"->>'picked')::boolean, false) as "picked",
+              exists (select 1 from "voice_design_showing" s where s."designId" = d."id") as "shown",
               (select max(o."version") from "voice_design" o where o."teamId" = d."teamId" and o."lang" = d."lang" and o."slot" = d."slot")::int as "newest",
               (select count(*) from "voice_design" o where o."teamId" = d."teamId" and o."lang" = d."lang" and o."slot" = d."slot")::int as "versions"
          from "voice_design" d where d."id" = $1`,
       [id],
     );
     const row = rows[0];
-    if (row.voiceId !== null) throw new DesignError(`v${row.version} was saved as a voice, so it stays`, 409);
+    if (row.voiceId !== null && !row.picked) throw new DesignError(`v${row.version} was saved as a voice, so it stays`, 409);
+    if (row.shown) throw new DesignError(`players were shown v${row.version}, so it stays with their votes`, 409);
     if (row.version !== row.newest) throw new DesignError(`only the newest version can be deleted, and v${row.version} is not it`, 409);
     if (row.versions < 2) throw new DesignError(`v${row.version} is the slot's only version, with none to go back to`, 409);
     await client.query(`delete from "voice_design" where "id" = $1`, [id]);
@@ -454,6 +464,18 @@ export async function saveFeedbackSummary(
       [designId, lang, JSON.stringify({ categories: input.categories }), JSON.stringify(input.read), input.model, input.userId],
     ),
   );
+}
+
+/** Another version of `lang`'s team, in any of its languages, that this account voice still voices. */
+export async function voiceUsedBy(lang: Lang, voiceId: string, exceptId: string): Promise<{ lang: string; slot: string; version: number } | null> {
+  const rows = await readAs<{ lang: string; slot: string; version: number }>(
+    lang,
+    `select "lang", "slot", "version" from "voice_design"
+      where "voiceId" = $1 and "id" <> $2 and "voiceDeletedAt" is null
+      limit 1`,
+    [voiceId, exceptId],
+  );
+  return rows[0] ?? null;
 }
 
 export async function markVoiceDeleted(lang: Lang, id: string): Promise<void> {

@@ -18,11 +18,12 @@ import {
 import { isVoiceSlot } from "@/lib/voices/slots";
 
 import { DesignError } from "./access";
+import { isPicked } from "./groups";
 import { keepDesignAudio } from "./audio";
 import { designName, previewTextProblem, promptLengthProblem, REMIX_CHANGES_MAX, type RemixSettings } from "./limits";
 import { withDesignLock } from "./lock";
 import { measureAudio } from "./measure";
-import { createDesign, isOwnAnalysis, listDesigns, markVoiceDeleted, readDesign, saveVoice, SHOWN_REFUSAL, type NewDesign } from "./store";
+import { createDesign, isOwnAnalysis, listDesigns, markVoiceDeleted, readDesign, saveVoice, SHOWN_REFUSAL, voiceUsedBy, type NewDesign } from "./store";
 import type { Design, Measures } from "./types";
 
 export type DesignDeps = {
@@ -35,6 +36,7 @@ export type DesignDeps = {
   create: (input: NewDesign) => Promise<Design>;
   read: (lang: Lang, id: string) => Promise<Design | null>;
   slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
+  voiceUsedBy: typeof voiceUsedBy;
   save: typeof saveVoice;
   createVoice: (input: { name: string; prompt: string; generatedVoiceId: string }, apiKey: string) => Promise<string>;
   accountVoices: (apiKey: string) => Promise<AccountVoice[]>;
@@ -53,6 +55,7 @@ const LIVE: DesignDeps = {
   create: createDesign,
   read: readDesign,
   slotDesigns: listDesigns,
+  voiceUsedBy,
   save: saveVoice,
   createVoice: (input, apiKey) => createDesignedVoice(input, { apiKey }),
   accountVoices: (apiKey) => listAccountVoices({ apiKey }),
@@ -148,6 +151,8 @@ async function prepareRemix(input: RemixInput, deps: DesignDeps) {
   const parent = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(parent, input.userId);
   if (refused) throw new DesignError(refused, 403);
+  // Voice Remix is for voices designed here: a picked one may be a clone of somebody's real voice.
+  if (isPicked(parent)) throw new DesignError(`v${parent.version}'s voice was picked from ElevenLabs, not designed here, so it is not remixed`);
   const parentArchetype = typeof parent.analysis?.archetype === "string" ? parent.analysis.archetype : null;
   const described = describedBy(input.revisionHeard, input.archetype || parentArchetype);
   const remix = () => deps.remix({ voiceId: parent.voiceId!, changes, text: previewText, ...input.settings }, input.apiKey);
@@ -214,6 +219,25 @@ export async function designAndRemixVersion(input: RemixInput, deps: DesignDeps 
 const nonEmpty = (analysis: Record<string, unknown>) => (Object.keys(analysis).length > 0 ? analysis : null);
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** The voice is already in the caller's account, so nothing is spent and no account slot is taken. */
+export async function pickVersion(input: { lang: Lang; slot: string; voiceId: string; userId: string; apiKey: string }, deps: DesignDeps = LIVE): Promise<Design> {
+  const [isSlot, voices] = await Promise.all([deps.isSlot(input.slot, input.lang), deps.accountVoices(input.apiKey)]);
+  if (!isSlot) throw new DesignError(`no voice slot ${input.slot}`, 404);
+  const voice = voices.find((candidate) => candidate.voiceId === input.voiceId);
+  if (!voice) throw new DesignError("that voice is not in your ElevenLabs account", 404);
+  return deps.create({
+    lang: input.lang,
+    slot: input.slot,
+    prompt: "",
+    previewText: "",
+    previews: [],
+    analysisId: null,
+    analysis: { picked: true },
+    voice: { voiceId: voice.voiceId, voiceName: voice.name },
+    userId: input.userId,
+  });
+}
+
 export async function found(read: (lang: Lang, id: string) => Promise<Design | null>, lang: Lang, id: string): Promise<Design> {
   const design = await read(lang, id);
   if (!design) throw new DesignError("no such design", 404);
@@ -239,7 +263,7 @@ export async function saveDesignVoice(
       }
       // The store refuses a shown version only after the old voice would already be gone.
       if (design.isPublic) throw new DesignError(SHOWN_REFUSAL);
-      await freeAccountVoice(design, input.apiKey, deps);
+      await freeAccountVoice(input.lang, design, input.apiKey, deps);
     }
 
     const voiceName = designName(design);
@@ -289,14 +313,18 @@ export async function deleteDesignVoice(
     const design = await found(deps.read, input.lang, input.id);
     const refused = holderRefusal(design, input.userId);
     if (refused) throw new DesignError(refused, 403);
+    if (isPicked(design)) throw new DesignError(`v${design.version}'s voice was picked from the account, so it stays there; delete it on ElevenLabs if you mean to`);
 
-    await freeAccountVoice(design, input.apiKey, deps);
+    await freeAccountVoice(input.lang, design, input.apiKey, deps);
     await deps.markDeleted(input.lang, input.id);
     return (await deps.read(input.lang, input.id))!;
   });
 }
 
-async function freeAccountVoice(design: Design, apiKey: string, deps: DesignDeps): Promise<void> {
+async function freeAccountVoice(lang: Lang, design: Design, apiKey: string, deps: DesignDeps): Promise<void> {
+  // A version picked since may voice its lines with this very voice.
+  const sharing = await deps.voiceUsedBy(lang, design.voiceId!, design.id);
+  if (sharing) throw new DesignError(`${sharing.lang} ${sharing.slot} v${sharing.version} uses this voice too, so it stays`);
   const inAccount = (await deps.accountVoices(apiKey)).find((voice) => voice.voiceId === design.voiceId);
   if (inAccount && inAccount.name !== design.voiceName) {
     throw new DesignError(`the voice is now named "${inAccount.name}" in the account, so it may be in use; delete it on ElevenLabs if it is not`);
@@ -318,7 +346,7 @@ export async function retireOlder(
     return [];
   });
   for (const design of versions) {
-    if (design.version >= input.kept.version || holderRefusal(design, input.userId)) continue;
+    if (design.version >= input.kept.version || holderRefusal(design, input.userId) || isPicked(design)) continue;
     try {
       retired.push(await deleteDesignVoice({ lang: input.lang, id: design.id, userId: input.userId, apiKey: input.apiKey }, deps));
     } catch (error) {

@@ -153,6 +153,41 @@ describe("sampleDesign", () => {
     expect(vi.mocked(d.replace).mock.calls[0][2].map((s) => s.lineId).sort()).toEqual(["f:1:orc-male-shady", "g:abc", "q:1:accept"]);
   });
 
+  const voicedThree = [
+    { position: 0, sha256: "a".repeat(64), lineId: "q:1:accept", text: "[gruff] old quest", npcName: "Ulathek", characters: 17, credits: 3 },
+    { position: 1, sha256: "b".repeat(64), lineId: "f:1:orc-male-shady", text: "[gruff] old bark", npcName: "Ulathek", characters: 16, credits: 3 },
+    { position: 2, sha256: "c".repeat(64), lineId: "g:abc", text: "[gruff] old gossip", npcName: "Ulathek", characters: 18, credits: 3 },
+  ] as Design["samples"];
+
+  it("voices one line again and keeps the other two as they were", async () => {
+    const d = deps({ samples: voicedThree });
+    await sampleDesign({ ...input, position: 1 }, d);
+    expect(vi.mocked(d.speak).mock.calls.map(([call]) => call.text)).toEqual(["[gruff] You dog, now I'll trap your soul!"]);
+    const [, , samples] = vi.mocked(d.replace).mock.calls[0];
+    expect(samples.map((s) => [s.position, s.lineId])).toEqual([[0, "q:1:accept"], [1, "f:1:orc-male-shady"], [2, "g:abc"]]);
+    expect(samples[0]).toEqual(voicedThree[0]);
+    expect(samples[2]).toEqual(voicedThree[2]);
+    expect(samples[1].sha256).not.toBe(voicedThree[1].sha256);
+  });
+
+  it("swaps one line for another of its kind", async () => {
+    const more = [...LINES, line("f:2:orc-male-shady", "Begone, before I lose my patience!")];
+    const d = { ...deps({ samples: voicedThree }), lines: async () => more };
+    await sampleDesign({ ...input, position: 1, lines: "other" }, d);
+    const [, , samples] = vi.mocked(d.replace).mock.calls[0];
+    expect(samples.map((s) => s.lineId)).toEqual(["q:1:accept", "f:2:orc-male-shady", "g:abc"]);
+  });
+
+  it("refuses one line with nothing to voice in its place, before spending", async () => {
+    const d = deps({ samples: voicedThree });
+    await expect(sampleDesign({ ...input, position: 3 }, d)).rejects.toThrow(/no sample line 4/);
+    await expect(sampleDesign({ ...input, position: 0, lines: "other" }, d)).rejects.toThrow(/no other line/);
+    const gone = { ...deps({ samples: voicedThree }), lines: async () => LINES.filter((l) => l.lineId !== "g:abc") };
+    await expect(sampleDesign({ ...input, position: 2 }, gone)).rejects.toThrow(/no longer/);
+    expect(d.speak).not.toHaveBeenCalled();
+    expect(gone.speak).not.toHaveBeenCalled();
+  });
+
   it("is the holder's alone, and spends nothing for anybody else", async () => {
     const d = deps({ holderId: "u2", holderName: "Bo" });
     await expect(sampleDesign(input, d)).rejects.toThrow(/Bo's ElevenLabs account/);

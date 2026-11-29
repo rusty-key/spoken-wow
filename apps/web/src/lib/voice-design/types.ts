@@ -39,9 +39,31 @@ export type DesignSample = {
   npcName: string | null;
   characters: number | null;
   credits: number | null;
+  /** When this line was voiced; absent on a line not stored yet. */
+  voicedAt?: string;
 };
 
 export type ClipMark = "good" | "off";
+
+/**
+ * A verdict's marks on the sample lines as it heard them. A line voiced after the verdict is
+ * another take, and a position the version no longer has names a line that is gone.
+ */
+export function heldSampleMarks(
+  review: { createdAt: string; clips: Record<string, ClipMark> } | undefined,
+  design: { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null },
+): Record<string, ClipMark> {
+  if (!review) return {};
+  const held = new Set(
+    design.samples
+      .filter((sample) => {
+        const voiced = sample.voicedAt ?? design.sampledAt;
+        return !voiced || review.createdAt >= voiced;
+      })
+      .map((sample) => `sample:${sample.position}`),
+  );
+  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
+}
 
 /** A player's answer to "Does this fit the character?" on /listen. */
 export type Verdict = "fits" | "close" | "off" | "skip";
@@ -166,7 +188,6 @@ export type Design = {
   /** Gemini's description of the voice: its archetype and, for a revision, what it heard. */
   analysis: Record<string, unknown> | null;
   samples: DesignSample[];
-  /** When the sample lines were voiced: a verdict older than this marked other lines. */
   sampledAt: string | null;
   /** Oldest first: the last is the version's verdict. */
   reviews: Review[];

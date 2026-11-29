@@ -108,6 +108,17 @@ no harshness, no room echo.
   then save the other one; the old voice's sample lines go with it.
   Its verdicts stay: remove those that judged the old voice.
 
+### Or use a voice you already have
+
+**Use an ElevenLabs voice** in a slot's header lists the voices in your ElevenLabs account: ones
+designed on the ElevenLabs dashboard, added from the library, or the slot's live voice. The one you
+pick becomes the slot's next version, held by you, with no prompt and no previews; voice its lines
+and review it like any other. Nothing is spent. The site never deletes a picked voice from your
+account, nor a designed voice that a picked version of your team uses, and never remixes a picked
+voice: it may be a clone of somebody's real voice. **Back to vN** removes a picked version until
+players are shown it. Re-cloning a slot on `/voices` still replaces its live voice, even when a
+picked version uses it.
+
 ## 4. Hear it on real lines
 
 **Voice 3 lines** voices three lines of NPCs using the slot (a long quest text, a short bark, a
@@ -115,7 +126,9 @@ gossip line) the way regeneration would for you: your model and voice settings f
 and its accent tags. Play each **New** beside **Live**, what players hear now. Judge against that,
 not only against the reference clip. **Voice the lines again** replaces them; **Voice other lines** under its arrow picks
 three others. A version is first voiced on the lines of the slot's latest earlier version that has some, so the two are
-heard side by side. Samples are kept with the version and never become takes.
+heard side by side. Samples are kept with the version and never become takes. The two buttons
+beside a line voice that line alone: again, or another line of its kind in its place. The other two
+lines stay as they were, with their marks.
 
 The settings button beside **Voice 3 lines** opens the voice's own model and voice settings,
 as sliders: stability and similarity for v4 and v4 Turbo, which take nothing else, and style and

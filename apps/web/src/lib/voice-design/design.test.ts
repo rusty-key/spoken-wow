@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { deleteDesignVoice, designAndRemixVersion, designVersion, remixVersion, retireOlder, saveDesignVoice } = await import("./design");
+const { deleteDesignVoice, designAndRemixVersion, designVersion, pickVersion, remixVersion, retireOlder, saveDesignVoice } = await import("./design");
 const { designName } = await import("./limits");
 import type { DesignDeps } from "./design";
 import type { Design } from "./types";
@@ -53,6 +53,7 @@ function deps(design: Partial<Design> = {}, over: Partial<DesignDeps> = {}): Des
     create: vi.fn(async (input) => ({ ...current, ...input, version: 1 })),
     read: vi.fn(async () => current),
     slotDesigns: vi.fn(async () => [current]),
+    voiceUsedBy: vi.fn(async () => null),
     save: vi.fn(async () => {}),
     createVoice: vi.fn(async () => "voice-9"),
     accountVoices: vi.fn(async () => [{ voiceId: "voice-9", name: "design-orc-male-shady-v3", category: "generated" }]),
@@ -152,6 +153,14 @@ describe("saveDesignVoice", () => {
     expect(d.save).toHaveBeenCalledWith("enUS", "d1", { chosenPreview: 2, voiceId: "voice-9", voiceName: "design-orc-male-shady-v3", holderId: "u1" });
   });
 
+  it("keeps the saved voice when a version picked since uses it", async () => {
+    const saved = { voiceId: "voice-9", voiceName: "design-orc-male-shady-v3", chosenPreview: 0, holderId: "u1", holderName: "Ann" };
+    const d = deps(saved, { voiceUsedBy: vi.fn(async () => ({ lang: "enUS", slot: "orc-male-shady", version: 5 })) });
+    await expect(saveDesignVoice({ ...base, id: "d1", preview: 2 }, d)).rejects.toThrow(/v5 uses this voice/);
+    expect(d.deleteVoice).not.toHaveBeenCalled();
+    expect(d.createVoice).not.toHaveBeenCalled();
+  });
+
   it("keeps the saved voice when the same preview is saved again, or the version is shown to players", async () => {
     const saved = { voiceId: "voice-9", voiceName: "design-orc-male-shady-v3", chosenPreview: 0, holderId: "u1", holderName: "Ann" };
     const same = deps(saved);
@@ -237,6 +246,16 @@ describe("deleteDesignVoice", () => {
     expect(d.deleteVoice).not.toHaveBeenCalled();
   });
 
+  it("never deletes a voice picked from the account, nor one another version uses", async () => {
+    const picked = deps({ ...saved, analysis: { picked: true } });
+    await expect(deleteDesignVoice({ ...base, id: "d1" }, picked)).rejects.toThrow(/picked/);
+    const shared = deps(saved, { voiceUsedBy: vi.fn(async () => ({ lang: "frFR", slot: "orc-male-shady", version: 5 })) });
+    await expect(deleteDesignVoice({ ...base, id: "d1" }, shared)).rejects.toThrow(/frFR orc-male-shady v5 uses this voice/);
+    expect(shared.voiceUsedBy).toHaveBeenCalledWith("enUS", "voice-9", "d1");
+    expect(picked.deleteVoice).not.toHaveBeenCalled();
+    expect(shared.deleteVoice).not.toHaveBeenCalled();
+  });
+
   it("counts a voice already gone from the account as deleted", async () => {
     const d = deps(saved, { accountVoices: vi.fn(async () => []) });
     await deleteDesignVoice({ ...base, id: "d1" }, d);
@@ -293,6 +312,13 @@ describe("retireOlder", () => {
     const remixed = await remixVersion({ ...base, id: "d3", changes: "Colder.", prompt: DESIGN.prompt, previewText: DESIGN.previewText, settings: { promptStrength: 0.5, guidanceScale: null, loudness: null, seed: null } }, d);
     expect(remixed.design.id).toBe("d4");
     expect(d.deleteVoice).toHaveBeenCalledWith("voice-3", "k");
+  });
+
+  it("keeps an older version's voice that was picked from the account", async () => {
+    const versions = [{ ...DESIGN, id: "d4", version: 4 }, { ...held(3), analysis: { picked: true } }];
+    const d = deps({}, { slotDesigns: vi.fn(async () => versions) });
+    await expect(retireOlder({ ...base, kept: versions[0] }, d)).resolves.toEqual([]);
+    expect(d.deleteVoice).not.toHaveBeenCalled();
   });
 
   it("never fails the paid-for version, even when the slot cannot be read", async () => {
@@ -380,6 +406,36 @@ describe("designAndRemixVersion", () => {
     const d = deps({ ...saved, holderId: "u2" });
     await expect(designAndRemixVersion(both, d)).rejects.toThrow(/Ann's ElevenLabs account/);
     expect(d.design).not.toHaveBeenCalled();
+    expect(d.remix).not.toHaveBeenCalled();
+  });
+});
+
+describe("pickVersion", () => {
+  const pick = { ...base, slot: "orc-male-shady", voiceId: "voice-7" };
+  const account = vi.fn(async () => [{ voiceId: "voice-7", name: "Grizzled Orc", category: "professional" }]);
+
+  it("makes the next version voiced by the account voice, held by the caller, with nothing spent", async () => {
+    const d = deps({}, { accountVoices: account });
+    await pickVersion(pick, d);
+    expect(d.create).toHaveBeenCalledWith(
+      expect.objectContaining({ slot: "orc-male-shady", previews: [], analysis: { picked: true }, voice: { voiceId: "voice-7", voiceName: "Grizzled Orc" }, userId: "u1" }),
+    );
+    expect(d.design).not.toHaveBeenCalled();
+    expect(d.createVoice).not.toHaveBeenCalled();
+    expect(d.deleteVoice).not.toHaveBeenCalled();
+  });
+
+  it("refuses a voice not in the caller's account, and a slot not on the roster", async () => {
+    const d = deps({}, { accountVoices: account });
+    await expect(pickVersion({ ...pick, voiceId: "voice-8" }, d)).rejects.toThrow(/not in your ElevenLabs account/);
+    await expect(pickVersion({ ...pick, slot: "troll-male" }, d)).rejects.toThrow(/no voice slot/);
+    expect(d.create).not.toHaveBeenCalled();
+  });
+
+  it("is never remixed", async () => {
+    const d = deps({ voiceId: "voice-7", voiceName: "Grizzled Orc", holderId: "u1", analysis: { picked: true } });
+    const settings = { promptStrength: 0.5, guidanceScale: null, loudness: null, seed: null };
+    await expect(remixVersion({ ...base, id: "d1", changes: "Colder.", prompt: DESIGN.prompt, previewText: DESIGN.previewText, settings }, d)).rejects.toThrow(/picked/);
     expect(d.remix).not.toHaveBeenCalled();
   });
 });

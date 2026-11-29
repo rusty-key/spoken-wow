@@ -50,6 +50,22 @@ const design = (slot = "orc-male-shady") =>
   });
 
 describe("a design version", () => {
+  it("names a picked account voice and its holder from the start", async () => {
+    const picked = await store.createDesign({
+      lang,
+      slot: "orc-female-standard",
+      prompt: "",
+      previewText: "",
+      previews: [],
+      analysisId: null,
+      analysis: { picked: true },
+      voice: { voiceId: "voice-7", voiceName: "Grizzled Orc" },
+      userId: user.id,
+    });
+    expect(picked).toMatchObject({ voiceId: "voice-7", voiceName: "Grizzled Orc", holderId: user.id, chosenPreview: null, analysis: { picked: true } });
+    expect((await design("orc-female-standard")).holderId).toBeNull();
+  });
+
   it("numbers versions per slot, one after another", async () => {
     const first = await design();
     const second = await design();
@@ -142,6 +158,42 @@ describe("a design version", () => {
     await expect(store.deleteUnsavedVersion(lang, saved.id)).rejects.toThrow(/saved as a voice/);
     await design(slot);
     await expect(store.deleteUnsavedVersion(lang, first.id)).rejects.toThrow(/newest/);
+  });
+
+  it("deletes a picked version as an unsaved one, until players are shown it", async () => {
+    const slot = "orc-male-picked";
+    await design(slot);
+    const pick = () =>
+      store.createDesign({ lang, slot, prompt: "", previewText: "", previews: [], analysisId: null, analysis: { picked: true }, voice: { voiceId: "voice-7", voiceName: "Grizzled Orc" }, userId: user.id });
+    await store.deleteUnsavedVersion(lang, (await pick()).id);
+    const shown = await pick();
+    await asSystem.query(`insert into "voice_design_showing" ("teamId", "designId", "lang", "slot") select "teamId", "id", "lang", "slot" from "voice_design" where "id" = $1`, [shown.id]);
+    await expect(store.deleteUnsavedVersion(lang, shown.id)).rejects.toThrow(/players were shown/);
+  });
+
+  it("finds another version that voices with the same account voice, but not the version asked about", async () => {
+    const saved = await design("orc-male-shared");
+    await store.saveVoice(lang, saved.id, { chosenPreview: 0, voiceId: "v-shared", voiceName: "design-orc-male-shared-v1", holderId: user.id });
+    expect(await store.voiceUsedBy(lang, "v-shared", saved.id)).toBeNull();
+    const picked = await store.createDesign({ lang, slot: "orc-female-shared", prompt: "", previewText: "", previews: [], analysisId: null, analysis: { picked: true }, voice: { voiceId: "v-shared", voiceName: "x" }, userId: user.id });
+    expect(await store.voiceUsedBy(lang, "v-shared", saved.id)).toEqual({ lang, slot: "orc-female-shared", version: picked.version });
+    await store.markVoiceDeleted(lang, picked.id);
+    expect(await store.voiceUsedBy(lang, "v-shared", saved.id)).toBeNull();
+  });
+
+  it("keeps the date each line was voiced when only one is voiced again", async () => {
+    const version = await design("orc-male-one-line");
+    await store.saveVoice(lang, version.id, { chosenPreview: 0, voiceId: "v-1", voiceName: "design-orc-male-one-line-v1", holderId: user.id });
+    const line = (position: number, n: number) => ({ position, sha256: SHA(n), lineId: `q:${position}`, text: "t", npcName: null, characters: 1, credits: 1 });
+    const made = { model: "eleven_v4", settings: {} };
+    await store.replaceSamples(lang, version.id, [line(0, 10), line(1, 11)], made);
+    const first = (await store.readDesign(lang, version.id))!;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await store.replaceSamples(lang, version.id, [first.samples[0], line(1, 12)], made);
+    const after = (await store.readDesign(lang, version.id))!;
+    expect(after.samples[0].voicedAt).toBe(first.samples[0].voicedAt);
+    expect(after.samples[1].voicedAt! > first.samples[1].voicedAt!).toBe(true);
+    expect(after.sampledAt).toBe(after.samples[1].voicedAt);
   });
 
   it("keeps one feedback summary per version, the newest replacing the last", async () => {
