@@ -59,7 +59,7 @@ endef
         package-meta icon \
         downloads-status \
         factions followup-lines compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
-        release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
+        release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types export-barks fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
         sync check-synced full-release upload upload-dry
 
 help: ## Show this help
@@ -194,7 +194,7 @@ package: ## Zip the quests addon into dist/
 # in. Recursive, so only a target that reads it pays for the node start.
 CLIENT_LOCALES = $(shell node --input-type=module -e 'const { CODES } = await import("./pipelines/lib/locales.mjs"); console.log(CODES.join(" "))')
 
-package-audio: check-synced export-corpus export-ignores $(if $(filter-out enUS,$(filter $(CLIENT_LOCALES),$(LOCALE))),export-locale-text) sounds ## Transcode, build and zip the four split packs, and bundle them into one zip for GitHub, into dist/ (VERSION=1.4.0)
+package-audio: check-synced export-corpus export-ignores $(if $(filter enUS,$(or $(LOCALE),enUS)),export-barks) $(if $(filter-out enUS,$(filter $(CLIENT_LOCALES),$(LOCALE))),export-locale-text) sounds ## Transcode, build and zip the four split packs, and bundle them into one zip for GitHub, into dist/ (VERSION=1.4.0)
 	@VERSION=$(VERSION) ENCODE=$(if $(ENCODE),$(ENCODE),ogg-q0-44k) MODULE=SpokenQuestsAudio \
 	  LANGUAGE="$(or $(LOCALE),enUS)" JOBS=$(JOBS) ./scripts/quests/package-audio.sh
 
@@ -438,6 +438,11 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 export-chatter-lines: ## corpus chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
 
+# The Gossip pack's barks: what plays, what the game mutes, and each creature's type, read by the
+# build rather than the database, as every other pack input is.
+export-barks: check-synced ## npc_bark, npc_bark_set, npc -> corpus/barks.json (ARGS=--check to compare instead)
+	@$(QUESTS_CLI) export-barks $(ARGS)
+
 export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh export
 	@$(QUESTS_CLI) export-ignores $(ARGS)
 
@@ -454,7 +459,7 @@ export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh exp
 
 sync: require-droplet ## Replace the local quests corpus and takes with the droplet's (DESTRUCTIVE)
 	@$(DB_ENV) scripts/db/sync-section.sh quests \
-	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore
+	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore npc_bark_set npc_bark
 	@echo "==> rebuild the committed corpus with:  make quests-export-corpus"
 
 # Refuses to let a stale laptop ship a pack, or asks first. scripts/db/check-synced.sh has

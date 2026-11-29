@@ -653,3 +653,36 @@ def test_a_pack_named_by_an_identifier_keeps_its_bare_global(tmp_path):
     assert "\nMod.SoundLengthLookupByFileName = {\n" in _sound_length_table(tmp_path)
     assert "\nMod.ClientLocaleLookups = Mod.ClientLocaleLookups or {}\n" in \
         _generated(tmp_path, "esMX", "npc_gossip_file_lookups.lua")
+
+
+BARKS = {
+    "barks": [{"gameFile": 1, "race": "orc", "gender": "female", "flavor": "standard",
+               "kind": "greeting", "voice": "orc-female-v1", "text": "Mok'ra."}],
+    "sets": [{"setId": 57, "race": "orc", "gender": "female", "flavor": "standard",
+              "greeting": [1], "farewell": [], "pissed": []}],
+    "creatures": {"100": "orc-female-standard"},
+    "defaults": {"orc-female": "standard"},
+}
+
+
+def _bark_file(tmp_path, name):
+    with open(tmp_path / "dist" / "Mod" / "generated" / name, encoding="utf-8") as f:
+        return f.read()
+
+
+def test_a_gossip_pack_carries_its_barks_and_says_where_they_are(tmp_path):
+    store = _store(tmp_path, "gossip/abc123.ogg", "barks/n1-orc-female-v1.ogg")
+    build_module(CORPUS, store, str(tmp_path / "dist"), "Mod",
+                 include={"gossip/abc123", "barks/n1-orc-female-v1"}, barks=BARKS)
+
+    assert "barks\\%s.ogg" in _module_lua(tmp_path)
+    assert '["n1-orc-female-v1"]' in _sound_length_table(tmp_path)
+    assert "Mod.BarkMuteFiles" in _bark_file(tmp_path, "bark_mutefiles.lua")
+    assert '"n1-orc-female-v1"' in _bark_file(tmp_path, "bark_poolsbytype.lua")
+    assert "generated\\bark_typebynpcid.lua" in _toc(tmp_path)
+
+
+def test_a_pack_without_gossip_carries_no_bark_tables(tmp_path):
+    store = _store(tmp_path, "quests/5-accept.ogg")
+    build_module(CORPUS, store, str(tmp_path / "dist"), "Mod", include={"quests/5-accept"}, barks=BARKS)
+    assert "bark_" not in _toc(tmp_path)

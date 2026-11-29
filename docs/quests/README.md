@@ -137,6 +137,15 @@ changed transcript becomes a new version, and an edited bark is never replaced.
 from its displays, as provenance `display`, and never changes a row that exists: the vendors,
 guards and trainers with no lines greet the player too.
 
+The Gossip pack (and All) carries the barks. `make quests-export-barks` writes
+`corpus/barks.json` from the database: current barks with their voice, the game's sets, every
+creature's type and each race-gender's default flavor. `package-audio` exports it before an
+English build. The build turns it and the bark audio the pack carries into four tables
+(`tts_cli/bark_tables.py`): each type's pools by kind, the game's files to mute, each creature's
+type, and the default flavors. A race-gender is muted only when each kind each of its sets plays
+has a bark with audio, because a mute is global: an NPC the pack does not know then still has its
+race-gender's barks to play, and a race-gender with a gap keeps the game's voice whole.
+
 ## Usage
 
 ```bash

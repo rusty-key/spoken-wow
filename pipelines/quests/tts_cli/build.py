@@ -22,6 +22,7 @@ from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossi
                             several_wordings, split_voice, subfolder_from_line_id,
                             variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
+from tts_cli.bark_tables import bark_tables
 from tts_cli.store import (SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder, quest_titles,
                            stored_files, take_text, word_times)
 from tts_cli.utils import (get_first_n_words, get_last_n_words,
@@ -64,6 +65,8 @@ function {module}:GetSoundPath(fileName, event)
         return format([[generated\\sounds\\gossip\\%s{extension}]], fileName)
     elseif Enums.SoundEvent.QuestFollowup and event == Enums.SoundEvent.QuestFollowup then
         return format([[generated\\sounds\\followup\\%s{extension}]], fileName)
+    elseif Enums.SoundEvent.NPCBark and event == Enums.SoundEvent.NPCBark then
+        return format([[generated\\sounds\\barks\\%s{extension}]], fileName)
     end
 end
 
@@ -510,7 +513,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
                  progress: bool = False, ignored=(), include=None,
                  title: str = DEFAULT_TITLE, language: str = None,
                  locale_text: list = None, icon_language: str = None, toc_extra=(),
-                 locale_names=()) -> dict:
+                 locale_names=(), barks=None) -> dict:
     """Assemble the data module. Returns a report.
 
     An ignored line's audio is left behind as well as its lookup entry, so a take made
@@ -534,6 +537,9 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `icon_language` is the badge the pack wears, `language`'s unless given: a team's pack in a
     language nobody drew a badge for wears English's mark, and its title names the language.
     `toc_extra` is module_toc's `extra`.
+
+    `barks` is corpus/barks.json. Only a pack carrying gossip gets the bark tables, built over the
+    bark audio it carries (tts_cli/bark_tables.py).
     """
     if locale_text is not None and (not language or language == "enUS"):
         raise ValueError("locale text belongs to a language pack; pass its language")
@@ -574,6 +580,10 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     if not carries_gossip(include):
         for name in GOSSIP_TEXT_TABLES:
             del tables[name]
+    if barks is not None and carries_gossip(include):
+        carried_stems = {os.path.splitext(rel)[0] for rel in audio}
+        for table_name, data in bark_tables(barks, carried_stems).items():
+            tables[f"bark_{table_name[4:].lower()}"] = (table_name, data)
     written = []
     for filename, (table_name, data) in sorted(tables.items()):
         write_lua_table(os.path.join(generated_dir, filename + ".lua"),

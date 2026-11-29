@@ -28,8 +28,13 @@ const LINE_STEM = `case split_part("lineId", ':', 1)
                 || '/' || "fileName"`;
 
 /** psql's query for those stems: each current line's subfolder and file. */
+// A bark has no quest_line row; its stem is named after the voice that reads its type.
 export const NAMED_QUESTS_SQL = `select distinct ${LINE_STEM}
-           from "quest_line" where "lang" = :'lang' and "isCurrent"`;
+           from "quest_line" where "lang" = :'lang' and "isCurrent"
+         union
+         select 'barks/n' || "gameFile" || '-' || "voice_for"("race", "gender", "flavor")
+           from "npc_bark" where "lang" = :'lang' and "isCurrent"
+            and "voice_for"("race", "gender", "flavor") is not null`;
 
 /**
  * What a take with no saved words ships. JSON, because a raw tab or newline in a line would shift every row after it. Ordered so a file

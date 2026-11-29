@@ -314,6 +314,9 @@ for pack in $PACKS; do
     version="$(pack_field "$pack" version)"
     language_args=(--language "$LANGUAGE")
     if [ -n "$LOCALE_TEXT" ] && [ "$pack" = gossip ]; then language_args+=(--locale-text "$LOCALE_TEXT"); fi
+  elif [ -f "$QUESTS/corpus/barks.json" ]; then
+    # English only for now: barks are transcribed and voiced in English.
+    language_args=(--barks corpus/barks.json)
   fi
 
   echo
