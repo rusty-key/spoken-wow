@@ -354,6 +354,13 @@ Every section ships Ogg Vorbis (`ogg-q0-44k`): the site encodes each take when i
 (`apps/web/src/lib/takes/encode.ts`), a release points at those Oggs, and a build from the archive
 encodes the same way (`scripts/quests/package-audio.sh`, `scripts/lib/ogg.mjs`).
 
+Every pack carries `Developers.lua`, the characters the game tags "Spoken Developer". A team member
+adds their characters under *My characters* on their profile, and a team admin approves or rejects
+each addition and removal on the release page. A release's first step writes the repo's
+`addons/Spoken/Data/DeveloperList.lua` plus the team's approved characters, and every pack it builds
+copies that file (`scripts/manager/developers.mjs`). A character waiting for removal still ships
+until a team admin approves the removal. A build by hand ships the repo's list alone.
+
 ### Team releases
 
 Every team admin can press Release; a press builds the packs of the team it was made in, read from
