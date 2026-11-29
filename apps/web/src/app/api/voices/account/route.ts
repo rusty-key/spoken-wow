@@ -1,12 +1,11 @@
 /**
- * Every voice in the caller's ElevenLabs account, for the picker that adopts one into a slot.
+ * Every voice in the caller's ElevenLabs account, for the picker that makes one a slot's voice.
  *
- * `slot` says which slot a voice already fills, in any language, so the picker can show that
- * choosing it moves it rather than copies it: an account voice has one name.
+ * `slot` says which slot a voice is named for, in any language.
  */
 import { requireApiKey } from "@/lib/generation/authz";
 import { requireVoiceViewer } from "@/lib/voices/authz";
-import { isRenamable, listAccountVoices } from "@/lib/voices/elevenlabs";
+import { listAccountVoices } from "@/lib/voices/elevenlabs";
 import { slotClones } from "@/lib/voices/slots";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
@@ -29,7 +28,6 @@ export async function GET(request: Request) {
   return Response.json({
     voices: voices.map((voice) => ({
       ...voice,
-      renamable: isRenamable(voice),
       slot: slotted.has(voice.name) ? voice.name : null,
     })),
   });

@@ -4,8 +4,8 @@
  * Fill a slot with a voice already in the caller's ElevenLabs account: one designed in their
  * dashboard or added from the voice library, rather than cloned here from clips.
  *
- * The voice is renamed to the slot's name (api/voices/[voice]/adopt), because the name is
- * what the generator looks voices up by.
+ * The slot points at the voice's id (api/voices/[voice]/adopt): nothing in the account is
+ * renamed, so a premade voice or one already filling another slot can be chosen as well.
  */
 import { Library, Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -23,7 +23,6 @@ type AccountVoice = {
   voiceId: string;
   name: string;
   category: string;
-  renamable: boolean;
   /** The clone name it already answers to, if it fills a slot. */
   slot: string | null;
 };
@@ -35,7 +34,7 @@ export default function AccountVoicePicker({
   onAdopted,
 }: {
   voice: string;
-  /** Whether the slot already has a voice in the account, which adopting renames away. */
+  /** Whether the slot already has a voice, which choosing another one stops using. */
   exists: boolean;
   disabled?: boolean;
   onAdopted: () => void;
@@ -74,13 +73,11 @@ export default function AccountVoicePicker({
       const response = await fetch(withLang(lang, `/api/voices/${voice}/adopt`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceId: picked.voiceId, replace: exists }),
+        body: JSON.stringify({ voiceId: picked.voiceId }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? fill(words.useFailed, { name: picked.name, status: response.status }));
       if (body.warning) setError(body.warning);
-      // Names in the account changed, so the list read before is stale.
-      setVoices(null);
       onAdopted();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -91,8 +88,8 @@ export default function AccountVoicePicker({
 
   function pick(picked: AccountVoice) {
     setOpen(false);
-    // Moving a voice out of another slot, or renaming this slot's away, is worth a second look.
-    if (exists || picked.slot) setPending(picked);
+    // Setting this slot's voice aside is worth a second look.
+    if (exists) setPending(picked);
     else adopt(picked);
   }
 
@@ -123,7 +120,7 @@ export default function AccountVoicePicker({
                   <CommandItem
                     key={candidate.voiceId}
                     value={`${candidate.name} ${candidate.voiceId}`}
-                    disabled={!candidate.renamable || candidate.name === target}
+                    disabled={candidate.name === target}
                     className="text-xs"
                     onSelect={() => pick(candidate)}
                   >
@@ -131,11 +128,9 @@ export default function AccountVoicePicker({
                     <span className="text-muted-foreground shrink-0">
                       {candidate.name === target
                         ? words.thisSlot
-                        : !candidate.renamable
-                          ? words.premade
-                          : candidate.slot
-                            ? words.fillsSlot
-                            : candidate.category}
+                        : candidate.slot
+                          ? words.fillsSlot
+                          : candidate.category}
                     </span>
                   </CommandItem>
                 ))}
@@ -147,11 +142,7 @@ export default function AccountVoicePicker({
 
       {pending && (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-amber-400">
-            {fill(words.renameToBefore, { name: pending.name })}<code>{target}</code>
-            {pending.slot ? words.renameSlotAfter : ""}
-            {exists ? fill(words.renameExistsAfter, { target }) : ""}{words.renameEnd}
-          </span>
+          <span className="text-xs text-amber-400">{fill(words.pointConfirm, { name: pending.name })}</span>
           <Button variant="destructive" size="xs" onClick={() => adopt(pending)}>
             {words.confirm}
           </Button>
