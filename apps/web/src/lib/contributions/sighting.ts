@@ -16,6 +16,8 @@ export type Sighting = {
   zones: number[];
   locale: string | null;
   name: string | null;
+  /** The race and gender the NPC's model shows, which a newer addon sends for an NPC its pack lacks. */
+  body: { race: string; gender: string } | null;
 };
 
 /** SeeSpeaker's MAX_ZONES. More is a list nobody's game wrote. */
@@ -26,6 +28,11 @@ const MAX_NAME = 200;
 
 // npc_sighting's columns are 32-bit: a bigger id is no game's, and would fail the whole upload.
 const isId = (value: string) => /^[1-9]\d{0,9}$/.test(value) && Number(value) <= 2_147_483_647;
+
+function bodyOf(value: string | undefined): Sighting["body"] {
+  const match = /^([a-z0-9]+)-(male|female)$/.exec(value ?? "");
+  return match ? { race: match[1], gender: match[2] } : null;
+}
 
 /** The sighting a parsed `seen` envelope holds, or null for one no game wrote. */
 export function sightingFrom(envelope: Envelope<"seen">): Sighting | null {
@@ -40,5 +47,6 @@ export function sightingFrom(envelope: Envelope<"seen">): Sighting | null {
     locale: envelope.fields.locale?.trim() || null,
     // A name too long to be the game's is dropped rather than the sighting: the zones still hold.
     name: name && name.length <= MAX_NAME ? name : null,
+    body: bodyOf(envelope.fields.body),
   };
 }

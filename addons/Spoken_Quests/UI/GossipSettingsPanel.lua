@@ -69,6 +69,14 @@ function GossipSettingsPanel:Setup()
         function() return audio().OGThrall end,
         function(value) audio().OGThrall = value end)
     layout:ShowWhen(originalThrall, function() return EasterEggs:IsAvailable() end)
+    -- Offered only with a pack that carries barks, on a client that can mute the game's own.
+    local barks = layout:Checkbox(L.OPT_BARKS, nil,
+        function() return audio().Barks ~= false end,
+        function(value)
+            audio().Barks = value
+            Barks:Apply()
+        end)
+    layout:ShowWhen(barks, function() return Barks:IsAvailable() end)
 
     -- What this character has heard: forgotten, every NPC greets again. It only matters while
     -- a greeting is read once.
