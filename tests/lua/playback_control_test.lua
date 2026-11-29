@@ -29,7 +29,7 @@ Expect("it appears while Voice Only has a line", Controls.frame:IsShown(), true)
 Expect("it follows the parchment theme", Controls.background.texture,
     [[Interface\AddOns\Spoken\Textures\MinimalParchment]])
 Expect("it uses the narrator portrait border asset", Controls.rim.texture,
-    [[Interface\AddOns\Spoken\Textures\PortraitFrameAtlas]])
+    [[Interface\AddOns\Spoken\Textures\PlaybackControlRing]])
 frame.BronzeTint = true
 Controls:RefreshConfig()
 Expect("the perimeter follows Bronze Border when enabled",
@@ -68,9 +68,9 @@ Expect("the active circular progress uses the narrator gold",
     string.format("%.2f %.2f %.2f", Controls.progressSegments[1].vertexColor[1],
         Controls.progressSegments[1].vertexColor[2], Controls.progressSegments[1].vertexColor[3]),
     "1.00 0.82 0.00")
-Expect("the perimeter uses many rotated border tiles", #Controls.rimSegments, 64)
-Expect("the perimeter uses a cropped border tile", Controls.rim.texCoord[2], 208 / 512)
-Expect("the perimeter tiles use the border draw layer", Controls.rim.layer, "BORDER")
+Expect("the perimeter is one continuous circular border", Controls.rim.texture,
+    [[Interface\AddOns\Spoken\Textures\PlaybackControlRing]])
+Expect("the perimeter uses the border draw layer", Controls.rim.layer, "BORDER")
 Expect("the perimeter remains fully visible as the bronze progress track", Controls.rim.alpha, 1)
 Controls:SetProgress(.5)
 local progressShown = 0
