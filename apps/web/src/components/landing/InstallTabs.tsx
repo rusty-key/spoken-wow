@@ -3,10 +3,10 @@
 import { useState } from "react";
 
 import type { Lang } from "@/lib/lang";
-import WithLink from "@/lib/site-text/WithLink";
 
 import BrandIcon from "./BrandIcon";
 import { CURSEFORGE } from "./links";
+import ManagerDownloads from "./ManagerDownloads";
 import { useSiteText } from "./SiteTextProvider";
 
 export type InstallLink = { kind: "wago" | "github"; label: string; href: string };
@@ -35,13 +35,9 @@ const TABS: { id: Tab; icon: "spoken" | "curseforge" | "github" }[] = [
 export default function InstallTabs({
   languages,
   initial,
-  managerUrl,
-  downloads,
 }: {
   languages: InstallLanguage[];
   initial: Lang;
-  managerUrl: string;
-  downloads: { windows: string; mac: string; macIntel: string; linux: string };
 }) {
   const text = useSiteText();
   const t = text.install;
@@ -97,35 +93,7 @@ export default function InstallTabs({
                 <li key={pro}>{pro}</li>
               ))}
             </ul>
-            <div className="bn-dl">
-              <a className="bn-btn bn-btn-primary" href={downloads.windows}>
-                <BrandIcon name="windows" />
-                {t.windows}
-              </a>
-              <a className="bn-btn" href={downloads.mac}>
-                <BrandIcon name="apple" />
-                {t.macArm}
-              </a>
-              <a className="bn-btn" href={downloads.macIntel}>
-                <BrandIcon name="apple" />
-                {t.macIntel}
-              </a>
-              <a className="bn-btn" href={downloads.linux}>
-                <BrandIcon name="linux" />
-                {t.linux}
-              </a>
-            </div>
-            <p className="bn-note">
-              <WithLink
-                text={t.otherFiles}
-                link={
-                  <a href={managerUrl} target="_blank" rel="noreferrer">
-                    {t.releasePage}
-                    {newTab}
-                  </a>
-                }
-              />
-            </p>
+            <ManagerDownloads t={t} newTab={text.newTab} />
           </>
         )}
 

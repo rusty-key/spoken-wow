@@ -4,15 +4,15 @@ import { Suspense } from "react";
 
 import ActingBanner, { actingIn } from "@/components/ActingBanner";
 import Link from "@/components/LocaleLink";
-import { BACKSTAGE_HREF } from "@/components/landing/backstage";
 import { body, display } from "@/components/landing/fonts";
 import BrandIcon from "@/components/landing/BrandIcon";
 import Gallery from "@/components/landing/Gallery";
 import HeroLine from "@/components/landing/HeroLine";
 import InstallTabs, { type InstallLanguage, type InstallLink, type InstallRow } from "@/components/landing/InstallTabs";
-import { GITHUB, MANAGER_URL, RELEASES, WAGO, githubReleases } from "@/components/landing/links";
+import { MANAGER_URL, WAGO, githubReleases } from "@/components/landing/links";
 import LoginPanel from "@/components/landing/LoginPanel";
 import ManagerWindow from "@/components/landing/ManagerWindow";
+import LandingFooter from "@/components/landing/LandingFooter";
 import LandingHeader from "@/components/landing/LandingHeader";
 import ListenBar from "@/components/ListenBar";
 import Showcase from "@/components/landing/Showcase";
@@ -34,14 +34,6 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { meta } = await siteText(await pageLang(params));
   return { title: meta.title, description: meta.description };
 }
-
-const MANAGER_FILES = `${RELEASES}/download/manager-latest/Spoken-Manager`;
-const MANAGER_DOWNLOADS = {
-  windows: `${MANAGER_FILES}-Setup.exe`,
-  mac: `${MANAGER_FILES}-mac-arm64.dmg`,
-  macIntel: `${MANAGER_FILES}-mac-x64.dmg`,
-  linux: `${MANAGER_FILES}-linux.AppImage`,
-};
 
 /** CurseForge's one meta addon per language: Spoken, plus every voice pack in it. */
 const META: Partial<Record<BuiltinLang, string>> = {
@@ -242,7 +234,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                 <h2 className="bn-display">{t.install.title}</h2>
                 <p>{t.install.intro}</p>
               </div>
-              <InstallTabs languages={languages} initial={lang} managerUrl={MANAGER_URL} downloads={MANAGER_DOWNLOADS} />
+              <InstallTabs languages={languages} initial={lang} />
             </div>
           </section>
 
@@ -371,32 +363,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
           </section>
         </main>
 
-        <footer className="bn-footer">
-          <div className="bn-wrap">
-            <Link href="/" className="bn-brand" aria-label="Spoken">
-              <Image src="/landing/icons/spoken-192.png" alt="" width={64} height={64} unoptimized />
-              <span className="bn-brand-name bn-display">Spoken</span>
-            </Link>
-            <nav aria-label={t.footer.label}>
-              <a href={RELEASES} target="_blank" rel="noreferrer">
-                <BrandIcon name="github" size={16} />
-                {t.footer.releases}
-                {newTab}
-              </a>
-              <a href={GITHUB} target="_blank" rel="noreferrer">
-                <BrandIcon name="github" size={16} />
-                GitHub{newTab}
-              </a>
-              <a href={DISCORD} target="_blank" rel="noreferrer">
-                <BrandIcon name="discord" size={16} />
-                Discord{newTab}
-              </a>
-              <Link href={BACKSTAGE_HREF}>{t.footer.browse}</Link>
-              <Link href="/contribute">{t.footer.contribute}</Link>
-            </nav>
-            <p>{t.footer.disclaimer}</p>
-          </div>
-        </footer>
+        <LandingFooter t={t} />
       </div>
     </SiteTextProvider>
   );
