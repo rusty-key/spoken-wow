@@ -14,6 +14,7 @@
  * a property of the text that will be sent. The corpus's `generatable` flag cannot answer it,
  * having been computed in Python from text that nobody could edit yet.
  */
+import { regenerateBark } from "@/lib/barks/regenerate";
 import { durationOf } from "@/lib/places/tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { audioRelPath } from "@/lib/audio";
@@ -84,6 +85,8 @@ export async function regenerateLine(
   createdBy: string,
   options: { speaker: Speaker; lang?: Lang; batchId?: string },
 ): Promise<RegenerateResult> {
+  // A bark belongs to an NPC type, not to the corpus's speakers; see lib/barks/regenerate.ts.
+  if (lineId.startsWith("n:")) return regenerateBark(lineId, createdBy, options);
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
   const group = await resolve(lineId, lang);

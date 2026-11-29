@@ -681,6 +681,7 @@ const koKR: Dictionary = {
       bosses: "우두머리",
       readables: "책",
       names: "이름",
+      barks: "인사말",
     },
     ledes: {
       quests:
@@ -691,6 +692,7 @@ const koKR: Dictionary = {
         "인스턴스의 우두머리가 쓰러질 때 들려주는 이야기. Spoken을 위해 쓰였으니 여기서 고칠 수 있습니다.",
       readables:
         "모든 책과 편지와 명패를 한 쪽씩. 블리자드의 문장이며, 낭독자가 걸릴 만한 곳만 고칩니다.",
+      barks: "창을 열거나 닫을 때, 또는 계속 클릭할 때 NPC가 하는 말입니다. 게임의 목소리 대신 우리 목소리로 들려줍니다.",
     },
   },
   /** 신고 페이지: 플레이어 불만 대기열과 정렬 대기열입니다. */
@@ -1862,6 +1864,13 @@ const koKR: Dictionary = {
       ownLine: "지역 대사",
       search: "이야기, 이름, 지역 검색…",
       text: "이야기",
+    },
+    barks: {
+      facet: "NPC 유형",
+      name: "종류",
+      text: "문장",
+      search: "인사말과 NPC 유형 검색…",
+      ownLine: "유형 줄",
     },
   },
   voices: {

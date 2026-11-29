@@ -19,7 +19,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { isSource } from "@/lib/sections";
 import { requireAnyRegenerate, requireSpeaker, requireIn } from "@/lib/generation/authz";
-import { planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/generation/batch-plan";
+import { planBarks, planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/generation/batch-plan";
 import { snapshot } from "@/lib/generation/queue";
 import { ensureQueueRunning } from "@/lib/generation/boot";
 import { isAdmin } from "@/lib/permissions";
@@ -64,7 +64,12 @@ export async function POST(request: NextRequest) {
   const userId = session.user.id;
 
   let plan: Plan;
-  if (source === "quests") {
+  const ids = Array.isArray(body.lineIds) && body.lineIds.every((id) => typeof id === "string")
+    ? (body.lineIds as string[]) : null;
+  if (source === "quests" && body.filters === undefined && ids?.every((id) => id.startsWith("n:"))) {
+    // Barks: quests takes with no corpus line, queued by id from /barks.
+    plan = await planBarks(ids, lang);
+  } else if (source === "quests") {
     if (typeof body.filters !== "string") {
       return NextResponse.json(
         { error: "filters is required, as a query string", kind: "bad-request" },

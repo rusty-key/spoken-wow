@@ -41,7 +41,9 @@ import {
   type ExplorerLine,
   type ExplorerResult,
   type ExplorerSection,
+  narratedOf,
 } from "@/components/explorer/section";
+import type { SourceLine } from "@/lib/reports/detail";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { useClearDirty } from "@/lib/generation/use-clear-dirty";
 import { fetchRows, patchRows } from "@/lib/row-refresh";
@@ -66,6 +68,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section: ExplorerSection<L, F>;
 } & TeamView) {
   const { source, api, nameOf } = section;
+  const narrated = narratedOf(source);
   const t = useUiText();
   const lang = useLang();
   const pathname = usePathname();
@@ -778,7 +781,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                   setVersions((current) => ({ ...current, [l.id]: version }));
                   void refreshRows([l.id]);
                 }}
-                onReport={own ? setReportFor : null}
+                onReport={own && narrated ? setReportFor : null}
                 onEditText={(l) => setEditFor(withEdits(l))}
                 onOverride={setOverriding}
                 onOverrideAnswered={(l) => void refreshRows([l.id])}
@@ -824,8 +827,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         onSaved={(line, full) => setRewritten((current) => ({ ...current, [line.id]: full }))}
       />
 
+      {narrated && (
       <TextOverrideDialog
-        source={source}
+        source={narrated}
         line={
           overriding && {
             lineId: overriding.id,
@@ -836,6 +840,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         onSaved={overridden}
         onCancel={() => setOverriding(null)}
       />
+      )}
 
       <TranslateDialog
         subject={naming?.subject ?? null}
@@ -846,7 +851,8 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       />
 
       <ReportDialog
-        subject={reportFor && { source, line: reportFor }}
+        // A bark is never reported (narratedOf), so the line is a zone's or a boss's.
+        subject={reportFor && narrated && { source: narrated, line: reportFor as SourceLine }}
         onClose={() => setReportFor(null)}
       />
 

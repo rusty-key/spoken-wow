@@ -7,9 +7,9 @@ import { useUiText } from "@/components/UiTextProvider";
 import { langName, localeHref, type Lang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 
-export type AudioSection = "quests" | "places" | "bosses" | "readables";
+export type AudioSection = "quests" | "barks" | "places" | "bosses" | "readables";
 
-const SECTIONS: AudioSection[] = ["quests", "places", "bosses", "readables"];
+const SECTIONS: AudioSection[] = ["quests", "barks", "places", "bosses", "readables"];
 
 /**
  * The four audio pages as one place: a title naming the language, the section tabs, and the

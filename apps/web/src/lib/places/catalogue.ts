@@ -410,7 +410,7 @@ export async function loadContext(
 
 /** The same context for any section whose lines are one file each, keyed by line id. */
 export async function sectionContext(
-  source: "places" | "bosses",
+  source: "places" | "bosses" | "quests",
   lang: Lang,
   seesMadeBy: boolean,
 ): Promise<SearchContext> {

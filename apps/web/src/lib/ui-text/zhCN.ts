@@ -652,12 +652,14 @@ const zhCN: Dictionary = {
       bosses: "首领",
       readables: "书籍",
       names: "名称",
+      barks: "招呼语",
     },
     ledes: {
       quests: "所有任务与闲谈台词，以及 NPC 在任务之后说的话。搜索、试听、修正。",
       places: "进入区域或子区域时朗读的剧情。为 Spoken 撰写，因此可以在这里修正。",
       bosses: "地下城或团队首领倒下时讲述的故事。为 Spoken 撰写，因此可以在这里修正。",
       readables: "每一本书、信件和铭牌，逐页呈现。暴雪的原话，只在旁白会读错的地方修正。",
+      barks: "打开、关闭 NPC 窗口或反复点击 NPC 时它说的话，让我们的声音代替游戏原声。",
     },
   },
   activity: {
@@ -1816,6 +1818,13 @@ const zhCN: Dictionary = {
       ownLine: "区域台词",
       search: "搜索剧情、名称、区域…",
       text: "剧情",
+    },
+    barks: {
+      facet: "NPC 类型",
+      name: "种类",
+      text: "文本",
+      search: "搜索招呼语和 NPC 类型…",
+      ownLine: "类型条目",
     },
   },
   voices: {

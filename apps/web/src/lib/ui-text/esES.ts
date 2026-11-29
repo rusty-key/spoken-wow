@@ -681,6 +681,7 @@ const esES: Dictionary = {
       bosses: "Jefes",
       readables: "Libros",
       names: "Nombres",
+      barks: "Frases",
     },
     ledes: {
       quests:
@@ -691,6 +692,7 @@ const esES: Dictionary = {
         "La historia que se cuenta cuando cae un jefe de una instancia. Escrita para Spoken, así que aquí se puede corregir.",
       readables:
         "Cada libro, carta y placa, página a página. Las palabras de Blizzard, corregidas solo donde un narrador tropezaría.",
+      barks: "Lo que dicen los PNJ al abrir su ventana, cerrarla o seguir pulsándolos, para que nuestras voces sustituyan a las del juego.",
     },
   },
   /** El registro de actividad: sus filtros, su estado vacío y su barra de reproducción. */
@@ -1864,6 +1866,13 @@ const esES: Dictionary = {
       ownLine: "Línea de la zona",
       search: "Buscar lore, nombres, zonas…",
       text: "Lore",
+    },
+    barks: {
+      facet: "Tipo de PNJ",
+      name: "Clase",
+      text: "Texto",
+      search: "Buscar frases y tipos de PNJ…",
+      ownLine: "línea del tipo",
     },
   },
   voices: {

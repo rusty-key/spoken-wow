@@ -721,6 +721,7 @@ export const EN = {
       readables: "Readables",
       /** The contributions queue's extra tab for names the game itself supplied. */
       names: "Names",
+      barks: "Barks",
     },
     ledes: {
       quests: "Every quest and gossip line and what NPCs say after a quest. Search, listen, and fix a line.",
@@ -728,6 +729,7 @@ export const EN = {
       bosses: "The story told when a dungeon or raid boss falls. Written for Spoken, so it can be corrected here.",
       readables:
         "Every book, letter and plaque, page by page. Blizzard's words, corrected only where a narrator would stumble.",
+      barks: "What NPCs say as you open their window, close it, or keep clicking them, so our voices can stand in for the game's.",
     },
   },
   /**
@@ -748,6 +750,13 @@ export const EN = {
       text: "Story",
       search: "Search stories, bosses, instances…",
       ownLine: "instance line",
+    },
+    barks: {
+      facet: "NPC type",
+      name: "Kind",
+      text: "Text",
+      search: "Search barks and NPC types…",
+      ownLine: "type line",
     },
   },
   /**

@@ -250,7 +250,8 @@ export async function queueBatch(
     // Both id-driven sections, for the same reason: their explorers already hold the set
     // of ids the visitor was shown, and quoting one set while queueing another is the
     // failure the quote exists to prevent.
-    | { source: "places" | "readables" | "bosses"; lineIds: string[] },
+    // Barks are quests takes with no corpus line, so /barks queues them by id like these.
+    | { source: "places" | "readables" | "bosses" | "quests"; lineIds: string[] },
   label: string,
   lang: Lang = BASE_LANG,
 ): Promise<QueuedBatch | { error: string; noKey: boolean } | null> {
@@ -259,7 +260,7 @@ export async function queueBatch(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
-        request.source === "quests"
+        "filters" in request
           ? { source: "quests", filters: request.filters.toString(), label }
           : { source: request.source, lineIds: request.lineIds, label },
       ),
