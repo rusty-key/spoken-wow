@@ -1,4 +1,5 @@
-from tts_cli.barks import bark_rows, decide_bark, parse_type, set_rows
+from tts_cli.barks import bark_rows, decide_bark, set_rows
+from tts_cli.naming import parse_bark_type
 
 
 def S(voice, greeting, farewell, pissed):
@@ -14,9 +15,9 @@ def row(game_file, kind, text):
             "kind": kind, "text": text}
 
 
-def test_parse_type():
-    assert parse_type("orc-female-standard") == ("orc", "female", "standard")
-    assert parse_type("bloodelf-female") == ("bloodelf", "female", None)
+def test_parse_bark_type():
+    assert parse_bark_type("orc-female-standard") == ("orc", "female", "standard")
+    assert parse_bark_type("bloodelf-female") == ("bloodelf", "female", None)
 
 
 def test_untyped_set_inside_a_typed_one_takes_its_type():

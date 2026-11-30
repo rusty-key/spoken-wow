@@ -77,6 +77,12 @@ def bark_type(race: str, gender: str, flavor: str | None) -> str:
     return "-".join(part for part in (race, gender, flavor) if part)
 
 
+def parse_bark_type(name: str) -> tuple:
+    """bark_type's inverse: 'orc-female-standard' -> ('orc', 'female', 'standard')."""
+    race, gender, *flavor = name.split("-", 2)
+    return race, gender, flavor[0] if flavor else None
+
+
 def bark_line_id(game_file, race: str, gender: str, flavor: str | None) -> str:
     """A bark's id, e.g. 'n:557779:orc-female-standard'."""
     return f"n:{int(game_file)}:{bark_type(race, gender, flavor)}"
