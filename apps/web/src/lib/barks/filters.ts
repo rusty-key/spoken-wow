@@ -15,12 +15,11 @@ export type Field = (typeof FIELDS)[number];
 
 export type LineFilters = {
   q?: string;
-  /** Which field the free-text query is matched against. */
   field?: Field;
   /** The NPC type, as its 1-based place in barkTypes. */
   mapID?: number;
   state?: State;
-  /** Audio cut before a pronunciation it speaks was changed; see lib/places/filters.ts. */
+  /** Audio cut before a pronunciation it speaks was changed. */
   dirty?: boolean;
   /** Under SHORT_LINE spoken characters. */
   short?: boolean;
