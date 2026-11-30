@@ -19,7 +19,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
-import { directionFor, segments } from "./narration";
+import { directionFor, segments, slotOf } from "./narration";
 import { applyPronunciation } from "./pronunciation";
 import type { Provider } from "./providers";
 import { SHAPE } from "./speakers/shape";
@@ -137,10 +137,12 @@ export function shapedText(
 const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
 
 /**
- * The hash a quests take records for `shaped`, the text shapedText gave `provider`. Regenerating,
- * the staleness check and an override's spoken hashes must all arrive at the same one.
+ * The hash a quests take of `shaped` records. Regenerating, the staleness check and an
+ * override's spoken hashes must all arrive at the same one.
  */
-export function takeHash(shaped: string, provider: Provider): string {
-  const several = segments(shaped).some((part) => part.speaker === "narrator" || part.voice);
-  return spokenHash(provider === "fish" && several ? shaped + FISH_LAYOUT : shaped);
+export function takeHash(shaped: string, provider: Provider, voice: string): string {
+  if (provider !== "fish") return spokenHash(shaped);
+  // A line of one voice was always sent bare, so its takes never had the sound.
+  const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));
+  return spokenHash(slots.size > 1 ? shaped + FISH_LAYOUT : shaped);
 }

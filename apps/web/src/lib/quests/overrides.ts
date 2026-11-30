@@ -142,7 +142,9 @@ async function spokenHashes(
   return [
     ...new Set(
       lines.flatMap((line) =>
-        PROVIDERS.map((p) => takeHash(shapedText(text, lang, line, p, raceTags, npcDirectionOf(line)), p)),
+        PROVIDERS.map((p) =>
+          takeHash(shapedText(text, lang, line, p, raceTags, npcDirectionOf(line)), p, line.voice),
+        ),
       ),
     ),
   ];

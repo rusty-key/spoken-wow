@@ -181,7 +181,6 @@ describe("a line of several paragraphs or voices", () => {
   });
 
   it("sends no request with a speaker tag in it, so no voice change is left to fish.audio", () => {
-    // segments() trims the breaks around a stage direction, so none reach here.
     const line: FishSpeechRequest = {
       ...DIALOGUE,
       turns: [

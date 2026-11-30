@@ -97,6 +97,7 @@ export type FishSpeechResult =
   | { ok: false; failure: Failure };
 
 /**
+ * Cut at every paragraph break and every change of speaker, so one turn may span several parts.
  * Each part carries only its own voice's reference, renumbered from 0, so it is sent bare.
  */
 export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {

@@ -201,6 +201,7 @@ export async function regenerateLine(
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
 
+    const hash = takeHash(spokenText, speaker.provider, line.voice);
     // Already trimmed of its lead-in by tts.ts, so the archived file and `bytes` both
     // describe the audio the addon will play.
     const committed = await commitTake(
@@ -219,7 +220,7 @@ export async function regenerateLine(
         provider: speaker.provider,
         costUsd: speech.costUsd,
         settings: speech.made.settings,
-        spokenHash: takeHash(spokenText, speaker.provider),
+        spokenHash: hash,
         dictionaryId: speech.made.dictionaryId,
         dictionaryVersion: speech.made.dictionaryVersion,
         leadIn: speech.leadIn,
@@ -236,7 +237,7 @@ export async function regenerateLine(
       // what is missing.
       { lang, batchId: options.batchId, measure: (clip) => durationOf(clip).catch(() => null) },
     );
-    if (override) await markSpoken(lang, override.file, override.text, takeHash(spokenText, speaker.provider));
+    if (override) await markSpoken(lang, override.file, override.text, hash);
 
     return {
       ok: true,

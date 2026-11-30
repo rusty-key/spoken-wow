@@ -88,7 +88,7 @@ export async function staleAmong(
     // dwarf line reads as stale forever rather than once. By the provider that made the take:
     // what it would be sent now is its question.
     const shaped = shapedText(text, lang, line, row.provider, raceTags, npcDirectionOf(line));
-    if (takeHash(shaped, row.provider) !== row.spokenHash) {
+    if (takeHash(shaped, row.provider, line.voice) !== row.spokenHash) {
       stale.add(row.file);
     }
   }

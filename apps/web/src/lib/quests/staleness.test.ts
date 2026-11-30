@@ -135,7 +135,7 @@ describe("staleFiles", () => {
     expect(await staleFiles([file])).toEqual(new Set([file]));
 
     await asSystem.query(`delete from "take" where "file" = $1 and "version" = 9999`, [file]);
-    await liveTake(takeHash(shaped, "fish"), "fish");
+    await liveTake(takeHash(shaped, "fish", (await fileIndex()).get(file)!.voice), "fish");
     expect(await staleFiles([file])).toEqual(new Set());
   });
 
