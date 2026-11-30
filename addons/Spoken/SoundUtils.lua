@@ -70,10 +70,11 @@ function SoundUtils:MuteChannel(channel, muted, fadeOut)
 end
 
 --- The player switched the channels themself, with the game's Toggle Sound key: a mute held now
---- is theirs, and lifting it when the line ends would switch their NPC voices back on.
+--- is theirs, and lifting it when the line ends would switch their NPC voices back on. Music is
+--- not the key's, so a mute held on it is still ours to lift.
 function SoundUtils:ReleaseChannels()
     EndFade()
-    mutedByPlayer = {}
+    mutedByPlayer.SFX, mutedByPlayer.Ambience, mutedByPlayer.Dialog = nil, nil, nil
 end
 
 function SoundUtils:IsMutedByPlayer(channel)

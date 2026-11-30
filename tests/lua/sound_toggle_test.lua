@@ -1,8 +1,6 @@
 -- The game's Toggle Sound key (Ctrl+S) silences Spoken too, and the next press brings it back.
 -- Run with `make test-player`.
---
--- The key switches effects, ambience and dialog off and leaves Master alone, which is where
--- Spoken speaks by default: a player who pressed it to silence the game still heard every line.
+-- The key switches effects, ambience and dialog and leaves Master, where Spoken speaks by default.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
 local stub = require("wow_client_stub")
@@ -53,6 +51,30 @@ Expect("Ctrl+S mid-line, the game's dialogue stays off", world.cvars.Sound_Enabl
 Press()
 Expect("...until it is pressed again", world.cvars.Sound_EnableDialog, "1")
 Clear()
+
+---------------------------------------------------------------- sound back on elsewhere
+-- Another character, or the game's settings, turns the account's sound back on.
+Press()
+world.cvars.Sound_EnableSFX = "1"
+stub.FireEvent("PLAYER_LOGIN")
+Expect("back on a character the key muted, with the game's sound on, Spoken speaks", Q:IsMuted(), false)
+Press()
+world.cvars.Sound_EnableSFX = "1"
+stub.FireEvent("CVAR_UPDATE", "Sound_EnableSFX", "1")
+Expect("effects turned on in the game's settings, Spoken speaks", Q:IsMuted(), false)
+Q:SetMuted(true)
+stub.FireEvent("PLAYER_LOGIN")
+Expect("...and a mute the player set stays at login", Q:IsMuted(), true)
+Q:SetMuted(false)
+world.cvars.Sound_EnableAmbience, world.cvars.Sound_EnableDialog = "1", "1"
+
+---------------------------------------------------------------- other channels
+-- Another addon mutes Music through Spoken; the key does not touch Music.
+env.SoundUtils:MuteChannel("Music", true)
+Press()
+Press()
+env.SoundUtils:MuteChannel("Music", false)
+Expect("a Music mute held across the key is still lifted", world.cvars.Sound_EnableMusic, "1")
 
 ---------------------------------------------------------------- all sound off
 world.cvars.Sound_EnableAllSound = "0"

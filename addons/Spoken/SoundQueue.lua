@@ -1176,9 +1176,16 @@ function SoundQueue:ToggleMuted()
     return self:SetMuted(not self:IsMuted())
 end
 
--- The game's Toggle Sound key (Ctrl+S) switches effects, ambience and dialog and leaves Master,
--- where Spoken speaks by default: a player who pressed it to silence the game still heard every
--- line. Only a mute the key took is lifted by it, so one the player set stays.
+-- The game's Toggle Sound key (Ctrl+S) leaves Master, where Spoken speaks by default, so Spoken
+-- mutes with it. The key lifts only a mute it took, so one the player set stays. That mute is
+-- saved per character and the game's sound per account: sound turned on from another character
+-- or the game's settings lifts it at login or on the CVar's change.
+local function LiftGameSoundMute()
+    if Addon.db and Addon.db.char.MutedWithGameSound and GetCVar("Sound_EnableSFX") ~= "0" then
+        SoundQueue:SetMuted(false)
+    end
+end
+
 if Sound_ToggleSound then
     hooksecurefunc("Sound_ToggleSound", function()
         if GetCVar("Sound_EnableAllSound") == "0" or not Addon.db then return end
@@ -1187,11 +1194,16 @@ if Sound_ToggleSound then
             if SoundQueue:SetMuted(true) then
                 Addon.db.char.MutedWithGameSound = true
             end
-        elseif Addon.db.char.MutedWithGameSound then
-            SoundQueue:SetMuted(false)
+        else
+            LiftGameSoundMute()
         end
     end)
 end
+
+local gameSoundEvents = CreateFrame("Frame")
+gameSoundEvents:RegisterEvent("PLAYER_LOGIN")
+gameSoundEvents:RegisterEvent("CVAR_UPDATE")
+gameSoundEvents:SetScript("OnEvent", LiftGameSoundMute)
 
 --- Stop: a longer halt than Pause. Play then goes back to the start of the section on screen, and
 --- Replay to the start of the line.
