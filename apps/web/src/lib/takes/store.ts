@@ -110,7 +110,10 @@ export type LiveTake = {
  * Counted by file, which is what take_team_current_idx is on. For places and readables a file and a
  * line are the same thing; a quests file is shared by every NPC who speaks it.
  */
-export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise<LiveTake[]> {
+/** `folder` keeps to the files under it, e.g. 'barks' of the quests takes. */
+export async function liveTakes(source: Source, lang: Lang = BASE_LANG, folder?: string): Promise<LiveTake[]> {
+  const under = folder === undefined ? "" : ` and "file" like $3 || '/%'`;
+  const params = folder === undefined ? [source, lang] : [source, lang, folder];
   const [live, counts] = await Promise.all([
     readAs<Omit<LiveTake, "takes">>(
       lang,
@@ -120,14 +123,14 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise
               u."name" as "createdByName"
          from "take" t
          left join "user" u on u."id" = t."createdBy"
-        where t."source" = $1 and t."lang" = $2 and t."isCurrent"`,
-      [source, lang],
+        where t."source" = $1 and t."lang" = $2 and t."isCurrent"${under.replace('"file"', 't."file"')}`,
+      params,
     ),
     readAs<{ file: string; takes: number }>(
       lang,
       `select "file", count(*)::int as "takes" from "take"
-        where "source" = $1 and "lang" = $2 group by "file"`,
-      [source, lang],
+        where "source" = $1 and "lang" = $2${under} group by "file"`,
+      params,
     ),
   ]);
   const takes = new Map(counts.map((row) => [row.file, row.takes]));

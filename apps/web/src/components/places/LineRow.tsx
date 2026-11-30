@@ -16,7 +16,7 @@ import ReportsBadge from "@/components/ReportsBadge";
 import TakeSelector from "@/components/TakeSelector";
 import TextOverrideDrift from "@/components/TextOverrideDrift";
 import { cn, endsSelection } from "@/lib/utils";
-import { canPlay, narratedOf, type ExplorerLine, type ExplorerSection } from "@/components/explorer/section";
+import { canPlay, type ExplorerLine, type ExplorerSection } from "@/components/explorer/section";
 
 export type RowState =
   | { phase: "busy" }
@@ -24,7 +24,7 @@ export type RowState =
   | { phase: "error"; message: string };
 
 type Props<L extends ExplorerLine> = {
-  section: Pick<ExplorerSection<L>, "source" | "facetLabel" | "ownLine" | "ownLineText" | "detail">;
+  section: Pick<ExplorerSection<L>, "source" | "narrated" | "facetLabel" | "ownLine" | "ownLineText" | "detail">;
   line: L;
   current: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
@@ -191,9 +191,9 @@ export function LineRow<L extends ExplorerLine>({
                   {line.override.text}
                 </span>
               )}
-              {line.override?.drifted && canRegenerate && narratedOf(section.source) && (
+              {line.override?.drifted && canRegenerate && section.narrated && (
                 <TextOverrideDrift
-                  source={narratedOf(section.source)!}
+                  source={section.narrated}
                   lineId={line.id}
                   text={line.override.text}
                   onAnswered={() => onOverrideAnswered(line)}

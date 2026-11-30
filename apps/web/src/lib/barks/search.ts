@@ -10,6 +10,7 @@ import type { SearchContext, Take } from "@/lib/places/catalogue";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
 
 import type { BarkEntry, BarkKind } from "./catalogue";
+import { barkTypes } from "./types";
 import { SHORT_LINE, type LineFilters, type State } from "./filters";
 
 /** A bark with what is sent to its voice and the hashes a current take may carry. */
@@ -133,8 +134,7 @@ export function search(
   offset = 0,
   limit = PAGE_SIZE,
 ): SearchResult {
-  const places = new Map<string, number>();
-  for (const entry of entries) if (!places.has(entry.type)) places.set(entry.type, places.size + 1);
+  const places = new Map(barkTypes(entries).map((type, index) => [type, index + 1]));
   const { counts, matched } = byState(
     matching(
       entries.map((entry) => decorate(entry, places.get(entry.type)!, context)),

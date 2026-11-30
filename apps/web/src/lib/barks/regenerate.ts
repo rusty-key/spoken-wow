@@ -16,7 +16,7 @@ import { timesFor } from "@/lib/generation/word-times";
 import { commitTake } from "@/lib/takes/commit";
 import { isVoiceable } from "@/lib/text-gate";
 
-import { barkCatalogue, spokenFor } from "./catalogue";
+import { barkEntry, spokenFor } from "./catalogue";
 
 export async function regenerateBark(
   lineId: string,
@@ -25,7 +25,7 @@ export async function regenerateBark(
 ): Promise<RegenerateResult> {
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
-  const entry = (await barkCatalogue(lang)).find((candidate) => candidate.id === lineId);
+  const entry = await barkEntry(lang, lineId);
   if (!entry) {
     return { ok: false, failure: { ...failure("bad-request", `no bark ${lineId}`), status: 404 } };
   }

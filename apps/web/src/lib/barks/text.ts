@@ -11,15 +11,9 @@ import { query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { withTextTeam } from "@/lib/teams/store";
 
+import { parseBarkLineId, type BarkKey } from "@/lib/contributions/naming";
+
 import type { BarkKind } from "./catalogue";
-
-export type BarkKey = { gameFile: number; race: string; gender: string; flavor: string | null };
-
-/** The game file and type an `n:` id names, or null for any other id. */
-export function parseBarkLineId(lineId: string): BarkKey | null {
-  const match = /^n:(-?\d+):([a-z0-9]+)-(male|female)(?:-([a-z0-9]+))?$/.exec(lineId);
-  return match ? { gameFile: Number(match[1]), race: match[2], gender: match[3], flavor: match[4] ?? null } : null;
-}
 
 export type BarkVersion = {
   lineId: string;
