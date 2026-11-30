@@ -1150,6 +1150,7 @@ function SoundQueue:SetMuted(value)
     end
     if Addon.db then
         Addon.db.char.IsMuted = value
+        Addon.db.char.MutedWithGameSound = nil
     end
 
     local head = self:GetCurrentSound()
@@ -1173,6 +1174,23 @@ end
 
 function SoundQueue:ToggleMuted()
     return self:SetMuted(not self:IsMuted())
+end
+
+-- The game's Toggle Sound key (Ctrl+S) switches effects, ambience and dialog and leaves Master,
+-- where Spoken speaks by default: a player who pressed it to silence the game still heard every
+-- line. Only a mute the key took is lifted by it, so one the player set stays.
+if Sound_ToggleSound then
+    hooksecurefunc("Sound_ToggleSound", function()
+        if GetCVar("Sound_EnableAllSound") == "0" or not Addon.db then return end
+        SoundUtils:ReleaseChannels()
+        if GetCVar("Sound_EnableSFX") == "0" then
+            if SoundQueue:SetMuted(true) then
+                Addon.db.char.MutedWithGameSound = true
+            end
+        elseif Addon.db.char.MutedWithGameSound then
+            SoundQueue:SetMuted(false)
+        end
+    end)
 end
 
 --- Stop: a longer halt than Pause. Play then goes back to the start of the section on screen, and

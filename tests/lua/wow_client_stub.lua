@@ -510,6 +510,15 @@ function _G.SetCVar(key, value)
     world.cvars[key] = tostring(value)
     table.insert(world.cvarLog, { key, tostring(value) })
 end
+-- The Toggle Sound key binding (Ctrl+S), as every client's FrameXML has it: effects, ambience
+-- and dialog together, keyed on effects, and Master left alone.
+function _G.Sound_ToggleSound()
+    if _G.GetCVar("Sound_EnableAllSound") == "0" then return end
+    local on = _G.GetCVar("Sound_EnableSFX") == "0" and 1 or 0
+    _G.SetCVar("Sound_EnableSFX", on)
+    _G.SetCVar("Sound_EnableAmbience", on)
+    _G.SetCVar("Sound_EnableDialog", on)
+end
 function _G.PlaySoundFile(path, channel)
     if world.missing[path] then return false end
     table.insert(world.played, path)
