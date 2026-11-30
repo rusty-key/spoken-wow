@@ -69,7 +69,7 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 
 ## How do I update Spoken and the voice packs?
 
-In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them. The CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
+In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. The CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
 
 ## Spoken says it switched off folders left by an older version
 
@@ -78,6 +78,10 @@ Spoken Quests, Spoken Zones and Spoken Books used to be separate downloads and a
 ## How do I check that a voice pack works?
 
 Open Spoken's settings (Game Menu → Options → AddOns → **Spoken**, or `/sp settings`) and go to the module's page. **Voice Packs** shows whether a pack is installed, and **Play a Test Line** plays a line. `/spq test` does the same for quests. If a pack shows **Not loaded**, check that it is enabled in the game's AddOns list.
+
+## I can't find a Spoken setting by searching the game's Options
+
+The search box at the top of the game's Options only searches Blizzard's own settings. To find a Spoken setting, open Spoken's settings (Game Menu → Options → AddOns → **Spoken**, or `/sp settings`) and use the search box at the top of Spoken's own frame.
 
 ## I get "No usable voice packs were loaded"
 
@@ -91,13 +95,17 @@ Spoken's queue is stopped, so nothing new plays until you carry on. Press **Repl
 
 **Replay** only works on a line that is still in the queue, such as one you stopped. To hear the line that just played, press **Previous Line** on the player, type `/sp previous`, or bind a key to it. To hear an older quest, place, book or boss story again, open Azeroth's Compendium (`/sp compendium`) and play it from its page.
 
+## How do I open Azeroth's Compendium?
+
+Type `/sp compendium`, or open it from Spoken's minimap button. You can also set a key for it in Spoken's settings.
+
 ## An NPC or quest is silent
 
 Spoken has no recording of that line yet. This is common for quests and NPCs that WoW: Forever added or changed. When Spoken has no voice for something on screen, it shows a **Contribute** button: send the line and it can be voiced in a later pack update. Also check that the matching pack is installed: gossip needs the **Gossip** pack, and a quest needs your faction's pack and **Shared**.
 
 ## Quests do not start reading by themselves
 
-Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Read After Accepting** waits until you accept or hand in the quest, and reads nothing for a quest you close without either. **Stop When Window Closes** stops the reading as the window closes. **Read Quest Progress Text** decides whether the "not done yet" page reads itself. Every quest in the Quest Log and Blizzard's objective tracker has a Play button either way (**Show Play Button**). Questie's tracker has none: the Questie team asked Spoken to stop adding one.
+Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Read After Accepting** waits until you accept or hand in the quest, and reads nothing for a quest you close without either. **Stop When Window Closes** stops a quest's reading as its window closes; it does not stop gossip, and progress text keeps reading as the quest moves on to its reward page. **Read Quest Progress Text** decides whether the "not done yet" page reads itself. If what the NPC says is gossip rather than a quest, check the **Gossip** page instead. Every quest in the Quest Log, Blizzard's objective tracker and, on WoW: Forever, Kaliel's Tracker has a Play button either way (**Show Play Button**); Questie's tracker has a Play button of its own, switched in Questie's tracker options.
 
 ## Why does an NPC only greet me once?
 
@@ -109,7 +117,7 @@ Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Re
 
 ## How do I move the subtitles or the window?
 
-Drag them with the left mouse button. If they don't move, turn off **Lock Position** in Spoken's settings. `/sp reset` puts them back in place.
+Drag the window with the left mouse button. The subtitles let clicks pass through them: hover over them and drag the arrow button that appears underneath. If they don't move, turn off **Lock Position** in Spoken's settings. `/sp reset` puts them back in place.
 
 ## How do I control Spoken's volume?
 
@@ -121,7 +129,7 @@ No: the game gives addons no way to see a Discord voice channel. Stop it yoursel
 
 ## How do I mute Spoken without turning it off?
 
-Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. Lines still queue and show their subtitles while muted. The key has no default: set it in Spoken's settings or in the game's Key Bindings. The game's own sound toggle (Ctrl+S) does not silence Spoken.
+Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. The game's Toggle Sound key (Ctrl+S) mutes Spoken too, and pressing it again brings Spoken back. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings.
 
 ## Place stories stop when I enter combat
 
@@ -172,6 +180,10 @@ No game client runs in languages such as Italian or Polish, so Spoken never pick
 
 Yes, where a language has packs from more than one team. Install them from the Spoken Manager's **Voice Packs** page, where each team's packs say who made them. Each team's pack is a voice of its own under **Voices, in Order**, named "Deutsch · {team}", beside the language's own "Deutsch". Put the one you want first; the voices after it fill in the lines it has not recorded.
 
+## Can I keep the old voices?
+
+Voice packs are being re-voiced with voices designed from scratch, starting with the English **Quests** and **Gossip** packs 3.0.0. Spoken has no option to play the old voices, and new lines are only voiced in the new ones. To keep the old voices, install an older version of the packs from their versions on CurseForge and turn off updates for them; keep a copy, since older versions may not stay available. Feedback on the new voices goes to https://spoken.quest/listen.
+
 ## A line has the wrong voice, a mispronounced name or wrong text
 
 Press the **Report** (bug) button on the subtitles or the window while the line plays, or on its page in Azeroth's Compendium. It gives you a short link to that exact line on spoken.quest, with the text, the audio and a form. Copy the link and open it in your browser.
@@ -182,7 +194,7 @@ First update Spoken, since many errors are already fixed. Then post in the **#bu
 
 ## How can I send lines that have no voice?
 
-- The easiest: install the Spoken Manager, the desktop app (https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, and the lines it has sent leave `SpokenContributions.lua` at your next login. Sharing is not in the in-game addon's settings.
+- The easiest: install the Spoken Manager, the desktop app (https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
 - Or press **Contribute** when Spoken shows it, open the link and press Send.
 - Or turn on **Collect Missing Lines** in Spoken's settings (or `/sp collect`), play as usual, log out or `/reload`, then upload `WTF/Account/<your account>/SavedVariables/SpokenContributions.lua` at https://spoken.quest/contribute
 
