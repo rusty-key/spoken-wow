@@ -19,10 +19,11 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
-import { directionFor } from "./narration";
+import { directionFor, segments, slotOf } from "./narration";
 import { applyPronunciation } from "./pronunciation";
 import type { Provider } from "./providers";
 import { SHAPE } from "./speakers/shape";
+import { spokenHash } from "./spoken-hash";
 
 export function generationPath(dir: string = VOICE_CONFIG_DIR): string {
   return path.join(dir, "generation.json");
@@ -126,4 +127,22 @@ export function shapedText(
     raceTags,
     npc,
   });
+}
+
+/**
+ * Added to the hash of a fish.audio line of several voices. A take spoken with speaker tags has
+ * a sob or a moan where the voice changes and the same text as a clean one, so only this tells
+ * the two apart. Changing it marks every such take outdated.
+ */
+const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
+
+/**
+ * The hash a quests take of `shaped` records. Regenerating, the staleness check and an
+ * override's spoken hashes must all arrive at the same one.
+ */
+export function takeHash(shaped: string, provider: Provider, voice: string): string {
+  if (provider !== "fish") return spokenHash(shaped);
+  // A line of one voice was always sent bare, so its takes never had the sound.
+  const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));
+  return spokenHash(slots.size > 1 ? shaped + FISH_LAYOUT : shaped);
 }

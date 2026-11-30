@@ -28,9 +28,8 @@ import { INVALID_CHARS, isVoiceable } from "@/lib/text-gate";
 import { isModelVoice } from "@/lib/voices/voices";
 
 import { speakQuestTokens } from "@/lib/player-words";
-import { shapedText } from "./files";
+import { shapedText, takeHash } from "./files";
 import { canonicalNpcId, seedFor } from "./seed";
-import { spokenHash } from "./spoken-hash";
 import { currentConfig } from "./settings";
 import { NARRATOR_VOICE, segments, slotOf } from "./narration";
 import { npcDirections } from "./npc-direction";
@@ -202,6 +201,7 @@ export async function regenerateLine(
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
 
+    const hash = takeHash(spokenText, speaker.provider, line.voice);
     // Already trimmed of its lead-in by tts.ts, so the archived file and `bytes` both
     // describe the audio the addon will play.
     const committed = await commitTake(
@@ -220,7 +220,7 @@ export async function regenerateLine(
         provider: speaker.provider,
         costUsd: speech.costUsd,
         settings: speech.made.settings,
-        spokenHash: spokenHash(spokenText),
+        spokenHash: hash,
         dictionaryId: speech.made.dictionaryId,
         dictionaryVersion: speech.made.dictionaryVersion,
         leadIn: speech.leadIn,
@@ -237,7 +237,7 @@ export async function regenerateLine(
       // what is missing.
       { lang, batchId: options.batchId, measure: (clip) => durationOf(clip).catch(() => null) },
     );
-    if (override) await markSpoken(lang, override.file, override.text, spokenHash(spokenText));
+    if (override) await markSpoken(lang, override.file, override.text, hash);
 
     return {
       ok: true,
