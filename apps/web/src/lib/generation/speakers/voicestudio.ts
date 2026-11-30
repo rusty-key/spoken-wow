@@ -95,7 +95,12 @@ async function fetchProfiles({ baseUrl, apiKey }: Service, fetchImpl: Fetch): Pr
     const issue = await upstreamFailure(response, "listing VoiceStudio voices");
     throw new Error(issue.message);
   }
-  const list = await readCapped(response, MAX_LIST_BYTES, LIST_TIMEOUT_MS).catch(() => Buffer.alloc(0));
+  let list: Buffer | null;
+  try {
+    list = await readCapped(response, MAX_LIST_BYTES, LIST_TIMEOUT_MS);
+  } catch (error) {
+    throw new Error(`could not read VoiceStudio's voice list: ${message(error)}`);
+  }
   if (list === null) throw new Error("VoiceStudio answered the voice list with more than 1 MiB");
   let body: { voices?: VoiceProfile[] } | null = null;
   try {

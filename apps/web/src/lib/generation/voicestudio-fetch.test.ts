@@ -28,6 +28,8 @@ describe("fetching a VoiceStudio service", () => {
     "https://[::7f00:1]",
     "https://[64:ff9b::a00:1]",
     "https://[2002:a9fe:a9fe::1]",
+    "https://[2001:0:4136:e378::1]",
+    "https://[fec0::1]",
   ])("refuses the private address %s", async (url) => {
     expect(reason(await failure(`${url}/v1/audio/voices`))).toMatch(/is a private address/);
   });

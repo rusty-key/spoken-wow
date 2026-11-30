@@ -276,9 +276,9 @@ export function segmentDirection(
   raceTags: Record<string, string>,
   npc: string | undefined,
 ): string | undefined {
-  const slot = slotOf(segment, voice);
-  const own = directionFor(slot, raceTags);
-  if (segment.speaker !== "npc" || segment.voice) return own;
+  if (segment.speaker === "narrator") return undefined;
+  const own = directionFor(slotOf(segment, voice), raceTags);
+  if (segment.voice) return own;
   return [own, npc].filter(Boolean).join(" ") || undefined;
 }
 

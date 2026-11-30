@@ -14,10 +14,10 @@ for (const [net, bits] of [
   PRIVATE.addSubnet(net, bits, "ipv4");
 }
 // A mapped address (::ffff:a.b.c.d) is checked against the IPv4 list by BlockList itself. The
-// other IPv4-in-IPv6 forms, compatible, NAT64 and 6to4, are refused whole: each can reach an
+// other IPv4-in-IPv6 forms, compatible, NAT64, 6to4 and Teredo, are refused whole: each can reach an
 // IPv4 address that list refuses.
 for (const [net, bits] of [
-  ["::", 96], ["64:ff9b::", 96], ["2002::", 16], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
+  ["::", 96], ["64:ff9b::", 96], ["2002::", 16], ["2001::", 32], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
 ] as const) {
   PRIVATE.addSubnet(net, bits, "ipv6");
 }

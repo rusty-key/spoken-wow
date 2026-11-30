@@ -45,3 +45,16 @@ describe("the hash a VoiceStudio take records", () => {
     );
   });
 });
+
+describe("the turns a VoiceStudio line is sent as", () => {
+  // The other providers carry no direction into a stage direction, so the narrator gets none here.
+  it("gives the narrator no direction", async () => {
+    const { directedTurns } = await import("./files");
+    const turns = directedTurns(NARRATED, VOICE, { "narrator-male": "[grave]", gnome: "[squeaky]" }, "[pirate]");
+    expect(turns.map((turn) => [turn.speaker, turn.instructions])).toEqual([
+      ["npc", "[squeaky] [pirate]"],
+      ["narrator", undefined],
+      ["npc", "[squeaky] [pirate]"],
+    ]);
+  });
+});

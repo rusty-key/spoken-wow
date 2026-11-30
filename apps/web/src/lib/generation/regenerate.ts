@@ -29,6 +29,7 @@ import { isModelVoice } from "@/lib/voices/voices";
 
 import { speakQuestTokens } from "@/lib/player-words";
 import { directedTurns, shapedText, takeHash } from "./files";
+import { PROVIDER_NAME } from "./providers";
 import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
 import { NARRATOR_VOICE } from "./narration";
@@ -165,6 +166,13 @@ export async function regenerateLine(
     // language is spoken with its own lexicon, which the speaker applies, and nothing else.
     const npc = npcDirectionOf(line);
     const spokenText = shapedText(source, lang, line, speaker.provider, config.raceTags, npc);
+    // VoiceStudio is sent no sounds, so a line that is only one has nothing left to say.
+    if (spokenText.trim() === "") {
+      return {
+        ok: false,
+        failure: failure("bad-request", `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound`),
+      };
+    }
     // Lowest npcId in the group, so a file shared by many NPCs regenerates the same way
     // whichever row the button was pressed on. See canonicalNpcId.
     const seed = seedFor(canonicalNpcId(group), speaker.seedStrategy);
