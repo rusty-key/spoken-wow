@@ -13,6 +13,8 @@ local Spoken = Developer:Spoken()
 if Spoken then
 	Spoken:RegisterDeveloper(Developer.provider)
 end
+-- Before any page is built, so a view made at login is taken in.
+Developer.Camera:Install()
 
 local started = false
 
@@ -25,6 +27,7 @@ local function Start()
 	Log:Watch()
 	if Log:IsOn() then Log:Session("start") end
 	Write:Announce()
+	Developer.Text:Setup()
 	Developer:SetupOptions()
 	C_Timer.After(SNAPSHOT_DELAY, function() Copy:Snapshot("login") end)
 end

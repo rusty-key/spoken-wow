@@ -5,7 +5,7 @@ release: quests-audio
 section: quests
 lang: enUS
 pack: all
-slug: spoken-quests-audio-all
+slug: spoken-audio-quests-all
 name: Spoken Quests Audio: All
 summary: Every quest and gossip line, voiced. The whole pack in one install. Needs Spoken.
 categories:
@@ -15,6 +15,8 @@ categories:
 license: MIT
 manager: true
 ---
+
+## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
 <!-- only:curseforge -->
 **Install this and get the lot.** It holds no audio itself — it is a few kilobytes that pulls in all four sound packs as dependencies, so your addon manager fetches them for you.

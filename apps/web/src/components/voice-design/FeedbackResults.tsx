@@ -1,0 +1,219 @@
+"use client";
+
+import { Loader2, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+
+import { Checkbox } from "@/components/ui/checkbox";
+import { useUiText } from "@/components/UiTextProvider";
+import { fill } from "@/lib/site-text/format";
+import { cn } from "@/lib/utils";
+import type { Weight } from "@/lib/voice-design/judging";
+import { noteKey, notesOf, VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
+
+import { designAudioUrl, useWorkbench } from "./context";
+import PlayButton from "./PlayButton";
+
+const day = (iso: string) => iso.slice(0, 10);
+
+/** Notes a round shows until "Show all" is pressed: the newest. */
+export const NOTES_SHOWN = 3;
+
+const USEFUL = { high: "usefulHigh", medium: "usefulMedium", low: "usefulLow" } as const satisfies Record<Weight, string>;
+
+/** Where a note stands against the summary: its theme, read and left out, or not read. */
+type Placement = { theme: string; usefulness: Weight } | "left-out" | "new";
+
+function themesOf(summary: FeedbackSummary): Map<string, FeedbackSummary["categories"][number]> {
+  return new Map(summary.categories.flatMap((category) => category.notes.map((key) => [key, category] as const)));
+}
+
+function placementOf(summary: FeedbackSummary, themes: ReturnType<typeof themesOf>, key: string, note: FeedbackNote): Placement {
+  // Compared by text: a player who changes only their verdict bumps the note's time too.
+  if (summary.read[key] !== note.note) return "new";
+  const theme = themes.get(key);
+  return theme ? { theme: theme.name, usefulness: theme.usefulness } : "left-out";
+}
+
+export const verdictLabels = (t: ReturnType<typeof useUiText>["voiceDesign"]): Record<Verdict, string> => ({
+  fits: t.verdictFits,
+  close: t.verdictClose,
+  off: t.verdictOff,
+  skip: t.verdictSkip,
+});
+
+/** What players said about each showing of a version, newest showing first. */
+export default function FeedbackResults({
+  design,
+  can,
+  disabled,
+  onHide,
+  picked,
+  onPick,
+  summarising,
+  onSummarise,
+}: {
+  design: Design;
+  can: boolean;
+  disabled: boolean;
+  onHide: (showingId: number, voter: string) => void;
+  /** Notes ticked to go with the next verdict, as `<showingId>|<voter>`. */
+  picked: ReadonlySet<string>;
+  onPick: (key: string, on: boolean) => void;
+  summarising: boolean;
+  onSummarise: () => void;
+}) {
+  const t = useUiText().voiceDesign;
+  const { lang, keys } = useWorkbench();
+  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  if (design.showings.length === 0) return null;
+  const verdict = verdictLabels(t);
+  const summary = design.feedbackSummary;
+  const notes = notesOf(design.showings);
+  const visible = new Set(notes.map(({ key }) => key));
+  const themes = summary ? themesOf(summary) : null;
+  const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, themes!, key, note) === "new").length : notes.length;
+  return (
+    <section className="vd-feedback" aria-label={t.feedbackLabel}>
+      <div className="vd-feedback-head">
+        <p className="bs-label">{t.feedbackLabel}</p>
+        {can && notes.length > 0 ? (
+          <button
+            type="button"
+            className={cn("bs-btn vd-tip", unread > 0 && "bs-btn-primary")}
+            data-tip={keys.anthropic ? t.summariseTitle : t.summariseNoKey}
+            disabled={disabled || !keys.anthropic}
+            onClick={onSummarise}
+          >
+            {summarising ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+            {summary ? t.summariseAgain : t.summarise}
+          </button>
+        ) : null}
+      </div>
+      {summary ? (
+        <section className="vd-summary" aria-label={t.summaryLabel}>
+          <p className="vd-muted">
+            {fill(t.summaryBy, { who: summary.createdByName ?? t.someone, when: day(summary.createdAt) })}
+            {unread > 0 ? ` · ${fill(t.summaryNewSince, { n: unread })}` : ""}
+          </p>
+          <ol className="vd-summary-themes">
+            {summary.categories.map((category, index) => (
+              <li key={index}>
+                <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
+                  {t[USEFUL[category.usefulness]]}
+                </span>{" "}
+                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((key) => visible.has(key)).length })}</span>
+                <p className="bs-text">{category.summary}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {design.showings.map((showing) => {
+        const total = Object.values(showing.counts).reduce((sum, n) => sum + n, 0);
+        return (
+          <div key={showing.id} className="vd-feedback-round">
+            <p className="vd-muted">{fill(t.shownBy, { who: showing.createdByName ?? t.someone, when: day(showing.createdAt) })}</p>
+            {/* Votes and notes are about these lines; once voiced again, the card's own lines are others. */}
+            {showing.samples && showing.linesChanged ? (
+              <div className="vd-round-lines">
+                <span className="vd-muted">{t.roundLines}</span>
+                {showing.samples.map((line, index) => (
+                  <PlayButton
+                    key={line.sha256 + index}
+                    clip={{ src: designAudioUrl(lang, line.sha256), title: line.npcName ?? design.slot, meta: t.roundLines, subtitle: line.text ?? "" }}
+                  >
+                    {fill(t.roundLineN, { n: index + 1 })}
+                  </PlayButton>
+                ))}
+              </div>
+            ) : null}
+            {total === 0 ? (
+              <p className="vd-muted">{t.feedbackNone}</p>
+            ) : (
+              <ul className="vd-feedback-counts" aria-label={t.feedbackCountsLabel}>
+                {VERDICTS.map((key) => (
+                  <li key={key} className="vd-tag" data-verdict={key} data-none={showing.counts[key] === 0 || undefined}>
+                    {verdict[key]} <strong>{showing.counts[key]}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {showing.notes.length > 0 ? (
+              <ol className="vd-feedback-notes">
+                {(expanded.has(showing.id)
+                  ? showing.notes
+                  : // A ticked note still goes with the verdict, so folding never hides it.
+                    showing.notes.filter((note, index) => index < NOTES_SHOWN || picked.has(noteKey(showing.id, note.voter)))
+                ).map((note) => (
+                  <li key={note.voter} className="vd-review">
+                    {can ? (
+                      <Checkbox
+                        className="vd-pick"
+                        aria-label={t.pickNote}
+                        title={t.pickNoteTitle}
+                        checked={picked.has(noteKey(showing.id, note.voter))}
+                        disabled={disabled}
+                        onCheckedChange={(on) => onPick(noteKey(showing.id, note.voter), on === true)}
+                      />
+                    ) : null}
+                    <span className="vd-tag" data-verdict={note.verdict}>
+                      {verdict[note.verdict]}
+                    </span>
+                    <span className="vd-muted">
+                      {note.who ?? t.anonymous} · {day(note.at)}
+                    </span>
+                    <span className="vd-review-note">{note.note}</span>
+                    {summary ? <PlacementTag placement={placementOf(summary, themes!, noteKey(showing.id, note.voter), note)} /> : null}
+                    {can ? (
+                      <button
+                        type="button"
+                        className="vd-mark vd-review-remove"
+                        title={t.hideNoteTitle}
+                        disabled={disabled}
+                        onClick={() => onHide(showing.id, note.voter)}
+                      >
+                        <X size={14} aria-hidden="true" />
+                        <span className="sr-only">{t.hideNote}</span>
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {showing.notes.length > NOTES_SHOWN ? (
+              <button
+                type="button"
+                className="bs-btn bs-btn-text vd-notes-toggle"
+                aria-expanded={expanded.has(showing.id)}
+                onClick={() =>
+                  setExpanded((current) => {
+                    const next = new Set(current);
+                    if (!next.delete(showing.id)) next.add(showing.id);
+                    return next;
+                  })
+                }
+              >
+                {expanded.has(showing.id) ? t.notesShowFewer : fill(t.notesShowAll, { n: showing.notes.length })}
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function PlacementTag({ placement }: { placement: Placement }) {
+  const t = useUiText().voiceDesign;
+  const [data, tip, label] =
+    placement === "new"
+      ? [{ "data-placement": "new" }, t.noteNewTitle, t.noteNew]
+      : placement === "left-out"
+        ? [{ "data-placement": "left-out" }, t.noteLeftOutTitle, t.noteLeftOut]
+        : [{ "data-useful": placement.usefulness }, t.noteInSummaryTitle, placement.theme];
+  return (
+    <span className="vd-tag vd-tip" {...data} data-tip={tip} tabIndex={0}>
+      {label}
+    </span>
+  );
+}

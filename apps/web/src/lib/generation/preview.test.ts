@@ -154,35 +154,35 @@ describe("sampleSentences", () => {
 });
 
 describe("speakable", () => {
-  /**
-   * The trick the whole feature rests on: an inline phoneme tag is honoured by the same
-   * models that honour a dictionary phoneme rule, so a draft can be heard before it is saved
-   * and before any dictionary exists.
-   */
-  it("wraps IPA in an inline phoneme tag", () => {
-    expect(speakable(IPA, "Gnomeregan is lost.")).toBe(
+  // Inline IPA is what lets a draft be heard before any dictionary exists.
+  it.each(["eleven_v3", "eleven_flash_v2"])("wraps IPA in a phoneme tag for %s", (model) => {
+    expect(speakable(IPA, "Gnomeregan is lost.", model)).toBe(
       '<phoneme alphabet="ipa" ph="ˈnoʊmɹəɡæn">Gnomeregan</phoneme> is lost.',
     );
   });
 
+  it("writes IPA between slashes, in place of the word, for eleven_v4", () => {
+    expect(speakable(IPA, "Gnomeregan is lost.", "eleven_v4")).toBe("/ˈnoʊmɹəɡæn/ is lost.");
+  });
+
   it("substitutes a respelling outright, as an alias rule would", () => {
-    expect(speakable(ALIAS, "Gnomeregan is lost.")).toBe("nomeregan is lost.");
+    expect(speakable(ALIAS, "Gnomeregan is lost.", "eleven_v4")).toBe("nomeregan is lost.");
   });
 
   it("keeps the spelling the sentence actually used", () => {
-    expect(speakable(IPA, "GNOMEREGAN is lost.")).toContain(">GNOMEREGAN</phoneme>");
+    expect(speakable(IPA, "GNOMEREGAN is lost.", "eleven_v3")).toContain(">GNOMEREGAN</phoneme>");
   });
 
   // One occurrence is enough to hear, and every extra tag is billed.
   it("touches only the first occurrence", () => {
-    const spoken = speakable(IPA, "Gnomeregan, oh Gnomeregan.");
+    const spoken = speakable(IPA, "Gnomeregan, oh Gnomeregan.", "eleven_v3");
     expect(spoken.match(/<phoneme/g)).toHaveLength(1);
   });
 
   // The attribute is quoted, so an unescaped quote in the IPA would break the tag and leave
   // the model reading the markup aloud.
   it("cannot break out of the ph attribute", () => {
-    expect(speakable({ ...IPA, ipa: 'no"ʊm' }, "Gnomeregan.")).toContain('ph="noʊm"');
+    expect(speakable({ ...IPA, ipa: 'no"ʊm' }, "Gnomeregan.", "eleven_v3")).toContain('ph="noʊm"');
   });
 });
 
@@ -206,6 +206,12 @@ describe("previewKey", () => {
       }),
     ]);
     expect(keys.size).toBe(5);
+  });
+
+  it("does not change with a setting the model is not sent", () => {
+    const v4 = { text: "hello", voiceId: "v1", config: { ...CONFIG, modelId: "eleven_v4" } };
+    const otherStyle = { ...v4, config: { ...v4.config, voiceSettings: { ...CONFIG.voiceSettings, style: 0.9, use_speaker_boost: !CONFIG.voiceSettings.use_speaker_boost } } };
+    expect(previewKey(otherStyle)).toBe(previewKey(v4));
   });
 });
 
@@ -440,6 +446,21 @@ describe("renderPreview", () => {
     expect(result.ok).toBe(false);
     expect(!result.ok && result.failure.message).toMatch(/ignores phoneme rules/);
     expect(calls).not.toHaveBeenCalled();
+  });
+
+  // The request body is what is billed and what the model reads, so assert on it rather than
+  // on what speakable returns.
+  it.each([
+    ["eleven_v4", "/ˈnoʊmɹəɡæn/"],
+    ["eleven_v4_turbo", "/ˈnoʊmɹəɡæn/"],
+    ["eleven_flash_v2", '<phoneme alphabet="ipa" ph="ˈnoʊmɹəɡæn">Gnomeregan</phoneme>'],
+  ])("sends %s the IPA in the form it reads", async (modelId, expected) => {
+    const { calls, options } = elevenlabs();
+    const result = await renderPreview(IPA, "word", pick, { ...CONFIG, modelId }, options, scratch());
+
+    expect(result.ok).toBe(true);
+    const [, init] = calls.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).text).toBe(expected);
   });
 
   // A respelling is plain text. Every model reads it, so there is nothing to refuse.

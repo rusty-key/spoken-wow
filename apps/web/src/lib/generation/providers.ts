@@ -18,3 +18,8 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   fish: "fish.audio",
   voicestudio: "VoiceStudio",
 };
+
+/** A key the profile stores: a generator's, or Gemini's or Anthropic's, which judge voices on /voices/design. */
+export type KeyProvider = Provider | "gemini" | "anthropic";
+
+export const KEY_PROVIDER_NAME: Record<KeyProvider, string> = { ...PROVIDER_NAME, gemini: "Gemini", anthropic: "Anthropic" };

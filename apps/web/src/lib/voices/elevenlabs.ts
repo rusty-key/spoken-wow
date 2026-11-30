@@ -1,14 +1,13 @@
 /**
  * Talking to ElevenLabs about voices.
  *
- * listVoices resolves the roster by name, and the name filter is the whole contract: a
- * voice this app creates is only usable if it passes.
+ * listVoices resolves the roster by name, and the name filter is the whole contract for a
+ * voice this app creates; a slot pointed at a voice by its id needs no name.
  *
  * `fetch` and the base URL are both injectable: no test should need an ElevenLabs account,
  * and none should ever spend money.
  */
-import { parseCloneName } from "./clone-name";
-import { isVoiceSlot } from "./slots";
+import { slotClones } from "./slots";
 
 export const DEFAULT_BASE_URL = "https://api.elevenlabs.io";
 
@@ -18,6 +17,10 @@ export type ElevenLabsOptions = {
   apiKey?: string;
   baseUrl?: string;
   fetchImpl?: Fetch;
+  /** For tests: how long an account read may take (ACCOUNT_READ_TIMEOUT_MS otherwise). */
+  timeoutMs?: number;
+  /** The key's owner, whose slot pointers the roster follows; without one, voices go by name. */
+  userId?: string;
 };
 
 function config(options: ElevenLabsOptions = {}) {
@@ -39,9 +42,44 @@ function config(options: ElevenLabsOptions = {}) {
  * to what went wrong — a plan without cloning, a duplicate name, an unusable sample. Losing
  * it behind a generic message would make every failure a support ticket.
  */
-async function failure(response: Response, what: string): Promise<Error> {
+export async function failure(response: Response, what: string): Promise<Error> {
   const body = await response.text().catch(() => "");
   return new Error(`${what} failed (${response.status}): ${body.slice(0, 300)}`);
+}
+
+/**
+ * How long a read of the account (voices, models, subscription) may take.
+ *
+ * /voices and /lexicon cannot render without one, and fetch never gives up on its own: while
+ * ElevenLabs was degraded, both pages hung until nginx answered 504. Ten seconds is far beyond
+ * a healthy answer, and past it the pages show the account as unreadable instead.
+ */
+const ACCOUNT_READ_TIMEOUT_MS = 10_000;
+
+/** GET an account endpoint and parse its JSON, failing after the timeout rather than waiting. */
+async function readAccount(
+  options: ElevenLabsOptions,
+  path: string,
+  what: string,
+): Promise<unknown> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const ms = options.timeoutMs ?? ACCOUNT_READ_TIMEOUT_MS;
+  // One signal for the headers and the body alike: a stalled body hangs as surely as no answer.
+  const signal = AbortSignal.timeout(ms);
+  try {
+    const response = await fetchImpl(`${baseUrl}${path}`, {
+      headers: { "xi-api-key": apiKey },
+      cache: "no-store",
+      signal,
+    });
+    if (!response.ok) throw await failure(response, what);
+    return await response.json();
+  } catch (error) {
+    if (signal.aborted) {
+      throw new Error(`${what} timed out: ElevenLabs did not answer within ${ms / 1000}s`);
+    }
+    throw error;
+  }
 }
 
 /**
@@ -50,25 +88,17 @@ async function failure(response: Response, what: string): Promise<Error> {
  * generationStatus picks one language's out.
  */
 export async function listVoices(options: ElevenLabsOptions = {}): Promise<Map<string, string>> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
+  return slotNamed(await listAccountVoices(options));
+}
 
-  const response = await fetchImpl(`${baseUrl}/v1/voices`, {
-    headers: { "xi-api-key": apiKey },
-    cache: "no-store",
-  });
-  if (!response.ok) throw await failure(response, "listing ElevenLabs voices");
-
-  const body = (await response.json()) as { voices?: { name?: string; voice_id?: string }[] };
-
-  const found = new Map<string, string>();
-  for (const voice of body.voices ?? []) {
-    // Stock voices are skipped rather than reported: their names ("Roger - Laid-Back,
-    // Casual, Resonant") cannot express a race-gender mapping, so they are not candidates.
-    if (!voice.name || !voice.voice_id) continue;
-    const clone = parseCloneName(voice.name);
-    if (clone && (await isVoiceSlot(clone.voice))) found.set(voice.name, voice.voice_id);
-  }
-  return found;
+/**
+ * The account's voices named for a slot, as clone name -> voice id. Stock voices are skipped
+ * rather than reported: their names ("Roger - Laid-Back, Casual, Resonant") cannot express a
+ * race-gender mapping, so they are not candidates.
+ */
+export async function slotNamed(account: readonly AccountVoice[]): Promise<Map<string, string>> {
+  const slotted = await slotClones(account.map((voice) => voice.name));
+  return new Map(account.filter((voice) => slotted.has(voice.name)).map((voice) => [voice.name, voice.voiceId]));
 }
 
 /** A voice in the account, whatever it is called: what the picker offers to fill a slot with. */
@@ -83,18 +113,10 @@ export type AccountVoice = {
  * Every voice in the account, slot-named or not, by name.
  *
  * listVoices is the roster; this is the account as the ElevenLabs dashboard shows it, so a
- * voice designed or added from the library there can be adopted into a slot (renameVoice).
+ * voice designed or added from the library there can be made a slot's voice.
  */
 export async function listAccountVoices(options: ElevenLabsOptions = {}): Promise<AccountVoice[]> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
-
-  const response = await fetchImpl(`${baseUrl}/v1/voices`, {
-    headers: { "xi-api-key": apiKey },
-    cache: "no-store",
-  });
-  if (!response.ok) throw await failure(response, "listing ElevenLabs voices");
-
-  const body = (await response.json()) as {
+  const body = (await readAccount(options, "/v1/voices", "listing ElevenLabs voices")) as {
     voices?: { name?: string; voice_id?: string; category?: string }[];
   };
   return (body.voices ?? [])
@@ -104,33 +126,6 @@ export async function listAccountVoices(options: ElevenLabsOptions = {}): Promis
         : [],
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/**
- * Premade voices are ElevenLabs' own and cannot be edited, so they cannot take a slot's name.
- * Their ids are shared by every account, which is what binding one would need instead.
- */
-export function isRenamable(voice: AccountVoice): boolean {
-  return voice.category !== "premade";
-}
-
-/** Rename a voice in the account. Only the name changes: samples and settings stay. */
-export async function renameVoice(
-  voiceId: string,
-  name: string,
-  options: ElevenLabsOptions = {},
-): Promise<void> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
-
-  // The edit endpoint takes multipart only, even with no files in it.
-  const form = new FormData();
-  form.append("name", name);
-  const response = await fetchImpl(`${baseUrl}/v1/voices/${voiceId}/edit`, {
-    method: "POST",
-    headers: { "xi-api-key": apiKey },
-    body: form,
-  });
-  if (!response.ok) throw await failure(response, `renaming voice ${voiceId} to "${name}"`);
 }
 
 /**
@@ -151,15 +146,11 @@ export type Subscription = {
 };
 
 export async function getSubscription(options: ElevenLabsOptions = {}): Promise<Subscription> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
-
-  const response = await fetchImpl(`${baseUrl}/v1/user/subscription`, {
-    headers: { "xi-api-key": apiKey },
-    cache: "no-store",
-  });
-  if (!response.ok) throw await failure(response, "reading the ElevenLabs subscription");
-
-  const body = (await response.json()) as Record<string, unknown>;
+  const body = (await readAccount(
+    options,
+    "/v1/user/subscription",
+    "reading the ElevenLabs subscription",
+  )) as Record<string, unknown>;
   const number = (key: string) => (typeof body[key] === "number" ? (body[key] as number) : 0);
   const reset = body.next_character_count_reset_unix;
 
@@ -191,15 +182,7 @@ export type Model = {
 };
 
 export async function listModels(options: ElevenLabsOptions = {}): Promise<Model[]> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
-
-  const response = await fetchImpl(`${baseUrl}/v1/models`, {
-    headers: { "xi-api-key": apiKey },
-    cache: "no-store",
-  });
-  if (!response.ok) throw await failure(response, "listing ElevenLabs models");
-
-  const body = (await response.json()) as unknown;
+  const body = (await readAccount(options, "/v1/models", "listing ElevenLabs models")) as unknown;
   if (!Array.isArray(body)) return [];
 
   return body
@@ -272,9 +255,9 @@ export type DictionaryLocator = { dictionaryId: string; versionId: string };
  * and keep getting the current rules. This function runs only when no id is configured, and
  * the id it returns is the one to adopt.
  *
- * The rules are phoneme rules, and phoneme rules are honoured by eleven_v3 and
- * eleven_flash_v2 only. This function does not check the model: the dictionary is worth
- * uploading regardless, and the model can change afterwards without re-uploading.
+ * The rules are phoneme rules, honoured only by the models in PHONEME_SYNTAX. This function
+ * does not check the model: the dictionary is worth uploading regardless, and the model can
+ * change afterwards without re-uploading.
  */
 export async function createPronunciationDictionary(
   name: string,
@@ -297,6 +280,12 @@ export async function createPronunciationDictionary(
   return { dictionaryId: body.id, versionId: body.version_id };
 }
 
+/** Not 401, which is a key missing the permission and would fail again on a dictionary of its own. */
+const UNREADABLE_STATUSES = new Set([400, 403, 404, 422]);
+
+/** The id is not one this key's account can use, as opposed to the read having failed. */
+export class DictionaryUnreadable extends Error {}
+
 /** What a stored dictionary holds right now: its newest version, and the rules in it. */
 export type StoredDictionary = { latestVersionId: string; ruleStrings: string[] };
 
@@ -318,7 +307,10 @@ export async function readDictionary(
     headers: { "xi-api-key": apiKey },
     cache: "no-store",
   });
-  if (!response.ok) throw await failure(response, `reading pronunciation dictionary ${dictionaryId}`);
+  if (!response.ok) {
+    const error = await failure(response, `reading pronunciation dictionary ${dictionaryId}`);
+    throw UNREADABLE_STATUSES.has(response.status) ? new DictionaryUnreadable(error.message) : error;
+  }
 
   const body = (await response.json()) as {
     latest_version_id?: string;
@@ -425,4 +417,83 @@ export async function deleteVoice(
     headers: { "xi-api-key": apiKey },
   });
   if (!response.ok) throw await failure(response, `deleting voice ${voiceId}`);
+}
+
+export type DesignedPreview = { generatedVoiceId: string; audio: Buffer };
+
+/**
+ * Voice Design: previews of a voice made from a description alone. Nothing is created in the
+ * account until one is saved (createDesignedVoice), and no audio is ever sent.
+ */
+export async function designPreviews(
+  input: { prompt: string; text: string },
+  options: ElevenLabsOptions = {},
+): Promise<DesignedPreview[]> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const response = await fetchImpl(`${baseUrl}/v1/text-to-voice/design`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ voice_description: input.prompt, text: input.text, model_id: "eleven_ttv_v3" }),
+  });
+  return previewsOf(response, "designing a voice");
+}
+
+/** The previews Voice Design and Voice Remix answer with, their audio decoded. */
+async function previewsOf(response: Response, what: string): Promise<DesignedPreview[]> {
+  if (!response.ok) throw await failure(response, what);
+  const body = (await response.json()) as { previews?: { generated_voice_id?: string; audio_base_64?: string }[] };
+  const previews = (body.previews ?? []).flatMap((preview) =>
+    preview.generated_voice_id && preview.audio_base_64
+      ? [{ generatedVoiceId: preview.generated_voice_id, audio: Buffer.from(preview.audio_base_64, "base64") }]
+      : [],
+  );
+  if (previews.length === 0) throw new Error(`ElevenLabs returned no previews ${what}`);
+  return previews;
+}
+
+/** Voice Remix's settings, as ElevenLabs names them; unset ones take its defaults. */
+export type RemixOptions = {
+  promptStrength?: number | null;
+  guidanceScale?: number | null;
+  loudness?: number | null;
+  seed?: number | null;
+};
+
+/** Variants of one of the account's own voices, changed as the description says. */
+export async function remixPreviews(
+  input: { voiceId: string; changes: string; text: string } & RemixOptions,
+  options: ElevenLabsOptions = {},
+): Promise<DesignedPreview[]> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const body: Record<string, unknown> = { voice_description: input.changes, text: input.text };
+  if (input.promptStrength != null) body.prompt_strength = input.promptStrength;
+  if (input.guidanceScale != null) body.guidance_scale = input.guidanceScale;
+  if (input.loudness != null) body.loudness = input.loudness;
+  if (input.seed != null) body.seed = input.seed;
+  const response = await fetchImpl(`${baseUrl}/v1/text-to-voice/${encodeURIComponent(input.voiceId)}/remix`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return previewsOf(response, "remixing a voice");
+}
+
+export async function createDesignedVoice(
+  input: { name: string; prompt: string; generatedVoiceId: string },
+  options: ElevenLabsOptions = {},
+): Promise<string> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const response = await fetchImpl(`${baseUrl}/v1/text-to-voice`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      voice_name: input.name,
+      voice_description: input.prompt,
+      generated_voice_id: input.generatedVoiceId,
+    }),
+  });
+  if (!response.ok) throw await failure(response, `saving the voice "${input.name}"`);
+  const body = (await response.json()) as { voice_id?: string };
+  if (!body.voice_id) throw new Error(`ElevenLabs saved "${input.name}" but returned no voice_id`);
+  return body.voice_id;
 }

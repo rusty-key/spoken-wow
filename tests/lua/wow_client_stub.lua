@@ -14,7 +14,11 @@ local world = {
     rewardText = "",
     npcName = "Innkeeper Test",
     npcGUID = "Creature-0-0-0-0-1234-0",
+    -- False once the player has left the NPC: the client's "npc" and "questnpc" units last only
+    -- while some window of that NPC (gossip, quest, trainer, vendor) is open.
+    npcPresent = true,
     npcFriendly = false,  -- UnitCanAttack: false for townsfolk the player cannot fight
+    playerDead = false,   -- UnitIsDeadOrGhost: dead or released as a ghost
     modelFileID = nil,    -- what a loaded PlayerModel answers for the unit on screen
     -- True between SetUnit and the model actually finishing loading: makes GetModelFileID
     -- answer nil even though the probe is shown, the way a real model does for however long
@@ -80,6 +84,7 @@ function M.ShowPanel(name)
     world.panels = {}
     if name then
         world.panels[name] = true
+        world.npcPresent = true
     end
 end
 
@@ -90,6 +95,7 @@ function M.HidePanels()
     M.ShowPanel(nil)
     world.gossipText = nil
     world.gossipOptions = nil
+    world.npcPresent = false
 end
 
 --- The game's secret values: in an instance or in combat the Forever client hands addons some
@@ -144,16 +150,33 @@ local function Widget(kind, name)
     function w:UnregisterAllEvents() self.events = {} end
     function w:SetScript(script, fn) self.scripts[script] = fn end
     function w:GetScript(script) return self.scripts[script] end
+    -- Only OnClick is modelled per type; every other script reads as supported.
+    function w:HasScript(script)
+        if script == "OnClick" then
+            local frameType = self.frameType or self.kind
+            return frameType == "Button" or frameType == "CheckButton"
+        end
+        return true
+    end
     function w:LockHighlight() self.highlightLocked = true end
     function w:UnlockHighlight() self.highlightLocked = false end
     -- A secure button's attributes (Spoken Developer's /reload macro), kept to be read back.
     function w:SetAttribute(key, value) self.attributes = self.attributes or {}; self.attributes[key] = value end
     function w:GetAttribute(key) return self.attributes and self.attributes[key] end
     function w:HookScript(script, fn)
+        -- The client raises here too: "script type not supported by this object".
+        if not self:HasScript(script) then
+            error(("%s:HookScript(): Cannot assign script handler for '%s'"):format(self:GetObjectType(), script), 2)
+        end
         self.hooks[script] = self.hooks[script] or {}
         table.insert(self.hooks[script], fn)
     end
-    function w:IsVisible() if self.name then return world.panels[self.name] and true or false end return self.shown end
+    function w:IsVisible()
+        if self.name == "UIParent" then return true end
+        -- Only a frame's global name counts: an addon may keep its own `name` field on a frame.
+        if type(self.name) == "string" then return world.panels[self.name] and true or false end
+        return self.shown
+    end
     function w:IsShown() return self:IsVisible() end
     function w:Show()
         self.shown = true
@@ -177,6 +200,7 @@ local function Widget(kind, name)
     function w:SetOrientation(v) self.orientation = v end
     function w:GetOrientation() return self.orientation end
     function w:SetSize(a, b) self.width, self.height = a, b end
+    function w:SetRoundLayoutToNearestPixel(v) self.roundLayoutToNearestPixel = v end
     function w:GetWidth() return self.width end
     function w:EnableMouse(v) self.mouseEnabled = v and true or false end
     function w:IsMouseEnabled() return self.mouseEnabled and true or false end
@@ -224,7 +248,23 @@ local function Widget(kind, name)
         return (#text + boxes) * 7
     end
     function w:SetWordWrap(on) self.wordWrap = on and true or false end
-    function w:SetFontObject(font) self.font = type(font) == "table" and (font.name or font) or font end
+    -- A font file the client cannot load is refused, as the real one does by returning false; a
+    -- suite lists such paths in M.refusedFonts. Every other file loads.
+    function w:SetFont(path, size, flags)
+        if M.refusedFonts and M.refusedFonts[path] then return false end
+        self.fontFile, self.fontSize, self.fontFlags = path, size, flags
+        return true
+    end
+    function w:GetFont() return self.fontFile, self.fontSize, self.fontFlags end
+    -- As on a client, a font object hands its face to the text, which GetFont then reports.
+    function w:SetFontObject(font)
+        self.font = type(font) == "table" and (font.name or font) or font
+        self.fontObject = font
+        if type(font) == "table" and font.fontFile then
+            self.fontFile, self.fontSize, self.fontFlags = font.fontFile, font.fontSize, font.fontFlags
+        end
+    end
+    function w:GetFontObject() return self.fontObject end
     function w:GetTop() return 100 end
     function w:GetBottom() return 0 end
     function w:GetLeft() return 0 end
@@ -238,7 +278,18 @@ local function Widget(kind, name)
     function w:IsIgnoringParentAlpha() return self.ignoreParentAlpha or false end
     function w:SetID(v) self.id = v end
     function w:GetID() return self.id end
-    function w:SetParent(p) self.parent = p end
+    -- A frame moved under another is among its children from then on, as GetChildren reports.
+    function w:SetParent(p)
+        local old = self.parent
+        if old == p then return end
+        if old and old.children then
+            for i, child in ipairs(old.children) do
+                if child == self then table.remove(old.children, i); break end
+            end
+        end
+        self.parent = p
+        if p and p.children then table.insert(p.children, self) end
+    end
     function w:GetParent() return self.parent end
     -- A hosted player (Addon:ApplyHost) scales to keep its size on screen, and tests read the
     -- scale back. A test standing in for a host sets its own effective scale.
@@ -254,6 +305,8 @@ local function Widget(kind, name)
     function w:SetTexture(t) self.texture = t; self.atlas = nil; return true end
     function w:GetTexture() return self.texture end
     function w:SetAtlas(name) self.atlas = name; self.texture = nil end
+    function w:SetHorizTile(on) self.horizTile = on end
+    function w:SetVertTile(on) self.vertTile = on end
     -- A gradient stays on a texture until another replaces it, as the client keeps it.
     function w:SetGradient(orientation, from, to) self.gradient = { orientation = orientation, from = from, to = to } end
     function w:GetAtlas() return self.atlas end
@@ -262,6 +315,11 @@ local function Widget(kind, name)
     function w:SetDesaturated(v) self.desaturated = v and true or false end
     function w:IsDesaturated() return self.desaturated or false end
     function w:SetVertexColor(r, g, b, a) self.vertexColor = { r, g, b, a } end
+    -- White until tinted, as the client reports a texture nobody has coloured.
+    function w:GetVertexColor()
+        local c = self.vertexColor or {}
+        return c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1
+    end
     function w:CreateTexture(n, layer) local t = Widget("Texture", n); t.parent = self; t.layer = layer; return t end
     -- A mask, as the client hands one back: the small window rounds a portrait with it.
     function w:CreateMaskTexture(n) local t = Widget("MaskTexture", n); t.parent = self; return t end
@@ -285,6 +343,11 @@ local function Widget(kind, name)
     function w:Enable() self.enabled = true end
     function w:Disable() self.enabled = false end
     function w:IsEnabled() return self.enabled ~= false end
+    function w:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
+    function w:GetTextColor()
+        local color = self.textColor or { 1, 1, 1, 1 }
+        return color[1], color[2], color[3], color[4] or 1
+    end
     function w:SetChecked(v) self.checked = v end
     function w:GetChecked() return self.checked end
     function w:GetFont() return "Fonts\\FRIZQT__.TTF", 12 end
@@ -302,7 +365,14 @@ local function Widget(kind, name)
         return animation
     end
     function w:SetCreature(idv) self.creature = idv; self.model = "creature/" .. tostring(idv) end
+    function w:SetDisplayInfo(idv) self.displayID = idv; self.model = "display/" .. tostring(idv) end
     function w:ClearModel() self.creature = nil; self.model = nil end
+    function w:SetModelScale(v) self.modelScale = v end
+    function w:SetPortraitZoom(v) self.portraitZoom = v end
+    function w:SetRotation(v) self.rotation = v end
+    function w:SetPosition(x, y, z) self.position = { x, y, z } end
+    function w:SetFacing(v) self.facing = v end
+    function w:SetSequence(v) self.sequence = v end
     -- Model:GetModel returned a path and was removed; asking for it is an error rather than a
     -- nil, which is what absentAPI keeps the catch-all below from hiding.
     function w:GetModelFileID() return self.creature and 119940 or nil end
@@ -329,7 +399,7 @@ M.Widget = Widget
 -- them: each the whole of a file named after it, so a test reads which piece of which was drawn
 -- from a texture's file and tex coords.
 local LIST_ATLASES = {
-    ["Objective-Header-CampaignHorde"] = { 274, 42 }, ["Objective-Header-CampaignAlliance"] = { 274, 42 },
+    ["Professions-background-summarylist"] = { 512, 512 },
     ["glues-characterselect-card-singles-c60"] = { 321, 100 },
     ["glues-characterselect-card-singles-hover-c60"] = { 321, 100 },
     ["glues-characterselect-card-selected-c60"] = { 342, 122 },
@@ -401,6 +471,7 @@ function M.SetClient(label)
     if M.SetMenuAPI then M.SetMenuAPI(true) end
 end
 _G.UIParent = MakeFrame("UIParent")
+_G.WorldFrame = MakeFrame("WorldFrame")
 _G.WOW_PROJECT_CLASSIC = 2
 _G.WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5
 _G.WOW_PROJECT_WRATH_CLASSIC = 11
@@ -418,11 +489,17 @@ function _G.UnitName(unit) return unit == "player" and (world.playerName or "Tes
 function _G.UnitClass() return world.playerClass, world.playerClassFile, world.playerClassID end
 function _G.UnitRace() return world.playerRace, world.playerRaceFile end
 function _G.GetRealmName() return "Realm" end
-function _G.UnitGUID() return world.npcGUID end
+function _G.UnitGUID(unit)
+    if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
+    return world.npcGUID
+end
 function _G.UnitExists() return true end
 function _G.UnitIsPlayer() return false end
 function _G.UnitCanAttack() return not world.npcFriendly end
-function _G.UnitSex() return world.unitSex end
+function _G.UnitSex(unit) return unit == "player" and world.playerSex or world.unitSex end
+function _G.UnitIsDead() return false end
+function _G.UnitIsDeadOrGhost() return world.playerDead end
+function _G.UnitIsUnit(a, b) return a == b end
 function _G.UnitCreatureType() return world.creatureType end
 -- The mouse UI unless a test turns the gamepad's on: read as "1", every popup an addon raises
 -- unasked would go to chat instead.
@@ -432,6 +509,15 @@ function _G.GetCVarBool(key) return _G.GetCVar(key) == "1" end
 function _G.SetCVar(key, value)
     world.cvars[key] = tostring(value)
     table.insert(world.cvarLog, { key, tostring(value) })
+end
+-- The Toggle Sound key binding (Ctrl+S), as every client's FrameXML has it: effects, ambience
+-- and dialog together, keyed on effects, and Master left alone.
+function _G.Sound_ToggleSound()
+    if _G.GetCVar("Sound_EnableAllSound") == "0" then return end
+    local on = _G.GetCVar("Sound_EnableSFX") == "0" and 1 or 0
+    _G.SetCVar("Sound_EnableSFX", on)
+    _G.SetCVar("Sound_EnableAmbience", on)
+    _G.SetCVar("Sound_EnableDialog", on)
 end
 function _G.PlaySoundFile(path, channel)
     if world.missing[path] then return false end
@@ -451,11 +537,15 @@ local setUnitCount = 0
 local setCreatureCount = 0
 function M.SetUnitCount() return setUnitCount end
 function M.SetCreatureCount() return setCreatureCount end
-function _G.CreateFrame(kind, name, parent)
+function _G.CreateFrame(kind, name, parent, template)
     frameCount = frameCount + 1
     local f = name and Frame(name) or MakeFrame(nil)
     f.frameType = kind
     f.parent = parent
+    -- The game's inset has its background as a texture of its own, tiled.
+    if template == "InsetFrameTemplate" then
+        f.Bg = f:CreateTexture(nil, "BACKGROUND"); f.Bg.horizTile = true; f.Bg.vertTile = true
+    end
     if name then _G[name] = f end
     -- Recorded so a test can ask what a panel built, the way a player reads it: a row is
     -- a control with a label, and a panel that lost one is a setting nobody can reach.
@@ -509,6 +599,51 @@ function _G.CreateFrame(kind, name, parent)
             self.scripts[script] = fn
         end
     end
+    -- A ModelScene keeps what its camera and light were last told, and CreateActor gives an actor that
+    -- keeps what it was told, so a test reads them back the way the client would draw them. `nearCalls`
+    -- counts SetCameraNearClip: a view that is not re-ranked must not touch it. An actor with a model set
+    -- answers IsLoaded with M.actorLoaded (a boolean, or a function of the actor), and once loaded gives
+    -- GetActiveBoundingBox as M.actorBox (six numbers in a table, or a function of the actor returning one;
+    -- nil for a model with no box); before that it gives nothing, as the client does.
+    if kind == "ModelScene" then
+        f.camera = { nearCalls = 0 }
+        f.light = {}
+        f.actors = {}
+        function f:SetCameraPosition(x, y, z) self.camera.position = { x, y, z } end
+        function f:SetCameraOrientationByYawPitchRoll(yaw, pitch, roll) self.camera.yaw, self.camera.pitch, self.camera.roll = yaw, pitch, roll end
+        function f:SetCameraFieldOfView(v) self.camera.fov = v end
+        function f:SetCameraNearClip(v) self.camera.near = v; self.camera.nearCalls = self.camera.nearCalls + 1 end
+        function f:SetCameraFarClip(v) self.camera.far = v end
+        function f:SetLightVisible(v) self.light.visible = v end
+        function f:SetLightType(v) self.light.type = v end
+        function f:SetLightDirection(x, y, z) self.light.direction = { x, y, z } end
+        function f:SetLightDiffuseColor(r, g, b) self.light.diffuse = { r, g, b } end
+        function f:SetLightAmbientColor(r, g, b) self.light.ambient = { r, g, b } end
+        function f:CreateActor()
+            local actor = Widget("Actor")
+            actor.shown = false
+            function actor:SetUseCenterForOrigin(x, y, z) self.useCenter = { x, y, z } end
+            function actor:SetPosition(x, y, z) self.position = { x, y, z } end
+            function actor:SetYaw(v) self.yaw = v end
+            function actor:SetScale(v) self.scale = v end
+            function actor:SetModelByCreatureDisplayID(id) self.displayID = id; self.modelSets = (self.modelSets or 0) + 1 end
+            function actor:SetAnimation(id) self.animation = id end
+            function actor:ClearModel() self.displayID = nil end
+            function actor:IsLoaded()
+                local loaded = M.actorLoaded
+                if type(loaded) == "function" then loaded = loaded(self) end
+                return self.displayID ~= nil and loaded and true or false
+            end
+            function actor:GetActiveBoundingBox()
+                if not self:IsLoaded() then return nil end
+                local box = M.actorBox
+                if type(box) == "function" then box = box(self) end
+                if box then return unpack(box, 1, 6) end
+            end
+            table.insert(self.actors, actor)
+            return actor
+        end
+    end
     -- Kept apart from the PlayerModel above on purpose: that one is the addon's model probe,
     -- tracked as M.playerModel, and the appearance roller must never replace it.
     if kind == "DressUpModel" then
@@ -548,6 +683,8 @@ function _G.SetPortraitTextureFromCreatureDisplayID(texture, display) texture.di
 -- real, since it has not been confirmed against a live client; a test sets this true to
 -- exercise the addon's fallback for that possibility instead of the fast path.
 M.modelCallbackDisabled = false
+M.actorLoaded = true
+M.actorBox = { -0.5, -0.5, 0, 0.5, 0.5, 2 }
 
 --- Fire the model probe's OnModelLoaded script, the way a live client would once the file has
 --- actually finished loading. Probed against a live client: SetUnit followed immediately by
@@ -588,9 +725,15 @@ _G.GRAY_FONT_COLOR = { r = 0.5, g = 0.5, b = 0.5 }
 _G.UIDropDownMenu_Initialize = nil
 -- The Settings API as 11509 exposes it.
 M.settingsCategories = {}
+-- A category folds its subcategories until something expands it (Blizzard_Category.lua).
+local function SettingsCategory(c)
+    function c:SetExpanded(expanded) self.expanded = expanded end
+    function c:IsExpanded() return self.expanded end
+    return c
+end
 M.modernSettings = {
-    RegisterCanvasLayoutCategory = function(frame, name) local c = { frame = frame, name = name, GetID = function() return name end }; table.insert(M.settingsCategories, c); return c end,
-    RegisterCanvasLayoutSubcategory = function(parent, frame, name) local c = { frame = frame, name = name, parent = parent }; table.insert(M.settingsCategories, c); return c end,
+    RegisterCanvasLayoutCategory = function(frame, name) local c = SettingsCategory({ frame = frame, name = name, GetID = function() return name end }); table.insert(M.settingsCategories, c); return c end,
+    RegisterCanvasLayoutSubcategory = function(parent, frame, name) local c = SettingsCategory({ frame = frame, name = name, parent = parent }); table.insert(M.settingsCategories, c); return c end,
     RegisterAddOnCategory = function() end,
     OpenToCategory = function() return true end,
 }
@@ -600,6 +743,34 @@ M.SetClient("16001")
 -- What the Places addon's playback and autoplay files reach for.
 M.chat = {}
 _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) table.insert(M.chat, text) end }
+
+-- EventRegistry as CallbackRegistryMixin keeps it: one callback per owner and event, called with
+-- the owner first.
+local registry = {}
+_G.EventRegistry = {
+    RegisterCallback = function(_, event, func, owner)
+        assert(type(event) == "string", "RegisterCallback 'event' requires string type")
+        assert(type(func) == "function", "RegisterCallback 'func' requires function type")
+        registry[event] = registry[event] or {}
+        owner = owner or {}
+        registry[event][owner] = func
+        return owner
+    end,
+    TriggerEvent = function(_, event, ...)
+        for owner, func in pairs(registry[event] or {}) do func(owner, ...) end
+    end,
+}
+-- SetItemRef as Forever, Classic Era and TBC Anniversary have it: only the "addon" type reaches
+-- an addon, through EventRegistry; any other goes to the item tooltip (M.itemRefShown).
+M.itemRefShown = {}
+function _G.SetItemRef(link, text, button, frame)
+    local linkType = link:match("^([^:]*)")
+    if linkType == "addon" then
+        _G.EventRegistry:TriggerEvent("SetItemRef", link, text, button, frame)
+        return
+    end
+    table.insert(M.itemRefShown, link)
+end
 world.inCombat = false
 function _G.UnitAffectingCombat() return world.inCombat end
 function _G.GetSubZoneText() return world.subZone or "" end
@@ -643,6 +814,7 @@ function M.ShowGossip(text, options)
     world.gossipText = text
     world.gossipOptions = options
     world.panels.GossipFrame = true
+    world.npcPresent = true
 end
 local function GossipOptionID(i) return 1000 + i end
 --- The namespaced gossip API. SetClient hands it to the clients that have one.
@@ -860,6 +1032,94 @@ _G.DropDownList1 = Frame("DropDownList1")
 _G.DropDownList1:Hide()
 local menuAPI = {}
 
+M.openNativeMenu = nil
+M.nativeMenuEntries = {}
+M.nativeMenuAnchor = nil
+local nativeMenuManager = { open = false }
+local nativeMenuAPI = {}
+
+local function NativeDescription(kind, text, callback)
+    local description = {kind = kind, text = text, callback = callback, children = {}, releaseCallbacks = {}}
+    function description:CreateButton(childText, childCallback)
+        local child = NativeDescription("button", childText, childCallback)
+        table.insert(self.children, child)
+        return child
+    end
+    function description:CreateTitle(childText)
+        table.insert(self.children, NativeDescription("title", childText))
+    end
+    function description:CreateDivider()
+        table.insert(self.children, NativeDescription("divider"))
+    end
+    function description:AddMenuReleasedCallback(released)
+        table.insert(self.releaseCallbacks, released)
+    end
+    return description
+end
+
+function nativeMenuManager:CloseMenus()
+    self.open = false
+    if M.openNativeMenu then
+        for _, released in ipairs(M.openNativeMenu.releaseCallbacks or {}) do released() end
+    end
+    M.openNativeMenu = nil
+    M.nativeMenuEntries = {}
+    M.nativeMenuAnchor = nil
+    M.nativeMenuOwner = nil
+end
+function nativeMenuManager:IsAnyMenuOpen()
+    return self.open
+end
+function nativeMenuManager:OpenMenu(owner, root, anchor)
+    self.open = true
+    M.openNativeMenu = root
+    M.nativeMenuEntries = root.children
+    M.nativeMenuAnchor = anchor
+    M.nativeMenuOwner = owner
+end
+
+function M.OpenOtherNativeMenu()
+    nativeMenuManager:CloseMenus()
+    nativeMenuManager:OpenMenu(nil, nativeMenuAPI.CreateRootMenuDescription())
+end
+
+function nativeMenuAPI.CreateRootMenuDescription()
+    return NativeDescription("root")
+end
+function nativeMenuAPI.CreateContextMenu(owner, generator)
+    local root = nativeMenuAPI.CreateRootMenuDescription()
+    generator(owner, root)
+    nativeMenuManager:OpenMenu(owner, root)
+end
+function nativeMenuAPI.PopulateDescription(generator, owner, root)
+    generator(owner, root)
+end
+function nativeMenuAPI.GetManager()
+    return nativeMenuManager
+end
+function nativeMenuAPI.CreateAnchor(...)
+    return {...}
+end
+function nativeMenuAPI.GetDefaultContextMenuMixin()
+    return "default"
+end
+function M.SetNativeMenuAPI(present)
+    if present then
+        _G.MenuUtil = nativeMenuAPI
+        _G.Menu = nativeMenuAPI
+        _G.MenuVariants = nativeMenuAPI
+        _G.MenuResponse = {CloseAll = 4}
+        _G.CreateAnchor = nativeMenuAPI.CreateAnchor
+    else
+        _G.MenuUtil = nil
+        _G.Menu = nil
+        _G.MenuVariants = nil
+        _G.MenuResponse = nil
+        _G.CreateAnchor = nil
+        nativeMenuManager:CloseMenus()
+    end
+end
+
 --- Present the context-menu API, or take it away as a client without it does.
 function M.SetMenuAPI(present)
     for name, fn in pairs(menuAPI) do
@@ -951,6 +1211,7 @@ end
 --- Forget any open context menu.
 function M.ResetDropDowns()
     M.openDropDown, M.dropDownEntries = nil, {}
+    nativeMenuManager:CloseMenus()
 end
 
 function M.ResetUIActions()
@@ -996,7 +1257,10 @@ function _G.GetAddOnMetadata(addon, key)
     -- that is not a pack carries no metadata at all.
     return entry and entry.meta and entry.meta[key] or ""
 end
-function _G.IsAddOnLoadOnDemand() return false end
+function _G.IsAddOnLoadOnDemand(addon)
+    local entry = AddOnAt(addon)
+    return entry and entry.loadOnDemand or false
+end
 -- Character first, the pre-11.0 order. Given a name, the client answers for all characters, so
 -- an entry switched off only for this one (reason "DISABLED") is still on for some (1).
 function _G.GetAddOnEnableState(character, addon)
@@ -1004,7 +1268,12 @@ function _G.GetAddOnEnableState(character, addon)
     return (entry and entry.reason == "DISABLED") and 1 or 2
 end
 function _G.DisableAddOn(addon) table.insert(M.disabledAddOns, addon) end
-function _G.LoadAddOn() return true end
+-- An entry's onLoad stands in for the pack's own code running, which is where it registers.
+function _G.LoadAddOn(addon)
+    local entry = AddOnAt(addon)
+    if entry and entry.onLoad then return entry.onLoad() end
+    return true
+end
 
 local libs = {}
 M.ldbObjects = {}
@@ -1155,7 +1424,7 @@ libs["AceDB-3.0"] = {
         sv.char[charKey] = Merge(defaults.char, sv.char[charKey])
         sv.global = sv.global or {}
         local db = { profile = sv.profiles[startName], char = sv.char[charKey], global = sv.global, sv = sv,
-            keys = { char = charKey } }
+            keys = { char = charKey }, defaults = defaults }
         db.RegisterCallback = function() end
         function db:Shutdown()
             StripDefaults(self.profile, defaults.profile)
@@ -1195,13 +1464,13 @@ end
 --- Loads exactly what its addon.xml and then Contribute.xml list, in order (a Blizzard-client
 --- .toc's order), then initialises the saved variables the way ADDON_LOADED would.
 function M.LoadSpoken(addonDirectory)
-    for _, file in ipairs({ "Environment", "Version", "Core", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
+    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
         "BackgroundSound", "Strings", "Locale/deDE", "Locale/esES", "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN",
-        "Locale/zhTW", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/PlayerFrame",
+        "Locale/zhTW", "Data/DeveloperList", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Feedback" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).
@@ -1210,6 +1479,8 @@ function M.LoadSpoken(addonDirectory)
     dofile(addonDirectory .. "UI/Compendium.lua")
     local env = _G.SpokenEnv
     env.Addon:InitDB()
+    env.Texts:Load()
+    env.Interface:Load()
     -- The suites time the queue by each module's own gap; the player's pause between lines has
     -- a test of its own (queue_test).
     env.Addon.db.profile.Audio.LineGap = 0
@@ -1253,7 +1524,7 @@ end
 --- above, from its tree.
 function M.LoadPlaces(addonDirectory, SpokenPlaces)
     if not _G.SpokenCompendium then dofile(addonDirectory .. "../Spoken/UI/Compendium.lua") end
-    for _, file in ipairs({ "Audio", "Autoplay" }) do
+    for _, file in ipairs({ "History", "Audio", "Autoplay" }) do
         local chunk = assert(loadfile(addonDirectory .. file .. ".lua"))
         chunk("Spoken_Places", SpokenPlaces)
     end
@@ -1449,7 +1720,7 @@ function M.LoadQuestsAlone(addonDirectory)
     return VO
 end
 
---- The quests addon's settings pages, quests' and gossip's (VO.GossipSettingsPanel), which the
+--- The quests addon's settings pages, quests', gossip's and NPC chat's (VO.GossipSettingsPanel), which the
 --- dispatch tests have no use for: their files, on top of an addon already loaded by
 --- LoadQuests or LoadQuestsAlone. Returns the quests page.
 function M.LoadQuestsPanel(addonDirectory, VO)
@@ -1458,6 +1729,7 @@ function M.LoadQuestsPanel(addonDirectory, VO)
     if not VO.DialogueUIBridge then dofile(addonDirectory .. "UI/DialogueUIBridge.lua") end
     dofile(addonDirectory .. "UI/SettingsPanel.lua")
     dofile(addonDirectory .. "UI/GossipSettingsPanel.lua")
+    dofile(addonDirectory .. "UI/ChatterSettingsPanel.lua")
     return VO.SettingsPanel
 end
 

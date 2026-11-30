@@ -164,6 +164,9 @@ local paras = Paras("Farmer Test: Hello there, traveller.", "Safe roads.")
 map, span = Marks.Align(caption, paras)
 local function Cut(fields)
     fields.typewriter = fields.typewriter ~= false
+    fields.typewriterBy = fields.typewriterBy or "word"
+    fields.words = fields.words or caption
+    fields.totalWeight = fields.totalWeight or caption[#caption].finish
     local p, byte = Marks.Cut(fields, map, span, paras)
     return p and (p .. ":" .. byte) or "all"
 end
@@ -174,6 +177,11 @@ Expect("...into the next paragraph", Cut({ progress = 0.9, speaking = true, acti
 Expect("once it has finished, all of it", Cut({ progress = 1, speaking = false }), "all")
 Expect("a clip with no length to time it shows all of it", Cut({ speaking = false }), "all")
 Expect("with Type Words Out off, all of it", Cut({ typewriter = false, progress = 0.1, speaking = true, activeWord = 1 }), "all")
+Expect("letter mode reveals only part of the active word",
+    Cut({ typewriterBy = "letter", progress = 0.2, speaking = true, activeWord = 2 }), "1:21")
+Expect("...and lights only the letters typed so far",
+    Marks.Want(paras[1], 1, span, 1, 21, { [1] = { paras[1].words[3], paras[1].words[4] } }, GOLD),
+    "Farmer Test: " .. GOLD .. "Hello|r " .. GOLD .. "th|r")
 
 ---------------------------------------------------------------- the highlight alone
 words.HighlightWord, words.Typewriter = true, false
@@ -233,7 +241,7 @@ Tick(0.4)
 Expect("...and stays blank while its line is on its way", Paragraph(1) .. "|" .. Paragraph(2), "|")
 VO.Addon:QUEST_DETAIL()
 Tick(0.1)
-Expect("the text types out as the voice reads it", Paragraph(1), "Farmer Test: Greetings,")
+Expect("the text types out as the voice reads it", Paragraph(1), "Farmer Test: G")
 Expect("...the paragraph it has not reached is blank", Paragraph(2), "")
 Expect("...and nothing is lit", Lit(), 0)
 Tick(9)
@@ -318,6 +326,25 @@ stub.HidePanels()
 stub.FireEvent("GOSSIP_CLOSED")
 Greet()
 Expect("...but not the greeting on the next visit", VO.Addon:ExpectedLine("GOSSIP_SHOW", true), nil)
+-- What an NPC says in the world is another part's line: the page's words show while it is read.
+stub.HidePanels()
+stub.FireEvent("GOSSIP_CLOSED")
+Greet()
+VO.Player.chatterSource:Enqueue({ key = "chat-y", path = "chat-y.ogg", length = 12, priority = "low",
+    event = VO.Enums.SoundEvent.NPCChatter,
+    present = { header = "Guard", transcript = "Move along.", bullet = "gossip" } })
+stub.SelectGossipOption("Where is the bank?")
+stub.ShowGossip(DIRECTIONS)
+DUI:HandleGossip()
+Tick(0.2)
+Expect("a page drawn while an NPC chats in the world shows its words at once", Paragraph(1), DIRECTIONS)
+Spoken:StopAll()
+VO.Player.chatterSource:Enqueue({ key = "chat-z", path = "chat-z.ogg", length = 12, priority = "low",
+    event = VO.Enums.SoundEvent.NPCChatter,
+    present = { header = "Guard", transcript = DIRECTIONS, bullet = "gossip" } })
+Tick(2)
+Expect("...and a chat line with the page's very words is not lit in it: it is not on the page",
+    Paragraph(1), DIRECTIONS)
 stub.HidePanels()
 stub.FireEvent("GOSSIP_CLOSED")
 Spoken:StopAll()
@@ -470,7 +497,8 @@ Expect("...the quest text with it, its height shorter by as much",
 Expect("...the row just left of it, on its middle", controls.frame.anchor and controls.frame.anchor.relativeTo == closeButton
     and controls.frame.anchor.point .. " " .. controls.frame.anchor.relativePoint .. " " .. controls.frame.anchor.x
     .. " " .. controls.frame.anchor.y, "RIGHT LEFT -4 0")
-Expect("...Play left of Skip", play.anchor and play.anchor.relativeTo == skip and play.anchor.relativePoint, "LEFT")
+Expect("...Play left of Previous, Previous left of Skip", play.anchor and play.anchor.relativeTo == controls.previous
+    and controls.previous.anchor.relativeTo == skip and play.anchor.relativePoint, "LEFT")
 local open = controls.open
 Expect("...and left of Play, Open in Azeroth's Compendium, for a quest the tab lists", open ~= nil and open:IsShown()
     and open.anchor and open.anchor.relativeTo == play and open.questID, 101)
@@ -545,7 +573,7 @@ end
 Expect("...and that a right-click switches Read Automatically", saysRightClick, true)
 play.scripts.OnLeave(play)
 skip.scripts.OnEnter(skip)
-Expect("Skip's tooltip names it", skip.tooltip and skip.tooltip.text, _G.SpokenEnv.L.BIND_SKIP)
+Expect("Skip's tooltip names it", skip.tooltip and skip.tooltip.text, _G.SpokenEnv.L.BIND_SKIP_FORWARD)
 skip.scripts.OnLeave(skip)
 play.scripts.OnClick(play, "LeftButton")
 Expect("left-click again stops it", Spoken:GetQueueSize(), 0)
@@ -583,9 +611,9 @@ dui.PlayButton = false
 Bridge:Refresh()
 Expect("with the setting off Play is not there", play:IsShown(), false)
 Expect("...and DialogueUI's own button is given back", DUI.TTSButton:GetAlpha(), 0.6)
-Expect("...the row one button narrower, Open in Azeroth's Compendium moving up beside Skip",
-    controls.frame:GetWidth() .. " " .. tostring(open and open.anchor and open.anchor.relativeTo == skip),
-    (2 * 24 + 4) * round .. " true")
+Expect("...the row one button narrower, Open in Azeroth's Compendium moving up beside Previous",
+    controls.frame:GetWidth() .. " " .. tostring(open and open.anchor and open.anchor.relativeTo == controls.previous),
+    "100 true")
 dui.PlayButton = true
 Bridge:Refresh()
 -- Spoken Quests off: DialogueUI's window as DialogueUI draws it.
@@ -720,7 +748,7 @@ Expect("a voiced quest shows the Report icon", icon ~= nil and icon:IsShown(), t
 Expect("...on DialogueUI's window, which UIParent's hiding leaves up", icon and icon:GetParent(), DUI)
 local _, _, controls = Bridge:PlayButtonState()
 controls = controls or { frame = stub.Widget("Frame"), play = stub.Widget("Button"), skip = stub.Widget("Button") }
-Expect("...at the top right, rightmost in Spoken's row after Play and Skip", icon.anchor and icon.anchor.point
+Expect("...at the top right, rightmost in Spoken's row after Play, Previous and Skip", icon.anchor and icon.anchor.point
     .. " " .. tostring(icon.anchor.relativeTo == controls.frame) .. " " .. tostring(controls.skip.anchor ~= nil and controls.skip.anchor.relativeTo == icon),
     "RIGHT true true")
 Expect("...as large as they are", icon:GetWidth() .. " " .. icon:GetScale(),
@@ -766,7 +794,7 @@ driver.scripts.OnShow(driver)
 Fire(icon, "OnClick")
 local box = Spoken.ContributeBox
 local address, context = H.SplitReportLink(box and box.editBox:GetText())
-Expect("Report opens the quest page's address", address, "https://spoken.rusty.one/quests/r/quest/101/accept")
+Expect("Report opens the quest page's address", address, "https://spoken.quest/quests/r/quest/101/accept")
 Expect("...carrying the addon, the quest and the text on screen", context
     and context:find("\naddon=SpokenQuests/", 1, true) and context:find("\nquest=101\nevent=accept\n", 1, true)
     and context:find("\ntext<<\n", 1, true) and true, true)
@@ -787,6 +815,17 @@ Expect("...and it sends the quest DialogueUI shows", envelope and envelope:match
 world.questID = 101
 DUI:HandleQuestDetail()
 Expect("back on a voiced quest, it reports again", corner.missing, false)
+world.greetingText = "Dark times, friend. Stay on the road."
+-- DialogueUI's greeting and gossip show no Blizzard frame, but the player is still with the NPC.
+world.npcPresent = true
+DUI.handler = "HandleQuestGreeting"
+DUI:HandleQuestGreeting()
+Expect("a quest giver's greeting no pack voices offers it", icon:IsShown() and corner.missing, true)
+Expect("...for the greeting line", Contribute.gossip, true)
+local greeting = VO.Contribute:Capture()
+Expect("...and it sends the greeting DialogueUI shows", greeting and greeting:match("\nquest=") == nil
+    and greeting:match("\nDark times, friend%. Stay on the road%.\n") ~= nil, true)
+world.greetingText = nil
 world.questID = 102
 world.gossipText = "Strange times, friend."
 DUI.handler = "HandleGossip"
@@ -892,6 +931,143 @@ Expect("the Quests page's Read Automatically stays live with DialogueUI's Auto P
 _G.DialogueUI_DB = nil
 
 env.Addon.PlayerStyle = playerStyle
+
+---------------------------------------------------------------- closing with Stop When Window Closes
+-- The order DialogueUI 1.0.7 closes in, as logged in game. Escape and X call HideUI, and
+-- DialogueUI tells the game only once its window has really hidden, so QUEST_FINISHED comes after
+-- the hide. Decline and Accept tell the game first and hide after. With Stop Narration When
+-- Accepting off, an offer's line waits for QUEST_ACCEPTED, which comes after the window is gone.
+do
+    local audio, skin = VO.Addon.db.profile.Audio, env.DialogueUIPlayer
+    _G.DialogueUI_DB = { Theme = 1, FrameSize = 2 }
+    _G.DUIFont_Quest_Paragraph = { GetFont = function() return "Fonts/FRIZQT__.TTF", 14 end }
+    DUI.frameWidth, DUI.frameHeight, DUI.frameOffsetX = 624, 734, 0
+    env.Addon.db.profile.Frame.Style = "dialogueui"
+    env.PlayerFrame:RefreshConfig()
+    local watch = skin.dialogWatches[DUI]
+    local closeEvent
+    -- Not stub.HidePanels: the stub keeps every named frame's shown state there, the narrator's too.
+    local function EndDialog()
+        world.questID = 0
+        for _, name in ipairs({ "QuestFrameDetailPanel", "QuestFrameProgressPanel", "QuestFrameRewardPanel",
+            "QuestFrameGreetingPanel" }) do
+            world.panels[name] = nil
+        end
+        world.gossipText, world.gossipOptions = nil, nil
+        world.npcPresent = false
+    end
+    -- DialogueUI's own OnHide tells the game. The watch is a child, so it hears the hide first.
+    local function Hidden()
+        watch.scripts.OnHide(watch)
+        if closeEvent then
+            local event = closeEvent
+            closeEvent = nil
+            EndDialog()
+            stub.FireEvent(event)
+        end
+    end
+    local function Open(event)
+        Spoken:StopAll()
+        skin:SetVisible(false, true)
+        world.questID = event == "GOSSIP_SHOW" and 0 or 101
+        world.npcGUID = "Creature-0-0-0-0-4321-0"
+        stub.HidePanels()
+        DUI:Show()
+        watch.scripts.OnShow(watch)
+        DUI:SetAlpha(1)
+        DUI.ContentFrame:SetAlpha(1)
+        if event == "GOSSIP_SHOW" then stub.ShowGossip(GREETING) end
+        DUI.handler = event == "GOSSIP_SHOW" and "HandleGossip" or "HandleQuestDetail"
+        DUI[DUI.handler](DUI)
+        -- The game's event, not the handler alone: it opens the offer that QUEST_ACCEPTED settles.
+        stub.FireEvent(event)
+        for _ = 1, 20 do
+            Tick(0.05)
+        end
+        return Spoken:GetCurrent()
+    end
+    -- Runs the frames after a close for `seconds`: whether the narrator showed at any point.
+    local function Watch(seconds)
+        local appeared = false
+        for _ = 1, math.floor(seconds / 0.02 + 0.5) do
+            local wasShown = DUI:IsShown()
+            stub.Advance(0.02)
+            skin:CloseStep(0.02)
+            if wasShown and not DUI:IsShown() then Hidden() end
+            skin:Tick(0.02)
+            appeared = appeared or (skin.frame:IsShown() and (skin.level or 0) > 0)
+        end
+        return appeared
+    end
+    local function Escape(event)
+        closeEvent = event == "GOSSIP_SHOW" and "GOSSIP_CLOSED" or "QUEST_FINISHED"
+        local wasShown = DUI:IsShown()
+        DUI:Hide()
+        if wasShown and not DUI:IsShown() then Hidden() end
+    end
+    local function Decline()
+        EndDialog()
+        stub.FireEvent("QUEST_FINISHED")
+        local wasShown = DUI:IsShown()
+        DUI:Hide()
+        if wasShown and not DUI:IsShown() then Hidden() end
+    end
+
+    -- The quest the tests above left open is closed, so its page reads afresh.
+    world.questID = 0
+    stub.FireEvent("QUEST_FINISHED")
+    stub.Advance(2)
+    audio.StopAudioOnDisengage = true
+    audio.GossipFrequency = VO.Enums.GossipFrequency.Always
+    for _, stopOnAccept in ipairs({ true, false }) do
+        audio.StopOnAccept = stopOnAccept
+        local tag = stopOnAccept and "" or ", Stop Narration When Accepting off"
+        for _, event in ipairs({ "QUEST_DETAIL", "GOSSIP_SHOW" }) do
+            local scenario = "Escape on " .. event .. tag
+            Expect(scenario .. ": the window reads its line", Open(event) ~= nil and skin:Owns(DUI), true)
+            Escape(event)
+            Expect(scenario .. ": the narrator never shows the line", Watch(0.8), false)
+            Expect(scenario .. ": ...which stops", Spoken:GetCurrent(), nil)
+        end
+        Open("QUEST_DETAIL")
+        Decline()
+        Expect("Decline" .. tag .. ": the narrator never shows the line", Watch(0.8), false)
+        Expect("Decline" .. tag .. ": ...which stops", Spoken:GetCurrent(), nil)
+    end
+
+    -- Accepted after the window has gone, the line plays on and the narrator shows it.
+    local line = Open("QUEST_DETAIL")
+    Decline()
+    local early = Watch(0.2)
+    stub.FireEvent("QUEST_ACCEPTED", 101)
+    Expect("Accept, Stop Narration When Accepting off: the narrator waits for the accept", early, false)
+    Expect("...then shows the line", Watch(1.6), true)
+    Expect("...which plays on", Spoken:GetCurrent(), line)
+
+    -- An NPC's gossip still speaking as the window turns to a quest, which closes with it: the
+    -- quest's line stops, the gossip line plays on, and the narrator shows it once the close says so.
+    audio.StopOnAccept = true
+    local gossip = Open("GOSSIP_SHOW")
+    world.questID = 101
+    DUI.handler = "HandleQuestDetail"
+    DUI:HandleQuestDetail()
+    stub.FireEvent("QUEST_DETAIL")
+    VO.Addon:InvokeQuestHandler("QUEST_DETAIL", "test", true)
+    Expect("Escape on a quest after gossip: the gossip line still speaks", Spoken:GetCurrent(), gossip)
+    Escape("QUEST_DETAIL")
+    Watch(0.3)
+    Expect("...plays on after the close", Spoken:GetCurrent(), gossip)
+    Expect("...and the narrator shows it", Watch(1.6), true)
+
+    -- Without Stop When Window Closes the line plays on, so the narrator takes it over at once.
+    audio.StopAudioOnDisengage, audio.StopOnAccept = false, true
+    line = Open("QUEST_DETAIL")
+    Escape("QUEST_DETAIL")
+    Expect("Escape, Stop When Window Closes off: the narrator takes the line over", Watch(0.8), true)
+    Expect("...which plays on", Spoken:GetCurrent(), line)
+    Spoken:StopAll()
+    _G.DialogueUI_DB = nil
+end
 
 if Failures() > 0 then
     print(string.format("\n%d DialogueUI test(s) failed", Failures()))

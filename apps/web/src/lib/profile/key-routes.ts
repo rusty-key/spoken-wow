@@ -9,9 +9,8 @@
  * Only somebody who spends somewhere may store one: a member has no action a key would
  * unblock, so storing their credential would be collecting a secret this app has no use for.
  */
-import { apiKeyStatus, deleteApiKey, storeApiKey } from "@/lib/api-key";
+import { apiKeyStatus, deleteApiKey, storeApiKey, type KeyProvider } from "@/lib/api-key";
 import { currentSpender } from "@/lib/generation/authz";
-import type { Provider } from "@/lib/generation/providers";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 
@@ -36,7 +35,7 @@ const readKey: ReadCredential = (body) => {
  * A key by default; VoiceStudio's is a whole connection.
  */
 export function keyRoutes(
-  provider: Provider,
+  provider: KeyProvider,
   verify: (key: string) => Promise<{ tier: string | null }>,
   read: ReadCredential = readKey,
 ) {

@@ -9,9 +9,14 @@
  * Being a closed set also makes it a whitelist, which is what keeps a slot name safe to use as
  * a path segment. Same reasoning as isSafeAudioPath in range.ts.
  */
+import type { CorpusLine } from "@/lib/corpus";
+import type { Lang } from "@/lib/lang";
+import { memoOn } from "@/lib/memo";
 import { corpus } from "@/lib/quests/catalogue";
 import { hasNarration, NARRATOR_VOICE } from "@/lib/generation/narration";
 
+import { parseCloneName } from "./clone-name";
+import type { Roster } from "./roster";
 import { loadRoster } from "./roster-store";
 
 export type VoiceSlot = {
@@ -29,11 +34,11 @@ export type VoiceSlot = {
  * Alphabetical rather than busiest-first: at fifty-odd voices the list is something you
  * navigate to find one row, and the flavors of a race-gender then sit together.
  *
- * Only generatable lines count: progress text and lines with unresolved template tokens are
- * never voiced. The narrator also reads the stage directions inside other NPCs' lines
- * (generation/narration.ts), so those count towards it as well as the lines it speaks itself.
+ * Only generatable lines count: lines with unresolved template tokens are never voiced. The
+ * narrator also reads the stage directions inside other NPCs' lines (generation/narration.ts),
+ * so those count towards it as well as the lines it speaks itself.
  */
-export async function voiceSlots(): Promise<VoiceSlot[]> {
+function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSlot[] {
   const lines = new Map<string, number>();
   const npcs = new Map<string, Set<number>>();
   const count = (voice: string, npcId: number) => {
@@ -42,36 +47,33 @@ export async function voiceSlots(): Promise<VoiceSlot[]> {
     npcs.get(voice)!.add(npcId);
   };
 
-  for (const line of (await corpus()).lines) {
+  for (const line of corpusLines) {
     if (hasNarration(line.text) && line.voice !== NARRATOR_VOICE) count(NARRATOR_VOICE, line.npcId);
     if (line.generatable) count(line.voice, line.npcId);
   }
 
-  return (await loadRoster()).voiceNames.map((name) => ({
+  return roster.voiceNames.map((name) => ({
     name,
     lineCount: lines.get(name) ?? 0,
     npcCount: npcs.get(name)?.size ?? 0,
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const cacheKey = Symbol.for("wow-voiceover.slots");
-type CacheHolder = { [cacheKey]?: { lines: unknown; roster: unknown; slots: VoiceSlot[] } };
+const slotsKey = Symbol.for("spoken.voice-slots");
 
 /**
  * Tied to the catalogue's own array rather than memoised forever: the counts come from the
  * lines, and the lines are a table now -- an edit that moves a line to another voice moves
- * the counts with it.
+ * the counts with it. Per roster too, as each team's is its own instance.
  */
-export async function slots(): Promise<VoiceSlot[]> {
+export async function slots(lang: Lang): Promise<VoiceSlot[]> {
   const lines = (await corpus()).lines;
   // A voice an admin just added is a slot before any line speaks in it.
-  const roster = await loadRoster();
-  const holder = globalThis as CacheHolder;
-
-  if (!holder[cacheKey] || holder[cacheKey].lines !== lines || holder[cacheKey].roster !== roster) {
-    holder[cacheKey] = { lines, roster, slots: await voiceSlots() };
-  }
-  return holder[cacheKey].slots;
+  const roster = await loadRoster(lang);
+  const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
+  let value = perRoster.get(roster);
+  if (!value) perRoster.set(roster, (value = voiceSlots(lines, roster)));
+  return value;
 }
 
 /**
@@ -85,9 +87,25 @@ export async function slots(): Promise<VoiceSlot[]> {
  * costs a corpus stamp query per call, which /voices paid once per slot and once per voice
  * in the ElevenLabs account, in series.
  */
-export async function isVoiceSlot(name: string): Promise<boolean> {
+export async function isVoiceSlot(name: string, lang: Lang): Promise<boolean> {
   // The roster alone, not isVoice: a model slot (voices.ts isModelVoice) names the voice some
   // lines are in, but nothing may be cloned, cut or uploaded for one until which voice each
   // model gets has been decided.
-  return (await loadRoster()).voiceNames.includes(name);
+  return (await loadRoster(lang)).voiceNames.includes(name);
+}
+
+/**
+ * Which of these clone names (clone-name.ts) name a slot of their language: isVoiceSlot for a
+ * whole ElevenLabs account at once, each language's roster loaded once rather than per voice.
+ */
+export async function slotClones(names: readonly string[]): Promise<Set<string>> {
+  const clones = names.flatMap((name) => {
+    const clone = parseCloneName(name);
+    return clone ? [{ name, ...clone }] : [];
+  });
+  const langs = [...new Set(clones.map((clone) => clone.lang))];
+  const rosters = new Map(
+    await Promise.all(langs.map(async (lang) => [lang, new Set((await loadRoster(lang)).voiceNames)] as const)),
+  );
+  return new Set(clones.filter((clone) => rosters.get(clone.lang)?.has(clone.voice)).map((clone) => clone.name));
 }

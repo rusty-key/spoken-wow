@@ -9,6 +9,7 @@
 import { db } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { saveName } from "@/lib/names/store";
+import { queryAs, readAs } from "@/lib/teams/store";
 
 // Defined in npc.ts, which is free of node imports -- see its own docstring for why that
 // split exists (ContributionTable.tsx, a client component, needs PROVENANCES as a value, and
@@ -16,7 +17,7 @@ import { saveName } from "@/lib/names/store";
 // (not just re-exported) so this file can still use them as it always did, and re-exported so
 // every existing import of these from this module keeps working unchanged.
 import {
-  NPC_KINDS, NPC_ROW_KINDS, PROVENANCES, isProvenance, type NpcKind, type NpcRowKind, type Provenance, type Sex,
+  INT32_MAX, NPC_KINDS, NPC_ROW_KINDS, PROVENANCES, isProvenance, type NpcKind, type NpcRowKind, type Provenance, type Sex,
 } from "./npc";
 
 export { NPC_KINDS, NPC_ROW_KINDS, PROVENANCES, isProvenance };
@@ -40,6 +41,8 @@ export type NpcResolution = {
   build: string | null;
   note: string | null;
   resolvedBy: string | null;
+  /** Bracketed. Every read carries it; optional because tests build a resolution by hand. */
+  direction?: string | null;
   updatedAt: string;
 };
 
@@ -50,7 +53,7 @@ const NAME = `(select e."name" from "entity_name" e
 
 const COLUMNS = `n."npcKind", n."npcId", ${NAME} as "npcName", n."race", n."gender", n."flavor",
                  n."provenance", n."confirmed", n."doubtful", n."modelFileId", n."sex",
-                 n."creatureType", n."build", n."note", n."resolvedBy", n."updatedAt"::text`;
+                 n."creatureType", n."build", n."note", n."resolvedBy", n."direction", n."updatedAt"::text`;
 
 export async function getResolution(kind: NpcRowKind, npcId: number): Promise<NpcResolution | null> {
   const { rows } = await db().query<NpcResolution>(
@@ -75,7 +78,7 @@ export async function getResolution(kind: NpcRowKind, npcId: number): Promise<Np
  * English page.
  */
 export async function upsertResolution(
-  input: Omit<NpcResolution, "updatedAt"> & { nameLang?: Lang },
+  input: Omit<NpcResolution, "updatedAt" | "direction"> & { nameLang?: Lang },
 ): Promise<NpcResolution> {
   // The `where` compares ranks rather than special-casing `moderator`: without it, a `none`
   // write from an older addon that sends no model at all would wipe a `client` or `corpus`
@@ -126,6 +129,77 @@ export async function upsertResolution(
   const stored = await getResolution(input.npcKind, input.npcId);
   if (!stored) throw new Error(`upsertResolution: no row for ${input.npcKind}/${input.npcId}`);
   return stored;
+}
+
+/**
+ * Apart from upsertResolution because a direction is no answer to who the NPC is: no provenance
+ * outranks it and a corpus refresh must not clear it. Leaves updatedAt alone: every catalogue's
+ * stamp reads it, and no catalogue carries directions.
+ */
+export async function setDirection(kind: NpcRowKind, npcId: number, direction: string | null): Promise<void> {
+  await db().query(`update "npc" set "direction" = $3 where "npcKind" = $1 and "npcId" = $2`, [
+    kind,
+    npcId,
+    direction,
+  ]);
+}
+
+type DirectionRow = { npcKind: NpcRowKind; npcId: number; direction: string };
+
+function byNpc(rows: DirectionRow[]): Map<string, string> {
+  return new Map(rows.map((row) => [resolutionKey(row.npcKind, row.npcId), row.direction]));
+}
+
+/** Every NPC's global direction, keyed by resolutionKey. */
+export async function listDirections(): Promise<Map<string, string>> {
+  const { rows } = await db().query<DirectionRow>(
+    `select "npcKind", "npcId", "direction" from "npc" where "direction" is not null`,
+  );
+  return byNpc(rows);
+}
+
+/** The reading team's own directions in `lang`, keyed by resolutionKey. */
+export async function listLanguageDirections(lang: Lang): Promise<Map<string, string>> {
+  return byNpc(
+    await readAs<DirectionRow>(
+      lang,
+      `select "npcKind", "npcId", "direction" from "npc_direction_locale" where "lang" = $1`,
+      [lang],
+    ),
+  );
+}
+
+/** Each NPC's direction as `lang` voices it: the language's own, else the global one. */
+export async function directionsIn(lang: Lang): Promise<Map<string, string>> {
+  if (lang === BASE_LANG) return listDirections();
+  const [global, own] = await Promise.all([listDirections(), listLanguageDirections(lang)]);
+  return new Map([...global, ...own]);
+}
+
+/** The acting team's direction for an NPC in `lang`; null clears it back to the global one. */
+export async function setLanguageDirection(
+  kind: NpcRowKind,
+  npcId: number,
+  lang: Lang,
+  direction: string | null,
+  updatedBy: string,
+): Promise<void> {
+  if (direction === null) {
+    await queryAs(
+      lang,
+      `delete from "npc_direction_locale" where "lang" = $1 and "npcKind" = $2 and "npcId" = $3`,
+      [lang, kind, npcId],
+    );
+    return;
+  }
+  await queryAs(
+    lang,
+    `insert into "npc_direction_locale" ("lang", "npcKind", "npcId", "direction", "updatedBy")
+     values ($1, $2, $3, $4, $5)
+     on conflict ("teamId", "lang", "npcKind", "npcId") do update
+        set "direction" = excluded."direction", "updatedAt" = now(), "updatedBy" = excluded."updatedBy"`,
+    [lang, kind, npcId, direction, updatedBy],
+  );
 }
 
 /**
@@ -181,6 +255,16 @@ export async function getResolutionsById(npcIds: number[]): Promise<Map<number, 
 /** The map key getResolutions returns rows under -- the same pair getResolution takes, joined. */
 export function resolutionKey(npcKind: NpcRowKind, npcId: number): string {
   return `${npcKind}:${npcId}`;
+}
+
+const ID = /^([a-z]+):(\d+)$/;
+
+/** `creature:123` as its kind and id, or null for anything the npc table cannot hold. */
+export function parseResolutionKey(id: string): { npcKind: NpcRowKind; npcId: number } | null {
+  const match = ID.exec(id);
+  if (!match || !(NPC_ROW_KINDS as readonly string[]).includes(match[1])) return null;
+  const npcId = Number(match[2]);
+  return npcId <= INT32_MAX ? { npcKind: match[1] as NpcRowKind, npcId } : null;
 }
 
 /**

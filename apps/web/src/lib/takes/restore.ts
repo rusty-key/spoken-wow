@@ -15,13 +15,19 @@
  * with nothing to play, and the pack would ship a gap where it had audio. Whether a kept
  * clip is really on this machine's disk is not asked -- the player reports a missing file
  * when somebody presses play.
+ *
+ * The one thing a restore may add is the take's pack encoding: a release refuses a live take
+ * without one.
  */
 import "server-only";
 
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
+import { teamOf } from "@/lib/teams/store";
 
-import { setLiveTake, takePath } from "./store";
+import { encodeArchivedForPack, profileOf } from "./encode";
+import { cutArchivedForPack } from "./pieces";
+import { setLiveTake, takePath, takeMaster } from "./store";
 
 export async function restoreTake(
   source: Source,
@@ -35,5 +41,20 @@ export async function restoreTake(
   if (bytes.kind === "gone") {
     throw new Error(`the audio of version ${version} of ${file} was not kept, so it cannot be restored`);
   }
+  // Before the take goes live: a failure after it would report a done restore as failed.
+  const profile = await profileOf(await teamOf(lang));
   await setLiveTake(source, file, version, lang, by);
+  // By its hash rather than by where it is read from: in dual mode a take is read from disk, but
+  // its master is in the bucket too, which is all an encoding needs.
+  const take = await takeMaster(source, file, version, lang);
+  if (take) {
+    await encodeArchivedForPack(source, take.sha256, profile, { lang, file, version });
+    await cutArchivedForPack(source, take.sha256, profile, {
+      lang,
+      file,
+      version,
+      shownText: take.shownText,
+      wordTimes: take.wordTimes,
+    });
+  }
 }

@@ -352,7 +352,7 @@ function Skin:Initialize()
     -- Why the line waits, Stopped and the lines waiting, after the title: each its own text, so
     -- each fades by itself.
     self.stopped = Font(self.title, 12, 1, 1, 1)
-    self.stopped:SetText(format("• (%s)", L.SUBTITLE_STOPPED))
+    self.stopped:SetText(format("· (%s)", L.SUBTITLE_STOPPED))
     self.stopped:Hide()
     self.count = Font(self.title, 12, 1, 1, 1)
     self.count:Hide()
@@ -373,22 +373,28 @@ function Skin:Initialize()
     self.progress = Actions.ProgressBar(content)
     self.controls = CreateFrame("Frame", nil, content)
     self.controls:SetHeight(1)
+    self.pauseButton = Actions.PauseButton(self.controls, function() return self:HasClip() end,
+        function() self:UpdateControls() end)
+    -- Shown by ConfigureActions, for a line kept as pieces.
+    self.pauseButton:Hide()
     local play = Actions.StopButton(self.controls, function() return self:HasClip() end,
         function() self:UpdateControls() end)
-    self.play, self.skip = play, Actions.SkipButton(self.controls)
-    self.buttons = { self.play, self.skip }
+    self.play, self.previous, self.skip = play, Actions.PreviousButton(self.controls), Actions.SkipButton(self.controls)
+    self.eject = Actions.EjectButton(self.controls)
+    self.buttons = { self.previous, self.play, self.skip, self.eject }
     Actions:Build(frame)
 
     -- No scrollbar: the captions scroll themselves on the wheel.
 end
 
 --- DialogueUI's own window open over this one, which then stays hidden: the dialog shows the line.
---- Not while this one sits on the dialog (Show Spoken Over DialogueUI).
+--- Not while this one sits on the dialog (Show Spoken Over DialogueUI). Closed, it still covers a
+--- line its module is about to stop.
 function Skin:Covered()
     for _, dialog in ipairs(self.dialogs or {}) do
         if dialog:IsShown() and self.frame:GetParent() ~= dialog then return true end
     end
-    return false
+    return self:HeldByWindow(PlayerFrame:Current())
 end
 
 function Skin:StartDrag()
@@ -564,7 +570,8 @@ function Skin:ConfigurePortrait()
 end
 
 function Skin:ConfigureActions()
-    self.row = Actions:HeaderControls(self.frame, self.controls, { self.play, self.skip }, self.clip)
+    self.row = Actions:HeaderControls(self.frame, self.controls,
+        Actions.WithPause(self.pauseButton, self.buttons, self.play, self.clip), self.clip)
     self:LayoutControls()
 end
 
@@ -597,6 +604,7 @@ function Skin:UpdateControls(relayout)
     if not self.clip then return end
     local paused = SoundQueue:IsPaused()
     Actions.SetPlayGlyph(self.play, Actions.HeadState())
+    Actions.SetPauseGlyph(self.pauseButton)
     self.title.text:SetText(Label(self.clip))
     Addon:ClipFont(self.title.text, self.clip)
     -- Why it has not started (the NPC's own greeting first, a fight), as every style says.
@@ -604,6 +612,7 @@ function Skin:UpdateControls(relayout)
     self.tail:SetStopped(paused)
     self:Count(Waiting())
     Actions.SetPausable(self.buttons)
+    Actions.SetPausable({ self.pauseButton })
     if relayout then self:LayoutControls() end
 end
 
@@ -633,7 +642,7 @@ end
 -- What the pointer lights, presses or scrolls in the window: a button pressed or lit changes its
 -- textures, which must not happen while it is one image.
 local function Clickables(self)
-    local list = { self.frame, self.play, self.skip, Transcript.frame }
+    local list = { self.frame, self.pauseButton, self.play, self.skip, Transcript.frame }
     for _, button in ipairs(self.row or {}) do table.insert(list, button) end
     return list
 end
@@ -852,8 +861,8 @@ function Skin:EndFade()
     end
 end
 
---- After the title: why the line waits, "• (Stopped)" while it is stopped, and the lines waiting
---- behind it, "• +N". The title is cut short, not these.
+--- After the title: why the line waits, "· (Stopped)" while it is stopped, and the lines waiting
+--- behind it, "· +N". The title is cut short, not these.
 function Skin:Count(waiting)
     local tail = self.tail
     tail:SetCount(waiting)
@@ -881,7 +890,7 @@ function Skin:Tick(elapsed)
     if preparing then
         preparing.waited = preparing.waited + elapsed
         local still = self:Still()
-        if still or preparing.waited >= PREPARE_MOST then
+        if (still or preparing.waited >= PREPARE_MOST) and not self:AwaitsDialog(PlayerFrame:Current()) then
             self.preparing = nil
             self:StartFade(not still)
         end

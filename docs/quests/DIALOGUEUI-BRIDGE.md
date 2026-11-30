@@ -5,12 +5,12 @@ frames with its own window. While that window is open it also hides the rest of 
 which hides Spoken's window or subtitles. `addons/Spoken_Quests/UI/DialogueUIBridge.lua`
 brings back what was hidden, inside DialogueUI's window:
 
-- **Mark the words being read.** DialogueUI's own quest and gossip text follows the line the
-  way Spoken's captions do. Spoken's **Type Words Out** types it out as the voice reaches each
-  word, and its **Highlight Words** lights the word being read. **Mark Words in DialogueUI**
-  turns the marking on or off, and which kind it is follows those two settings on Spoken's
-  page. The light is
-  gold on DialogueUI's dark theme and deep red on its parchment theme, where gold is hard to read.
+- **Mark the words being read.** DialogueUI's own quest and gossip text follows the line the way
+  Spoken's captions do. Spoken's **Type Words Out** types it out as the voice reaches each letter or
+  word selected by **Type Out By**, and its **Highlight Words** lights the word being read. **Mark
+  Words in DialogueUI** turns the marking on or off, and which kind it is follows those settings on
+  Spoken's page. The light is gold on DialogueUI's dark theme and deep red on its parchment theme,
+  where gold is hard to read.
 - **Keep the words in view.** Long text scrolls to the paragraph being read whenever reading
   moves to another paragraph.
 - **Spoken's controls on the title line.** At the top right of DialogueUI's window, on the line
@@ -77,13 +77,13 @@ All of these are checked once at login. If any is missing, the module does nothi
 settings panel says that DialogueUI's version isn't recognised.
 
 **Timing and matching.** The timing is the captions' own estimate, read through
-`Spoken:GetCaption()`, which also says whether Highlight Words and Type Words Out are on. It
-is worked out on every call rather than read from the captions, which stop updating while
-DialogueUI hides their window. Each line of DialogueUI's text is split with
-`Spoken:SplitCaption()`, the same splitter the captions use, so Chinese is matched character
-by character. The matching and marking below are Spoken's (`UI/WordMarks.lua`), reached through
-`Spoken:WordMarks()`, so another window's text can be marked the same way. The caption's words are matched in order against
-DialogueUI's words:
+`Spoken:GetCaption()`, which also says whether Highlight Words and Type Words Out are on and whether
+to type by letter or by word. It is worked out on every call rather than read from the captions,
+which stop updating while DialogueUI hides their window. Each line of DialogueUI's text is split
+with `Spoken:SplitCaption()`, the same splitter the captions use, so Chinese is matched character by
+character. The matching and marking below are Spoken's (`UI/WordMarks.lua`), reached through
+`Spoken:WordMarks()`, so Spoken Readables' book view marks its text the same way. The caption's words are
+matched in order against DialogueUI's words:
 
 - A match may skip a few words. This covers the NPC name DialogueUI can put in front of the
   text, and a hint above it.
@@ -181,6 +181,13 @@ quest closes it. That comes from DialogueUI's "TTS Auto Stop" setting, which is 
 even with its text-to-speech off. Obeying it would cut every line short at the accept, so
 whether closing the dialog stops the line is left to Spoken Quests' own **Stop When Window
 Closes**.
+
+That stop comes with the game's `QUEST_FINISHED` or `GOSSIP_CLOSED`, which DialogueUI sends only
+once its window has hidden when the player closes it (Escape, X), and after which an offer or a
+turn-in still waits out the accept grace with Stop Narration When Accepting off. The DialogueUI
+narrator would show the line in between. So the quests and gossip sources answer
+`endsWithWindow` (`Addon:EndsWithWindow`), and the narrator neither takes such a line over from
+the closing window nor shows it until it is gone, or until an accept lets it play on.
 
 **Auto Play.** DialogueUI's autoplay calls the provider's Play after asking it for its delay,
 which a click on its button never does. That call is always ignored: Spoken Quests' own

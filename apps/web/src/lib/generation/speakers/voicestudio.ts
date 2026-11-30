@@ -116,7 +116,7 @@ export async function checkVoiceStudio(
 }
 
 async function listProfiles(service: Service, fetchImpl: Fetch, lang: Lang): Promise<ReadonlyMap<string, string>> {
-  const [profiles, roster] = await Promise.all([fetchProfiles(service, fetchImpl), loadRoster()]);
+  const [profiles, roster] = await Promise.all([fetchProfiles(service, fetchImpl), loadRoster(lang)]);
   const slots = new Set(roster.voiceNames);
   const found = new Map<string, string>();
   for (const profile of profiles) {

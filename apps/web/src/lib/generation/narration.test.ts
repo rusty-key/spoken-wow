@@ -6,6 +6,8 @@ import {
   directionFor,
   audioTags,
   hasNarration,
+  narratorOnly,
+  npcDirection,
   restoresOnlyNarration,
   segments,
   voiceAfter,
@@ -31,6 +33,23 @@ describe("audioTags", () => {
   it("leaves an unbalanced bracket alone rather than guessing", () => {
     expect(audioTags("What < is this")).toBe("What < is this");
   });
+
+  it("takes a lowercase letter in any script for a sound", () => {
+    expect(audioTags("<hic>")).toBe("[hic]");
+    // viVN: a lowercase accented first letter is still a lowercase letter.
+    expect(audioTags("<thì thầm>")).toBe("[thì thầm]");
+  });
+
+  it("takes a short word in a script with no case for a sound too", () => {
+    // Every caseless sound in the corpus is three characters or fewer, and its shortest
+    // caseless direction is six.
+    expect(audioTags("<嗝>")).toBe("[嗝]");
+    expect(audioTags("呃。<咳嗽>")).toBe("呃。[咳嗽]");
+    expect(audioTags("<猪哼声>")).toBe("[猪哼声]");
+    expect(audioTags("<콜록>")).toBe("[콜록]");
+    // Past that line: a direction, and it stays bracketed for the narrator.
+    expect(audioTags("<他打开纸条。>")).toBe("<他打开纸条。>");
+  });
 });
 
 describe("segments", () => {
@@ -38,6 +57,25 @@ describe("segments", () => {
     expect(segments("Excellent.\n\n<He opens the note.>")).toEqual([
       { speaker: "npc", text: "Excellent." },
       { speaker: "narrator", text: "He opens the note." },
+    ]);
+  });
+
+  it("hands a bracketed span to the narrator wherever case cannot decide", () => {
+    // zhCN and zhTW: no lowercase letter exists, so no span can be a sound.
+    expect(segments(audioTags("唉。<他打开纸条。>好了。"))).toEqual([
+      { speaker: "npc", text: "唉。" },
+      { speaker: "narrator", text: "他打开纸条。" },
+      { speaker: "npc", text: "好了。" },
+    ]);
+    expect(segments(audioTags("<薩爾低吼着。>"))).toEqual([
+      { speaker: "narrator", text: "薩爾低吼着。" },
+    ]);
+    // ruRU and viVN: case exists, just not in ASCII, so an accented capital is not lowercase.
+    expect(segments(audioTags("<Он разворачивает записку.>"))).toEqual([
+      { speaker: "narrator", text: "Он разворачивает записку." },
+    ]);
+    expect(segments(audioTags("<Ánh mắt nàng…>"))).toEqual([
+      { speaker: "narrator", text: "Ánh mắt nàng…" },
     ]);
   });
 
@@ -66,6 +104,10 @@ describe("segments", () => {
   it("leaves an unbalanced bracket in the spoken text rather than guessing", () => {
     // The gate refuses this line anyway; inventing a closing bracket here would hide that.
     expect(segments("What < is this")).toEqual([{ speaker: "npc", text: "What < is this" }]);
+  });
+
+  it("makes no narrator turn out of <>", () => {
+    expect(segments("A <> B")).toEqual([{ speaker: "npc", text: "A <> B" }]);
   });
 
   it("leaves a lowercase sound with the npc", () => {
@@ -106,6 +148,27 @@ describe("hasNarration", () => {
   });
 });
 
+describe("narratorOnly", () => {
+  it("is true for a narrator line with no stretch handed to another voice", () => {
+    expect(narratorOnly("narrator-male", "A worn note lies here.")).toBe(true);
+    expect(narratorOnly("narrator-male", "<The box hums.> It is warm.")).toBe(true);
+    expect(narratorOnly("narrator-male", "_narrator-male_ It is warm.")).toBe(true);
+  });
+
+  it("is false for an NPC's line, stage directions or not", () => {
+    expect(narratorOnly("dwarf-male-gruff", "Aye, lad.")).toBe(false);
+    expect(narratorOnly("dwarf-male-gruff", "<He spits.> Aye, lad.")).toBe(false);
+  });
+
+  it("is true for an NPC's line that is nothing but a stage direction", () => {
+    expect(narratorOnly("dwarf-male-gruff", "<The box hums softly.>")).toBe(true);
+  });
+
+  it("is false for a narrator line a marker hands to an NPC's voice", () => {
+    expect(narratorOnly("narrator-male", "The box crackles. _goblin-male-zany_ Hello, friend!")).toBe(false);
+  });
+});
+
 describe("restoresOnlyNarration", () => {
   const corpus = "A crystal fragment.";
 
@@ -132,6 +195,46 @@ describe("accentTagged", () => {
   it("prefixes the tag to a plain line", () => {
     expect(accentTagged("Welcome to Ironforge.", "[Scottish accent]")).toBe(
       "[Scottish accent] Welcome to Ironforge.",
+    );
+  });
+
+  it("sends the race's tag once per stretch, not per sentence", () => {
+    expect(accentTagged("Aye. Off with ye.", "[Scottish accent]")).toBe("[Scottish accent] Aye. Off with ye.");
+  });
+
+  it("repeats an NPC's direction before every sentence, which eleven_v4 otherwise forgets", () => {
+    expect(accentTagged("Ahoy. Ye'll do!\n\nWhat say \"ye?\" Go.", "[Scottish accent]", { npc: "[pirate accent]" })).toBe(
+      "[Scottish accent] [pirate accent] Ahoy. [pirate accent] Ye'll do!\n\n[pirate accent] What say \"ye?\" [pirate accent] Go.",
+    );
+    expect(accentTagged("Ahoy. Go.", undefined, { npc: "[pirate accent]" })).toBe(
+      "[pirate accent] Ahoy. [pirate accent] Go.",
+    );
+  });
+
+  it("does not end a sentence at an ellipsis, spaced or not", () => {
+    expect(accentTagged("Adventurer... yeah. Aye.", undefined, { npc: "[pirate]" })).toBe(
+      "[pirate] Adventurer... yeah. [pirate] Aye.",
+    );
+    expect(accentTagged("Well. . . maybe. Aye.", undefined, { npc: "[pirate]" })).toBe(
+      "[pirate] Well. . . maybe. [pirate] Aye.",
+    );
+  });
+
+  it("does not end a sentence after a title", () => {
+    expect(accentTagged("Ask Mr. Flint and Mrs. Dalson. Go.", undefined, { npc: "[pirate]" })).toBe(
+      "[pirate] Ask Mr. Flint and Mrs. Dalson. [pirate] Go.",
+    );
+  });
+
+  it("does not split a direction at its own full stop", () => {
+    expect(accentTagged("Hello. Bye.", undefined, { npc: "[quiet. Slow]" })).toBe(
+      "[quiet. Slow] Hello. [quiet. Slow] Bye.",
+    );
+  });
+
+  it("leaves an NPC's direction off a stretch a marker hands to another slot", () => {
+    expect(accentTagged("Aye. _goblin-male-zany_ Wizbang. Here!", undefined, { npc: "[pirate]" })).toBe(
+      "[pirate] Aye. _goblin-male-zany_ Wizbang. Here!",
     );
   });
 
@@ -200,20 +303,20 @@ describe("voice markers", () => {
 
   it("gives a marked stretch its own race's accent", () => {
     const tags = { dwarf: "[Scottish accent]", goblin: "[fast, nasal]" };
-    expect(accentTagged("Aye. _goblin-male-zany_ Wizbang here!", tags.dwarf, tags)).toBe(
+    expect(accentTagged("Aye. _goblin-male-zany_ Wizbang here!", tags.dwarf, { raceTags: tags })).toBe(
       "[Scottish accent] Aye. _goblin-male-zany_ [fast, nasal] Wizbang here!",
     );
   });
 
   it("gives a marked stretch its own flavor's direction after its race's", () => {
     const tags = { goblin: "[fast, nasal]", "goblin-male-zany": "[manic]" };
-    expect(accentTagged("Hm. _goblin-male-zany_ Wizbang here!", undefined, tags)).toBe(
+    expect(accentTagged("Hm. _goblin-male-zany_ Wizbang here!", undefined, { raceTags: tags })).toBe(
       "Hm. _goblin-male-zany_ [fast, nasal] [manic] Wizbang here!",
     );
   });
 
   it("leaves a stretch untagged when the marked race has no direction", () => {
-    expect(accentTagged("Aye. _narrator-male_ He left.", "[Scottish accent]", {})).toBe(
+    expect(accentTagged("Aye. _narrator-male_ He left.", "[Scottish accent]", { raceTags: {} })).toBe(
       "[Scottish accent] Aye. _narrator-male_ He left.",
     );
   });
@@ -243,6 +346,26 @@ describe("directionFor", () => {
 
   it("does not read a race's direction twice for a slot named by the race alone", () => {
     expect(directionFor("dwarf", tags)).toBe("[Scottish accent]");
+  });
+});
+
+describe("npcDirection", () => {
+  const directions = new Map([["creature:1", "[pirate accent]"], ["creature:2", "[pirate accent]"], ["creature:3", "[lisp]"]]);
+  const npc = (npcId: number) => ({ npcType: "creature" as const, npcId });
+
+  it("is the NPC's direction for a file only it speaks", () => {
+    expect(npcDirection([npc(1)], directions)).toBe("[pirate accent]");
+    expect(npcDirection([npc(4)], directions)).toBeUndefined();
+  });
+
+  it("holds for a shared file only when every NPC on it has the same one", () => {
+    expect(npcDirection([npc(1), npc(2)], directions)).toBe("[pirate accent]");
+    expect(npcDirection([npc(1), npc(4)], directions)).toBeUndefined();
+    expect(npcDirection([npc(1), npc(3)], directions)).toBeUndefined();
+  });
+
+  it("keys by kind as well as id", () => {
+    expect(npcDirection([{ npcType: "gameobject" as const, npcId: 1 }], directions)).toBeUndefined();
   });
 });
 

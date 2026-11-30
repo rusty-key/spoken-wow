@@ -2,32 +2,64 @@
 
 import { useState } from "react";
 
+import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ApiKeyStatus } from "@/lib/api-key";
-import { PROVIDER_NAME, type Provider } from "@/lib/generation/providers";
+import { fill } from "@/lib/site-text/format";
+import { KEY_PROVIDER_NAME, type KeyProvider } from "@/lib/generation/providers";
+import type { UiText } from "@/lib/ui-text/en";
 
 import { useStoredCredential } from "./useStoredCredential";
 
 // VoiceStudio stores a connection rather than a key.
-type StoredProvider = Exclude<Provider, "voicestudio">;
+type StoredProvider = Exclude<KeyProvider, "voicestudio">;
 
-/** What differs between the two providers' sections: the words, and where the key goes. */
+type KeyWords = UiText["apiKeys"];
+
+/** What differs between the providers' sections: where the key goes, and which words say what. */
 const COPY: Record<
   StoredProvider,
-  { endpoint: string; mask: string; placeholder: string; checked: string }
+  {
+    endpoint: string;
+    mask: string;
+    before: keyof KeyWords;
+    after: keyof KeyWords;
+    placeholder: keyof KeyWords;
+    checked: `keyChecked${string}` & keyof UiText["profile"];
+  }
 > = {
   elevenlabs: {
     endpoint: "/api/profile/api-key",
     mask: "sk_…••••",
-    placeholder: "sk_…",
-    checked: "Checked against ElevenLabs before it is stored, which costs no credits.",
+    before: "elevenLabsBefore",
+    after: "elevenLabsAfter",
+    placeholder: "placeholderEleven",
+    checked: "keyCheckedEleven",
   },
   fish: {
     endpoint: "/api/profile/fish-key",
     mask: "••••",
-    placeholder: "fish.audio API key",
-    checked: "Checked against fish.audio before it is stored, which costs nothing.",
+    before: "fishBefore",
+    after: "fishAfter",
+    placeholder: "placeholderFish",
+    checked: "keyCheckedFish",
+  },
+  gemini: {
+    endpoint: "/api/profile/gemini-key",
+    mask: "••••",
+    before: "geminiBefore",
+    after: "geminiAfter",
+    placeholder: "placeholderGemini",
+    checked: "keyCheckedGemini",
+  },
+  anthropic: {
+    endpoint: "/api/profile/anthropic-key",
+    mask: "sk-ant-…••••",
+    before: "anthropicBefore",
+    after: "anthropicAfter",
+    placeholder: "placeholderAnthropic",
+    checked: "keyCheckedAnthropic",
   },
 };
 
@@ -46,11 +78,13 @@ export default function ApiKeySection({
   initial: ApiKeyStatus | null;
   provider?: StoredProvider;
 }) {
+  const t = useUiText();
+  const words = t.apiKeys;
   const copy = COPY[provider];
   const { status, replacing, setReplacing, busy, error, setError, save, remove } = useStoredCredential(
     initial,
     copy.endpoint,
-    "key",
+    { save: words.couldNotSave, remove: words.couldNotRemove },
   );
   const [entry, setEntry] = useState("");
 
@@ -63,25 +97,12 @@ export default function ApiKeySection({
   return (
     // Anchored so /voices can send somebody straight to the key its Activate is waiting on.
     <section id={`${provider}-key`} className="max-w-xl scroll-mt-20">
-      <h2 className="mb-1 font-medium">{PROVIDER_NAME[provider]} key</h2>
-      {provider === "elevenlabs" ? (
-        <p className="text-muted-foreground mb-4 text-sm">
-          Regenerating a line, cloning a voice and previewing a pronunciation all spend credits
-          from <strong className="text-foreground">your own</strong> ElevenLabs account, so this
-          site needs a key of yours. It is encrypted before it is stored and is never shown
-          again — only its last four characters. Find yours under your ElevenLabs profile, in
-          API keys.
-        </p>
-      ) : (
-        <p className="text-muted-foreground mb-4 text-sm">
-          fish.audio is a second generator, spent from{" "}
-          <strong className="text-foreground">your own</strong> prepaid fish.audio balance by
-          the byte of text. It is optional: without a key everything here uses ElevenLabs, and with one you choose it
-          per language on Voices. Like
-          the ElevenLabs key it is encrypted before it is stored and never shown again. Find
-          yours on fish.audio, under API keys.
-        </p>
-      )}
+      <h2 className="mb-1 font-medium">{fill(words.title, { provider: KEY_PROVIDER_NAME[provider] })}</h2>
+      <p className="text-muted-foreground mb-4 text-sm">
+        {words[copy.before]}
+        <strong className="text-foreground">{t.profile.yourOwn}</strong>
+        {words[copy.after]}
+      </p>
 
       {error && (
         <p role="alert" className="text-destructive mb-3 text-sm">
@@ -96,10 +117,10 @@ export default function ApiKeySection({
             {status.hint}
           </span>
           <span className="text-muted-foreground ml-3 text-xs">
-            {status.tier && <>{status.tier} plan · </>}
+            {status.tier && <>{fill(words.planTier, { tier: status.tier })} · </>}
             {status.verifiedAt
-              ? `verified ${new Date(status.verifiedAt).toISOString().slice(0, 10)}`
-              : "not verified"}
+              ? fill(words.verified, { when: new Date(status.verifiedAt).toISOString().slice(0, 10) })
+              : words.notVerified}
           </span>
         </p>
       )}
@@ -110,13 +131,13 @@ export default function ApiKeySection({
             type="password"
             value={entry}
             autoComplete="off"
-            placeholder={copy.placeholder}
-            aria-label={`${PROVIDER_NAME[provider]} API key`}
+            placeholder={words[copy.placeholder]}
+            aria-label={fill(t.profile.addKey, { provider: KEY_PROVIDER_NAME[provider] })}
             onChange={(event) => setEntry(event.target.value)}
             className="w-80 font-mono"
           />
           <Button type="button" disabled={busy || entry.trim() === ""} onClick={saveEntry}>
-            {busy ? "Checking…" : "Save"}
+            {busy ? words.checking : words.save}
           </Button>
           {replacing && (
             <Button
@@ -128,20 +149,20 @@ export default function ApiKeySection({
                 setError(null);
               }}
             >
-              Cancel
+              {words.cancel}
             </Button>
           )}
           <span className="text-muted-foreground w-full text-xs">
-            {copy.checked}
+            {t.profile[copy.checked]}
           </span>
         </div>
       ) : (
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" onClick={() => setReplacing(true)}>
-            Replace
+            {words.replace}
           </Button>
           <Button type="button" variant="outline" disabled={busy} onClick={remove}>
-            Remove
+            {words.remove}
           </Button>
         </div>
       )}

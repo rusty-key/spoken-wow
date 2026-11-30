@@ -71,7 +71,7 @@ VERSION="${VERSION:-2.0.0}"
 # it with PACKS=all when you want the whole thing in one folder locally, which is also the fast
 # way to try an encode change.
 PACKS="${PACKS:-alliance horde shared gossip}"
-ENCODE="${ENCODE:-ogg-q0-44k}"
+ENCODE="${ENCODE:-}"
 ZIP="${ZIP:-1}"
 # Distinguishes the zips of two profiles built from the same module name, so one profile's
 # build does not overwrite another's in dist/.
@@ -97,9 +97,9 @@ THRESHOLD="${THRESHOLD:-80}"
 LANGUAGE="${LANGUAGE:-enUS}"
 if [ "$LANGUAGE" != enUS ]; then
   STORE="$REPO/build/quests/$LANGUAGE/audio"
-  PACKS="$(node "$REPO/scripts/lib/packs.mjs" list quests "$LANGUAGE" | tr '\n' ' ')"
+  PACKS="$(node "$REPO/scripts/lib/packs.mjs" list quests "$LANGUAGE" curseforge | tr '\n' ' ')"
 fi
-# A language's Gossip pack - or its All pack, when it ships as one - also carries that language's
+# A language's Gossip pack also carries that language's
 # gossip text, so a client in it matches the NPC's words (tts_cli/locale_text.py). make writes
 # the file first (export-locale-text).
 # A language no client runs in has none: no client shows its words to match.
@@ -108,12 +108,14 @@ CLIENT_LANGUAGE="$(node --input-type=module -e 'const { isClientLocale } = await
 if [ "$CLIENT_LANGUAGE" = no ]; then
   LOCALE_TEXT=""
 fi
-if [ "$LANGUAGE" != enUS ] && [ -n "$LOCALE_TEXT" ] && [[ " $PACKS " == *" gossip "* || " $PACKS " == *" all "* ]] \
+if [ "$LANGUAGE" != enUS ] && [ -n "$LOCALE_TEXT" ] && [[ " $PACKS " == *" gossip "* ]] \
     && [ ! -f "$LOCALE_TEXT" ]; then
   echo "error: no $LANGUAGE gossip text at $LOCALE_TEXT -- run: make quests-export-locale-text LOCALE=$LANGUAGE" >&2
   exit 1
 fi
 pack_field() { node "$REPO/scripts/lib/packs.mjs" get quests "$LANGUAGE" "$1" "$2"; }
+# The team's profile by default, as scripts/audio/sounds.mjs wrote it beside the clips.
+ENCODE="${ENCODE:-$(cat "$STORE/encoding.txt" 2>/dev/null || echo ogg-q0-44k)}"
 
 # Transcoded clips, kept between runs. A sibling of dist/ and of the store, for the
 # reason web/src/lib/paths.ts gives about audio-history: anything living under
@@ -140,9 +142,11 @@ OGG_FLAGS=""
 case "$ENCODE" in
   ogg-q-1-22k) FORMAT=ogg; OGG_FLAGS="-q -1 --resample 22050";;
   ogg-q0-44k)  FORMAT=ogg; OGG_FLAGS="-q 0";;
+  # ogg-q0-44k through the filters scripts/lib/encodings.mjs measures for each clip.
+  ogg-q0-44k-soft) FORMAT=ogg; OGG_FLAGS="-q 0";;
   vbr-v6)      FORMAT=mp3;;
   copy)        FORMAT=mp3;;
-  *) echo "error: unknown ENCODE '$ENCODE' (expected: ogg-q-1-22k, ogg-q0-44k, vbr-v6, copy)" >&2
+  *) echo "error: unknown ENCODE '$ENCODE' (expected: ogg-q-1-22k, ogg-q0-44k, ogg-q0-44k-soft, vbr-v6, copy)" >&2
      exit 1;;
 esac
 
@@ -177,8 +181,10 @@ count="$(wc -l <"$plan" | tr -d ' ')"
 # Directories first in one pass, so placing the clips below is a flat run of cp rather
 # than thousands of mkdir processes.
 rsync -a -f'+ */' -f'- *' "$STORE/" "$staging/"
-# The takes' word times, written beside the clips by scripts/audio/sounds.mjs.
-[ ! -f "$STORE/word-times.json" ] || cp "$STORE/word-times.json" "$staging/"
+# The tables written beside the clips by scripts/audio/sounds.mjs.
+for table in word-times take-text line-text quest-titles; do
+  [ ! -f "$STORE/$table.json" ] || cp "$STORE/$table.json" "$staging/"
+done
 
 if [ "$ENCODE" = copy ]; then
   echo "copying $count masters (ENCODE=copy)..."
@@ -205,7 +211,7 @@ else
     # an incremented shell variable would die with it.
     progress="$(mktemp)"
     export CACHE="$cache" PROGRESS="$progress" TOTAL="$encoded" \
-           FORMAT="$FORMAT" OGG_FLAGS="$OGG_FLAGS"
+           FORMAT="$FORMAT" OGG_FLAGS="$OGG_FLAGS" ENCODE="$ENCODE" REPO="$REPO"
     encode_one() {
       # Via .part and mv, so an interrupted run cannot leave a truncated file under a
       # name claiming to be a complete encode of that checksum. The pid is in there too,
@@ -214,9 +220,19 @@ else
       # one it knows.
       local part="$CACHE/$2.$$.part"
       if [ "$FORMAT" = ogg ]; then
+        local filter=() chain
+        if [ "$ENCODE" = ogg-q0-44k-soft ]; then
+          # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
+          chain="$(node --input-type=module -e '
+            const { filterArgs } = await import(process.argv[1]);
+            console.log((await filterArgs(process.argv[2], ["-f", "mp3", "-i", process.argv[3]]))[1]);
+          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1")" && [ -n "$chain" ] \
+            || { echo "error: measuring $1 for $ENCODE failed" >&2; exit 1; }
+          filter=(-af "$chain")
+        fi
         # Unquoted on purpose: OGG_FLAGS is several arguments, set by this script and
         # nothing else.
-        ffmpeg -nostdin -loglevel error -f mp3 -i "$1" -ac 1 -f wav - \
+        ffmpeg -nostdin -loglevel error -f mp3 -i "$1" ${filter[@]+"${filter[@]}"} -ac 1 -f wav - \
           | oggenc -Q $OGG_FLAGS -o "$part" -
       else
         ffmpeg -nostdin -loglevel error -f mp3 -i "$1" \
@@ -306,15 +322,12 @@ for pack in $PACKS; do
 
   version="$VERSION"
   language_args=()
-  build_pack="$pack"
   if [ "$LANGUAGE" != enUS ]; then
     module="$(pack_field "$pack" folder)"
-    # A Shared page that holds every quest builds the quests slice (scripts/lib/packs.mjs).
-    build_pack="$(pack_field "$pack" build)"
     title="$(pack_field "$pack" name)"
     version="$(pack_field "$pack" version)"
     language_args=(--language "$LANGUAGE")
-    if [ -n "$LOCALE_TEXT" ] && { [ "$pack" = gossip ] || [ "$pack" = all ]; }; then language_args+=(--locale-text "$LOCALE_TEXT"); fi
+    if [ -n "$LOCALE_TEXT" ] && [ "$pack" = gossip ]; then language_args+=(--locale-text "$LOCALE_TEXT"); fi
   fi
 
   echo
@@ -322,7 +335,7 @@ for pack in $PACKS; do
   # ${language_args[@]+...} rather than a bare expansion: macOS's bash 3.2 raises "unbound
   # variable" under set -u when a plain "${arr[@]}" is empty, which it is on every English build.
   (cd "$QUESTS" && "$PYTHON" cli-main.py build --store "$staging" --dist "$DIST" \
-    --module "$module" --version "$version" --pack "$build_pack" ${title:+--module-title "$title"} \
+    --module "$module" --version "$version" --pack "$pack" ${title:+--module-title "$title"} \
     "${language_args[@]+"${language_args[@]}"}")
 
   echo "  module size: $(du -sh "$DIST/$module" | cut -f1)  (store: $(du -sh "$STORE" | cut -f1))"
@@ -344,17 +357,18 @@ for pack in $PACKS; do
   echo "  ==> $zip_path ($(du -h "$zip_path" | cut -f1))"
 done
 
-# THE GITHUB BUNDLE. English quests go to GitHub as one download, but one holding the four split
+# THE GITHUB BUNDLE. A language's quests go to GitHub as one download, but one holding the four split
 # packs' own folders rather than a fifth folder with every line: the same folders CurseForge
 # installs, so a player who takes one channel and then the other overwrites them instead of
 # installing every line twice. Made from the folders this run just built, so it is only made
 # when the run built all four; scripts/lib/packs.mjs names the zip and the folders in it.
-if [ "$ZIP" = 1 ] && [ "$LANGUAGE" = enUS ] && [ -z "$MODULE_NAME" ] && [ -z "$LABEL" ]; then
-  bundled="$(node "$REPO/scripts/lib/packs.mjs" get quests enUS all bundles)"
+if [ "$ZIP" = 1 ] && [ -z "$MODULE_NAME" ] && [ -z "$LABEL" ]; then
+  bundled="$(node "$REPO/scripts/lib/packs.mjs" get quests "$LANGUAGE" all bundles)"
   built=1
   for pack in alliance horde shared gossip; do [[ " $PACKS " == *" $pack "* ]] || built=0; done
   if [ "$built" = 1 ] && [ "$MODULE" = SpokenQuestsAudio ]; then
-    bundle_path="$(cd "$DIST" && pwd)/$(node "$REPO/scripts/lib/packs.mjs" get quests enUS all folder)-$VERSION.zip"
+    if [ "$LANGUAGE" = enUS ]; then bundle_version="$VERSION"; else bundle_version="$(pack_field all version)"; fi
+    bundle_path="$(cd "$DIST" && pwd)/$(pack_field all folder)-$bundle_version.zip"
     rm -f "$bundle_path"
     echo
     echo "bundling $bundled into $(basename "$bundle_path")..."

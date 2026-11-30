@@ -2,21 +2,30 @@
 
 import { forwardRef, useCallback, useMemo } from "react";
 
-import DateChip from "@/components/DateChip";
-import { MadeByChips } from "@/components/MadeBy";
-import RecordedChip from "@/components/RecordedChip";
+import {
+  CatalogueSearch,
+  FilterChecks,
+  FilterDates,
+  FilterField,
+  FilterGroup,
+  FilterSegments,
+  FilterSelect,
+  FilterToggle,
+  ScopeSelect,
+  type ActiveFilter,
+  type Option,
+} from "@/components/catalogue/CatalogueSearch";
+import { CLIENT_FILTER_OPTIONS } from "@/components/ClientSelect";
+import LevelBound from "@/components/LevelBound";
+import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_CLIENT_FILTER, type ClientFilter } from "@/lib/contributions/client";
 import { BROADCAST_OPTIONS, type BroadcastStatus } from "@/lib/broadcast/status";
 import type { MadeByFacets } from "@/lib/takes/made-by";
-import FilterChip, { type ChipOption } from "@/components/FilterChip";
-import MultiFilterChip from "@/components/MultiFilterChip";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { Facets } from "@/lib/facets";
-import { AUDIO_STATE_OPTIONS } from "@/lib/audio-state";
-import { NPC_TYPES, SOURCE_LABELS, SOURCES } from "@/lib/line-fields";
-import { activeFilterCount } from "@/lib/active-filters";
+import type { StateCounts } from "@/lib/audio-state";
+import { RECORDED_OPTIONS, type Recorded } from "@/lib/recordings/live";
+import { NPC_TYPES, SOURCES, type Source } from "@/lib/line-fields";
+import { fill } from "@/lib/site-text/format";
 import type { Filter, LineFilters } from "@/lib/search";
 
 type Props = {
@@ -28,35 +37,65 @@ type Props = {
   onClearAll: () => void;
   /** Editor and up: the ones who act on reports, so the ones who filter by them. */
   canTriage: boolean;
-  /** The model and author chips' options; present only for somebody working in the language. */
+  /** The model and author options; present only for somebody working in the language. */
   madeBy?: MadeByFacets;
   /** The viewer records here, so the search answers whether each line is recorded. */
   recordable?: boolean;
+  /** The last answer's counts, for the audio buttons; absent before the first. */
+  counts?: StateCounts;
 };
 
-/** Corpus values, which label themselves. */
-function plainOptions(values: readonly string[]): ChipOption[] {
-  return values.map((value) => ({ value, label: value }));
-}
+// Flavours and voice names are the roster's own: an admin adds them, so no dictionary can name
+// them all, and capitalising the value is the best that can be done.
+const plain = (values: readonly string[]): Option[] =>
+  values.map((value) => ({ value, label: capital(value) }));
 
-/** The sources in corpus order, each under the name SOURCE_LABELS gives it. */
-const SOURCE_OPTIONS: ChipOption[] = SOURCES.map((value) => ({
-  value,
-  label: SOURCE_LABELS[value],
-}));
+/** A value the roster gained after the dictionary was written falls back to being capitalised. */
+const named = (values: readonly string[], names: Record<string, string>): Option[] =>
+  values.map((value) => ({ value, label: names[value] ?? capital(value) }));
 
-/** Where the free-text query is matched. "any" is the idle state, so it is not an option. */
-const SCOPE_OPTIONS: ChipOption[] = [
-  { value: "npc", label: "NPC only" },
-  { value: "quest", label: "Quest only" },
-  { value: "text", label: "Line text only" },
-];
+const optionsOf = <K extends string>(keys: readonly K[], labels: Record<K, string>): Option[] =>
+  keys.map((value) => ({ value, label: labels[value] }));
+
+const labelOf = (options: readonly Option[], value: string) =>
+  options.find((option) => option.value === value)?.label ?? value;
+
+const capital = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
-  { query, filters, facets, onQuery, onFilters, onClearAll, canTriage, madeBy, recordable },
+  { query, filters, facets, onQuery, onFilters, onClearAll, canTriage, madeBy, recordable, counts },
   ref,
 ) {
-  const active = activeFilterCount({ ...filters, q: query });
+  const text = useUiText();
+  const s = text.catalogue.search;
+  const f = s.fields;
+  const v = s.values;
+  const l = s.labels;
+  const facetsText = text.catalogue.facets;
+
+  const sourceOptions = optionsOf(SOURCES, facetsText.source);
+  const npcTypeOptions = optionsOf(NPC_TYPES, facetsText.npcType);
+  const scopeOptions: Option[] = [
+    { value: "any", label: s.scopes.any },
+    { value: "npc", label: s.scopes.npc },
+    { value: "quest", label: s.scopes.quest },
+    { value: "text", label: s.scopes.text },
+  ];
+  const playerOptions: Option[] = [
+    { value: "m", label: v.malePlayer },
+    { value: "f", label: v.femalePlayer },
+  ];
+  const clientOptions: Option[] = CLIENT_FILTER_OPTIONS.filter((value) => value !== DEFAULT_CLIENT_FILTER).map(
+    (value) => ({ value, label: facetsText.client[value] }),
+  );
+  const broadcastOptions = BROADCAST_OPTIONS.map((option) => ({
+    value: option.value,
+    label: facetsText.broadcast[option.value],
+  }));
+  const recordedOptions = RECORDED_OPTIONS.map((option) => ({
+    value: option.value,
+    label: facetsText.recorded[option.value],
+  }));
 
   /** The flavors reachable under a race and gender, or all of them under neither. */
   const flavorsUnder = useCallback(
@@ -65,9 +104,7 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
       const reachable = facets.flavorScopes.filter(
         (scope) => (!race || scope.race === race) && (!gender || scope.gender === gender),
       );
-      return [...new Set(reachable.map((scope) => scope.flavor))].sort((a, b) =>
-        a.localeCompare(b),
-      );
+      return [...new Set(reachable.map((scope) => scope.flavor))].sort((a, b) => a.localeCompare(b));
     },
     [facets.flavors, facets.flavorScopes],
   );
@@ -78,11 +115,8 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
   );
 
   /**
-   * The flavor to keep when the race or gender changes under it.
-   *
-   * Dropped when the new pairing has no such voice - picking "tauren" while "priestess" is
-   * selected would otherwise leave a filter matching nothing, with the reason two dropdowns
-   * away from where you clicked.
+   * The flavor to keep when the race or gender changes under it. Dropped when the new pairing has
+   * no such voice, which would otherwise leave a filter matching nothing.
    */
   function keptFlavor(next: { race?: string; gender?: string }) {
     if (!filters.flavor) return undefined;
@@ -91,181 +125,180 @@ const SearchBar = forwardRef<HTMLInputElement, Props>(function SearchBar(
     return flavorsUnder(race, gender).includes(filters.flavor) ? filters.flavor : undefined;
   }
 
+  // Triagers only: the count on a row is public, but a list of complaints is a worklist.
+  const statuses = canTriage
+    ? [
+        {
+          key: "reported",
+          label: f.reports,
+          tone: "reported" as const,
+          pressed: filters.reports === "open",
+          onPress: () => onFilters({ reports: filters.reports === "open" ? undefined : "open" }),
+        },
+      ]
+    : [];
+
+  const authors: Option[] = madeBy?.authors.map(({ id, name }) => ({ value: id, label: name })) ?? [];
+  const genderOptions = named(facets.genders, facetsText.gender);
+  const zoneOptions: Option[] = facets.zones.map((zone) => ({ value: String(zone.uiMapID), label: zone.name }));
+
+  const active: ActiveFilter[] = [];
+  const add = (key: string, label: string, value: string | undefined, clear: Partial<LineFilters>) => {
+    if (value) active.push({ key, label, value, onRemove: () => onFilters(clear) });
+  };
+  add("state", f.state, filters.state ? facetsText.audioLower[filters.state] : undefined, { state: undefined });
+  add("reports", f.reports, filters.reports === "open" ? v.open : undefined, { reports: undefined });
+  add("source", f.source, filters.source?.map((value) => facetsText.source[value]).join(", "), { source: undefined });
+  add("npcType", f.npcType, filters.npcType ? facetsText.npcType[filters.npcType] : undefined, { npcType: undefined });
+  add("zone", f.zone, filters.zone === undefined ? undefined : labelOf(zoneOptions, String(filters.zone)), { zone: undefined });
+  if (filters.minLevel !== undefined || filters.maxLevel !== undefined) {
+    add("level", f.level, `${filters.minLevel ?? "…"}–${filters.maxLevel ?? "…"}`, { minLevel: undefined, maxLevel: undefined });
+  }
+  add("broadcast", f.broadcast, filters.broadcast ? labelOf(broadcastOptions, filters.broadcast) : undefined, { broadcast: undefined });
+  add("client", f.client, filters.client && filters.client !== DEFAULT_CLIENT_FILTER ? facetsText.client[filters.client] : undefined, { client: undefined });
+  add("race", f.race, filters.race && (facetsText.race[filters.race] ?? capital(filters.race)), {
+    race: undefined,
+    flavor: keptFlavor({ race: undefined }),
+  });
+  add("gender", f.gender, filters.gender && (facetsText.gender[filters.gender] ?? capital(filters.gender)), {
+    gender: undefined,
+    flavor: keptFlavor({ gender: undefined }),
+  });
+  add("flavor", f.flavor, filters.flavor && capital(filters.flavor), { flavor: undefined });
+  add("voice", f.voice, filters.voice && capital(filters.voice), { voice: undefined });
+  add("noNarrator", f.noNarrator, filters.noNarrator ? v.hidden : undefined, { noNarrator: undefined });
+  add("playerGender", f.playerGender, filters.playerGender ? labelOf(playerOptions, filters.playerGender) : undefined, { playerGender: undefined });
+  add("model", f.model, filters.model, { model: undefined });
+  add("author", f.author, filters.author && labelOf(authors, filters.author), { author: undefined });
+  add("recorded", f.recorded, filters.recorded ? labelOf(recordedOptions, filters.recorded) : undefined, { recorded: undefined });
+  if (filters.generatedAfter || filters.generatedBefore) {
+    add("generated", f.generated, fill(v.between, { from: filters.generatedAfter ?? "…", to: filters.generatedBefore ?? v.today }), {
+      generatedAfter: undefined,
+      generatedBefore: undefined,
+    });
+  }
+  add("overridden", f.overridden, filters.overridden ? v.yes : undefined, { overridden: undefined });
+  add("dirty", f.dirty, filters.dirty ? v.moved : undefined, { dirty: undefined });
+  add("narration", f.narration, filters.narration ? v.yes : undefined, { narration: undefined });
+  add("ignored", f.ignored, filters.ignored ? v.onlyIgnored : undefined, { ignored: undefined });
+
   return (
-    <div className="bg-background sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b py-3">
-      <Input
-        ref={ref}
-        type="search"
-        value={query}
-        placeholder="NPC, quest, or what the line says…"
-        aria-label="Search"
-        autoFocus
-        className="min-w-0 flex-1 basis-64"
-        onChange={(e) => onQuery(e.target.value)}
-      />
-      <FilterChip
-        label="search in"
-        value={filters.filter === "any" ? undefined : filters.filter}
-        options={SCOPE_OPTIONS}
-        onChange={(value) => onFilters({ filter: (value ?? "any") as Filter })}
-      />
-
-      <div className="flex w-full flex-wrap items-center gap-2">
-        <FilterChip
-          label="race"
-          value={filters.race}
-          options={plainOptions(facets.races)}
-          onChange={(race) => onFilters({ race, flavor: keptFlavor({ race }) })}
+    <CatalogueSearch
+      inputRef={ref}
+      query={query}
+      placeholder={s.placeholder}
+      onQueryChange={onQuery}
+      scope={
+        <ScopeSelect
+          value={filters.filter ?? "any"}
+          options={scopeOptions}
+          onChange={(value) => onFilters({ filter: value as Filter })}
         />
-        <FilterChip
-          label="gender"
-          value={filters.gender}
-          options={plainOptions(facets.genders)}
-          onChange={(gender) => onFilters({ gender, flavor: keptFlavor({ gender }) })}
-        />
-        <FilterChip
-          label="flavor"
-          value={filters.flavor}
-          options={plainOptions(flavorOptions)}
-          onChange={(flavor) => onFilters({ flavor })}
-        />
-        <FilterChip
-          label="voice"
-          value={filters.voice}
-          options={plainOptions(facets.voices)}
-          onChange={(voice) => onFilters({ voice })}
-        />
-        <MultiFilterChip
-          label="source"
-          values={filters.source}
-          options={SOURCE_OPTIONS}
-          onChange={(source) => onFilters({ source: source as LineFilters["source"] })}
-        />
-        <FilterChip
-          label="type"
-          value={filters.npcType}
-          options={plainOptions(NPC_TYPES)}
-          onChange={(npcType) => onFilters({ npcType: npcType as LineFilters["npcType"] })}
-        />
-        <FilterChip
-          label="audio"
-          value={filters.state}
-          options={AUDIO_STATE_OPTIONS}
-          onChange={(state) => onFilters({ state: state as LineFilters["state"] })}
-        />
-        {/* Read as one range: "generated after X" and "generated before Y". A file the app
-            has never written has no date, and counts as generated long ago - so it sits in
-            every "before" and no "after". */}
-        <DateChip
-          label="generated after"
-          value={filters.generatedAfter}
-          onChange={(generatedAfter) => onFilters({ generatedAfter })}
-        />
-        <DateChip
-          label="generated before"
-          value={filters.generatedBefore}
-          onChange={(generatedBefore) => onFilters({ generatedBefore })}
-        />
-        {madeBy && (
-          <MadeByChips
-            facets={madeBy}
-            model={filters.model}
-            author={filters.author}
-            onChange={onFilters}
-          />
-        )}
-        {recordable && (
-          <RecordedChip value={filters.recorded} onChange={(recorded) => onFilters({ recorded })} />
-        )}
-        {/* Only gossip has ids, so any pick here narrows to gossip too. */}
-        <FilterChip
-          label="broadcast id"
-          value={filters.broadcast}
-          options={BROADCAST_OPTIONS}
-          onChange={(broadcast) => onFilters({ broadcast: broadcast as BroadcastStatus | undefined })}
-        />
-
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <Checkbox
-            id="overridden-only"
-            checked={filters.overridden ?? false}
-            onCheckedChange={(value) => onFilters({ overridden: value === true })}
-          />
-          <Label htmlFor="overridden-only" className="text-muted-foreground text-sm">
-            rewritten only
-          </Label>
-        </div>
-        {/* Its own box beside the "audio" chip, not a narrowing of it: a lexicon edit moves
-            no text, so the two select different faults in the same file. */}
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <Checkbox
-            id="dirty-only"
-            checked={filters.dirty ?? false}
-            onCheckedChange={(value) => onFilters({ dirty: value === true })}
-          />
-          <Label htmlFor="dirty-only" className="text-muted-foreground text-sm">
-            pronunciation moved
-          </Label>
-        </div>
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <Checkbox
-            id="narration-only"
-            checked={filters.narration ?? false}
-            onCheckedChange={(value) => onFilters({ narration: value === true })}
-          />
-          <Label htmlFor="narration-only" className="text-muted-foreground text-sm">
-            has narration
-          </Label>
-        </div>
-        {/* Shows only the ignored lines rather than adding them to the results: they are
-            36 lines nobody will ever voice, and mixing them back in is not a view anyone
-            asked for. Reading the reasons is. */}
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <Checkbox
-            id="ignored-only"
-            checked={filters.ignored ?? false}
-            onCheckedChange={(value) => onFilters({ ignored: value === true })}
-          />
-          <Label htmlFor="ignored-only" className="text-muted-foreground text-sm">
-            ignored only
-          </Label>
-        </div>
-        {/* Triagers only, as in the places and readables bars: the count on a row is public, but
-            a list of what people have complained about is a worklist. */}
-        {canTriage && (
-          <div className="flex items-center gap-2 whitespace-nowrap">
-            <Checkbox
-              id="reported-only"
-              checked={filters.reports === "open"}
-              onCheckedChange={(value) => onFilters({ reports: value === true ? "open" : undefined })}
+      }
+      statuses={statuses}
+      audio={{ state: filters.state, counts, onState: (state) => onFilters({ state }) }}
+      onShowAll={() => onFilters({ state: undefined, reports: undefined })}
+      active={active}
+      onClearAll={onClearAll}
+      groups={
+        <>
+          <FilterGroup title={s.groups.line} description={s.groups.lineHint}>
+            <FilterChecks
+              options={sourceOptions}
+              values={filters.source}
+              onChange={(source) => onFilters({ source: source as Source[] | undefined })}
             />
-            <Label htmlFor="reported-only" className="text-muted-foreground text-sm">
-              reported only
-            </Label>
-          </div>
-        )}
-        {/* Phrased as showing rather than hiding: the box is unticked by default, and an
-            unticked "hide progress text" would claim the opposite of what is happening. */}
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <Checkbox
-            id="include-progress"
-            checked={filters.includeProgress ?? false}
-            onCheckedChange={(value) => onFilters({ includeProgress: value === true })}
-          />
-          <Label htmlFor="include-progress" className="text-muted-foreground text-sm">
-            show progress text
-          </Label>
-        </div>
+            <FilterSegments
+              label={f.npcType}
+              any={v.anyone}
+              value={filters.npcType}
+              options={npcTypeOptions}
+              onChange={(npcType) => onFilters({ npcType: npcType as LineFilters["npcType"] })}
+            />
+            {zoneOptions.length > 0 && (
+              <FilterSelect
+                label={f.zone}
+                value={filters.zone === undefined ? undefined : String(filters.zone)}
+                options={zoneOptions}
+                onChange={(zone) => onFilters({ zone: zone ? Number(zone) : undefined })}
+              />
+            )}
+            <FilterField label={l.questLevel}>
+              <div className="cat-two">
+                <LevelBound label={l.minLevel} placeholder={l.from} value={filters.minLevel} onChange={(minLevel) => onFilters({ minLevel })} />
+                <LevelBound label={l.maxLevel} placeholder={l.to} value={filters.maxLevel} onChange={(maxLevel) => onFilters({ maxLevel })} />
+              </div>
+            </FilterField>
+            {/* Only gossip has ids, so any pick here narrows to gossip too. */}
+            <FilterSelect
+              label={f.broadcast}
+              value={filters.broadcast}
+              options={broadcastOptions}
+              onChange={(broadcast) => onFilters({ broadcast: broadcast as BroadcastStatus | undefined })}
+            />
+          </FilterGroup>
 
-        {/* Only when there is something to clear: a button that does nothing on most visits
-            is one more thing to read past every time. */}
-        {active > 0 && (
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={onClearAll}>
-            Clear {active === 1 ? "filter" : `all ${active} filters`}
-          </Button>
-        )}
-      </div>
-    </div>
+          <FilterGroup title={s.groups.speaker} description={s.groups.speakerHint}>
+            <FilterSelect
+              label={f.race}
+              value={filters.race}
+              options={named(facets.races, facetsText.race)}
+              onChange={(race) => onFilters({ race, flavor: keptFlavor({ race }) })}
+            />
+            {genderOptions.length <= 3 ? (
+              <FilterSegments label={f.gender} value={filters.gender} options={genderOptions} onChange={(gender) => onFilters({ gender, flavor: keptFlavor({ gender }) })} />
+            ) : (
+              <FilterSelect label={f.gender} value={filters.gender} options={genderOptions} onChange={(gender) => onFilters({ gender, flavor: keptFlavor({ gender }) })} />
+            )}
+            <FilterSelect label={l.character} value={filters.flavor} options={plain(flavorOptions)} onChange={(flavor) => onFilters({ flavor })} />
+            <FilterSelect label={f.voice} value={filters.voice} options={plain(facets.voices)} onChange={(voice) => onFilters({ voice })} />
+            <FilterToggle label={l.noNarrator} checked={filters.noNarrator ?? false} onChange={(noNarrator) => onFilters({ noNarrator })} />
+            <FilterSegments
+              label={l.playerVersion}
+              any={v.both}
+              value={filters.playerGender}
+              options={playerOptions}
+              onChange={(playerGender) => onFilters({ playerGender: playerGender as LineFilters["playerGender"] })}
+            />
+          </FilterGroup>
+
+          <FilterGroup title={s.groups.take} description={s.groups.takeHint}>
+            {madeBy && (
+              <>
+                <FilterSelect label={f.model} value={filters.model} options={madeBy.models.map((value) => ({ value, label: value }))} onChange={(model) => onFilters({ model })} />
+                <FilterSelect label={f.author} any={v.anyone} value={filters.author} options={authors} onChange={(author) => onFilters({ author })} />
+              </>
+            )}
+            {recordable && (
+              <FilterSelect
+                label={f.recorded}
+                value={filters.recorded}
+                options={recordedOptions}
+                onChange={(recorded) => onFilters({ recorded: recorded as Recorded | undefined })}
+              />
+            )}
+            {/* A file the app has never written has no date, and counts as made long ago. */}
+            <FilterDates label={l.madeBetween} after={filters.generatedAfter} before={filters.generatedBefore} onChange={onFilters} />
+          </FilterGroup>
+
+          <FilterGroup title={s.groups.marked} description={s.groups.markedHint}>
+            <FilterToggle label={l.rewrittenByTeam} checked={filters.overridden ?? false} onChange={(overridden) => onFilters({ overridden })} />
+            {/* Not a narrower "outdated": a lexicon edit moves no text, so the two find different faults. */}
+            <FilterToggle label={l.pronunciationMoved} checked={filters.dirty ?? false} onChange={(dirty) => onFilters({ dirty })} />
+            <FilterToggle label={l.hasNarration} checked={filters.narration ?? false} onChange={(narration) => onFilters({ narration })} />
+            {/* Shows only the ignored lines: mixing nobody-will-voice-these back in is not a view anyone asked for. */}
+            <FilterToggle label={l.onlyIgnored} checked={filters.ignored ?? false} onChange={(ignored) => onFilters({ ignored })} />
+            <FilterSelect
+              label={f.client}
+              any={facetsText.client[DEFAULT_CLIENT_FILTER]}
+              value={filters.client && filters.client !== DEFAULT_CLIENT_FILTER ? filters.client : undefined}
+              options={clientOptions}
+              onChange={(client) => onFilters({ client: (client ?? DEFAULT_CLIENT_FILTER) as ClientFilter })}
+            />
+          </FilterGroup>
+        </>
+      }
+    />
   );
 });
 

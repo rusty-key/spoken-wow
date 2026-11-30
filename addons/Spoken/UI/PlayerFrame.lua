@@ -50,7 +50,7 @@ local NAME_COLOR = { 1, .82, .02 }
 local WORDS_COLOR = { 1, 1, 1 }
 local TAIL_COLOR = { .6, .6, .6 }
 local LABEL_GAP = 6
-local LABEL_LEAST = "• ..."
+local LABEL_LEAST = "· ..."
 
 do
     local font = CreateFont("SpokenNameFont")
@@ -168,17 +168,23 @@ function PlayerFrame:InitHeader()
         return text
     end
     self.stopped, self.count, self.held = TailText(), TailText(), TailText()
-    self.stopped:SetText(format("• (%s)", L.SUBTITLE_STOPPED))
+    self.stopped:SetText(format("· (%s)", L.SUBTITLE_STOPPED))
     self.tail = Actions.Tail(self.stopped, self.count, self.held)
     for _, text in ipairs({ container.name, self.stopped, self.count, self.held }) do Ellesmere:Refont(text) end
 
     self.controls = CreateFrame("Frame", nil, container)
     self.controls:SetHeight(1)
     self.controls:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -CORNER_X, -CORNER_Y)
+    self.pauseButton = Actions.PauseButton(self.controls, function() return self:Current() ~= nil end,
+        function() self:UpdateControls() end)
+    -- Shown by ConfigureActions, for a line kept as pieces.
+    self.pauseButton:Hide()
     self.play = Actions.StopButton(self.controls, function() return self:Current() ~= nil end,
         function() self:UpdateControls() end)
+    self.previous = Actions.PreviousButton(self.controls)
     self.skip = Actions.SkipButton(self.controls)
-    self.buttons = { self.play, self.skip }
+    self.eject = Actions.EjectButton(self.controls)
+    self.buttons = { self.previous, self.play, self.skip, self.eject }
 
     self.progress = Actions.ProgressBar(container)
     self.progress.track:SetPoint("BOTTOMLEFT", container, "BOTTOMLEFT", 0, 0)
@@ -213,9 +219,9 @@ function PlayerFrame:InitMover()
         GameTooltip:Show()
     end)
     mover:HookScript("OnLeave", function() SetCursor(nil); GameTooltip_Hide() end)
-    mover:HookScript("OnMouseDown", function()
+    mover:HookScript("OnMouseDown", function(_, button)
         if Addon:IsFrameLocked() then return end
-        Snap.Start(self.frame, { locked = function() return Addon:IsFrameLocked() end })
+        Snap.Start(self.frame, { button = button, locked = function() return Addon:IsFrameLocked() end })
     end)
     mover:HookScript("OnMouseUp", function()
         if Addon:IsFrameLocked() then return end
@@ -225,9 +231,15 @@ function PlayerFrame:InitMover()
 end
 
 --- The skin drawing the queue in place of this window, or nil when this window does.
+-- The windows drawn in this one's place, the first enabled one drawing; by name, as they load after
+-- this file.
+local SKINS = { "MinimalPlayer", "DialogueUIPlayer", "Narrators" }
+
 function PlayerFrame:Skin()
-    if MinimalPlayer:IsEnabled() then return MinimalPlayer end
-    if DialogueUIPlayer and DialogueUIPlayer:IsEnabled() then return DialogueUIPlayer end
+    for _, name in ipairs(SKINS) do
+        local skin = SpokenEnv[name]
+        if skin and skin:IsEnabled() then return skin end
+    end
     return nil
 end
 
@@ -286,8 +298,9 @@ function PlayerFrame:RefreshConfig()
     local skin = self:Skin()
     -- Each window dresses the captions its own way; the others' look must not stay on them.
     if skin ~= DialogueUIPlayer and not self:IsShowing() then Transcript:SetStyle(nil) end
-    for _, other in ipairs({ MinimalPlayer, DialogueUIPlayer }) do
-        if other ~= skin then other:SetVisible(false, true) end
+    for _, name in ipairs(SKINS) do
+        local other = SpokenEnv[name]
+        if other and other ~= skin then other:SetVisible(false, true) end
     end
     if skin then
         self.fader:Set(false, true)
@@ -406,7 +419,8 @@ function PlayerFrame:LayoutHeader()
 end
 
 function PlayerFrame:ConfigureActions(clip)
-    self.row = Actions:HeaderControls(self.frame, self.controls, self.buttons, clip)
+    self.row = Actions:HeaderControls(self.frame, self.controls,
+        Actions.WithPause(self.pauseButton, self.buttons, self.play, clip), clip)
     Actions.LayOutRow(self.controls, self.row, ROUND_GAP)
 end
 
@@ -414,10 +428,12 @@ function PlayerFrame:UpdateControls()
     local head = self:Current()
     if not head then return end
     Actions.SetPlayGlyph(self.play, Actions.HeadState())
+    Actions.SetPauseGlyph(self.pauseButton)
     self.tail:SetHeld(SoundQueue:GetHeldReason(head))
     self.tail:SetStopped(SoundQueue:IsPaused())
     self.tail:SetCount(Waiting())
     Actions.SetPausable(self.buttons)
+    Actions.SetPausable({ self.pauseButton })
     self:LayoutHeader()
 end
 
@@ -526,7 +542,7 @@ function PlayerFrame:Update()
         -- Less room than a dot and an ellipsis would draw only a stray fragment.
         label:SetText(LABEL_LEAST)
         self.labelLeast = (label:GetStringWidth() or 0) + 1
-        label:SetText("• " .. Label(head))
+        label:SetText("· " .. Label(head))
         self.labelWidth = (label:GetStringWidth() or 0) + 1
     end
 

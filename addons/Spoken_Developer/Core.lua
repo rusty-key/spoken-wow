@@ -26,8 +26,11 @@ local function Defaults()
 		-- On: the module is installed by whoever wants a log. Off from the page, the welcome
 		-- window or /spoken log off.
 		on = true,
+		copyText = false,
 		-- "<GetTime> <category> <text>", oldest first.
 		lines = {},
+		-- The camera editor's changes: [place][model group] = { right, up, zoom, turn }.
+		cameraEdits = {},
 	}
 end
 
@@ -43,6 +46,7 @@ function Developer:InitDB()
 		if SpokenDeveloperDB[key] == nil then SpokenDeveloperDB[key] = value end
 	end
 	if type(SpokenDeveloperDB.lines) ~= "table" then SpokenDeveloperDB.lines = {} end
+	if type(SpokenDeveloperDB.cameraEdits) ~= "table" then SpokenDeveloperDB.cameraEdits = {} end
 end
 
 function Developer:Print(message, ...)

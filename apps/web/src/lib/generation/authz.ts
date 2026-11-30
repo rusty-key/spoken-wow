@@ -11,7 +11,7 @@
 import { headers } from "next/headers";
 
 import { readApiKey } from "@/lib/api-key";
-import { PROVIDER_NAME, type Provider } from "@/lib/generation/providers";
+import { KEY_PROVIDER_NAME, type KeyProvider, type Provider } from "@/lib/generation/providers";
 import { readPreference } from "@/lib/generation/preference";
 import { speakerFrom } from "@/lib/generation/speakers/for";
 import type { Speaker } from "@/lib/generation/speakers/speaker";
@@ -21,6 +21,7 @@ import { langParam } from "@/lib/lang-server";
 import { NO_API_KEY } from "@/lib/no-api-key";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
+import { queuesOf, type Queue } from "@/lib/reports/reports";
 import {
   can,
   canConfigureGeneration,
@@ -129,12 +130,6 @@ export async function currentSpender() {
 
 export type KeyGuard = { key: string; denied: null } | { key: null; denied: Response };
 
-const NO_KEY: Record<Provider, string> = {
-  elevenlabs: "This spends ElevenLabs credits, and you have no key set.",
-  fish: "This spends from your fish.audio balance, and you have no fish.audio key set.",
-  voicestudio: "This generates with your own VoiceStudio service, and you have not connected one.",
-};
-
 function noKey(message: string): Response {
   return Response.json({ error: message, code: "no_api_key" }, { status: NO_API_KEY });
 }
@@ -151,9 +146,9 @@ function noKey(message: string): Response {
  */
 export async function requireApiKey(
   userId: string,
-  provider: Provider = "elevenlabs",
+  provider: KeyProvider = "elevenlabs",
 ): Promise<KeyGuard> {
-  const name = PROVIDER_NAME[provider];
+  const name = KEY_PROVIDER_NAME[provider];
   let key: string | null;
   try {
     key = await readApiKey(userId, provider);
@@ -170,7 +165,15 @@ export async function requireApiKey(
   if (!key) {
     return {
       key: null,
-      denied: noKey(NO_KEY[provider]),
+      denied: noKey(
+        provider === "voicestudio"
+          ? "This generates with your own VoiceStudio service, and you have not connected one."
+          : provider === "elevenlabs"
+            ? "This spends ElevenLabs credits, and you have no key set."
+            : provider === "fish"
+              ? "This spends from your fish.audio balance, and you have no fish.audio key set."
+              : `This spends from your ${name} account, and you have no ${name} key set.`,
+      ),
     };
   }
 
@@ -198,7 +201,7 @@ export async function requireSpeaker(
   const chosen = provider ?? preference.provider;
   const { key, denied } = await requireApiKey(userId, chosen);
   if (denied) return { speaker: null, provider: chosen, key: null, denied };
-  return { speaker: speakerFrom(chosen, key, preference), provider: chosen, key, denied: null };
+  return { speaker: speakerFrom(chosen, key, preference, userId), provider: chosen, key, denied: null };
 }
 
 //------------------------------------------------------------------------------
@@ -222,6 +225,24 @@ export async function requireIn(
   const guard = await requireCapability(capability, lang);
   if (guard.denied) return { lang: null, session: null, denied: guard.denied };
   return { lang, session: guard.session, denied: null };
+}
+
+/**
+ * The language from `?lang=`, the session if it works either queue there, and which it works:
+ * one queue's reports are not the other's to touch.
+ */
+export async function requireQueues(
+  request: Request,
+): Promise<
+  | { lang: Lang; session: NonNullable<Session>; queues: Queue[]; denied: null }
+  | { lang: null; session: null; queues: null; denied: Response }
+> {
+  const { lang, denied } = await langParam(request);
+  if (denied) return { lang: null, session: null, queues: null, denied };
+  const session = await currentSession();
+  const queues = session ? queuesOf(await viewerOf(session), lang) : [];
+  if (!session || !queues.length) return { lang: null, session: null, queues: null, denied: FORBIDDEN() };
+  return { lang, session, queues, denied: null };
 }
 
 /**

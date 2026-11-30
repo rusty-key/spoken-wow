@@ -11,10 +11,12 @@ import "server-only";
 import { elevenLabsCode, type Lang } from "@/lib/lang";
 import type { ElevenLabsOptions } from "@/lib/voices/elevenlabs";
 
-import { currentLocator } from "../dictionary";
+import { sentVoiceSettings } from "../config";
+import { dictionaryFor } from "../dictionary";
+import { failure } from "../errors";
 import type { ElevenLabsSettings } from "../preference";
 import { generationStatus } from "../status";
-import { textToDialogue, textToSpeech } from "../tts";
+import { message, textToDialogue, textToSpeech } from "../tts";
 import type { Speaker, SpeakRequest, Spoken, Voices } from "./speaker";
 
 /**
@@ -35,7 +37,7 @@ export const OUTPUT_FORMAT = "mp3_44100_128";
  * spending account does not own.
  */
 export function elevenLabsSpeaker(
-  options: ElevenLabsOptions & { settings: ElevenLabsSettings },
+  options: ElevenLabsOptions & { settings: ElevenLabsSettings; userId?: string },
 ): Speaker {
   // The collaborator's own (see preference.ts).
   const config = options.settings;
@@ -61,7 +63,15 @@ export function elevenLabsSpeaker(
       // Read per request, not per batch: an admin saving the lexicon mid-batch should affect
       // the lines after the save, and pinning one locator for a whole batch would record a
       // version that some of its takes were not made with.
-      const dictionary = await currentLocator(lang);
+      let dictionary;
+      try {
+        dictionary = await dictionaryFor(lang, options);
+      } catch (error) {
+        return {
+          ok: false,
+          failure: failure("upstream", `preparing the ${lang} dictionary: ${message(error)}`),
+        };
+      }
       const languageCode = elevenLabsCode(lang);
 
       // Narration goes to the dialogue endpoint, which stitches the turns into one mp3. Two
@@ -100,7 +110,7 @@ export function elevenLabsSpeaker(
           modelId: config.modelId,
           // What was actually sent: the dialogue endpoint takes only stability, and a row
           // claiming the other three would describe a take that never had them.
-          settings: dialogue ? { stability: config.voiceSettings.stability } : config.voiceSettings,
+          settings: dialogue ? { stability: config.voiceSettings.stability } : sentVoiceSettings(config.modelId, config.voiceSettings),
           outputFormat: OUTPUT_FORMAT,
           dictionaryId: dictionary?.dictionaryId ?? null,
           dictionaryVersion: dictionary?.versionId ?? null,

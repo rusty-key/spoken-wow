@@ -18,8 +18,10 @@ export function speakerFrom(
   provider: Provider,
   apiKey: string,
   preference: Pick<Preference, "elevenlabs" | "fish">,
+  /** Whose slot pointers the voices follow: the person the key belongs to. */
+  userId?: string,
 ): Speaker {
   if (provider === "fish") return fishSpeaker({ apiKey, settings: preference.fish });
   if (provider === "voicestudio") return voiceStudioSpeaker(decodeConnection(apiKey));
-  return elevenLabsSpeaker({ apiKey, settings: preference.elevenlabs });
+  return elevenLabsSpeaker({ apiKey, settings: preference.elevenlabs, userId });
 }

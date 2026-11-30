@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { useLang } from "@/components/LangProvider";
+import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,8 +15,10 @@ import {
 } from "@/components/ui/dialog";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { OverrideError, rewriteHasInvalidChars, validateRewrite } from "@/lib/quests/override";
+import { dropOverride, saveOverride } from "@/lib/quests/override-client";
 import { INVALID_CHARS } from "@/lib/text-gate";
 import type { ResultLine } from "@/lib/search";
+import { fill } from "@/lib/site-text/format";
 import { isModelVoice } from "@/lib/voices/voices";
 
 type Props = {
@@ -38,6 +42,9 @@ type Props = {
  * this can always be reverted to.
  */
 export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }: Props) {
+  const words = useUiText().catalogue.dialogs;
+  const t = words.override;
+  const lang = useLang();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,8 +66,7 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
   // than the corpus's baked flag - otherwise a narrated line, which is already voiceable,
   // would claim every edit rescued it.
   // No rewrite rescues a line in a model slot, which is refused for its voice, not its text.
-  const rescues =
-    !line.voiceable && line.skipReason !== "progress" && !isModelVoice(line.voice) && !rewriteHasInvalidChars(draft);
+  const rescues = !line.voiceable && !isModelVoice(line.voice) && !rewriteHasInvalidChars(draft, lang);
   const gendered = branchesOnPlayerGender(draft);
 
   async function send(method: "PUT" | "DELETE") {
@@ -72,21 +78,12 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
       if (method === "PUT") {
         // Checked here so the message lands next to the field, and again on the server
         // because that is the copy that counts.
-        validateRewrite({ file: line.audioPath, lineId: line.lineId, text: draft });
+        validateRewrite({ file: line.audioPath, lineId: line.lineId, text: draft }, lang);
       }
 
-      const url =
-        method === "PUT"
-          ? "/api/quests/lines/override"
-          : `/api/quests/lines/override?file=${encodeURIComponent(line.audioPath)}`;
-      const response = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body:
-          method === "PUT"
-            ? JSON.stringify({ file: line.audioPath, lineId: line.lineId, text: draft })
-            : undefined,
-      });
+      const response = await (method === "PUT"
+        ? saveOverride(lang, line.audioPath, line.lineId, draft)
+        : dropOverride(lang, line.audioPath));
 
       const body = (await response.json().catch(() => ({}))) as { error?: string; files?: string[] };
       if (!response.ok) {
@@ -109,17 +106,13 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>What should this line say?</DialogTitle>
-          <DialogDescription>
-            This changes what is spoken, nothing else. The file keeps its name and the addon
-            still finds it, because both come from the original text — so existing audio is
-            not orphaned, only out of date until it is regenerated.
-          </DialogDescription>
+          <DialogTitle>{t.title}</DialogTitle>
+          <DialogDescription>{t.body}</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-2">
           <label htmlFor="override-text" className="text-muted-foreground text-xs">
-            Spoken text · {line.npcName} · {line.audioPath}
+            {fill(t.spokenText, { npc: line.npcName, file: line.audioPath })}
           </label>
           <textarea
             id="override-text"
@@ -133,7 +126,7 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
 
         {line.override && (
           <div className="grid gap-1">
-            <span className="text-muted-foreground text-xs">The corpus says</span>
+            <span className="text-muted-foreground text-xs">{t.corpusSays}</span>
             <p className="text-muted-foreground bg-muted/40 max-h-24 overflow-y-auto rounded-md px-3 py-2 text-xs whitespace-pre-wrap">
               {line.text}
             </p>
@@ -142,16 +135,13 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
 
         {rescues && (
           <p className="text-xs text-emerald-400">
-            This line is not voiced today because its text holds one of {INVALID_CHARS}. Saving
-            this makes it generatable.
+            {fill(t.rescued, { chars: INVALID_CHARS })}
           </p>
         )}
 
         {gendered && (
           <p className="text-muted-foreground text-xs">
-            {line.playerGender
-              ? "This branches on the reader's gender: each side of this line gets its own words."
-              : "This branches on the reader's gender: saving splits the line into a male and a female reader's line, each with its own file, and the speakers come along."}
+            {line.playerGender ? t.genderedChild : t.genderedParent}
           </p>
         )}
 
@@ -166,16 +156,16 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
             variant="ghost"
             disabled={busy || !line.override}
             onClick={() => void send("DELETE")}
-            title={line.override ? "Go back to what the corpus says" : "There is nothing to revert"}
+            title={line.override ? t.revertTitle : t.revertNothing}
           >
-            Revert to original
+            {t.revert}
           </Button>
           <span className="flex gap-2">
             <Button variant="ghost" onClick={onCancel} disabled={busy}>
-              Cancel
+              {words.cancel}
             </Button>
             <Button disabled={busy || !dirty} onClick={() => void send("PUT")}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? words.saving : words.save}
             </Button>
           </span>
         </DialogFooter>

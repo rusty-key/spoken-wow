@@ -9,15 +9,20 @@
  * The accepts are the matching tab's own: a contribution's Accept, or a correction's Accept (a
  * fix of the wording picked, the closest until another is) and Accept as new line (another
  * wording beside them). Each stores the text as a contribution, and the report is answered
- * Fixed with it.
+ * Fixed with it. A fix refused only for the player tokens it drops offers the corrections tab's
+ * Accept without them, for a line that has them where the game prints words of its own.
  */
 import Link from "@/components/LocaleLink";
 import { useEffect, useState } from "react";
+
+import { useUiText } from "@/components/UiTextProvider";
+import { fill } from "@/lib/site-text/format";
 
 import { Marked } from "@/components/CorrectionTable";
 import { LiteButton } from "@/components/LiteControls";
 import { wordDiff } from "@/lib/contributions/compare";
 import { explorerHref } from "@/lib/links";
+import type { WordingPick } from "@/lib/contributions/correction";
 import type { CorrectionAccept, ReportContribution as Answer } from "@/lib/reports/contribute";
 import { contributeReport, reportContribution } from "@/lib/reports/client";
 import type { Report } from "@/lib/reports/reports";
@@ -30,11 +35,16 @@ export default function ReportContribution({
   report: Report;
   onFixed: (report: Report) => void;
 }) {
+  const ui = useUiText();
+  const t = ui.reports;
   const [answer, setAnswer] = useState<Answer | { error: string } | null>(null);
   /** The wording a correction is set against, where one other than the closest was picked. */
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  /** Why the last accept was refused, and the fix to send again without the tokens it would drop. */
+  const [refusal, setRefusal] = useState<{ message: string; retry?: { pick: WordingPick; drops: string[] } } | null>(
+    null,
+  );
 
   useEffect(() => {
     let live = true;
@@ -44,7 +54,7 @@ export default function ReportContribution({
     };
   }, [report.id]);
 
-  if (!answer) return <p className="text-muted-foreground mt-2">Comparing with the corpus…</p>;
+  if (!answer) return <p className="text-muted-foreground mt-2">{t.comparing}</p>;
   if ("error" in answer) return <p className="text-muted-foreground mt-2">{answer.error}</p>;
 
   async function accept(how: CorrectionAccept) {
@@ -52,7 +62,9 @@ export default function ReportContribution({
     const outcome = await contributeReport(report.id, how);
     setBusy(false);
     if ("error" in outcome) {
-      setRefusal(outcome.error);
+      const pick = "as" in how ? undefined : how.pick;
+      const retry = pick && outcome.dropped.length > 0 ? { pick, drops: outcome.dropped } : undefined;
+      setRefusal({ message: outcome.error, retry });
       return;
     }
     setRefusal(null);
@@ -66,22 +78,27 @@ export default function ReportContribution({
   const chosen = state.kind === "changed" ? (picked ?? state.closest) : 0;
   const wording = state.kind === "changed" ? state.wordings[chosen] : null;
   const diff = wording ? wordDiff(wording.before, answer.text) : null;
+  // Only for the wording on show: the tokens a fix drops depend on which one it replaces.
+  const retry =
+    refusal?.retry && wording && refusal.retry.pick.lineId === wording.lineId && refusal.retry.pick.variant === wording.variant
+      ? refusal.retry
+      : undefined;
 
   return (
     <div className="mt-2 flex flex-col gap-2 rounded border p-2">
       <p className="text-muted-foreground font-medium">
         {state.kind === "missing"
-          ? "As a contribution: the corpus has no line for this."
+          ? t.asContribution
           : state.kind === "changed"
-            ? "As a correction: the line speaks other text."
-            : "The line already speaks this text; there is nothing to contribute."}
-        {stored ? ` Stored as contribution #${stored.id}, ${stored.status}.` : null}
+            ? t.asCorrection
+            : t.nothingToContribute}
+        {stored ? ` ${fill(t.storedAs, { id: stored.id, status: stored.status })}` : null}
       </p>
 
       {diff && state.kind === "changed" ? (
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-muted-foreground text-xs">Line speaks</p>
+            <p className="text-muted-foreground text-xs">{t.lineSpeaks}</p>
             {state.wordings.length > 1 ? (
               <ul className="space-y-2">
                 {state.wordings.map((line, index) => (
@@ -94,7 +111,7 @@ export default function ReportContribution({
                     ) : (
                       <button
                         type="button"
-                        title="Set the player's text against this wording"
+                        title={t.setAgainst}
                         className="text-muted-foreground hover:text-foreground text-left whitespace-pre-wrap"
                         onClick={() => setPicked(index)}
                       >
@@ -109,7 +126,7 @@ export default function ReportContribution({
             )}
           </div>
           <div>
-            <p className="text-muted-foreground text-xs">Player saw</p>
+            <p className="text-muted-foreground text-xs">{t.playerSaw}</p>
             <Marked parts={diff.after} tone="added" />
           </div>
         </div>
@@ -122,7 +139,7 @@ export default function ReportContribution({
               href={explorerHref(report.source, wording.lineId)}
               className="border-border bg-background hover:bg-muted inline-flex h-7 items-center rounded-md border px-2.5 text-[0.8rem] font-medium whitespace-nowrap"
             >
-              {report.source === "readables" ? "Edit page" : "Edit line"}
+              {report.source === "readables" ? t.editPage : t.editLine}
             </Link>
           ) : null}
           {accepted ? null : (
@@ -132,21 +149,31 @@ export default function ReportContribution({
                 disabled={busy}
                 title={
                   wording
-                    ? "Take the player's text as what this line speaks, and answer the report Fixed"
-                    : "Add the player's text as a new line, and answer the report Fixed"
+                    ? t.takeAsText
+                    : t.addAsLine
                 }
                 onClick={() => void accept(wording ? { pick: { lineId: wording.lineId, variant: wording.variant } } : {})}
               >
-                Accept
+                {t.accept}
               </LiteButton>
+              {retry ? (
+                <LiteButton
+                  variant="accept"
+                  disabled={busy}
+                  title={fill(ui.corrections.acceptWithoutHow, { tokens: retry.drops.join(", ") })}
+                  onClick={() => void accept({ pick: retry.pick, drops: retry.drops })}
+                >
+                  {fill(ui.corrections.acceptWithout, { tokens: retry.drops.join(", ") })}
+                </LiteButton>
+              ) : null}
               {wording && report.source === "quests" ? (
                 <LiteButton
                   variant="accept"
                   disabled={busy}
-                  title="Keep the corpus text and add the player's as another wording of this moment, and answer the report Fixed"
+                  title={t.keepCorpusAdd}
                   onClick={() => void accept({ as: "wording" })}
                 >
-                  Accept as new line
+                  {t.acceptAsNewLine}
                 </LiteButton>
               ) : null}
             </>
@@ -154,7 +181,7 @@ export default function ReportContribution({
         </div>
       ) : null}
 
-      {refusal ? <p className="text-destructive">{refusal}</p> : null}
+      {refusal ? <p className="text-destructive">{refusal.message}</p> : null}
     </div>
   );
 }

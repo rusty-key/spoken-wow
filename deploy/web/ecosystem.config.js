@@ -46,6 +46,14 @@ function readSecrets() {
   );
 }
 
+const allSecrets = readSecrets();
+
+// Brann's keys (BRANN_*) are his alone: the site never sees the bot token or his API keys, and
+// he never sees the database.
+const brann = {};
+const secrets = {};
+for (const [key, value] of Object.entries(allSecrets)) (key.startsWith("BRANN_") ? brann : secrets)[key] = value;
+
 module.exports = {
   apps: [
     {
@@ -63,10 +71,11 @@ module.exports = {
       instances: 2,
       exec_mode: "cluster",
 
-      // loadCorpus() memoises 15 MB of parsed JSON per worker for the process lifetime,
-      // measured at ~200 MB RSS, and the places catalogue adds ~1,353 derived entries beside
-      // it. A safety net for a leak, not an expected limit.
-      max_memory_restart: "600M",
+      // A safety net for a leak, not an expected limit: every request in flight when pm2
+      // restarts a worker answers 502. Each worker memoises every section's catalogue per
+      // language and team (lib/memo.ts), about 330 MB of heap with every language loaded.
+      // Two workers at 900M still fit beside Postgres on the 4 GB droplet.
+      max_memory_restart: "900M",
 
       // The queue leader finishes its in-flight ElevenLabs calls before releasing the
       // advisory lock (see src/lib/generation/boot.ts), and NEXT_MANUAL_SIG_HANDLE below is
@@ -114,6 +123,15 @@ module.exports = {
         // above and cheap to cut again, but a take records the clip's hash, so losing the
         // file means a slot's next take no longer matches its history.
         SPOKEN_QUESTS_VOICE_REFERENCES: `${SHARED}/voice-references`,
+
+        // Previews and sample lines of the voices designed on /voices/design. ElevenLabs keeps
+        // no copy of a preview once a voice is saved, and none at all of one never saved.
+        SPOKEN_QUESTS_VOICE_DESIGNS: `${SHARED}/voice-designs`,
+
+        // openSMILE for /voices/design: the script ships in the release; the interpreter with
+        // `opensmile`, `librosa` and `matplotlib` is the droplet's, set in shared/app.env as VOICE_ANALYSIS_PYTHON.
+        // Unset, the page shows no measurements.
+        VOICE_ANALYSIS_SCRIPT: `${CURRENT}/apps/web/scripts/voice_measure.py`,
 
         // The seed clips /voices seeds a clone's clips from, English's at the top and each
         // other language's under its code (lib/voices/seedClips.ts). Shared rather than in a
@@ -170,9 +188,41 @@ module.exports = {
         // directory is deleted five deploys later.
         SPOKEN_READABLES_AUDIO_HISTORY: `${SHARED}/audio-history/readables`,
 
+        //--------------------------------------------------------------------------
+        // Bosses
+        //--------------------------------------------------------------------------
+
+        // Every boss story take, beside the other sections' and separate from them. Has to be
+        // set: lib/takes/adapters.ts falls back to a path inside the release, and a release
+        // directory is deleted five deploys later.
+        SPOKEN_BOSSES_AUDIO_HISTORY: `${SHARED}/audio-history/bosses`,
+
         // DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL, SPOKEN_SECRET_KEY and
         // ELEVENLABS_DICTIONARY_ID.
-        ...readSecrets(),
+        ...secrets,
+
+        // The app logs in as spoken_app, which row-level security binds, not as the owner, which
+        // reads every team. Without APP_DATABASE_URL the app keeps the owner's and filters nothing.
+        ...(secrets.APP_DATABASE_URL ? { DATABASE_URL: secrets.APP_DATABASE_URL } : {}),
+      },
+    },
+    {
+      // Brann Bronzebeard, the Discord bot (apps/brann/README.md). He ships in release-tools/,
+      // whose node_modules hold his dependencies.
+      name: "brann",
+      script: "release-tools/apps/brann/src/index.mjs",
+      cwd: CURRENT,
+      // Exactly one: a second process is a second gateway session, and every question would be
+      // answered and every bug filed twice.
+      instances: 1,
+      exec_mode: "fork",
+      max_memory_restart: "300M",
+      // Without BRANN_DISCORD_TOKEN he exits at once; this stops pm2 retrying that forever.
+      max_restarts: 10,
+      min_uptime: 10_000,
+      env: {
+        NODE_ENV: "production",
+        ...brann,
       },
     },
   ],

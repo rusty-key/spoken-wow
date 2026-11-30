@@ -13,7 +13,8 @@ setfenv(1, SpokenEnv)
 -- corpus that simply has nothing.
 
 local VERSION = 1
-local SOURCES = { quests = true, places = true, readables = true }
+-- Bosses send a report's context only: the site takes no bosses contributions.
+local SOURCES = { quests = true, places = true, readables = true, bosses = true, seen = true }
 
 local MODULUS = 2147483647
 local FACTOR = 31
@@ -166,7 +167,17 @@ local function Fence(text)
     return table.concat(lines, "\n")
 end
 
----@param source string  "quests" | "places" | "readables"
+--- Add to a report's `fields` the pack `clip` plays from, its `packFolder`, and the team whose pack
+--- it is, which its `voice` names ("deDE_stimmen"): the site files the report with that team.
+--- Nothing for no clip, or a clip with no pack.
+function Contribute:PackFields(fields, clip)
+    if not (clip and clip.packFolder) then return end
+    fields[#fields + 1] = { "packFolder", clip.packFolder }
+    local _, team = Languages:SplitVoice(clip.voice)
+    if team then fields[#fields + 1] = { "packTeam", team } end
+end
+
+---@param source string  "quests" | "places" | "readables" | "seen"
 ---@param fields table   array of { key, value }, in the order they are written
 ---@param text string|nil the one multi-line field, or nil where the source has none
 ---@return string|nil     the envelope, or nil for a source this format does not carry
@@ -200,15 +211,27 @@ end
 -- letters), general punctuation and spaces, currency, arrows, shapes, CJK punctuation, fullwidth
 -- ASCII punctuation and emoji. Hangul, kana and Han too: those scripts put no space before a
 -- particle or the next word, so a name runs straight into it ("홍길동님").
+local HAN = { { 0x3400, 0x4DBF }, { 0x4E00, 0x9FFF }, { 0xF900, 0xFAFF } }
 local SEPARATORS = {
     { 0x80, 0xA9 }, { 0xAB, 0xB4 }, { 0xB6, 0xB9 }, { 0xBB, 0xBF }, { 0xD7, 0xD7 }, { 0xF7, 0xF7 },
     { 0x2000, 0x206F }, { 0x20A0, 0x20CF }, { 0x2190, 0x23FF }, { 0x2500, 0x27BF }, { 0x2E00, 0x2E7F },
     { 0x3000, 0x3004 }, { 0x3008, 0x3020 }, { 0x3030, 0x3030 }, { 0x303D, 0x303F },
     { 0xFE30, 0xFE6F }, { 0xFF00, 0xFF0F }, { 0xFF1A, 0xFF20 }, { 0xFF3B, 0xFF40 }, { 0xFF5B, 0xFF65 },
     { 0xFFE0, 0xFFEE }, { 0x1F000, 0x1FAFF },
-    { 0x1100, 0x11FF }, { 0x3040, 0x30FF }, { 0x3130, 0x318F }, { 0x3400, 0x4DBF }, { 0x4E00, 0x9FFF },
-    { 0xAC00, 0xD7AF }, { 0xF900, 0xFAFF },
+    { 0x1100, 0x11FF }, { 0x3040, 0x30FF }, { 0x3130, 0x318F }, { 0xAC00, 0xD7AF },
 }
+for _, range in ipairs(HAN) do
+    SEPARATORS[#SEPARATORS + 1] = range
+end
+
+local function InRanges(point, ranges)
+    for _, range in ipairs(ranges) do
+        if point >= range[1] and point <= range[2] then
+            return true
+        end
+    end
+    return false
+end
 
 --- The code point of the UTF-8 character whose first byte is at i, nil where the bytes are not one.
 local function CodePointAt(text, i)
@@ -229,8 +252,9 @@ local function CodePointAt(text, i)
 end
 
 -- Whether the byte at i belongs to a word. Byte-wise because %w knows only ASCII: a high byte is
--- judged by its whole character, and bytes that are no character count as a letter's.
-local function IsWordByte(text, i)
+-- judged by its whole character, and bytes that are no character count as a letter's. `strict`
+-- makes Han part of the word, so only punctuation ends it.
+local function IsWordByte(text, i, strict)
     local b = byte(text, i)
     if b == nil then
         return false
@@ -247,25 +271,24 @@ local function IsWordByte(text, i)
     if not point then
         return true
     end
-    for _, range in ipairs(SEPARATORS) do
-        if point >= range[1] and point <= range[2] then
-            return false
-        end
+    if strict and InRanges(point, HAN) then
+        return true
     end
-    return true
+    return not InRanges(point, SEPARATORS)
 end
 
 --- Every whole-word occurrence of `word` in `text` replaced by `token`, so a player called Mist
 --- leaves "Mistwood" alone but not "Mist's". A plain find: a pattern would need the player's input
 --- escaped, and %f is not safe on every client's Lua.
-function Contribute:ReplaceWord(text, word, token)
+---@param strict boolean|nil  Han counts as part of the word
+function Contribute:ReplaceWord(text, word, token, strict)
     local out, pos = {}, 1
     while true do
         local first, last = string.find(text, word, pos, true)
         if not first then
             break
         end
-        if IsWordByte(text, first - 1) or IsWordByte(text, last + 1) then
+        if IsWordByte(text, first - 1, strict) or IsWordByte(text, last + 1, strict) then
             out[#out + 1] = string.sub(text, pos, last)
         else
             out[#out + 1] = string.sub(text, pos, first - 1)
@@ -314,6 +337,101 @@ function Contribute:NameWords(name)
         end
     end
     return words
+end
+
+--- What the client says of who is reading: name, class with the forms a gendered locale writes
+--- it in, class id, race and sex. Nil where the client does not answer.
+local function Reader()
+    local reader = {
+        name = UnitName and NotSecret(UnitName("player")),
+        race = UnitRace and (UnitRace("player")),
+        sex = UnitSex and NotSecret(UnitSex("player")),
+    }
+    if UnitClass then
+        local classFile
+        reader.class, classFile, reader.classID = UnitClass("player")
+        -- A locale that names a class by gender ("Kriegerin") may write either form.
+        local male, female = _G.LOCALIZED_CLASS_NAMES_MALE, _G.LOCALIZED_CLASS_NAMES_FEMALE
+        reader.classMale = classFile and male and male[classFile]
+        reader.classFemale = classFile and female and female[classFile]
+    end
+    return reader
+end
+
+--- Who is reading, onto `fields`, beside a text sent as the client showed it (`shown=1`).
+---
+--- The client writes the reader's name, class and race into a line where the template has $N, $C
+--- and $R. The site puts the tokens back (apps/web/src/lib/contributions/reader.ts) and keeps no
+--- name, so its rule can improve without a release. The sex is for a line whose template branches
+--- on it: the client picked one side of a $G, and only the reader's sex says which.
+---@param fields table array of { key, value }, appended to
+function Contribute:ReaderFields(fields)
+    local function add(key, value)
+        if value ~= nil and value ~= "" then
+            fields[#fields + 1] = { key, value }
+        end
+    end
+    local reader = Reader()
+    add("shown", 1)
+    add("reader", reader.name)
+    add("readerClass", reader.class)
+    if reader.classMale ~= reader.class then
+        add("readerClassMale", reader.classMale)
+    end
+    if reader.classFemale ~= reader.class then
+        add("readerClassFemale", reader.classFemale)
+    end
+    add("readerClassID", reader.classID)
+    add("readerRace", reader.race)
+    add("readerSex", reader.sex)
+end
+
+--- Whether a page's class or race word takes the strict boundary. Chinese writes one word for a
+--- noun and an address (德鲁伊咒语, 你好，德鲁伊。), and English pages almost never carry a class
+--- token, so there a word against Han is a noun. Quest text and gossip stay loose: Blizzard's
+--- Chinese often puts the address straight after an adjective (尊贵的$c).
+---@return boolean
+function Contribute:StrictClass()
+    local locale = GetLocale and GetLocale()
+    return locale == "zhCN" or locale == "zhTW"
+end
+
+--- The text with this character's name, class and race put back as the game's own tokens, for
+--- the keys a line is kept and named under: the same gossip line or page read on two characters is
+--- one. Not what is sent: the site puts the tokens back in the text (ReaderFields).
+---@param strict boolean|nil  a class or race takes the strict boundary; a name never does, being
+---                           Han itself and set straight against its neighbours
+function Contribute:Detemplate(text, strict)
+    local swaps = {}
+    local function add(word, token, words)
+        if type(word) == "string" and word ~= "" then
+            swaps[#swaps + 1] = { word, token, words }
+        end
+    end
+    local function addCased(word, upper, lower, words)
+        add(word, upper, words)
+        if type(word) == "string" and string.lower(word) ~= word then
+            add(string.lower(word), lower, words)
+        end
+    end
+
+    local reader = Reader()
+    -- Whole or by one part of it, as written or in capitals: a page greets its reader "GRIMBALOR,".
+    for _, word in ipairs(self:NameWords(reader.name)) do
+        add(word, "$N")
+    end
+    addCased(reader.class, "$C", "$c", strict)
+    addCased(reader.classMale, "$C", "$c", strict)
+    addCased(reader.classFemale, "$C", "$c", strict)
+    addCased(reader.race, "$R", "$r", strict)
+
+    -- Longest first, so "Night Elf" goes as one race, and a part of the name inside a longer class
+    -- ("Hunter" in "Demon Hunter") does not take it first.
+    table.sort(swaps, function(a, b) return len(a[1]) > len(b[1]) end)
+    for _, pair in ipairs(swaps) do
+        text = self:ReplaceWord(text, pair[1], pair[2], pair[3])
+    end
+    return text
 end
 
 --- An envelope read back: its source, its fields in order and its text, so a feature addon can

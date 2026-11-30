@@ -14,6 +14,17 @@ What Places adds to Spoken:
 - A page in Spoken's settings (`UI/Options.lua`), under Spoken in the game's settings list.
 - The Places tab of Azeroth's Compendium and a panel beside the world map ([COMPENDIUM.md](COMPENDIUM.md)).
 - A Report button on each line being read. There is no Read button of its own.
+- A global, `SpokenPlaces`, for other addons, as `SpokenBossesAddon` is: whether a place has a
+  story (`GetLore`, `GetSubzoneLore`), whether it is found (`IsLocked`) and voiced (`HasAudio`),
+  and reading it (`PlayLore`, `StopLore`, `IsPlayingLore`) or showing it (`ShowLoreFor`). Feature
+  modules can also reuse the story panel beside the map with `ShowMapStory(mapID, entry)`, where
+  `entry` may provide its own `target`, `play` and `reportAction` actions.
+  `PlayLore` and `ShowLoreFor` check neither the lock nor the part, so an addon checks
+  `Spoken:IsPartOn("places")` and `IsLocked` before calling them.
+  These methods are not frozen. An addon that only wants a dungeon's story read calls Spoken's
+  `HasStory`, `PlayStory`, `IsPlayingStory` and `StopStory` with `"instance"` and the instance
+  map ([docs/spoken/API.md](../spoken/API.md)); Places builds the clip (`InstanceClip` in `Audio.lua`), checking
+  the part, the lock and the voice pack itself.
 
 The Enable switch on the Places page is Spoken's switch for the part (`Spoken:IsPartOn("places")`).
 With it off the map panel, its side tab and the Compendium tab go away.
@@ -27,19 +38,27 @@ One page, Game Menu, Options, AddOns, Spoken, Places:
 | When to Read | Read Automatically | `autoplay` | on |
 | | Include Smaller Areas | `autoplaySubzones` | on |
 | | Include Places Found Before | `autoplayExplored` | on |
+| | Stop When Combat Starts | `autoplayStopInCombat` | off |
+| | Read Every Visit | `autoplayEveryVisit` | off |
+| | Read Again After (shown with Read Every Visit on) | `autoplayEveryVisitGap` | 1 day |
 | Stories | Show Story Beside Map | `showMapPanel` | on |
 | | Story Panel Width | `panelWidth` | 360 |
 | | Show Pictures | `showPictures` | on |
 | | Read Stories Aloud | `voiceEnabled` | on |
-| | Text Language | `language` | Auto |
 | Voice Packs | one row per language, Play a Test Line | | |
-| Reading History | Forget Places Heard | | |
+| Reading History | Share Across Characters | `SpokenPlacesAccountHistory.shared` | off |
+| Reading History | Forget Visited Places | | |
 
 Defaults resets the settings in the table, the tab's two filters, the folded panel and the two
-Developer settings. It leaves Text Language, the chosen voice pack, Unlock Undiscovered Places and
-Text Size. Two Compendium settings are on Spoken's own page, in its Compendium section: Text Size (`Spoken:CompendiumFontSize()`, one size
+Developer settings. It leaves the chosen voice pack, Share Across Characters (an account setting, outside
+the profile), Unlock Undiscovered Places and Text Size. Two Compendium settings are on Spoken's own page, in its Compendium section: Text Size (`Spoken:CompendiumFontSize()`, one size
 for every tab and the map panel) and Unlock Undiscovered Places (`showUndiscovered`, off by
-default). Spoken's Language section holds Voice Language and If a Voice Is Missing, and its While
+default). Spoken's Language section holds Voice Language, If a Voice Is Missing and Text Language,
+which every module reads (`Spoken:TextLanguage()`, Spoken's `Texts.lua`). This page had its own
+Text Language (`language`) until then. Spoken takes a profile's choice before it fixes the
+session's language (`Texts:TakePlacesChoice`), unless the profile has one of its own already, and
+this page drops its copy the first time the profile is bound (`SpokenPlaces:MoveLanguageToSpoken`),
+moving it there itself where Spoken could not see it. Its While
 Spoken Reads section holds Read in Battlegrounds. Under Spoken's Developer page are Places Debug
 Messages (`debug`) and Offer Unfinished Translations (`languagePreview`).
 
@@ -55,7 +74,9 @@ The first time, the old table is kept in Spoken's `global.ModulesLegacy`, and a 
 Choosing another profile in Spoken, copying one over or resetting it rebinds the table, and a
 profile made or reset then starts from the defaults. The `dump` key written by `/spp dump` is not
 copied, and sits in the profile's table, which is also what `SpokenPlacesSettings` is saved as. `SpokenPlacesCharacter` (per character) holds
-`greeted`, `heard` and `visited`.
+`greeted`, `heard`, `readAt` and `visited`. With sharing enabled, `SpokenPlacesAccountHistory` remembers visited and heard
+places for the whole account. Old character records merge on login without changing the
+client's exploration flags or a character's SavedVariables.
 
 `## LoadSavedVariablesFirst: true` is needed. The data files under `Data/` ask `Language.lua`
 which language to build while they load, and it answers from the saved variable. Without the line
@@ -65,8 +86,9 @@ every player reads English and nothing errors.
 
 | Kind | Setting | What it decides |
 | --- | --- | --- |
-| Client locale | the game's own | The area names the game reports (so which `Data/<locale>/Aliases.lua` is used) and the interface strings (`Locale/<locale>.lua`, English where a key is missing). |
-| Text language | Text Language, `/spp lang` | The words of the stories on the map panel, the Compendium and the lookup tables, and of the captions and subtitles of the line playing, whatever the voice. The voice's words only where the Text Language has none for the place. |
+| Client locale | the game's own | The area names the game reports (so which `Data/<locale>/Aliases.lua` is used). |
+| Interface language | Spoken's Interface Language | The interface strings: an interface pack's (`Locale/Interface.lua`), then the built-in language's `Locale/<locale>.lua` (the client's on Auto), then English. |
+| Text language | Spoken's Text Language, `/spp lang` | The words of the stories on the map panel, the Compendium and the lookup tables, and of the captions and subtitles of the line playing, whatever the voice. The voice's words only where the Text Language has none for the place. |
 | Voice language | Spoken's Voice Language | The voice pack that reads. |
 
 Places follows Spoken's Voice Language and If a Voice Is Missing (`Audio.lua`, `GetVoiceLanguage`,
@@ -77,7 +99,12 @@ a language pins it on every client.
 
 - A language is offered only when `Data/Languages.lua` marks it ready (every story translated, and
   an alias table where a client runs in it) and the client's fonts can draw it
-  (`CanRenderLanguage`). Interface strings are not required, because each key falls back to English.
+  (`CanRenderLanguage`, Spoken's `Texts:CanRender`). Spoken's Text Language lists every built-in
+  language the fonts can draw, plus any language an installed voice pack or a text pack brings
+  (`docs/contributors/TEXT-PACKS.md`). Places reads one only where it is ready here, or a pack
+  says `X-SpokenPlaces-Lore: 1`, and Auto otherwise. A text pack's `places` tables are taken as a lore pack's are,
+  through `RegisterLoreData`, so a text pack with no places leaves the stories on Auto.
+  Interface strings are not required, because each key falls back to English.
   The fonts are asked by drawing the language's own name, and for the two Chinese the characters
   only that one has (a language's `sample` in Spoken's list, none of them in a Korean font's
   Hanja), measured against as many U+0378, a code point no font has; each Han or Hangul character
@@ -95,9 +122,16 @@ a language pins it on every client.
   pack first, then the fallback language's packs, unless If a Voice Is Missing is Stay Silent.
 - `/spp lang <code> force` and the Developer page's Offer Unfinished Translations show an
   unfinished language. Every login prints a warning while the override is on.
-- Italian and Vietnamese are in the list (`client = false`: no client runs in them) and have no
-  data yet. Vietnamese is offered only where a font draws its accents (`script = "vietnamese"`).
-  The list in `Language.lua` must equal `pipelines/lib/locales.mjs`; `validate.mjs` checks it.
+- Spoken's registry (`addons/Spoken/Languages.lua`) lists the built-in client languages and every
+  language an installed pack declares. A lore pack registers its text with
+  `SpokenPlaces:RegisterLoreData(code, kind, data)`, and must set `X-Spoken-LanguageNative`: the
+  language is offered only once its name draws, and with no native name it is never offered. The
+  pack's `.toc` must also say `X-SpokenPlaces-Language: <code>`, even with no `Sounds.lua`, because
+  `ShouldLoadLanguage` reads that key before it accepts the text. A
+  pack's `X-Spoken-LanguageFont` draws its name and lore pages; without one, Places tries the
+  stock `ARIALN.TTF`, which draws most accented Latin on most clients but no script the game lacks. Right-to-left text is the pack's job: ship it in visual order.
+  The built-in list must equal the client languages in `pipelines/lib/locales.mjs`; `validate.mjs`
+  checks it.
 
 ## How a story is read
 
@@ -115,8 +149,12 @@ the zone's icon as the face (Spoken's book without one), the place's picture and
 - Before a clip starts, Places' gate (`Autoplay.lua`, `HoldReason`) holds what reading on discovery
   queued while reading is off, in combat or during a cinematic. A held line waits and shows why.
   Play and shift-click lines are never held.
+- While dead or a ghost nothing is discovered: no line is queued and no visit recorded. A line
+  already speaking plays on, and Play still works.
 - A cinematic that starts after a clip has stops it, and it replays from the start when the
-  cinematic ends.
+  cinematic ends. Combat does the same with Stop When Combat Starts on; off, the default, a line
+  already speaking plays through the fight, and one not yet started still waits for it to end.
+  Only a line reading on discovery queued is stopped: Play keeps speaking.
 - Reading on discovery queues nothing while the player is on a taxi or flying, and nothing for a
   continent.
 - The client can start and stop a sound file and nothing in between. Stop and Replay exist, Pause
@@ -142,7 +180,9 @@ A pack is an addon folder with `Data/Sounds.lua`, which registers itself in
   nothing. Bump `PACK_FORMAT` only when the pack's data shape changes.
 - The pack reads its folder name, `X-SpokenPlaces-Quality`, `X-SpokenPlaces-Bitrate`,
   `X-SpokenPlaces-Language` and `Version` from its `.toc`, so one generated `Sounds.lua` serves
-  every pack. A pack with no language key is English.
+  every pack. A pack with no language key is English. The language is any code of the form
+  `xxYY`; `X-Spoken-LanguageName`, `X-Spoken-LanguageNative` and `X-Spoken-LanguageFont` are
+  optional and name the language in Spoken's menus.
 - The pack that reads is the best one in the voice language, else the best in the fallback
   language. Between two packs of one language, `/spp audio <folder>` chooses (stored per language
   as a folder name), else the higher bitrate.
@@ -151,6 +191,13 @@ A pack is an addon folder with `Data/Sounds.lua`, which registers itself in
 - An entry may carry `times`, its take's word times packed as `clip.present.timings` takes them. The captions
   follow them only where they show the recording's own words. The field is optional, so it did
   not change `PACK_FORMAT`.
+- An entry may carry `text`, the words its take was voiced from, else the line's current ones.
+  `PackLoreText` shows them over the lore where the pack is in the Text Language
+  (`docs/spoken/CAPTIONS.md`). The lore tables are not changed. It did not change `PACK_FORMAT` either.
+- An entry may carry `pieces`, the lengths of the sentence pieces its clip is kept as: a folder,
+  `<file>/01.ogg`, `02.ogg`, ..., in place of `<file>.ogg`, so a paused line resumes from its sentence.
+  Places, Readables and Bosses write it the same way (`pipelines/lib/pieces.mjs`), only for a line a
+  release built with `SPOKEN_PIECES=1` shipped as pieces. Optional, so `PACK_FORMAT` stays 1.
 - No clip stands in for a missing one. A quest line used to, and players reported the lore as
   wrong.
 
@@ -176,6 +223,19 @@ The game announces a discovery once per character, and Places reads that message
   two seconds after login a greeting reads it instead, up to eight tries, only for a level 1
   character standing in one of the six starting areas (`STARTING_AREAS`). `greeted` in
   `SpokenPlacesCharacter` makes it happen once, and `/spp forget` clears it.
+- Read Every Visit reads the zone, and the area with Include Smaller Areas on, on every zone change
+  and on entering a dungeon, unless that place started reading within the chosen wait: 1 day,
+  1 week or 1 month of 30 days (`EVERY_VISIT_GAPS` in `Autoplay.lua`). Without the wait,
+  riding along a zone border reads both zones over and over, and nothing shorter than a day
+  is offered for the same reason. `readAt` keeps when each place last
+  started reading, from any route, by the wall clock (`time()`): `GetTime()` starts from zero at
+  every restart, and a month outlasts one. A time ahead of the clock counts as long ago. With it on,
+  a discovery of a place read within the wait reads nothing, and Include Places Found Before makes
+  no difference, so the panel greys it out. Forget Visited Places clears `readAt` too.
+- Share Across Characters (off by default) joins each character's visited
+  places and heard stories on login and shares new ones as they occur. Read Every Visit still
+  repeats stories when enabled. Forget Visited Places clears the shared heard record and
+  replay times, not the list of visited places, while sharing is on.
 - Include Places Found Before also reads on zone change, once per place, for a character that
   explored before installing. `heard` records places when a clip starts, not when it is queued.
   It was off by default, and every profile stored that off; loading a profile turns it on once
@@ -184,8 +244,9 @@ The game announces a discovery once per character, and Places reads that message
   its valley and then its zone, which the game announces only later. Nothing reads the zone or a
   subzone, on a zone change or at login, until the greeting is settled (it queued, or there is
   nothing it will queue, or its eight tries are spent), so the zone never plays ahead of the
-  valley; a valley already waiting in the queue counts as the greeting. Forget Places Heard (and
-  `/spp forget`) clears `heard` and `greeted`, never `visited`. The button is greyed while Read
+  valley; a valley already waiting in the queue counts as the greeting. Forget Visited Places
+  shows how many places are in `heard` and asks first, then (as `/spp forget` does) clears `heard`
+  and `greeted`. Despite its name it never clears `visited`. The button is greyed while Read
   Automatically or Read Stories Aloud is off, as nothing reads the list then.
 - Entering a dungeon or raid reads its story, once per character (`heard`), with Read
   Automatically and Include Smaller Areas on. Inside an instance the client gives no map for the

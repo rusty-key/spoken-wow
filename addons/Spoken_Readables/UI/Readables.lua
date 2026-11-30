@@ -57,16 +57,16 @@ local EVENT_NAMES = { winterveil = "EVENT_WINTER_VEIL", harvestfestival = "EVENT
 local function EventLabel(key) return EVENT_NAMES[key] and L[EVENT_NAMES[key]] or key end
 local TYPES, TYPE_NAMES = SpokenReadables.TYPES, SpokenReadables.TYPE_NAMES
 local function TypeLabel(type) return L[(TYPE_NAMES[type] or TYPE_NAMES.other).all] end
-
-local TYPE_ICONS = {
-	book = "INV_Misc_Book_09", journal = "INV_Misc_Book_11", letter = "INV_Letter_15", note = "INV_Misc_Note_01",
-	scroll = "INV_Scroll_03", tablet = "INV_Misc_StoneTablet_11", plaque = "INV_Misc_Note_06",
-	grave = "INV_Misc_Bone_HumanSkull_01", exhibit = "INV_Misc_Statue_01", picture = "INV_Misc_Map_01",
-	other = "INV_Misc_QuestionMark",
-}
-local function TypeIcon(type)
-	return { objectOrItem = true, icon = [[Interface\Icons\]] .. (TYPE_ICONS[type] or TYPE_ICONS.other), bullet = "book" }
+local function IDBefore(a, b)
+	if type(a) == type(b) then return a < b end
+	return type(a) == "number"
 end
+
+local function TypeIcon(type, book)
+	local icon, crop = SpokenReadables:ReadableIcon(type, book)
+	return { objectOrItem = true, icon = icon, iconCrop = crop, bullet = "book" }
+end
+local READABLES_ICON = { objectOrItem = true, icon = C.ICON, bullet = "book" }
 local filter = ""
 
 --------------------------------------------------------------------------------
@@ -81,14 +81,14 @@ end
 -- Each readable's title for the rows being built: they are asked for it while sorting and for
 -- every keystroke of a search, and on another language's client each answer walks the packs.
 local titles = {}
--- In this client's language where Spoken has it, as the page's words are.
+-- In the Text Language where Spoken has it, as the page's words are.
 local function Title(id)
 	local title = titles[id]
 	if title then return title end
 	local book = Books()[id]
 	if not book then return tostring(id) end
-	local client = SpokenReadables:GetClientLanguage()
-	title = client ~= SpokenReadables.BASE_LANGUAGE and SpokenReadables:TitleIn(id, book.pages[1], client)
+	local language = SpokenReadables:GetTextLanguage()
+	title = language ~= SpokenReadables.BASE_LANGUAGE and SpokenReadables:TitleIn(id, book.pages[1], language)
 		or book.title or tostring(id)
 	titles[id] = title
 	return title
@@ -171,7 +171,7 @@ local function Index()
 	end
 	local function ByTitle(a, b)
 		local ta, tb = Title(a), Title(b)
-		if ta == tb then return a < b end
+		if ta == tb then return IDBefore(a, b) end
 		return ta < tb
 	end
 	for _, zone in pairs(index.zones) do
@@ -203,7 +203,7 @@ local function Nth()
 	end
 	for _, ids in pairs(byTitle) do
 		if #ids > 1 then
-			table.sort(ids)
+			table.sort(ids, IDBefore)
 			for i, id in ipairs(ids) do nth[id] = i end
 		end
 	end
@@ -401,11 +401,13 @@ local function AsLeft(named, build)
 end
 
 -- each(text) for every page of a readable that has words, in order, until it returns true. A page
--- is in this client's language where Spoken has its words, else in the corpus's English.
+-- is in the Text Language where Spoken has its words, else in the corpus's English. A pack's
+-- words come first in English too, so the page reads what Play says.
 local function EachText(id, each)
 	local data = SpokenReadables:Data()
 	for _, pageId in ipairs(Books()[id].pages) do
-		local text = SpokenReadables:ClientPageText(pageId) or (data.pages[pageId] and data.pages[pageId].text)
+		local text = SpokenReadables:PackPageText(pageId, SpokenReadables:GetTextLanguage())
+			or SpokenReadables:TextLanguagePageText(pageId) or (data.pages[pageId] and data.pages[pageId].text)
 		if text and text ~= "" and each(text) then return true end
 	end
 	return false
@@ -849,7 +851,7 @@ end
 local function ShowEntry()
 	if not page then return end
 	if not selection then
-		page:Show({ title = L.COMPENDIUM_READABLES, subtitle = Count(Tally(Index().all)) })
+		page:Show({ title = L.COMPENDIUM_READABLES, subtitle = Count(Tally(Index().all)), icon = READABLES_ICON })
 		return
 	end
 	if selection.book then
@@ -866,12 +868,12 @@ local function ShowEntry()
 			where = L.GROUP_UNKNOWN
 		end
 		if not Found(id) and not Unlocked() then
-			page:Show({ title = Name(id), subtitle = where, text = L.READABLE_NOT_FOUND, icon = TypeIcon(Index().typeOf[id]) })
+			page:Show({ title = Name(id), subtitle = where, text = L.READABLE_NOT_FOUND, icon = TypeIcon(Index().typeOf[id], id) })
 			return
 		end
 		local words = Words(id)
 		page:Show({ title = Name(id), subtitle = where, text = words, target = id,
-			icon = TypeIcon(Index().typeOf[id]), unwritten = words == "" })
+			icon = TypeIcon(Index().typeOf[id], id), unwritten = words == "" })
 		return
 	end
 	-- A zone, a continent, a group, a type: where it is and what it holds. A kind of writing across

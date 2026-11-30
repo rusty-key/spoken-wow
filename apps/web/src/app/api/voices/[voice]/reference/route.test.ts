@@ -11,7 +11,11 @@ const { saveReference, deleteReference } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/voices/authz", () => ({
-  requireVoiceManager: async () => ({ session: { user: { id: "admin" } }, denied: null }),
+  requireVoiceManager: async (request: Request) => ({
+    session: { user: { id: "admin" } },
+    lang: new URL(request.url).searchParams.get("lang") ?? "enUS",
+    denied: null,
+  }),
   requireVoiceViewer: async () => ({ denied: Response.json({}, { status: 403 }) }),
 }));
 vi.mock("@/lib/generation/authz", () => ({
@@ -27,7 +31,8 @@ vi.mock("@/lib/voices/references", () => ({
 }));
 vi.mock("@/lib/voices/samples", () => ({
   isStoredSampleName: () => true,
-  samplePath: async () => "/clips/clip.mp3",
+  withSampleFiles: async (_clone: string, _files: string[], use: (paths: string[]) => unknown) =>
+    use(["/clips/clip.mp3"]),
 }));
 vi.mock("@/lib/lang-server", () => ({
   langParam: async (request: Request) => ({
@@ -37,6 +42,7 @@ vi.mock("@/lib/lang-server", () => ({
 }));
 
 import { DELETE, POST } from "./route";
+import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 const SAMPLE = "1700000000000-abc.mp3";
 
@@ -65,9 +71,9 @@ describe("POST /api/voices/[voice]/reference", () => {
     );
   });
 
-  it("answers 502 when the cut fails", async () => {
+  it("answers an upstream failure when the cut fails", async () => {
     saveReference.mockRejectedValueOnce(new Error("fish.audio heard nothing in that window"));
-    expect((await cut()).status).toBe(502);
+    expect((await cut()).status).toBe(UPSTREAM_FAILED);
   });
 });
 

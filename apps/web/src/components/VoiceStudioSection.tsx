@@ -26,7 +26,7 @@ export default function VoiceStudioSection({ initial }: { initial: ApiKeyStatus 
   const { status, replacing, setReplacing, busy, error, setError, save, remove } = useStoredCredential(
     initial,
     ENDPOINT,
-    "service",
+    { save: "could not save that service", remove: "could not remove that service" },
   );
   const [entry, setEntry] = useState(EMPTY);
   const { baseUrl, apiKey, model, maxConcurrency } = entry;

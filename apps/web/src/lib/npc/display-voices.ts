@@ -21,7 +21,7 @@
 import "server-only";
 
 import { defaultFlavorFor } from "@/lib/quests/catalogue";
-import { loadRoster } from "@/lib/voices/roster-store";
+import { loadBaseRoster } from "@/lib/voices/roster-store";
 import type { Gender } from "@/lib/voices/voices";
 
 import table from "./display-voices.json";
@@ -41,7 +41,8 @@ export async function voiceForDisplay(displayId: number): Promise<DisplayVoice> 
     return { voice: null, exact: false, reason: `appearance ${displayId} has no model or voice set on file` };
   }
   const [modelFileId, npcSoundsId, setVoice] = entry;
-  const roster = await loadRoster();
+  // English's: the answer is for the npc table, which is every language's.
+  const roster = await loadBaseRoster();
 
   // Which voice reads the combination, not whether a voice of that name exists: one mapped into
   // a flavor keeps its name, and reads only the flavor.

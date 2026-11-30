@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CODES } from "@/lib/lang";
+import { BUILTIN } from "@/lib/lang";
 import type { LexiconEntry } from "./lexicon";
 
 const { compileFishLexicon } = await import("./fish-lexicon");
@@ -11,7 +11,7 @@ const IPA: LexiconEntry = { grapheme: "Gnomeregan", ipa: "ˈnoʊmɹəɡæn", con
 
 describe("VoiceStudio lexicon", () => {
   it("lowers aliases for every locale", () => {
-    for (const lang of CODES) {
+    for (const { code: lang } of BUILTIN) {
       const rules = voiceStudioRules([ALIAS], lang);
       expect(rules, lang).toEqual([{ grapheme: "Gnomeregan", replacement: "nomeregan" }]);
       expect(compileFishLexicon(rules)("GNOMEREGAN is near Gnomeregan."), lang).toBe(

@@ -19,6 +19,7 @@ Era) and 20506 (Anniversary), and the code still runs there, but no new work is 
 | [ADDON.md](ADDON.md) | Settings, languages, how a story is read, the voice packs, reading on discovery |
 | [COMPENDIUM.md](COMPENDIUM.md) | The Places tab, undiscovered places, the dungeon and area tables, the map panel |
 | [LORE.md](LORE.md) | How the story text is built, stored, exported and checked |
+| [BOSSES.md](BOSSES.md) | The boss tables behind Spoken_Bosses and the Lua exported from them |
 | [PICTURES.md](PICTURES.md) | The place pictures and their edge masks |
 | [VOICE.md](VOICE.md) | Voice, the site, the voice packs, releases |
 | [CONTENT.md](CONTENT.md) | Adding a place, a dungeon, a picture or a language, and finding what is missing |
@@ -32,7 +33,7 @@ The notes for the module itself are in `docs/spoken/CHANGELOG.md`, because it ve
 | Folder | What it is |
 | --- | --- |
 | `addons/Spoken_Places` | The module: stories, lookup code, the map panel, the Places tab, settings page. |
-| `addons/SpokenPlacesAudio` | The English voice pack. The repository holds `Data/Sounds.lua` (the clip lookup) and the `.toc`; the mp3s in `Sounds/` are gitignored and assembled from the site's takes. |
+| `addons/SpokenPlacesAudio` | The English voice pack. The repository holds the `.toc`; the clip lookup `Data/Sounds.lua` and the Ogg clips in `Sounds/` are gitignored and built from the site's takes. |
 | `SpokenPlacesAudio_<locale>` | One pack per other language. Built into `build/places/<locale>`, never committed. |
 
 The addon still reads the packs that were published as `ZoneLoreAudio` and `ZoneLoreAudio64`
@@ -114,8 +115,10 @@ which fails while `Data/Languages.lua` is out of date. The Lua block check
 
 ## Running the checkout in the game
 
-`/link-addon` (the skill in `.claude/skills/link-addon`) links the worktree's addons into the
-client's `Interface/AddOns`. `/reload` then runs the checkout's code. A texture the game did not
+`/link-addon` (the skill in `.agents/skills/link-addon`) links the worktree's addons into the
+client's `Interface/AddOns`. `/reload` then runs the checkout's code. When the worktree is on a server and the
+client on another machine, `/sync-addon` gives the `scripts/developer/sync-addons.sh` command,
+which copies the addons across and with `--watch` keeps them in step. A texture the game did not
 list at start draws solid green until the client restarts, so a new picture needs a restart and
 not only `/reload`. `scripts/places/deploy.sh` is older: it installs into Classic Era and
 Anniversary folders only.

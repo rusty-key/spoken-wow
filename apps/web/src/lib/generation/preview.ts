@@ -1,9 +1,9 @@
 /**
  * Hearing one lexicon entry before it costs a batch.
  *
- * The trick that makes this possible without uploading anything: ElevenLabs accepts a
- * phoneme tag inline in the text, honoured by the same models that honour a dictionary
- * phoneme rule. So a draft entry can be spoken while it is still a draft - before it is
+ * The trick that makes this possible without uploading anything: every model that honours a
+ * dictionary phoneme rule also takes IPA inline in the text, each in its own syntax
+ * (PHONEME_SYNTAX). So a draft entry can be spoken while it is still a draft - before it is
  * saved, before a dictionary exists, and without disturbing the one generation is using.
  *
  * What it does NOT prove is worth being clear about, because it is the more common
@@ -20,12 +20,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { CorpusLine } from "@/lib/corpus";
+import { memoOn } from "@/lib/memo";
 import { corpus } from "@/lib/quests/catalogue";
 import { PREVIEW_DIR } from "@/lib/paths";
 import type { ElevenLabsOptions } from "@/lib/voices/elevenlabs";
 
-import type { GenerationConfig } from "./config";
-import { honoursPhonemes, kindOf, type LexiconEntry } from "./lexicon";
+import { sentVoiceSettings, type GenerationConfig } from "./config";
+import { honoursPhonemes, kindOf, phonemeSyntax, type LexiconEntry } from "./lexicon";
 import type { PreviewMode } from "./preview-modes";
 
 export { PREVIEW_MODES, isPreviewMode, type PreviewMode } from "./preview-modes";
@@ -125,9 +126,7 @@ export function scanSentences(graphemes: string[], lines: CorpusLine[]): Map<str
   );
 }
 
-const samplesKey = Symbol.for("wow-voiceover.preview-samples");
-type Memo = { lines: CorpusLine[]; samples: Map<string, Sample> };
-type SampleHolder = { [samplesKey]?: Memo };
+const samplesKey = Symbol.for("spoken.preview-samples");
 
 /**
  * Sample sentences, scanning only for the names not already known.
@@ -147,20 +146,15 @@ type SampleHolder = { [samplesKey]?: Memo };
  * would be a wrong answer rather than a stale one.
  */
 export function sampleSentences(graphemes: string[], lines: CorpusLine[]): Map<string, Sample> {
-  const holder = globalThis as SampleHolder;
-  let memo = holder[samplesKey];
-  if (!memo || memo.lines !== lines) {
-    memo = holder[samplesKey] = { lines, samples: new Map() };
-  }
-
-  const missing = graphemes.filter((grapheme) => !memo!.samples.has(grapheme));
+  const samples = memoOn(samplesKey, lines, () => new Map<string, Sample>());
+  const missing = graphemes.filter((grapheme) => !samples.has(grapheme));
   if (missing.length > 0) {
     for (const [grapheme, sample] of scanSentences(missing, lines)) {
-      memo.samples.set(grapheme, sample);
+      samples.set(grapheme, sample);
     }
   }
 
-  return new Map(graphemes.map((grapheme) => [grapheme, memo!.samples.get(grapheme)!]));
+  return new Map(graphemes.map((grapheme) => [grapheme, samples.get(grapheme)!]));
 }
 
 /** One name's sample. See sampleSentences, which is the same thing for a whole lexicon. */
@@ -169,21 +163,21 @@ export function sampleSentence(grapheme: string, lines: CorpusLine[]): Sample {
 }
 
 /**
- * Put the entry's pronunciation into the sentence.
- *
- * An alias is substituted outright, which is exactly what an alias rule does. IPA is wrapped
- * in a phoneme tag, which is what the dictionary does by another route. Only the first
- * occurrence is touched: one is enough to hear, and every extra tag is billed.
+ * An alias replaces the word, as an alias rule does; IPA goes inline in the model's
+ * PHONEME_SYNTAX form. Only the first occurrence is touched: one is enough to hear, and every
+ * extra tag is billed.
  */
-export function speakable(entry: LexiconEntry, sentence: string): string {
+export function speakable(entry: LexiconEntry, sentence: string, modelId: string): string {
   const escaped = entry.grapheme.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`(?<![\\w'])${escaped}(?![\\w])`, "i");
 
-  return sentence.replace(pattern, (matched) =>
-    kindOf(entry) === "alias"
-      ? entry.alias!
-      : `<phoneme alphabet="ipa" ph="${entry.ipa!.replace(/"/g, "")}">${matched}</phoneme>`,
-  );
+  return sentence.replace(pattern, (matched) => {
+    if (kindOf(entry) === "alias") return entry.alias!;
+    const ipa = entry.ipa!.replace(/"/g, "");
+    return phonemeSyntax(modelId) === "slash"
+      ? `/${ipa}/`
+      : `<phoneme alphabet="ipa" ph="${ipa}">${matched}</phoneme>`;
+  });
 }
 
 /**
@@ -206,7 +200,7 @@ export function previewKey(input: {
         text: input.text,
         voiceId: input.voiceId,
         modelId: input.config.modelId,
-        settings: input.config.voiceSettings,
+        settings: sentVoiceSettings(input.config.modelId, input.config.voiceSettings),
       }),
     )
     .digest("hex");
@@ -259,8 +253,8 @@ export async function renderPreview(
   /** Re-roll: ignore any cached take and pay for a fresh one. */
   force = false,
 ): Promise<PreviewResult> {
-  // Refused rather than rendered. An inline phoneme tag is honoured by exactly the models a
-  // dictionary phoneme rule is, so on any other model this would come back sounding like the
+  // Refused rather than rendered. Inline IPA is honoured by exactly the models a dictionary
+  // phoneme rule is, so on any other model this would come back sounding like the
   // default pronunciation - and someone checking their IPA would conclude they had written
   // it wrong, and "fix" a transcription that was right. A respelling has no such problem: it
   // is plain text, and every model reads it.
@@ -275,7 +269,7 @@ export async function renderPreview(
       ? { text: entry.grapheme, line: null }
       : sampleSentence(entry.grapheme, (await corpus()).lines);
 
-  const spoken = speakable(entry, sentence);
+  const spoken = speakable(entry, sentence, config.modelId);
   const source = line ? { npcName: line.npcName, lineId: line.lineId } : null;
 
   const voiceId = pickVoice(line);
@@ -350,13 +344,16 @@ export type CacheState = Record<PreviewMode, boolean>;
  */
 export async function previewCache(
   entries: LexiconEntry[],
-  pickVoice: (line: CorpusLine | null) => string | null,
+  // May be still on its way: the account's voices come from ElevenLabs, and the corpus need
+  // not wait for them.
+  picker: VoicePicker | Promise<VoicePicker>,
   config: GenerationConfig,
   dir: string = PREVIEW_DIR,
 ): Promise<Record<string, CacheState>> {
+  const [{ lines }, pickVoice] = await Promise.all([corpus(), picker]);
   const samples = sampleSentences(
     entries.map((entry) => entry.grapheme),
-    (await corpus()).lines,
+    lines,
   );
 
   const cache: Record<string, CacheState> = {};
@@ -375,12 +372,12 @@ export async function previewCache(
     const voiceId = pickVoice(line);
     if (!voiceId) return false;
     return fs.existsSync(
-      previewPath(previewKey({ text: speakable(entry, text), voiceId, config }), dir),
+      previewPath(previewKey({ text: speakable(entry, text, config.modelId), voiceId, config }), dir),
     );
   }
 }
 
-/** Reported when the configured model would silently ignore the tag this preview relies on. */
+/** Reported when the configured model would silently ignore the IPA this preview relies on. */
 export const MODEL_IGNORES_PHONEMES = (modelId: string): Failure => ({
   ...failure(
     "bad-request",
@@ -404,7 +401,9 @@ export const NO_VOICE = failure(
  * wrong voice is far more useful than a page that cannot preview anything until all 20
  * voices exist.
  */
-export function voicePicker(voiceIds: Map<string, string>) {
-  return (line: CorpusLine | null): string | null =>
+type VoicePicker = (line: CorpusLine | null) => string | null;
+
+export function voicePicker(voiceIds: Map<string, string>): VoicePicker {
+  return (line) =>
     (line && voiceIds.get(line.voice)) ?? voiceIds.values().next().value ?? null;
 }

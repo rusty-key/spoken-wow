@@ -2,10 +2,19 @@
 
 import { useEffect, useRef } from "react";
 
-import { NAV } from "./nav";
+import { useLang } from "@/components/LangProvider";
+import { localeHref } from "@/lib/lang";
 
-/** The section links in a menu, for the widths where the top bar has no room for them. */
-export default function NavMenu() {
+import { NAV } from "./nav";
+import { useSiteText } from "./SiteTextProvider";
+
+/**
+ * The section links in a menu, for the widths where the top bar has no room for them. Off the
+ * front page they lead back to its sections.
+ */
+export default function NavMenu({ home = false }: { home?: boolean }) {
+  const t = useSiteText();
+  const lang = useLang();
   const menu = useRef<HTMLDetailsElement>(null);
   const close = () => {
     if (menu.current) menu.current.open = false;
@@ -31,15 +40,15 @@ export default function NavMenu() {
         }
       }}
     >
-      <summary aria-label="Menu">
+      <summary aria-label={t.nav.menu}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M3 5h14M3 10h14M3 15h14" />
         </svg>
       </summary>
-      <nav aria-label="Menu">
+      <nav aria-label={t.nav.menu}>
         {NAV.map((link) => (
-          <a key={link.href} href={link.href} onClick={close}>
-            {link.label}
+          <a key={link.href} href={home ? link.href : localeHref(lang, `/${link.href}`)} onClick={close}>
+            {t.nav[link.key]}
           </a>
         ))}
       </nav>

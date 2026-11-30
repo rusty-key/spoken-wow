@@ -10,9 +10,7 @@
 #
 # The addon ships for three clients and the only way to know it loads on all of them is to
 # load it on each, so which client to install into is a variable rather than a
-# constant. `forever` is the WoW: Forever beta, which Blizzard installs under the
-# wow_classic_beta product directory -- confirmed by its own .flavor.info rather than
-# guessed from the name. Installing targets one client; --status and --remove walk every client
+# constant. Installing targets one client; --status and --remove walk every client
 # that is installed, because the failure they exist to catch is a stale copy left
 # behind in the one you were not thinking about.
 #
@@ -24,7 +22,7 @@
 # without a redeploy, exactly as an edit to a .lua does.
 #
 # The narration itself is NOT in the repository -- audio lives outside git -- so the pack
-# folder here carries the lookup and the mp3s are whatever has been pulled into
+# folder here carries the lookup and the clips are whatever has been pulled into
 # addons/SpokenReadablesAudio/Sounds. --status says how many that is.
 #
 # SavedVariables live under WTF/, not in the addon folder, so neither mode can
@@ -41,7 +39,7 @@ CLIENTS=(era anniversary forever)
 client_flavour() { case "$1" in
   era)         echo "_classic_era_";;
   anniversary) echo "_anniversary_";;
-  forever)     echo "_classic_beta_";;
+  forever)     echo "_forever_";;
 esac; }
 addons_dir() { echo "$WOW/$(client_flavour "$1")/Interface/AddOns"; }
 
@@ -86,8 +84,8 @@ case "$mode" in
     # otherwise indistinguishable from a broken lookup.
     sounds="$REPO/addons/SpokenReadablesAudio/Sounds"
     if [[ -d "$sounds" ]]; then
-      count="$(find "$sounds" -name '*.mp3' | wc -l | tr -d ' ')"
-      echo "voicelines      $count mp3 in $sounds"
+      count="$(find "$sounds" -name '*.ogg' | wc -l | tr -d ' ')"
+      echo "voicelines      $count ogg in $sounds"
     fi
     exit 0
     ;;

@@ -4,8 +4,8 @@
  * Fill a slot with a voice already in the caller's ElevenLabs account: one designed in their
  * dashboard or added from the voice library, rather than cloned here from clips.
  *
- * The voice is renamed to the slot's name (api/voices/[voice]/adopt), because the name is
- * what the generator looks voices up by.
+ * The slot points at the voice's id and nothing in the account is renamed, so a premade voice
+ * or one already filling another slot can be chosen as well.
  */
 import { Library, Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -14,14 +14,15 @@ import { useLang } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
+import { fill } from "@/lib/site-text/format";
 import { cloneName } from "@/lib/voices/clone-name";
 
 type AccountVoice = {
   voiceId: string;
   name: string;
   category: string;
-  renamable: boolean;
   /** The clone name it already answers to, if it fills a slot. */
   slot: string | null;
 };
@@ -33,15 +34,17 @@ export default function AccountVoicePicker({
   onAdopted,
 }: {
   voice: string;
-  /** Whether the slot already has a voice in the account, which adopting renames away. */
+  /** Whether the slot already has a voice, which choosing another one stops using. */
   exists: boolean;
   disabled?: boolean;
   onAdopted: () => void;
 }) {
   const lang = useLang();
+  const words = useUiText().voices.accountVoice;
   const target = cloneName(voice, lang);
   const [open, setOpen] = useState(false);
   const [voices, setVoices] = useState<AccountVoice[] | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<AccountVoice | null>(null);
@@ -51,10 +54,11 @@ export default function AccountVoicePicker({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/voices/account"), { cache: "no-store" });
+      const response = await fetch(withLang(lang, `/api/voices/account?slot=${encodeURIComponent(voice)}`), { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? `could not list voices (${response.status})`);
+      if (!response.ok) throw new Error(body.error ?? fill(words.listFailed, { status: response.status }));
       setVoices(body.voices);
+      setPointed(body.pointed);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
       setOpen(false);
@@ -71,12 +75,12 @@ export default function AccountVoicePicker({
       const response = await fetch(withLang(lang, `/api/voices/${voice}/adopt`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceId: picked.voiceId, replace: exists }),
+        body: JSON.stringify({ voiceId: picked.voiceId }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? `could not use ${picked.name} (${response.status})`);
+      if (!response.ok) throw new Error(body.error ?? fill(words.useFailed, { name: picked.name, status: response.status }));
       if (body.warning) setError(body.warning);
-      // Names in the account changed, so the list read before is stale.
+      // Which voice the slot uses changed, so the list read before marks the wrong one.
       setVoices(null);
       onAdopted();
     } catch (caught) {
@@ -88,8 +92,8 @@ export default function AccountVoicePicker({
 
   function pick(picked: AccountVoice) {
     setOpen(false);
-    // Moving a voice out of another slot, or renaming this slot's away, is worth a second look.
-    if (exists || picked.slot) setPending(picked);
+    // Setting this slot's voice aside is worth a second look.
+    if (exists) setPending(picked);
     else adopt(picked);
   }
 
@@ -105,37 +109,38 @@ export default function AccountVoicePicker({
         <PopoverTrigger asChild>
           <Button variant="outline" size="xs" disabled={disabled || busy}>
             {busy || loading ? <Loader2 className="animate-spin" /> : <Library />}
-            Use voice from my account
+            {words.useVoice}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80 p-0">
           <Command>
-            <CommandInput placeholder="Search your ElevenLabs voices" className="h-8 text-xs" />
+            <CommandInput placeholder={words.search} className="h-8 text-xs" />
             <CommandList>
               <CommandEmpty className="py-3 text-center text-xs">
-                {loading ? "Loading…" : "Nothing matches."}
+                {loading ? words.loading : words.nothing}
               </CommandEmpty>
               <CommandGroup>
-                {(voices ?? []).map((candidate) => (
+                {(voices ?? []).map((candidate) => {
+                  const current = pointed ? candidate.voiceId === pointed : candidate.name === target;
+                  return (
                   <CommandItem
                     key={candidate.voiceId}
                     value={`${candidate.name} ${candidate.voiceId}`}
-                    disabled={!candidate.renamable || candidate.name === target}
+                    disabled={current}
                     className="text-xs"
                     onSelect={() => pick(candidate)}
                   >
                     <span className="min-w-0 flex-1 truncate">{candidate.name}</span>
                     <span className="text-muted-foreground shrink-0">
-                      {candidate.name === target
-                        ? "this slot"
-                        : !candidate.renamable
-                          ? "premade, cannot be renamed"
-                          : candidate.slot
-                            ? "fills a slot"
-                            : candidate.category}
+                      {current
+                        ? words.thisSlot
+                        : candidate.slot
+                          ? words.fillsSlot
+                          : candidate.category}
                     </span>
                   </CommandItem>
-                ))}
+                  );
+                })}
               </CommandGroup>
             </CommandList>
           </Command>
@@ -144,16 +149,12 @@ export default function AccountVoicePicker({
 
       {pending && (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-amber-400">
-            Renames “{pending.name}” to <code>{target}</code>
-            {pending.slot ? ", so it stops filling that slot" : ""}
-            {exists ? `; the current ${target} becomes “${target} (replaced)”` : ""}.
-          </span>
+          <span className="text-xs text-amber-400">{fill(words.pointConfirm, { name: pending.name })}</span>
           <Button variant="destructive" size="xs" onClick={() => adopt(pending)}>
-            Confirm
+            {words.confirm}
           </Button>
           <Button variant="ghost" size="xs" onClick={() => setPending(null)}>
-            Cancel
+            {words.cancel}
           </Button>
         </span>
       )}

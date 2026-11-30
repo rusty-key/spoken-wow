@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hashedSpeech, PARAGRAPH_BREAK, SHAPE } from "./shape";
+import { PARAGRAPH_BREAK, SHAPE } from "./shape";
 
 describe("how fish.audio is sent a line", () => {
   it("marks each paragraph break once, and flattens every other run of whitespace", () => {
@@ -27,7 +27,7 @@ describe("how fish.audio is sent a line", () => {
 describe("a voice marker on fish.audio", () => {
   it("carries its slot's accent into the paragraphs after it", () => {
     const tags = { dwarf: "[Scottish accent]", goblin: "[nasal]" };
-    expect(SHAPE.fish("Aye.\n\n_goblin-male-zany_\nOne.\n\nTwo.", tags.dwarf, tags)).toBe(
+    expect(SHAPE.fish("Aye.\n\n_goblin-male-zany_\nOne.\n\nTwo.", tags.dwarf, { raceTags: tags })).toBe(
       ["[Scottish accent] Aye.", "_goblin-male-zany_", "[nasal] One.", "[nasal] Two."].join(
         PARAGRAPH_BREAK,
       ),
@@ -41,17 +41,19 @@ describe("how ElevenLabs is sent a line", () => {
   });
 });
 
+describe("a span in a script with no lowercase letter, on either provider", () => {
+  // It must survive shaping as a direction, so segments() can hand it to the narrator.
+  it("is left whole for the narrator", () => {
+    const line = "唉。<他打开纸条。>好了。";
+    expect(SHAPE.elevenlabs(line, undefined)).toBe(line);
+    expect(SHAPE.fish(line, undefined)).toBe(line);
+  });
+});
+
 describe("how VoiceStudio is sent a line", () => {
   it("keeps text plain because directions use the instructions field", () => {
     expect(SHAPE.voicestudio("<hic> Hello.\n\nGoodbye.", "[Scottish accent]")).toBe(
       "hic Hello.\nGoodbye.",
-    );
-  });
-
-  it("fingerprints per-turn directions separately from spoken text", () => {
-    const text = "Hello.";
-    expect(hashedSpeech("voicestudio", text, "dwarf-male-grim", { dwarf: "[Scottish accent]" })).not.toBe(
-      hashedSpeech("voicestudio", text, "dwarf-male-grim", { dwarf: "[neutral]" }),
     );
   });
 });

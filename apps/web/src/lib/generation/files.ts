@@ -16,10 +16,14 @@ import path from "node:path";
 import { VOICE_CONFIG_DIR } from "@/lib/paths";
 
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { speakPlayerTokens } from "@/lib/player-words";
+import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
+import { directionFor, segments, slotOf } from "./narration";
 import { applyPronunciation } from "./pronunciation";
+import type { Provider } from "./providers";
+import { SHAPE } from "./speakers/shape";
+import { spokenHash } from "./spoken-hash";
 
 export function generationPath(dir: string = VOICE_CONFIG_DIR): string {
   return path.join(dir, "generation.json");
@@ -102,5 +106,62 @@ export function sentText(
   lang: Lang,
   playerGender: "m" | "f" | null,
 ): string {
-  return committedPronunciation(speakPlayerTokens(text, lang, playerGender), lang);
+  return committedPronunciation(speakQuestTokens(text, lang, playerGender), lang);
+}
+
+/**
+ * A quest line speaking `text` as `provider` is sent it: sentText, then the provider's shaping
+ * with the line's voice's direction and its file's NPC direction. Regenerating hashes this into
+ * the take, and the staleness check and an override's spoken hashes must arrive at the
+ * identical string.
+ */
+export function shapedText(
+  text: string,
+  lang: Lang,
+  line: { voice: string; playerGender: "m" | "f" | null },
+  provider: Provider,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): string {
+  return SHAPE[provider](sentText(text, lang, line.playerGender), directionFor(line.voice, raceTags), {
+    raceTags,
+    npc,
+  });
+}
+
+/**
+ * Added to the hash of a fish.audio line of several voices. A take spoken with speaker tags has
+ * a sob or a moan where the voice changes and the same text as a clean one, so only this tells
+ * the two apart. Changing it marks every such take outdated.
+ */
+const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
+
+/**
+ * VoiceStudio is sent each turn's direction in a request field, not in its text, so the hash
+ * covers the directions too: without them, changing an accent would leave its takes current.
+ */
+function voiceStudioTurns(shaped: string, voice: string, raceTags: Record<string, string>): string {
+  return JSON.stringify(
+    segments(shaped).map((part) => {
+      const slot = slotOf(part, voice);
+      return { speaker: part.speaker, voice: slot, text: part.text, instructions: directionFor(slot, raceTags) ?? null };
+    }),
+  );
+}
+
+/**
+ * The hash a quests take of `shaped` records. Regenerating, the staleness check and an
+ * override's spoken hashes must all arrive at the same one.
+ */
+export function takeHash(
+  shaped: string,
+  provider: Provider,
+  voice: string,
+  raceTags: Record<string, string>,
+): string {
+  if (provider === "voicestudio") return spokenHash(voiceStudioTurns(shaped, voice, raceTags));
+  if (provider !== "fish") return spokenHash(shaped);
+  // A line of one voice was always sent bare, so its takes never had the sound.
+  const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));
+  return spokenHash(slots.size > 1 ? shaped + FISH_LAYOUT : shaped);
 }

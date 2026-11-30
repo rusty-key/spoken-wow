@@ -9,6 +9,8 @@
  * in the browser. Same reasoning as the note atop lib/line-fields.ts.
  */
 
+import { npcKey, type CorpusLine } from "@/lib/corpus";
+
 /**
  * The one narrator, for now.
  *
@@ -25,20 +27,28 @@ export const NARRATOR_VOICE = "narrator-male";
 export type Segment = { speaker: "npc" | "narrator"; voice?: string; text: string };
 
 /**
- * A capitalised bracketed span, and nothing else.
+ * A sound's text, inside its brackets: a lowercase first letter, or a short word in a script
+ * with no letter case at all - `<嗝>`, `<咳嗽>`, `<콜록>`, `<猪哼声>`.
  *
- * Blizzard writes both stage directions and NPC sounds in angle brackets, and capitalisation is
- * what separates them - across all 90 spans in the corpus, with no exceptions. A direction
- * names someone: "Eva weeps.", "Motega shrugs his shoulder". A sound is a bare lowercase word:
- * <hic>, <cough>, <sigh>, <mutters>.
+ * Four characters is where the corpus draws the line: every caseless sound in it is three or
+ * fewer, and its shortest caseless direction is six.
+ */
+const SOUND_INNER = String.raw`\p{Ll}[^<>]*|\p{Lo}[^<>]{0,3}`;
+
+/**
+ * A bracketed span that is not a sound: the game narrating, whoever wrote it.
+ *
+ * Blizzard writes both stage directions and NPC sounds in angle brackets. A direction names
+ * someone - "Eva weeps.", "Motega shrugs his shoulder" - and a sound is a bare lowercase word:
+ * <hic>, <cough>, <sigh>, <mutters>. SOUND_INNER decides which, in any script's letters, and
+ * whatever it declines to call a sound is the narrator's to read.
  *
  * Capitalisation alone, note. Also requiring a closing full stop is tempting and wrong -
  * "Motega shrugs his shoulder" has none.
  *
- * A lowercase span stays with the NPC and is handed to audioTags instead: the NPC performs the
- * sound, nobody narrates the word.
+ * Never empty: `<>` is nobody's line, so it is left where it is rather than handed over.
  */
-const DIRECTION = /(<[A-Z][^<>]*>)/;
+const DIRECTION = new RegExp(String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>)`, "u");
 
 /**
  * A voice slot named between underscores - `_goblin-male-zany_` - handing the rest of the line,
@@ -58,7 +68,10 @@ const SLOT = String.raw`[a-z][a-z0-9]*(?:-[a-z0-9]+)+`;
 const VOICE_MARKER = new RegExp(String.raw`(?<!\w)_(${SLOT})_(?!\w)`);
 
 /** A direction or a marker, whichever comes first: what a line is cut at. */
-const CUT = new RegExp(String.raw`(<[A-Z][^<>]*>|(?<!\w)_${SLOT}_(?!\w))`);
+const CUT = new RegExp(
+  String.raw`(<(?!(?:${SOUND_INNER})>)[^<>]+>|(?<!\w)_${SLOT}_(?!\w))`,
+  "u",
+);
 
 /** The slot a piece names, when the piece is nothing but a marker. */
 function markedVoice(piece: string): string | undefined {
@@ -86,6 +99,20 @@ export function directionFor(voice: string, tags: Record<string, string>): strin
 }
 
 /**
+ * The NPC direction for a file, only when every NPC speaking it has the same one: a gossip file
+ * is shared by every NPC of a voice saying the same words, and one pirate must not make it a
+ * pirate's line for all of them. `directions` is keyed by npcKey.
+ */
+export function npcDirection(
+  lines: Pick<CorpusLine, "npcType" | "npcId">[],
+  directions: Map<string, string>,
+): string | undefined {
+  const found = new Set(lines.map((line) => directions.get(npcKey(line))));
+  const [only] = found;
+  return found.size === 1 ? only : undefined;
+}
+
+/**
  * A stored direction as it is typed: its words, without the square brackets around them.
  *
  * Stored bracketed, because that is the form eleven_v3 performs and the form every take so far
@@ -97,8 +124,11 @@ export function bareDirection(tag: string): string {
   return match ? match[1].trim() : tag.trim();
 }
 
-/** A lowercase bracketed span: a sound the NPC makes, not the game narrating. */
-export const SOUND = /<([a-z][^<>]*)>/g;
+/** A sound the NPC makes, not the game narrating: what SOUND_INNER claims. */
+export const SOUND = new RegExp(String.raw`<(${SOUND_INNER})>`, "gu");
+
+/** Every direction in a string: SOUND_INNER's leftovers, for the one caller that strips them all. */
+const DIRECTIONS = new RegExp(String.raw`<(?!(?:${SOUND_INNER})>)[^<>]+>`, "gu");
 
 /**
  * The NPC's own sounds, rewritten into ElevenLabs' audio-tag syntax.
@@ -109,21 +139,48 @@ export const SOUND = /<([a-z][^<>]*)>/g;
  * spoken aloud or refused by the gate.
  *
  * Applied to the whole line before segments(), so it reaches the single-voice path too: a line
- * whose only bracket is a sound never goes near the dialogue endpoint. Capitalised directions
- * are left untouched for segments() to hand to the narrator, and an unbalanced bracket is left
- * as damage for the gate to refuse.
+ * whose only bracket is a sound never goes near the dialogue endpoint. What is not a sound is
+ * left bracketed for segments() to hand to the narrator, and an unbalanced bracket is left as
+ * damage for the gate to refuse.
  */
 export function audioTags(text: string): string {
   return text.replace(SOUND, "[$1]");
 }
 
 /**
- * The direction for a slot (see directionFor), prefixed to the words the NPC says.
+ * Where a sentence ends: `.`, `!` or `?`, any closing quotes or brackets, then whitespace. Not
+ * inside an ellipsis, spaced or not, and not after a title ("Mr. Flint"), the corpus's two
+ * mid-sentence full stops.
+ */
+const SENTENCE_END = /((?<!\b(?:Mr|Mrs|Ms|Dr|Lt|Sgt|Capt|Prof)|\.\s?)[.!?]["'\u201d\u2019)\]]*)(\s+)(?=[^\s.])/g;
+
+/** `text` up to its first sentence end, by the same ends the NPC's direction is repeated at. */
+export function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  const end = trimmed.search(SENTENCE_END);
+  if (end === -1) return trimmed;
+  const closing = /^[.!?]["'\u201d\u2019)\]]*/.exec(trimmed.slice(end))!;
+  return trimmed.slice(0, end + closing[0].length);
+}
+
+/**
+ * `raceTags` is the whole map, for a stretch a voice marker hands to another slot; `voice` is
+ * the slot already speaking where the text starts; `npc` is the NPC's own direction.
+ */
+export type Shaping = { raceTags?: Record<string, string>; voice?: string; npc?: string };
+
+/**
+ * The direction for a slot (see directionFor), prefixed to the words the NPC says, then the
+ * NPC's own direction after it and again in front of every later sentence.
  *
  * Dwarves are the reason this exists: they are meant to have a strong Scottish brogue, and
  * an instant clone read by eleven_v3 returns something closer to RP. The model has no other
  * channel for direction - a text-to-speech request carries text, settings and a seed,
  * nothing else - so the direction has to travel inside the text.
+ *
+ * The NPC's direction is repeated because eleven_v4 performs it for a few words and then
+ * drifts back to the voice's own delivery. The slot's is not, so its takes stay current and
+ * its characters are paid once.
  *
  * Applied per stretch of speech rather than once at the front, because a line can be
  * interrupted by a stage direction that `narrator-male` reads. Tagging the whole string would
@@ -134,12 +191,8 @@ export function audioTags(text: string): string {
  * the speech that makes them. Angle brackets are still what separates a direction from
  * speech here, and an unbalanced one is left as damage for the gate to refuse.
  */
-export function accentTagged(
-  text: string,
-  tag: string | undefined,
-  raceTags: Record<string, string> = {},
-  voice?: string,
-): string {
+export function accentTagged(text: string, tag: string | undefined, options: Shaping = {}): string {
+  const { raceTags = {}, voice, npc } = options;
   let current = voice;
   return text
     .split(CUT)
@@ -149,12 +202,13 @@ export function accentTagged(
         current = marked;
         return piece;
       }
-      // A marked stretch takes its own slot's direction, not the line's: Wizbang is a goblin
-      // whoever gave the quest.
-      const own = current ? directionFor(current, raceTags) : tag;
-      return DIRECTION.test(piece) || !piece.trim() || !own
-        ? piece
-        : piece.replace(/^(\s*)/, `$1${own} `);
+      // A marked stretch takes its own slot's direction, not the line's or the NPC's: Wizbang
+      // is a goblin whoever gave the quest.
+      const own = current ? directionFor(current, raceTags) : [tag, npc].filter(Boolean).join(" ");
+      if (DIRECTION.test(piece) || !piece.trim() || !own) return piece;
+      // Sentences first, so a full stop inside the direction just prefixed is not one.
+      const repeated = !current && npc ? piece.replace(SENTENCE_END, `$1$2${npc} `) : piece;
+      return repeated.replace(/^(\s*)/, `$1${own} `);
     })
     .join("");
 }
@@ -167,14 +221,6 @@ export function voiceAfter(text: string, voice?: string): string | undefined {
   let current = voice;
   for (const piece of text.split(CUT)) current = markedVoice(piece) ?? current;
   return current;
-}
-
-/**
- * Who speaks a segment. By name, because narrator-male is not a race-gender-flavor slot and so
- * has no corpus line to read it off, and a marked slot has no corpus line either.
- */
-export function segmentSlot(part: Segment, lineVoice: string): string {
-  return part.speaker === "narrator" ? NARRATOR_VOICE : (part.voice ?? lineVoice);
 }
 
 export function segments(text: string): Segment[] {
@@ -203,6 +249,23 @@ export function hasNarration(text: string): boolean {
 }
 
 /**
+ * Whether the narrator reads every word of a line spoken in `voice`. A marker handing a stretch
+ * to an NPC's slot makes it an NPC's line too, so re-voicing the NPCs must not skip it; an NPC's
+ * line that is nothing but a stage direction is the narrator's, whatever its voice.
+ */
+export function narratorOnly(voice: string, text: string): boolean {
+  return segments(text).every((segment) => slotOf(segment, voice) === NARRATOR_VOICE);
+}
+
+/**
+ * The slot that reads a segment of a line spoken in `voice`. By name, because narrator-male is
+ * not a race-gender-flavor slot and a marked slot has no corpus line to read it off.
+ */
+export function slotOf(segment: Segment, voice: string): string {
+  return segment.speaker === "narrator" ? NARRATOR_VOICE : (segment.voice ?? voice);
+}
+
+/**
  * Whether an override only puts stage directions back, changing no words.
  *
  * The pipeline stripped 314 directions before synthesis and they were restored as overrides,
@@ -215,6 +278,6 @@ export function hasNarration(text: string): boolean {
  * restored line and it becomes a rewrite, and starts saying so.
  */
 export function restoresOnlyNarration(overrideText: string, corpusText: string): boolean {
-  return overrideText.replace(/<[A-Z][^<>]*>/g, "").replace(/\s+/g, " ").trim() ===
+  return overrideText.replace(DIRECTIONS, "").replace(/\s+/g, " ").trim() ===
     corpusText.replace(/\s+/g, " ").trim();
 }

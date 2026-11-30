@@ -13,16 +13,20 @@ import "server-only";
 
 import { query } from "./db";
 import { open, seal } from "./secrets";
-import type { Provider } from "./generation/providers";
+import type { KeyProvider } from "./generation/providers";
 import { connectionHint, decodeConnection } from "./generation/voicestudio-connection";
 
 
+export type { KeyProvider };
+
 // A table per provider (see migration 0040 for why not one table with a column). Written
 // out rather than interpolated from the argument, so no caller can name a table.
-const TABLE: Record<Provider, string> = {
+const TABLE: Record<KeyProvider, string> = {
   elevenlabs: `"elevenlabs_key"`,
   fish: `"fish_key"`,
   voicestudio: `"voicestudio_key"`,
+  gemini: `"gemini_key"`,
+  anthropic: `"anthropic_key"`,
 };
 
 export type ApiKeyStatus = {
@@ -46,13 +50,13 @@ type Row = {
   tier: string | null;
 };
 
-function hintFor(key: string, provider: Provider): string {
+function hintFor(key: string, provider: KeyProvider): string {
   return provider === "voicestudio" ? connectionHint(decodeConnection(key)) : key.slice(-4);
 }
 
 export async function apiKeyStatus(
   userId: string,
-  provider: Provider = "elevenlabs",
+  provider: KeyProvider = "elevenlabs",
 ): Promise<ApiKeyStatus | null> {
   const rows = await query<{ hint: string; verifiedAt: Date | null; tier: string | null }>(
     `select "hint", "verifiedAt", "tier" from ${TABLE[provider]} where "userId" = $1`,
@@ -77,7 +81,7 @@ export async function apiKeyStatus(
  */
 export async function readApiKey(
   userId: string,
-  provider: Provider = "elevenlabs",
+  provider: KeyProvider = "elevenlabs",
 ): Promise<string | null> {
   const rows = await query<Row>(
     `select "ciphertext", "iv", "tag", "hint", "verifiedAt", "tier"
@@ -94,7 +98,7 @@ export async function storeApiKey(
   userId: string,
   key: string,
   tier: string | null,
-  provider: Provider = "elevenlabs",
+  provider: KeyProvider = "elevenlabs",
 ): Promise<ApiKeyStatus> {
   const sealed = seal(key);
 
@@ -120,7 +124,7 @@ export async function storeApiKey(
 
 export async function deleteApiKey(
   userId: string,
-  provider: Provider = "elevenlabs",
+  provider: KeyProvider = "elevenlabs",
 ): Promise<void> {
   await query(`delete from ${TABLE[provider]} where "userId" = $1`, [userId]);
 }

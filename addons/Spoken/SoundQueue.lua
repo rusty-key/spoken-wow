@@ -35,6 +35,7 @@ setfenv(1, SpokenEnv)
 ---@field continues? boolean  Its next part is put in as it ends (source:Continue). No pause or cue after it.
 ---@field span? table         { before, total }: seconds of its item before it, and in all (SoundQueue:Share).
 ---@field present table       See API.lua.
+---@field pieces? string|number[] Seconds of each sentence piece, "3.44 2.6 5.1", where the pack keeps the line as pieces.
 ---@field addedCallback? fun(clip)
 ---@field startCallback? fun(clip)
 ---@field stopCallback? fun(clip, finishedPlaying)
@@ -43,14 +44,20 @@ setfenv(1, SpokenEnv)
 ---@field handle number|nil
 ---@field source table
 ---@field nextSoundTimer any  Set ONLY while actually speaking. The liveness test.
+---@field rewound? boolean   Queued again by Previous, so outside its source's queueLimit.
+---@field silent? true|"cut"  No voice: true from the start (words alone, or muted); "cut" when mute stopped it. Unmute replays only a cut line.
+---@field piece? number       The piece speaking, or the one a stopped line plays on from.
 
 SoundQueue = {
     soundIdCounter = 0,
     ---@type SpokenClip[]
     sounds = {},
+    ---@type SpokenClip[]
+    history = {},
 }
 
 local RETRY_INTERVAL = 1
+local HISTORY_LIMIT = 10
 local gates = {}
 local retryTicker = nil
 
@@ -69,6 +76,29 @@ end
 --- The head: speaking, paused, or held. Queue rows read this.
 function SoundQueue:GetCurrentSound()
     return self.sounds[1]
+end
+
+--- The most recent line that left the queue by finishing or being skipped.
+function SoundQueue:GetPrevious()
+    return self.history[#self.history]
+end
+
+function SoundQueue:CanPrevious()
+    local current = self:GetCurrentSound()
+    return self:GetPrevious() ~= nil and (not current or self:CanBePaused())
+end
+
+-- A line heard again moves to the top rather than appearing twice.
+local function Remember(clip)
+    for index = #SoundQueue.history, 1, -1 do
+        if SoundQueue.history[index] == clip then
+            table.remove(SoundQueue.history, index)
+        end
+    end
+    table.insert(SoundQueue.history, clip)
+    while #SoundQueue.history > HISTORY_LIMIT do
+        table.remove(SoundQueue.history, 1)
+    end
 end
 
 --- The head only if it is actually speaking or paused mid-clip. Controls read this: a
@@ -105,15 +135,34 @@ function SoundQueue:IsPaused()
     return Addon.db and Addon.db.char.IsPaused or false
 end
 
+function SoundQueue:IsMuted()
+    return Addon.db and Addon.db.char.IsMuted or false
+end
+
+-- How the head was halted: "pause" plays on from its sentence, "stop" from its start. Kept off
+-- the saved flag, since a reload never starts the queue halted.
+local haltedBy = nil
+
 function SoundQueue:SetPaused(value)
     if Addon.db then
         Addon.db.char.IsPaused = value
     end
+    if not value then
+        haltedBy = nil
+    end
+end
+
+--- "pause" or "stop" while the queue is halted, nil while it is not. A line kept whole cannot
+--- resume part-way, so its halt is always a stop: until a pack has pieces, Spoken is as it was.
+function SoundQueue:HaltedBy()
+    if not self:IsPaused() then return nil end
+    if not self:Resumes(self:GetCurrentSound()) then return "stop" end
+    return haltedBy or "pause"
 end
 
 function SoundQueue:CanBePaused()
     local current = self:GetCurrentSound()
-    return not self:IsPlaying() or current.handle ~= nil or current.textOnly == true
+    return not self:IsPlaying() or current.handle ~= nil or current.silent ~= nil
 end
 
 local function CountFor(source)
@@ -128,6 +177,108 @@ end
 
 local function IsLow(clip)
     return clip.priority == "low"
+end
+
+--------------------------------------------------------------------------------
+-- Pieces
+--------------------------------------------------------------------------------
+
+-- A pack can keep a line as sentence pieces (a folder of 01.ogg, 02.ogg, ...; their lengths in
+-- clip.pieces), played back to back as one clip. The client cannot start a sound part-way, so a
+-- stopped line plays on from the start of the piece it was in.
+
+-- Stopped this close to a piece's end, the sentence was heard: play on from the next one.
+local PIECE_HEARD_MARGIN = 0.35
+
+--- The clip's piece lengths, or nil where it plays as one file.
+local function PieceLengths(clip)
+    local pieces = clip.pieces
+    if type(pieces) == "string" then
+        local list = {}
+        for length in pieces:gmatch("%S+") do
+            local seconds = tonumber(length)
+            -- A malformed row plays as no row: the line is lost rather than half-played.
+            if not seconds or seconds <= 0 then
+                list = nil
+                break
+            end
+            list[#list + 1] = seconds
+        end
+        pieces = list
+        clip.pieces = list
+    end
+    if type(pieces) ~= "table" or #pieces < 2 then
+        return nil
+    end
+    return pieces
+end
+
+local function PiecePath(clip, index)
+    local base, extension = clip.path:match("^(.*)%.(%w+)$")
+    return format("%s\\%02d.%s", base or clip.path, index, extension or "ogg")
+end
+
+local function PieceStart(pieces, index)
+    local start = 0
+    for i = 1, (index or 1) - 1 do
+        start = start + pieces[i]
+    end
+    return start
+end
+
+--- Where in its line `clip` speaks from: the start of its piece, or 0 for a line of one file.
+function SoundQueue:PieceOffset(clip)
+    local pieces = clip and PieceLengths(clip)
+    return pieces and PieceStart(pieces, clip.piece) or 0
+end
+
+--- Whether a stopped `clip` plays on from its sentence rather than from its start.
+function SoundQueue:Resumes(clip)
+    -- A line of words alone restarts from 0 whatever its data says.
+    return clip ~= nil and not clip.textOnly and PieceLengths(clip) ~= nil
+end
+
+local function KeepPlace(clip)
+    local pieces = PieceLengths(clip)
+    if pieces and clip.piece and clip.pieceEndsAt and clip.piece < #pieces
+        and clip.pieceEndsAt - GetTime() < PIECE_HEARD_MARGIN then
+        clip.piece = clip.piece + 1
+    end
+end
+
+-- Stop backs up further than Pause: to the start of the text on screen, a "section", which the
+-- captions know and the queue does not. Each finder is fn(clip, elapsed) and returns the seconds
+-- into the line where the section on screen at `elapsed` begins, or nil where it shows none.
+local sectionFinders = {}
+
+--- The first finder to answer wins.
+function SoundQueue:AddSectionFinder(fn)
+    table.insert(sectionFinders, fn)
+end
+
+-- A section's start is estimated from the text where the line has no word times, so it may fall
+-- a little after the sentence it begins with: this much slack still counts that sentence in.
+local SECTION_SLACK = 0.3
+
+-- The piece the section on screen at `elapsed` begins in, never later than the one speaking.
+-- With no section on screen, the sentence: Stop then backs up as far as Pause.
+local function SectionPiece(clip, elapsed)
+    local pieces = PieceLengths(clip)
+    local current = clip.piece or 1
+    local at
+    for _, finder in ipairs(sectionFinders) do
+        local ok, seconds = pcall(finder, clip, elapsed)
+        if ok and type(seconds) == "number" then
+            at = seconds
+            break
+        end
+    end
+    if not at then return current end
+    local index = 1
+    for i = 2, current do
+        if PieceStart(pieces, i) <= at + SECTION_SLACK then index = i end
+    end
+    return index
 end
 
 --------------------------------------------------------------------------------
@@ -185,10 +336,17 @@ end
 -- Silence the head but keep its place: it replays from the start when Advance next
 -- reaches it, since the client has no seek. Shared by the two things allowed to cut a
 -- clip off without ending it -- a human pressing Play, and a gate closing on it.
-local function StopKeeping(head)
+-- With `quiet`, its stopCallback does not run: the line stays queued, and a source reads that
+-- callback as the line being dropped (a book drops the pages after it).
+local function StopKeeping(head, quiet)
+    if head.nextSoundTimer then
+        -- Where the voice was, for a Stop that follows: once stopped, VoiceElapsed runs on.
+        head.haltedAt = SoundQueue:VoiceElapsed(head)
+    end
+    KeepPlace(head)
     SoundUtils:StopSound(head)
     CancelSpeakTimer(head)
-    if head.stopCallback then
+    if head.stopCallback and not quiet then
         head.stopCallback(head, false)
     end
     Callbacks:Fire("CLIP_STOPPED", head, false)
@@ -236,6 +394,7 @@ local function Discard(clip, reason)
             break
         end
     end
+    clip.rewound = nil
     if clip.stopCallback then
         clip.stopCallback(clip, false)
     end
@@ -270,6 +429,11 @@ function SoundQueue:RemoveSoundFromQueue(clip, finishedPlaying)
     end
     if not removedIndex then
         return false
+    end
+
+    clip.rewound = nil
+    if finishedPlaying then
+        Remember(clip)
     end
 
     local wasSpeaking = clip.nextSoundTimer ~= nil
@@ -330,6 +494,7 @@ function SoundQueue:Skip()
     local head = self:GetCurrentSound()
     if not head or not self:CanBePaused() then return false end
     self:SetPaused(false)
+    Remember(head)
     return self:RemoveSoundFromQueue(head)
 end
 
@@ -361,9 +526,9 @@ local function LiftMuteAhead()
     muteAheadTimer = nil
     -- A line speaking lifts the mute itself when the queue drains. One merely queued --
     -- held by a gate, or paused since -- may not speak for a long while, and must not
-    -- keep the game's dialogue silent until it does.
+    -- keep the game's dialogue silent until it does. A line of words alone never holds the mute.
     local head = SoundQueue:GetCurrentSound()
-    if not (head and head.nextSoundTimer) then
+    if not (head and head.nextSoundTimer and not head.textOnly) then
         SoundQueue:MuteGameDialogue(nil)
     end
 end
@@ -377,7 +542,7 @@ end
 function SoundQueue:MuteGameDialogueAhead(speakingOn)
     -- Paused, the line will only queue: nothing of ours is going to speak over the greeting.
     -- With the game's dialogue left alone there is nothing to mute either.
-    if self:IsPaused() or not Addon.db.profile.Audio.AutoToggleDialog then
+    if self:IsPaused() or self:IsMuted() or not Addon.db.profile.Audio.AutoToggleDialog then
         return false
     end
     -- Cut, not faded: in the frame the window opens the greeting has barely started, and a fade
@@ -458,7 +623,7 @@ local function AfterSpoken(clip)
         clip.nextSoundTimer = Addon:ScheduleTimer(function()
             -- For whichever line waits now: the one that did may have gone since the voice ended.
             local _, waiting = FirstPlayable(2)
-            if waiting and not SameItem(clip, waiting) then
+            if waiting and not SameItem(clip, waiting) and not SoundQueue:IsMuted() then
                 -- On the next line's channel, so it follows the voice's volume, not the effects'.
                 SoundUtils:PlayCue(SpeakingChannel(waiting))
             end
@@ -486,7 +651,8 @@ local function WatchForCut(clip)
     end
     local handle = clip.handle
     clip.cutWatch = Addon:ScheduleRepeatingTimer(function()
-        if not SoundQueue:IsPlaying(clip) or GetTime() >= clip.spokenAt - CUT_MARGIN then
+        -- A piece ends before its line does, and the next one has a new handle and watch.
+        if not SoundQueue:IsPlaying(clip) or GetTime() >= (clip.pieceEndsAt or clip.spokenAt) - CUT_MARGIN then
             StopWatching(clip)
             return
         end
@@ -499,11 +665,65 @@ local function WatchForCut(clip)
     end, CUT_POLL)
 end
 
+-- Starts piece `index` of `clip` and records its handle on the clip, so Stop and the cut watch
+-- act on the piece speaking. One refused leaves the last piece's, so Stop and Skip still work.
+local function PlayPiece(clip, index, channel)
+    local pieces = PieceLengths(clip)
+    if clip.silent then
+        -- Muted: the line runs on without a voice, keeping its place for an unmute.
+        clip.piece, clip.pieceEndsAt = index, GetTime() + pieces[index]
+        return true
+    end
+    local piece = { path = PiecePath(clip, index) }
+    local willPlay = SoundUtils:PlaySound(piece, channel)
+    if not willPlay then return willPlay end
+    -- The piece before has played its length; whatever of it is left is the pause it ends in.
+    SoundUtils:StopSound(clip)
+    clip.handle, clip.piece = piece.handle, index
+    clip.pieceEndsAt = GetTime() + pieces[index]
+    return willPlay
+end
+
+-- Each piece is timed from when the line started, so a timer's own rounding is not added up over
+-- a long line. A join a frame hitch made late pushes the rest back, so no piece talks over the last.
+local function ScheduleNextPiece(clip, channel, lineStartedAt)
+    local pieces = PieceLengths(clip)
+    local index = clip.piece
+    local nextAt = lineStartedAt + PieceStart(pieces, index + 1)
+    clip.nextSoundTimer = Addon:ScheduleTimer(function()
+        if index >= #pieces then
+            AfterSpoken(clip)
+            return
+        end
+        local late = math.max(0, GetTime() - nextAt)
+        if late > 0 then
+            lineStartedAt, clip.spokenAt = lineStartedAt + late, clip.spokenAt + late
+            -- The words keep their own clock; they wait as long as the voice did.
+            Callbacks:Fire("VOICE_DELAYED", clip, late)
+        end
+        if not PlayPiece(clip, index + 1, channel) then
+            -- A piece missing from the folder ends the line where it is, as the end of it would.
+            Developer:Log("player", format("piece %d of %s is missing", index + 1, tostring(clip.key)))
+            clip.spokenAt = GetTime()
+            AfterSpoken(clip)
+            return
+        end
+        ScheduleNextPiece(clip, channel, lineStartedAt)
+        WatchForCut(clip)
+    end, math.max(0, nextAt - GetTime()))
+end
+
 ---@param clip SpokenClip
 function SoundQueue:PlaySound(clip)
     local channel = SpeakingChannel(clip)
+    clip.haltedAt = nil
+    local pieces = not clip.textOnly and PieceLengths(clip)
     -- A text-only line has nothing to play and leaves the game's dialogue alone.
-    local willPlay = clip.textOnly or SoundUtils:PlaySound(clip, channel)
+    local muted = self:IsMuted()
+    clip.silent = (clip.textOnly or muted) and true or nil
+    -- A muted line kept as pieces still steps through them, silent, so an unmute plays on from one.
+    local willPlay = (pieces and PlayPiece(clip, clip.piece or 1, channel)) or clip.silent
+        or (not pieces and SoundUtils:PlaySound(clip, channel))
     if not willPlay then
         Discard(clip, "missing")
         self:Advance()
@@ -512,7 +732,7 @@ function SoundQueue:PlaySound(clip)
 
     -- A line read off an NPC's window cuts its voice; one starting elsewhere (a zone's story) fades it.
     -- One of words alone lifts a mute a line before it took.
-    if clip.textOnly then
+    if clip.silent then
         self:MuteGameDialogue(nil)
     else
         self:MuteGameDialogue(channel, clip.cutsGameDialogue)
@@ -525,10 +745,16 @@ function SoundQueue:PlaySound(clip)
 
     -- The client fires no event when a sound finishes, so the recorded duration is the
     -- only signal that the clip is over.
-    clip.spokenAt = GetTime() + clip.length
-    clip.nextSoundTimer = Addon:ScheduleTimer(function()
-        AfterSpoken(clip)
-    end, clip.length)
+    if pieces then
+        local lineStartedAt = GetTime() - PieceStart(pieces, clip.piece)
+        clip.spokenAt = lineStartedAt + clip.length
+        ScheduleNextPiece(clip, channel, lineStartedAt)
+    else
+        clip.spokenAt = GetTime() + clip.length
+        clip.nextSoundTimer = Addon:ScheduleTimer(function()
+            AfterSpoken(clip)
+        end, clip.length)
+    end
     WatchForCut(clip)
 end
 
@@ -613,7 +839,9 @@ local function TrimBacklog(source, admitted)
         local waiting, oldest = 0, nil
         for index, clip in ipairs(SoundQueue.sounds) do
             local isHead = index == 1 and SoundQueue:IsPlaying()
-            if clip.source == source and not isHead then
+            -- The limit is for lines still arriving: ones Previous took the player back over
+            -- are already heard, and trimming them would drop the newest line.
+            if clip.source == source and not isHead and not clip.rewound then
                 waiting = waiting + 1
                 if clip ~= admitted and (not oldest or clip.id < oldest.id) then
                     oldest = clip
@@ -646,13 +874,14 @@ local function AnyNormalQueued()
     return false
 end
 
--- Why a line from `source` cannot be queued now, or nil: the part is switched off, or the channel
--- is silent and not by our own mute, which is lifted before the line plays.
-local function WhyRefused(source)
+-- Why `clip` from `source` cannot be queued now, or nil: the part is switched off, or the channel
+-- is silent and not by our own mute, which is lifted before the line plays. A line of words alone
+-- needs no channel, whether its source has no recordings or only this line lacks one.
+local function WhyRefused(source, clip)
     if Sources:IsTurnedOff(source) then
         return L.PART_TURNED_OFF
     end
-    if source.textOnly then
+    if source.textOnly or clip.textOnly or SoundQueue:IsMuted() then
         return nil
     end
     local channel = source:GetChannel()
@@ -674,12 +903,12 @@ end
 --- Admit a clip. Returns the clip, or nil and why not.
 ---@param clip SpokenClip
 ---@param source table
----@param front boolean
+---@param front boolean|number  At the head, or at this index.
 function SoundQueue:Add(clip, source, front)
     if not clip then
         return nil, "no clip"
     end
-    local refused = WhyRefused(source)
+    local refused = WhyRefused(source, clip)
     if refused then
         return nil, refused
     end
@@ -693,8 +922,15 @@ function SoundQueue:Add(clip, source, front)
         end
     end
 
-    if source.testBeforeQueue and not SoundUtils:TestSound(clip, source:GetChannel()) then
+    -- A line kept as pieces has no file of its own: its first piece stands for it.
+    local pieces = not (clip.textOnly or source.textOnly) and PieceLengths(clip)
+    if source.testBeforeQueue and not self:IsMuted()
+        and not SoundUtils:TestSound(pieces and { path = PiecePath(clip, 1) } or clip, source:GetChannel()) then
         return nil, "missing"
+    end
+    if pieces then
+        -- The pieces' own sum, so the last one ends where the line's timer says it does.
+        clip.length = PieceStart(pieces, #pieces + 1)
     end
 
     if IsQueued(clip.key) then
@@ -710,13 +946,15 @@ function SoundQueue:Add(clip, source, front)
         DropOutrankedWaiting()
     end
 
+    -- Only once admitted: a refused add of a line already queued must not lose its place.
+    clip.piece, clip.pieceEndsAt = nil, nil
     self.soundIdCounter = self.soundIdCounter + 1
     clip.id = self.soundIdCounter
     clip.source = source
     -- A source of words alone makes every line of it one.
     clip.textOnly = clip.textOnly or source.textOnly
     if front then
-        table.insert(self.sounds, 1, clip)
+        table.insert(self.sounds, front == true and 1 or math.min(front, #self.sounds + 1), clip)
     else
         table.insert(self.sounds, clip)
     end
@@ -733,6 +971,24 @@ function SoundQueue:Add(clip, source, front)
     return clip
 end
 
+--- True where Play queues its line: a line speaking or held by a gate goes on. Only an idle or
+--- stopped queue plays a line at once, which also ends the stop.
+function SoundQueue:WouldQueue()
+    return self:GetCurrentSound() ~= nil and not self:IsPaused()
+end
+
+--- A Play button's state for `clip` (nil when not queued). "queue" and "queued": behind a line that
+--- goes on, a click queues it or already has.
+function SoundQueue:PlayState(clip)
+    if clip and self:GetCurrentSound() == clip then
+        if self:IsPaused() then return "replay" end
+        if self:GetNowPlaying() == clip then return "stop" end
+        return "play"
+    end
+    if self:WouldQueue() then return clip and "queued" or "queue" end
+    return "play"
+end
+
 --- Put this at the front and start it now. The one deliberate interruption: the player
 --- clicked Play, and appending would break that twice over -- behind a backlog it is a
 --- wait, behind a held head it may never arrive. Whatever was speaking is stopped and
@@ -743,15 +999,12 @@ function SoundQueue:PlayNow(clip, source)
         return false
     end
     -- A reason, so a Play button clicked by hand says why nothing happened.
-    local refused = WhyRefused(source)
+    local refused = WhyRefused(source, clip)
     if refused then
         return false, refused
     end
 
-    -- A line speaking or held by a gate goes on, and this one queues behind it. Only an idle or
-    -- stopped queue plays it at once, which also ends the stop.
-    local current = self:GetCurrentSound()
-    if current and not self:IsPaused() then
+    if self:WouldQueue() then
         if IsQueued(clip.key) then return true end
         local queued, why = self:Add(clip, source)
         return queued and true or false, why
@@ -792,13 +1045,49 @@ function SoundQueue:PlayNow(clip, source)
     return self:IsPlaying()
 end
 
+--- Play the line heard last ahead of the current one, which then speaks again from its start.
+--- Pressed during a replay, it reaches one line further back. A line the queue refuses is dropped
+--- from the history, so the next press reaches an older one.
+function SoundQueue:Previous()
+    if not self:CanPrevious() then return false end
+    local previous = table.remove(self.history)
+    local head = self:GetCurrentSound()
+    local headRewound = head and head.rewound
+    if head then head.rewound = true end
+    previous.rewound = true
+    -- Admitted behind the head, so a refusal leaves the head speaking; only then moved in front.
+    local added, reason = self:Add(previous, previous.source, 2)
+    if not added then
+        previous.rewound = nil
+        if head then head.rewound = headRewound end
+        Callbacks:Fire("AUDIO_CHANGED")
+        return false, reason
+    end
+    if self.sounds[1] ~= previous then
+        if head.nextSoundTimer then
+            StopKeeping(head, true)
+        end
+        for index, queued in ipairs(self.sounds) do
+            if queued == previous then
+                MoveToFront(index)
+                break
+            end
+        end
+    end
+    self:SetPaused(false)
+    self:Advance()
+    Callbacks:Fire("AUDIO_CHANGED")
+    return true
+end
+
 --------------------------------------------------------------------------------
 -- Pause
 --------------------------------------------------------------------------------
 
 -- There is no pause: the client cannot seek or report how far a sound has played. Stop ends the
--- voice and keeps the line at the head; Replay plays it from the start. The functions keep their
--- old names, which the public API carries.
+-- voice and keeps the line at the head; Replay plays it from the start, or from its sentence
+-- where the line is kept as pieces. The functions keep their old names, which the public API
+-- carries.
 local PAUSE_FADE_MS = 400
 
 function SoundQueue:PauseQueue()
@@ -806,6 +1095,7 @@ function SoundQueue:PauseQueue()
         return false
     end
     self:SetPaused(true)
+    haltedBy = "pause"
 
     local head = self:GetCurrentSound()
     -- Stopped in the pause after a line has spoken to its end: that line is over, and it is the
@@ -819,6 +1109,11 @@ function SoundQueue:PauseQueue()
         head = self:GetCurrentSound()
     end
     if head and self:CanBePaused() then
+        if head.nextSoundTimer then
+            -- Where the voice was, for a Stop that follows: once stopped, VoiceElapsed runs on.
+            head.haltedAt = self:VoiceElapsed(head)
+            KeepPlace(head)
+        end
         -- Faded out, not cut: a pause is the player stepping away, not an interruption.
         SoundUtils:StopSound(head, PAUSE_FADE_MS)
         CancelSpeakTimer(head)
@@ -846,4 +1141,101 @@ function SoundQueue:TogglePauseQueue()
         return self:ResumeQueue()
     end
     return self:PauseQueue()
+end
+
+function SoundQueue:SetMuted(value)
+    value = value and true or false
+    if self:IsMuted() == value then
+        return false
+    end
+    if Addon.db then
+        Addon.db.char.IsMuted = value
+        Addon.db.char.MutedWithGameSound = nil
+    end
+
+    local head = self:GetCurrentSound()
+    if value then
+        if head and head.nextSoundTimer and not head.silent then
+            head.silent = "cut"
+            SoundUtils:StopSound(head)
+            StopWatching(head)
+        end
+        self:MuteGameDialogue(nil)
+    else
+        if head and head.silent == "cut" and head.nextSoundTimer
+            and (not head.spokenAt or GetTime() < head.spokenAt) then
+            CancelSpeakTimer(head)
+        end
+        self:Advance()
+    end
+    Callbacks:Fire("AUDIO_CHANGED")
+    return true
+end
+
+function SoundQueue:ToggleMuted()
+    return self:SetMuted(not self:IsMuted())
+end
+
+-- The game's Toggle Sound key (Ctrl+S) switches effects, ambience and dialog and leaves Master,
+-- where Spoken speaks by default: a player who pressed it to silence the game still heard every
+-- line. Only a mute the key took is lifted by it, so one the player set stays.
+if Sound_ToggleSound then
+    hooksecurefunc("Sound_ToggleSound", function()
+        if GetCVar("Sound_EnableAllSound") == "0" or not Addon.db then return end
+        SoundUtils:ReleaseChannels()
+        if GetCVar("Sound_EnableSFX") == "0" then
+            if SoundQueue:SetMuted(true) then
+                Addon.db.char.MutedWithGameSound = true
+            end
+        elseif Addon.db.char.MutedWithGameSound then
+            SoundQueue:SetMuted(false)
+        end
+    end)
+end
+
+--- Stop: a longer halt than Pause. Play then goes back to the start of the section on screen, and
+--- Replay to the start of the line.
+function SoundQueue:StopQueue()
+    if self:HaltedBy() == "stop" then
+        return false
+    end
+    local before = self:GetCurrentSound()
+    local wasPaused = self:IsPaused()
+    if not wasPaused and not self:PauseQueue() then
+        return false
+    end
+    -- A line that had spoken to its end is gone, and the queue with it when it was the last.
+    if not self:IsPaused() then
+        return true
+    end
+    local head = self:GetCurrentSound()
+    if head then
+        -- The line stopped is the one shown; one that took its place after the last ended starts over.
+        local elapsed = head == before and head.haltedAt or nil
+        head.piece = PieceLengths(head) and elapsed and SectionPiece(head, elapsed) or nil
+        head.pieceEndsAt = nil
+    end
+    haltedBy = "stop"
+    Callbacks:Fire("AUDIO_CHANGED")
+    return true
+end
+
+--- Replay: the line at the head from its very start, whatever halted it.
+function SoundQueue:ReplayQueue()
+    local head = self:GetCurrentSound()
+    if head then
+        head.piece, head.pieceEndsAt = nil, nil
+    end
+    if self:IsPaused() then
+        return self:ResumeQueue()
+    end
+    return false
+end
+
+--- Stop, or Replay a stopped line from its start. A paused line is stopped rather than played.
+function SoundQueue:ToggleStopQueue()
+    if self:HaltedBy() == "stop" then
+        return self:ReplayQueue()
+    end
+    return self:StopQueue()
 end

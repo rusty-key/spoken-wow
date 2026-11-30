@@ -1,19 +1,20 @@
 /**
- * Every voice in the caller's ElevenLabs account, for the picker that adopts one into a slot.
+ * Every voice in the caller's ElevenLabs account, for the picker that makes one a slot's voice.
  *
- * `slot` says which slot a voice already fills, in any language, so the picker can show that
- * choosing it moves it rather than copies it: an account voice has one name.
+ * Each voice's `slot` says which slot it is named for, in any language. `pointed` is the voice
+ * the caller pointed the asked-for slot at, which voices it instead of the named one.
  */
 import { requireApiKey } from "@/lib/generation/authz";
 import { requireVoiceViewer } from "@/lib/voices/authz";
-import { parseCloneName } from "@/lib/voices/clone-name";
-import { isRenamable, listAccountVoices } from "@/lib/voices/elevenlabs";
-import { isVoiceSlot } from "@/lib/voices/slots";
+import { listAccountVoices } from "@/lib/voices/elevenlabs";
+import { pointersOf } from "@/lib/voices/pointers";
+import { slotClones } from "@/lib/voices/slots";
+import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const { session, denied } = await requireVoiceViewer(request);
+  const { session, lang, denied } = await requireVoiceViewer(request);
   if (denied) return denied;
   const { key, denied: noKey } = await requireApiKey(session.user.id);
   if (noKey) return noKey;
@@ -22,19 +23,16 @@ export async function GET(request: Request) {
   try {
     voices = await listAccountVoices({ apiKey: key });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 502 });
+    return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: UPSTREAM_FAILED });
   }
 
+  const slot = new URL(request.url).searchParams.get("slot");
+  const [slotted, pointers] = await Promise.all([slotClones(voices.map((voice) => voice.name)), pointersOf(lang, session.user.id)]);
   return Response.json({
-    voices: await Promise.all(
-      voices.map(async (voice) => {
-        const clone = parseCloneName(voice.name);
-        return {
-          ...voice,
-          renamable: isRenamable(voice),
-          slot: clone && (await isVoiceSlot(clone.voice)) ? voice.name : null,
-        };
-      }),
-    ),
+    pointed: slot ? (pointers.get(slot) ?? null) : null,
+    voices: voices.map((voice) => ({
+      ...voice,
+      slot: slotted.has(voice.name) ? voice.name : null,
+    })),
   });
 }
