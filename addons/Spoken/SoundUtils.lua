@@ -69,6 +69,13 @@ function SoundUtils:MuteChannel(channel, muted, fadeOut)
     SetCVar(cvar, muted and 0 or 1)
 end
 
+--- The player switched the channels themself, with the game's Toggle Sound key: a mute held now
+--- is theirs, and lifting it when the line ends would switch their NPC voices back on.
+function SoundUtils:ReleaseChannels()
+    EndFade()
+    mutedByPlayer = {}
+end
+
 function SoundUtils:IsMutedByPlayer(channel)
     return mutedByPlayer[channel] or false
 end
