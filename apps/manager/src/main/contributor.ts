@@ -13,7 +13,7 @@ import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVers
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
 import { isLinked } from './guard'
 import type { JobManager, JobSpec } from './jobs'
-import type { ChannelIndex } from './packs-remote'
+import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
 import { log } from './state'
 import { parseTocVersion } from './status'
@@ -38,7 +38,7 @@ export interface ContributorDeps {
   siteUrl?: string
   jobs: JobManager
   game: (gameId: string) => GameInstall
-  channel: () => ChannelIndex | null
+  channel: () => ChannelIndexV2 | null
   /** Replaces what `channel` answers; rejects, leaving it as it was, when no verified index came back. `maxAgeMs` accepts one that recent. */
   refreshChannel: (options: { maxAgeMs?: number; signal?: AbortSignal }) => Promise<void>
   changed: (view: ContributorView) => void
@@ -485,7 +485,8 @@ export class ContributorService {
   private async sendOne(pack: Pack, store: StoreId, token: string, config: ContributorConfig, zip: string, gameVersionIds: number[], result: PublishResult, ctx: JobContext, onProgress: UploadProgress): Promise<void> {
     const { folder } = pack
     const version = pack.version!
-    const notes = `${pack.title ?? folder} ${version}`
+    // The pack is the channel's rev (refusal turns away a stale one), so the notes of its release describe it.
+    const notes = this.deps.channel()?.packs[folder]?.notes ?? `${pack.title ?? folder} ${version}`
     const common = { token, folder, version, zip, notes, signal: ctx.signal, fetchImpl: this.deps.fetchImpl, onProgress }
     let fileId: string | null = null
     let link: string

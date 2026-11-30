@@ -1587,6 +1587,23 @@ svg.is-spinning {
   margin-top: auto;
 }
 
+.pack-notes {
+  font-size: var(--fs-small);
+}
+
+.pack-notes > summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pack-notes > .md {
+  max-height: 160px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding-right: 6px;
+}
+
 /* Release notes: Markdown */
 .md {
   color: var(--text-2);

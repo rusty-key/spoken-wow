@@ -12,6 +12,7 @@ import { useLocalDates } from "@/components/useLocalDates";
 import { langName, withLang, type Lang } from "@/lib/lang";
 import {
   RELEASE_BUMPS,
+  RELEASE_NOTES_MAX,
   type PendingChange,
   type PendingView,
   type ReleaseBump,
@@ -89,7 +90,7 @@ export default function ReleaseReview({
    */
   version: string | null | undefined;
   bumpable: boolean;
-  onRelease: (bump: ReleaseBump) => void;
+  onRelease: (bump: ReleaseBump, notes: string) => void;
   reviewed?: AsReviewed;
 }) {
   return (
@@ -103,9 +104,9 @@ export default function ReleaseReview({
           bumpable={bumpable}
           reviewed={reviewed}
           onCancel={() => onOpenChange(false)}
-          onRelease={(bump) => {
+          onRelease={(bump, notes) => {
             onOpenChange(false);
-            onRelease(bump);
+            onRelease(bump, notes);
           }}
         />
       )}
@@ -130,7 +131,7 @@ function Review({
   bumpable: boolean;
   reviewed?: AsReviewed;
   onCancel: () => void;
-  onRelease: (bump: ReleaseBump) => void;
+  onRelease: (bump: ReleaseBump, notes: string) => void;
 }) {
   const date = useLocalDates();
   const words = useUiText();
@@ -152,6 +153,7 @@ function Review({
   }, [lang, section, runId]);
   const pending = loaded ?? counted;
   const [bump, setBump] = useState<ReleaseBump>("patch");
+  const [notes, setNotes] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all", q: "" });
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -378,6 +380,21 @@ function Review({
         <footer className="bg-muted/30 border-t px-5 py-3">{reviewed.actions}</footer>
       ) : (
         <footer className="bg-muted/30 border-t">
+          {/* Only a release on the droplet carries notes to the channel; the workflow's does not. */}
+          {bumpable && (
+            <label className="block px-5 pt-3">
+              <span className="text-muted-foreground mb-1 block text-sm">{t.notesLabel}</span>
+              <textarea
+                className="bs-textarea"
+                rows={3}
+                maxLength={RELEASE_NOTES_MAX}
+                placeholder={t.notesPlaceholder}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+              <span className="text-muted-foreground mt-1 block text-xs">{t.notesHint}</span>
+            </label>
+          )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
             <span
               className="text-muted-foreground flex-1 text-sm"
@@ -413,7 +430,7 @@ function Review({
             <Button variant="ghost" onClick={onCancel}>
               {words.common.cancel}
             </Button>
-            <Button onClick={() => onRelease(bump)}>
+            <Button onClick={() => onRelease(bump, notes)}>
               {pending.count + pending.textChanges > 0
                 ? fill(pending.count + pending.textChanges === 1 ? t.releaseOne : t.releaseMany, {
                     n: (pending.count + pending.textChanges).toLocaleString(),

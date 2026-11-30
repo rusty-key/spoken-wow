@@ -7,6 +7,7 @@ import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
 import { PackRow } from '../components/PackRow'
 import { formatBytes, formatDate, formatNames } from '../format'
+import { Markdown } from '../markdown'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
 import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
@@ -272,6 +273,13 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
           {releaseDate ? ` · ${releaseDate}` : ''}
         </>
       }
-    />
+    >
+      {latest?.notes ? (
+        <details className="pack-notes">
+          <summary>{S.voices.whatsNew}</summary>
+          <Markdown text={latest.notes} />
+        </details>
+      ) : null}
+    </PackRow>
   )
 }

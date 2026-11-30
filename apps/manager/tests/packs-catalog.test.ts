@@ -37,6 +37,12 @@ describe('channelRelease', () => {
     expect(r.tag).toBe('channel/20261001T000000Z+20261002T000000Z+20261003T000000Z+20261004T000000Z')
     expect(r.assetSize).toBe(10)
   })
+  it("carries the notes of the newest folder's release", () => {
+    expect(channelRelease(productById('places-audio-deDE')!, index, BASE)!.notes).toBe('')
+    const noted = { ...index, packs: { ...index.packs, SpokenQuestsAudioShared: { ...entry('20261003T000000Z'), notes: 'Older' }, SpokenQuestsAudioGossip: { ...entry('20261004T000000Z'), notes: 'Newest' } } }
+    expect(channelRelease(productById('quests-audio')!, noted, BASE)!.notes).toBe('Newest')
+    expect(channelRelease(productById('quests-audio-shared')!, noted, BASE)!.notes).toBe('Older')
+  })
   it('is null when the channel lacks one of the folders, and for Spoken', () => {
     expect(channelRelease(productById('places-audio-frFR')!, index, BASE)).toBeNull()
     expect(channelRelease(productById('spoken')!, index, BASE)).toBeNull()

@@ -616,6 +616,7 @@ describe('publish', () => {
     h.install(quests)
     configureCf(h, { [PLACES]: '100', [READABLES]: '200', [quests]: '300' })
     h.store.recordUpload({ store: 'curseforge', folder: quests, version: '1.2.0', fileId: '1', at: 'now' }) // awaiting
+    h.svc.channel!.packs[READABLES]!.notes = 'Every book in Stormwind is read aloud now.'
 
     const jobId = await h.svc.contributor.publish(h.game.id, 'deDE', 'curseforge')
     const end = await h.finished(jobId)
@@ -623,7 +624,9 @@ describe('publish', () => {
 
     expect(seen.map((s) => s.project)).toEqual(['100', '200'])
     expect(seen.find((s) => s.project === '200')?.recorded).toContain(PLACES)
+    // Without notes from its release, the pack's title and version.
     expect(seen.find((s) => s.project === '100')?.changelog).toBe(`${PLACES} voices 1.2.0`)
+    expect(seen.find((s) => s.project === '200')?.changelog).toBe('Every book in Stormwind is read aloud now.')
     expect(seen.every((s) => s.zips === 1)).toBe(true)
 
     const lastRun = (await h.svc.contributor.view()).lastRuns.curseforge
