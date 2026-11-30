@@ -3,6 +3,7 @@
 // Encodings are recorded per profile, so switching a team's re-encodes its live takes, and its
 // players download every clip again once.
 import { spawn } from "node:child_process";
+import { open } from "node:fs/promises";
 
 export const PLAIN = "ogg-q0-44k";
 
@@ -51,6 +52,21 @@ function measure(ffmpeg, input) {
       code === 0 ? resolve(parseLoudness(stderr)) : reject(new Error(`${ffmpeg} exited ${code ?? signal}: ${stderr.slice(-300)}`)),
     );
   });
+}
+
+/**
+ * The format to force on ffmpeg for a master, which has no extension to go by: an imported pack's
+ * clip is kept as the Ogg it came as, and every other master is an mp3.
+ */
+export async function inputFormat(file) {
+  const handle = await open(file, "r");
+  try {
+    const head = Buffer.alloc(4);
+    await handle.read(head, 0, 4, 0);
+    return head.toString("latin1") === "OggS" ? "ogg" : "mp3";
+  } finally {
+    await handle.close();
+  }
 }
 
 /**

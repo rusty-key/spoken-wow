@@ -23,7 +23,7 @@ import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 
-import { filterArgs, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
+import { filterArgs, inputFormat, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
 import { withLocalCopy } from "./bytes";
 
 /** The profile a team that picked none ships. */
@@ -65,7 +65,7 @@ export const ENCODERS: Encoders = { ffmpeg: "ffmpeg", oggenc: "oggenc" };
  * an uncaught exception that takes the server down. Either failing kills both.
  */
 export async function encodeOgg(master: string, profile: string = PROFILE, tools: Encoders = ENCODERS): Promise<Buffer> {
-  const input = ["-f", "mp3", "-i", master];
+  const input = ["-f", await inputFormat(master), "-i", master];
   return encodeOggFrom([...input, ...(await filterArgs(profile, input, tools.ffmpeg))], tools);
 }
 

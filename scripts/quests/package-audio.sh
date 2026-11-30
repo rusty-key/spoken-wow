@@ -219,23 +219,26 @@ else
       # required with it: ffmpeg picks the muxer from the extension, and ".part" is not
       # one it knows.
       local part="$CACHE/$2.$$.part"
+      # An imported pack's master is kept as its Ogg; every other master is an mp3.
+      local in=mp3
+      [ "$(head -c4 "$1")" = OggS ] && in=ogg
       if [ "$FORMAT" = ogg ]; then
         local filter=() chain
         if [ "$ENCODE" = ogg-q0-44k-soft ]; then
           # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
           chain="$(node --input-type=module -e '
             const { filterArgs } = await import(process.argv[1]);
-            console.log((await filterArgs(process.argv[2], ["-f", "mp3", "-i", process.argv[3]]))[1]);
-          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1")" && [ -n "$chain" ] \
+            console.log((await filterArgs(process.argv[2], ["-f", process.argv[4], "-i", process.argv[3]]))[1]);
+          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1" "$in")" && [ -n "$chain" ] \
             || { echo "error: measuring $1 for $ENCODE failed" >&2; exit 1; }
           filter=(-af "$chain")
         fi
         # Unquoted on purpose: OGG_FLAGS is several arguments, set by this script and
         # nothing else.
-        ffmpeg -nostdin -loglevel error -f mp3 -i "$1" ${filter[@]+"${filter[@]}"} -ac 1 -f wav - \
+        ffmpeg -nostdin -loglevel error -f "$in" -i "$1" ${filter[@]+"${filter[@]}"} -ac 1 -f wav - \
           | oggenc -Q $OGG_FLAGS -o "$part" -
       else
-        ffmpeg -nostdin -loglevel error -f mp3 -i "$1" \
+        ffmpeg -nostdin -loglevel error -f "$in" -i "$1" \
           -codec:a libmp3lame -q:a 6 -ac 1 -f mp3 "$part"
       fi
       mv "$part" "$CACHE/$2.$FORMAT"
