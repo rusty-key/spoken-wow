@@ -14,6 +14,8 @@ local OPEN_EVENTS = { "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PR
 local CLOSE_EVENTS = { "GOSSIP_CLOSED", "QUEST_FINISHED", "MERCHANT_CLOSED", "TRAINER_CLOSED",
     "BANKFRAME_CLOSED", "TAXIMAP_CLOSED", "AUCTION_HOUSE_CLOSED", "PET_STABLE_CLOSED",
     "PETITION_VENDOR_CLOSED", "CLOSE_TABARD_FRAME" }
+local IS_CLOSE = {}
+for _, event in ipairs(CLOSE_EVENTS) do IS_CLOSE[event] = true end
 local WINDOWS = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFrame", "BankFrame", "TaxiFrame",
     "AuctionFrame", "PetStableFrame", "PetitionFrame", "TabardFrame", "DUIQuestFrame", "ImmersionFrame" }
 -- The game is annoyed by the third visit to one NPC in a short while.
@@ -57,7 +59,7 @@ end
 function Barks:Apply()
     local module = self:IsOn() and self:Module()
     if module then
-        for _, file in ipairs(module.BarkMuteFiles or {}) do
+        for _, file in ipairs(module.BarkMuteFiles) do
             if not muted[file] and pcall(MuteSoundFile, file) then
                 muted[file] = true
             end
@@ -74,11 +76,24 @@ function Barks:IsWaiting()
     return GetTime() < greetingUntil
 end
 
+--- The pools the pack names for a creature by its own set or its type, and whether it names any:
+--- a muted set's pools, nil for an NPC whose own voice stays.
+local function KnownPools(module, id)
+    local set = module.BarkSetByNPCID[id]
+    if set then
+        return module.BarkPoolsBySet[set], true
+    end
+    local known = module.BarkTypeByNPCID[id]
+    if known then
+        return module.BarkPoolsByType[known], true
+    end
+    return nil, false
+end
+
 --- Whether a creature's barks depend on its model, which then has to be loaded before it greets.
 function Barks:NeedsModel(id)
     local module = self:IsOn() and self:Module()
-    return module and not (module.BarkSetByNPCID and module.BarkSetByNPCID[id])
-        and not (module.BarkTypeByNPCID and module.BarkTypeByNPCID[id]) or false
+    return module and not select(2, KnownPools(module, id)) or false
 end
 
 --- Which of `count` lines to say; a seam for tests.
@@ -93,14 +108,10 @@ local function PoolsOf(module, guid)
     if not id then
         return nil
     end
-    local set = module.BarkSetByNPCID and module.BarkSetByNPCID[id]
-    if set then
-        -- Only a muted set has pools: an NPC with a voice of its own keeps it.
-        return module.BarkPoolsBySet[set]
-    end
-    local known = module.BarkTypeByNPCID and module.BarkTypeByNPCID[id]
-    if known then
-        return module.BarkPoolsByType[known]
+    -- Only a muted set has pools: an NPC with a voice of its own keeps it.
+    local pools, named = KnownPools(module, id)
+    if named then
+        return pools
     end
     -- Not in the pack: the site learns its body from the contribution log.
     if Contribute and Contribute.SeeSpeaker then
@@ -114,12 +125,17 @@ local function PoolsOf(module, guid)
         end
         return nil
     end
-    local flavor = module.BarkDefaultFlavor and module.BarkDefaultFlavor[body]
+    local flavor = module.BarkDefaultFlavor[body]
     return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
+-- The sources whose lines wait for a greeting: quests, gossip and NPC chat.
+local function Sources()
+    return { Player.source, Player.gossipSource, Player.chatterSource }
+end
+
 local function Retry()
-    for _, source in ipairs({ Player.source, Player.gossipSource, Player.chatterSource }) do
+    for _, source in ipairs(Sources()) do
         if source and source.Retry then source:Retry() end
     end
 end
@@ -127,10 +143,10 @@ end
 --- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length, or
 --- false while the NPC's model is still loading.
 local function Say(guid, kinds)
-    if GetTime() < busyUntil or not Barks:IsOn() then
+    local module = GetTime() >= busyUntil and Barks:IsOn() and Barks:Module()
+    if not module then
         return nil
     end
-    local module = Barks:Module()
     local pools = PoolsOf(module, guid)
     if not pools then
         return pools
@@ -231,7 +247,7 @@ function Barks:Setup()
         return
     end
     self.ready = true
-    for _, source in ipairs({ Player.source, Player.gossipSource, Player.chatterSource }) do
+    for _, source in ipairs(Sources()) do
         source:AddGate(function()
             if Barks:IsWaiting() then
                 return L.QUEUE_HELD_GREETING
@@ -251,7 +267,7 @@ function Barks:Setup()
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     frame:SetScript("OnEvent", function(_, event)
-        if event:find("CLOSED$") or event == "QUEST_FINISHED" or event == "CLOSE_TABARD_FRAME" then
+        if IS_CLOSE[event] then
             Closed()
         else
             Opened(event)
