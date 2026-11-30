@@ -609,8 +609,7 @@ local function SeeSpeaker()
     Spoken.Gather:See(npc, zones, Spoken.Contribute:Envelope("seen", fields), name)
 end
 
---- SeeSpeaker for the NPC on screen, where the contribution log is on: Barks asks it of an NPC
---- its pack has no type for.
+--- SeeSpeaker for the NPC on screen, where the contribution log is on.
 function Contribute:SeeSpeaker()
     if Spoken and Spoken.Gather and Spoken.Gather.IsEnabled and Spoken.Gather:IsEnabled() then
         pcall(SeeSpeaker)

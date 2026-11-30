@@ -76,8 +76,8 @@ function Barks:IsWaiting()
     return GetTime() < greetingUntil
 end
 
---- The pools the pack names for a creature by its own set or its type, and whether it names any:
---- a muted set's pools, nil for an NPC whose own voice stays.
+--- A creature's pools by its own set or its type, and whether the pack names it at all. A named
+--- NPC whose own set is not muted has nil pools: its voice stays the game's.
 local function KnownPools(module, id)
     local set = module.BarkSetByNPCID[id]
     if set then
