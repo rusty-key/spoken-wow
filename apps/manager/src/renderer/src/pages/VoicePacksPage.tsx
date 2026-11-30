@@ -248,20 +248,6 @@ function makerOf(p: Product): string | null {
   return team && people ? S.voices.teamWith(team, people) : (team ?? people)
 }
 
-/** The newest release's version or date, opening its notes when it has any. */
-function ReleaseLink({ label, title, notes }: { label: string; title: string; notes: string }): ReactNode {
-  const [open, setOpen] = useState(false)
-  if (!notes) return label
-  return (
-    <>
-      <button type="button" className="link link-version" title={S.voices.whatsNew} onClick={() => setOpen(true)}>
-        {label}
-      </button>
-      {open && createPortal(<NotesModal title={title} version={label} notes={notes} onClose={() => setOpen(false)} />, document.body)}
-    </>
-  )
-}
-
 function VoiceRow({ product, gameId, writable }: { product: Product; gameId: string; writable: boolean }): ReactNode {
   const { state } = useStore()
   const status = statusOf(state, gameId, product.id)
@@ -271,9 +257,22 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
   const channel = isChannelRelease(latest)
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
   const releaseDate = s === 'up-to-date' || s === 'not-installed' ? formatDate(latest?.publishedAt) : ''
+  const latestLabel = latest ? (channel ? formatDate(latest.publishedAt) : latest.version) : ''
+  // States whose text names no release still need a way to its notes.
+  const showLatest = s === 'linked' || s === 'ahead' || s === 'unknown'
   const maker = makerOf(product)
   const title = packName(product)
-  const link = (label: string): ReactNode => <ReleaseLink label={label} title={title} notes={latest?.notes ?? ''} />
+  const notes = latest?.notes ?? ''
+  // Held here, not in the link: the link changes place when an update finishes, and the open notes must survive it.
+  const [notesOpen, setNotesOpen] = useState(false)
+  const link = (label: string): ReactNode =>
+    notes ? (
+      <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${label}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
+        {label}
+      </button>
+    ) : (
+      label
+    )
   return (
     <PackRow
       gameId={gameId}
@@ -286,8 +285,10 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
           {maker ? `${S.voices.by(maker)} · ` : ''}
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
-          {s === 'update-available' && latest ? <> → {link(channel ? formatDate(latest.publishedAt) : latest.version)}</> : ''}
+          {s === 'update-available' && latest ? <> → {link(latestLabel)}</> : ''}
           {releaseDate ? <> · {link(releaseDate)}</> : ''}
+          {showLatest && latestLabel ? <> · {link(latestLabel)}</> : ''}
+          {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={() => setNotesOpen(false)} />, document.body)}
         </>
       }
     />

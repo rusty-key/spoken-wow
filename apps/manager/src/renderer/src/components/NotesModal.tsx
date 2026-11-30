@@ -14,9 +14,10 @@ interface Props {
 export function NotesModal({ title, version, notes, onClose }: Props): ReactNode {
   const close = useRef<HTMLButtonElement>(null)
 
+  // Only on opening: the row behind redraws on every job tick, and focus would snap back to Close.
+  useEffect(() => close.current?.focus(), [])
+
   useEffect(() => {
-    // Focus moves in so Escape and Tab reach the dialog, not the row behind it.
-    close.current?.focus()
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose()
     }

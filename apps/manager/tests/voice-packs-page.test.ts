@@ -179,7 +179,14 @@ describe("Voice Packs: a release's notes", () => {
   }
 
   it("makes a pack's release date open its notes", () => {
-    expect(section(draw(withNotes('- New lines')), 'Places')).toMatch(/<button[^>]*class="link link-version"[^>]*>[^<]+<\/button>/)
+    expect(section(draw(withNotes('- New lines')), 'Places')).toContain('aria-label="What&#x27;s New: Oct 18, 2026"')
+  })
+
+  it('links the release of a pack installed by hand, whose text names none', () => {
+    const state = withNotes('- New lines')
+    const id = state.products.find((p) => p.lang === 'frFR' && p.section === 'places')!.id
+    const unknown: ProductStatus = { gameId: GAME.id, productId: id, state: 'unknown', installedVersion: '1.0.0', installedFolders: [] }
+    expect(section(draw({ ...state, statuses: { [GAME.id]: [unknown] } }), 'Places')).toContain('aria-label="What&#x27;s New: Oct 18, 2026"')
   })
 
   it('leaves the date plain when the release has no notes', () => {
