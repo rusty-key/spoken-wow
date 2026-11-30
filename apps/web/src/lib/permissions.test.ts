@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { allLangs } from "./lang";
+import { allLangs, registerLanguages } from "./lang";
 import {
   can,
   canGrant,
   langsWhere,
+  maySwitchTo,
   spendsCredits,
   worksIn,
   canConfigureGeneration,
@@ -197,6 +198,75 @@ describe("per-language permissions", () => {
   it("lets somebody working in a language see it before it is switched on", () => {
     expect(worksIn(member([{ lang: "ptBR", capability: "edit" }]), "ptBR")).toBe(true);
     expect(worksIn(member([]), "ptBR")).toBe(false);
+  });
+
+  it("offers the header's switch only the languages the page it is on would open", () => {
+    const chinese = member([{ lang: "zhCN", capability: "admin" }, { lang: "zhTW", capability: "admin" }]);
+    // A language's admin holds every team capability there, and `text` is deliberately not one.
+    expect(maySwitchTo(chinese, "zhCN", "/player-words")).toBe(false);
+    expect(maySwitchTo(chinese, "zhCN", "/contributions/quests")).toBe(false);
+    expect(maySwitchTo(chinese, "zhCN", "/reports/quests")).toBe(true);
+    expect(maySwitchTo(chinese, "zhCN", "/activity")).toBe(true);
+    // /admin asks nothing of a language: its ?lang= names the team, and a signed-in reader's own
+    // setting is what the segment becomes, so every language renders the same page there.
+    expect(maySwitchTo(chinese, "jaJP", "/admin")).toBe(true);
+    expect(maySwitchTo(chinese, "jaJP", "/admin/packs")).toBe(true);
+
+    // One capability is not another: what opens /reports does not open /activity.
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "edit" }]), "zhCN", "/activity")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "edit" }]), "zhCN", "/lexicon")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "edit" }]), "zhCN", "/missing-audio")).toBe(true);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "configure" }]), "zhCN", "/lexicon")).toBe(true);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "text" }]), "zhCN", "/missing-audio")).toBe(false);
+    const cutter = member([{ lang: "zhCN", capability: "regenerate" }]);
+    expect(maySwitchTo(cutter, "zhCN", "/voices")).toBe(true);
+    expect(maySwitchTo(cutter, "zhCN", "/voices/design")).toBe(true);
+    expect(maySwitchTo(cutter, "zhCN", "/reports/quests")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "text" }]), "zhCN", "/voices")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "edit" }]), "zhCN", "/voices/design")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "edit" }]), "zhCN", "/reports/quests")).toBe(true);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "text" }]), "zhCN", "/reports/quests")).toBe(true);
+
+    // game-data reads English whatever the address.
+    expect(maySwitchTo(cutter, "zhCN", "/contributions/game-data")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "enUS", capability: "regenerate" }]), "enUS", "/contributions/game-data")).toBe(true);
+
+    // English's NPC directions are the global admin's, and English has no names to keep.
+    expect(maySwitchTo(member([{ lang: "enUS", capability: "configure" }]), "enUS", "/npcs")).toBe(false);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "configure" }]), "zhCN", "/npcs")).toBe(true);
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "text" }]), "zhCN", "/contributions/names")).toBe(true);
+    expect(maySwitchTo(member([{ lang: "enUS", capability: "text" }]), "enUS", "/contributions/names")).toBe(false);
+    // An old address that redirects into /npcs, which asks more than a text maintainer holds.
+    expect(maySwitchTo(member([{ lang: "zhCN", capability: "text" }]), "zhCN", "/contributions/npcs")).toBe(false);
+
+    // No page they may open works in a language, so a visitor and a grantless member keep the list.
+    expect(maySwitchTo(null, "jaJP", "/reports/quests")).toBe(true);
+    expect(maySwitchTo(member([]), "jaJP", "/reports/quests")).toBe(true);
+    // The explorers read any language's takes for everybody, so they narrow nothing.
+    expect(maySwitchTo(chinese, "jaJP", "/quests")).toBe(true);
+    expect(maySwitchTo(chinese, "jaJP", "/")).toBe(true);
+  });
+
+  it("still narrows for a site admin, who opens most pages holding no grant anywhere", () => {
+    const admin = { role: "admin", grants: [] };
+    expect(maySwitchTo(admin, "zhCN", "/activity")).toBe(true);
+    expect(maySwitchTo(admin, "enUS", "/npcs")).toBe(true);
+    // The page's own refusal is the language's, not a capability: English has no names to keep.
+    expect(maySwitchTo(admin, "enUS", "/contributions/names")).toBe(false);
+    expect(maySwitchTo(admin, "zhCN", "/contributions/names")).toBe(true);
+  });
+
+  it("keeps a language no client runs in out of the names page, whoever is asking", () => {
+    registerLanguages([{ code: "jaJP", name: "Japanese", native: "日本語", bcp47: "ja-JP", provider: "ja", client: false }]);
+    try {
+      const text = member([{ lang: "jaJP", capability: "text" }]);
+      expect(maySwitchTo(text, "jaJP", "/contributions/names")).toBe(false);
+      // The rest of that language's pages are open to whoever holds the capability there.
+      expect(maySwitchTo(text, "jaJP", "/contributions/quests")).toBe(true);
+      expect(maySwitchTo({ role: "admin", grants: [] }, "jaJP", "/contributions/names")).toBe(false);
+    } finally {
+      registerLanguages([]);
+    }
   });
 });
 

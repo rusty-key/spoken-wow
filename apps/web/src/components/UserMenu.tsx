@@ -15,7 +15,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { signOut, useSession } from "@/lib/auth-client";
 import { BASE_LANG, stripLang } from "@/lib/lang";
-import { isAdmin, langsWhere, roleLabel, seesBackstage } from "@/lib/permissions";
+import { isAdmin, langsWhere, maySwitchTo, roleLabel, seesBackstage } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
 import { cn } from "@/lib/utils";
 
@@ -118,6 +118,11 @@ export default function UserMenu() {
   const { offered, retry: retryLanguages } = useOfferedLanguages(
     !isPending,
     `${session?.user.id ?? ""}:${session?.user.role ?? ""}`,
+  );
+  // A page that works in the language answers 404 in one this reader holds nothing in, so the
+  // switch offers only the languages it would open. The page's own stays listed regardless.
+  const offeredHere = offered.filter(
+    (each) => each.code === lang || maySwitchTo({ role: session?.user.role, grants }, each.code, path),
   );
 
   // A menu whose trigger the breakpoint hides would stay open over the page, so crossing it closes
@@ -233,7 +238,7 @@ export default function UserMenu() {
       </nav>
       <div className="bn-nav-end">
         <div className="sn-wide">
-          <LanguageSwitcher offered={offered} />
+          <LanguageSwitcher offered={offeredHere} />
         </div>
         {/* Nothing until the session resolves, so a signed-in reader never sees "Sign in" flash. */}
         {isPending ? null : !session ? (
@@ -273,7 +278,7 @@ export default function UserMenu() {
           </PopoverTrigger>
           <PopoverContent align="end" className="bn-theme sn-pop" onCloseAutoFocus={keepFocus}>
             <div className="sn-pop-lang">
-              <LanguageSwitcher offered={offered} />
+              <LanguageSwitcher offered={offeredHere} />
             </div>
             <Links
               links={sections}

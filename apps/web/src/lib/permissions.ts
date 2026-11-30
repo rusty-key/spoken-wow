@@ -11,7 +11,7 @@
 import { createAccessControl } from "better-auth/plugins/access";
 import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
 
-import { allLangs, type Lang } from "@/lib/lang";
+import { allLangs, BASE_LANG, isClientLang, type Lang } from "@/lib/lang";
 
 const statement = {
   ...defaultStatements,
@@ -209,6 +209,68 @@ export function removesOwnAdmin(viewer: Viewer, viewerId: string, userId: string
 export function worksIn(viewer: Viewer | null, lang: Lang): boolean {
   if (!viewer) return false;
   return viewer.role === "admin" || viewer.grants.some((grant) => grant.lang === lang);
+}
+
+/** English's directions are the global ones, so its page is the site admin's alone. */
+const directions = (viewer: Viewer | null, lang: Lang) =>
+  isAdmin(viewer?.role) || (lang !== BASE_LANG && can(viewer, "configure", lang));
+
+/**
+ * The Backstage paths that ask a language something, and what. Each is exact, so a case added here
+ * cannot be shadowed by a prefix; prefixes are a separate list.
+ *
+ * Written by hand from each page's own gate, so a gate that changes has to change here too. The
+ * tests are what hold the two together.
+ */
+const ASKED: Record<string, (viewer: Viewer | null, lang: Lang) => boolean> = {
+  "/activity": (viewer, lang) => can(viewer, "admin", lang),
+  "/lexicon": (viewer, lang) => can(viewer, "configure", lang),
+  "/npcs": directions,
+  "/missing-audio": (viewer, lang) => can(viewer, "edit", lang),
+  "/player-words": (viewer, lang) => can(viewer, "text", lang),
+  // Against English alone, whatever the address: the page reads the same in any.
+  "/contributions/game-data": (viewer) => can(viewer, "regenerate", BASE_LANG),
+  // A language no client runs in has no observed names to keep, so the page refuses it.
+  "/contributions/names": (viewer, lang) =>
+    lang !== BASE_LANG && isClientLang(lang) && can(viewer, "text", lang),
+  // An old address that only redirects into /npcs, which asks for more than the `text` below.
+  "/contributions/npcs": directions,
+};
+
+/** The paths that ask it of every page under them too. */
+const ASKED_BELOW: readonly (readonly [string, (viewer: Viewer | null, lang: Lang) => boolean])[] = [
+  ["/contributions", (viewer, lang) => can(viewer, "text", lang)],
+  // What queuesOf asks: a report waits for the language's text maintainers or its team.
+  ["/reports", (viewer, lang) => can(viewer, "edit", lang) || can(viewer, "text", lang)],
+  ["/voices", (viewer, lang) => canViewVoices(viewer, lang)],
+];
+
+/**
+ * What a Backstage path asks before it renders in a language, as the page itself asks it: one that
+ * refuses answers 404 there. Null for every other page, the explorers included, which read any
+ * language's takes for anybody. UI only: the page's own gate still decides.
+ *
+ * No `/admin` entry, though it is the page the two switches share: it asks nothing of a language.
+ * Its `?lang=` names the team it acts on, and a signed-in reader's own setting is what the segment
+ * becomes, so every language renders the same page there.
+ */
+function workNeeded(path: string): ((viewer: Viewer | null, lang: Lang) => boolean) | null {
+  const asked = ASKED[path];
+  if (asked) return asked;
+  const below = ASKED_BELOW.find(([at]) => path === at || path.startsWith(`${at}/`));
+  return below?.[1] ?? null;
+}
+
+/**
+ * Whether the header's language switch may offer `lang` on `path`: the page would refuse it, so
+ * switching there is a 404. A visitor and a member holding nothing anywhere keep the whole list,
+ * since no page they may open works in a language. A site admin holds nothing anywhere either, yet
+ * opens most pages, so they are not let through by that shortcut.
+ */
+export function maySwitchTo(viewer: Viewer | null, lang: Lang, path: string): boolean {
+  const needed = workNeeded(path);
+  if (!needed || !viewer || (viewer.grants.length === 0 && !isAdmin(viewer.role))) return true;
+  return needed(viewer, lang);
 }
 
 /**
