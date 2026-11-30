@@ -52,13 +52,12 @@ function paragraphed(text: string, raceTag: string | undefined, options: Shaping
 }
 
 /**
- * VoiceStudio receives stage directions as its separate `instructions` field. Keep the text
- * itself plain: ElevenLabs' square-bracket cues are not part of VoiceStudio's speech contract,
- * and would otherwise be spoken literally by a local engine.
+ * VoiceStudio is sent its directions in a request field, so the text carries none. It has no
+ * syntax for the NPC's sounds either and would say their names, so they are dropped.
  */
 function voiceStudio(text: string): string {
   return text
-    .replace(SOUND, "$1")
+    .replace(SOUND, " ")
     .replace(/\s*\n\s*/g, "\n")
     .replace(/[ \t]+/g, " ")
     .trim();

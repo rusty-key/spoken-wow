@@ -87,8 +87,9 @@ export async function staleAmong(
     // "<hic>", and a dwarf take against its accent direction and its NPC's - otherwise every
     // dwarf line reads as stale forever rather than once. By the provider that made the take:
     // what it would be sent now is its question.
-    const shaped = shapedText(text, lang, line, row.provider, raceTags, npcDirectionOf(line));
-    if (takeHash(shaped, row.provider, line.voice, raceTags) !== row.spokenHash) {
+    const npc = npcDirectionOf(line);
+    const shaped = shapedText(text, lang, line, row.provider, raceTags, npc);
+    if (takeHash(shaped, row.provider, line.voice, raceTags, npc) !== row.spokenHash) {
       stale.add(row.file);
     }
   }

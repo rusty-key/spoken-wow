@@ -18,9 +18,8 @@ const ENDPOINT = "/api/profile/voicestudio";
 const EMPTY = { baseUrl: "", apiKey: "", model: "", maxConcurrency: "" };
 
 /**
- * Where a collaborator connects their own VoiceStudio service. Nothing stored is read back -- not even the URL, which names
- * somebody's machine -- so replacing it means entering all of it again. What is drawn instead
- * is the host the server stored.
+ * Nothing stored is read back, not even the URL, which names somebody's machine, so replacing a
+ * connection means entering all of it again.
  */
 export default function VoiceStudioSection({ initial }: { initial: ApiKeyStatus | null }) {
   const { status, replacing, setReplacing, busy, error, setError, save, remove } = useStoredCredential(

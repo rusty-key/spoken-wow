@@ -32,6 +32,12 @@ describe("VoiceStudio connection", () => {
     "https://[fd00::1]",
     "https://[fe80::1]",
     "https://[::ffff:127.0.0.1]",
+    "https://[::7f00:1]",
+    "https://[64:ff9b::a00:1]",
+    "https://[2002:a9fe:a9fe::1]",
+    "https://[ff02::1]",
+    "https://198.18.0.1",
+    "https://240.0.0.1",
     "https://user:pass@voice.example.com",
     "https://voice.example.com/?token=x",
     "not a url",
@@ -39,9 +45,12 @@ describe("VoiceStudio connection", () => {
     expect(parseConnection({ baseUrl }).error).not.toBeNull();
   });
 
-  it("accepts a public IP literal", () => {
-    expect(serviceUrl("https://203.0.113.7:8443").error).toBeNull();
-  });
+  it.each(["https://203.0.113.7:8443", "https://[2606:4700::1111]", "https://[64:ff9b::808:808]"])(
+    "accepts the public address %s",
+    (baseUrl) => {
+      expect(serviceUrl(baseUrl).error).toBeNull();
+    },
+  );
 
   it.each([0, 9, 1.5, "two"])("refuses concurrency %s", (maxConcurrency) => {
     expect(parseConnection({ baseUrl: "https://voice.example.com", maxConcurrency }).error).toMatch(/concurrency/);

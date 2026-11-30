@@ -1,9 +1,6 @@
 /**
- * The pronunciation rules VoiceStudio receives in its text.
- *
- * VoiceStudio's service does not share Spoken's database, so the lexicon is applied before the
- * request, the way fish.audio's is: the same entries and the same whole-name matching. Only the
- * phoneme syntax differs, OmniVoice's bracketed CMU phonemes.
+ * VoiceStudio's service does not share Spoken's database, so the lexicon is applied to the text
+ * before the request, with phonemes in OmniVoice's bracketed CMU syntax.
  */
 import crypto from "node:crypto";
 

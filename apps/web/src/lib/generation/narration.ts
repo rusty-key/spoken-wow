@@ -266,6 +266,23 @@ export function slotOf(segment: Segment, voice: string): string {
 }
 
 /**
+ * The direction a segment is spoken with, for a provider that takes it beside the text. It must
+ * match what the text carries for the others: a marked stretch takes only its own slot's, and
+ * the line's own voice takes its slot's and then the NPC's.
+ */
+export function segmentDirection(
+  segment: Segment,
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): string | undefined {
+  const slot = slotOf(segment, voice);
+  const own = directionFor(slot, raceTags);
+  if (segment.speaker !== "npc" || segment.voice) return own;
+  return [own, npc].filter(Boolean).join(" ") || undefined;
+}
+
+/**
  * Whether an override only puts stage directions back, changing no words.
  *
  * The pipeline stripped 314 directions before synthesis and they were restored as overrides,

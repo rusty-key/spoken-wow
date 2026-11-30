@@ -201,7 +201,16 @@ export async function requireSpeaker(
   const chosen = provider ?? preference.provider;
   const { key, denied } = await requireApiKey(userId, chosen);
   if (denied) return { speaker: null, provider: chosen, key: null, denied };
-  return { speaker: speakerFrom(chosen, key, preference, userId), provider: chosen, key, denied: null };
+  let speaker: Speaker;
+  try {
+    speaker = speakerFrom(chosen, key, preference, userId);
+  } catch (error) {
+    // A VoiceStudio connection saved under rules that have since tightened: saving it again
+    // is the fix, so this is the same answer as having none.
+    const why = error instanceof Error ? error.message : String(error);
+    return { speaker: null, provider: chosen, key: null, denied: noKey(`${why}. Connect it again in your profile.`) };
+  }
+  return { speaker, provider: chosen, key, denied: null };
 }
 
 //------------------------------------------------------------------------------

@@ -1,6 +1,4 @@
--- VoiceStudio is a third generation provider. Each collaborator connects their own service
--- (0149), and its generated takes need the provider recorded so history, filters and
--- staleness use the right contract.
+-- VoiceStudio is a third generation provider, recorded on takes, jobs and preferences.
 
 alter table "take" drop constraint if exists "take_provider_check";
 alter table "take" add constraint "take_provider_check"

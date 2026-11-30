@@ -1,4 +1,3 @@
-/** The signed-in user's VoiceStudio connection. The handlers, and their rules, are keyRoutes'. */
 import { checkVoiceStudio } from "@/lib/generation/speakers/voicestudio";
 import { decodeConnection, encodeConnection, parseConnection } from "@/lib/generation/voicestudio-connection";
 import { keyRoutes } from "@/lib/profile/key-routes";

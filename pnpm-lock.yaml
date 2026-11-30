@@ -76,6 +76,9 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
+      undici:
+        specifier: ^7.29.1
+        version: 7.29.1
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.3.3

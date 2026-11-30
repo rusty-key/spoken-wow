@@ -107,7 +107,6 @@ type Props = {
   editing: boolean;
   /** Whether the viewer has an ElevenLabs key to clone into. */
   canClone: boolean;
-  /** VoiceStudio profiles matching these slots in the current language. */
   voiceStudioPresent: Set<string> | null;
 };
 

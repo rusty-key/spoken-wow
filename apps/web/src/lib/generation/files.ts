@@ -19,7 +19,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
-import { directionFor, segments, slotOf } from "./narration";
+import { directionFor, segmentDirection, segments, slotOf } from "./narration";
 import { applyPronunciation } from "./pronunciation";
 import type { Provider } from "./providers";
 import { SHAPE } from "./speakers/shape";
@@ -140,12 +140,19 @@ const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
  * VoiceStudio is sent each turn's direction in a request field, not in its text, so the hash
  * covers the directions too: without them, changing an accent would leave its takes current.
  */
-function voiceStudioTurns(shaped: string, voice: string, raceTags: Record<string, string>): string {
+function voiceStudioTurns(
+  shaped: string,
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): string {
   return JSON.stringify(
-    segments(shaped).map((part) => {
-      const slot = slotOf(part, voice);
-      return { speaker: part.speaker, voice: slot, text: part.text, instructions: directionFor(slot, raceTags) ?? null };
-    }),
+    segments(shaped).map((part) => ({
+      speaker: part.speaker,
+      voice: slotOf(part, voice),
+      text: part.text,
+      instructions: segmentDirection(part, voice, raceTags, npc) ?? null,
+    })),
   );
 }
 
@@ -158,8 +165,9 @@ export function takeHash(
   provider: Provider,
   voice: string,
   raceTags: Record<string, string>,
+  npc: string | undefined,
 ): string {
-  if (provider === "voicestudio") return spokenHash(voiceStudioTurns(shaped, voice, raceTags));
+  if (provider === "voicestudio") return spokenHash(voiceStudioTurns(shaped, voice, raceTags, npc));
   if (provider !== "fish") return spokenHash(shaped);
   // A line of one voice was always sent bare, so its takes never had the sound.
   const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));

@@ -1,12 +1,7 @@
--- One VoiceStudio connection per person, sealed, beside the ElevenLabs and fish.audio keys.
+-- One VoiceStudio connection per person: its URL, optional key, model and concurrency, sealed as
+-- one JSON value. The URL is sealed too because it names somebody's private machine.
 --
--- A collaborator runs their own VoiceStudio and puts it behind https; what they store here is
--- where it is, its optional key, the model and how many lines it takes at once, sealed as one
--- JSON value by src/lib/secrets.ts (see src/lib/generation/voicestudio-connection.ts). The URL
--- is sealed with the key because it names somebody's private machine.
---
--- 0040's columns, so lib/api-key.ts reads and writes it with the same statements. "hint" is
--- the service's host rather than a key's last four characters; "tier" stays NULL.
+-- The same columns as the other key tables. "hint" is the service's host; "tier" stays NULL.
 create table "voicestudio_key" (
   "userId" text not null primary key references "user" ("id") on delete cascade,
   "ciphertext" text not null,

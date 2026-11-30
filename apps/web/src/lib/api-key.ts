@@ -1,5 +1,5 @@
 // The stored provider keys, per user: ElevenLabs', fish.audio's and a VoiceStudio connection,
-// one of each at most. A VoiceStudio "key" is the sealed JSON voicestudio-connection.ts describes.
+// one of each at most. A VoiceStudio "key" is the whole connection as JSON.
 //
 // The plaintext exists in exactly two places: inside a request that is about to store
 // it, and inside a request that is about to spend with it. It is never returned to a

@@ -31,7 +31,7 @@ import { speakQuestTokens } from "@/lib/player-words";
 import { shapedText, takeHash } from "./files";
 import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
-import { directionFor, NARRATOR_VOICE, segments, slotOf } from "./narration";
+import { NARRATOR_VOICE, segmentDirection, segments, slotOf, type Segment } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
@@ -163,7 +163,8 @@ export async function regenerateLine(
     //
     // The committed pronunciation rules are English's spellings of English words; another
     // language is spoken with its own lexicon, which the speaker applies, and nothing else.
-    const spokenText = shapedText(source, lang, line, speaker.provider, config.raceTags, npcDirectionOf(line));
+    const npc = npcDirectionOf(line);
+    const spokenText = shapedText(source, lang, line, speaker.provider, config.raceTags, npc);
     // Lowest npcId in the group, so a file shared by many NPCs regenerates the same way
     // whichever row the button was pressed on. See canonicalNpcId.
     const seed = seedFor(canonicalNpcId(group), speaker.seedStrategy);
@@ -176,7 +177,7 @@ export async function regenerateLine(
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
-    const instructionsOf = (slot: string) => directionFor(slot, config.raceTags);
+    const instructionsOf = (part: Segment) => segmentDirection(part, line.voice, config.raceTags, npc);
     for (const slot of new Set(parts.map((part) => slotOf(part, line.voice)))) {
       if (voices.ids.has(slot)) continue;
       const why =
@@ -194,22 +195,19 @@ export async function regenerateLine(
 
     const speech = await speaker.speak({
       turns: multi
-        ? parts.map((part) => {
-            const slot = slotOf(part, line.voice);
-            return {
-              text: part.text,
-              voiceId: voices.ids.get(slot)!,
-              instructions: instructionsOf(slot),
-            };
-          })
-        : [{ text: spokenText, voiceId, instructions: instructionsOf(line.voice) }],
+        ? parts.map((part) => ({
+            text: part.text,
+            voiceId: voices.ids.get(slotOf(part, line.voice))!,
+            instructions: instructionsOf(part),
+          }))
+        : [{ text: spokenText, voiceId, instructions: instructionsOf({ speaker: "npc", text: spokenText }) }],
       lang,
       seed,
       dialogue: multi,
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
 
-    const hash = takeHash(spokenText, speaker.provider, line.voice, config.raceTags);
+    const hash = takeHash(spokenText, speaker.provider, line.voice, config.raceTags, npc);
     // Already trimmed of its lead-in by tts.ts, so the archived file and `bytes` both
     // describe the audio the addon will play.
     const committed = await commitTake(

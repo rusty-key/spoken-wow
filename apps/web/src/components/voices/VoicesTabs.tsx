@@ -34,6 +34,9 @@ const KEY_ANCHOR: Record<Provider, string> = {
   voicestudio: "/profile#voicestudio-key",
 };
 
+/** The viewer's VoiceStudio profiles that match a slot, or why the service did not answer. */
+type VoiceStudioView = { existing: string[]; error: string | null; model: string | null };
+
 /** The viewer's ElevenLabs account as the page needs it, once ElevenLabs has answered. */
 type AccountView = {
   /** Null when the account could not be read. */
@@ -62,8 +65,7 @@ type Props = {
   seedSlots: string[];
   initialReferences: Record<string, ReferenceView>;
   raceTags: Record<string, string>;
-  /** The viewer's connected VoiceStudio service: its matching profiles, or why it did not read. */
-  voiceStudio: { existing: string[]; error: string | null; model: string | null } | null;
+  voiceStudio: Promise<VoiceStudioView | null>;
   manager: boolean;
   /** May change this language's directions. */
   directs: boolean;
@@ -118,7 +120,13 @@ export default function VoicesTabs(props: Props) {
   useEffect(() => {
     if (existing) setPresent((current) => new Set([...existing, ...(current ?? [])]));
   }, [existing]);
-  const voiceStudioPresent = props.voiceStudio && new Set(props.voiceStudio.existing);
+  const voiceStudioSettled = useSettled(props.voiceStudio);
+  const voiceStudio: VoiceStudioView | null | undefined =
+    voiceStudioSettled &&
+    ("value" in voiceStudioSettled
+      ? voiceStudioSettled.value
+      : { existing: [], error: voiceStudioSettled.error, model: null });
+  const voiceStudioPresent = voiceStudio ? new Set(voiceStudio.existing) : null;
   // Counted up as the dialog fills slots, so its "free" never promises room already spent.
   // Null until /api/voices/subscription answers: ElevenLabs takes a second or more to say,
   // and nothing else on the page should wait for it.
@@ -193,7 +201,7 @@ export default function VoicesTabs(props: Props) {
       ? (account?.models?.find((each) => each.id === settings.elevenlabs.modelId)?.name ??
         settings.elevenlabs.modelId)
       : tab === "voicestudio"
-        ? (props.voiceStudio?.model ?? "VoiceStudio")
+        ? (voiceStudio?.model ?? "VoiceStudio")
         : (props.fishModels.find((each) => each.id === settings.fish.model)?.label ??
           settings.fish.model);
   const voice = settings.elevenlabs.voiceSettings;
@@ -331,12 +339,12 @@ export default function VoicesTabs(props: Props) {
             {fill(t.settings.couldNotReadAccount, { error: account.error })}
           </p>
         )}
-        {tab === "voicestudio" && props.voiceStudio?.error && (
+        {tab === "voicestudio" && voiceStudio?.error && (
           <div
             role="alert"
             className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm"
           >
-            Could not read VoiceStudio profiles: {props.voiceStudio.error}
+            Could not read VoiceStudio profiles: {voiceStudio.error}
           </div>
         )}
 
@@ -351,7 +359,7 @@ export default function VoicesTabs(props: Props) {
               onSave={(elevenlabs) => save({ elevenlabs })}
             />
           ) : tab === "voicestudio" ? (
-            <VoiceStudioSettings model={props.voiceStudio?.model ?? null} />
+            <VoiceStudioSettings model={voiceStudio?.model ?? null} />
           ) : (
             <FishSettingsForm
               key={JSON.stringify(settings.fish)}

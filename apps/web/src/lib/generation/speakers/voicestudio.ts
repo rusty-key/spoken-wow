@@ -1,10 +1,6 @@
 /**
- * VoiceStudio, as a Speaker.
- *
- * VoiceStudio exposes an OpenAI-compatible API rather than a metered cloud account. Each
- * collaborator connects their own service on /profile (voicestudio-connection.ts), and its
- * optional key is sent as a bearer token. Profiles are matched by the same names Spoken uses
- * everywhere else: `slot` in English and `slot@lang` for another locale.
+ * VoiceStudio, a collaborator's own OpenAI-compatible service, as a Speaker. Its profiles are
+ * matched by Spoken's voice names: `slot` in English and `slot@lang` for another locale.
  */
 import "server-only";
 
@@ -15,6 +11,7 @@ import type { Lang } from "@/lib/lang";
 import { failure, classifyUpstream, type Failure } from "../errors";
 import { stitchMp3 } from "../stitch";
 import { decodeConnection, type VoiceStudioConnection } from "../voicestudio-connection";
+import { publicFetch } from "../voicestudio-fetch";
 import { voiceStudioLexicon } from "../voicestudio-lexicon";
 import type { Speaker, SpeakRequest, Spoken, Turn, Voices } from "./speaker";
 
@@ -37,7 +34,13 @@ type Service = Pick<VoiceStudioConnection, "baseUrl" | "apiKey" | "model">;
 type Fetch = typeof globalThis.fetch;
 type VoiceProfile = { id?: string; voice_id?: string; name?: string };
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+// fetch rejects with "fetch failed" and keeps the reason, such as a refused address, as its cause.
+const message = (error: unknown): string =>
+  error instanceof Error
+    ? error.cause instanceof Error
+      ? `${error.message}: ${error.cause.message}`
+      : error.message
+    : String(error);
 
 // No redirects: the URL was checked when it was saved, and a redirect is how a public host
 // would hand the request on to one that was not.
@@ -110,7 +113,7 @@ async function fetchProfiles({ baseUrl, apiKey }: Service, fetchImpl: Fetch): Pr
 /** Whether a connection answers, for /profile before it stores one. Throws why not. */
 export async function checkVoiceStudio(
   connection: VoiceStudioConnection,
-  fetchImpl: Fetch = globalThis.fetch,
+  fetchImpl: Fetch = publicFetch,
 ): Promise<void> {
   await fetchProfiles(connection, fetchImpl);
 }
@@ -175,7 +178,7 @@ async function speakTurn(
   return { ok: true, audio };
 }
 
-export function voiceStudioSpeaker(service: Service, fetchImpl: Fetch = globalThis.fetch): Speaker {
+export function voiceStudioSpeaker(service: Service, fetchImpl: Fetch = publicFetch): Speaker {
   return {
     provider: "voicestudio",
     modelId: service.model,
