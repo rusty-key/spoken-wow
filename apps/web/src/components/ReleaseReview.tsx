@@ -4,6 +4,7 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import Avatar from "@/components/Avatar";
+import { TEXTAREA } from "@/components/packs/common";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -385,7 +386,7 @@ function Review({
             <label className="block px-5 pt-3">
               <span className="text-muted-foreground mb-1 block text-sm">{t.notesLabel}</span>
               <textarea
-                className="bs-textarea"
+                className={TEXTAREA}
                 rows={3}
                 maxLength={RELEASE_NOTES_MAX}
                 placeholder={t.notesPlaceholder}

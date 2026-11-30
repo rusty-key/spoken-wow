@@ -161,6 +161,8 @@ export type WaitingVersion = {
   error: string | null;
   /** Approved, and its promotion has not finished. */
   approving: boolean;
+  /** Its notes go live with it, so the approval covers them too. */
+  notes: string | null;
   pending: PendingView;
 };
 

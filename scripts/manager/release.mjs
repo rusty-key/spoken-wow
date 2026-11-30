@@ -37,6 +37,7 @@ import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
 import { languageNames, releaseTeam } from "./release-team.mjs";
 import { stagePack, stagedWithTakes } from "./stage-pack.mjs";
 
+const NOTES_MAX = 5000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const LOOKUPS = {
@@ -114,6 +115,8 @@ try {
   process.env.LOCAL_DB = process.env.DATABASE_URL = process.env.LOCAL_DB || process.env.DATABASE_URL;
   // Read before any step, so a missing file fails the release before it builds anything.
   const notes = notesFile ? (await readFile(notesFile, "utf8")).trim() || null : null;
+  // The Manager drops longer notes, so no player would see them.
+  if (notes && notes.length > NOTES_MAX) throw new Error(`the notes run to ${notes.length} characters; the most is ${NOTES_MAX}`);
   const { team, languages } = await readTeam();
   const plan = releasePlan(section, lang, team);
   // Only where the site has opened team releases (docs/platform/TEAMS.md, *Releases*) does a

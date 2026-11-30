@@ -247,6 +247,17 @@ function makerOf(p: Product): string | null {
   return team && people ? S.voices.teamWith(team, people) : (team ?? people)
 }
 
+/** Parsed only once opened: a row renders again on every job update. */
+function WhatsNew({ notes }: { notes: string }): ReactNode {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="pack-notes" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{S.voices.whatsNew}</summary>
+      {open && <Markdown text={notes} />}
+    </details>
+  )
+}
+
 function VoiceRow({ product, gameId, writable }: { product: Product; gameId: string; writable: boolean }): ReactNode {
   const { state } = useStore()
   const status = statusOf(state, gameId, product.id)
@@ -274,12 +285,7 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
         </>
       }
     >
-      {latest?.notes ? (
-        <details className="pack-notes">
-          <summary>{S.voices.whatsNew}</summary>
-          <Markdown text={latest.notes} />
-        </details>
-      ) : null}
+      {latest?.notes ? <WhatsNew notes={latest.notes} /> : null}
     </PackRow>
   )
 }

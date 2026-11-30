@@ -67,6 +67,8 @@ interface Pack {
   title?: string
   linked: boolean
   stale: boolean
+  /** Its release's notes, read with the rev that makes it current, so they describe this version. */
+  notes?: string
 }
 
 function tocTitle(text: string): string | undefined {
@@ -247,15 +249,6 @@ export class ContributorService {
 
   // ---------------------------------------------------------------- rows
 
-  /**
-   * Stale also covers a channel that is not loaded or does not carry the folder: a release must not
-   * publish what cannot be confirmed current.
-   */
-  private isStale(game: GameInstall, folder: string): boolean {
-    const wanted = this.deps.channel()?.packs[folder]?.rev
-    return !wanted || loadPackState(game, folder)?.rev !== wanted
-  }
-
   private async inspect(game: GameInstall, folders: string[]): Promise<Pack[]> {
     // An AddOns (or Interface) folder that is itself a link counts for every pack in it.
     const addOnsLinked = (await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))
@@ -269,12 +262,17 @@ export class ContributorService {
         }
         const version = parseTocVersion(text)
         const title = tocTitle(text)
+        // Stale also covers a channel that is not loaded or does not carry the folder: a release must not
+        // publish what cannot be confirmed current.
+        const entry = this.deps.channel()?.packs[folder]
+        const stale = !entry || loadPackState(game, folder)?.rev !== entry.rev
         return {
           folder,
           ...(version && compareVersions(version, version) !== null ? { version } : {}),
           ...(title ? { title } : {}),
           linked: addOnsLinked || (await isLinked(path.join(game.addOnsPath, folder))),
-          stale: this.isStale(game, folder)
+          stale,
+          ...(!stale && entry.notes ? { notes: entry.notes } : {})
         }
       })
     )
@@ -485,8 +483,7 @@ export class ContributorService {
   private async sendOne(pack: Pack, store: StoreId, token: string, config: ContributorConfig, zip: string, gameVersionIds: number[], result: PublishResult, ctx: JobContext, onProgress: UploadProgress): Promise<void> {
     const { folder } = pack
     const version = pack.version!
-    // The pack is the channel's rev (refusal turns away a stale one), so the notes of its release describe it.
-    const notes = this.deps.channel()?.packs[folder]?.notes ?? `${pack.title ?? folder} ${version}`
+    const notes = pack.notes ?? `${pack.title ?? folder} ${version}`
     const common = { token, folder, version, zip, notes, signal: ctx.signal, fetchImpl: this.deps.fetchImpl, onProgress }
     let fileId: string | null = null
     let link: string

@@ -591,6 +591,27 @@ describe('saveStore', () => {
 })
 
 describe('publish', () => {
+  it("an upload carries its own release's notes, not those of a newer rev the channel moved to while the run went", async () => {
+    const changelogs: Record<string, string> = {}
+    let harness: Harness | null = null
+    const h = await signedIn({
+      route: cfUpload(async (project, call) => {
+        changelogs[project] = /"changelog":"([^"]*)"/.exec(await new Response(call.init.body as BodyInit).text())![1]!
+        // A refresh between the first upload and the second.
+        harness!.svc.channel!.packs[READABLES] = { ...harness!.svc.channel!.packs[READABLES]!, rev: 'r2', notes: 'Notes of r2' }
+        return json({ id: Number(project) + 1000 })
+      })
+    })
+    harness = h
+    h.install(PLACES)
+    h.install(READABLES)
+    h.svc.channel!.packs[PLACES]!.notes = 'Notes of r1'
+    h.svc.channel!.packs[READABLES]!.notes = 'Readables r1'
+    configureCf(h, { [PLACES]: '100', [READABLES]: '200' })
+    expect((await h.finished(await h.svc.contributor.publish(h.game.id, 'deDE', 'curseforge'))).phase).toBe('done')
+    expect(changelogs).toEqual({ '100': 'Notes of r1', '200': 'Readables r1' })
+  })
+
   it('publish uploads only Unreleased rows, records each upload as it finishes, and reports published, skipped and failed', async () => {
     let harness: Harness | null = null
     const seen: Array<{ project: string; recorded: string[]; changelog: string; zips: number }> = []
