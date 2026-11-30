@@ -27,7 +27,6 @@ async function post(url: string, body: BodyInit, json = true): Promise<Record<st
   return answer;
 }
 
-/** Each clip's verdict, from its bytes' hash and its file's modified time. */
 async function check(lang: Lang, pack: Pack): Promise<Checked> {
   const verdicts: Sent[] = [];
   for (let at = 0; at < pack.clips.length; at += CHECK_BATCH) {

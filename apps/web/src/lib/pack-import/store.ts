@@ -1,7 +1,4 @@
-/**
- * Importing a quests pack a team built before joining: each clip becomes its file's live take,
- * as the acting team (docs/superpowers/specs/2026-11-30-pack-import-design.md).
- */
+/** Importing a quests pack a team built before joining: each clip becomes its file's live take. */
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
