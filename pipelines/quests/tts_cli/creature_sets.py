@@ -7,13 +7,7 @@ two sets has no one answer, and is left to the guess.
 """
 from __future__ import annotations
 
-import csv
-import os
-import urllib.request
-
-FOREVER_BUILD = "1.60.1.70959"
-WAGO_CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                          "lib", "cache", "wago")
+from tts_cli.wago import table
 
 
 def creature_sets(display_rows, sound_of_display: dict) -> dict:
@@ -25,14 +19,6 @@ def creature_sets(display_rows, sound_of_display: dict) -> dict:
     return {entry: found.pop() for entry, found in sorted(sets.items()) if len(found) == 1 and 0 not in found}
 
 
-def forever_display_sounds(build: str = FOREVER_BUILD) -> dict:
-    """{display id: NPCSoundID} from Forever's CreatureDisplayInfo, in the cache pipelines/lib/wago.mjs keeps."""
-    path = os.path.join(WAGO_CACHE, f"CreatureDisplayInfo-enUS-{build}.csv")
-    if not os.path.exists(path):
-        os.makedirs(WAGO_CACHE, exist_ok=True)
-        url = f"https://wago.tools/db2/CreatureDisplayInfo/csv?build={build}&locale=enUS"
-        request = urllib.request.Request(url, headers={"User-Agent": "curl/8.0"})
-        with urllib.request.urlopen(request) as response, open(path, "wb") as out:
-            out.write(response.read())
-    with open(path, encoding="utf-8") as f:
-        return {int(row["ID"]): int(row["NPCSoundID"] or 0) for row in csv.DictReader(f)}
+def forever_display_sounds() -> dict:
+    """{display id: NPCSoundID} from Forever's CreatureDisplayInfo."""
+    return {int(row["ID"]): int(row["NPCSoundID"] or 0) for row in table("CreatureDisplayInfo")}

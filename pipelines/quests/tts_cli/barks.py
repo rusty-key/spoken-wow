@@ -8,13 +8,9 @@ from __future__ import annotations
 
 from typing import Callable
 
+from tts_cli.naming import parse_bark_type
+
 KINDS = ("greeting", "farewell", "pissed")
-
-
-def parse_type(name: str) -> tuple[str, str, str | None]:
-    """'orc-female-standard' -> ('orc', 'female', 'standard'); 'bloodelf-female' has no flavor."""
-    race, gender, *flavor = name.split("-", 2)
-    return race, gender, flavor[0] if flavor else None
 
 
 def _files(row: dict) -> set:
@@ -32,7 +28,7 @@ def set_rows(sets: dict) -> list[dict]:
             files = _files(row)
             owners = {typed[other]["voice"] for other in typed if files <= _files(typed[other])}
             voice = owners.pop() if len(owners) == 1 else None
-        race, gender, flavor = parse_type(voice) if voice else (None, None, None)
+        race, gender, flavor = parse_bark_type(voice) if voice else (None, None, None)
         rows.append({"setId": int(set_id), "race": race, "gender": gender, "flavor": flavor,
                      **{kind: sorted(row[kind]) for kind in KINDS}})
     return sorted(rows, key=lambda row: row["setId"])
