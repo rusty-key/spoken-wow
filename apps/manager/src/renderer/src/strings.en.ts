@@ -26,7 +26,7 @@ export const S_EN = {
     label: 'Refresh the List of Releases'
   },
   banners: {
-    listen: 'Share feedback on upcoming voices:',
+    listen: 'Share feedback on new voices:',
     offline: "Can't reach GitHub. Showing the last list.",
     updateReady: (v: string) => `Update ready: restart to use ${v}`,
     updating: (pct: number) => `Downloading a manager update: ${pct}%`,
@@ -161,7 +161,8 @@ export const S_EN = {
     confirmAll: (n: number, size: string, lang: string) =>
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
-    nothingReleased: 'No voice packs have been released yet.'
+    nothingReleased: 'No voice packs have been released yet.',
+    whatsNew: "What's New"
   },
   community: {
     title: 'Community Voice Packs',

@@ -35,6 +35,8 @@ export type SlotView = {
   sampleChars: number;
   /** Newest version first. */
   designs: Design[];
+  /** The viewer's own: another member's pointer does not voice their lines. */
+  pointedVoiceId: string | null;
 };
 
 export type GroupView = { group: string; analysis: Analysis | null; slots: SlotView[] };
@@ -299,6 +301,10 @@ export default function Workbench({
       ),
     updateAnalysis: (analysis: Analysis) =>
       setGroups((current) => current.map((group) => (group.group === analysis.group ? { ...group, analysis } : group))),
+    pointSlot: (name: string, voiceId: string) =>
+      setGroups((current) =>
+        current.map((group) => ({ ...group, slots: group.slots.map((slot) => (slot.name === name ? { ...slot, pointedVoiceId: voiceId } : slot)) })),
+      ),
   };
 
   const toGenerate =

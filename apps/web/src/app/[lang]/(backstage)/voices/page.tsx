@@ -57,7 +57,7 @@ export default async function Page({
   // A key row that will not open reads as none; /profile says which of the two it was.
   const account = readApiKey(userId)
     .catch(() => null)
-    .then((key) => (key ? generationRoster({ apiKey: key }, lang) : null))
+    .then((key) => (key ? generationRoster({ apiKey: key, userId }, lang) : null))
     .then((roster) => {
       if (!roster) return null;
       return {

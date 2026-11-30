@@ -12,7 +12,7 @@ import { auditDetail, type ApiAudit } from "../activity/kinds";
 import { recordActivity } from "../activity/store";
 import { fileIndex } from "../audio";
 import type { CorpusLine } from "../corpus";
-import { shapedText } from "../generation/files";
+import { shapedText, takeHash } from "../generation/files";
 import { npcDirections } from "../generation/npc-direction";
 import { PROVIDERS } from "../generation/providers";
 import { currentConfig } from "../generation/settings";
@@ -142,7 +142,9 @@ async function spokenHashes(
   return [
     ...new Set(
       lines.flatMap((line) =>
-        PROVIDERS.map((p) => spokenHash(shapedText(text, lang, line, p, raceTags, npcDirectionOf(line)))),
+        PROVIDERS.map((p) =>
+          takeHash(shapedText(text, lang, line, p, raceTags, npcDirectionOf(line)), p, line.voice),
+        ),
       ),
     ),
   ];

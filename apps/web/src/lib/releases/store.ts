@@ -45,6 +45,8 @@ export type ReleaseRun = {
   bump: ReleaseBump | null;
   /** A release that uploads but lists nothing, for a site owner to review. */
   stage: boolean;
+  /** What the release tells players, markdown; null when the press wrote none. */
+  notes: string | null;
   /** A staged release's entries once it reaches review, and a promote run's copy of them. */
   staged: StagedRelease | null;
   /** A promote run's staged run. */
@@ -78,7 +80,7 @@ export class RunGoneError extends Error {
 }
 
 export const COLUMNS = `"id", "kind", "teamId", (select t."slug" from "team" t where t."id" = "release_run"."teamId") as "teamSlug",
-                 "section", "lang", "state", "bump", "stage", "staged", "promotes", "reviewedBy", "reviewedAt", "reviewNote",
+                 "section", "lang", "state", "bump", "stage", "notes", "staged", "promotes", "reviewedBy", "reviewedAt", "reviewNote",
                  "githubRunId"::float8 as "githubRunId", "githubUrl",
                  "step", "error", "version", "requestedBy", "createdAt", "startedAt", "finishedAt"`;
 const ACTIVE = `"state" in ('dispatching', 'running')`;
@@ -125,6 +127,7 @@ export type NewRun = {
   requestedBy: string | null;
   bump?: ReleaseBump | null;
   stage?: boolean;
+  notes?: string | null;
   staged?: ReleaseRun["staged"];
   promotes?: string | null;
   /** Whether it may wait for another run; without, a press while one is active is refused. */
@@ -138,10 +141,10 @@ export type NewRun = {
 export async function insertRun(client: PoolClient, run: NewRun): Promise<ReleaseRun> {
   const insert = (state: ReleaseState) =>
     client.query<ReleaseRun>(
-      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "requestedBy", "bump", "stage", "staged", "promotes", "startedAt")
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, case when $5 = 'dispatching' then now() end) returning ${COLUMNS}`,
+      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "requestedBy", "bump", "stage", "staged", "promotes", "notes", "startedAt")
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $5 = 'dispatching' then now() end) returning ${COLUMNS}`,
       [run.kind ?? "release", run.teamId, run.section, run.lang, state, run.requestedBy, run.bump ?? null,
-       run.stage ?? false, run.staged ? JSON.stringify(run.staged) : null, run.promotes ?? null],
+       run.stage ?? false, run.staged ? JSON.stringify(run.staged) : null, run.promotes ?? null, run.notes ?? null],
     );
   const queue = run.queue ?? true;
   const { rowCount: waiting } = queue
@@ -167,11 +170,16 @@ export async function startRun(
   section: string,
   lang: Lang,
   userId: string,
-  { bump = "patch", stage = false, queue = true }: { bump?: ReleaseBump; stage?: boolean; queue?: boolean } = {},
+  {
+    bump = "patch",
+    stage = false,
+    queue = true,
+    notes = null,
+  }: { bump?: ReleaseBump; stage?: boolean; queue?: boolean; notes?: string | null } = {},
 ): Promise<ReleaseRun> {
   const teamId = await teamOf(lang);
   return withTeam(ALL_TEAMS, async (client) => {
-    const run = await insertRun(client, { teamId, section, lang, requestedBy: userId, bump, stage, queue });
+    const run = await insertRun(client, { teamId, section, lang, requestedBy: userId, bump, stage, queue, notes });
     await recordActivity({ kind: "release.started", lang, actorId: userId, detail: { section }, team: teamId }, client);
     return run;
   });

@@ -54,6 +54,7 @@ function deps(design: Partial<Design> = {}, over: Partial<DesignDeps> = {}): Des
     read: vi.fn(async () => current),
     slotDesigns: vi.fn(async () => [current]),
     voiceUsedBy: vi.fn(async () => null),
+    pointedSlot: vi.fn(async () => null),
     save: vi.fn(async () => {}),
     createVoice: vi.fn(async () => "voice-9"),
     accountVoices: vi.fn(async () => [{ voiceId: "voice-9", name: "design-orc-male-shady-v3", category: "generated" }]),
@@ -243,6 +244,13 @@ describe("deleteDesignVoice", () => {
   it("never deletes a voice that has been adopted into a slot", async () => {
     const d = deps(saved, { accountVoices: vi.fn(async () => [{ voiceId: "voice-9", name: "orc-male-shady", category: "generated" }]) });
     await expect(deleteDesignVoice({ ...base, id: "d1" }, d)).rejects.toThrow(/orc-male-shady/);
+    expect(d.deleteVoice).not.toHaveBeenCalled();
+  });
+
+  it("never deletes a voice a slot points at", async () => {
+    const d = deps(saved, { pointedSlot: vi.fn(async () => "deDE orc-male-shady") });
+    await expect(deleteDesignVoice({ ...base, id: "d1" }, d)).rejects.toThrow(/deDE orc-male-shady's voice now/);
+    expect(d.pointedSlot).toHaveBeenCalledWith("voice-9", saved.holderId);
     expect(d.deleteVoice).not.toHaveBeenCalled();
   });
 

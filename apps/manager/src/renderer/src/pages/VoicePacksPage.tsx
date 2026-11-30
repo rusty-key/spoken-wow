@@ -1,10 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
 import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
+import { NotesModal } from '../components/NotesModal'
 import { PackRow } from '../components/PackRow'
 import { formatBytes, formatDate, formatNames } from '../format'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
@@ -254,22 +256,42 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
   const present = s !== 'not-installed'
   const channel = isChannelRelease(latest)
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
-  const releaseDate = s === 'up-to-date' ? formatDate(latest?.publishedAt) : ''
+  const dated = formatDate(latest?.publishedAt)
+  const latestLabel = channel ? dated : (latest?.version ?? '')
+  // Every state shows some release, so its notes stay reachable.
+  const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
   const maker = makerOf(product)
+  const title = packName(product)
+  const notes = latest?.notes ?? ''
+  // Here, not in the link: the link moves when an update finishes, and open notes must survive it.
+  const [notesOpen, setNotesOpen] = useState(false)
+  const closeNotes = useCallback(() => setNotesOpen(false), [])
   return (
     <PackRow
       gameId={gameId}
       productId={product.id}
       writable={writable}
       released={!!latest}
-      title={packName(product)}
+      title={title}
       text={
         <>
           {maker ? `${S.voices.by(maker)} · ` : ''}
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
-          {s === 'update-available' && latest ? ` → ${channel ? formatDate(latest.publishedAt) : latest.version}` : ''}
-          {releaseDate ? ` · ${releaseDate}` : ''}
+          {latest && release ? (
+            <>
+              {s === 'update-available' ? ' → ' : ' · '}
+              {notes ? (
+                <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${release}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
+                  {release}
+                </button>
+              ) : (
+                release
+              )}
+            </>
+          ) : null}
+          {/* Out of the row: a dialog inside its text would sit in a <span> in an <li>. */}
+          {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={closeNotes} />, document.body)}
         </>
       }
     />

@@ -24,7 +24,7 @@ export const S_ZH: Dict = {
     label: '刷新版本列表'
   },
   banners: {
-    listen: '对即将推出的语音提出反馈：',
+    listen: '对新语音提出反馈：',
     offline: '连不上 GitHub，显示上次的列表。',
     updateReady: (v: string) => `更新已就绪：重启后即可使用 ${v}`,
     updating: (pct: number) => `正在下载管理器更新：${pct}%`,
@@ -157,7 +157,8 @@ export const S_ZH: Dict = {
     allInstalled: (_lang: string) => '已全部安装',
     confirmAll: (n: number, size: string, lang: string) => `要安装 ${lang} 的 ${n} 个语音包吗？大约需要下载 ${size}。`,
     confirmInstall: '安装',
-    nothingReleased: '还没有发布任何语音包。'
+    nothingReleased: '还没有发布任何语音包。',
+    whatsNew: '更新内容'
   },
   community: {
     title: '社区语音包',

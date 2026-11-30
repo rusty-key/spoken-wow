@@ -3,19 +3,23 @@
  *
  *   cd apps/web
  *   DATABASE_URL=postgres://… npx tsx --conditions=react-server \
- *     scripts/cut-pieces.mts [--dry-run] [quests places readables bosses]
+ *     scripts/cut-pieces.mts [--dry-run] [--team=<slug> --profile=<profile>] [quests places readables bosses]
  *
  * Takes are cut at commit; this cuts the ones committed before that, and any whose cut failed. A
  * take with word times that fit its words is cut at them, any other at its measured pauses. Run it
  * on the droplet with the site's app.env: it reads and writes the archive as the site does.
  * DATABASE_URL is never read from .env, so it is aimed at a database on purpose. A take that fails
  * is logged and left without pieces, so its line ships whole; a second run tries it again.
+ *
+ * Each team's takes are cut in its own profile. --team with --profile cuts that team's in another,
+ * before the team switches to it (docs/platform/TEAMS.md, *Pack encoding*).
  */
 import { ALL_TEAMS, closeDb, queryIn, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { SOURCES, type Source } from "@/lib/sections";
-import { PROFILE } from "@/lib/takes/encode";
 import { cutMissingForPack } from "@/lib/takes/pieces";
+
+import { PROFILE_SQL, profileOption } from "./profile-option.mts";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to write to.");
@@ -24,7 +28,8 @@ if (!process.env.DATABASE_URL) {
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const named = args.filter((arg) => arg !== "--dry-run");
+const ahead = await profileOption(args);
+const named = args.filter((arg) => arg !== "--dry-run" && !arg.startsWith("--team=") && !arg.startsWith("--profile="));
 const unknown = named.filter((arg) => !(SOURCES as readonly string[]).includes(arg));
 if (unknown.length) {
   console.error(`not a section: ${unknown.join(", ")}`);
@@ -40,11 +45,12 @@ async function missing(source: Source): Promise<{ lang: Lang; teamId: TeamId; co
             count(distinct t."sha256") filter (where t."wordTimes" is not null and t."shownText" is not null)::int as "timed"
        from "take" t
        left join "take_pieces" p
-         on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = $2
+         on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = ${PROFILE_SQL}
       where t."source" = $1 and t."isCurrent" and t."sha256" is not null and p."id" is null
+        and ($2::uuid is null or t."teamId" = $2)
       group by t."lang", t."teamId"
       order by t."lang"`,
-    [source, PROFILE],
+    [source, ahead?.team ?? null, ahead?.profile ?? null],
   );
 }
 
@@ -60,7 +66,7 @@ for (const source of sources) {
     if (dryRun) continue;
     const failed = new Set<string>();
     for (;;) {
-      const round = await cutMissingForPack(source, lang, teamId, BUDGET_MS, failed);
+      const round = await cutMissingForPack(source, lang, teamId, BUDGET_MS, failed, ahead?.profile);
       cut += round.cut;
       console.log(`  ${round.cut} cut`);
       if (round.tried === 0) break;

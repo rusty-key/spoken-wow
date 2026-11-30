@@ -881,6 +881,10 @@ svg.is-spinning {
   opacity: 0.5;
 }
 
+.link-version {
+  font-size: inherit;
+}
+
 .link-muted {
   color: var(--muted);
 }
@@ -2438,6 +2442,24 @@ svg.is-spinning {
   margin: 0 0 20px;
   color: var(--muted);
   font-size: var(--fs-small);
+}
+
+.modal-notes {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+}
+
+.modal-notes > .eyebrow {
+  margin: 0 0 6px;
+}
+
+.modal-notes-body {
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 20px;
+  padding-right: 6px;
 }
 
 .modal-actions {

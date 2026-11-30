@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 
 import { seedDatabase } from "../../pipelines/lib/test-db.mjs";
 import { encodesOf } from "../lib/archives.mjs";
-import { fillCache, keyOf, liveEncodings } from "./fetch-encodings.mjs";
+import { fillCache, keyOf, liveEncodings, teamEncoding } from "./fetch-encodings.mjs";
 
 const hash = (algorithm, text) => createHash(algorithm).update(text).digest("hex");
 
@@ -18,6 +18,7 @@ test("names the quests cache the way package-audio.sh does", () => {
   try {
     assert.equal(encodesOf("quests", "enUS"), "/c/ogg-q0-44k");
     assert.equal(encodesOf("quests", "deDE"), "/c/deDE-ogg-q0-44k");
+    assert.equal(encodesOf("quests", "enUS", "ogg-q0-44k-soft"), "/c/ogg-q0-44k-soft");
   } finally {
     if (before === undefined) delete process.env.CACHE_ROOT;
     else process.env.CACHE_ROOT = before;
@@ -80,4 +81,20 @@ test("reads the takes of the team it names, else of the team with plain packs", 
   assert.deepEqual(liveEncodings(seed.url, "quests", lang, other.slug), [{ sha256: `eq-${other.slug}`, encodedSha256: `enc-${other.slug}` }]);
   // One section's takes only.
   assert.deepEqual(liveEncodings(seed.url, "places", lang), []);
+});
+
+test("reads a team's encodings in the profile its packs ship", { skip: seed ? false : "DATABASE_URL is not set" }, () => {
+  const lang = seed.language();
+  const team = seed.team(lang);
+  const sha256 = `soft-${team.slug}`;
+  seed.take({ team: team.id, source: "quests", lang, file: `${team.slug}.mp3`, lineId: team.slug, sha256 });
+  for (const profile of ["ogg-q0-44k", "ogg-q0-44k-soft"]) {
+    seed.sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes")
+              values ('quests', ${seed.lit(sha256)}, ${seed.lit(profile)}, ${seed.lit(`enc-${profile}`)}, 1)`);
+  }
+  seed.onCleanup(`delete from "take_encoding" where "sha256" = ${seed.lit(sha256)}`);
+  seed.sql(`update "team" set "packProfile" = 'ogg-q0-44k-soft' where "id" = ${seed.lit(team.id)}`);
+
+  assert.deepEqual(teamEncoding(seed.url, lang), { team: team.id, profile: "ogg-q0-44k-soft" });
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256, encodedSha256: "enc-ogg-q0-44k-soft" }]);
 });

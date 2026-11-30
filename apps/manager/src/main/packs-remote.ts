@@ -57,6 +57,8 @@ export interface ChannelPackV2 extends ChannelPack {
   team: ChannelTeam | null
   /** Empty when the channel names nobody. */
   authors: string[]
+  /** What the release of this rev tells players, markdown; absent when it said nothing. */
+  notes?: string
 }
 export interface ChannelIndexV2 {
   generatedAt: string
@@ -186,6 +188,14 @@ function parseTeam(v: unknown): ChannelTeam | null | undefined {
 // Bounds what a bad index can make the Manager hold; the row shows only the first few.
 const AUTHORS_MAX = 50
 
+// Bounds what a bad index can make the Manager hold; the site sends no longer notes.
+const NOTES_MAX = 5000
+
+/** Bad notes are dropped, never the pack. */
+function parseNotes(v: unknown): { notes?: string } {
+  return typeof v === 'string' && v.trim() !== '' && v.length <= NOTES_MAX ? { notes: v } : {}
+}
+
 /** A bad name is dropped, never the pack. */
 function parseAuthors(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
@@ -209,7 +219,7 @@ export function parseIndexV2(signed: string, report: (line: string) => void = (l
       report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
       continue
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors) }
+    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes) }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {

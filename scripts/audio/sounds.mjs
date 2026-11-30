@@ -54,11 +54,11 @@ import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mj
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
-import { archiveOf, encodesOf, ENCODING_PROFILE, sourceOf } from "../lib/archives.mjs";
+import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
-import { releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
+import { packProfile, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
 import { CURRENT_TEXT_SQL, NAMED_QUESTS_SQL, currentLines, currentTextFor, namedBy } from "./relevant.mjs";
 
@@ -101,11 +101,13 @@ if (!database) {
   console.error("LOCAL_DB is not set");
   process.exit(1);
 }
+// The team's: its encodings are the ones a pointer names, and the ones a local encode makes.
+const profile = packProfile(database, lang);
 
 function psql(sql) {
   return execFileSync(
     "psql",
-    [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${ENCODING_PROFILE}`, "-f", "-"],
+    [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
     .split("\n")
@@ -402,7 +404,7 @@ if (process.env.SPOKEN_CLIP_POINTERS) {
   process.exit(0);
 }
 
-const encodes = section === "quests" ? null : encodesOf(section);
+const encodes = section === "quests" ? null : encodesOf(section, lang, profile);
 const kept = live.filter((take) => take.archived);
 if (encodes && kept.length && !(await haveEncoders())) {
   console.error("error: encoding the clips needs ffmpeg and oggenc on PATH (brew install ffmpeg vorbis-tools)");
@@ -426,7 +428,7 @@ await eachParallel(kept, async ({ stem, archived, sha256 }) => {
     return;
   }
   try {
-    await copyFile(await cachedOgg(source, encodes, sha256), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
+    await copyFile(await cachedOgg(source, encodes, sha256, profile), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
   } catch (error) {
     // Collected rather than thrown, so the other encoders finish and every bad master is named.
     failed.push(`${stem} (${sha256 || source}): ${error.message}`);
@@ -438,6 +440,8 @@ await eachParallel(kept, async ({ stem, archived, sha256 }) => {
 if (section === "quests") {
   await writeWordTimes();
   await writeTakeText();
+  // package-audio.sh encodes quests' clips, in the profile named here unless told another.
+  await writeFile(join(paths.out, "encoding.txt"), `${profile}\n`);
 }
 
 console.log(`${section}: ${copied} clips in ${paths.out.slice(ROOT.length + 1)}`);

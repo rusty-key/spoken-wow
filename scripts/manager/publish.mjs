@@ -94,6 +94,9 @@ export async function latestSpokenRelease(fetchImpl = fetch, token = process.env
 }
 
 const V2_FIELDS = ["lang", "section", "pack", "team", "authors"];
+// Only index-v2.json carries a release's notes, beside the rev they describe; a new rev without
+// notes drops the old rev's, which would describe another version.
+const V2_ONLY = [...V2_FIELDS, "notes"];
 
 /**
  * What index-v2.json says of a pack beyond index.json's entry. No team is a page pack's. A pack
@@ -124,7 +127,7 @@ function legacyPacks(packs) {
   return Object.fromEntries(
     Object.entries(packs)
       .filter(([folder]) => LEGACY_PACK_ID.test(folder))
-      .map(([folder, entry]) => [folder, Object.fromEntries(Object.entries(entry).filter(([key]) => !V2_FIELDS.includes(key)))]),
+      .map(([folder, entry]) => [folder, Object.fromEntries(Object.entries(entry).filter(([key]) => !V2_ONLY.includes(key)))]),
   );
 }
 
@@ -179,9 +182,10 @@ function nextVersion(liveVersions, stagedVersions, bump) {
 // With `bump`, a changed pack gets a new version in its .toc, and the version alone never counts as a change.
 // `packs` are { folder, section, lang, pack?, team?: { slug, name, official }, authors?: [name] }: a
 // pack with no team is a page pack. `languages` are { code, name, native }, named in index-v2.json for the packs it lists.
+// `notes`, markdown, are what the release tells players: each pack it changes carries them.
 // With `stage`, it uploads the blobs and manifests and writes no index: it returns `staged`, the
 // entries promote() lists once a site owner approves them (docs/platform/TEAMS.md, *Releases*).
-export async function publish({ store, packs: allPacks, languages = [], distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log }) {
+export async function publish({ store, packs: allPacks, languages = [], notes = null, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log }) {
   const publicKey = publicKeyOf(signingKey);
   // The bucket's name is masked in CI logs; this says which channel a run signed for.
   log(`signing with ${publicKey}`);
@@ -325,6 +329,7 @@ export async function publish({ store, packs: allPacks, languages = [], distDir,
     entries[c.folder] = {
       rev, manifestSha256: sha256Text(sealed.signed), fileCount: manifest.fileCount, totalSize: manifest.totalSize, requires: c.requires,
       ...packFields(given.get(c.folder), live[c.folder]),
+      ...(notes ? { notes } : {}),
     };
   }
   if (stage) {

@@ -4,14 +4,14 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **NPCs you have talked to stay quiet after a login that came without the realm's name.** Since
-  3.9 the game may not know the realm yet as Spoken loads, and Spoken kept the character a second
-  time without it, with settings and greetings heard of its own, so greetings you had heard read
-  again. Spoken now keeps the character under its realm, and a character saved twice is put back
-  together once: greetings heard and NPCs muted under both count, and the settings you last played
-  with stay. *([ThoWie187](https://github.com/ThoWie187))*
-- For feature addons: `Spoken:NewSettingsDB(name, defaults, defaultProfile)` is AceDB-3.0's `New`
-  that keeps the character under its realm in the same way. *([ThoWie187](https://github.com/ThoWie187))*
+- **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
+  *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium's list shows the professions window's background on Forever.**
+  *([Nucabe](https://github.com/Nucabe))*
+- **NPCs you have talked to stay quiet after a login without the realm's name,** and the greetings
+  heard and settings changed since are kept. *([ThoWie187](https://github.com/ThoWie187))*
+- For feature addons: `Spoken:NewSettingsDB` sets up AceDB settings that stay under the character's
+  realm. *([ThoWie187](https://github.com/ThoWie187))*
 
 ## 3.13.2 — 2026-11-27
 

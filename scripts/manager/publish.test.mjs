@@ -525,6 +525,21 @@ test("a publish that names no authors keeps the live ones, changed files or not"
   assert.deepEqual(indexV2(store).packs[folder].authors, ["Ada"]);
 });
 
+test("a release's notes are in index-v2.json with the rev they describe, and not in index.json", async () => {
+  const store = memoryStore();
+  const folder = "SpokenPlacesAudio_deDE";
+  const dir = (clip) => distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": clip } });
+  await run(store, dir("eins"), { notes: "**Neu:** Westfall" });
+  assert.equal(indexV2(store).packs[folder].notes, "**Neu:** Westfall");
+  assert.equal(index(store).packs[folder].notes, undefined);
+  // Unchanged files keep the rev, and with it the notes that describe it.
+  await run(store, dir("eins"), { notes: "Other notes", now: later });
+  assert.equal(indexV2(store).packs[folder].notes, "**Neu:** Westfall");
+  // A new rev without notes says nothing, rather than the last version's.
+  await run(store, dir("zwei"), { now: new Date(later.getTime() + 60_000) });
+  assert.equal(indexV2(store).packs[folder].notes, undefined);
+});
+
 test("a publish that finds index.json behind index-v2.json brings it up to date", async () => {
   const store = memoryStore();
   const d = dist({ "SpokenPlacesAudio_deDE.toc": "toc", "s/1.ogg": "one" });
@@ -580,6 +595,14 @@ test("a staged publish leaves both indexes as they were, with its manifest and b
   assert.ok(store.objects.has(`blobs/${sha256Text("eins")}`));
   assert.deepEqual(out.staged.languages, { deDE: GERMAN[0] });
   assert.equal(out.version, "1.0.0");
+});
+
+test("a staged release carries its notes into what promoting lists", async () => {
+  const store = memoryStore();
+  const out = await stage(store, { "s/1.ogg": "eins" }, { notes: "Erste Version" });
+  assert.equal(out.staged.packs[stimmenFolder].notes, "Erste Version");
+  await promoting(store, out.staged);
+  assert.equal(indexV2(store).packs[stimmenFolder].notes, "Erste Version");
 });
 
 test("a staged publish of nothing new stages nothing", async () => {
