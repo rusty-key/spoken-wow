@@ -15,6 +15,7 @@
  * in memory rather than a query, and its explorer already selects lines by hand -- so ids
  * ARE what the user picked, where on the quests side a filter is.
  */
+import { isBarkLineId } from "@/lib/contributions/naming";
 import { NextRequest, NextResponse } from "next/server";
 
 import { isSource } from "@/lib/sections";
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
   let plan: Plan;
   const ids = Array.isArray(body.lineIds) && body.lineIds.every((id) => typeof id === "string")
     ? (body.lineIds as string[]) : null;
-  if (source === "quests" && body.filters === undefined && ids?.every((id) => id.startsWith("n:"))) {
+  if (source === "quests" && body.filters === undefined && ids?.every(isBarkLineId)) {
     // Barks: quests takes with no corpus line, queued by id from /barks.
     plan = await planBarks(ids, lang);
   } else if (source === "quests") {

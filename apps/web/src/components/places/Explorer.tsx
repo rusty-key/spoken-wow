@@ -41,7 +41,6 @@ import {
   type ExplorerLine,
   type ExplorerResult,
   type ExplorerSection,
-  narratedOf,
 } from "@/components/explorer/section";
 import type { SourceLine } from "@/lib/reports/detail";
 import { PAGE_SIZE } from "@/lib/page-size";
@@ -68,7 +67,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section: ExplorerSection<L, F>;
 } & TeamView) {
   const { source, api, nameOf } = section;
-  const narrated = narratedOf(source);
+  const { narrated } = section;
   const t = useUiText();
   const lang = useLang();
   const pathname = usePathname();
@@ -851,7 +850,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       />
 
       <ReportDialog
-        // A bark is never reported (narratedOf), so the line is a zone's or a boss's.
+        // A section with nothing narrated is never reported, so the line is a zone's or a boss's.
         subject={reportFor && narrated && { source: narrated, line: reportFor as SourceLine }}
         onClose={() => setReportFor(null)}
       />

@@ -1369,9 +1369,9 @@ def read_barks(cur) -> dict:
                     where "npcKind" = 'creature' and "race" is not null and "gender" is not null
                     order by "npcId" """)
     npcs = cur.fetchall()
-    defaults = fallback_flavors([(f"{race}-{gender}", flavor) for _, race, gender, flavor in npcs])
+    defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
     # A player's client answers race and gender only; such an NPC barks in its race-gender's default.
-    creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(f"{race}-{gender}"))
+    creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(body_name(race, gender)))
                  for npc_id, race, gender, flavor in npcs}
     cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
     creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}

@@ -30,6 +30,19 @@ export function barkLineId(gameFile: number, race: string, gender: string, flavo
   return `n:${gameFile}:${barkType(race, gender, flavor)}`;
 }
 
+/** Whether a line id is a bark's, whose takes are quests takes with no quest_line row. */
+export function isBarkLineId(lineId: string): boolean {
+  return lineId.startsWith("n:");
+}
+
+export type BarkKey = { gameFile: number; race: string; gender: string; flavor: string | null };
+
+/** The game file and type an `n:` id names, or null for any other id. */
+export function parseBarkLineId(lineId: string): BarkKey | null {
+  const match = /^n:(-?\d+):([a-z0-9]+)-(male|female)(?:-([a-z0-9]+))?$/.exec(lineId);
+  return match ? { gameFile: Number(match[1]), race: match[2], gender: match[3], flavor: match[4] ?? null } : null;
+}
+
 /**
  * barkLineId in SQL, for a query that has to name a bark by its npc_bark row (`alias`). The
  * same format, held to it by lib/barks/catalogue.test.ts.
