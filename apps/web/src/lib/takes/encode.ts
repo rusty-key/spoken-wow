@@ -186,7 +186,20 @@ async function encodeAndRecord(
   profile: string,
   lang: Lang | undefined,
 ): Promise<Encoding> {
-  const encoded = await encodeOgg(master, profile);
+  return recordEncoding(source, sha256, profile, await encodeOgg(master, profile), lang);
+}
+
+/**
+ * Keep `encoded` as `sha256`'s encoding in `profile` and record it. An imported clip already in
+ * the profile is its own encoding, so it ships byte for byte as players had it.
+ */
+export async function recordEncoding(
+  source: Source,
+  sha256: string,
+  profile: string,
+  encoded: Buffer,
+  lang: Lang | undefined,
+): Promise<Encoding> {
   const durationSec = oggDurationSec(encoded);
   if (!(durationSec > 0)) throw new Error("the Ogg has no length: the take may hold no audio");
   const encodedSha256 = sha256Of(encoded);

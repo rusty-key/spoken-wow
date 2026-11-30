@@ -100,6 +100,7 @@ export const EN = {
     folded: {
       "take.generated": "generated {n} takes",
       "take.restored": "restored {n} older takes",
+      "take.imported": "imported {n} takes",
       "take.acked": "marked {n} takes fine after a pronunciation change",
       "recording.uploaded": "recorded {n} lines",
       "contribution.resolved": "{status} {n} contributions",
@@ -1884,11 +1885,13 @@ export const EN = {
         batch: "take",
         marks: "file",
         stops: "batch",
+        imports: "take",
       },
       many: {
         batch: "takes",
         marks: "files",
         stops: "batches",
+        imports: "takes",
       },
       /** The lines a stopped batch cancelled. */
       lineOne: "line",
@@ -1904,6 +1907,8 @@ export const EN = {
       credits: "{n} credits",
       takeRestored: "restored take v{version}",
       takeRestoredOver: "restored take v{version} over v{from}",
+      takeImported: "imported take v{version}",
+      importQuests: "imported the {pack} pack",
       takeEncodeFailed: "could not encode take v{version} for its pack",
       recordingUploaded: "recorded v{version}",
       recordingRemoved: "removed recording v{version}",
