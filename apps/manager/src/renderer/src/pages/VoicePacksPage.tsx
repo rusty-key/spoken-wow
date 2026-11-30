@@ -1,13 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
 import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
+import { NotesModal } from '../components/NotesModal'
 import { PackRow } from '../components/PackRow'
 import { formatBytes, formatDate, formatNames } from '../format'
-import { Markdown } from '../markdown'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
 import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
@@ -247,14 +248,17 @@ function makerOf(p: Product): string | null {
   return team && people ? S.voices.teamWith(team, people) : (team ?? people)
 }
 
-/** Parsed only once opened: a row renders again on every job update. */
-function WhatsNew({ notes }: { notes: string }): ReactNode {
+/** The newest release's version or date, opening its notes when it has any. */
+function ReleaseLink({ label, title, notes }: { label: string; title: string; notes: string }): ReactNode {
   const [open, setOpen] = useState(false)
+  if (!notes) return label
   return (
-    <details className="pack-notes" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{S.voices.whatsNew}</summary>
-      {open && <Markdown text={notes} />}
-    </details>
+    <>
+      <button type="button" className="link link-version" title={S.voices.whatsNew} onClick={() => setOpen(true)}>
+        {label}
+      </button>
+      {open && createPortal(<NotesModal title={title} version={label} notes={notes} onClose={() => setOpen(false)} />, document.body)}
+    </>
   )
 }
 
@@ -266,26 +270,26 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
   const present = s !== 'not-installed'
   const channel = isChannelRelease(latest)
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
-  const releaseDate = s === 'up-to-date' ? formatDate(latest?.publishedAt) : ''
+  const releaseDate = s === 'up-to-date' || s === 'not-installed' ? formatDate(latest?.publishedAt) : ''
   const maker = makerOf(product)
+  const title = packName(product)
+  const link = (label: string): ReactNode => <ReleaseLink label={label} title={title} notes={latest?.notes ?? ''} />
   return (
     <PackRow
       gameId={gameId}
       productId={product.id}
       writable={writable}
       released={!!latest}
-      title={packName(product)}
+      title={title}
       text={
         <>
           {maker ? `${S.voices.by(maker)} · ` : ''}
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
-          {s === 'update-available' && latest ? ` → ${channel ? formatDate(latest.publishedAt) : latest.version}` : ''}
-          {releaseDate ? ` · ${releaseDate}` : ''}
+          {s === 'update-available' && latest ? <> → {link(channel ? formatDate(latest.publishedAt) : latest.version)}</> : ''}
+          {releaseDate ? <> · {link(releaseDate)}</> : ''}
         </>
       }
-    >
-      {latest?.notes ? <WhatsNew notes={latest.notes} /> : null}
-    </PackRow>
+    />
   )
 }

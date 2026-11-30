@@ -6,6 +6,7 @@ import { installedVoiceProduct, languagesFor, productsFor, type ChannelListing }
 import { DEFAULT_SETTINGS, type ChannelTeam, type GameInstall, type Product, type ProductStatus, type QuestsSide, type ReleaseInfo, type Section, type Settings } from '../src/shared/types'
 import { InstallAllConfirm, VoicePacksPage } from '../src/renderer/src/pages/VoicePacksPage'
 import { GameCard } from '../src/renderer/src/components/GameCard'
+import { NotesModal } from '../src/renderer/src/components/NotesModal'
 import { initial, StoreContext, type Actions, type State } from '../src/renderer/src/store'
 import { setUiLanguage } from '../src/renderer/src/strings'
 import { ALL_AUTHORS, authorsOf, groupByAuthor, installAllPlan, type InstallAllPlan } from '../src/renderer/src/voices'
@@ -167,6 +168,30 @@ describe('Voice Packs: an installed pack the channel no longer lists', () => {
     expect(installedVoiceProduct('quests-audio-deDE-stimmen')?.folders).toEqual(['SpokenQuestsAudioAlliance_deDE_stimmen', 'SpokenQuestsAudioHorde_deDE_stimmen', 'SpokenQuestsAudioShared_deDE_stimmen', 'SpokenQuestsAudioGossip_deDE_stimmen'])
     expect(installedVoiceProduct('quests-audio-gossip-jaJP')?.folders).toEqual(['SpokenQuestsAudioGossip_jaJP'])
     for (const id of ['spoken', 'places-audio-enUS', 'places-audio-alliance-deDE', 'places-audio-deDE-../x', 'places-audio-deDE-Stimmen']) expect(installedVoiceProduct(id), id).toBeNull()
+  })
+})
+
+describe("Voice Packs: a release's notes", () => {
+  const withNotes = (notes: string): State => {
+    const state = stateFor(LISTING, { voiceLanguage: 'frFR' })
+    const releases = Object.fromEntries(Object.entries(state.catalog.releases).map(([id, list]) => [id, list.map((r) => ({ ...r, notes }))]))
+    return { ...state, catalog: { ...state.catalog, releases } }
+  }
+
+  it("makes a pack's release date open its notes", () => {
+    expect(section(draw(withNotes('- New lines')), 'Places')).toMatch(/<button[^>]*class="link link-version"[^>]*>[^<]+<\/button>/)
+  })
+
+  it('leaves the date plain when the release has no notes', () => {
+    expect(section(draw(withNotes('')), 'Places')).not.toContain('link-version')
+  })
+
+  it('shows the notes as Markdown under the pack and its version', () => {
+    const html = renderToStaticMarkup(createElement(NotesModal, { title: 'Places', version: 'Oct 18, 2026', notes: '- **New** lines', onClose: () => {} }))
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('>Places</h2>')
+    expect(html).toContain('Oct 18, 2026')
+    expect(html).toContain('<strong>New</strong>')
   })
 })
 
