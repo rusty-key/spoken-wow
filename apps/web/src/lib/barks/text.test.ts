@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { asSystem } from "@/lib/teams/testing";
 
-import { BarkConflict, BarkMissing, barkHistory, parseBarkLineId, restoreBark, saveBark } from "./text";
+import { parseBarkLineId } from "@/lib/contributions/naming";
+
+import { BarkConflict, BarkMissing, barkHistory, restoreBark, saveBark } from "./text";
 
 const FILE = -Math.floor(1e6 + Math.random() * 1e9);
 const ID = `n:${FILE}:orc-female-standard`;

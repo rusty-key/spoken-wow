@@ -8,6 +8,7 @@ export type BarksSection = ExplorerSection<ResultLine, LineFilters>;
 export function barksSection(types: string[], words: SectionWords): BarksSection {
   return {
     source: "quests",
+    narrated: null,
     api: "/api/barks",
     textApi: "text",
     audio: { route: "/api/quests", path: (line) => line.file },

@@ -14,6 +14,7 @@ export type BossesSection = ExplorerSection<ResultLine, LineFilters>;
 export function bossesSection(instances: InstanceFacet[] = [], words: SectionWords): BossesSection {
   return {
     source: "bosses",
+    narrated: "bosses",
     api: "/api/bosses",
     textApi: "story",
     facetLabel: words.facet,

@@ -41,17 +41,14 @@ export type SectionWords = {
   ownLine: string;
 };
 
-/**
- * The section whose text a team may rewrite and whose lines a listener may report, or null for
- * barks, which offer neither: their reports and overrides would address a quest line.
- */
-export function narratedOf(source: ExplorerSection["source"]): "places" | "bosses" | null {
-  return source === "quests" ? null : source;
-}
-
 export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends ExplorerFilters = ExplorerFilters> = {
   /** Whose takes the lines are: barks are quests takes with no corpus line. */
   source: "places" | "bosses" | "quests";
+  /**
+   * The section a team may rewrite text in and a listener may report a line to, or null where
+   * neither is offered: a bark's report or rewrite would address a quest line.
+   */
+  narrated: "places" | "bosses" | null;
   /** "/api/places" | "/api/bosses" | "/api/barks". */
   api: string;
   /**

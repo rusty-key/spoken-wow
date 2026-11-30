@@ -413,9 +413,11 @@ export async function sectionContext(
   source: "places" | "bosses" | "quests",
   lang: Lang,
   seesMadeBy: boolean,
+  // One folder of the section's files and the line ids that own them: the barks of quests.
+  only?: { folder: string; lineIdPrefix: string },
 ): Promise<SearchContext> {
   const [takeRows, reportRows, dirt] = await Promise.all([
-    liveTakes(source, lang),
+    liveTakes(source, lang, only?.folder),
     // Grouped in the database rather than counted here: the resolved rows are the ones
     // that accumulate, and there is no reason to carry them across the wire to drop them.
     // `lineId is not null` excludes a report about the project, which belongs to no line.
@@ -424,9 +426,9 @@ export async function sectionContext(
       `select "lineId", count(*)::int as "open"
          from "report"
         where "source" = $2 and "status" = 'open' and "lineId" is not null
-          and "lang" = $1
+          and "lang" = $1 and "lineId" like $3 || '%'
         group by "lineId"`,
-      [lang, source],
+      [lang, source, only?.lineIdPrefix ?? ""],
     ),
     loadDirtyContext(source, lang),
   ]);

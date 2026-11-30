@@ -6,7 +6,7 @@
 
 import "server-only";
 
-import { barkFileName, barkLineId, barkType } from "@/lib/contributions/naming";
+import { barkFileName, barkLineId, barkType, parseBarkLineId } from "@/lib/contributions/naming";
 import { shapedText } from "@/lib/generation/files";
 import { PROVIDERS } from "@/lib/generation/providers";
 import { currentConfig } from "@/lib/generation/settings";
@@ -16,6 +16,8 @@ import { sectionContext, type SearchContext } from "@/lib/places/catalogue";
 import { readAs } from "@/lib/teams/store";
 
 import type { VoicedBark } from "./search";
+
+export { barkTypes } from "./types";
 
 export const KINDS = ["greeting", "farewell", "pissed"] as const;
 export type BarkKind = (typeof KINDS)[number];
@@ -51,30 +53,32 @@ export function entryOf(row: BarkRow): BarkEntry {
   };
 }
 
-/** In type order, then greeting, farewell, pissed, then the game's file order. */
-export async function barkCatalogue(lang: Lang): Promise<BarkEntry[]> {
+/**
+ * In type order, then greeting, farewell, pissed, then the game's file order. `gameFile` keeps to
+ * that clip's barks, for a caller after one of them.
+ */
+export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<BarkEntry[]> {
   const rows = await readAs<BarkRow>(
     lang,
-    `select b."gameFile", b."race", b."gender", b."flavor", b."kind", b."text", b."version",
+    `with "played" as (
+       select s."setId", s."race", s."gender", s."flavor", f."gameFile"
+         from "npc_bark_set" s, unnest(s."greeting" || s."farewell" || s."pissed") as f("gameFile")
+        where s."race" is not null)
+     select b."gameFile", b."race", b."gender", b."flavor", b."kind", b."text", b."version",
             "voice_for"(b."race", b."gender", b."flavor") as "voice",
-            coalesce((select array_agg(s."setId" order by s."setId") from "npc_bark_set" s
-                       where s."race" = b."race" and s."gender" = b."gender"
-                         and s."flavor" is not distinct from b."flavor"
-                         and b."gameFile" = any(s."greeting" || s."farewell" || s."pissed")),
-                     '{}') as "sets"
+            coalesce(array_agg(distinct p."setId") filter (where p."setId" is not null), '{}') as "sets"
        from "npc_bark" b
-      where b."lang" = $1 and b."isCurrent"
+       left join "played" p on p."gameFile" = b."gameFile" and p."race" = b."race"
+        and p."gender" = b."gender" and p."flavor" is not distinct from b."flavor"
+      where b."lang" = $1 and b."isCurrent" and ($2::int is null or b."gameFile" = $2)
+      group by b."id"
       order by b."race", b."gender", b."flavor" nulls first,
                array_position(array['greeting', 'farewell', 'pissed'], b."kind"), b."gameFile"`,
-    [lang],
+    [lang, gameFile ?? null],
   );
   return rows.map(entryOf);
 }
 
-/** The types with barks, in catalogue order: the explorer's facet, numbered from 1. */
-export function barkTypes(entries: BarkEntry[]): string[] {
-  return [...new Set(entries.map((entry) => entry.type))];
-}
 
 /** What a bark sends to its voice under `provider`: the quest lines' shaping, with no NPC. */
 export function spokenFor(entry: Pick<BarkEntry, "text" | "voice">, lang: Lang, provider: (typeof PROVIDERS)[number],
@@ -96,12 +100,17 @@ export async function voicedCatalogue(lang: Lang): Promise<VoicedBark[]> {
 
 /** The quests section's live takes, reports and dirt, kept to barks. */
 export async function barkContext(lang: Lang, seesMadeBy: boolean): Promise<SearchContext> {
-  const context = await sectionContext("quests", lang, seesMadeBy);
-  const isBark = (lineId: string) => lineId.startsWith("n:");
-  return {
-    ...context,
-    takes: new Map([...context.takes].filter(([lineId]) => isBark(lineId))),
-    reports: new Map([...context.reports].filter(([lineId]) => isBark(lineId))),
-    ...(context.madeBy && { madeBy: new Map([...context.madeBy].filter(([lineId]) => isBark(lineId))) }),
-  };
+  return sectionContext("quests", lang, seesMadeBy, { folder: "barks", lineIdPrefix: "n:" });
+}
+
+/** One bark by its id, or undefined. */
+export async function barkEntry(lang: Lang, lineId: string): Promise<BarkEntry | undefined> {
+  const key = parseBarkLineId(lineId);
+  return key ? (await barkCatalogue(lang, key.gameFile)).find((entry) => entry.id === lineId) : undefined;
+}
+
+/** Whether a quests file is a current bark's, e.g. 'barks/n557779-orc-female-v1.mp3'. */
+export async function isBarkFile(lang: Lang, file: string): Promise<boolean> {
+  const gameFile = /^barks\/n(-?\d+)-/.exec(file)?.[1];
+  return gameFile !== undefined && (await barkCatalogue(lang, Number(gameFile))).some((entry) => entry.file === file);
 }
