@@ -18,6 +18,17 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   fish: "fish.audio",
 };
 
+/** Where a take's audio came from: a generator, or a pack the team imported. */
+export const TAKE_PROVIDERS = [...PROVIDERS, "import"] as const;
+
+export type TakeProvider = (typeof TAKE_PROVIDERS)[number];
+
+export function isTakeProvider(value: unknown): value is TakeProvider {
+  return (TAKE_PROVIDERS as readonly unknown[]).includes(value);
+}
+
+export const TAKE_PROVIDER_NAME: Record<TakeProvider, string> = { ...PROVIDER_NAME, import: "Imported" };
+
 /** A key the profile stores: a generator's, or Gemini's or Anthropic's, which judge voices on /voices/design. */
 export type KeyProvider = Provider | "gemini" | "anthropic";
 

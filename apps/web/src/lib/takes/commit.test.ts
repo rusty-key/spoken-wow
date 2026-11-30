@@ -169,6 +169,12 @@ describe("a take's provider", () => {
     expect(row).toMatchObject({ provider: "fish", credits: null });
     expect(row.costUsd).toBeCloseTo(0.0042);
   });
+
+  it("is recorded as imported for audio brought in from a pack", async () => {
+    await take("first", { provider: "import", credits: null });
+    const [row] = await listTakes("quests", file);
+    expect(row).toMatchObject({ provider: "import", credits: null });
+  });
 });
 
 describe("re-rolling", () => {

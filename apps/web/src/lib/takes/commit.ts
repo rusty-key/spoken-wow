@@ -37,7 +37,7 @@ import { historyDirOf } from "./adapters";
 import { archiveName, withLocalCopy } from "./bytes";
 import { encodeForPack, profileOf } from "./encode";
 import { cutForPack } from "./pieces";
-import type { Provider } from "@/lib/generation/providers";
+import type { TakeProvider } from "@/lib/generation/providers";
 
 /** What a take was made with. Anything unknown is null, which means unknown, not unchanged. */
 export type TakeFields = {
@@ -51,8 +51,8 @@ export type TakeFields = {
   settings?: unknown;
   characters?: number | null;
   credits?: number | null;
-  /** Which generator made it. ElevenLabs when omitted, which every caller before fish was. */
-  provider?: Provider;
+  /** Which generator made it, or `import`. ElevenLabs when omitted, which every caller before fish was. */
+  provider?: TakeProvider;
   /** fish.audio's cost in dollars; never ElevenLabs credits. See migration 0043. */
   costUsd?: number | null;
   spokenHash?: string | null;
