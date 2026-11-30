@@ -1,5 +1,6 @@
 /**
- * A bark's text in one language, read, rewritten and restored. Guarded by `text` in `?lang=`; editing never voices, so the row reads stale until somebody does.
+ * A bark's text in one language, read, rewritten and restored. Guarded by `text` in `?lang=`;
+ * editing never voices, so the row reads stale until somebody does.
  */
 import { BarkConflict, BarkMissing, barkHistory, restoreBark, saveBark } from "@/lib/barks/text";
 import { requireIn } from "@/lib/generation/authz";
@@ -51,7 +52,6 @@ export async function PUT(request: Request) {
   }
 }
 
-/** Puts an earlier version of the bark back. */
 export async function POST(request: Request) {
   const { session, lang, denied } = await requireIn(request, "text");
   if (denied) return denied;

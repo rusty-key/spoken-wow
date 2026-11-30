@@ -2,8 +2,8 @@
 
 Most vendors, guards and trainers say no quest or gossip line, so the corpus never named them,
 yet each greets the player in its voice set. A pack that voices NPC barks needs their type to
-play the right one. A creature drawn as two or more bodies is npc_body's business
-(npc_bodies.py) and is left out here.
+play the right one. A creature drawn as two or more bodies has a type per body, in npc_body, and
+is left out here.
 """
 from __future__ import annotations
 

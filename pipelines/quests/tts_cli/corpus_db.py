@@ -1232,7 +1232,7 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
 def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
     """The game's voice sets into npc_bark_set, and a bark per clip per voiced type into npc_bark.
     Rerunnable: an unchanged transcript writes nothing, a changed one becomes a new version, and an
-    edited bark is never replaced (barks.decide_bark)."""
+    edited bark is never replaced."""
     import psycopg2.extras
 
     from tts_cli.barks import bark_rows, decide_bark, set_rows
