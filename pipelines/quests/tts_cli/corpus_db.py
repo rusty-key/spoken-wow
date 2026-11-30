@@ -1370,7 +1370,7 @@ def read_barks(cur) -> dict:
                     order by "npcId" """)
     npcs = cur.fetchall()
     creatures = {str(npc_id): bark_type(race, gender, flavor) for npc_id, race, gender, flavor in npcs}
-    defaults = fallback_flavors([(f"{race}-{gender}", flavor) for _, race, gender, flavor in npcs])
+    defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
     cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
     creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
     return {"barks": barks, "sets": sets, "creatures": creatures,

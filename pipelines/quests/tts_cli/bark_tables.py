@@ -8,13 +8,9 @@ flavor, and is never silent. A race-gender with any gap keeps the game's voice w
 """
 from __future__ import annotations
 
+from tts_cli.barks import KINDS
 from tts_cli.naming import bark_file_name, bark_type
-
-KINDS = ("greeting", "farewell", "pissed")
-
-
-def _race_gender(row) -> str:
-    return f"{row['race']}-{row['gender']}"
+from tts_cli.npc_bodies import body_name
 
 
 def bark_tables(barks: dict, audio_stems: set) -> dict:
@@ -33,44 +29,35 @@ def bark_tables(barks: dict, audio_stems: set) -> dict:
         if f"barks/{name}" in audio_stems:
             file_of[(row["gameFile"], bark_type(row["race"], row["gender"], row["flavor"]))] = name
 
-    typed = [row for row in barks["sets"] if row["race"]]
-    by_race_gender = {}
-    for row in typed:
-        by_race_gender.setdefault(_race_gender(row), []).append(row)
+    # Each typed set with its type and race-gender, worked out once.
+    typed = [(row, bark_type(row["race"], row["gender"], row["flavor"]), body_name(row["race"], row["gender"]))
+             for row in barks["sets"] if row["race"]]
 
-    def voiced(row, kind):
-        type_ = bark_type(row["race"], row["gender"], row["flavor"])
+    def voiced(row, type_, kind):
         return any((game_file, type_) in file_of for game_file in row[kind])
 
-    covered = {race_gender for race_gender, rows in by_race_gender.items()
-               if all(voiced(row, kind) for row in rows for kind in KINDS if row[kind])}
+    gaps = {race_gender for row, type_, race_gender in typed
+            if any(row[kind] and not voiced(row, type_, kind) for kind in KINDS)}
+    covered_rows = [(row, type_) for row, type_, race_gender in typed if race_gender not in gaps]
+    covered = {race_gender for _, _, race_gender in typed} - gaps
 
-    pools = {}
-    for row in sorted((r for r in typed if _race_gender(r) in covered),
-                      key=lambda r: (len(r["greeting"]), r["setId"])):
-        type_ = bark_type(row["race"], row["gender"], row["flavor"])
-        # The type's first set is its plain one, having the fewest greetings; a greeting only a
-        # larger set plays is a shopkeeper's.
-        pool = pools.setdefault(type_, {"plain": set(row["greeting"]), **{k: [] for k in (*KINDS, "shop")}})
+    pools, plain = {}, {}
+    # The type's first set is its plain one, having the fewest greetings; a greeting only a larger
+    # set plays is a shopkeeper's.
+    for row, type_ in sorted(covered_rows, key=lambda pair: (len(pair[0]["greeting"]), pair[0]["setId"])):
+        pool = pools.setdefault(type_, {kind: [] for kind in (*KINDS, "shop")})
+        plain.setdefault(type_, set(row["greeting"]))
         for kind in KINDS:
             for game_file in row[kind]:
                 name = file_of.get((game_file, type_))
-                into = "shop" if kind == "greeting" and game_file not in pool["plain"] else kind
+                into = "shop" if kind == "greeting" and game_file not in plain[type_] else kind
                 if name and name not in pool[into]:
                     pool[into].append(name)
-    for pool in pools.values():
-        del pool["plain"]
 
-    set_pools = {}
-    for row in typed:
-        if _race_gender(row) not in covered:
-            continue
-        type_ = bark_type(row["race"], row["gender"], row["flavor"])
-        set_pools[row["setId"]] = {kind: [file_of[(game_file, type_)] for game_file in row[kind]
-                                          if (game_file, type_) in file_of] for kind in KINDS}
-
-    mutes = sorted({game_file for row in typed if _race_gender(row) in covered
-                    for kind in KINDS for game_file in row[kind]})
+    set_pools = {row["setId"]: {kind: [file_of[(game_file, type_)] for game_file in row[kind]
+                                       if (game_file, type_) in file_of] for kind in KINDS}
+                 for row, type_ in covered_rows}
+    mutes = sorted({game_file for row, _ in covered_rows for kind in KINDS for game_file in row[kind]})
     creature_sets = {int(npc_id): int(set_id) for npc_id, set_id in barks.get("creatureSets", {}).items()}
     creatures = {int(npc_id): type_ for npc_id, type_ in barks["creatures"].items()
                  if type_ in pools and int(npc_id) not in creature_sets}
