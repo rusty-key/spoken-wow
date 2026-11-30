@@ -1,17 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useRef, type ReactNode } from 'react'
 import { Markdown } from '../markdown'
 import { S } from '../strings'
 
 interface Props {
   title: string
-  /** The release's version or date, under the title. */
   version: string
   notes: string
   onClose: () => void
 }
 
-/** A release's notes over the page. Escape, the backdrop and Close all close it. */
-export function NotesModal({ title, version, notes, onClose }: Props): ReactNode {
+export const NotesModal = memo(function NotesModal({ title, version, notes, onClose }: Props): ReactNode {
   const close = useRef<HTMLButtonElement>(null)
 
   // Only on opening: the row behind redraws on every job tick, and focus would snap back to Close.
@@ -44,4 +42,4 @@ export function NotesModal({ title, version, notes, onClose }: Props): ReactNode
       </div>
     </div>
   )
-}
+})

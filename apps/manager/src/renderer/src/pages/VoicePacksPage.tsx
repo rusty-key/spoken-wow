@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
@@ -256,23 +256,16 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
   const present = s !== 'not-installed'
   const channel = isChannelRelease(latest)
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
-  const releaseDate = s === 'up-to-date' || s === 'not-installed' ? formatDate(latest?.publishedAt) : ''
-  const latestLabel = latest ? (channel ? formatDate(latest.publishedAt) : latest.version) : ''
-  // States whose text names no release still need a way to its notes.
-  const showLatest = s === 'linked' || s === 'ahead' || s === 'unknown'
+  const dated = formatDate(latest?.publishedAt)
+  const latestLabel = channel ? dated : (latest?.version ?? '')
+  // Every state shows some release, so its notes stay reachable.
+  const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
   const maker = makerOf(product)
   const title = packName(product)
   const notes = latest?.notes ?? ''
-  // Held here, not in the link: the link changes place when an update finishes, and the open notes must survive it.
+  // Here, not in the link: the link moves when an update finishes, and open notes must survive it.
   const [notesOpen, setNotesOpen] = useState(false)
-  const link = (label: string): ReactNode =>
-    notes ? (
-      <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${label}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
-        {label}
-      </button>
-    ) : (
-      label
-    )
+  const closeNotes = useCallback(() => setNotesOpen(false), [])
   return (
     <PackRow
       gameId={gameId}
@@ -285,10 +278,20 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
           {maker ? `${S.voices.by(maker)} · ` : ''}
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
-          {s === 'update-available' && latest ? <> → {link(latestLabel)}</> : ''}
-          {releaseDate ? <> · {link(releaseDate)}</> : ''}
-          {showLatest && latestLabel ? <> · {link(latestLabel)}</> : ''}
-          {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={() => setNotesOpen(false)} />, document.body)}
+          {latest && release ? (
+            <>
+              {s === 'update-available' ? ' → ' : ' · '}
+              {notes ? (
+                <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${release}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
+                  {release}
+                </button>
+              ) : (
+                release
+              )}
+            </>
+          ) : null}
+          {/* Out of the row: a dialog inside its text would sit in a <span> in an <li>. */}
+          {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={closeNotes} />, document.body)}
         </>
       }
     />
