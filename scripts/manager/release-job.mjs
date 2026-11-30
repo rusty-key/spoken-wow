@@ -4,9 +4,10 @@
 //
 //   node release-tools/scripts/manager/release-job.mjs <run dir>
 //
-// The site writes job.json there first: { kind, section, lang, bump, team, stage, input } (jobCommand).
+// The site writes job.json there first: { kind, section, lang, bump, team, stage, notes, input } (jobCommand).
 // log holds the output, heartbeat's mtime says the job is alive, and exit holds the exit code.
-// A staged release leaves staged.json; a promote reads its input from input.json.
+// A staged release leaves staged.json; a promote reads its input from input.json, and a release
+// its notes from notes.md.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, realpathSync } from "node:fs";
 import { cp, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
@@ -57,13 +58,17 @@ function runRelease(script, args, { cwd, env, log }) {
  * it exits. A promote lists the staged release in input.json; a delist resolves the team's folders
  * itself.
  */
-export function jobCommand(runDir, { kind = "release", section, lang, bump = "patch", team = null, stage = false }) {
+export function jobCommand(runDir, { kind = "release", section, lang, bump = "patch", team = null, stage = false, notes = null }) {
   if (kind === "promote") return ["cli.mjs", ["promote", join(runDir, "input.json")]];
   if (kind === "delist") return ["cli.mjs", ["delist", section, lang, `--team=${team}`]];
   if (kind !== "release") throw new Error(`no job kind ${kind}`);
   return [
     "release.mjs",
-    [section, lang, `--bump=${bump}`, ...(team ? [`--team=${team}`] : []), ...(stage ? [`--stage=${join(runDir, "staged.json")}`] : [])],
+    [
+      section, lang, `--bump=${bump}`, ...(team ? [`--team=${team}`] : []), ...(stage ? [`--stage=${join(runDir, "staged.json")}`] : []),
+      // A file, as notes run to many lines.
+      ...(notes ? [`--notes=${join(runDir, "notes.md")}`] : []),
+    ],
   ];
 }
 
@@ -83,6 +88,7 @@ export async function runJob({ runDir, job, env, tools = TOOLS, beatMs = BEAT_MS
     await cp(tools, work, { recursive: true, verbatimSymlinks: true });
     const [script, args] = jobCommand(runDir, job);
     if (job.input != null) await writeFile(join(runDir, "input.json"), JSON.stringify(job.input));
+    if (job.notes) await writeFile(join(runDir, "notes.md"), job.notes);
     code = await runRelease(join(work, "scripts/manager", script), args, { cwd: work, env, log });
   } catch (error) {
     await writeFile(log, `error: ${error.message}\n`, { flag: "a" });

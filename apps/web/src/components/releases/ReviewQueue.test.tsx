@@ -20,6 +20,7 @@ const version: WaitingVersion = {
   pressedAt: "2026-11-18T10:00:00Z",
   error: null,
   approving: false,
+  notes: null,
   pending: {
     since: "2026-11-01T10:00:00Z",
     count: 2,

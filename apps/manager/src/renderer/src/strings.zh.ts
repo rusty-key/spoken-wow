@@ -157,7 +157,8 @@ export const S_ZH: Dict = {
     allInstalled: (_lang: string) => '已全部安装',
     confirmAll: (n: number, size: string, lang: string) => `要安装 ${lang} 的 ${n} 个语音包吗？大约需要下载 ${size}。`,
     confirmInstall: '安装',
-    nothingReleased: '还没有发布任何语音包。'
+    nothingReleased: '还没有发布任何语音包。',
+    whatsNew: '更新内容'
   },
   community: {
     title: '社区语音包',

@@ -3,7 +3,15 @@ import { langName } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
 import { releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
 import { LaunchError, launchNew } from "@/lib/releases/launch";
-import { isReleaseBump, isReleaseSection, RELEASE_BUMPS, RELEASE_SECTIONS, TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
+import {
+  isReleaseBump,
+  isReleaseSection,
+  RELEASE_BUMPS,
+  RELEASE_NOTES_MAX,
+  RELEASE_SECTIONS,
+  releaseNotes,
+  TEAM_RELEASES_CLOSED,
+} from "@/lib/releases/sections";
 import { pendingChanges } from "@/lib/releases/pending";
 import { ReleaseBusyError, lastReleasedAt, startRun } from "@/lib/releases/store";
 import { deletingResponse } from "@/lib/teams/deleting";
@@ -41,11 +49,13 @@ export async function POST(request: Request) {
   const team = await actingTeamRow(lang);
   if (releasesClosedFor(team)) return fail(409, TEAM_RELEASES_CLOSED);
 
-  const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown; notes?: unknown };
   const { section } = body;
   if (!isReleaseSection(section)) return fail(400, `section is one of ${RELEASE_SECTIONS.join(", ")}`);
   const bump = body.bump ?? "patch";
   if (!isReleaseBump(bump)) return fail(400, `bump is one of ${RELEASE_BUMPS.join(", ")}`);
+  const notes = releaseNotes(body.notes);
+  if (notes === undefined) return fail(400, `notes are text of at most ${RELEASE_NOTES_MAX} characters`);
 
   let run;
   try {
@@ -55,7 +65,7 @@ export async function POST(request: Request) {
     // `official` later changes nothing in flight.
     // Started after startRun, which holds the lock, so a second press cannot encode the same takes.
     run = await launchNew(() =>
-      startRun(section, lang, session.user.id, { bump, stage: team ? !team.official : false, queue: runsOnDroplet() }),
+      startRun(section, lang, session.user.id, { bump, notes, stage: team ? !team.official : false, queue: runsOnDroplet() }),
     );
   } catch (error) {
     if (error instanceof ReleaseBusyError) {

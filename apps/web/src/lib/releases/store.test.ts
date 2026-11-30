@@ -52,6 +52,13 @@ describe("release runs", () => {
     expect((await activeRun())?.id).toBe(first.id);
   });
 
+  it("keeps a press's notes for the job, and none when it wrote none", async () => {
+    const noted = await startRun("quests", "frFR", user.id, { notes: "**Nouveau :** la Marche de l'Ouest" });
+    expect((await runById(noted.id))?.notes).toBe("**Nouveau :** la Marche de l'Ouest");
+    const plain = await startRun("places", "deDE", user.id);
+    expect(plain.notes).toBeNull();
+  });
+
   it("refuses a second press that may not queue, naming the first even when it is another team's", async () => {
     await startRun("quests", "frFR", user.id);
     const error = await startRun("places", "deDE", user.id, { queue: false }).catch((e) => e);

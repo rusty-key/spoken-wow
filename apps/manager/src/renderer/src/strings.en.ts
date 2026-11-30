@@ -161,7 +161,8 @@ export const S_EN = {
     confirmAll: (n: number, size: string, lang: string) =>
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
-    nothingReleased: 'No voice packs have been released yet.'
+    nothingReleased: 'No voice packs have been released yet.',
+    whatsNew: "What's New"
   },
   community: {
     title: 'Community Voice Packs',
