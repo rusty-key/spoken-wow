@@ -29,7 +29,6 @@ def bark_tables(barks: dict, audio_stems: set) -> dict:
         if f"barks/{name}" in audio_stems:
             file_of[(row["gameFile"], bark_type(row["race"], row["gender"], row["flavor"]))] = name
 
-    # Each typed set with its type and race-gender, worked out once.
     typed = [(row, bark_type(row["race"], row["gender"], row["flavor"]), body_name(row["race"], row["gender"]))
              for row in barks["sets"] if row["race"]]
 
