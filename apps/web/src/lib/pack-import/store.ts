@@ -1,0 +1,93 @@
+/**
+ * Importing a quests pack a team built before joining: each clip becomes its file's live take,
+ * as the acting team (docs/superpowers/specs/2026-11-30-pack-import-design.md).
+ */
+import { randomUUID } from "node:crypto";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { recordActivity } from "@/lib/activity/store";
+import { fileIndex } from "@/lib/audio";
+import { sha256Of } from "@/lib/blobs/store";
+import { queryIn } from "@/lib/db";
+import type { Lang } from "@/lib/lang";
+import { probeRecording } from "@/lib/recordings/probe";
+import { commitTake } from "@/lib/takes/commit";
+import { PROFILE, profileOf } from "@/lib/takes/encode";
+import { teamOf } from "@/lib/teams/store";
+
+export type Verdict = "import" | "skip" | "unmatched";
+export type CheckItem = { file: string; sha256: string; modifiedAt: number };
+
+/** The rate PLAIN encodes at: a clip at another can not be its own encoding. */
+const PLAIN_RATE = 44100;
+
+/**
+ * Per item: `unmatched` for a file no line has, `skip` when the live take is the same bytes or
+ * newer than the clip, else `import`.
+ */
+export async function verdicts(lang: Lang, items: CheckItem[]): Promise<Verdict[]> {
+  const index = await fileIndex(lang);
+  const team = await teamOf(lang);
+  const rows = await queryIn<{ file: string; sha256: string | null; createdAt: Date }>(
+    team,
+    `select "file", "sha256", "createdAt" from "take"
+      where "source" = 'quests' and "lang" = $1 and "isCurrent" and "file" = any($2)`,
+    [lang, items.map((item) => item.file)],
+  );
+  const live = new Map(rows.map((row) => [row.file, row]));
+  return items.map((item) => {
+    if (!index.has(item.file)) return "unmatched";
+    const take = live.get(item.file);
+    if (take && (take.sha256 === item.sha256 || take.createdAt.getTime() >= item.modifiedAt)) return "skip";
+    return "import";
+  });
+}
+
+/** Logs one run of an import, which its takes fold under, and returns its id. */
+export async function startImport(lang: Lang, pack: string, clips: number, actorId: string | null): Promise<string> {
+  const importId = randomUUID();
+  await recordActivity({ kind: "import.quests", lang, actorId, detail: { importId, pack, clips } });
+  return importId;
+}
+
+export type Imported = { verdict: Verdict; version?: number; error?: string };
+
+export async function importClip(
+  lang: Lang,
+  clip: { file: string; data: Buffer; modifiedAt: number; importId: string; actorId: string | null },
+): Promise<Imported> {
+  // Again here: the browser's check may be older than a take made on the site since.
+  const [verdict] = await verdicts(lang, [{ file: clip.file, sha256: sha256Of(clip.data), modifiedAt: clip.modifiedAt }]);
+  if (verdict !== "import") return { verdict };
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-import-"));
+  try {
+    const local = path.join(dir, "clip.ogg");
+    await fs.writeFile(local, clip.data);
+    const probed = await probeRecording(local);
+    if ("error" in probed) return { verdict, error: `The clip ${probed.error}.` };
+    if (probed.format !== "ogg") return { verdict, error: "The clip is mp3; a pack's clips are Ogg Vorbis." };
+
+    const line = (await fileIndex(lang)).get(clip.file)!;
+    const plain = (await profileOf(await teamOf(lang))) === PROFILE;
+    const committed = await commitTake(
+      "quests",
+      clip.file,
+      clip.data,
+      { lineId: line.lineId, provider: "import", outputFormat: "ogg", createdBy: clip.actorId },
+      {
+        lang,
+        origin: "imported",
+        format: "ogg",
+        importId: clip.importId,
+        asEncoding: plain && probed.sampleRate === PLAIN_RATE,
+        measure: async () => probed.durationSec,
+      },
+    );
+    return { verdict, version: committed.version };
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
