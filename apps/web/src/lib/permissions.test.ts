@@ -6,6 +6,7 @@ import {
   canGrant,
   langsWhere,
   maySwitchTo,
+  siteSwitchHidden,
   spendsCredits,
   worksIn,
   canConfigureGeneration,
@@ -267,6 +268,17 @@ describe("per-language permissions", () => {
     } finally {
       registerLanguages([]);
     }
+  });
+
+  it("draws no site-header switch over an admin page's own", () => {
+    expect(siteSwitchHidden("/admin")).toBe(true);
+    expect(siteSwitchHidden("/admin/packs")).toBe(true);
+    expect(siteSwitchHidden("/admin/team-releases")).toBe(true);
+    // The review pages have no switch of their own, so the header's is the one they get.
+    expect(siteSwitchHidden("/contributions/quests")).toBe(false);
+    expect(siteSwitchHidden("/reports/quests")).toBe(false);
+    // Not a sibling of /admin that a prefix check would swallow.
+    expect(siteSwitchHidden("/administrate")).toBe(false);
   });
 });
 

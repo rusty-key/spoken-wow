@@ -262,6 +262,16 @@ function workNeeded(path: string): ((viewer: Viewer | null, lang: Lang) => boole
 }
 
 /**
+ * Whether the site header draws its language switch on `path`. An admin page carries its own, which
+ * sets `?lang=` and lists the teams the reader administers; the header's would move only the address,
+ * whose segment such a page replaces with the reader's own setting. Two controls both labelled
+ * "language" to do one job is one too many.
+ */
+export function siteSwitchHidden(path: string): boolean {
+  return path === "/admin" || path.startsWith("/admin/");
+}
+
+/**
  * Whether the header's language switch may offer `lang` on `path`: the page would refuse it, so
  * switching there is a 404. A visitor and a member holding nothing anywhere keep the whole list,
  * since no page they may open works in a language. A site admin holds nothing anywhere either, yet
