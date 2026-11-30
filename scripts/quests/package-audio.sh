@@ -268,12 +268,13 @@ else
   #
   # For an ogg pack that judgement is not available: a module ships one format, so falling
   # back to the master would strand that line on a path GetSoundPath does not write. A clip
-  # that encodes larger than its master ships larger.
+  # that encodes larger than its master ships larger. So does an imported Ogg master in an mp3
+  # pack: kept, it would ship as an Ogg named .mp3.
   kept=0
   while IFS=$'\t' read -r key kbps action rel; do
     if [ "$action" != encode ]; then
       cp "$STORE/$rel" "$staging/$rel"
-    elif [ "$FORMAT" != mp3 ] \
+    elif [ "$FORMAT" != mp3 ] || [ "$(head -c4 "$STORE/$rel")" = OggS ] \
          || [ "$(wc -c <"$cache/$key.$FORMAT")" -lt "$(wc -c <"$STORE/$rel")" ]; then
       cp "$cache/$key.$FORMAT" "$staging/${rel%.mp3}.$FORMAT"
     else
