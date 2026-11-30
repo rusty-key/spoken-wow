@@ -141,17 +141,10 @@ async function spokenHashes(
   const [{ raceTags }, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
   return [
     ...new Set(
-      lines.flatMap((line) =>
-        PROVIDERS.map((p) =>
-          takeHash(
-            shapedText(text, lang, line, p, raceTags, npcDirectionOf(line)),
-            p,
-            line.voice,
-            raceTags,
-            npcDirectionOf(line),
-          ),
-        ),
-      ),
+      lines.flatMap((line) => {
+        const npc = npcDirectionOf(line);
+        return PROVIDERS.map((p) => takeHash(shapedText(text, lang, line, p, raceTags, npc), p, line.voice, raceTags, npc));
+      }),
     ),
   ];
 }

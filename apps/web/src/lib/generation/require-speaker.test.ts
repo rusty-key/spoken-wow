@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NO_API_KEY } from "@/lib/no-api-key";
 
 vi.mock("@/lib/api-key", () => ({
-  readApiKey: async () => JSON.stringify({ baseUrl: "https://169.254.169.254", apiKey: "", model: "omnivoice", maxConcurrency: 1 }),
+  readApiKey: async () => JSON.stringify({ baseUrl: "http://voice.example.com", apiKey: "", model: "omnivoice", maxConcurrency: 1 }),
 }));
 vi.mock("@/lib/generation/preference", () => ({
   readPreference: async () => ({ provider: "voicestudio", elevenlabs: {}, fish: {} }),

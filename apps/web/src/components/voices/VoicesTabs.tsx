@@ -194,16 +194,21 @@ export default function VoicesTabs(props: Props) {
   const created = countIn(present);
   const voiceStudioCreated = countIn(voiceStudioPresent);
   const referenced = props.slots.filter((slot) => slot.name in references).length;
+  // Null while it is not known yet.
+  const ready: Record<Provider, number | null> = {
+    elevenlabs: created,
+    fish: referenced,
+    voicestudio: voiceStudioCreated,
+  };
   const hasKey = props.keys[tab];
 
-  const model =
-    tab === "elevenlabs"
-      ? (account?.models?.find((each) => each.id === settings.elevenlabs.modelId)?.name ??
-        settings.elevenlabs.modelId)
-      : tab === "voicestudio"
-        ? (voiceStudio?.model ?? "VoiceStudio")
-        : (props.fishModels.find((each) => each.id === settings.fish.model)?.label ??
-          settings.fish.model);
+  const models: Record<Provider, string> = {
+    elevenlabs:
+      account?.models?.find((each) => each.id === settings.elevenlabs.modelId)?.name ?? settings.elevenlabs.modelId,
+    fish: props.fishModels.find((each) => each.id === settings.fish.model)?.label ?? settings.fish.model,
+    voicestudio: voiceStudio?.model ?? "VoiceStudio",
+  };
+  const model = models[tab];
   const voice = settings.elevenlabs.voiceSettings;
 
   return (
@@ -225,15 +230,7 @@ export default function VoicesTabs(props: Props) {
                 <Check className="vo-active-mark" aria-label={fill(t.activeIn, { n: langName(lang) })} />
               )}
               <span className="bs-count">
-                {provider === "elevenlabs"
-                  ? created === null
-                    ? total
-                    : `${created} / ${total}`
-                  : provider === "voicestudio"
-                    ? voiceStudioCreated === null
-                      ? total
-                      : `${voiceStudioCreated} / ${total}`
-                    : `${referenced} / ${total}`}
+                {ready[provider] === null ? total : `${ready[provider]} / ${total}`}
               </span>
             </button>
           ))}

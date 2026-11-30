@@ -10,6 +10,7 @@ import type { Lang } from "@/lib/lang";
 
 import { failure, classifyUpstream, type Failure } from "../errors";
 import { stitchMp3 } from "../stitch";
+import { BodyLimitError, readBounded } from "@/lib/blobs/store";
 import { decodeConnection, type VoiceStudioConnection } from "../voicestudio-connection";
 import { publicFetch } from "../voicestudio-fetch";
 import { voiceStudioLexicon } from "../voicestudio-lexicon";
@@ -55,27 +56,25 @@ function headers(apiKey: string, json = false): Record<string, string> {
   };
 }
 
-/** At most `limit` bytes of a body, and whether there was more, which is left unread. */
-async function readUpTo(response: Response, limit: number): Promise<{ bytes: Buffer; cut: boolean }> {
-  const chunks: Uint8Array[] = [];
-  if (!response.body) return { bytes: Buffer.alloc(0), cut: false };
-  const reader = response.body.getReader();
-  let room = limit;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return { bytes: Buffer.concat(chunks), cut: false };
-    chunks.push(value.subarray(0, room));
-    if (value.length > room) {
-      await reader.cancel().catch(() => undefined);
-      return { bytes: Buffer.concat(chunks), cut: true };
-    }
-    room -= value.length;
+/** The whole body, or null when it is larger than `maxBytes`. Other read failures throw. */
+async function readCapped(response: Response, maxBytes: number, deadlineMs: number): Promise<Buffer | null> {
+  if (!response.body) return Buffer.alloc(0);
+  try {
+    return await readBounded(response.body, { maxBytes, deadlineMs });
+  } catch (error) {
+    if (error instanceof BodyLimitError && error.message.startsWith("more than")) return null;
+    throw error;
   }
 }
 
 async function errorText(response: Response): Promise<string> {
-  const read = await readUpTo(response, MAX_ERROR_BYTES).catch(() => null);
-  return read ? read.bytes.toString() : "";
+  if (!response.body) return "";
+  const read = await readBounded(response.body, {
+    maxBytes: MAX_ERROR_BYTES,
+    deadlineMs: LIST_TIMEOUT_MS,
+    truncate: true,
+  }).catch(() => null);
+  return read ? read.toString() : "";
 }
 
 async function upstreamFailure(response: Response, what: string) {
@@ -96,11 +95,11 @@ async function fetchProfiles({ baseUrl, apiKey }: Service, fetchImpl: Fetch): Pr
     const issue = await upstreamFailure(response, "listing VoiceStudio voices");
     throw new Error(issue.message);
   }
-  const list = await readUpTo(response, MAX_LIST_BYTES).catch(() => null);
-  if (list?.cut) throw new Error("VoiceStudio answered the voice list with more than 1 MiB");
+  const list = await readCapped(response, MAX_LIST_BYTES, LIST_TIMEOUT_MS).catch(() => Buffer.alloc(0));
+  if (list === null) throw new Error("VoiceStudio answered the voice list with more than 1 MiB");
   let body: { voices?: VoiceProfile[] } | null = null;
   try {
-    body = JSON.parse(list?.bytes.toString() ?? "") as { voices?: VoiceProfile[] } | null;
+    body = JSON.parse(list.toString()) as { voices?: VoiceProfile[] } | null;
   } catch {
     // Reported below, with everything else that is not a voice list.
   }
@@ -118,8 +117,29 @@ export async function checkVoiceStudio(
   await fetchProfiles(connection, fetchImpl);
 }
 
+// A batch asks for the voices once per line, and each ask is a request to somebody's own machine
+// that competes with the speech for its few slots. Kept per fetch, so a test's stub never sees
+// another's answer.
+const PROFILES_TTL_MS = 60_000;
+const profileCache = new WeakMap<Fetch, Map<string, { at: number; value: Promise<VoiceProfile[]> }>>();
+
+function cachedProfiles(service: Service, fetchImpl: Fetch): Promise<VoiceProfile[]> {
+  let byService = profileCache.get(fetchImpl);
+  if (!byService) profileCache.set(fetchImpl, (byService = new Map()));
+  const key = `${service.baseUrl}\u0000${service.apiKey}`;
+  const hit = byService.get(key);
+  if (hit && Date.now() - hit.at < PROFILES_TTL_MS) return hit.value;
+  const value = fetchProfiles(service, fetchImpl);
+  const entry = { at: Date.now(), value };
+  byService.set(key, entry);
+  value.catch(() => {
+    if (byService.get(key) === entry) byService.delete(key);
+  });
+  return value;
+}
+
 async function listProfiles(service: Service, fetchImpl: Fetch, lang: Lang): Promise<ReadonlyMap<string, string>> {
-  const [profiles, roster] = await Promise.all([fetchProfiles(service, fetchImpl), loadRoster(lang)]);
+  const [profiles, roster] = await Promise.all([cachedProfiles(service, fetchImpl), loadRoster(lang)]);
   const slots = new Set(roster.voiceNames);
   const found = new Map<string, string>();
   for (const profile of profiles) {
@@ -172,8 +192,13 @@ async function speakTurn(
       `VoiceStudio answered 200 with ${contentType || "no content type"} rather than audio: ${raw.slice(0, 200)}`,
     );
   }
-  const { bytes: audio, cut } = await readUpTo(response, room);
-  if (cut) return refused(`VoiceStudio sent more than ${MAX_LINE_BYTES / (1024 * 1024)} MiB of audio for one line`);
+  let audio: Buffer | null;
+  try {
+    audio = await readCapped(response, room, SPEECH_TIMEOUT_MS);
+  } catch (error) {
+    return refused(`could not read VoiceStudio's audio: ${message(error)}`);
+  }
+  if (audio === null) return refused(`VoiceStudio sent more than ${MAX_LINE_BYTES / (1024 * 1024)} MiB of audio for one line`);
   if (audio.length === 0) return refused("VoiceStudio returned an empty response");
   return { ok: true, audio };
 }

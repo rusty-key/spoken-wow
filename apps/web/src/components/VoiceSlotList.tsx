@@ -296,29 +296,23 @@ export default function VoiceSlotList({
 
   // On the saved directions, so a row being edited does not filter itself away before its save.
   const directed = (slot: VoiceSlot) => Boolean(saved[slot.name] || saved[raceOf(slot)]);
-  const filters: Filter[] =
-    tab === "elevenlabs"
-      ? [
-          { key: "all", label: t.allFilter, test: () => true },
-          { key: "missing", label: t.notInAccount, tone: "fix", test: (s) => status(s).tone === "fix" },
-          { key: "noclips", label: t.noClips, tone: "bad", test: (s) => status(s).tone === "bad" },
-          { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
-          { key: "directed", label: t.hasDirection, test: directed },
-        ]
-      : tab === "voicestudio"
-        ? [
-            { key: "all", label: t.allFilter, test: () => true },
-            { key: "missing", label: "profile missing", tone: "fix", test: (s) => status(s).tone === "fix" },
-            { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
-            { key: "directed", label: t.hasDirection, test: directed },
-          ]
-        : [
-          { key: "all", label: t.allFilter, test: () => true },
-          { key: "noref", label: t.noReference, tone: "quiet", test: (s) => !references[s.name] },
-          { key: "pinned", label: t.pinnedShort, tone: "info", test: (s) => Boolean(references[s.name]?.pinned) },
-          { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
-          { key: "directed", label: t.hasDirection, test: directed },
-        ];
+  const own: Record<Provider, Filter[]> = {
+    elevenlabs: [
+      { key: "missing", label: t.notInAccount, tone: "fix", test: (s) => status(s).tone === "fix" },
+      { key: "noclips", label: t.noClips, tone: "bad", test: (s) => status(s).tone === "bad" },
+    ],
+    fish: [
+      { key: "noref", label: t.noReference, tone: "quiet", test: (s) => !references[s.name] },
+      { key: "pinned", label: t.pinnedShort, tone: "info", test: (s) => Boolean(references[s.name]?.pinned) },
+    ],
+    voicestudio: [{ key: "missing", label: "profile missing", tone: "fix", test: (s) => status(s).tone === "fix" }],
+  };
+  const filters: Filter[] = [
+    { key: "all", label: t.allFilter, test: () => true },
+    ...own[tab],
+    { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
+    { key: "directed", label: t.hasDirection, test: directed },
+  ];
   const activeFilter = filters.find((each) => each.key === filter) ?? filters[0];
   const needle = query.trim().toLowerCase();
   const matches = (slot: VoiceSlot) =>
@@ -618,7 +612,7 @@ export default function VoiceSlotList({
                                     {tab === "voicestudio" && (
                                       <p className="vo-note">
                                         VoiceStudio uses the profile named <code>{cloneName(slot.name, lang)}</code>.
-                                        Create or rename that profile in VoiceStudio, then reload this page.
+                                        Create or rename that profile in VoiceStudio; a reload shows it within a minute.
                                       </p>
                                     )}
                                     {tab === "fish" && !editing && (

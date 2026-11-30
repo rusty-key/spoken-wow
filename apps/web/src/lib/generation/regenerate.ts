@@ -28,10 +28,10 @@ import { INVALID_CHARS, isVoiceable } from "@/lib/text-gate";
 import { isModelVoice } from "@/lib/voices/voices";
 
 import { speakQuestTokens } from "@/lib/player-words";
-import { shapedText, takeHash } from "./files";
+import { directedTurns, shapedText, takeHash } from "./files";
 import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
-import { NARRATOR_VOICE, segmentDirection, segments, slotOf, type Segment } from "./narration";
+import { NARRATOR_VOICE } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
@@ -173,12 +173,11 @@ export async function regenerateLine(
     // _voice-marker_ hands a stretch to another slot, so the line may be spoken by several
     // voices and the speaker makes one file of the turns. Everything below - seed, dictionary,
     // credit accounting - is identical either way.
-    const parts = segments(spokenText);
+    const parts = directedTurns(spokenText, line.voice, config.raceTags, npc);
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
-    const instructionsOf = (part: Segment) => segmentDirection(part, line.voice, config.raceTags, npc);
-    for (const slot of new Set(parts.map((part) => slotOf(part, line.voice)))) {
+    for (const slot of new Set(parts.map((part) => part.slot))) {
       if (voices.ids.has(slot)) continue;
       const why =
         slot === NARRATOR_VOICE && narrated
@@ -197,10 +196,10 @@ export async function regenerateLine(
       turns: multi
         ? parts.map((part) => ({
             text: part.text,
-            voiceId: voices.ids.get(slotOf(part, line.voice))!,
-            instructions: instructionsOf(part),
+            voiceId: voices.ids.get(part.slot)!,
+            instructions: part.instructions,
           }))
-        : [{ text: spokenText, voiceId, instructions: instructionsOf({ speaker: "npc", text: spokenText }) }],
+        : [{ text: spokenText, voiceId, instructions: parts[0]?.instructions }],
       lang,
       seed,
       dialogue: multi,
