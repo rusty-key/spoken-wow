@@ -103,7 +103,6 @@ export async function barkContext(lang: Lang, seesMadeBy: boolean): Promise<Sear
   return sectionContext("quests", lang, seesMadeBy, { folder: "barks", lineIdPrefix: "n:" });
 }
 
-/** One bark by its id, or undefined. */
 export async function barkEntry(lang: Lang, lineId: string): Promise<BarkEntry | undefined> {
   const key = parseBarkLineId(lineId);
   return key ? (await barkCatalogue(lang, key.gameFile)).find((entry) => entry.id === lineId) : undefined;
