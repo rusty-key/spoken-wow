@@ -5,7 +5,7 @@ import AdminHeader from "@/components/AdminHeader";
 import DeveloperCharactersReview from "@/components/DeveloperCharactersReview";
 import ReleasePanel from "@/components/ReleasePanel";
 import { Contained } from "@/components/Width";
-import { approvedIn, waitingIn } from "@/lib/developer-characters/store";
+import { teamCharacters } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { readingLang } from "@/lib/lang-server";
@@ -41,8 +41,10 @@ export default async function Page({
   const { lang: asked } = await searchParams;
   const lang = administered.find((code) => code === asked) ?? administered[0];
   const team = await actingTeamRow(lang);
-  const closed = releasesClosedFor(team);
-  const [characters, shipping] = team ? await Promise.all([waitingIn(team.id), approvedIn(team.id)]) : [[], []];
+  // Nothing below is shown while releases are closed for the team.
+  const open = releasesClosedFor(team)
+    ? null
+    : await Promise.all([team ? teamCharacters(team.id) : [], releaseView(lang)]);
 
   return (
     <main className="pb-36">
@@ -54,13 +56,13 @@ export default async function Page({
         description={fill(t.releaseLede, { lang: langName(lang) })}
       />
       <Contained className="pt-6">
-        {closed ? (
+        {open === null ? (
           <p className="text-muted-foreground text-sm">{t.releasesClosed}</p>
         ) : (
           <>
             {/* Decided before the release that ships them. */}
-            <DeveloperCharactersReview key={`characters-${lang}`} lang={lang} initial={characters} shipping={shipping} />
-            <ReleasePanel key={lang} lang={lang} initial={await releaseView(lang)} />
+            <DeveloperCharactersReview key={`characters-${lang}`} lang={lang} initial={open[0]} />
+            <ReleasePanel key={lang} lang={lang} initial={open[1]} />
           </>
         )}
       </Contained>

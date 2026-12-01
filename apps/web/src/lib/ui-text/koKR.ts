@@ -2585,7 +2585,6 @@ const koKR: Dictionary = {
       approve: "승인",
       reject: "거절",
       by: "{email} 요청",
-      failed: "저장하지 못했습니다.",
       shipping: "현재 배포 중",
       removalNote: "제거는 모든 섹션을 다시 배포한 뒤에 게임에 반영됩니다. 이전 팩에는 캐릭터가 아직 남아 있습니다.",
     },

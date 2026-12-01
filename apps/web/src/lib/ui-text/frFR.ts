@@ -2588,7 +2588,6 @@ const frFR: Dictionary = {
       approve: "Approuver",
       reject: "Refuser",
       by: "demandé par {email}",
-      failed: "L’enregistrement a échoué.",
       shipping: "Publiés actuellement",
       removalNote: "Un retrait ne prend effet en jeu qu’une fois chaque section republiée : les anciens packs listent encore le personnage.",
     },

@@ -15,10 +15,9 @@ import {
   DuplicateCharacterError,
   memberTeams,
   NotMemberError,
-  approvedIn,
   dropApproved,
   removeCharacter,
-  waitingIn,
+  teamCharacters,
 } from "./store";
 
 let member: Awaited<ReturnType<typeof testUser>>;
@@ -87,7 +86,7 @@ describe("developer characters", () => {
     const drop = await addCharacter(member.id, team, guid(), null);
     await decideCharacter(team, drop.id, true, admin.id);
     await removeCharacter(member.id, drop.id);
-    const waiting = (await waitingIn(team)).map((c) => c.id);
+    const waiting = (await teamCharacters(team)).map((c) => c.id);
     expect(waiting).toEqual(expect.arrayContaining([add.id, drop.id]));
 
     expect(await decideCharacter(team, drop.id, false, admin.id)).toBe(true);
@@ -104,13 +103,13 @@ describe("developer characters", () => {
     const theirs = await addCharacter(member.id, other, guid(), null);
     expect(await decideCharacter(team, theirs.id, true, admin.id)).toBe(false);
     expect(await statusOf(theirs.id)).toBe("pending");
-    expect((await waitingIn(team)).some((c) => c.id === theirs.id)).toBe(false);
+    expect((await teamCharacters(team)).some((c) => c.id === theirs.id)).toBe(false);
   });
 
   it("lets the team admin remove an approved character, even one whose owner left", async () => {
     const left = await addCharacter(member.id, team, guid(), null);
     await decideCharacter(team, left.id, true, admin.id);
-    expect((await approvedIn(team)).map((c) => c.id)).toContain(left.id);
+    expect((await teamCharacters(team)).find((c) => c.id === left.id)?.status).toBe("approved");
     expect(await dropApproved(other, left.id)).toBe(false);
     expect(await dropApproved(team, left.id)).toBe(true);
     expect(await statusOf(left.id)).toBeNull();

@@ -28,7 +28,7 @@ import { loadEnv } from "../../pipelines/lib/env.mjs";
 import { parseFrontmatter, forStore } from "../lib/frontmatter.mjs";
 import { PUBLISHERS_DIR } from "../lib/packs.mjs";
 import { errorText, publishFromEnv } from "./channel.mjs";
-import { writeDeveloperList } from "./developers.mjs";
+import { shippedGuids, writeDeveloperList } from "./developers.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
@@ -64,12 +64,16 @@ const teamSlug = flags.find((flag) => flag.startsWith("--team="))?.slice("--team
 // What the clip pointers were made from, for a staged release's review.
 const selectionFile = join(ROOT, "dist", "selected-takes.json");
 
-/** The team and language the release builds for, and every language's names, read before any step runs. */
+/**
+ * The team and language the release builds for, every language's names, and the characters the
+ * team ships, read before any step runs.
+ */
 async function readTeam() {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
-    return { team: await releaseTeam(db, lang, teamSlug), languages: await languageNames(db) };
+    const team = await releaseTeam(db, lang, teamSlug);
+    return { team, languages: await languageNames(db), developers: await shippedGuids(db, team) };
   } finally {
     await db.end();
   }
@@ -109,7 +113,7 @@ try {
   // Some steps read LOCAL_DB and some DATABASE_URL: each names the one database, which every step
   // inherits, so the team read here is the one whose takes they look up.
   process.env.LOCAL_DB = process.env.DATABASE_URL = process.env.LOCAL_DB || process.env.DATABASE_URL;
-  const { team, languages } = await readTeam();
+  const { team, languages, developers } = await readTeam();
   const plan = releasePlan(section, lang, team);
   // Only where the site has opened team releases (docs/platform/TEAMS.md, *Releases*) does a
   // release build a pack the Manager labels with its team.
@@ -124,14 +128,8 @@ try {
   let published = null;
   const steps = [
     ["developer list", async () => {
-      const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-      await db.connect();
-      try {
-        // Every build step after this copies it into the pack it builds.
-        process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList(db, { root: ROOT, team, out: join(ROOT, "build", "Developers.lua") });
-      } finally {
-        await db.end();
-      }
+      // Every build step after this copies it into the pack it builds.
+      process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList({ root: ROOT, guids: developers, out: join(ROOT, "build", "Developers.lua") });
     }],
     ["clip pointers", async () => {
       await rm(selectionFile, { force: true });

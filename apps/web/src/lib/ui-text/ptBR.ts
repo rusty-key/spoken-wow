@@ -2587,7 +2587,6 @@ const ptBR: Dictionary = {
       approve: "Aprovar",
       reject: "Recusar",
       by: "pedido por {email}",
-      failed: "Não foi salvo.",
       shipping: "Publicados agora",
       removalNote: "Uma remoção só vale no jogo depois que cada seção for publicada de novo: pacotes antigos ainda listam o personagem.",
     },

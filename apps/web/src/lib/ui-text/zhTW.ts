@@ -2577,7 +2577,6 @@ const zhTW: Dictionary = {
       approve: "核准",
       reject: "拒絕",
       by: "由 {email} 提出",
-      failed: "儲存失敗。",
       shipping: "目前隨包發布",
       removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
     },

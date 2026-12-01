@@ -23,22 +23,22 @@ end
 `;
 }
 
-/** Releases connect as the owner, which row-level security does not bind, so the team is named. */
+/**
+ * What `team` ({ id, official }) ships. Not official, nothing: its admin is no one Spoken
+ * appointed, and the site owner's review of its release shows takes, not this list. Releases
+ * connect as the owner, which row-level security does not bind, so the team is named.
+ */
 export async function shippedGuids(db, team) {
+  if (!team.official) return [];
   const { rows } = await db.query(
     `select "guid" from "developer_character" where "teamId" = $1 and "status" in ('approved', 'removing') order by "guid"`,
-    [team],
+    [team.id],
   );
   return rows.map((row) => row.guid);
 }
 
-/**
- * Writes `out` for `team` ({ id, official }) and returns its path. A team that is not official
- * ships the repo's list: its admin is no one Spoken appointed, and the site owner's review of its
- * release shows takes, not this list.
- */
-export async function writeDeveloperList(db, { root, team, out }) {
-  const guids = team.official ? await shippedGuids(db, team.id) : [];
+/** Writes `out` with `guids` after the repo's list and returns its path. */
+export async function writeDeveloperList({ root, guids, out }) {
   const text = developerList(await readFile(join(root, DEVELOPER_LIST), "utf8"), guids);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, text);

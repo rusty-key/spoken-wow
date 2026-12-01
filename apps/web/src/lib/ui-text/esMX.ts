@@ -2587,7 +2587,6 @@ const esMX: Dictionary = {
       approve: "Aprobar",
       reject: "Rechazar",
       by: "pedido por {email}",
-      failed: "No se guardó.",
       shipping: "Se publican ahora",
       removalNote: "Un retiro surte efecto en el juego cuando se vuelve a publicar cada sección: los paquetes anteriores todavía incluyen al personaje.",
     },

@@ -2590,7 +2590,6 @@ const deDE: Dictionary = {
       approve: "Freigeben",
       reject: "Ablehnen",
       by: "angefragt von {email}",
-      failed: "Das wurde nicht gespeichert.",
       shipping: "Wird ausgeliefert",
       removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
     },

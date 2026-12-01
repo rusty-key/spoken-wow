@@ -5,50 +5,38 @@ import { useState } from "react";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import type { DeveloperCharacter } from "@/lib/developer-characters/store";
+import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 
 /**
  * The release page's developer characters: what a team admin approves before releasing, and what
  * ships now, which they may remove unasked (a member who left cannot ask).
  */
-export default function DeveloperCharactersReview({
-  lang,
-  initial,
-  shipping: initialShipping,
-}: {
-  lang: string;
-  initial: DeveloperCharacter[];
-  shipping: DeveloperCharacter[];
-}) {
+export default function DeveloperCharactersReview({ lang, initial }: { lang: string; initial: DeveloperCharacter[] }) {
   const t = useUiText().releases.characters;
-  const [waiting, setWaiting] = useState(initial);
-  const [shipping, setShipping] = useState(initialShipping);
+  const [waiting, setWaiting] = useState(() => initial.filter((c) => c.status !== "approved"));
+  const [shipping, setShipping] = useState(() => initial.filter((c) => c.status === "approved"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function send(id: string, init: RequestInit): Promise<boolean> {
+  async function sent(id: string, method: "POST" | "DELETE", body?: unknown): Promise<boolean> {
     setBusy(true);
     setError(null);
-    const response = await fetch(`/api/releases/characters/${id}?lang=${lang}`, init).catch(() => null);
+    const result = await send(`/api/releases/characters/${id}?lang=${lang}`, method, body);
     setBusy(false);
-    if (!response?.ok) {
-      const body = (await response?.json().catch(() => null)) as { error?: string } | null;
-      setError(body?.error ?? t.failed);
-      return false;
-    }
-    return true;
+    if (!result.ok) setError(result.error);
+    return result.ok;
   }
 
   async function decide(character: DeveloperCharacter, approve: boolean) {
-    const init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ approve }) };
-    if (!(await send(character.id, init))) return;
+    if (!(await sent(character.id, "POST", { approve }))) return;
     setWaiting((list) => list.filter((c) => c.id !== character.id));
     // An approved addition and a rejected removal both ship from now on.
     if ((character.status === "pending") === approve) setShipping((list) => [...list, { ...character, status: "approved" }]);
   }
 
   async function drop(id: string) {
-    if (await send(id, { method: "DELETE" })) setShipping((list) => list.filter((c) => c.id !== id));
+    if (await sent(id, "DELETE")) setShipping((list) => list.filter((c) => c.id !== id));
   }
 
   if (waiting.length === 0 && shipping.length === 0) return null;

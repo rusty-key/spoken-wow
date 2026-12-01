@@ -2587,7 +2587,6 @@ const esES: Dictionary = {
       approve: "Aprobar",
       reject: "Rechazar",
       by: "pedido por {email}",
-      failed: "No se ha guardado.",
       shipping: "Se publican ahora",
       removalNote: "Una retirada surte efecto en el juego cuando se ha vuelto a publicar cada sección: los paquetes anteriores aún incluyen al personaje.",
     },

@@ -1,4 +1,4 @@
-/** Needs DATABASE_URL and migrations through 0145; the session is mocked. */
+/** The release page's decisions. Needs DATABASE_URL and migrations through 0145; the session is mocked. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
@@ -11,7 +11,6 @@ vi.mock("@/lib/session", () => ({
   currentSession: async () => ({ user: { id: who.id, role: "member" } }),
 }));
 
-import { GET } from "./route";
 import { DELETE, POST } from "./[id]/route";
 
 let admin: Awaited<ReturnType<typeof testUser>>;
@@ -21,7 +20,6 @@ let de: Awaited<ReturnType<typeof ownTeam>>;
 let n = 0;
 const guid = () => `Player-${Date.now() % 100000}-${(0xc0000000 + n++).toString(16).toUpperCase()}`;
 
-const list = (lang: string) => GET(new Request(`http://x/api/releases/characters?lang=${lang}`));
 const decide = (lang: string, id: string, approve: boolean) =>
   POST(new Request(`http://x/api/releases/characters/${id}?lang=${lang}`, { method: "POST", body: JSON.stringify({ approve }) }), {
     params: Promise.resolve({ id }),
@@ -49,11 +47,9 @@ afterAll(async () => {
 });
 
 describe("/api/releases/characters", () => {
-  it("lets the team admin list and approve what waits", async () => {
+  it("lets the team admin approve what waits", async () => {
     const waiting = await addCharacter(member.id, fr.team, guid(), "Brock");
     who.id = admin.id;
-    const listed = await (await list("frFR")).json();
-    expect(listed.characters.map((c: { id: string }) => c.id)).toContain(waiting.id);
     expect((await decide("frFR", waiting.id, true)).status).toBe(200);
     expect(await statusOf(waiting.id)).toBe("approved");
   });
@@ -61,7 +57,6 @@ describe("/api/releases/characters", () => {
   it("refuses a member who is not the team's admin", async () => {
     const waiting = await addCharacter(member.id, fr.team, guid(), null);
     who.id = member.id;
-    expect((await list("frFR")).status).toBe(403);
     expect((await decide("frFR", waiting.id, true)).status).toBe(403);
     expect(await statusOf(waiting.id)).toBe("pending");
   });
@@ -81,7 +76,6 @@ describe("/api/releases/characters", () => {
     who.id = member.id;
     expect((await drop(approved.id)).status).toBe(403);
     who.id = admin.id;
-    expect((await list("frFR").then((r) => r.json())).approved.map((c: { id: string }) => c.id)).toContain(approved.id);
     expect((await drop(approved.id)).status).toBe(200);
     expect(await statusOf(approved.id)).toBeNull();
   });

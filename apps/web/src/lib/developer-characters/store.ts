@@ -94,13 +94,10 @@ export async function removeCharacter(userId: string, id: string): Promise<"dele
   });
 }
 
-/** What `team`'s admin has to decide: additions and removals. */
-export async function waitingIn(team: TeamId): Promise<DeveloperCharacter[]> {
+/** Every character of `team`: what its admin has to decide, and what it ships now. */
+export async function teamCharacters(team: TeamId): Promise<DeveloperCharacter[]> {
   return withTeam(team, async (client) =>
-    (await client.query<DeveloperCharacter>(
-      `${SELECT} where c."teamId" = $1 and c."status" in ('pending', 'removing') order by c."created"`,
-      [team],
-    )).rows);
+    (await client.query<DeveloperCharacter>(`${SELECT} where c."teamId" = $1 order by c."created"`, [team])).rows);
 }
 
 /**
@@ -123,15 +120,6 @@ export async function decideCharacter(team: TeamId, id: string, approve: boolean
     );
     return Boolean(kept.rowCount);
   });
-}
-
-/** What `team` ships now, which its admin may take out without being asked. */
-export async function approvedIn(team: TeamId): Promise<DeveloperCharacter[]> {
-  return withTeam(team, async (client) =>
-    (await client.query<DeveloperCharacter>(
-      `${SELECT} where c."teamId" = $1 and c."status" = 'approved' order by c."created"`,
-      [team],
-    )).rows);
 }
 
 /** A team admin's own removal, for a character nobody asked to remove. False when not `team`'s. */

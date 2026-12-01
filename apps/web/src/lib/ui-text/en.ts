@@ -2538,7 +2538,6 @@ export const EN = {
       approve: "Approve",
       reject: "Reject",
       by: "asked by {email}",
-      failed: "That did not save.",
       shipping: "Shipping now",
       removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
     },

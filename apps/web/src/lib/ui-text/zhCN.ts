@@ -2538,7 +2538,6 @@ const zhCN: Dictionary = {
       approve: "批准",
       reject: "拒绝",
       by: "由 {email} 提出",
-      failed: "保存失败。",
       shipping: "当前随包发布",
       removalNote: "移除要等每个分区都重新发布后才会在游戏中生效：旧的音频包仍然列出该角色。",
     },

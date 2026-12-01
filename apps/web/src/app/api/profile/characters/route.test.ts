@@ -11,7 +11,8 @@ vi.mock("@/lib/session", () => ({
   currentSession: async () => (who.id ? { user: { id: who.id, role: "member" } } : null),
 }));
 
-import { GET, POST } from "./route";
+import { POST } from "./route";
+import { charactersOf } from "@/lib/developer-characters/store";
 import { DELETE } from "./[id]/route";
 
 let member: Awaited<ReturnType<typeof testUser>>;
@@ -43,7 +44,6 @@ afterAll(async () => {
 describe("/api/profile/characters", () => {
   it("needs a session", async () => {
     who.id = null;
-    expect((await GET()).status).toBe(401);
     expect((await add({ team, guid: guid() })).status).toBe(401);
   });
 
@@ -54,15 +54,13 @@ describe("/api/profile/characters", () => {
     expect((await response.json()).error).toMatch(/Player-1234-0ABC12EF/);
   });
 
-  it("adds a member's character and lists it with their teams", async () => {
+  it("adds a member's character, label trimmed", async () => {
     who.id = member.id;
     const value = guid();
     const response = await add({ team, guid: value, label: "  Brock  " });
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ guid: value, label: "Brock", status: "pending" });
-    const listed = await (await GET()).json();
-    expect(listed.teams.map((t: { id: string }) => t.id)).toContain(team);
-    expect(listed.characters.some((c: { guid: string }) => c.guid === value)).toBe(true);
+    expect((await charactersOf(member.id)).some((c) => c.guid === value)).toBe(true);
   });
 
   it("refuses someone outside the team, and the same GUID twice", async () => {
