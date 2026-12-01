@@ -14,7 +14,7 @@ import { useUiText } from "@/components/UiTextProvider";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { signOut, useSession } from "@/lib/auth-client";
-import { BASE_LANG, localeHref, stripLang, type Lang } from "@/lib/lang";
+import { BASE_LANG, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { isAdmin, langsWhere, roleLabel, seesBackstage } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
 import { cn } from "@/lib/utils";
@@ -40,8 +40,8 @@ type MenuLink = {
   count?: { value: number; title: string };
   /** The path the link's section lives under, where that is not the link's own. */
   section?: string;
-  /** Opens the page in this language rather than the page's. */
-  lang?: Lang;
+  /** Opens the page at this language and team rather than the page's. */
+  place?: Place;
 };
 
 /** Must match site-nav.css's breakpoint (1200px, not the front page's 1020px: this bar carries more). */
@@ -75,7 +75,7 @@ function Links({
       <Link
         key={link.href}
         // An object, which LocaleLink passes through without the page's language.
-        href={link.lang ? { pathname: localeHref(link.lang, link.href) } : link.href}
+        href={link.place ? { pathname: localeHref(link.place, link.href) } : link.href}
         onClick={onPick}
         aria-current={here === "page" ? "page" : undefined}
         data-section={here === "section" ? "" : undefined}
@@ -189,10 +189,15 @@ export default function UserMenu() {
   // admin pages act on the page's language, so a team's admin on another language's page is taken
   // to their own. The site's own administration is apart: it belongs to no language or team.
   const administered = session ? langsWhere({ role, grants }, "admin") : [];
+  // A member is offered only their own team of a language, so the one listed is theirs.
+  const ownTeamIn = (code: Lang): Place => {
+    const team = languages.offered.find((language) => language.code === code)?.teams?.[0];
+    return { lang: code, team: team && !team.core ? team.slug : null };
+  };
   const admin = ([
     administered.length > 0 && {
       href: "/admin/dashboard",
-      lang: isAdmin(role) || administered.includes(lang) ? undefined : administered[0],
+      place: isAdmin(role) ? undefined : ownTeamIn(administered.includes(lang) ? lang : administered[0]),
       label: t.admin,
       admin: true,
       // The link opens the dashboard, but every admin page is this link's section.
@@ -200,7 +205,7 @@ export default function UserMenu() {
     },
     isAdmin(role) && {
       href: "/back",
-      lang: BASE_LANG,
+      place: { lang: BASE_LANG, team: null },
       label: t.siteAdmin,
       admin: true,
       // Only a site admin decides packs.

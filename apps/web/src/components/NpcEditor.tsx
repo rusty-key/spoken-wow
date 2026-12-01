@@ -520,7 +520,7 @@ export default function NpcEditor({
       setSavedDirections((current) => ({ ...current, [directionKey(k, inLanguage)]: saved?.direction ?? null }));
       return null;
     },
-    [lang, words.failed],
+    [place, words.failed],
   );
 
   const postBody = useCallback(async (npc: NpcSummary, body: Record<string, unknown>) => {

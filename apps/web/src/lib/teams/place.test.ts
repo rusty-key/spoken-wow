@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { localeRewrites } from "../locale-routes";
 
-import { backRedirects, teamPath, teamRewrites } from "./place";
+import { addressable, backRedirects, teamPath, teamRewrites } from "./place";
 
 /** Next's matching, as locale-routes.test.ts does it: case-insensitive. */
 function route(rules: { source: string; destination: string }[], path: string): string | null {
@@ -27,6 +27,11 @@ describe("the team in the URL", () => {
     expect(route(rules, "/crew-2/deDE/quests")).toBe("/deDE/quests");
     expect(route(rules, "/crew-2/enUS/quests/lines/42")).toBe("/enUS/quests/lines/42");
     expect(route(rules, "/crew-2/deDE")).toBe("/deDE");
+  });
+
+  it("serves a four-letter team's address", () => {
+    expect(route(rules, "/crew/deDE/quests")).toBe("/deDE/quests");
+    expect(teamPath("/crew/deDE/quests")).toEqual({ team: "crew", lang: "deDE", rest: "/deDE/quests" });
   });
 
   it("takes no page's, language's or file's address for a team's", () => {
@@ -65,5 +70,15 @@ describe("the site's administration", () => {
     expect(route(back, "/crew-2/deDE/admin/teams")).toBe("/back/teams");
     expect(route(back, "/admin/release")).toBeNull();
     expect(route(back, "/deDE/admin")).toBeNull();
+  });
+});
+
+describe("a slug an address can carry", () => {
+  it("is no page's name and none of the address's own", () => {
+    expect(addressable("crew-2", sections)).toBe(true);
+    expect(addressable("crew", sections)).toBe(true);
+    expect(addressable("quests", sections)).toBe(false);
+    expect(addressable("api", sections)).toBe(false);
+    expect(addressable("Crew_2", sections)).toBe(false);
   });
 });

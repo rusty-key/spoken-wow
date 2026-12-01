@@ -15,8 +15,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const lang = await pageLang(params);
   await requireBackstage(lang);
   const view = await teamView(lang);
-  // Read here rather than fetched, so the filters are there on first paint; as the viewed team,
-  // since its roster names the voices that can match.
+  // Read here rather than fetched, so the filters are there on first paint.
   return (
     <AudioPage lang={lang} section="quests">
       {/* The explorer places its own search (in the column) and table (full width). */}

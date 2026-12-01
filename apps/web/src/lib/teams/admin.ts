@@ -13,6 +13,7 @@ import type { Capability } from "@/lib/permissions";
 
 import type { Settings } from "./found";
 
+import { addressable } from "./place";
 import { isSlug } from "./slug";
 import { forgetTeams, plainTeamOf, TEAM_ORDER, type TeamId } from "./store";
 
@@ -50,6 +51,14 @@ export class TeamError extends Error {
 
 export function checkSlug(slug: string): void {
   if (!isSlug(slug)) throw new TeamError("A team's slug is lowercase letters, digits and dashes, starting with a letter.");
+}
+
+/** For a team that may be a language's second: its slug is in its address, `/slug/lang/...`. */
+export function checkAddressable(slug: string): void {
+  checkSlug(slug);
+  if (!addressable(slug)) {
+    throw new TeamError(`A team's slug cannot be a page's name, so ${slug} will not do.`);
+  }
 }
 
 export async function listTeams(only?: TeamId): Promise<TeamSummary[]> {
@@ -112,7 +121,8 @@ export async function createTeam(
   input: { slug: string; name: string; adminEmail: string | null },
   actorId: string,
 ): Promise<{ id: TeamId; adminId: string | null }> {
-  checkSlug(input.slug);
+  // It has no language yet, so it may join one as its second team.
+  checkAddressable(input.slug);
   const adminId = await resolveAdmin(input.adminEmail);
   const id = await withTeam(ALL_TEAMS, async (client) => {
     try {

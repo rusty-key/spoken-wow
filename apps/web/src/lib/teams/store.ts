@@ -13,7 +13,7 @@ import "server-only";
 import type { ClientBase, PoolClient, QueryResult, QueryResultRow } from "pg";
 
 import { ALL_TEAMS, query, queryIn, type TeamId, withTeam } from "@/lib/db";
-import { BASE_LANG, type Lang } from "@/lib/lang";
+import { BASE_LANG, type Lang, type Place } from "@/lib/lang";
 
 import { actingTeams } from "./acting";
 import { listenInServer } from "./listen";
@@ -110,6 +110,13 @@ export async function sharedLangs(): Promise<Set<Lang>> {
 export async function teamsOf(lang: Lang): Promise<TeamRef[]> {
   const { langs, teams } = await mappingFor([lang]);
   return (langs.get(lang) ?? []).flatMap((id) => teams.get(id) ?? []);
+}
+
+/** Where `team` works on `lang`: its own address, or none for the language's core team. */
+export async function teamPlace(lang: Lang, team: TeamId): Promise<Place> {
+  const teams = await teamsOf(lang);
+  const index = teams.findIndex((each) => each.id === team);
+  return { lang, team: index > 0 ? teams[index].slug : null };
 }
 
 /** The team a site owner, or anybody with no choice made, acts in: the first as teamsOf lists them. */

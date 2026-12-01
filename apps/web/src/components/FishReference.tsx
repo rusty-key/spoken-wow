@@ -90,7 +90,7 @@ export default function FishReference({
     return () => audio.removeEventListener("loadedmetadata", loaded);
     // The reference only seeds the length; re-running when it changes would undo an edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, voice, sample]);
+  }, [place, voice, sample]);
 
   const startSec = Number(start);
   const endSec = startSec + Number(length);

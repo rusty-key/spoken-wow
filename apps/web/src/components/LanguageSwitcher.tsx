@@ -122,7 +122,8 @@ export default function LanguageSwitcher({ languages }: { languages: Pick<Offere
   const { value, pending, choose } = useHeaderSwitch(languages);
   const choices = languages.offered.flatMap((language) => {
     const off = language.enabled ? "" : " (off)";
-    if (!language.teams) return [{ value: language.code, label: `${language.name}${off}` }];
+    // No team to offer (one team, or none the visitor works in): the language's own pages, which are public.
+    if (!language.teams?.length) return [{ value: language.code, label: `${language.name}${off}` }];
     return language.teams.map((team) => ({
       value: choiceOf(language.code, team.slug),
       label: `${language.name} (${team.name})${off}`,

@@ -103,6 +103,9 @@ describe("slugFor", () => {
     expect(slugFor("  Équipe 2!! ", "frFR")).toBe("quipe-2");
     expect(slugFor("2 Fast", "frFR")).toBe("frfr");
     expect(slugFor("a".repeat(60), "frFR")).toHaveLength(37);
+    // Its address reads a page's name as that page.
+    expect(slugFor("Quests", "deDE")).toBe("quests-team");
+    expect(slugFor("Crew", "deDE")).toBe("crew");
   });
 });
 

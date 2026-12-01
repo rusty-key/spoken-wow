@@ -63,7 +63,7 @@ export default function StoragePanel({
   const refresh = useCallback(async () => {
     const res = await fetch(withLang(place, `/api/storage`)).catch(() => null);
     if (res?.ok) setView((await res.json()) as StorageView);
-  }, [lang]);
+  }, [place]);
 
   // A move advances on the server a chunk a minute; its count is worth watching.
   useEffect(() => {

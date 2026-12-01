@@ -17,20 +17,17 @@ export const PAGE_HEADER = "x-spoken-page";
 /** A language's core team, which has no slug in the address. */
 export const CORE = "";
 
-/**
- * A team's slug as the address carries it. Never four letters alone: next.config matches
- * rewrites case-insensitively, so such a slug could not be told from a language code.
- */
+/** A team's slug as the address carries it. */
 export const SLUG_SHAPE = "[a-z0-9][a-z0-9-]*";
 
 const SLUG = new RegExp(`^${SLUG_SHAPE}$`);
 const LANG = new RegExp(`^${LANG_SHAPE}$`);
-const FOUR_LETTERS = /^[a-z]{4}$/i;
 
 /** `/team/lang/rest` as its team, language and the address without the team; null for any other path. */
 export function teamPath(pathname: string): { team: string; lang: string; rest: string } | null {
   const [, first, second, ...more] = pathname.split("/");
-  if (!first || !second || !SLUG.test(first) || FOUR_LETTERS.test(first) || !LANG.test(second)) return null;
+  // A language's own address (`/deDE/...`) is no team's: a slug is lowercase, a code is not.
+  if (!first || !second || !SLUG.test(first) || LANG.test(first) || !LANG.test(second)) return null;
   return { team: first, lang: second, rest: `/${[second, ...more].join("/")}` };
 }
 
@@ -46,16 +43,35 @@ export function placeOf(pathname: string): { lang: string; team: string } {
  * The rewrites serving `/team/lang/...` from `/lang/...`. The first segment may be no page, no
  * language and none of Next's or the public folder's directories, so no other address is taken.
  */
+/** First segments an address keeps for itself besides the pages: the API, Next's files, the public folder's. */
+const RESERVED = ["api", "_next", "landing", "icons"];
+
+/**
+ * Whether `/slug/lang/...` can carry the slug: no page's name, which the address reads as that
+ * page. `sections` defaults to the pages next.config lists.
+ */
+export function addressable(slug: string, sections = (process.env.SPOKEN_PAGE_SECTIONS ?? "").split(",")): boolean {
+  return SLUG.test(slug) && ![...sections, ...RESERVED].includes(slug);
+}
+
+// `$` would be the end of the whole path here, so a segment ends where no slug character follows.
+const END = "(?![a-z0-9-])";
+
 function teamParam(sections: string[]): string {
-  const reserved = [...sections, "api", "_next", "landing", "icons"].join("|");
-  // `$` would be the end of the whole path here, so a segment ends where no slug character follows.
-  const end = "(?![a-z0-9-])";
-  return `:team((?!(?:${reserved})${end})(?![a-z]{4}${end})${SLUG_SHAPE})`;
+  return `:team((?!(?:${[...sections, ...RESERVED].join("|")})${END})${SLUG_SHAPE})`;
+}
+
+/**
+ * The language after a team. Next matches rewrites case-insensitively, so a language code would
+ * also match a four-letter page (`/deDE/npcs`); no page's name is one.
+ */
+function langParam(sections: string[]): string {
+  return `:lang((?!(?:${sections.join("|")})${END})${LANG_SHAPE})`;
 }
 
 export function teamRewrites(sections: string[]) {
   const team = teamParam(sections);
-  const lang = `:lang(${LANG_SHAPE})`;
+  const lang = langParam(sections);
   return [
     { source: `/${team}/${lang}`, destination: "/:lang" },
     { source: `/${team}/${lang}/:rest*`, destination: "/:lang/:rest*" },
@@ -68,7 +84,7 @@ export function teamRewrites(sections: string[]) {
  * (release notices and mails name them).
  */
 export function backRedirects(sections: string[]) {
-  const prefixes = ["", `/:lang(${LANG_SHAPE})`, `/${teamParam(sections)}/:lang(${LANG_SHAPE})`];
+  const prefixes = ["", `/:lang(${LANG_SHAPE})`, `/${teamParam(sections)}/${langParam(sections)}`];
   return prefixes.flatMap((prefix) => [
     ...(prefix ? [{ source: `${prefix}/back`, destination: "/back", permanent: false }] : []),
     ...(prefix ? [{ source: `${prefix}/back/:rest*`, destination: "/back/:rest*", permanent: false }] : []),

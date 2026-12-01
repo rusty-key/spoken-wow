@@ -41,7 +41,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-       
         tab="storage"
         description={t.storageLede}
       />

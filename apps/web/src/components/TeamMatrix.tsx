@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Lock, Plus } from "lucide-react";
+import { usePlace } from "@/components/LangProvider";
 import { useRef, useState } from "react";
 
 import { CAPABILITY_COLOURS } from "@/components/GrantCell";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
-import { giveGrants, resendInvite, revokeInvite, sendGrants, takeGrant } from "@/lib/grants/client";
+import { giveGrants, listGrants, resendInvite, revokeInvite, takeGrant } from "@/lib/grants/client";
 import type { GrantRow } from "@/lib/grants/store";
 import type { InviteRow } from "@/lib/invites/store";
 import { langName, type Lang } from "@/lib/lang";
@@ -65,6 +66,7 @@ function peopleOf(known: readonly Person[], grants: readonly GrantRow[]): Person
  * undo has a row to land on and the rows below do not jump under the pointer.
  */
 function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textByTeam, currentUserId }: Props) {
+  const place = usePlace();
   const t = useUiText();
   const words = t.teams;
   const label = (capability: Capability) => t.dashboard.capabilities[capability];
@@ -124,9 +126,9 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
   }
 
   const give = async (person: Person, capabilities: Capability[]) =>
-    adopt(await giveGrants(person.email, lang, capabilities));
+    adopt(await giveGrants(place, person.email, capabilities));
 
-  const take = async (person: Person, capability: Capability) => adopt(await takeGrant(person.id, lang, capability));
+  const take = async (person: Person, capability: Capability) => adopt(await takeGrant(place, person.id, capability));
 
   // Says which way rather than flipping, because the undo runs from a toast that outlives this
   // render and would flip whatever the grants were when it was raised.
@@ -167,7 +169,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
   async function submit(address: string, capabilities: Capability[]) {
     setBusy("new");
     setError(null);
-    const answer = await giveGrants(address, lang, capabilities);
+    const answer = await giveGrants(place, address, capabilities);
     const failed = adopt(answer);
     setBusy(null);
     if (failed) {
@@ -191,9 +193,9 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
 
   async function change(invite: InviteRow, send: typeof resendInvite, done: string) {
     setBusy(`invite:${invite.id}`);
-    const failed = adopt(await send(invite.id));
+    const failed = adopt(await send(place, invite.id));
     // Somebody else may have resent, revoked or accepted it: show what is there now.
-    if (failed) adopt(await sendGrants("GET", "/api/grants"));
+    if (failed) adopt(await listGrants(place));
     setBusy(null);
     toast(
       failed

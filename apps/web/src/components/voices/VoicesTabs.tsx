@@ -137,7 +137,7 @@ export default function VoicesTabs(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lang, hasElevenLabsKey]);
+  }, [place, hasElevenLabsKey]);
 
   function cloned(voice: string) {
     if (!present?.has(voice)) setSlotsUsed((used) => (used === null ? null : used + 1));

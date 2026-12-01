@@ -2,6 +2,7 @@ import { defineConfig, type ViteUserConfig } from "vitest/config";
 import fs from "node:fs";
 import path from "node:path";
 
+import { pageSections } from "./src/lib/page-sections";
 import { workerCount } from "./vitest.databases";
 
 /**
@@ -38,6 +39,8 @@ function localEnv(): Record<string, string> {
   // As the app role, so row-level security binds the suite as it binds the site: the local and
   // CI users are superusers, who bypass it. DATABASE_ROLE= (empty) runs as the connecting user.
   values.set("DATABASE_ROLE", "spoken_app");
+  // As next.config hands the site the pages, so a team slug is checked against them here too.
+  values.set("SPOKEN_PAGE_SECTIONS", pageSections().join(","));
   return Object.fromEntries([...values].filter(([key]) => !(key in process.env)));
 }
 

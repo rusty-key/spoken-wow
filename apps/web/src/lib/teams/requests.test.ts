@@ -193,7 +193,8 @@ describe("approveRequest", () => {
     const { rows } = await listActivity({ lang: "deDE", global: true, actorId: admin.id });
     expect(rows.filter((row) => row.kind === "request.approved")).toHaveLength(1);
     expect(mailTo(requester).filter((mail) => mail.subject === `Your team for Xq Test is approved`)).toHaveLength(1);
-    expect(mailTo(requester)[0].text).toContain(`/admin?lang=${lang}`);
+    // A new language's team is its core team, whose address has no prefix.
+    expect(mailTo(requester)[0].text).toContain(`/${lang}/admin`);
   });
 
   it("lets only one of two simultaneous approvals through", async () => {
@@ -228,6 +229,9 @@ describe("approveRequest", () => {
       [admin.id],
     );
     expect(rows).toEqual([{ detail: expect.objectContaining({ branch: "add-team" }) }]);
+    // A second team's admin pages are at its own address, which the core team's is not.
+    const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [second.teamId]);
+    expect(mailTo(requester).at(-1)?.text).toContain(`/${slug}/${lang}/admin`);
   });
 
   it("copies the team the approver was shown, and refuses one that no longer voices the language", async () => {

@@ -405,7 +405,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
     const controller = new AbortController();
     void fetchGenerationStatus(controller.signal, place).then(setStatus);
     return () => controller.abort();
-  }, [showRegenerate, lang]);
+  }, [showRegenerate, place]);
 
   /**
    * Adopt a rewritten line.

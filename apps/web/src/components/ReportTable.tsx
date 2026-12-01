@@ -197,7 +197,7 @@ export default function ReportTable({
       requests.current.set(key, request);
       return request;
     },
-    [lang],
+    [place],
   );
 
   // Every line on the page is shown beside its reports, so every one is looked up. `load`

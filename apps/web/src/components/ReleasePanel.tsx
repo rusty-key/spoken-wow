@@ -131,7 +131,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
       }
     }
     return true;
-  }, [lang, toast]);
+  }, [place, toast]);
 
   useEffect(() => {
     if (!watched) return;

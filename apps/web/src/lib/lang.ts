@@ -212,7 +212,7 @@ export function localeHref(where: Lang | Place, href: string): string {
 export function stripLang(href: string): { lang: Lang; path: string } {
   // A team's address, `/team/deDE/...`: the team goes with the language.
   const teamed = href.match(/^\/[a-z0-9][a-z0-9-]*(?=\/[a-z]{2}[A-Z]{2}(?:\/|\?|#|$))(.*)$/);
-  if (teamed && !/^\/[a-z]{4}\//i.test(href)) href = teamed[1];
+  if (teamed && !/^\/[a-z]{2}[A-Z]{2}\//.test(href)) href = teamed[1];
   const match = href.match(/^\/([a-z]{2}[A-Z]{2})(?=\/|\?|#|$)(.*)$/);
   if (match && isLang(match[1])) {
     const rest = match[2];
@@ -229,7 +229,9 @@ export function stripLang(href: string): { lang: Lang; path: string } {
  * means the core team says `team: null`.
  */
 export function withLang({ lang, team }: Place, url: string): string {
-  const params = [lang === BASE_LANG ? null : `lang=${lang}`, team ? `team=${encodeURIComponent(team)}` : null].filter(
+  // A URL that already names its language keeps it, rather than naming it twice.
+  const named = /[?&]lang=/.test(url.split("#")[0]);
+  const params = [lang === BASE_LANG || named ? null : `lang=${lang}`, team ? `team=${encodeURIComponent(team)}` : null].filter(
     (param): param is string => param !== null,
   );
   if (params.length === 0) return url;

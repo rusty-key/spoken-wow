@@ -6,9 +6,10 @@ import "server-only";
 
 import { query } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { langName } from "@/lib/lang";
+import { langName, localeHref, type Lang } from "@/lib/lang";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 import { adminEmails, SITE } from "@/lib/site";
+import { teamPlace } from "@/lib/teams/store";
 
 import type { ReleaseRun } from "./store";
 
@@ -42,7 +43,7 @@ export async function tellPresser(run: ReleaseRun, decision: "approved" | "rejec
     const rows = await query<{ email: string }>(`select "email" from "user" where "id" = $1`, [run.requestedBy]);
     const to = rows[0]?.email;
     if (!to) return;
-    const page = `${SITE}/admin/release?lang=${run.lang}`;
+    const page = `${SITE}${localeHref(await teamPlace(run.lang as Lang, run.teamId), "/admin/release")}`;
     const text =
       decision === "approved"
         ? [`A site owner approved ${what(run)}. Players get it on their next Manager refresh.`, "", page]

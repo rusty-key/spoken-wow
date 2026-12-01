@@ -45,7 +45,6 @@ export default async function Page({
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-       
         tab="dashboard"
         description={fill(t.lede, { lang: langName(lang) })}
       />

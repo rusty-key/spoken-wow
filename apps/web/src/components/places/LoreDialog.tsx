@@ -146,7 +146,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
       onSaved(line, versionText(data.version, shortText));
       onClose();
     },
-    [lang, line, onClose, onSaved, route, shortText],
+    [place, line, onClose, onSaved, route, shortText],
   );
 
   if (!line) return null;

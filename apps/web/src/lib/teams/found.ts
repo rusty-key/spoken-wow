@@ -13,6 +13,7 @@
  * that commits.
  */
 import "server-only";
+import { addressable } from "./place";
 
 import type { ClientBase, PoolClient } from "pg";
 
@@ -24,7 +25,7 @@ import { addLanguage, describeNew, giveTextToTeam, LanguageExistsError, setEnabl
 import type { Capability } from "@/lib/permissions";
 
 import { teamIn } from "./acting";
-import { checkSlug, joinEvents, joinLanguage, TeamError } from "./admin";
+import { checkAddressable, checkSlug, joinEvents, joinLanguage, TeamError } from "./admin";
 import { forgetTeams, type TeamId } from "./store";
 
 export type Branch = "new-language" | "add-team";
@@ -101,7 +102,9 @@ export function slugFor(teamName: string, lang: string): string {
     .replace(/^-+/, "")
     .slice(0, SLUG_MAX)
     .replace(/-+$/, "");
-  return slug.length >= 2 && /^[a-z]/.test(slug) ? slug : lang.toLowerCase();
+  if (slug.length < 2 || !/^[a-z]/.test(slug)) return lang.toLowerCase();
+  // A second team's slug is in its address, which reads a page's name as that page.
+  return addressable(slug) ? slug : `${slug}-team`;
 }
 
 /**
@@ -113,8 +116,11 @@ export async function foundTeam(client: PoolClient, input: FoundInput, actorId: 
   await actAs(client, ALL_TEAMS);
   if (input.team.slug !== null) checkSlug(input.team.slug);
   await client.query(`select 1 from "language" where "code" = $1 for update`, [input.lang]);
+  const branch = await languageBranch(input.lang, client);
+  // A known language's new team is not its first, so its slug is in its address.
+  if (branch === "add-team" && input.team.slug !== null) checkAddressable(input.team.slug);
   const founded =
-    (await languageBranch(input.lang, client)) === "new-language"
+    branch === "new-language"
       ? await foundLanguage(client, input, actorId)
       : await addTeam(client, input, actorId);
   // A team a person founds keeps its new audio in its own bucket (docs/platform/STORAGE.md); a site

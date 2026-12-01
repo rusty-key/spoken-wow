@@ -64,7 +64,7 @@ export default function ActorTakeCell({
       if (result.ok) onChanged();
       else setError(result.error);
     },
-    [lang, source, file, onChanged],
+    [place, source, file, onChanged],
   );
 
   // One file per line: a second one would only be the next version a moment later.
@@ -186,7 +186,7 @@ function RecordingHistory({
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     }
-  }, [lang, source, file]);
+  }, [place, source, file]);
 
   useEffect(() => {
     if (open) void load();
