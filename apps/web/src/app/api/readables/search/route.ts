@@ -6,8 +6,8 @@
  */
 import { baseCatalogue, catalogue, isCorpusEmpty, loadContext } from "@/lib/readables/catalogue";
 import type { Lang } from "@/lib/lang";
-import { backstageDenied } from "@/lib/backstage";
-import { langParam, worksHere } from "@/lib/lang-server";
+import { explorerLang } from "@/lib/backstage";
+import { worksHere } from "@/lib/lang-server";
 import { recordingsFor } from "@/lib/recordings/store";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { filtersFromParams, type PageFilters } from "@/lib/readables/filters";
@@ -53,12 +53,8 @@ async function own(lang: Lang, filters: PageFilters) {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const closed = await backstageDenied();
-  if (closed) return closed;
-  const { lang, denied } = await langParam(request);
+  const { lang, denied } = await explorerLang(request);
   if (denied) return denied;
-  const elsewhere = await backstageDenied(lang);
-  if (elsewhere) return elsewhere;
   const page = Math.max(1, Number(params.get("page")) || 1);
   const refused = await refuseUnseenTeam(params, lang);
   if (refused) return refused;

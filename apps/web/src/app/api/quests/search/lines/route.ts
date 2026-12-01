@@ -8,8 +8,8 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
-import { backstageDenied } from "@/lib/backstage";
-import { langParam, worksHere } from "@/lib/lang-server";
+import { explorerLang } from "@/lib/backstage";
+import { worksHere } from "@/lib/lang-server";
 import { corpus } from "@/lib/quests/catalogue";
 import { searchContext } from "@/lib/quests/context";
 import { broadcastStatuses } from "@/lib/broadcast/store";
@@ -21,12 +21,8 @@ import { refuseUnseenTeam } from "@/lib/teams/viewing";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const closed = await backstageDenied();
-  if (closed) return closed;
-  const { lang, denied } = await langParam(request);
+  const { lang, denied } = await explorerLang(request);
   if (denied) return denied;
-  const elsewhere = await backstageDenied(lang);
-  if (elsewhere) return elsewhere;
   const refused = await refuseUnseenTeam(request.nextUrl.searchParams, lang);
   if (refused) return refused;
   // Gated like the search itself, or narrowing by author here would say whose lines are whose.

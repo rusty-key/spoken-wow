@@ -33,11 +33,10 @@ export async function GET() {
   const admin = isAdmin(session?.user.role);
   // Somebody on a team is offered only its languages, switched off ones included, as they may
   // open those; the public pages of the rest stay open to a visitor, who works in none.
-  const viewer = session && !admin ? await viewerOf(session) : null;
-  const shown = states.filter((state) =>
-    seesBackstage(viewer) ? worksIn(viewer, state.code) : state.enabled || admin,
-  );
-  const shared = await sharedLangs();
+  const [viewer, shared] = await Promise.all([session && !admin ? viewerOf(session) : null, sharedLangs()]);
+  const offered = (code: string, enabled: boolean) =>
+    seesBackstage(viewer) ? worksIn(viewer, code) : enabled || admin;
+  const shown = states.filter((state) => offered(state.code, state.enabled));
   // Teams are walled off from each other: a site owner is offered every team, a member only theirs.
   const member = session && !admin && shared.size > 0 ? await memberTeams(session.user.id) : new Map<string, string>();
   const languages = await Promise.all(

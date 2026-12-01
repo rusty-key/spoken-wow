@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { backstageDenied, requireBackstage } = await import("./backstage");
+const { explorerLang, requireBackstage } = await import("./backstage");
 
 beforeEach(() => {
   session = null;
@@ -28,31 +28,33 @@ beforeEach(() => {
   own.place = undefined;
 });
 
-describe("backstageDenied", () => {
+describe("explorerLang", () => {
+  const ask = (lang: string) => explorerLang(new Request(`http://x/api/quests/search?lang=${lang}`));
+
   it("asks somebody signed out to sign in", async () => {
-    expect((await backstageDenied("enUS"))?.status).toBe(401);
+    expect((await ask("deDE")).denied?.status).toBe(401);
   });
 
   it("refuses a member with no grant", async () => {
     session = { user: { id: "u", role: "member" } };
-    expect((await backstageDenied("enUS"))?.status).toBe(403);
+    expect((await ask("deDE")).denied?.status).toBe(403);
   });
 
   it("refuses a maintainer another language", async () => {
     session = { user: { id: "u", role: "member" } };
     grants = [{ lang: "deDE", capability: "edit" }];
-    expect((await backstageDenied("enUS"))?.status).toBe(403);
+    expect((await ask("enUS")).denied?.status).toBe(403);
   });
 
   it("lets in a voice actor and a maintainer of their language, and an admin", async () => {
     session = { user: { id: "u", role: "member" } };
     grants = [{ lang: "deDE", capability: "record" }];
-    expect(await backstageDenied("deDE")).toBeNull();
+    expect(await ask("deDE")).toEqual({ lang: "deDE", denied: null });
     grants = [{ lang: "frFR", capability: "text" }];
-    expect(await backstageDenied("frFR")).toBeNull();
+    expect(await ask("frFR")).toEqual({ lang: "frFR", denied: null });
     session = { user: { id: "u", role: "admin" } };
     grants = [];
-    expect(await backstageDenied("deDE")).toBeNull();
+    expect(await ask("deDE")).toEqual({ lang: "deDE", denied: null });
   });
 });
 

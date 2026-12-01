@@ -10,7 +10,7 @@ import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
 // Past Backstage's door, as a maintainer of some other language: still not one who works in these.
-vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
+vi.mock("@/lib/backstage", async () => ({ explorerLang: (await import("@/lib/lang-server")).langParam }));
 
 const { closeDb } = await import("@/lib/db");
 const { baseCatalogue } = await import("@/lib/readables/catalogue");

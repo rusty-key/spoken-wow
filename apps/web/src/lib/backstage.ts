@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref, type Lang } from "@/lib/lang";
-import { askedPath, pagePlace, requireSeenTeam } from "@/lib/lang-server";
+import { askedPath, langParam, pagePlace, requireSeenTeam } from "@/lib/lang-server";
 import { seesBackstage, worksIn } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 
@@ -38,14 +38,17 @@ export async function requireBackstage(lang: Lang): Promise<void> {
 }
 
 /**
- * The 401 or 403 an explorer's route returns instead of its rows, or null to go on. Asked once
- * before the route reads its language, so a caller signed out learns nothing of which languages
- * exist, and again with `lang` once it has.
+ * The language an explorer's route reads, or the answer it gives instead: 401 signed out, 403
+ * without a grant in it, and langParam's for a language the site does not serve. Sign-in is
+ * asked first, so a caller signed out learns nothing of which languages exist.
  */
-export async function backstageDenied(lang?: Lang): Promise<Response | null> {
+export async function explorerLang(
+  request: Request,
+): Promise<{ lang: Lang; denied: null } | { lang: null; denied: Response }> {
   const session = await currentSession();
-  if (!session) return Response.json({ error: "sign in" }, { status: 401 });
+  if (!session) return { lang: null, denied: Response.json({ error: "sign in" }, { status: 401 }) };
   const viewer = await viewerOf(session);
-  if (!seesBackstage(viewer) || (lang && !worksIn(viewer, lang))) return Response.json({ error: "not allowed" }, { status: 403 });
-  return null;
+  const asked = seesBackstage(viewer) ? await langParam(request) : null;
+  if (asked && (asked.denied || worksIn(viewer, asked.lang))) return asked;
+  return { lang: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) };
 }

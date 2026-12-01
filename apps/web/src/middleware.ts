@@ -14,8 +14,9 @@ import { PAGE_HEADER, REST_HEADER } from "@/lib/teams/place";
 
 export function middleware(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
+  const api = pathname.startsWith("/api/");
   let page = pathname;
-  if (pathname.startsWith("/api/")) {
+  if (api) {
     const lang = searchParams.get("lang") || BASE_LANG;
     const team = searchParams.get("team");
     page = team ? `/${team}/${lang}` : `/${lang}`;
@@ -23,7 +24,7 @@ export function middleware(request: NextRequest) {
   // Always set, never taken from the browser: a request acts on the address it names.
   const headers = new Headers(request.headers);
   headers.set(PAGE_HEADER, page);
-  headers.set(REST_HEADER, page === pathname ? `${pathname}${search}` : "");
+  headers.set(REST_HEADER, api ? "" : `${pathname}${search}`);
   return NextResponse.next({ request: { headers } });
 }
 

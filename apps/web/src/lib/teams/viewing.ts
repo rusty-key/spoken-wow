@@ -38,7 +38,8 @@ export async function maySeeTeam(lang: Lang, slug: string | null): Promise<boole
  */
 export async function ownPlace(lang: Lang): Promise<Place | undefined> {
   const teams = await actingTeams();
-  const [where, team] = teams.has(lang) ? [lang, teams.get(lang)] : ([...teams][0] ?? []);
+  const where = teams.has(lang) ? lang : teams.keys().next().value;
+  const team = where && teams.get(where);
   return where && team ? teamPlace(where, team) : undefined;
 }
 
