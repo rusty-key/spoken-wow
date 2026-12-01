@@ -235,7 +235,9 @@ Expect("turned off, the game's clips come back", muted[557764], nil)
 
 -- A mute outlives /reload; the setting turned off before it must still give the clips back.
 muted[557764], muted[557771] = true, true
+pack.METADATA.Language = "deDE"
 VO.Barks:Apply()
-Expect("off after a reload, the clips muted before it come back too", muted[557764] or muted[557771], nil)
+pack.METADATA.Language = nil
+Expect("off after a reload, the clips muted before it come back too, even from a pack not in the voice language", muted[557764] or muted[557771], nil)
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

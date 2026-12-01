@@ -71,9 +71,12 @@ function Barks:Apply()
             end
         end
     elseif UnmuteSoundFile then
-        -- A mute outlives /reload while this table does not, so the pack's whole list is given back.
-        for _, file in ipairs(self:Module() and self:Module().BarkMuteFiles or {}) do
-            pcall(UnmuteSoundFile, file)
+        -- A mute outlives /reload while this table does not, so every pack's list is given back,
+        -- whatever its language: a pack no longer in the voice language may have muted them.
+        for _, pack in DataModules:GetModules() do
+            for _, file in ipairs(pack.BarkMuteFiles or {}) do
+                pcall(UnmuteSoundFile, file)
+            end
         end
         for file in pairs(muted) do
             pcall(UnmuteSoundFile, file)
