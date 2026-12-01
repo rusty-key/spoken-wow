@@ -2222,6 +2222,22 @@ const esES: Dictionary = {
     fishUnusedTitle: "fish.audio no puede usar esta entrada: fuera del inglés no lee IPA, y este IPA no se convierte. Dale una transcripción para que fish.audio la use.",
   },
   profile: {
+    characters: {
+      title: "Mis personajes",
+      lede: "Los personajes que añadas aquí mostrarán «Spoken Developer» en el juego cuando el admin de tu equipo los apruebe y publique un paquete.",
+      guidHint: "Escribe /dump UnitGUID(\"player\") en el juego y pega lo que muestre.",
+      label: "Nombre y reino (opcional)",
+      team: "Equipo",
+      add: "Añadir",
+      remove: "Quitar",
+      none: "Aún no has añadido ningún personaje.",
+      pending: "Pendiente de aprobación",
+      approved: "Aprobado",
+      removing: "Retirada pendiente de aprobación",
+      failed: "No se ha guardado.",
+      guid: "Player-1234-0ABC12EF",
+      removalNote: "Una retirada surte efecto en el juego cuando se ha vuelto a publicar cada sección: los paquetes anteriores aún incluyen al personaje.",
+    },
     keyCheckedGemini: "Se comprueba con Gemini antes de guardarla, y eso no cuesta nada.",
     keyCheckedAnthropic: "Se comprueba con Anthropic antes de guardarla, sin coste.",
     tokens: {
@@ -2582,6 +2598,17 @@ const esES: Dictionary = {
     working: "Procesando…",
   },
   releases: {
+    characters: {
+      title: "Personajes de desarrolladores",
+      lede: "Los personajes aprobados van en la próxima publicación de este equipo y muestran «Spoken Developer» en el juego.",
+      add: "Añadir",
+      remove: "Quitar",
+      approve: "Aprobar",
+      reject: "Rechazar",
+      by: "pedido por {email}",
+      shipping: "Se publican ahora",
+      removalNote: "Una retirada surte efecto en el juego cuando se ha vuelto a publicar cada sección: los paquetes anteriores aún incluyen al personaje.",
+    },
     bumps: {
       major: "Mayor",
       patch: "Parche",

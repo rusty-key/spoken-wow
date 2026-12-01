@@ -1675,6 +1675,22 @@ export const EN = {
       packsAbout:
         "A community packs token needs no language. A script can list, create and update your packs with it at /api/v1/packs, as you do on My packs.",
     },
+    characters: {
+      title: "My characters",
+      lede: "Characters you add here show \"Spoken Developer\" in game once your team admin approves them and releases a pack.",
+      guidHint: "Type /dump UnitGUID(\"player\") in game and paste what it prints.",
+      guid: "Player-1234-0ABC12EF",
+      label: "Name and realm (optional)",
+      team: "Team",
+      add: "Add",
+      remove: "Remove",
+      none: "You have not added a character.",
+      pending: "Waiting for approval",
+      approved: "Approved",
+      removing: "Removal waiting for approval",
+      failed: "That did not save.",
+      removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
+    },
   },
   /** A community pack, from the author submitting it to an admin reviewing it. */
   packs: {
@@ -2533,6 +2549,17 @@ export const EN = {
   },
   /** The release screens: what goes out, what waits for a site owner, and a run's own output. */
   releases: {
+    characters: {
+      title: "Developer characters",
+      lede: "Approved characters ship in this team's next release and show \"Spoken Developer\" in game.",
+      add: "Add",
+      remove: "Remove",
+      approve: "Approve",
+      reject: "Reject",
+      by: "asked by {email}",
+      shipping: "Shipping now",
+      removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
+    },
     /** A count of audio lines, as its number asks. */
     lineOne: "{n} line",
     lineMany: "{n} lines",

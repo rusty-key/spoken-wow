@@ -31,6 +31,7 @@ import { loadEnv } from "../../pipelines/lib/env.mjs";
 import { parseFrontmatter, forStore } from "../lib/frontmatter.mjs";
 import { PUBLISHERS_DIR } from "../lib/packs.mjs";
 import { errorText, publishFromEnv } from "./channel.mjs";
+import { shippedGuids, writeDeveloperList } from "./developers.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
@@ -68,12 +69,16 @@ const notesFile = flags.find((flag) => flag.startsWith("--notes="))?.slice("--no
 // What the clip pointers were made from, for a staged release's review.
 const selectionFile = join(ROOT, "dist", "selected-takes.json");
 
-/** The team and language the release builds for, and every language's names, read before any step runs. */
+/**
+ * The team and language the release builds for, every language's names, and the characters the
+ * team ships, read before any step runs.
+ */
 async function readTeam() {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
-    return { team: await releaseTeam(db, lang, teamSlug), languages: await languageNames(db) };
+    const team = await releaseTeam(db, lang, teamSlug);
+    return { team, languages: await languageNames(db), developers: await shippedGuids(db, team) };
   } finally {
     await db.end();
   }
@@ -117,7 +122,7 @@ try {
   const notes = notesFile ? (await readFile(notesFile, "utf8")).trim() || null : null;
   // The Manager drops longer notes, so no player would see them.
   if (notes && notes.length > NOTES_MAX) throw new Error(`the notes run to ${notes.length} characters; the most is ${NOTES_MAX}`);
-  const { team, languages } = await readTeam();
+  const { team, languages, developers } = await readTeam();
   const plan = releasePlan(section, lang, team);
   // Only where the site has opened team releases (docs/platform/TEAMS.md, *Releases*) does a
   // release build a pack the Manager labels with its team.
@@ -131,6 +136,10 @@ try {
   const dryRun = flags.includes("--dry-run");
   let published = null;
   const steps = [
+    ["developer list", async () => {
+      // Every build step after this copies it into the pack it builds.
+      process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList({ root: ROOT, guids: developers, out: join(ROOT, "build", "Developers.lua") });
+    }],
     ["clip pointers", async () => {
       await rm(selectionFile, { force: true });
       await mkdir(dirname(selectionFile), { recursive: true });

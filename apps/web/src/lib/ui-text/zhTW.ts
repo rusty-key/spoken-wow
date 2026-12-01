@@ -2212,6 +2212,22 @@ const zhTW: Dictionary = {
     fishUnusedTitle: "fish.audio 用不了這個詞條：它在英語之外不讀 IPA，而這段 IPA 轉換不了。給它寫個重拼，fish.audio 才能用。",
   },
   profile: {
+    characters: {
+      title: "我的角色",
+      lede: "在這裡新增的角色，經團隊管理員核准並發布音訊包後，會在遊戲中顯示「Spoken Developer」。",
+      guidHint: "在遊戲中輸入 /dump UnitGUID(\"player\")，然後貼上輸出的內容。",
+      label: "名稱與伺服器（選填）",
+      team: "團隊",
+      add: "新增",
+      remove: "移除",
+      none: "你還沒有新增角色。",
+      pending: "等待核准",
+      approved: "已核准",
+      removing: "移除等待核准",
+      failed: "儲存失敗。",
+      guid: "Player-1234-0ABC12EF",
+      removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
+    },
     keyCheckedGemini: "儲存前會先向 Gemini 驗證，不會產生費用。",
     keyCheckedAnthropic: "儲存前會向 Anthropic 驗證，不會產生費用。",
     tokens: {
@@ -2572,6 +2588,17 @@ const zhTW: Dictionary = {
     working: "處理中…",
   },
   releases: {
+    characters: {
+      title: "開發者角色",
+      lede: "核准的角色會隨本團隊的下一次發布一起發出，並在遊戲中顯示「Spoken Developer」。",
+      add: "新增",
+      remove: "移除",
+      approve: "核准",
+      reject: "拒絕",
+      by: "由 {email} 提出",
+      shipping: "目前隨包發布",
+      removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
+    },
     bumps: {
       major: "主版本",
       patch: "修補版本",

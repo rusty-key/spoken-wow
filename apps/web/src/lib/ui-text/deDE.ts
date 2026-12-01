@@ -2225,6 +2225,22 @@ const deDE: Dictionary = {
     fishUnusedTitle: "fish.audio kann diesen Eintrag nicht nutzen: außerhalb des Englischen liest es kein IPA, und dieses IPA lässt sich nicht umwandeln. Gib eine Umschrift an, damit fish.audio es nutzen kann.",
   },
   profile: {
+    characters: {
+      title: "Meine Charaktere",
+      lede: "Hier eingetragene Charaktere zeigen im Spiel „Spoken Developer“, sobald dein Team-Admin sie freigibt und ein Paket veröffentlicht.",
+      guidHint: "Gib im Spiel /dump UnitGUID(\"player\") ein und füge die Ausgabe hier ein.",
+      label: "Name und Realm (optional)",
+      team: "Team",
+      add: "Hinzufügen",
+      remove: "Entfernen",
+      none: "Du hast noch keinen Charakter eingetragen.",
+      pending: "Wartet auf Freigabe",
+      approved: "Freigegeben",
+      removing: "Entfernen wartet auf Freigabe",
+      failed: "Das wurde nicht gespeichert.",
+      guid: "Player-1234-0ABC12EF",
+      removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
+    },
     keyCheckedGemini: "Wird vor dem Speichern gegen Gemini geprüft, das kostet nichts.",
     keyCheckedAnthropic: "Wird vor dem Speichern gegen Anthropic geprüft, das kostet nichts.",
     tokens: {
@@ -2585,6 +2601,17 @@ const deDE: Dictionary = {
     working: "Wird bearbeitet…",
   },
   releases: {
+    characters: {
+      title: "Entwickler-Charaktere",
+      lede: "Freigegebene Charaktere kommen in die nächste Veröffentlichung dieses Teams und zeigen im Spiel „Spoken Developer“.",
+      add: "Hinzufügen",
+      remove: "Entfernen",
+      approve: "Freigeben",
+      reject: "Ablehnen",
+      by: "angefragt von {email}",
+      shipping: "Wird ausgeliefert",
+      removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
+    },
     bumps: {
       major: "Major",
       patch: "Patch",
