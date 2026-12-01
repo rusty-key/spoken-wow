@@ -1,8 +1,7 @@
 /**
- * Game characters a team member asks to have tagged "Spoken Developer" in game. A team admin
- * approves each addition and removal; an official team's release ships its `approved` and
- * `removing` rows. A member who leaves the team keeps their approved rows until a team admin
- * removes them.
+ * Game characters a team member asks to have tagged "Spoken Developer" in game. A team's release
+ * ships its `approved` and `removing` rows. A member who leaves keeps their approved rows until a
+ * team admin removes them.
  */
 import { ALL_TEAMS, query, withTeam } from "@/lib/db";
 import type { TeamId, TeamRef } from "@/lib/teams/store";

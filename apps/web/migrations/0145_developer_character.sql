@@ -1,5 +1,5 @@
 -- A team member's game characters, tagged "Spoken Developer" in game once a team admin approves
--- them: a team's release writes its approved ones into every pack it builds. `removing` still
+-- them: an official team's release writes its approved ones into every pack it builds. `removing` still
 -- ships until a team admin approves the removal.
 --
 -- The GUID check is the only thing between a member's input and the Lua the pack runs.
