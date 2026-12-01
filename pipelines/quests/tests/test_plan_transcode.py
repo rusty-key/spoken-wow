@@ -38,7 +38,7 @@ def _clip(tmp_path, codec, fmt):
 
 def test_an_imported_ogg_master_is_encoded_whatever_it_is_called(tmp_path):
     # A team's imported clip is kept as the Ogg it came as, under the store's .mp3 name. Read as
-    # an mp3 it stopped the whole plan; copied, it would ship as an Ogg named .mp3.
+    # an mp3 it would stop the whole plan; copied, it would ship as an Ogg named .mp3.
     path = _clip(tmp_path, "libvorbis", "ogg")
     _, action = plan_transcode.plan_clip(path, ".ogg", 80)
     assert action == "encode"
