@@ -4,6 +4,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
+- **Voice Packs shows every pack in one list, grouped by team.** A team's quests are one Quests row;
+  choose its parts with the cog. *([rusty-key](https://github.com/rusty-key))*
 - **See what's new in a voice pack:** on the Voice Packs page, click a pack's version or date.
   Packs you send to CurseForge or GitHub carry the same notes. *([rusty-key](https://github.com/rusty-key))*
 - **Every voice pack names the people who made it,** on the Voice Packs page, the team's admins

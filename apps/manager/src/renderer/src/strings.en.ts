@@ -135,13 +135,14 @@ export const S_EN = {
     title: 'Voice Packs',
     languages: 'Voice Language',
     sections: {
-      quests: { title: 'Quests', text: 'Every quest, spoken as you read it, and the gossip of the people who give them.' },
-      places: { title: 'Places', text: 'The story of each zone, dungeon and place, told as you arrive.' },
-      readables: { title: 'Readables', text: 'Books, letters and notes read aloud when you open them.' },
-      bosses: { title: 'Bosses', text: 'The story of each dungeon and raid boss, told when it falls.' }
-    } satisfies Record<Section, { title: string; text: string }>,
-    packNames: { all: 'All Quests', alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
-    splitHint: 'Or Only Part of It',
+      quests: { title: 'Quests' },
+      places: { title: 'Places' },
+      readables: { title: 'Readables' },
+      bosses: { title: 'Bosses' }
+    } satisfies Record<Section, { title: string }>,
+    packNames: { alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
+    parts: 'Choose Parts',
+    partsInstalled: (n: number, m: number) => `${n} of ${m} parts installed`,
     by: (name: string) => `by ${name}`,
     teamWith: (team: string, people: string) => `${team} (${people})`,
     // Page packs: index-v2.json names no team for them.

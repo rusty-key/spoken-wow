@@ -61,3 +61,8 @@ type ActiveJob = JobProgress & { phase: 'queued' | 'downloading' | 'verifying' |
 export function jobBusy(job: JobProgress | undefined): job is ActiveJob {
   return !!job && job.phase !== 'done' && job.phase !== 'error' && job.phase !== 'cancelled'
 }
+
+/** One job after another: two at once would race over the same AddOns folder. */
+export async function inSequence(ids: readonly string[], fn: (id: string) => Promise<unknown>): Promise<void> {
+  for (const id of ids) await fn(id)
+}
