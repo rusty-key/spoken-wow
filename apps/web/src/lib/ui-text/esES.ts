@@ -35,10 +35,7 @@ const esES: Dictionary = {
   },
   admin: {
     everyLanguage: "todos los idiomas",
-    switchLanguage: "Cambiar de idioma",
-    openTeam: "Abrir el equipo de un idioma",
-    youAdminister: "Administras",
-    otherTeams: "Otros equipos (sin acceso)",
+    notYours: "No te ocupas de {lang}. Elige uno de tus idiomas en la cabecera.",
     tabsLabel: "Administración",
     tabs: {
       dashboard: "Panel",
@@ -610,8 +607,6 @@ const esES: Dictionary = {
     /** Las tomas de quién reproduce una página, cuando no es el equipo de quien mira. */
     team: {
       listening: "Estás escuchando a {name}. Suenan sus tomas; su trabajo es suyo.",
-      back: "Volver a {name}",
-      failed: "No se pudo cambiar de equipo.",
     },
     /** Los mapas de etiquetas que ofrecen los filtros, con la clave del valor del corpus. */
     facets: {

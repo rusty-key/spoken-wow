@@ -42,16 +42,3 @@ export function keepTeam(next: URLSearchParams, current: URLSearchParams): URLSe
   if (team && !next.has("team")) next.set("team", team);
   return next;
 }
-
-/**
- * The address with `slug` picked, every filter kept; the default team is named by leaving `team`
- * out. The page number goes: the other team's matches may not reach it.
- */
-export function pickedHref(pathname: string, current: URLSearchParams, slug: string, home: string | null): string {
-  const next = new URLSearchParams(current.toString());
-  next.delete("page");
-  if (slug === home) next.delete("team");
-  else next.set("team", slug);
-  const query = next.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}

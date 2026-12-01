@@ -5,12 +5,22 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import type { Lang } from "@/lib/lang";
 
+const jar = vi.hoisted(() => ({ cookie: undefined as string | undefined }));
+
+// The cookie jar alone: headers() still refuses outside a request, so acting stays asActor's.
+vi.mock("next/headers", async (original) => ({
+  ...(await original<typeof import("next/headers")>()),
+  cookies: async () => ({
+    get: (name: string) => (name === "spoken_team" && jar.cookie !== undefined ? { name, value: jar.cookie } : undefined),
+  }),
+}));
+
 const { closeDb, db } = await import("@/lib/db");
 const { teamLivePath, teamLiveTakes } = await import("@/lib/takes/store");
 const { asActor } = await import("./acting");
 const { everyTeamOf, forgetTeams, plainTeamOf, sharedLangs } = await import("./store");
 const { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } = await import("./testing");
-const { teamLiveOverrides, teamsVoicing, teamView, viewedTeam } = await import("./viewing");
+const { pickedTeams, teamLiveOverrides, teamsVoicing, teamView, viewedTeam } = await import("./viewing");
 
 let lang: Lang;
 let otherLang: Lang;
@@ -40,6 +50,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  jar.cookie = undefined;
   for (const table of ["take", "text_override"]) {
     await asSystem.query(`delete from "${table}" where "teamId" = any($1)`, [[a, b, c, d]]);
   }
@@ -166,12 +177,31 @@ describe("teamView", () => {
     expect(other.home).toBe(slugs.get(b));
   });
 
+  it("is the header's pick without a slug, read-only for anybody it does not act for", async () => {
+    jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs.get(d) }));
+    const view = await asActor(user.id, () => teamView(lang, null));
+    expect(view.viewed).toMatchObject({ team: d, own: false });
+    expect(view.home).toBe(slugs.get(b));
+
+    const named = await asActor(user.id, () => teamView(lang, slugs.get(a)!));
+    expect(named.viewed).toMatchObject({ team: a, own: false });
+  });
+
   it("falls back to the default for a slug naming no team of the language", async () => {
     for (const slug of ["no-such-team", slugs.get(c)!]) {
       const view = await asActor(user.id, () => teamView(lang, slug));
       expect(view.viewed).toMatchObject({ team: b, own: true });
     }
     expect(await teamView(lang, "no-such-team")).toMatchObject({ viewed: { team: a, own: false }, home: slugs.get(a) });
+  });
+});
+
+describe("pickedTeams", () => {
+  it("names the team picked in each language with several, and none for the rest", async () => {
+    jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs.get(d) }));
+    expect(await asActor(user.id, () => pickedTeams([lang, otherLang]))).toEqual({ [lang]: slugs.get(d) });
+    jar.cookie = undefined;
+    expect(await asActor(user.id, () => pickedTeams([lang]))).toEqual({ [lang]: slugs.get(b) });
   });
 });
 

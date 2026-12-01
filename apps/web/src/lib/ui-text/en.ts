@@ -43,10 +43,7 @@ export const EN = {
   /** The admin header, its tabs, and the seven pages' own titles. */
   admin: {
     everyLanguage: "every language",
-    switchLanguage: "Switch language",
-    openTeam: "Open a language team",
-    youAdminister: "You administer",
-    otherTeams: "Other teams (no access)",
+    notYours: "You don't look after {lang}. Pick one of your languages in the header.",
     tabsLabel: "Admin",
     storageLede:
       "Where your team's audio is kept. Connect your own S3-compatible bucket (R2, S3, B2, Wasabi, GCS, MinIO) and send new takes there instead of Spoken's archive.",
@@ -648,8 +645,6 @@ export const EN = {
     /** Whose takes a page is playing, when it is not the viewer's own team. */
     team: {
       listening: "You are listening to {name}. Their takes play; their work is theirs.",
-      back: "Back to {name}",
-      failed: "Could not switch teams.",
     },
     /** The label maps the filters offer, keyed by the corpus value each stands for. */
     facets: {

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import AdminHeader, { AdminElsewhere } from "@/components/AdminHeader";
 import ReleasePanel from "@/components/ReleasePanel";
 import { Contained } from "@/components/Width";
+import { adminLang } from "@/lib/admin/acted-lang";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { readingLang } from "@/lib/lang-server";
@@ -19,10 +20,7 @@ export const metadata: Metadata = { title: "Release · Spoken" };
 
 export const dynamic = "force-dynamic";
 
-/**
- * The `[lang]` segment is the site's language, so the language released comes from `?lang=`, the
- * first one administered when absent.
- */
+/** Releases the page's language, as the team the header's switch picks. */
 export default async function Page({
   params,
   searchParams,
@@ -35,17 +33,18 @@ export default async function Page({
   const administered = langsWhere(viewer, "admin");
   if (!session || !viewer || administered.length === 0) notFound();
 
-  const t = (await uiText(await readingLang((await params).lang))).admin;
-  const { lang: asked } = await searchParams;
-  const lang = administered.find((code) => code === asked) ?? administered[0];
+  const lang = await adminLang(params, await searchParams, "/admin/release");
+  const reading = await readingLang(lang);
+  const global = isAdmin(viewer.role);
+  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} global={global} tab="release" />;
+  const t = (await uiText(reading)).admin;
   const closed = releasesClosedFor(await actingTeamRow(lang));
 
   return (
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-        administered={administered}
-        global={isAdmin(viewer.role)}
+        global={global}
         tab="release"
         description={fill(t.releaseLede, { lang: langName(lang) })}
       />

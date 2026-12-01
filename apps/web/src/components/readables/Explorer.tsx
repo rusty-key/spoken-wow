@@ -22,7 +22,7 @@ import TextOverrideDialog from "@/components/TextOverrideDialog";
 import type { RowState } from "@/components/readables/PageRow";
 import { Player } from "@/components/readables/Player";
 import { SearchBar } from "@/components/readables/SearchBar";
-import TeamPicker from "@/components/TeamPicker";
+import TeamNote from "@/components/TeamNote";
 import { Wide } from "@/components/Width";
 import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
@@ -58,7 +58,7 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
-export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } & TeamView) {
+export function Explorer({ books, viewed }: { books: BookFacet[] } & TeamView) {
   const t = useUiText();
   const lang = useLang();
   const pathname = usePathname();
@@ -521,11 +521,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
   return (
     <>
       <div className="bs-wide">
-        <TeamPicker
-          teams={teams}
-          viewed={viewed}
-          home={home}
-        />
+        <TeamNote viewed={viewed} />
 
         <SearchBar
           books={books}

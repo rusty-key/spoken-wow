@@ -8,8 +8,6 @@ import { EN } from "@/lib/ui-text/en";
 import type { ResultLine, SearchResult } from "@/lib/places/search";
 import type { TeamChoice, ViewedTeam } from "@/lib/teams/viewing";
 
-import { BannerShown } from "@/components/TeamPicker";
-
 import { Explorer } from "./Explorer";
 import { placesSection } from "./sections";
 
@@ -165,38 +163,8 @@ for (const [name, viewed] of [
   });
 }
 
-test("no picker shows without a second team", async () => {
-  explorer(null);
-  await screen.findByText("A town at a crossroads.");
-  expect(screen.queryByLabelText("Team")).toBeNull();
-});
-
-test("picking a team names it in the URL, and picking the default drops it, keeping the rest", async () => {
-  const user = userEvent.setup();
+test("the explorer offers no team picker: the header's switch picks the team", async () => {
   explorer(ownView);
-  await user.selectOptions(await screen.findByLabelText("Team"), "main-crew");
-  expect(navigation.push).toHaveBeenLastCalledWith("/deDE/places?q=town&team=main-crew", { scroll: false });
-
-  cleanup();
-  navigation.params = new URLSearchParams("q=town&team=main-crew");
-  explorer(mainView);
-  await user.selectOptions(await screen.findByLabelText("Team"), "second-crew");
-  expect(navigation.push).toHaveBeenLastCalledWith("/deDE/places?q=town", { scroll: false });
-});
-
-test("below a site owner's acting banner the explorer shows no picker of its own", async () => {
-  render(
-    <LangProvider lang="deDE">
-      <BannerShown shown>
-        <Explorer
-          section={placesSection([], EN.sectionLabels.places)}
-          teams={[main, second]}
-          viewed={ownView}
-          home={second.slug}
-        />
-      </BannerShown>
-    </LangProvider>,
-  );
   await screen.findByText("A town at a crossroads.");
   expect(screen.queryByLabelText("Team")).toBeNull();
 });

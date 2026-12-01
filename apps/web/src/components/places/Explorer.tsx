@@ -23,7 +23,7 @@ import { Player } from "@/components/places/Player";
 import TextOverrideDialog from "@/components/TextOverrideDialog";
 import ReportDialog from "@/components/ReportDialog";
 import { SearchBar } from "@/components/places/SearchBar";
-import TeamPicker from "@/components/TeamPicker";
+import TeamNote from "@/components/TeamNote";
 import { totals as estimateTotals, LIST_RATE } from "@/lib/generation/billing";
 import {
   fetchGenerationStatus,
@@ -59,9 +59,7 @@ type Batch = PendingBatch & { lineIds: string[] };
 
 export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section,
-  teams,
   viewed,
-  home,
 }: {
   section: ExplorerSection<L, F>;
 } & TeamView) {
@@ -647,11 +645,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   return (
     <div className="pb-24">
       <div className="bs-wide">
-        <TeamPicker
-          teams={teams}
-          viewed={viewed}
-          home={home}
-        />
+        <TeamNote viewed={viewed} />
 
         <SearchBar
           section={section}

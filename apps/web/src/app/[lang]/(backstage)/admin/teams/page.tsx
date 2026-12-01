@@ -5,7 +5,7 @@ import AdminHeader from "@/components/AdminHeader";
 import TeamRequests from "@/components/TeamRequests";
 import TeamsTable from "@/components/TeamsTable";
 import { Wide } from "@/components/Width";
-import { allLangs, languageOptions, type Lang } from "@/lib/lang";
+import { languageOptions, type Lang } from "@/lib/lang";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { readingLang } from "@/lib/lang-server";
@@ -41,7 +41,6 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     <main className="pb-36">
       <AdminHeader
         lang={null}
-        administered={allLangs()}
         global
         tab="teams"
         description={t.teamsLede}

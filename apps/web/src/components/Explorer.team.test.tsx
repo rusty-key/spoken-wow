@@ -139,7 +139,7 @@ test("a team the search no longer knows leaves no rows, rather than breaking the
   fetchMock.mockImplementation(async () => Response.json({ error: "no team main-crew voices deDE" }, { status: 404 }));
   explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: false });
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-  await waitFor(() => expect(screen.getByLabelText("Team")).not.toBeNull());
+  await waitFor(() => expect(screen.getByText(/^You are listening to Main Crew/)).not.toBeNull());
   expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
 });
 

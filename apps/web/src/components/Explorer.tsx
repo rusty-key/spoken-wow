@@ -20,7 +20,7 @@ import OverrideDialog from "./OverrideDialog";
 import RegenerateDialog, { type PendingBatch } from "./RegenerateDialog";
 import RegenerationPanel from "./RegenerationPanel";
 import SearchBar from "./SearchBar";
-import TeamPicker from "./TeamPicker";
+import TeamNote from "./TeamNote";
 import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
@@ -114,7 +114,7 @@ function questNarrowing(line: ResultLine) {
   return { q: String(line.questId), filter: "quest", type: undefined };
 }
 
-export default function Explorer({ facets, teams, viewed, home }: { facets: Facets } & TeamView) {
+export default function Explorer({ facets, viewed }: { facets: Facets } & TeamView) {
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
@@ -857,11 +857,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
   return (
     <>
       <div className="bs-wide">
-        <TeamPicker
-          teams={teams}
-          viewed={viewed}
-          home={home}
-        />
+        <TeamNote viewed={viewed} />
 
         <SearchBar
           ref={searchInput}

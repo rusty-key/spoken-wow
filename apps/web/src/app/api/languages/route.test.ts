@@ -8,12 +8,17 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { closeDb } from "@/lib/db";
 import { registerLanguages } from "@/lib/lang";
 import { forgetLanguages } from "@/lib/languages/catalogue";
-import { asSystem, systemRows, testUser } from "@/lib/teams/testing";
+import { asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 import { forgetTeams } from "@/lib/teams/store";
 
-const who = vi.hoisted(() => ({ role: null as string | null, id: "" }));
+const who = vi.hoisted(() => ({ role: null as string | null, id: "", cookie: undefined as string | undefined }));
 
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({
+    get: (name: string) => (name === "spoken_team" && who.cookie !== undefined ? { name, value: who.cookie } : undefined),
+  }),
+}));
 vi.mock("@/lib/auth", () => ({
   auth: { api: { getSession: async () => ({ user: { id: who.id, role: who.role } }) } },
 }));
@@ -31,6 +36,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   who.role = "admin";
+  who.cookie = undefined;
 });
 
 afterEach(async () => {
@@ -63,6 +69,33 @@ function post(body: unknown): Promise<Response> {
     }),
   );
 }
+
+describe("GET /api/languages", () => {
+  it("lists the teams of a language with several, and the one picked", async () => {
+    const lang = await uniqueLang();
+    const a = await newTeamIn(lang, true, "test-languages-a");
+    const b = await newTeamIn(lang, false, "test-languages-b");
+    try {
+      forgetTeams();
+      const slugs = await systemRows<{ slug: string; name: string }>(
+        `select "slug", "name" from "team" where "id" = any($1) order by "id" = $2 desc`,
+        [[a, b], a],
+      );
+      const entry = async () =>
+        ((await (await GET()).json()) as { languages: { code: string; teams?: unknown; team?: string }[] }).languages.find(
+          (language) => language.code === lang,
+        );
+      expect(await entry()).toMatchObject({ teams: slugs, team: slugs[0].slug });
+
+      who.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs[1].slug }));
+      expect((await entry())?.team).toBe(slugs[1].slug);
+    } finally {
+      await dropTeam(a);
+      await dropTeam(b);
+      await dropLang(lang);
+    }
+  });
+});
 
 describe("POST /api/languages", () => {
   it("adds a language, switched off, with one official team to hold its work", async () => {

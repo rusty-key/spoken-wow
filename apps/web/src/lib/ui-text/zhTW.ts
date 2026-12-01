@@ -35,10 +35,7 @@ const zhTW: Dictionary = {
   },
   admin: {
     everyLanguage: "所有語言",
-    switchLanguage: "切換語言",
-    openTeam: "開啟某個語言的團隊",
-    youAdminister: "你管理的語言",
-    otherTeams: "其他團隊（無權限）",
+    notYours: "你不負責{lang}。請在頁首選擇你負責的語言。",
     tabsLabel: "管理",
     tabs: {
       dashboard: "總覽",
@@ -604,8 +601,6 @@ const zhTW: Dictionary = {
     /** Whose takes a page is playing, when it is not the viewer's own team. */
     team: {
       listening: "你正在聽 {name} 的版本。播放的是他們做的錄音，成果歸他們。",
-      back: "回到 {name}",
-      failed: "無法切換團隊。",
     },
     /** The label maps the filters offer, keyed by the corpus value each stands for. */
     facets: {

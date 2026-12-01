@@ -91,14 +91,27 @@ describe("POST /api/teams/acting", () => {
     expect(header).toMatch(/Max-Age=31536000/);
   });
 
-  it("403s anyone but a site owner, setting nothing", async () => {
+  it("keeps a member's pick, defaulting to their own team", async () => {
     mocks.session = { user: { id: member.id, role: "member" } };
     const response = await post({ lang, team: slugs.b });
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: "not allowed" });
-    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(await response.json()).toEqual({ team: slugs.b, home: slugs.b });
+    expect(kept(response)).toEqual({ [lang]: slugs.b });
+
+    const own = await post({ lang, team: slugs.a });
+    expect(await own.json()).toEqual({ team: null, home: slugs.a });
+  });
+
+  it("keeps a signed-out visitor's pick, defaulting to the first team", async () => {
     mocks.session = null;
-    expect((await post({ lang, team: slugs.b })).status).toBe(403);
+    const response = await post({ lang, team: slugs.b });
+    expect(kept(response)).toEqual({ [lang]: slugs.b });
+    expect(kept(await post({ lang, team: slugs.a }))).toEqual({});
+  });
+
+  it("moves nobody but a site owner out of their team", async () => {
+    mocks.session = { user: { id: member.id, role: "member" } };
+    mocks.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs.b }));
+    expect(await ownerOrAll(lang)).toBe(a);
   });
 
   it("clears the language's entry for null or the privileged team", async () => {

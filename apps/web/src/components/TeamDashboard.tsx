@@ -6,7 +6,6 @@ import Link from "next/link";
 import { describe } from "@/components/ActivityTable";
 import Avatar from "@/components/Avatar";
 import { CAPABILITY_COLOURS } from "@/components/GrantCell";
-import { useLang } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { useLocalDates } from "@/components/useLocalDates";
 import type { Dashboard } from "@/lib/admin/dashboard";
@@ -46,8 +45,6 @@ const joined = (parts: (string | false | null)[]) => parts.filter(Boolean).join(
 export default function TeamDashboard({ lang, data, access }: { lang: Lang; data: Dashboard; access: DashboardAccess }) {
   const date = useLocalDates();
   const to = (path: string) => localeHref(lang, path);
-  // An admin page takes the team from `?lang=` and keeps the reader's site language.
-  const siteLang = useLang();
   const text = useUiText();
   const t = text.dashboard;
   const { contributions: c, reports, missing } = data;
@@ -71,7 +68,7 @@ export default function TeamDashboard({ lang, data, access }: { lang: Lang; data
           ])
         : t.releaseNever,
       capabilities: ["admin" as const],
-      href: localeHref(siteLang, `/admin/release?lang=${lang}`),
+      href: to("/admin/release"),
       action: t.reviewRelease,
     })),
     {

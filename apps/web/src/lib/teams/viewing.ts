@@ -14,6 +14,7 @@ import type { LineOverride } from "@/lib/quests/override";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
 import { asTeam } from "./acting";
+import { currentChoice } from "./acting-cookie";
 import { ownerOf, readerOf, sharedLangs, teamsOf, type TeamId, type TeamRef } from "./store";
 import type { TeamView } from "./view";
 
@@ -43,21 +44,31 @@ export async function viewedTeam(lang: Lang, slug: string | null): Promise<Viewe
 }
 
 /**
- * What an explorer page needs for its picker: the teams to pick between, the one whose takes
- * play and the slug of the default one, which a link names by leaving `team` out. A slug
- * naming no team of `lang` falls back to the default. In a language with one team, or none,
- * there is nothing to pick and no view (`viewed` null: the visitor's own), and nothing is read
- * beyond the memo.
+ * What an explorer page needs: the teams of `lang`, the one whose takes play and the slug of the
+ * default one, which a link names by leaving `team` out of the address. Without `slug` the
+ * header's pick, kept in the acting cookie, names the team. A slug naming no team of `lang`
+ * falls back to the default. In a language with one team, or none, there is no view (`viewed`
+ * null: the visitor's own), and nothing is read beyond the memo.
  */
-export async function teamView(
-  lang: Lang,
-  slug: string | null,
-): Promise<TeamView> {
+export async function teamView(lang: Lang, slug: string | null): Promise<TeamView> {
   const teams = await teamsVoicing(lang);
   if (teams.length === 0) return { teams, viewed: null, home: null };
   const home = await viewedTeam(lang, null);
-  const named = slug && slug !== home?.slug ? await viewedTeam(lang, slug) : null;
+  const asked = slug ?? (await currentChoice())[lang] ?? null;
+  const named = asked && asked !== home?.slug ? await viewedTeam(lang, asked) : null;
   return { teams, viewed: named ?? home, home: home?.slug ?? null };
+}
+
+/** The slug of the team the header shows as picked in each of `langs` with several teams. */
+export async function pickedTeams(langs: readonly Lang[]): Promise<Partial<Record<Lang, string>>> {
+  const shared = await sharedLangs();
+  const picked: Partial<Record<Lang, string>> = {};
+  for (const lang of langs) {
+    if (!shared.has(lang)) continue;
+    const view = await teamView(lang, null);
+    if (view.viewed) picked[lang] = view.viewed.slug;
+  }
+  return picked;
 }
 
 /**

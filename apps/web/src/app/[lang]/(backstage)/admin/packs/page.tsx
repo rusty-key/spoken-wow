@@ -7,7 +7,6 @@ import PackQueue from "@/components/packs/PackQueue";
 import { Toaster } from "@/components/ui/toast";
 import { Contained, Wide } from "@/components/Width";
 import { historyByPack, listAll, queueOf } from "@/lib/community/store";
-import { allLangs } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -37,7 +36,6 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     <main className="pb-36">
       <AdminHeader
         lang={null}
-        administered={allLangs()}
         global
         tab="packs"
         pendingPacks={pending.length}
