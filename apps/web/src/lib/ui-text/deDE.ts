@@ -10,6 +10,7 @@ const deDE: Dictionary = {
     register: "Registrieren",
     signOut: "Abmelden",
     admin: "Admin",
+    siteAdmin: "Seitenverwaltung",
     voices: "Stimmen",
     pronunciation: "Aussprache",
     reports: "Meldungen",

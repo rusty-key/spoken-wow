@@ -10,6 +10,7 @@ const esES: Dictionary = {
     register: "Registrarse",
     signOut: "Cerrar sesión",
     admin: "Administración",
+    siteAdmin: "Administración del sitio",
     voices: "Voces",
     pronunciation: "Pronunciación",
     reports: "Informes",

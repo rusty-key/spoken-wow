@@ -10,6 +10,7 @@ const frFR: Dictionary = {
     register: "Créer un compte",
     signOut: "Se déconnecter",
     admin: "Administration",
+    siteAdmin: "Administration du site",
     voices: "Voix",
     pronunciation: "Prononciation",
     reports: "Signalements",

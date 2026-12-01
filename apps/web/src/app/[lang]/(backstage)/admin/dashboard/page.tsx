@@ -37,8 +37,7 @@ export default async function Page({
 
   const lang = await adminLang(params, await searchParams, "/admin/dashboard");
   const reading = await readingLang(lang);
-  const global = isAdmin(viewer.role);
-  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} global={global} tab="dashboard" />;
+  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} tab="dashboard" />;
   const t = (await uiText(reading)).dashboard;
   const may = (capability: Capability) => can(viewer, capability, lang);
 
@@ -46,7 +45,7 @@ export default async function Page({
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-        global={global}
+       
         tab="dashboard"
         description={fill(t.lede, { lang: langName(lang) })}
       />

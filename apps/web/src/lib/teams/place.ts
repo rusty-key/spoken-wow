@@ -56,14 +56,33 @@ export function decodeChoice(raw: string | undefined): Record<string, string> {
  * The rewrites serving `/team/lang/...` from `/lang/...`. The first segment may be no page, no
  * language and none of Next's or the public folder's directories, so no other address is taken.
  */
-export function teamRewrites(sections: string[]) {
+function teamParam(sections: string[]): string {
   const reserved = [...sections, "api", "_next", "landing", "icons"].join("|");
   // `$` would be the end of the whole path here, so a segment ends where no slug character follows.
   const end = "(?![a-z0-9-])";
-  const team = `:team((?!(?:${reserved})${end})(?![a-z]{4}${end})${SLUG_SHAPE})`;
+  return `:team((?!(?:${reserved})${end})(?![a-z]{4}${end})${SLUG_SHAPE})`;
+}
+
+export function teamRewrites(sections: string[]) {
+  const team = teamParam(sections);
   const lang = `:lang(${LANG_SHAPE})`;
   return [
     { source: `/${team}/${lang}`, destination: "/:lang" },
     { source: `/${team}/${lang}/:rest*`, destination: "/:lang/:rest*" },
   ];
+}
+
+/**
+ * The site's own administration lives at `/back`, outside every language and team: an address
+ * with either in front is sent there, and so is each page's old address under a team's `/admin`
+ * (release notices and mails name them).
+ */
+export function backRedirects(sections: string[]) {
+  const prefixes = ["", `/:lang(${LANG_SHAPE})`, `/${teamParam(sections)}/:lang(${LANG_SHAPE})`];
+  return prefixes.flatMap((prefix) => [
+    ...(prefix ? [{ source: `${prefix}/back`, destination: "/back", permanent: false }] : []),
+    ...(prefix ? [{ source: `${prefix}/back/:rest*`, destination: "/back/:rest*", permanent: false }] : []),
+    { source: `${prefix}/admin/users`, destination: "/back", permanent: false },
+    { source: `${prefix}/admin/:page(teams|team-releases|packs)`, destination: "/back/:page", permanent: false },
+  ]);
 }

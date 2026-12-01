@@ -18,6 +18,7 @@ export const EN = {
     register: "Register",
     signOut: "Sign out",
     admin: "Admin",
+    siteAdmin: "Site admin",
     voices: "Voices",
     pronunciation: "Pronunciation",
     reports: "Reports",

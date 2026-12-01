@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import { BackHeaderView } from "@/components/AdminHeaderView";
 import LiveTeamPacks from "@/components/releases/LiveTeamPacks";
 import ReviewQueue from "@/components/releases/ReviewQueue";
 import { Toaster } from "@/components/ui/toast";
@@ -26,9 +26,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   return (
     <main className="pb-36">
-      <AdminHeader
-        lang={null}
-        global
+      <BackHeaderView
         tab="team-releases"
         pendingReleases={waiting.length}
         description={t.teamReleasesLede}

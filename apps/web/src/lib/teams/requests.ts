@@ -99,7 +99,7 @@ export async function createRequest(userId: string, input: NewRequest): Promise<
     `${request.email} asked for a team called ${request.teamName} in ${language} (${request.lang}).`,
     ...(request.note ? ["", `Their note: ${request.note}`] : []),
     "",
-    `Review it here: ${SITE}/admin/teams`,
+    `Review it here: ${SITE}/back/teams`,
   ].join("\n");
   // The request is saved by now: a failed lookup costs the admins their email, not the requester the request.
   const addresses = await adminEmails().catch((error: unknown) => {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import { BackHeaderView } from "@/components/AdminHeaderView";
 import PackAdminTable from "@/components/packs/PackAdminTable";
 import PackQueue from "@/components/packs/PackQueue";
 import { Toaster } from "@/components/ui/toast";
@@ -34,9 +34,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   return (
     <main className="pb-36">
-      <AdminHeader
-        lang={null}
-        global
+      <BackHeaderView
         tab="packs"
         pendingPacks={pending.length}
         description={words.packs.adminLede}

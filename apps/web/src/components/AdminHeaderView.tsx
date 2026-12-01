@@ -12,106 +12,60 @@ import { fill } from "@/lib/site-text/format";
 import type { ActingTeamName } from "@/lib/teams/store";
 import { cn } from "@/lib/utils";
 
-export type AdminTab =
-  | "dashboard"
-  | "team"
-  | "release"
-  | "storage"
-  | "import"
-  | "users"
-  | "teams"
-  | "team-releases"
-  | "packs";
+export type AdminTab = "dashboard" | "team" | "release" | "storage" | "import";
 
-const PATHS: Record<AdminTab, string> = {
+export type BackTab = "users" | "teams" | "team-releases" | "packs";
+
+const ADMIN_PATHS: Record<AdminTab, string> = {
   dashboard: "/admin/dashboard",
   team: "/admin",
   release: "/admin/release",
   storage: "/admin/storage",
   import: "/admin/import",
-  users: "/admin/users",
-  teams: "/admin/teams",
-  "team-releases": "/admin/team-releases",
-  packs: "/admin/packs",
 };
 
-/**
- * The top of every admin page: which language and team it acts on, which the header's switch
- * picks, and the tabs.
- *
- * `lang` is null for the site admin's pages that span every language. `teams` names the team
- * acted as in each administered language, since a language can have more than one.
- *
- * `pendingPacks` and `pendingReleases` are a review page's own count, fresher than the one the
- * header was given when the page first loaded; each replaces that one, so the badges agree with it.
- */
-export default function AdminHeaderView({
-  lang,
-  teams,
-  global,
-  tab,
+/** Site administration has no language or team in its address: it spans all of them. */
+export const BACK_PATHS: Record<BackTab, string> = {
+  users: "/back",
+  teams: "/back/teams",
+  "team-releases": "/back/team-releases",
+  packs: "/back/packs",
+};
+
+type TabLink = { href: string; label: string; current: boolean; count?: { value: number; title: string } };
+
+/** A title over a row of tabs, shared by a team's admin pages and the site's. */
+function HeaderShell({
+  badge,
+  title,
   description,
-  pendingPacks: fresh,
-  pendingReleases: freshReleases,
+  tabs,
+  label,
 }: {
-  lang: Lang | null;
-  teams: Partial<Record<Lang, ActingTeamName>>;
-  global: boolean;
-  tab: AdminTab;
+  badge: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
-  pendingPacks?: number;
-  pendingReleases?: number;
+  tabs: TabLink[];
+  label: string;
 }) {
-  const [known, setPendingPacks] = usePendingPacks();
-  const [knownReleases, setPendingReleases] = usePendingReleases();
-  useEffect(() => {
-    if (fresh !== undefined) setPendingPacks(fresh);
-  }, [fresh, setPendingPacks]);
-  useEffect(() => {
-    if (freshReleases !== undefined) setPendingReleases(freshReleases);
-  }, [freshReleases, setPendingReleases]);
-  const pendingPacks = fresh ?? known;
-  const pendingReleases = freshReleases ?? knownReleases;
-  const t = useUiText().admin;
-
-  const tabs: { tab: AdminTab; label: string; count?: { value: number; title: string } }[] = [
-    { tab: "dashboard", label: t.tabs.dashboard },
-    { tab: "team", label: t.tabs.team },
-    { tab: "release", label: t.tabs.release },
-    { tab: "storage", label: t.tabs.storage },
-    { tab: "import", label: t.tabs.import },
-    ...(global
-      ? [
-          { tab: "users" as const, label: t.tabs.users },
-          { tab: "teams" as const, label: t.tabs.teams },
-          { tab: "team-releases" as const, label: t.tabs.teamReleases, count: releasesWaiting(pendingReleases) },
-          { tab: "packs" as const, label: t.tabs.packs, count: packsWaiting(pendingPacks) },
-        ]
-      : []),
-  ];
-
   return (
     <div className="from-primary/7 border-b bg-gradient-to-b to-transparent">
       <Contained className="pt-6">
-        <div>
-          <span className="border-primary/35 bg-primary/10 text-primary-ink rounded-md border px-2 py-0.5 font-mono text-xs">
-            {lang ?? t.everyLanguage}
-          </span>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-balance">
-            <Title lang={lang} team={lang && teams[lang]} tab={tab} />
-          </h1>
-          {description && <p className="text-muted-foreground mt-1 max-w-[65ch] text-sm">{description}</p>}
-        </div>
+        <span className="border-primary/35 bg-primary/10 text-primary-ink rounded-md border px-2 py-0.5 font-mono text-xs">
+          {badge}
+        </span>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+        {description && <p className="text-muted-foreground mt-1 max-w-[65ch] text-sm">{description}</p>}
         {/* Scrolls rather than wraps on a phone: five tabs and a count are wider than one. */}
-        <nav aria-label={t.tabsLabel} className="mt-5 flex gap-1 overflow-x-auto">
+        <nav aria-label={label} className="mt-5 flex gap-1 overflow-x-auto">
           {tabs.map((item) => (
             <LocaleLink
-              key={item.tab}
-              href={PATHS[item.tab]}
-              aria-current={item.tab === tab ? "page" : undefined}
+              key={item.href}
+              href={item.href}
+              aria-current={item.current ? "page" : undefined}
               className={cn(
                 "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-sm font-medium sm:px-3",
-                item.tab === tab
+                item.current
                   ? "border-primary text-foreground"
                   : "text-muted-foreground hover:text-foreground border-transparent",
               )}
@@ -126,27 +80,89 @@ export default function AdminHeaderView({
   );
 }
 
-function Title({ lang, team, tab }: { lang: Lang | null; team: ActingTeamName | null | undefined; tab: AdminTab }) {
+/**
+ * The top of a team's admin pages: the language and team they act on, which the header's switch
+ * picks, and the tabs. `team` is the team acted as, since a language can have more than one.
+ */
+export default function AdminHeaderView({
+  lang,
+  team,
+  tab,
+  description,
+}: {
+  lang: Lang;
+  team: ActingTeamName | undefined;
+  tab: AdminTab;
+  description?: React.ReactNode;
+}) {
   const t = useUiText().admin;
-  if (!lang) {
-    const siteWide: Record<AdminTab, string> = {
-      dashboard: t.tabs.dashboard,
-      team: t.tabs.team,
-      users: t.tabs.users,
-      release: t.tabs.release,
-      storage: t.tabs.storage,
-      import: t.tabs.import,
-      teams: t.tabs.teams,
-      "team-releases": t.tabs.teamReleases,
-      packs: t.tabs.packsTitle,
-    };
-    return siteWide[tab];
-  }
-  if (!team) return fill(t.teamTitle, { lang: langName(lang) });
-  return (
+  const labels: Record<AdminTab, string> = {
+    dashboard: t.tabs.dashboard,
+    team: t.tabs.team,
+    release: t.tabs.release,
+    storage: t.tabs.storage,
+    import: t.tabs.import,
+  };
+  const tabs = (Object.keys(ADMIN_PATHS) as AdminTab[]).map((each) => ({
+    href: ADMIN_PATHS[each],
+    label: labels[each],
+    current: each === tab,
+  }));
+  const title = team ? (
     <>
       {team.name}
       <span className="text-muted-foreground font-normal"> · {langName(lang)}</span>
     </>
+  ) : (
+    fill(t.teamTitle, { lang: langName(lang) })
+  );
+  return <HeaderShell badge={lang} title={title} description={description} tabs={tabs} label={t.tabsLabel} />;
+}
+
+/**
+ * The top of the site's own administration, which no team owns.
+ *
+ * `pendingPacks` and `pendingReleases` are a review page's own count, fresher than the one the
+ * header was given when the page first loaded; each replaces that one, so the badges agree with it.
+ */
+export function BackHeaderView({
+  tab,
+  description,
+  pendingPacks: fresh,
+  pendingReleases: freshReleases,
+}: {
+  tab: BackTab;
+  description?: React.ReactNode;
+  pendingPacks?: number;
+  pendingReleases?: number;
+}) {
+  const [known, setPendingPacks] = usePendingPacks();
+  const [knownReleases, setPendingReleases] = usePendingReleases();
+  useEffect(() => {
+    if (fresh !== undefined) setPendingPacks(fresh);
+  }, [fresh, setPendingPacks]);
+  useEffect(() => {
+    if (freshReleases !== undefined) setPendingReleases(freshReleases);
+  }, [freshReleases, setPendingReleases]);
+  const t = useUiText().admin;
+  const labels: Record<BackTab, string> = {
+    users: t.tabs.users,
+    teams: t.tabs.teams,
+    "team-releases": t.tabs.teamReleases,
+    packs: t.tabs.packs,
+  };
+  const titles: Record<BackTab, string> = { ...labels, packs: t.tabs.packsTitle };
+  const counts: Partial<Record<BackTab, { value: number; title: string }>> = {
+    "team-releases": releasesWaiting(freshReleases ?? knownReleases),
+    packs: packsWaiting(fresh ?? known),
+  };
+  const tabs = (Object.keys(BACK_PATHS) as BackTab[]).map((each) => ({
+    href: BACK_PATHS[each],
+    label: labels[each],
+    current: each === tab,
+    count: counts[each],
+  }));
+  return (
+    <HeaderShell badge={t.everyLanguage} title={titles[tab]} description={description} tabs={tabs} label={t.tabsLabel} />
   );
 }

@@ -10,6 +10,7 @@ const ruRU: Dictionary = {
     register: "Регистрация",
     signOut: "Выйти",
     admin: "Админка",
+    siteAdmin: "Управление сайтом",
     voices: "Голоса",
     pronunciation: "Произношение",
     reports: "Жалобы",

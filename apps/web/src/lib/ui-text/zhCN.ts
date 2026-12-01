@@ -10,6 +10,7 @@ const zhCN: Dictionary = {
     register: "注册",
     signOut: "退出登录",
     admin: "管理",
+    siteAdmin: "站点管理",
     voices: "语音",
     pronunciation: "发音",
     reports: "报告",

@@ -28,13 +28,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   const lang = await adminLang(params, await searchParams, "/admin/import");
   const reading = await readingLang(lang);
-  const global = isAdmin(viewer.role);
-  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} global={global} tab="import" />;
+  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} tab="import" />;
   const t = (await uiText(reading)).admin;
 
   return (
     <main className="pb-36">
-      <AdminHeader lang={lang} global={global} tab="import" description={t.importLede} />
+      <AdminHeader lang={lang} tab="import" description={t.importLede} />
       <Contained className="pt-6">
         <ImportPack key={lang} lang={lang} />
       </Contained>

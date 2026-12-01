@@ -6,7 +6,7 @@ import { discordRedirects } from "./src/lib/discord";
 import { localeRedirects, localeRewrites } from "./src/lib/locale-routes";
 import { pageSections } from "./src/lib/page-sections";
 import { sectionRedirects } from "./src/lib/section-routes";
-import { teamRewrites } from "./src/lib/teams/place";
+import { backRedirects, teamRewrites } from "./src/lib/teams/place";
 
 // The monorepo root, two levels up from apps/web/.
 const repoRoot = path.resolve(__dirname, "..", "..");
@@ -93,7 +93,7 @@ const config: NextConfig = {
   // The old section addresses first, so /enUS/zones/... lands on /places/... in two hops
   // rather than missing both. See src/lib/section-routes.ts.
   async redirects() {
-    return [...discordRedirects, ...sectionRedirects, ...localeRedirects];
+    return [...discordRedirects, ...sectionRedirects, ...backRedirects(pageSections()), ...localeRedirects];
   },
   async rewrites() {
     const sections = pageSections();

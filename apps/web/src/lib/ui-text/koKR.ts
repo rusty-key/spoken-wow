@@ -10,6 +10,7 @@ const koKR: Dictionary = {
     register: "회원가입",
     signOut: "로그아웃",
     admin: "관리자",
+    siteAdmin: "사이트 관리",
     voices: "목소리",
     pronunciation: "발음",
     reports: "신고",

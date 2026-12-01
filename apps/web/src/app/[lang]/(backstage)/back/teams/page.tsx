@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import { BackHeaderView } from "@/components/AdminHeaderView";
 import TeamRequests from "@/components/TeamRequests";
 import TeamsTable from "@/components/TeamsTable";
 import { Wide } from "@/components/Width";
@@ -39,9 +39,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   return (
     <main className="pb-36">
-      <AdminHeader
-        lang={null}
-        global
+      <BackHeaderView
         tab="teams"
         description={t.teamsLede}
       />

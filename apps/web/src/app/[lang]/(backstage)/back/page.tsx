@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import { BackHeaderView } from "@/components/AdminHeaderView";
 import ApiTokenTable from "@/components/ApiTokenTable";
 import LanguageTable from "@/components/LanguageTable";
 import UserSearch from "@/components/UserSearch";
@@ -60,9 +60,7 @@ export default async function Page({
 
   return (
     <main className="pb-36">
-      <AdminHeader
-        lang={null}
-        global
+      <BackHeaderView
         tab="users"
         description={t.usersLede}
       />

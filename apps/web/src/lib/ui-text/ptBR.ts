@@ -10,6 +10,7 @@ const ptBR: Dictionary = {
     register: "Criar conta",
     signOut: "Sair",
     admin: "Administração",
+    siteAdmin: "Administração do site",
     voices: "Vozes",
     pronunciation: "Pronúncia",
     reports: "Relatórios",

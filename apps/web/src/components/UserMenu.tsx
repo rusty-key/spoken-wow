@@ -49,7 +49,7 @@ const NARROW = "(width < 1200px)";
 
 /**
  * How a link relates to the page the reader is on: "page" when it opens that page, "section" when
- * the page is under it (Admin on /admin/packs), so assistive tech hears "current page" only once.
+ * the page is under it (Admin on /admin/release), so assistive tech hears "current page" only once.
  */
 function where(link: MenuLink, path: string): "page" | "section" | null {
   const target = link.href.split("?")[0];
@@ -185,25 +185,28 @@ export default function UserMenu() {
         { href: "/profile", label: t.profile },
       ].filter((link): link is MenuLink => Boolean(link));
 
-  // In the header row rather than the menu: it is where an admin works, not a setting. Any
-  // language the viewer looks after counts, as /admin's own gate does. Admin pages act on the
-  // page's language, so a team's admin on another language's page is taken to their own.
+  // In the header row rather than the menu: it is where an admin works, not a setting. A team's
+  // admin pages act on the page's language, so a team's admin on another language's page is taken
+  // to their own. The site's own administration is apart: it belongs to no language or team.
   const administered = session ? langsWhere({ role, grants }, "admin") : [];
-  const admin: MenuLink[] =
-    administered.length > 0
-      ? [
-          {
-            href: "/admin/dashboard",
-            lang: isAdmin(role) || administered.includes(lang) ? undefined : administered[0],
-            label: t.admin,
-            admin: true,
-            // A team's admin lands on the dashboard, but every admin page is this link's section.
-            section: "/admin",
-            // Always 0 for a team's admin: only a site admin decides packs.
-            count: packsWaiting(pendingPacks),
-          },
-        ]
-      : [];
+  const admin = ([
+    administered.length > 0 && {
+      href: "/admin/dashboard",
+      lang: isAdmin(role) || administered.includes(lang) ? undefined : administered[0],
+      label: t.admin,
+      admin: true,
+      // The link opens the dashboard, but every admin page is this link's section.
+      section: "/admin",
+    },
+    isAdmin(role) && {
+      href: "/back",
+      lang: BASE_LANG,
+      label: t.siteAdmin,
+      admin: true,
+      // Only a site admin decides packs.
+      count: packsWaiting(pendingPacks),
+    },
+  ] as (MenuLink | false)[]).filter((link): link is MenuLink => Boolean(link));
 
   function signOutAndRefresh() {
     setOpen(false);

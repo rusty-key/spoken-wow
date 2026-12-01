@@ -545,8 +545,8 @@ function target(
   if (row.kind.startsWith("report.")) {
     return { href: "/reports?view=all", label: fillFrom(t.report, { id: row.subject ?? "" }) };
   }
-  if (row.kind.startsWith("pack.")) return { href: "/admin/packs", label: t.packs };
-  if (row.kind.startsWith("request.")) return { href: "/admin/teams", label: t.requests };
+  if (row.kind.startsWith("pack.")) return { href: "/back/packs", label: t.packs };
+  if (row.kind.startsWith("request.")) return { href: "/back/teams", label: t.requests };
   if (row.kind.startsWith("contribution.")) {
     return { href: "/contributions", label: fillFrom(t.contribution, { id: row.subject ?? "" }) };
   }

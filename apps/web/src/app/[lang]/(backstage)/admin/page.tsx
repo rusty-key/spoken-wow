@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Who works on the page's language and what each may do there, as a grid. The site admin's list
- * of every user is /admin/users.
+ * of every user is /back.
  *
  * The real access boundary is api/grants and the admin plugin's own routes; this decides
  * only what to draw. A 404 for everyone else: a member has no business learning it exists.
@@ -38,10 +38,9 @@ export default async function Page({
   const administered = langsWhere(viewer, "admin");
   if (!session || !viewer || administered.length === 0) notFound();
 
-  const global = isAdmin(viewer.role);
   const team = await adminLang(params, await searchParams, "/admin");
   const reading = await readingLang(team);
-  if (!administered.includes(team)) return <AdminElsewhere lang={team} reading={reading} global={global} tab="team" />;
+  if (!administered.includes(team)) return <AdminElsewhere lang={team} reading={reading} tab="team" />;
   const t = (await uiText(reading)).admin;
 
   const teams = await viewerTeams(viewer, session.user.id);
@@ -54,10 +53,9 @@ export default async function Page({
     <main className="pb-36">
       <AdminHeader
         lang={team}
-        global={global}
         tab="team"
         description={
-          global
+          isAdmin(viewer.role)
             ? fill(t.teamLedeAdmin, { lang: langName(team) })
             : fill(t.teamLedeOwn, { lang: langName(team) })
         }

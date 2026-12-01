@@ -10,6 +10,7 @@ const zhTW: Dictionary = {
     register: "註冊",
     signOut: "登出",
     admin: "管理",
+    siteAdmin: "網站管理",
     voices: "語音",
     pronunciation: "發音",
     reports: "回報",

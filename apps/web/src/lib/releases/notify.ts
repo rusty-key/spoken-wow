@@ -27,7 +27,7 @@ export async function tellOwnersOfReview(run: ReleaseRun): Promise<void> {
     const text = [
       `${team} released ${what(run)}. It is staged, and players get it once a site owner approves it.`,
       "",
-      `Review it here: ${SITE}/admin/team-releases`,
+      `Review it here: ${SITE}/back/team-releases`,
     ].join("\n");
     for (const address of addresses) void sendEmail(address, `Team release to review: ${team}, ${what(run)}`, text);
   } catch (error) {

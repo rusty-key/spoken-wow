@@ -34,15 +34,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { cloudflare, cloudflare_error: cloudflareError } = query;
   const lang = await adminLang(params, query, "/admin/storage");
   const reading = await readingLang(lang);
-  const global = isAdmin(viewer.role);
-  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} global={global} tab="storage" />;
+  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} tab="storage" />;
   const t = (await uiText(reading)).admin;
 
   return (
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-        global={global}
+       
         tab="storage"
         description={t.storageLede}
       />

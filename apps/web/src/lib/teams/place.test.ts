@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { localeRewrites } from "../locale-routes";
 
-import { teamPath, teamRewrites } from "./place";
+import { backRedirects, teamPath, teamRewrites } from "./place";
 
 /** Next's matching, as locale-routes.test.ts does it: case-insensitive. */
 function route(rules: { source: string; destination: string }[], path: string): string | null {
@@ -44,5 +44,26 @@ describe("the team in the URL", () => {
     expect(teamPath("/deDE/npcs")).toBeNull();
     expect(teamPath("/quests")).toBeNull();
     expect(teamPath("/")).toBeNull();
+  });
+});
+
+describe("the site's administration", () => {
+  const back = backRedirects(sections);
+
+  it("has one address, outside every language and team", () => {
+    expect(route(back, "/deDE/back")).toBe("/back");
+    expect(route(back, "/deDE/back/teams")).toBe("/back/teams");
+    expect(route(back, "/crew-2/enUS/back/packs")).toBe("/back/packs");
+    expect(route(back, "/back")).toBeNull();
+    expect(route(back, "/back/teams")).toBeNull();
+  });
+
+  it("answers the addresses it had under /admin", () => {
+    expect(route(back, "/admin/users")).toBe("/back");
+    expect(route(back, "/admin/team-releases")).toBe("/back/team-releases");
+    expect(route(back, "/deDE/admin/packs")).toBe("/back/packs");
+    expect(route(back, "/crew-2/deDE/admin/teams")).toBe("/back/teams");
+    expect(route(back, "/admin/release")).toBeNull();
+    expect(route(back, "/deDE/admin")).toBeNull();
   });
 });

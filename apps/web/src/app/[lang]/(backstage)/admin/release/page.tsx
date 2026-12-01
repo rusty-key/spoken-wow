@@ -35,8 +35,7 @@ export default async function Page({
 
   const lang = await adminLang(params, await searchParams, "/admin/release");
   const reading = await readingLang(lang);
-  const global = isAdmin(viewer.role);
-  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} global={global} tab="release" />;
+  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} tab="release" />;
   const t = (await uiText(reading)).admin;
   const closed = releasesClosedFor(await actingTeamRow(lang));
 
@@ -44,7 +43,7 @@ export default async function Page({
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-        global={global}
+       
         tab="release"
         description={fill(t.releaseLede, { lang: langName(lang) })}
       />
