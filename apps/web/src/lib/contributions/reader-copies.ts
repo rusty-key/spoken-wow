@@ -17,7 +17,7 @@ import { PARTICLE_PAIRS } from "@/lib/player-words";
 
 import type { Finding } from "./checks";
 import { parseEnvelope, type Envelope } from "./envelope";
-import { detemplated, detemplatedKeeping, readerWords, type ReaderWord } from "./reader";
+import { detemplated, detemplatedKeeping, raceWordsOf, readerWords, type ReaderWord } from "./reader";
 
 /** Another row of the same key and language, as its client sent it. */
 export type Copy = { id: number; raw: string };
@@ -64,11 +64,15 @@ function patternOf(text: string, words: readonly ReaderWord[]): RegExp | null {
 
 type Reader = { race: string[]; class: string[]; label: Record<ReaderWord["kind"], string> };
 
-/** The class and race words a reader's client shows, in lower case. */
+/**
+ * The class and race words a reader's client shows, in lower case. A race includes the short word
+ * its lines use, so the two zhCN branches that both say 天裔 count as one race and not as each
+ * other's witness.
+ */
 function readerOf(fields: Record<string, string>): Reader {
   const words = (...keys: string[]) => keys.flatMap((key) => (fields[key] ? [fields[key].toLowerCase()] : []));
   return {
-    race: words("readerRace"),
+    race: words("readerRace").flatMap((race) => raceWordsOf(race).map((word) => word.toLowerCase())),
     class: words("readerClass", "readerClassMale", "readerClassFemale"),
     label: { race: fields.readerRace ?? "", class: fields.readerClass ?? "" },
   };

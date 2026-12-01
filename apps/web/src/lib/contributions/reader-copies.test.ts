@@ -200,4 +200,16 @@ describe("judgeReaderWords", () => {
     expect(judgeReaderWords({ ...undead, text: `${undead.text} ` }, [orc])).toBeNull();
     expect(judgeReaderWords({ ...undead, text: undead.text!.replace("수선해", "고쳐") }, [orc])).toBeNull();
   });
+
+  it("counts the two zhCN branches that say 天裔 as one race", () => {
+    // 战士 is the line's own; 天裔 is the reader's race, which either branch's client shows.
+    const line = "天裔，战士的训练场就在城门附近。";
+    const where = quest(9123, "accept");
+    const warrior = row(line, { race: "高阶会天裔", class: "战士", classID: "1" }, where, "zhCN");
+    const mage = row(line, { race: "塑风者天裔", class: "法师", classID: "8" }, where, "zhCN");
+    expect(warrior.text).toBe("$R，$C的训练场就在城门附近。");
+    expect(mage.text).toBe("$R，战士的训练场就在城门附近。");
+
+    expect(judgeReaderWords(warrior, [mage])?.text).toBe("$R，战士的训练场就在城门附近。");
+  });
 });

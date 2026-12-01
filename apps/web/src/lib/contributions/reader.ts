@@ -256,3 +256,8 @@ export function detemplatedKeeping(envelope: Envelope, kept: ReadonlySet<number>
     return kept.has(at) ? word.word : word.token;
   });
 }
+
+/** The words a client answering `race` shows for it: the answer, and the shorter word the game's own lines use. */
+export function raceWordsOf(race: string): string[] {
+  return [race, ...(RACE_WORDS.get(race) ?? [])];
+}
