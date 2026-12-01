@@ -22,9 +22,10 @@ local WINDOWS = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFra
 local PISSED_VISITS, PISSED_WINDOW = 3, 10
 -- The game greets as an NPC is selected; a window it opens within this long is the same greeting.
 local SELECT_GRACE = 3
--- An addon's sound has no position, so it is as loud from across the street as up close. Beyond
--- the client's longest distance check (about 28 yards) a selected NPC's greeting is left unsaid.
-local GREET_RANGE = 4
+-- An addon's sound has no position, so it is as loud from across the street as up close. A pack
+-- carries quieter copies (BarkLevels); the client tells an addon only whether a unit is within
+-- about 10 yards (check 3) or 28 (check 4), so those pick the copy.
+local NEAR_CHECK, MID_CHECK = 3, 4
 -- After the last window hides, how long the NPC may open another and still be the same visit: a
 -- quest accepted or turned in closes its window, and the next one comes back from the server.
 local REVISIT_GRACE = 0.5
@@ -155,7 +156,26 @@ end
 
 --- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length, or
 --- false while the NPC's model is still loading.
-local function Say(guid, kinds)
+local function Within(unit, check)
+    local ok, inside = pcall(CheckInteractDistance or error, unit, check)
+    return not ok or inside
+end
+
+--- The quieter copy for an NPC at `unit`'s distance, or nil for full volume.
+local function LevelOf(module, unit)
+    if not unit or Within(unit, NEAR_CHECK) then
+        return nil
+    end
+    local wanted = Within(unit, MID_CHECK) and "mid" or "far"
+    for _, level in ipairs(module.BarkLevels or {}) do
+        if level == wanted then
+            return level
+        end
+    end
+end
+
+--- `unit` is where the NPC stands, for its distance; nil plays at full volume.
+local function Say(guid, kinds, unit)
     local module = GetTime() >= busyUntil and Barks:IsOn() and Barks:Module()
     if not module then
         return nil
@@ -180,6 +200,10 @@ local function Say(guid, kinds)
     end
     local path = format([[Interface\AddOns\%s\%s]], module.METADATA and module.METADATA.AddonName or "",
         module:GetSoundPath(file, Enums.SoundEvent.NPCBark))
+    local level = LevelOf(module, unit)
+    if level then
+        path = path:gsub("([\\/])barks([\\/])", "%1barks-" .. level .. "%2", 1)
+    end
     -- Not on Dialog: Spoken silences that channel as an NPC's window opens, which would take ours too.
     local channel = Player.source and Player.source:GetChannel() or "Master"
     if not PlaySoundFile(path, channel) then
@@ -189,10 +213,10 @@ local function Say(guid, kinds)
     return length
 end
 
-local function Greet(guid, kinds)
-    local length = Say(guid, kinds)
+local function Greet(guid, kinds, unit)
+    local length = Say(guid, kinds, unit)
     if length == false then
-        pending = { guid = guid, kinds = kinds }
+        pending = { guid = guid, kinds = kinds, unit = unit }
         NPCModel:Prime(guid, "npc")
     elseif length and kinds[1] ~= "pissed" then
         greetingUntil = GetTime() + length
@@ -201,7 +225,7 @@ local function Greet(guid, kinds)
 end
 
 --- A visit or a selection of the NPC: greets, or grumbles on the third in a short while.
-local function Approach(guid, shop)
+local function Approach(guid, shop, unit)
     local now, recent = GetTime(), {}
     for _, at in ipairs(visits[guid] or {}) do
         if now - at < PISSED_WINDOW then recent[#recent + 1] = at end
@@ -210,7 +234,7 @@ local function Approach(guid, shop)
     visits[guid] = recent
     pending = nil
     -- The shopkeeper's lines are in a shopkeeper's set already; `shop` is for one known by type.
-    Greet(guid, #recent >= PISSED_VISITS and { "pissed" } or shop and { "greeting", "shop" } or { "greeting" })
+    Greet(guid, #recent >= PISSED_VISITS and { "pissed" } or shop and { "greeting", "shop" } or { "greeting" }, unit)
 end
 
 local function Opened(event)
@@ -228,7 +252,7 @@ local function Opened(event)
     if greetedAt[guid] and GetTime() - greetedAt[guid] < SELECT_GRACE then
         return
     end
-    Approach(guid, event == "MERCHANT_SHOW")
+    Approach(guid, event == "MERCHANT_SHOW", "npc")
 end
 
 local function Selected()
@@ -236,13 +260,11 @@ local function Selected()
     if not (guid and Utils:GetCreatureIDFromGUID(guid)) or UnitIsPlayer("target") or UnitCanAttack("player", "target") then
         return
     end
-    local ok, inRange = pcall(CheckInteractDistance or error, "target", GREET_RANGE)
-    local near = not ok or inRange
-    if not near or visit == guid then
+    if visit == guid then
         return
     end
     greetedAt[guid] = GetTime()
-    Approach(guid, false)
+    Approach(guid, false, "target")
 end
 
 local function AnyWindowShown()
@@ -293,9 +315,9 @@ function Barks:Setup()
     -- A greeting that waited for the NPC's model says itself once the model is in.
     table.insert(NPCModel.onLoaded, function(guid)
         if pending and pending.guid == guid then
-            local kinds = pending.kinds
+            local kinds, unit = pending.kinds, pending.unit
             pending = nil
-            Greet(guid, kinds)
+            Greet(guid, kinds, unit)
         end
     end)
     local frame = CreateFrame("Frame")

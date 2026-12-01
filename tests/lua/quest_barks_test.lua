@@ -29,6 +29,7 @@ VO.DataModules:Register("TestPack", {
     BarkPoolsByType = { ["orc-female-standard"] = { greeting = { "n1-orc-v1" }, shop = { "n5-orc-v1" },
         farewell = { "n2-orc-v1" }, pissed = { "n3-orc-v1" } } },
     BarkMuteFiles = { 557764, 557771 },
+    BarkLevels = { "mid", "far" },
     BarkTypeByNPCID = {},
     BarkDefaultFlavor = { ["orc-female"] = "standard" },
     BodyByModelFileID = { [9001] = "orc-female" },
@@ -211,11 +212,21 @@ Spoken:StopAll()
 CloseAll()
 stub.Advance(15)
 
+-- An addon's sound has no position: a farther NPC plays a quieter copy the pack carries.
+local yards = 20
+_G.CheckInteractDistance = function(_, index) return yards <= (index == 3 and 10 or 28) end
 Reset()
-inRange = false
 stub.FireEvent("PLAYER_TARGET_CHANGED")
 stub.Advance(0.1)
-Expect("an NPC selected from afar, where ours would be too loud, says nothing", Bark("n"), false)
+Expect("an NPC selected from 20 yards plays the quieter copy", table.concat(world.played, " "):find("barks-mid/", 1, true) ~= nil, true)
+stub.Advance(15)
+Reset()
+yards = 40
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("...and from 40 yards the quietest", table.concat(world.played, " "):find("barks-far/", 1, true) ~= nil, true)
+stub.Advance(15)
+_G.CheckInteractDistance = function() return inRange end
 inRange = true
 world.npcFriendly = false
 stub.FireEvent("PLAYER_TARGET_CHANGED")
