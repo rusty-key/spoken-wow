@@ -31,8 +31,8 @@ export async function GET() {
     languageStates(),
   ]);
   const admin = isAdmin(session?.user.role);
-  // Somebody on a team is offered only its languages, switched off ones included, as they may
-  // open those; the public pages of the rest stay open to a visitor, who works in none.
+  // A grant holder is offered only their languages, switched off ones included since they may open
+  // those. A visitor still gets every public page.
   const [viewer, shared] = await Promise.all([session && !admin ? viewerOf(session) : null, sharedLangs()]);
   const offered = (code: string, enabled: boolean) =>
     seesBackstage(viewer) ? worksIn(viewer, code) : enabled || admin;

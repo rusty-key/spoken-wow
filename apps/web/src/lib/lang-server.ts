@@ -120,9 +120,8 @@ export async function requestPlace(lang: Lang): Promise<Place> {
 }
 
 /**
- * For every page showing a team's work: somebody whose address names a team they may not see (in
- * a language with several, any but the one they act in) is sent to the same page of their own
- * team, and anybody in no team gets a 404.
+ * For every page showing a team's work: somebody on a team they may not see is sent to the same
+ * page of their own team, and anybody in no team gets a 404.
  */
 export async function requireSeenTeam(lang: Lang): Promise<void> {
   const { maySeeTeam, ownPlace } = await import("@/lib/teams/viewing");

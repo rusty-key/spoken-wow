@@ -8,7 +8,7 @@
  */
 import { BASE_LANG, LANG_SHAPE } from "../lang";
 
-/** The request header with the address a page was asked for, query included, for a redirect to the same page of another team. */
+/** The request header with the address a page was asked for, query included: a redirect to another team keeps both. */
 export const REST_HEADER = "x-spoken-rest";
 
 /** The header the middleware hands a request with the address naming its team, as a page's path. */

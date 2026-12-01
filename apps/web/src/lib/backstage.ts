@@ -16,9 +16,8 @@ import { currentSession } from "@/lib/session";
 
 /**
  * Sends somebody signed out to sign in, a member without a grant to their profile, and somebody
- * with no grant in `lang` to the same page of a language they work in: a team sees only its own
- * languages. Checks the address's team too: a client navigation between teams of one language
- * skips the layout.
+ * with no grant in `lang` to the same page of a language they work in. Checks the address's team
+ * too: a client navigation between teams of one language skips the layout.
  */
 export async function requireBackstage(lang: Lang): Promise<void> {
   const place = await pagePlace(lang);
@@ -28,8 +27,8 @@ export async function requireBackstage(lang: Lang): Promise<void> {
   if (!viewer || !seesBackstage(viewer)) redirect(localeHref(place, "/profile"));
   if (!worksIn(viewer, lang)) {
     const { ownPlace } = await import("@/lib/teams/viewing");
-    // Only to a language they hold a grant in: a team being deleted still lists them as a member,
-    // and sending them there would send them back here, forever.
+    // A team being deleted still lists them as a member, without a grant: sent there, they would
+    // be sent back here forever.
     const own = await ownPlace(lang);
     const to = own && worksIn(viewer, own.lang) ? own : { lang: viewer.grants[0].lang as Lang, team: null };
     redirect(localeHref(to, await askedPath()));
@@ -38,9 +37,8 @@ export async function requireBackstage(lang: Lang): Promise<void> {
 }
 
 /**
- * The language an explorer's route reads, or the answer it gives instead: 401 signed out, 403
- * without a grant in it, and langParam's for a language the site does not serve. Sign-in is
- * asked first, so a caller signed out learns nothing of which languages exist.
+ * The language an explorer's route reads, or its refusal. Sign-in is asked first, so a caller
+ * signed out learns nothing of which languages exist.
  */
 export async function explorerLang(
   request: Request,
