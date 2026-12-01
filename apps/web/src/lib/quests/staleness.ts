@@ -23,9 +23,9 @@ import { currentConfig } from "../generation/settings";
 import { overrideOf } from "./override";
 import type { LineOverride } from "./override";
 import { readOverrides } from "./overrides";
-import type { Provider } from "../generation/providers";
+import type { TakeProvider } from "../generation/providers";
 
-type Row = { file: string; spokenHash: string | null; provider: Provider };
+type Row = { file: string; spokenHash: string | null; provider: TakeProvider };
 
 /**
  * Of these files, the ones whose live take was made from different text.
@@ -79,7 +79,8 @@ export async function staleAmong(
 
   const stale = new Set<string>();
   for (const row of rows) {
-    if (!row.spokenHash) continue;
+    // An imported take has no hash: nothing recorded what text it was voiced from.
+    if (!row.spokenHash || row.provider === "import") continue;
     const line = lines.get(row.file);
     if (!line) continue;
     const text = overrideOf(overrides, row.file)?.text ?? line.text;

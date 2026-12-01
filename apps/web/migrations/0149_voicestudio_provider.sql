@@ -2,7 +2,7 @@
 
 alter table "take" drop constraint if exists "take_provider_check";
 alter table "take" add constraint "take_provider_check"
-  check ("provider" in ('elevenlabs', 'fish', 'voicestudio'));
+  check ("provider" in ('elevenlabs', 'fish', 'import', 'voicestudio'));
 
 alter table "regeneration_job" drop constraint if exists "regeneration_job_provider_check";
 alter table "regeneration_job" add constraint "regeneration_job_provider_check"

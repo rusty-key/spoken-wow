@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { madeByFacets, madeByMatches, madeByOf, modelLabel } from "./made-by";
 
 describe("modelLabel", () => {
+  it("names an imported take for where it came from, which had no model", () => {
+    expect(modelLabel("import", null)).toBe("import");
+  });
+
   it("drops the prefix that only repeats the provider", () => {
     expect(modelLabel("elevenlabs", "eleven_v3")).toBe("eleven:v3");
     expect(modelLabel("elevenlabs", "eleven_multilingual_v2")).toBe("eleven:multilingual_v2");

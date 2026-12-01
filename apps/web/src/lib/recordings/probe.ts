@@ -25,11 +25,11 @@ const FFPROBE = process.env.FFPROBE_PATH ?? "ffprobe";
 const MIN_SECONDS = 0.3;
 const MAX_SECONDS = 10 * 60;
 
-export type Probed = { format: RecordingFormat; durationSec: number } | { error: string };
+export type Probed = { format: RecordingFormat; durationSec: number; sampleRate?: number; channels?: number } | { error: string };
 
 type FfprobeJson = {
   format?: { format_name?: string; duration?: string };
-  streams?: { codec_type?: string; codec_name?: string }[];
+  streams?: { codec_type?: string; codec_name?: string; sample_rate?: string; channels?: number }[];
 };
 
 /** Which format a probe describes, or why it is not one a pack can carry. Pure, for tests. */
@@ -53,7 +53,14 @@ export function readProbe(json: FfprobeJson): Probed {
   if (durationSec > MAX_SECONDS) {
     return { error: `is ${Math.round(durationSec / 60)} minutes long; one line is at most ${MAX_SECONDS / 60}` };
   }
-  return { format, durationSec: Math.round(durationSec * 1000) / 1000 };
+  const sampleRate = Number(audio[0].sample_rate);
+  const channels = Number(audio[0].channels);
+  return {
+    format,
+    durationSec: Math.round(durationSec * 1000) / 1000,
+    ...(sampleRate > 0 ? { sampleRate } : {}),
+    ...(channels > 0 ? { channels } : {}),
+  };
 }
 
 export async function probeRecording(file: string): Promise<Probed> {
@@ -61,7 +68,7 @@ export async function probeRecording(file: string): Promise<Probed> {
   try {
     ({ stdout } = await execFileAsync(FFPROBE, [
       "-v", "error",
-      "-show_entries", "format=format_name,duration:stream=codec_type,codec_name",
+      "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,sample_rate,channels",
       "-of", "json",
       file,
     ]));

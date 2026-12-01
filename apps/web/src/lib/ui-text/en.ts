@@ -50,6 +50,23 @@ export const EN = {
     tabsLabel: "Admin",
     storageLede:
       "Where your team's audio is kept. Connect your own S3-compatible bucket (R2, S3, B2, Wasabi, GCS, MinIO) and send new takes there instead of Spoken's archive.",
+    importLede: "Bring in a quests pack your team built before joining Spoken. Each clip becomes your team's live take of its line; a line you have voiced here since is kept.",
+    importPack: {
+      pickFolder: "Choose a pack folder",
+      pickZip: "Choose a zip",
+      reading: "Reading {name}…",
+      checking: "Checking {n} clips…",
+      noPack: "No quests pack in what you chose. Choose the pack's own folder, or the folder holding several.",
+      clips: "{n} clips",
+      toImport: "{n} will become live takes",
+      unmatched: "{n} match no line, skipped",
+      skipped: "{n} same as or older than your live take, skipped",
+      files: "{n} files skipped: not in the pack's length table, or missing",
+      start: "Import {n} clips",
+      sending: "{done} of {n} sent",
+      done: "Done: {imported} imported, {skipped} skipped.",
+      failed: "{n} failed:",
+    },
     teamReleasesLede:
       "A release of a team that is not official builds and uploads its packs, then waits here. Nothing reaches the Spoken Manager until you approve it, and each new version waits for you again.",
     teamsLede:
@@ -60,6 +77,7 @@ export const EN = {
       users: "Users",
       release: "Release",
       storage: "Storage",
+      import: "Import",
       teams: "Teams",
       teamReleases: "Team releases",
       packs: "Packs",
@@ -100,6 +118,7 @@ export const EN = {
     folded: {
       "take.generated": "generated {n} takes",
       "take.restored": "restored {n} older takes",
+      "take.imported": "imported {n} takes",
       "take.acked": "marked {n} takes fine after a pronunciation change",
       "recording.uploaded": "recorded {n} lines",
       "contribution.resolved": "{status} {n} contributions",
@@ -1884,11 +1903,13 @@ export const EN = {
         batch: "take",
         marks: "file",
         stops: "batch",
+        imports: "take",
       },
       many: {
         batch: "takes",
         marks: "files",
         stops: "batches",
+        imports: "takes",
       },
       /** The lines a stopped batch cancelled. */
       lineOne: "line",
@@ -1904,6 +1925,8 @@ export const EN = {
       credits: "{n} credits",
       takeRestored: "restored take v{version}",
       takeRestoredOver: "restored take v{version} over v{from}",
+      takeImported: "imported take v{version}",
+      importQuests: "imported the {pack} pack",
       takeEncodeFailed: "could not encode take v{version} for its pack",
       recordingUploaded: "recorded v{version}",
       recordingRemoved: "removed recording v{version}",

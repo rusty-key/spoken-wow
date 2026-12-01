@@ -8,7 +8,7 @@
  * The model is harmless, but the author is a person's name against every line they made,
  * and a visitor has no use for either.
  */
-import type { Provider } from "@/lib/generation/providers";
+import type { Provider, TakeProvider } from "@/lib/generation/providers";
 
 export type MadeBy = {
   /** "eleven:v3", "fish:2.1-pro-free". Also the filter's value, so a link reads the same. */
@@ -46,14 +46,16 @@ const MODEL_PREFIX: Record<Provider, RegExp | null> = {
  * `unknown` when the take recorded none, which is every clip the CLI imported: saying
  * nothing would read as "the provider's only model", which ElevenLabs has never had.
  */
-export function modelLabel(provider: Provider, modelId: string | null): string {
+export function modelLabel(provider: TakeProvider, modelId: string | null): string {
+  // A pack's clips came with no model: "import:unknown" would promise one.
+  if (provider === "import") return "import";
   if (!modelId) return `${SHORT[provider]}:unknown`;
   const prefix = MODEL_PREFIX[provider];
   return `${SHORT[provider]}:${prefix ? modelId.replace(prefix, "") : modelId}`;
 }
 
 export function madeByOf(row: {
-  provider: Provider;
+  provider: TakeProvider;
   modelId: string | null;
   createdBy: string | null;
   createdByName: string | null;

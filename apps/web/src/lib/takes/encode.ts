@@ -23,7 +23,7 @@ import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 
-import { filterArgs, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
+import { filterArgs, inputFormat, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
 import { withLocalCopy } from "./bytes";
 
 /** The profile a team that picked none ships. */
@@ -65,7 +65,7 @@ export const ENCODERS: Encoders = { ffmpeg: "ffmpeg", oggenc: "oggenc" };
  * an uncaught exception that takes the server down. Either failing kills both.
  */
 export async function encodeOgg(master: string, profile: string = PROFILE, tools: Encoders = ENCODERS): Promise<Buffer> {
-  const input = ["-f", "mp3", "-i", master];
+  const input = ["-f", await inputFormat(master), "-i", master];
   return encodeOggFrom([...input, ...(await filterArgs(profile, input, tools.ffmpeg))], tools);
 }
 
@@ -186,7 +186,20 @@ async function encodeAndRecord(
   profile: string,
   lang: Lang | undefined,
 ): Promise<Encoding> {
-  const encoded = await encodeOgg(master, profile);
+  return recordEncoding(source, sha256, profile, await encodeOgg(master, profile), lang);
+}
+
+/**
+ * Keep `encoded` as `sha256`'s encoding in `profile` and record it. An imported clip already in
+ * the profile is its own encoding, so it ships byte for byte as players had it.
+ */
+export async function recordEncoding(
+  source: Source,
+  sha256: string,
+  profile: string,
+  encoded: Buffer,
+  lang: Lang | undefined,
+): Promise<Encoding> {
   const durationSec = oggDurationSec(encoded);
   if (!(durationSec > 0)) throw new Error("the Ogg has no length: the take may hold no audio");
   const encodedSha256 = sha256Of(encoded);

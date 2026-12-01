@@ -26,7 +26,7 @@ import { asTeamOf, readAs, type TeamId } from "@/lib/teams/store";
 
 import { historyDirOf } from "./adapters";
 import type { Source } from "@/lib/sections";
-import type { Provider } from "@/lib/generation/providers";
+import type { TakeProvider } from "@/lib/generation/providers";
 
 export type Take = {
   version: number;
@@ -38,7 +38,7 @@ export type Take = {
   credits: number | null;
   /** Dollars, for a fish.audio take. Never summed with credits. */
   costUsd: number | null;
-  provider: Provider;
+  provider: TakeProvider;
   modelId: string | null;
   createdAt: string;
   createdByName: string | null;
@@ -80,7 +80,7 @@ export type LiveTake = {
   credits: number | null;
   durationSec: number | null;
   bytes: number;
-  provider: Provider;
+  provider: TakeProvider;
   modelId: string | null;
   voiceId: string | null;
   createdAt: Date;
