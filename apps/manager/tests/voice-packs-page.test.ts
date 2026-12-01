@@ -60,12 +60,20 @@ function draw(state: State): string {
   return renderToStaticMarkup(createElement(StoreContext.Provider, { value: { state, actions } }, createElement(VoicePacksPage)))
 }
 
-/** The text of the section headed `title`. */
+/** The rows titled `title`, every team's, in the order the list shows them. */
 function section(html: string, title: string): string {
-  const start = html.indexOf(`>${title}</h2>`)
+  const rows = html.split('<li class="row pack-row">').slice(1).map((r) => r.slice(0, r.indexOf('</li>')))
+  const titled = rows.filter((r) => r.includes(`<span class="row-title">${title}</span>`))
+  expect(titled.length).toBeGreaterThan(0)
+  return titled.join('\n')
+}
+
+/** The list from the heading `name` to the next heading. */
+function team(html: string, name: string): string {
+  const start = html.indexOf(`<li class="row-label">${name}</li>`)
   expect(start).toBeGreaterThan(-1)
-  const end = html.indexOf('</section>', start)
-  return html.slice(start, end)
+  const end = html.indexOf('<li class="row-label">', start + 1)
+  return html.slice(start, end < 0 ? undefined : end)
 }
 
 afterEach(() => setUiLanguage('enUS'))
@@ -122,13 +130,13 @@ describe('Voice Packs: every language, and who made each pack', () => {
     expect(draw(stateFor(LISTING, { voiceLanguage: 'jaJP' }))).toContain('由 Nihongo 制作')
   })
 
-  it('groups a section with two teams under their names, official first, and gives one team no heading', () => {
+  it('lists each team under its name, official first, and gives one team no heading', () => {
     const html = draw(stateFor(LISTING, { voiceLanguage: 'deDE' }))
-    const places = section(html, 'Places')
-    expect(places).toContain('<li class="row-label">Official</li>')
-    expect(places).toContain('<li class="row-label">Stimmen</li>')
-    expect(places.indexOf('>Official<')).toBeLessThan(places.indexOf('>Stimmen<'))
-    expect(section(html, 'Readables')).not.toContain('<li class="row-label">')
+    expect(html.indexOf('<li class="row-label">Official</li>')).toBeGreaterThan(-1)
+    expect(html.indexOf('<li class="row-label">Official</li>')).toBeLessThan(html.indexOf('<li class="row-label">Stimmen</li>'))
+    expect(team(html, 'Official')).toContain('<span class="row-title">Readables</span>')
+    expect(team(html, 'Stimmen')).toContain('<span class="row-title">Places</span>')
+    expect(draw(stateFor(LISTING, { voiceLanguage: 'frFR' }))).not.toContain('<li class="row-label">')
   })
 })
 
@@ -221,9 +229,9 @@ describe('Voice Packs: the Author filter', () => {
     expect(authorPills(html)).toContain('aria-pressed="true">Stimmen<')
     const places = section(html, 'Places')
     expect(places).toContain('by Stimmen')
-    expect(places).not.toContain('<li class="row-label">')
+    expect(html).not.toContain('<li class="row-label">')
     expect(places.split('Not Installed').length - 1).toBe(1)
-    expect(html).not.toContain('>Readables</h2>')
+    expect(html).not.toContain('<span class="row-title">Readables</span>')
   })
 
   it("shows a team whose slug is 'all' as that team, not as All", () => {
@@ -239,8 +247,8 @@ describe('Voice Packs: the Author filter', () => {
   it('reads a saved team with no packs left as All', () => {
     const html = draw(stateFor(LISTING, { voiceLanguage: 'deDE', voiceAuthors: { deDE: 'gone' } }))
     expect(authorPills(html)).toContain('aria-pressed="true">All<')
-    expect(section(html, 'Places')).toContain('<li class="row-label">Stimmen</li>')
-    expect(html).toContain('>Readables</h2>')
+    expect(team(html, 'Stimmen')).toContain('<span class="row-title">Places</span>')
+    expect(html).toContain('<span class="row-title">Readables</span>')
   })
 })
 

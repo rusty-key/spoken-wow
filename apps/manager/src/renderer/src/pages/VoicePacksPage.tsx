@@ -1,10 +1,12 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
 import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
+import { IconAlert, IconCheck, IconGear, IconX } from '../components/Icons'
+import { JobBar } from '../components/JobBar'
 import { NoGame } from '../components/EmptyGames'
 import { NotesModal } from '../components/NotesModal'
 import { PackRow } from '../components/PackRow'
@@ -48,7 +50,6 @@ export function VoicePacksPage(): ReactNode {
   const inLang = voices.filter((p) => p.lang === chosen)
   const releasedInLang = releasedVoices.filter((p) => p.lang === chosen)
   const shown = [...releasedInLang, ...shelved.filter((p) => p.lang === chosen)]
-  const shownAuthors = authorsOf(shown)
   const authors = authorsOf(releasedInLang)
   const author = chosenAuthor(state.settings.voiceAuthors[chosen], authors)
   const byAuthor = (p: Product): boolean => author === ALL_AUTHORS || authors.keyOf(p) === author
@@ -74,6 +75,14 @@ export function VoicePacksPage(): ReactNode {
       for (const p of todo) await actions.install(game.id, p.id)
     })()
   }
+  // A section with nothing released still shows its first product, as not released; under one team's name it would
+  // read as that team's.
+  const listed = SECTIONS.flatMap((section) => {
+    const some = shown.filter((p) => p.section === section)
+    if (some.length > 0) return some.filter(byAuthor)
+    return author === ALL_AUTHORS ? inLang.filter((p) => p.section === section).slice(0, 1) : []
+  })
+  const groups = groupByAuthor(listed, authorsOf(listed))
   const showInstallAll = chips.some((c) => c.code === chosen && withRelease.has(c.code))
 
   return (
@@ -139,29 +148,11 @@ export function VoicePacksPage(): ReactNode {
               {S.common.notReleased}. {S.voices.nothingReleased}
             </p>
           ) : (
-            <div className="sections">
-              {SECTIONS.map((section) => {
-                const all = inLang.filter((p) => p.section === section)
-                const some = shown.filter((p) => p.section === section)
-                // With nothing released, the section still shows its first product, as not released.
-                const groups = some.length > 0 ? groupByAuthor(some.filter(byAuthor), shownAuthors) : all.slice(0, 1).map((p) => ({ author: null, rows: [p] }))
-                if (groups.length === 0) return null
-                const meta = S.voices.sections[section]
-                return (
-                  <section key={section} className="card section" aria-labelledby={`sec-${section}`}>
-                    <header className="section-head">
-                      <h2 id={`sec-${section}`}>{meta.title}</h2>
-                      <p>{meta.text}</p>
-                    </header>
-                    <ul className="list">
-                      {groups.map(({ author, rows }) => (
-                        <AuthorRows key={author?.key ?? ''} heading={groups.length > 1 && author ? authorName(author) : null} rows={rows} gameId={game.id} writable={game.writable} />
-                      ))}
-                    </ul>
-                  </section>
-                )
-              })}
-            </div>
+            <ul className="card list">
+              {groups.map(({ author, rows }) => (
+                <AuthorRows key={author.key} heading={groups.length > 1 ? authorName(author) : null} rows={rows} gameId={game.id} writable={game.writable} />
+              ))}
+            </ul>
           )}
         </div>
       </section>
@@ -214,31 +205,191 @@ export function authorName(author: Author): string {
   return author.name ?? S.voices.pageAuthor
 }
 
-/** One author's rows of a section: the bundle, then the split packs. */
 function AuthorRows({ heading, rows, gameId, writable }: { heading: string | null; rows: Product[]; gameId: string; writable: boolean }): ReactNode {
-  const bundle = rows.filter((p) => p.pack === 'all' || p.pack === undefined)
-  const split = rows.filter((p) => p.pack && p.pack !== 'all')
   return (
     <>
       {heading !== null && <li className="row-label">{heading}</li>}
-      {bundle.map((p) => (
-        <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />
-      ))}
-      {split.length > 0 && (
-        <li className="row-label" aria-hidden="true">
-          {S.voices.splitHint}
-        </li>
-      )}
-      {split.map((p) => (
-        <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />
-      ))}
+      {SECTIONS.map((section) => {
+        const own = rows.filter((p) => p.section === section)
+        if (section !== 'quests') return own.map((p) => <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />)
+        const bundle = own.find((p) => p.pack === 'all') ?? null
+        const sides = own.filter((p) => p.pack !== 'all')
+        if (sides.length > 0) return <QuestsRow key="quests" bundle={bundle} sides={sides} gameId={gameId} writable={writable} />
+        return bundle && <VoiceRow key={bundle.id} product={bundle} gameId={gameId} writable={writable} />
+      })}
     </>
   )
 }
 
 function packName(p: Product): string {
-  if (p.section === 'quests' && p.pack) return S.voices.packNames[p.pack]
+  if (p.section === 'quests' && p.pack && p.pack !== 'all') return S.voices.packNames[p.pack]
   return S.voices.sections[p.section ?? 'quests'].title
+}
+
+/** With every part ticked and none installed, Install takes the bundle: one download instead of four. */
+function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null; sides: Product[]; gameId: string; writable: boolean }): ReactNode {
+  const { state, actions } = useStore()
+  const stateOf = (p: Product): ProductStatus['state'] => statusOf(state, gameId, p.id)?.state ?? 'not-installed'
+  // The bundle's folders are its parts' folders, so an installed bundle is every part installed.
+  const bundleState = bundle ? stateOf(bundle) : 'not-installed'
+  const partState = (p: Product): ProductStatus['state'] => (bundleState !== 'not-installed' ? bundleState : stateOf(p))
+  const installed = sides.filter((p) => partState(p) !== 'not-installed')
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set((installed.length > 0 ? installed : sides).map((p) => p.id)))
+  const [open, setOpen] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const popRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent): void => {
+      if (!popRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open])
+
+  const chosen = sides.filter((p) => ticked.has(p.id))
+  const whole = chosen.length === sides.length
+  const present = chosen.filter((p) => partState(p) !== 'not-installed')
+  const missing = chosen.filter((p) => partState(p) === 'not-installed')
+  const stale = chosen.filter((p) => partState(p) === 'update-available')
+  const useBundle = !!bundle && whole && (bundleState !== 'not-installed' || present.length === 0)
+  const members = useBundle ? [bundle] : chosen
+  const job = [bundle, ...sides].map((p) => p && state.jobs[jobKey(gameId, p.id)]).find((j) => j && jobBusy(j))
+  const failed = [bundle, ...sides].map((p) => p && { p, j: state.jobs[jobKey(gameId, p.id)] }).find((x) => x?.j?.phase === 'error')
+  const latest = latestOf(state, gameId, (members[0] ?? sides[0]!).id)
+  const bytes = (ps: (Product | null)[]): number => ps.reduce((sum, p) => sum + (p ? (latestOf(state, gameId, p.id)?.assetSize ?? 0) : 0), 0)
+  const size = formatBytes(bytes(useBundle ? [bundle] : chosen))
+  const maker = makerOf(sides[0]!)
+  const reason = writable ? null : S.common.readOnly
+
+  const run = (fn: (id: string) => Promise<unknown>, ps: Product[]): void => {
+    void (async () => {
+      for (const p of ps) await fn(p.id)
+    })()
+  }
+  const install = (): void => run((id) => actions.install(gameId, id), useBundle ? [bundle!] : missing)
+  const update = (): void => run((id) => actions.install(gameId, id), bundleState === 'update-available' ? [bundle!] : stale)
+  const remove = (): void => run((id) => actions.uninstall(gameId, id), bundleState !== 'not-installed' ? [bundle!] : present)
+
+  const all = present.length === chosen.length && chosen.length > 0
+  const badge = !all ? null : stale.length > 0 ? (
+    <span className="badge badge-warn">
+      <IconAlert size={13} />
+      {S.voices.badge.update}
+    </span>
+  ) : (
+    <span className="badge badge-ok">
+      <IconCheck size={13} />
+      {S.voices.badge.installed}
+    </span>
+  )
+  const progress = present.length === 0 ? S.voices.notInstalled : all ? null : S.voices.partsInstalled(present.length, chosen.length)
+  const dated = formatDate(latest?.publishedAt)
+
+  let action: ReactNode
+  if (job) action = <JobBar job={job} size="sm" onCancel={() => actions.cancel(job.jobId)} />
+  else if (!latest) action = <span className="muted">{S.common.notReleased}</span>
+  else if (confirm)
+    action = (
+      <span className="inline-confirm">
+        <span>{S.voices.confirmRemove}</span>
+        <button
+          type="button"
+          className="btn btn-danger btn-sm"
+          onClick={() => {
+            setConfirm(false)
+            remove()
+          }}
+        >
+          {S.common.remove}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => setConfirm(false)}>
+          {S.common.keep}
+        </button>
+      </span>
+    )
+  else
+    action = (
+      <span className="row-buttons">
+        {missing.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={install}>
+            {S.voices.install}
+          </button>
+        )}
+        {stale.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={update}>
+            {S.voices.update}
+          </button>
+        )}
+        {present.length > 0 && (
+          <button type="button" className="btn btn-sm" disabled={!!reason} onClick={() => setConfirm(true)}>
+            {S.common.remove}
+          </button>
+        )}
+      </span>
+    )
+
+  const toggle = (id: string, on: boolean): void => {
+    const next = new Set(ticked)
+    if (on) next.add(id)
+    else next.delete(id)
+    setTicked(next)
+  }
+
+  return (
+    <li className="row pack-row">
+      <div className="row-main">
+        <span className="row-title row-title-parts">
+          {S.voices.sections.quests.title}
+          {!whole && <span className="row-parts">{chosen.map(packName).join(', ')}</span>}
+          <span className="parts" ref={popRef}>
+            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.voices.parts} title={S.voices.parts} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <IconGear size={15} />
+            </button>
+            {open && (
+              <div className="parts-pop" role="group" aria-label={S.voices.parts}>
+                {sides.map((p) => {
+                  const on = ticked.has(p.id)
+                  const st = partState(p)
+                  return (
+                    <label key={p.id} className="switch parts-item">
+                      <input type="checkbox" checked={on} disabled={on && ticked.size === 1} onChange={(e) => toggle(p.id, e.target.checked)} />
+                      <span className="switch-track" aria-hidden="true" />
+                      <span className="switch-copy">
+                        <span className="switch-label">{packName(p)}</span>
+                        <span className="switch-text">
+                          {formatBytes(bytes([p]))}
+                          {st !== 'not-installed' ? ` · ${S.voices.badge.installed}` : ''}
+                        </span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </span>
+        </span>
+        <span className="row-text">
+          {maker ? `${S.voices.by(maker)} · ` : ''}
+          {latest ? `${size} · ` : ''}
+          {progress ? `${progress}${dated ? ' · ' : ''}` : ''}
+          {dated}
+        </span>
+        {failed?.j && (
+          <span className="row-error" role="alert">
+            <IconAlert size={14} />
+            {failed.j.message ?? S.jobs.error}
+            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.common.dismiss} onClick={() => actions.dismissJob(jobKey(gameId, failed.p!.id))}>
+              <IconX size={13} />
+            </button>
+          </span>
+        )}
+      </div>
+      {!job && badge}
+      <div className="row-action">{action}</div>
+    </li>
+  )
 }
 
 /** A team that is not official is named, so a player knows whose code they install; its people follow. */

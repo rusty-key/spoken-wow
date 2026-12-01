@@ -138,8 +138,9 @@ export const S_ZH: Dict = {
       readables: { title: '读物', text: '打开书籍、信件和便条时朗读。' },
       bosses: { title: '首领', text: '击败每个地下城和团队副本首领时讲述它的故事。' }
     } satisfies Record<Section, { title: string; text: string }>,
-    packNames: { all: '全部任务', alliance: '联盟', horde: '部落', shared: '通用', gossip: '闲聊' },
-    splitHint: '或只装其中一部分',
+    packNames: { alliance: '联盟', horde: '部落', shared: '通用', gossip: '闲聊' },
+    parts: '选择部分',
+    partsInstalled: (n: number, m: number) => `已安装 ${n}/${m} 部分`,
     by: (name: string) => `由 ${name} 制作`,
     teamWith: (team: string, people: string) => `${team}（${people}）`,
     pageAuthor: '官方',
