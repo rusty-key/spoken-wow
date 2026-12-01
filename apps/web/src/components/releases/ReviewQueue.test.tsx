@@ -8,7 +8,7 @@ import type { WaitingVersion } from "@/lib/releases/sections";
 
 import ReviewQueue from "./ReviewQueue";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/" }));
 
 const version: WaitingVersion = {
   id: "11111111-1111-1111-1111-111111111111",

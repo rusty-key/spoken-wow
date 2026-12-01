@@ -55,7 +55,8 @@ export default async function RootLayout({
   // database down. Only the languages beyond the built-in ones, and a built-in's row words, travel
   // to the browser.
   const extras = registeredForBrowser();
-  const team = await pageTeam(lang);
+  // A 404 for a team that does not voice the language, a redirect for its core team's slug.
+  await pageTeam(lang);
   return (
     // Dark-only for now: this is a tool for listening to game dialog, and the light
     // palette is untested. The shadcn tokens make flipping it a one-line change.
@@ -67,7 +68,7 @@ export default async function RootLayout({
           <NavigationProgress />
         </Suspense>
         <LanguagesProvider languages={extras}>
-          <LangProvider lang={lang} team={team}>
+          <LangProvider lang={lang}>
             <GrantsProvider>
               {children}
             </GrantsProvider>

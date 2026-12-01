@@ -14,11 +14,15 @@ import { pagePlace } from "@/lib/lang-server";
 import { seesBackstage } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 
-/** Sends somebody signed out to sign in, and a member without a grant to their profile. */
+/**
+ * Sends somebody signed out to sign in, and a member without a grant to their profile. Checks
+ * the address's team too: a client navigation between teams of one language skips the layout.
+ */
 export async function requireBackstage(lang: Lang): Promise<void> {
+  const place = await pagePlace(lang);
   const session = await currentSession();
-  if (!session) redirect(localeHref(await pagePlace(lang), "/login"));
-  if (!seesBackstage(await viewerOf(session))) redirect(localeHref(await pagePlace(lang), "/profile"));
+  if (!session) redirect(localeHref(place, "/login"));
+  if (!seesBackstage(await viewerOf(session))) redirect(localeHref(place, "/profile"));
 }
 
 /** The 401 or 403 an explorer's route returns instead of its rows, or null to go on. */
