@@ -17,8 +17,9 @@ import { teamOf } from "@/lib/teams/store";
 export type Verdict = "import" | "skip" | "unmatched";
 export type CheckItem = { file: string; sha256: string; modifiedAt: number };
 
-/** The rate PLAIN encodes at: a clip at another can not be its own encoding. */
+/** What PLAIN encodes to: a clip in any other shape can not be its own encoding. */
 const PLAIN_RATE = 44100;
+const PLAIN_CHANNELS = 1;
 
 /**
  * Per item: `unmatched` for a file no line has, `skip` when the live take is the same bytes or
@@ -27,17 +28,21 @@ const PLAIN_RATE = 44100;
 export async function verdicts(lang: Lang, items: CheckItem[]): Promise<Verdict[]> {
   const index = await fileIndex(lang);
   const team = await teamOf(lang);
-  const rows = await queryIn<{ file: string; sha256: string | null; createdAt: Date }>(
+  // A pack the site built holds the takes' encodings, not their masters: either is the same audio.
+  const rows = await queryIn<{ file: string; hashes: (string | null)[]; createdAt: Date }>(
     team,
-    `select "file", "sha256", "createdAt" from "take"
-      where "source" = 'quests' and "lang" = $1 and "isCurrent" and "file" = any($2)`,
+    `select t."file", t."createdAt",
+            array_append(array(select e."encodedSha256" from "take_encoding" e
+                                where e."source" = 'quests' and e."sha256" = t."sha256"), t."sha256") as "hashes"
+       from "take" t
+      where t."source" = 'quests' and t."lang" = $1 and t."isCurrent" and t."file" = any($2)`,
     [lang, items.map((item) => item.file)],
   );
   const live = new Map(rows.map((row) => [row.file, row]));
   return items.map((item) => {
     if (!index.has(item.file)) return "unmatched";
     const take = live.get(item.file);
-    if (take && (take.sha256 === item.sha256 || take.createdAt.getTime() >= item.modifiedAt)) return "skip";
+    if (take && (take.hashes.includes(item.sha256) || take.createdAt.getTime() >= item.modifiedAt)) return "skip";
     return "import";
   });
 }
@@ -79,7 +84,7 @@ export async function importClip(
         origin: "imported",
         format: "ogg",
         importId: clip.importId,
-        asEncoding: plain && probed.sampleRate === PLAIN_RATE,
+        asEncoding: plain && probed.sampleRate === PLAIN_RATE && probed.channels === PLAIN_CHANNELS,
         measure: async () => probed.durationSec,
       },
     );

@@ -63,6 +63,8 @@ export default function ImportPack({ lang }: { lang: Lang }) {
   const [progress, setProgress] = useState<Record<string, Progress>>({});
 
   const pick = async (name: string, entries: () => Promise<PackEntry[]>) => {
+    // A label ignores `disabled`, so a second pick during a read must be refused here.
+    if (status !== null) return;
     setError(null);
     setChecked(null);
     setProgress({});
@@ -105,6 +107,8 @@ export default function ImportPack({ lang }: { lang: Lang }) {
       );
       setProgress((p) => ({ ...p, [pack.folder]: { done: total, total, outcome } }));
     } catch (e) {
+      // The import never started: bring its button back.
+      setProgress(({ [pack.folder]: _, ...rest }) => rest);
       setError(e instanceof Error ? e.message : String(e));
     }
   };

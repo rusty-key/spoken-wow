@@ -221,7 +221,7 @@ else
       local part="$CACHE/$2.$$.part"
       # An imported pack's master is kept as its Ogg; every other master is an mp3.
       local in=mp3
-      [ "$(head -c4 "$1")" = OggS ] && in=ogg
+      head -c4 "$1" | grep -q '^OggS' && in=ogg
       if [ "$FORMAT" = ogg ]; then
         local filter=() chain
         if [ "$ENCODE" = ogg-q0-44k-soft ]; then
@@ -274,7 +274,7 @@ else
   while IFS=$'\t' read -r key kbps action rel; do
     if [ "$action" != encode ]; then
       cp "$STORE/$rel" "$staging/$rel"
-    elif [ "$FORMAT" != mp3 ] || [ "$(head -c4 "$STORE/$rel")" = OggS ] \
+    elif [ "$FORMAT" != mp3 ] || head -c4 "$STORE/$rel" | grep -q '^OggS' \
          || [ "$(wc -c <"$cache/$key.$FORMAT")" -lt "$(wc -c <"$STORE/$rel")" ]; then
       cp "$cache/$key.$FORMAT" "$staging/${rel%.mp3}.$FORMAT"
     else

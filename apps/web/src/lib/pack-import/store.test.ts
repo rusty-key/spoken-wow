@@ -23,9 +23,9 @@ let team: string;
 let files: string[];
 
 /** A second of Ogg Vorbis at `rate`, as a pack ships its clips, or other audio when asked. */
-function clip(rate = 44100, codec = "libvorbis", format = "ogg"): Buffer {
+function clip(rate = 44100, codec = "libvorbis", format = "ogg", channels = 1): Buffer {
   const out = path.join(root, `clip-${Math.random().toString(16).slice(2)}.${format}`);
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=frequency=440:duration=1:sample_rate=${rate}`, "-c:a", codec, "-ac", "1", out]);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=frequency=440:duration=1:sample_rate=${rate}`, "-c:a", codec, "-ac", String(channels), out]);
   return fs.readFileSync(out);
 }
 
@@ -85,6 +85,25 @@ describe("verdicts", () => {
   });
 });
 
+describe("verdicts on a pack the site built", () => {
+  it("skips a clip that is the live take's own encoding", async () => {
+    const master = Buffer.from("site master");
+    const encoded = "e".repeat(64);
+    await existing(files[0], master, "2026-06-01T00:00:00Z");
+    await asSystem.query(
+      `insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', $1, 'ogg-q0-44k', $2, 1, 1) on conflict do nothing`,
+      [sha256Of(master), encoded],
+    );
+    try {
+      const answer = await asEnglish(() => verdicts(LANG, [{ file: files[0], sha256: encoded, modifiedAt: Date.parse("2027-01-01T00:00:00Z") }]));
+      expect(answer).toEqual(["skip"]);
+    } finally {
+      await asSystem.query(`delete from "take_encoding" where "sha256" = $1`, [sha256Of(master)]);
+    }
+  });
+});
+
 describe.skipIf(!tools)("importClip", () => {
   let restore: () => void = () => {};
   afterEach(() => restore());
@@ -123,6 +142,16 @@ describe.skipIf(!tools)("importClip", () => {
     await send(files[3], data);
     const { rows } = await asSystem.query(`select "encodedSha256" from "take_encoding" where "sha256" = $1`, [sha256Of(data)]);
     expect(rows).toEqual([{ encodedSha256: sha256Of(data) }]);
+  });
+
+  it("re-encodes a stereo clip, though its rate is the pack's", async () => {
+    restore = useArchiveForTests(memoryBlobs(), "dual");
+    const data = clip(44100, "libvorbis", "ogg", 2);
+    await asSystem.query(`delete from "take_encoding" where "sha256" = $1`, [sha256Of(data)]);
+    await send(files[3], data);
+    const { rows } = await asSystem.query(`select "encodedSha256" from "take_encoding" where "sha256" = $1`, [sha256Of(data)]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].encodedSha256).not.toBe(sha256Of(data));
   });
 
   it("re-encodes a clip at another rate", async () => {
