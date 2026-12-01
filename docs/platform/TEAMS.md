@@ -381,6 +381,15 @@ psql "$DATABASE_URL" -c "update team set \"packProfile\" = 'ogg-q0-44k-soft' whe
 Takes committed between the backfill and the switch are encoded by the next release's press, as any
 take without an encoding is.
 
+Every pack carries `Developers.lua`, the characters the game tags "Spoken Developer". A member
+of an official team adds their characters under *My characters* on their profile, and a team admin
+approves or rejects each addition and removal on the release page. A release's first step writes the
+repo's `addons/Spoken/Data/DeveloperList.lua` plus the team's approved characters, and every pack it
+builds copies that file (`scripts/manager/developers.mjs`). A character waiting for removal still
+ships until a team admin approves the removal, and a removal reaches players only once every section
+has been released again, as packs only add names. A team that is not official, and a build by hand,
+ship the repo's list alone.
+
 ### Team releases
 
 Every team admin can press Release; a press builds the packs of the team it was made in, read from

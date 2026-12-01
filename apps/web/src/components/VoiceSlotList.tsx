@@ -12,7 +12,7 @@ import FishReference, { type ReferenceView } from "./FishReference";
 import VoiceSamples from "./VoiceSamples";
 import AccountVoicePicker from "./voices/AccountVoicePicker";
 import { cloneVoice } from "./voices/PopulateDialog";
-import type { Provider } from "@/lib/generation/providers";
+import { PROVIDER_NAME, type Provider } from "@/lib/generation/providers";
 import { bareDirection } from "@/lib/generation/narration";
 import { cn } from "@/lib/utils";
 import { displayName } from "@/lib/voices/names";
@@ -107,6 +107,7 @@ type Props = {
   editing: boolean;
   /** Whether the viewer has an ElevenLabs key to clone into. */
   canClone: boolean;
+  voiceStudioPresent: Set<string> | null;
 };
 
 export default function VoiceSlotList({
@@ -123,6 +124,7 @@ export default function VoiceSlotList({
   directs,
   editing,
   canClone,
+  voiceStudioPresent,
 }: Props) {
   const t = useUiText().voices.slots;
   const lang = useLang();
@@ -274,6 +276,11 @@ export default function VoiceSlotList({
   }
 
   function status(slot: VoiceSlot): Status {
+    if (tab === "voicestudio") {
+      if (voiceStudioPresent?.has(slot.name)) return { tone: "good", label: "profile available" };
+      if (voiceStudioPresent === null) return { tone: "quiet", label: t.unknown };
+      return { tone: "fix", label: "profile missing" };
+    }
     if (tab === "fish") {
       const reference = references[slot.name];
       if (!reference) return { tone: "quiet", label: t.noReference };
@@ -290,22 +297,23 @@ export default function VoiceSlotList({
 
   // On the saved directions, so a row being edited does not filter itself away before its save.
   const directed = (slot: VoiceSlot) => Boolean(saved[slot.name] || saved[raceOf(slot)]);
-  const filters: Filter[] =
-    tab === "elevenlabs"
-      ? [
-          { key: "all", label: t.allFilter, test: () => true },
-          { key: "missing", label: t.notInAccount, tone: "fix", test: (s) => status(s).tone === "fix" },
-          { key: "noclips", label: t.noClips, tone: "bad", test: (s) => status(s).tone === "bad" },
-          { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
-          { key: "directed", label: t.hasDirection, test: directed },
-        ]
-      : [
-          { key: "all", label: t.allFilter, test: () => true },
-          { key: "noref", label: t.noReference, tone: "quiet", test: (s) => !references[s.name] },
-          { key: "pinned", label: t.pinnedShort, tone: "info", test: (s) => Boolean(references[s.name]?.pinned) },
-          { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
-          { key: "directed", label: t.hasDirection, test: directed },
-        ];
+  const own: Record<Provider, Filter[]> = {
+    elevenlabs: [
+      { key: "missing", label: t.notInAccount, tone: "fix", test: (s) => status(s).tone === "fix" },
+      { key: "noclips", label: t.noClips, tone: "bad", test: (s) => status(s).tone === "bad" },
+    ],
+    fish: [
+      { key: "noref", label: t.noReference, tone: "quiet", test: (s) => !references[s.name] },
+      { key: "pinned", label: t.pinnedShort, tone: "info", test: (s) => Boolean(references[s.name]?.pinned) },
+    ],
+    voicestudio: [{ key: "missing", label: "profile missing", tone: "fix", test: (s) => status(s).tone === "fix" }],
+  };
+  const filters: Filter[] = [
+    { key: "all", label: t.allFilter, test: () => true },
+    ...own[tab],
+    { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
+    { key: "directed", label: t.hasDirection, test: directed },
+  ];
   const activeFilter = filters.find((each) => each.key === filter) ?? filters[0];
   const needle = query.trim().toLowerCase();
   const matches = (slot: VoiceSlot) =>
@@ -324,6 +332,7 @@ export default function VoiceSlotList({
         ? withLang(place, `/api/voices/${slot.name}/reference/audio?v=${reference.clipHash}`)
         : null;
     }
+    if (tab === "voicestudio") return null;
     const first = (samples[slot.name] ?? [])[0];
     return first ? withLang(place, `/api/voices/${slot.name}/samples/${first.file}`) : null;
   }
@@ -450,7 +459,7 @@ export default function VoiceSlotList({
                 </th>
                 <th>{t.columns.voice}</th>
                 <th>{t.columns.speaks}</th>
-                <th>{tab === "elevenlabs" ? "ElevenLabs" : "fish.audio"}</th>
+                <th>{PROVIDER_NAME[tab]}</th>
                 <th>{t.columns.direction}</th>
                 <th>
                   <span className="sr-only">{t.columns.open}</span>
@@ -601,6 +610,12 @@ export default function VoiceSlotList({
                                         }
                                       />
                                     )}
+                                    {tab === "voicestudio" && (
+                                      <p className="vo-note">
+                                        VoiceStudio uses the profile named <code>{cloneName(slot.name, lang)}</code>.
+                                        Create or rename that profile in VoiceStudio; a reload shows it within a minute.
+                                      </p>
+                                    )}
                                     {tab === "fish" && !editing && (
                                       <ReferencePlayer voice={slot.name} reference={references[slot.name] ?? null} />
                                     )}
@@ -658,7 +673,7 @@ export default function VoiceSlotList({
                                         <span className="vo-mono">{own || (accent ? `follows the race: ${accent}` : "none")}</span>
                                       )}
                                     </label>
-                                    <p className="vo-note">Sent to ElevenLabs and fish.audio alike.</p>
+                                    <p className="vo-note">Sent to every generator.</p>
                                   </div>
                                 </div>
                               </td>

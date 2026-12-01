@@ -29,7 +29,7 @@ export type Draft = {
 export type Workbench = {
   lang: Lang;
   viewer: { id: string; designs: boolean; admin: boolean };
-  keys: Record<Exclude<KeyProvider, "fish">, boolean>;
+  keys: Record<Exclude<KeyProvider, "fish" | "voicestudio">, boolean>;
   /** The viewer's own model and voice settings for the language, which sample lines use by default. */
   own: PricedSettings;
   /** Slots whose sample lines use their own settings instead. */

@@ -2212,6 +2212,22 @@ const koKR: Dictionary = {
     fishUnusedTitle: "fish.audio는 이 항목을 쓸 수 없습니다. 영어 밖에서는 IPA를 읽지 않고, 이 IPA는 변환되지 않습니다. fish.audio가 쓰려면 재표기를 적어 주세요.",
   },
   profile: {
+    characters: {
+      title: "내 캐릭터",
+      lede: "여기에 추가한 캐릭터는 팀 관리자가 승인하고 팩을 배포하면 게임에서 \"Spoken Developer\"로 표시됩니다.",
+      guidHint: "게임에서 /dump UnitGUID(\"player\")를 입력하고 출력된 값을 붙여 넣으세요.",
+      label: "이름과 서버 (선택)",
+      team: "팀",
+      add: "추가",
+      remove: "제거",
+      none: "아직 추가한 캐릭터가 없습니다.",
+      pending: "승인 대기 중",
+      approved: "승인됨",
+      removing: "제거 승인 대기 중",
+      failed: "저장하지 못했습니다.",
+      guid: "Player-1234-0ABC12EF",
+      removalNote: "제거는 모든 섹션을 다시 배포한 뒤에 게임에 반영됩니다. 이전 팩에는 캐릭터가 아직 남아 있습니다.",
+    },
     keyCheckedGemini: "저장 전에 Gemini로 확인하며, 비용은 들지 않습니다.",
     keyCheckedAnthropic: "저장 전에 Anthropic에서 확인하며, 비용은 들지 않습니다.",
     tokens: {
@@ -2572,6 +2588,17 @@ const koKR: Dictionary = {
     working: "처리 중…",
   },
   releases: {
+    characters: {
+      title: "개발자 캐릭터",
+      lede: "승인된 캐릭터는 이 팀의 다음 배포에 포함되어 게임에서 \"Spoken Developer\"로 표시됩니다.",
+      add: "추가",
+      remove: "제거",
+      approve: "승인",
+      reject: "거절",
+      by: "{email} 요청",
+      shipping: "현재 배포 중",
+      removalNote: "제거는 모든 섹션을 다시 배포한 뒤에 게임에 반영됩니다. 이전 팩에는 캐릭터가 아직 남아 있습니다.",
+    },
     bumps: {
       major: "메이저",
       patch: "패치",

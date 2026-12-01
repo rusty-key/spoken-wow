@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import AdminHeader, { AdminElsewhere } from "@/components/AdminHeader";
+import DeveloperCharactersReview from "@/components/DeveloperCharactersReview";
 import ReleasePanel from "@/components/ReleasePanel";
 import { Contained } from "@/components/Width";
 import { adminLang } from "@/lib/admin/acted-lang";
+import { teamCharacters } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { pageTeam, readingLang } from "@/lib/lang-server";
@@ -37,7 +39,13 @@ export default async function Page({
   const reading = await readingLang(lang);
   if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} tab="release" />;
   const t = (await uiText(reading)).admin;
-  const closed = releasesClosedFor(await actingTeamRow(lang));
+  const team = await actingTeamRow(lang);
+  // Nothing below is shown while releases are closed for the team.
+  const open = releasesClosedFor(team)
+    ? null
+    : await Promise.all([team ? teamCharacters(team.id) : [], releaseView(lang)]);
+  // A new team starts the panels afresh: a client navigation keeps their state otherwise.
+  const key = `${lang}:${(await pageTeam(lang)) ?? ""}`;
 
   return (
     <main className="pb-36">
@@ -47,10 +55,14 @@ export default async function Page({
         description={fill(t.releaseLede, { lang: langName(lang) })}
       />
       <Contained className="pt-6">
-        {closed ? (
+        {open === null ? (
           <p className="text-muted-foreground text-sm">{t.releasesClosed}</p>
         ) : (
-          <ReleasePanel key={`${lang}:${await pageTeam(lang) ?? ""}`} lang={lang} initial={await releaseView(lang)} />
+          <>
+            {/* Decided before the release that ships them. */}
+            <DeveloperCharactersReview key={`characters-${key}`} initial={open[0]} />
+            <ReleasePanel key={key} lang={lang} initial={open[1]} />
+          </>
         )}
       </Contained>
     </main>
