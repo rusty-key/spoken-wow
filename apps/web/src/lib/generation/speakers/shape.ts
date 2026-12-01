@@ -7,7 +7,7 @@
  * against its own provider's shaping, so it never reads as stale because another provider
  * would be sent the line differently.
  */
-import { accentTagged, audioTags, voiceAfter, type Shaping } from "../narration";
+import { accentTagged, audioTags, SOUND, voiceAfter, type Shaping } from "../narration";
 import type { Provider } from "../providers";
 
 /**
@@ -51,6 +51,18 @@ function paragraphed(text: string, raceTag: string | undefined, options: Shaping
     .join(PARAGRAPH_BREAK);
 }
 
+/**
+ * VoiceStudio is sent its directions in a request field, so the text carries none. It has no
+ * syntax for the NPC's sounds either and would say their names, so they are dropped.
+ */
+function voiceStudio(text: string): string {
+  return text
+    .replace(SOUND, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+
 // fish.audio's S2 models read [bracketed] cues as directions too, so it is shaped the same
 // way until listening shows which of them it performs.
 //
@@ -61,4 +73,5 @@ export const SHAPE: Record<
 > = {
   elevenlabs: bracketed,
   fish: paragraphed,
+  voicestudio: voiceStudio,
 };

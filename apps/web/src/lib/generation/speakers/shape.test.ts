@@ -49,3 +49,14 @@ describe("a span in a script with no lowercase letter, on either provider", () =
     expect(SHAPE.fish(line, undefined)).toBe(line);
   });
 });
+
+describe("how VoiceStudio is sent a line", () => {
+  it("keeps text plain because directions use the instructions field", () => {
+    expect(SHAPE.voicestudio("Hello.\n\nGoodbye.", "[Scottish accent]")).toBe("Hello.\nGoodbye.");
+  });
+
+  // It would read the sound's name aloud: "sigh, I suppose so".
+  it("drops the NPC's sounds", () => {
+    expect(SHAPE.voicestudio("<sigh> I suppose <hic> so.", undefined)).toBe("I suppose so.");
+  });
+});

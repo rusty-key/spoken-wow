@@ -196,6 +196,11 @@ describe("estimatePlan", () => {
     expect(Object.keys(result).sort()).toEqual(["elevenlabs", "fish"]);
     expect(result.fish?.characters).toBe(50);
   });
+
+  it("quotes VoiceStudio, which runs on the collaborator's own machine, as costing nothing", async () => {
+    const result = await estimatePlan(plan([job("a", 100)]), preference, "deDE", "voicestudio");
+    expect(result.voicestudio).toMatchObject({ characters: 100, credits: 0, usd: 0 });
+  });
 });
 
 const quest = (lineId: string, extra: Record<string, unknown> = {}) =>

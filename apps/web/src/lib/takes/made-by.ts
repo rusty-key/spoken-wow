@@ -26,7 +26,18 @@ export type MadeByFacets = {
   authors: { id: string; name: string }[];
 };
 
-const SHORT: Record<Provider, string> = { elevenlabs: "eleven", fish: "fish" };
+const SHORT: Record<Provider, string> = {
+  elevenlabs: "eleven",
+  fish: "fish",
+  voicestudio: "voice",
+};
+
+const MODEL_PREFIX: Record<Provider, RegExp | null> = {
+  elevenlabs: /^eleven_/,
+  // fish names its generations s1, s2, s2.1; the letter is the family, not the model.
+  fish: /^s(?=\d)/,
+  voicestudio: null,
+};
 
 /**
  * A model as the column names it: the provider, and the model without the prefix that
@@ -39,12 +50,8 @@ export function modelLabel(provider: TakeProvider, modelId: string | null): stri
   // A pack's clips came with no model: "import:unknown" would promise one.
   if (provider === "import") return "import";
   if (!modelId) return `${SHORT[provider]}:unknown`;
-  const model =
-    provider === "elevenlabs"
-      ? modelId.replace(/^eleven_/, "")
-      : // fish names its generations s1, s2, s2.1; the letter is the family, not the model.
-        modelId.replace(/^s(?=\d)/, "");
-  return `${SHORT[provider]}:${model}`;
+  const prefix = MODEL_PREFIX[provider];
+  return `${SHORT[provider]}:${prefix ? modelId.replace(prefix, "") : modelId}`;
 }
 
 export function madeByOf(row: {
