@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import AdminHeader from "@/components/AdminHeader";
+import { BackHeaderView } from "@/components/AdminHeaderView";
 import ReviewQueue from "@/components/releases/ReviewQueue";
 import type { WaitingVersion } from "@/lib/releases/sections";
 
@@ -48,7 +48,7 @@ describe("the team releases page", () => {
     who.role = "admin";
     const tree = await Page({ params: Promise.resolve({ lang: "enUS" }) });
     expect(propsOf<{ waiting: WaitingVersion[] }>(tree, ReviewQueue).waiting).toBe(waiting);
-    expect(propsOf<{ pendingReleases: number; tab: string }>(tree, AdminHeader)).toMatchObject({
+    expect(propsOf<{ pendingReleases: number; tab: string }>(tree, BackHeaderView)).toMatchObject({
       tab: "team-releases",
       pendingReleases: 2,
     });

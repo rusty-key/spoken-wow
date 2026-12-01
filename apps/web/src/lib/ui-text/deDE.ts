@@ -10,6 +10,7 @@ const deDE: Dictionary = {
     register: "Registrieren",
     signOut: "Abmelden",
     admin: "Admin",
+    siteAdmin: "Seitenverwaltung",
     voices: "Stimmen",
     pronunciation: "Aussprache",
     reports: "Meldungen",
@@ -35,10 +36,7 @@ const deDE: Dictionary = {
   },
   admin: {
     everyLanguage: "alle Sprachen",
-    switchLanguage: "Sprache wechseln",
-    openTeam: "Ein Sprachteam öffnen",
-    youAdminister: "Du verwaltest",
-    otherTeams: "Andere Teams (kein Zugriff)",
+    notYours: "Du betreust {lang} nicht. Wähle oben im Kopf eine deiner Sprachen.",
     tabsLabel: "Admin",
     tabs: {
       dashboard: "Übersicht",
@@ -609,12 +607,6 @@ const deDE: Dictionary = {
       drop: "Verwerfen",
       failed: "Das ging nicht durch, versuch es nochmal.",
       changedLine: "Das Original hat sich seit deiner Überschreibung geändert.",
-    },
-    /** Wessen Aufnahmen eine Seite spielt, wenn es nicht die eigene Arbeit ist. */
-    team: {
-      listening: "Du hörst {name}. Die Aufnahmen laufen, und die Arbeit bleibt die des Teams.",
-      back: "Zurück zu {name}",
-      failed: "Team konnte nicht gewechselt werden.",
     },
     /** Die Beschriftungen der Filter, nach dem Korpuswert benannt, für den sie stehen. */
     facets: {

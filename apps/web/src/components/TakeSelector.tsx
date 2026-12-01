@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { withLang } from "@/lib/lang";
@@ -75,6 +75,7 @@ export default function TakeSelector({
   const t = useUiText().catalogue.takes;
   const words = useUiText().catalogue.dialogs;
   const lang = useLang();
+  const place = usePlace();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<Take[] | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -92,7 +93,7 @@ export default function TakeSelector({
     setError(null);
     try {
       const params = new URLSearchParams({ source, file });
-      const response = await fetch(withLang(lang, `/api/takes?${params}`));
+      const response = await fetch(withLang(place, `/api/takes?${params}`));
       const body = await response.json();
       if (!response.ok) {
         setError(body.error ?? `could not read the takes (${response.status})`);
@@ -145,7 +146,7 @@ export default function TakeSelector({
       setPlaying(null);
       return;
     }
-    element.src = withLang(lang, `/api/takes/audio?${new URLSearchParams({
+    element.src = withLang(place, `/api/takes/audio?${new URLSearchParams({
       source,
       file,
       version: String(take),
@@ -175,7 +176,7 @@ export default function TakeSelector({
     setBusy(take);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/takes/restore"), {
+      const response = await fetch(withLang(place, "/api/takes/restore"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ source, file, version: take }),

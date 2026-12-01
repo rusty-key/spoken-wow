@@ -92,8 +92,8 @@ language has `plain`, else `slug`. One team per language at most has `plain`.
   privileged team is the one with plain packs. No script reads them.
 - The site picks no team by rank. A request works as the person's team in the language; in a
   language with one team, as that team, whoever asks. In a language with several, somebody who works
-  in none of them has no team there: their writes refuse, and the explorer shows them a team
-  read-only (*Who sees what*).
+  in none of them has no team there: their writes refuse, and the team pages are a 404 for them
+  (*Who sees what*).
 - A grant or an invite lands in the granter's team; a site owner's in the person's own team, else
   the team the site owner acts in.
 - Where a language lets its teams appoint text maintainers (`textByTeam`), an admin of any of its
@@ -108,10 +108,10 @@ language has `plain`, else `slug`. One team per language at most has `plain`.
 
 Today's global `admin`. Above all teams: create teams and set their languages and first admin,
 appoint text maintainers, act inside any team with full rights without being a member *(my call)*,
-delist a team's packs and delete a team (*Deleting a team*). A site owner acts inside a team by picking it in the explorer's team
-picker; the choice is kept per language in a cookie and lasts until they pick again. While it holds,
-every page of the language says "Working as {team}". With no pick, a site owner acts in their own
-team in the language, else the first the picker lists.
+delist a team's packs and delete a team (*Deleting a team*). A site owner acts inside a team by opening its address: the header's
+switch lists every language and team, and a team other than the language's core one (the first
+listed) is named in the path, `/{team}/{lang}/...`. The core team has no prefix: `/quests` for
+English, `/deDE/quests` for German.
 
 ### Text maintainers
 
@@ -240,18 +240,17 @@ the hash.
 
 ## Who sees what
 
-Live takes are public across teams, as packs are, and members can listen to other teams' live
-takes. Everything else is private to the team: take history, recordings not yet live, voices and
-clones, settings, lexicon, overrides in progress, queue, activity, audio reports and issues. Writes
-are always scoped to the team being worked in.
+In a language with several teams, teams are walled off from each other: nobody in one team sees
+anything of another, its live takes included. A request sees only the team it acts in: a member
+their own, a site owner the one the page's address names. Somebody who works in none of the
+language's teams sees none of them: the explorers, the admin pages, activity, lexicon, missing
+audio, voices and reports are a 404, and so are the search and audio routes. *(User.)* Released
+packs stay public, as they are on CurseForge. Writes are always scoped to the team being worked in.
 
-A team's override is public on a line with a live take that speaks it, so the text shown with
-another team's takes is what they say. Otherwise it stays private. *(User.)*
-
-A language with one team shows no picker, so the explorer shows what it shows today. With several,
-every team is in the picker, none marked. Without `?team=` it plays the team the visitor works in,
-else the one with plain packs, else the first by name; a visitor in none of them hears that team
-read-only.
+A language with one team has one address, and everybody sees it as before. With several, each team
+has its own address, `/{team}/{lang}/...`, and the core team (the one with plain packs, else the
+first by name) has none. The header's switch offers a site owner every team, a member their own
+and anybody else none.
 
 ## Isolation with row-level security
 
@@ -265,11 +264,12 @@ read-only.
   (`db()`, `query()`, `inTransaction`) is where this lives.
 - The team for a request: the person's team in the language, else, where the language has one
   team, that team. One person works in one team per language, so members need no switcher. A site
-  owner's pick in the team picker overrides both (see *Site owners*).
+  owner acts in the team the page's address names (see *Site owners*).
 - The queue worker sets the team from the job it runs. Jobs, batches and pauses carry the team.
-- The public cross-team read of live takes and their text goes through two security-definer
-  functions, not by loosening the per-team policies. Both answer nothing for a team that does not
-  voice the language, and only the app role may call them.
+- Two security-definer functions read a team's live takes and their text without loosening the
+  per-team policies. Both answer nothing for a team that does not voice the language, and only the
+  app role may call them. The site no longer shows one team another's takes, so only
+  `team_live_overrides` is still read, for a language with one team.
   - `team_live_takes` returns a team's current takes in a language and source: line id, file,
     version, spoken hash, characters, duration, bytes and date, plus the archive location the
     server needs to serve the audio, which never reaches a browser. No credits, cost, model, voice,
@@ -562,8 +562,8 @@ Designed now so phase 1 does not paint it into a corner; built when the first su
     `DataModules.lua`, and the "one pack per language" assumptions in `Spoken_Places/Audio.lua`,
     `Spoken_Readables/Audio.lua` and `Spoken_Bosses/Audio.lua`. Packs of one voice keep their old
     order (priority, `/spp audio`'s choice, bitrate).
-- **Explorer.** Built: a team picker per language, which plays the picked team's live takes,
-  read-only when it is not the visitor's own team.
+- **Explorer.** Built: each team has its own address (`/{team}/{lang}/...`), open only to that
+  team's members and site owners.
 - **Reports** from the addon carry the team of the pack that played the line (`packTeam`, the team's
   slug), and the site files them with that team when it voices the report's language
   (`apps/web/src/lib/reports/store.ts`). Built. A report without a team came from a plain pack,

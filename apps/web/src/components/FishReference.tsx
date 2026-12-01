@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, Loader2, Scissors, Trash2 } from "lucide-react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -52,7 +52,7 @@ export default function FishReference({
   initial,
   onChange,
 }: Props) {
-  const lang = useLang();
+  const place = usePlace();
   const t = useUiText();
   const words = t.voices.reference;
   const [reference, setReference] = useState(initial);
@@ -75,7 +75,7 @@ export default function FishReference({
   useEffect(() => {
     if (!sample) return;
     setDuration(null);
-    const audio = new Audio(withLang(lang, `/api/voices/${voice}/samples/${sample}`));
+    const audio = new Audio(withLang(place, `/api/voices/${voice}/samples/${sample}`));
     audio.preload = "metadata";
     const loaded = () => {
       if (!Number.isFinite(audio.duration)) return;
@@ -89,7 +89,7 @@ export default function FishReference({
     return () => audio.removeEventListener("loadedmetadata", loaded);
     // The reference only seeds the length; re-running when it changes would undo an edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, voice, sample]);
+  }, [place, voice, sample]);
 
   const startSec = Number(start);
   const endSec = startSec + Number(length);
@@ -106,7 +106,7 @@ export default function FishReference({
     setBusy(kind);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, `/api/voices/${voice}/reference`), {
+      const response = await fetch(withLang(place, `/api/voices/${voice}/reference`), {
         headers: { "Content-Type": "application/json" },
         ...init,
       });
@@ -134,7 +134,7 @@ export default function FishReference({
     setBusy("import");
     setError(null);
     try {
-      const response = await fetch(withLang(lang, `/api/voices/${voice}/samples/import`), {
+      const response = await fetch(withLang(place, `/api/voices/${voice}/samples/import`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ replace: false }),
@@ -257,7 +257,7 @@ export default function FishReference({
             controls
             preload="none"
             // The hash in the URL makes a re-cut clip a new resource, not a cached old one.
-            src={withLang(lang, `/api/voices/${voice}/reference/audio?v=${reference.clipHash}`)}
+            src={withLang(place, `/api/voices/${voice}/reference/audio?v=${reference.clipHash}`)}
             className="h-8 w-full max-w-md"
           />
           <Label htmlFor={`${voice}-reference-text`} className="text-xs">

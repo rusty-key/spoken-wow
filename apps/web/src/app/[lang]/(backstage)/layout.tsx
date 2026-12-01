@@ -1,7 +1,4 @@
 import Image from "next/image";
-import { Suspense } from "react";
-
-import ActingBanner, { actingIn } from "@/components/ActingBanner";
 import Link from "@/components/LocaleLink";
 import ListenBar from "@/components/ListenBar";
 import UserMenu from "@/components/UserMenu";
@@ -13,8 +10,7 @@ import { uiText } from "@/lib/ui-text";
 
 /**
  * Every page past the front page. Its words follow readingLang: the signed-in reader's interface
- * language, and the `[lang]` segment only for a signed-out visitor. An admin page's `?lang=` names
- * the team it acts on and never reaches this.
+ * language, and the `[lang]` segment only for a signed-out visitor.
  */
 export default async function BackstageLayout({
   children,
@@ -25,7 +21,7 @@ export default async function BackstageLayout({
 }) {
   const lang = await pageLang(params);
   const reading = readingLang(lang);
-  const [text, bar, acting] = await Promise.all([reading.then(uiText), reading.then(siteText), actingIn(lang)]);
+  const [text, bar] = await Promise.all([reading.then(uiText), reading.then(siteText)]);
   const face = interfaceFace(lang, await reading);
   return (
     <UiTextProvider text={text}>
@@ -56,12 +52,6 @@ export default async function BackstageLayout({
             <UserMenu />
           </div>
         </header>
-        {/* Suspense because the banner's picker reads the search params. */}
-        {acting && (
-          <Suspense>
-            <ActingBanner {...acting} />
-          </Suspense>
-        )}
         {children}
       </div>
     </UiTextProvider>

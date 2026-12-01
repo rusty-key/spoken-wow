@@ -10,6 +10,7 @@ const koKR: Dictionary = {
     register: "회원가입",
     signOut: "로그아웃",
     admin: "관리자",
+    siteAdmin: "사이트 관리",
     voices: "목소리",
     pronunciation: "발음",
     reports: "신고",
@@ -35,10 +36,7 @@ const koKR: Dictionary = {
   },
   admin: {
     everyLanguage: "모든 언어",
-    switchLanguage: "언어 전환",
-    openTeam: "언어 팀 개설",
-    youAdminister: "내가 관리하는 팀",
-    otherTeams: "다른 팀 (접근 권한 없음)",
+    notYours: "{lang}은(는) 관리하지 않습니다. 상단에서 관리하는 언어를 선택하세요.",
     tabsLabel: "관리",
     tabs: {
       dashboard: "대시보드",
@@ -606,12 +604,6 @@ const koKR: Dictionary = {
       drop: "버리기",
       failed: "처리하지 못했습니다. 다시 시도해 주세요.",
       changedLine: "대체한 뒤 원문이 바뀌었습니다.",
-    },
-    /** 보는 사람의 팀이 아닌 팀의 테이크를 재생할 때입니다. */
-    team: {
-      listening: "{name}의 음성을 듣고 있습니다. 그분의 테이크가 재생되며, 작업물은 그분의 것입니다.",
-      back: "{name}(으)로 돌아가기",
-      failed: "팀을 전환하지 못했습니다.",
     },
     /** 필터가 제공하는 이름표 맵으로, 각 값이 뜻하는 코퍼스 값이 키입니다. */
     facets: {

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import type { DeveloperCharacter } from "@/lib/developer-characters/store";
+import { withLang } from "@/lib/lang";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 
@@ -12,8 +14,9 @@ import { fill } from "@/lib/site-text/format";
  * The release page's developer characters: what a team admin approves before releasing, and what
  * ships now, which they may remove unasked (a member who left cannot ask).
  */
-export default function DeveloperCharactersReview({ lang, initial }: { lang: string; initial: DeveloperCharacter[] }) {
+export default function DeveloperCharactersReview({ initial }: { initial: DeveloperCharacter[] }) {
   const t = useUiText().releases.characters;
+  const place = usePlace();
   const [waiting, setWaiting] = useState(() => initial.filter((c) => c.status !== "approved"));
   const [shipping, setShipping] = useState(() => initial.filter((c) => c.status === "approved"));
   const [busy, setBusy] = useState(false);
@@ -22,7 +25,7 @@ export default function DeveloperCharactersReview({ lang, initial }: { lang: str
   async function sent(id: string, method: "POST" | "DELETE", body?: unknown): Promise<boolean> {
     setBusy(true);
     setError(null);
-    const result = await send(`/api/releases/characters/${id}?lang=${lang}`, method, body);
+    const result = await send(withLang(place, `/api/releases/characters/${id}`), method, body);
     setBusy(false);
     if (!result.ok) setError(result.error);
     return result.ok;

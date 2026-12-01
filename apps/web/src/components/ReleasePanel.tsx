@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePlace } from "@/components/LangProvider";
 
 import { Button } from "@/components/ui/button";
 import ReleaseLog from "@/components/ReleaseLog";
@@ -8,7 +9,7 @@ import ReleaseReview from "@/components/ReleaseReview";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { useLocalDates } from "@/components/useLocalDates";
-import { langName, type Lang } from "@/lib/lang";
+import { langName, type Lang, withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 import {
   isSettled,
@@ -88,6 +89,7 @@ export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }
 }
 
 function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
+  const place = usePlace();
   const toast = useToast();
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +108,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
   const refresh = useCallback(async (): Promise<boolean> => {
     asked.current = Date.now();
     const ask = ++asks.current;
-    const response = await fetch(`/api/releases?lang=${lang}`, { cache: "no-store" }).catch(() => null);
+    const response = await fetch(withLang(place, `/api/releases`), { cache: "no-store" }).catch(() => null);
     const next = response?.ok ? ((await response.json().catch(() => null)) as ReleaseView | null) : null;
     if (ask !== asks.current) return true;
     if (!next) {
@@ -129,7 +131,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
       }
     }
     return true;
-  }, [lang, toast]);
+  }, [place, toast]);
 
   useEffect(() => {
     if (!watched) return;
@@ -162,7 +164,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
   async function release(section: ReleaseSection, bump: ReleaseBump, notes: string) {
     setPressing(true);
     setError(null);
-    const response = await fetch(`/api/releases?lang=${lang}`, {
+    const response = await fetch(withLang(place, `/api/releases`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ section, bump, notes }),

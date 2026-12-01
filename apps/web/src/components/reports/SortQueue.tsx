@@ -11,7 +11,7 @@
 import { ArrowLeft, Pause, Pencil, Play, RefreshCw, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { ACCEPT_TONE, LiteButton, REJECT_TONE } from "@/components/LiteControls";
 import Link from "@/components/LocaleLink";
@@ -104,6 +104,7 @@ export default function SortQueue({
 }) {
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   // No facets: the card shows one line, with nothing to narrow.
   const places = placesSection([], t.sectionLabels.places);
   const bosses = bossesSection([], t.sectionLabels.bosses);
@@ -151,7 +152,7 @@ export default function SortQueue({
     // The take this session made or restored, else the live one: either way a cache buster,
     // since a new take keeps its path and the browser would replay the one it replaced.
     const version = line ? (versions[id!] ?? line.take?.version) : undefined;
-    const detail = line ? detailOf(source, line, version, lang) : null;
+    const detail = line ? detailOf(place, source, line, version) : null;
     return {
       looked,
       line,
@@ -167,7 +168,7 @@ export default function SortQueue({
   const load = useCallback(
     async (id: string) => {
       requested.current.add(id);
-      const response = await fetch(searchPath(source, id, lang)).catch(() => null);
+      const response = await fetch(searchPath(place, source, id)).catch(() => null);
       const body = response?.ok
         ? ((await response.json().catch(() => null)) as { lines?: SourceLine[] } | null)
         : null;
@@ -221,7 +222,7 @@ export default function SortQueue({
     // A line answered earlier is reopened first: only open reports can be skipped, and a
     // skipped line is one still waiting for somebody.
     if (answer && (await failedToSet(current.reports, "open"))) return t.reports.reopenFailed;
-    const response = await fetch(withLang(lang, "/api/reports/skip"), {
+    const response = await fetch(withLang(place, "/api/reports/skip"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ids: current.reports.map((report) => report.id) }),
@@ -235,7 +236,7 @@ export default function SortQueue({
     setRegenerating(lineId);
     setError(null);
     setNotice(null);
-    const result = await regenerateLine(source, lineId, lang);
+    const result = await regenerateLine(place, source, lineId);
     setBusy(null);
     setRegenerating(null);
     if ("error" in result) return setError(fill(t.reports.regenerateFailed, { error: result.error }));

@@ -10,6 +10,7 @@ const ptBR: Dictionary = {
     register: "Criar conta",
     signOut: "Sair",
     admin: "Administração",
+    siteAdmin: "Administração do site",
     voices: "Vozes",
     pronunciation: "Pronúncia",
     reports: "Relatórios",
@@ -35,10 +36,7 @@ const ptBR: Dictionary = {
   },
   admin: {
     everyLanguage: "todos os idiomas",
-    switchLanguage: "Trocar de idioma",
-    openTeam: "Abrir a equipe de um idioma",
-    youAdminister: "Você administra",
-    otherTeams: "Outras equipes (sem acesso)",
+    notYours: "Você não cuida de {lang}. Escolha um dos seus idiomas no cabeçalho.",
     tabsLabel: "Administração",
     tabs: {
       dashboard: "Painel",
@@ -607,12 +605,6 @@ const ptBR: Dictionary = {
       drop: "Descartar",
       failed: "Isso não foi, tente de novo.",
       changedLine: "O original mudou depois da sua substituição.",
-    },
-    /** De quem são as gravações que a página toca, quando não é a sua equipe. */
-    team: {
-      listening: "Você está ouvindo {name}. As gravações são dessa pessoa; o trabalho é dela.",
-      back: "Voltar para {name}",
-      failed: "Não foi possível trocar de equipe.",
     },
     /** Os mapas de rótulos que os filtros oferecem, indexados pelo valor do corpus que cada um representa. */
     facets: {

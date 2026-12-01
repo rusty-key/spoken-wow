@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import type { Weight } from "@/lib/voice-design/judging";
 import { noteKey, notesOf, VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
 
-import { designAudioUrl, useWorkbench } from "./context";
+import { designAudioUrl, useWorkbench, useWorkbenchPlace } from "./context";
 import PlayButton from "./PlayButton";
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -64,6 +64,7 @@ export default function FeedbackResults({
 }) {
   const t = useUiText().voiceDesign;
   const { lang, keys } = useWorkbench();
+  const place = useWorkbenchPlace();
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
   if (design.showings.length === 0) return null;
   const verdict = verdictLabels(t);
@@ -120,7 +121,7 @@ export default function FeedbackResults({
                 {showing.samples.map((line, index) => (
                   <PlayButton
                     key={line.sha256 + index}
-                    clip={{ src: designAudioUrl(lang, line.sha256), title: line.npcName ?? design.slot, meta: t.roundLines, subtitle: line.text ?? "" }}
+                    clip={{ src: designAudioUrl(place, line.sha256), title: line.npcName ?? design.slot, meta: t.roundLines, subtitle: line.text ?? "" }}
                   >
                     {fill(t.roundLineN, { n: index + 1 })}
                   </PlayButton>

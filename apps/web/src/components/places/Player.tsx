@@ -1,8 +1,7 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
-import { forTeam } from "@/lib/teams/view";
 import AudioPlayer from "@/components/AudioPlayer";
 import { canPlay, type ExplorerLine, type ExplorerSection } from "@/components/explorer/section";
 
@@ -15,15 +14,13 @@ import { canPlay, type ExplorerLine, type ExplorerSection } from "@/components/e
 type Props<L extends ExplorerLine> = {
   section: Pick<ExplorerSection<L>, "api">;
   line: L | null;
-  /** The slug of another team whose take plays, sent as `team`; null for the visitor's own. */
-  team?: string | null;
   /** Take version, used only to bust the browser cache after a regeneration. */
   version?: number;
   audioRef: React.RefObject<HTMLAudioElement | null>;
 };
 
-export function Player<L extends ExplorerLine>({ section, line, team = null, version, audioRef }: Props<L>) {
-  const lang = useLang();
+export function Player<L extends ExplorerLine>({ section, line, version, audioRef }: Props<L>) {
+  const place = usePlace();
   const query = new URLSearchParams();
   if (version !== undefined) query.set("v", String(version));
 
@@ -36,7 +33,7 @@ export function Player<L extends ExplorerLine>({ section, line, team = null, ver
       audioRef={audioRef}
       src={
         playable
-          ? withLang(lang, forTeam(`${section.api}/audio/${line.file}.mp3${query.size ? `?${query}` : ""}`, team))
+          ? withLang(place, `${section.api}/audio/${line.file}.mp3${query.size ? `?${query}` : ""}`)
           : undefined
       }
       title={line?.name ?? null}

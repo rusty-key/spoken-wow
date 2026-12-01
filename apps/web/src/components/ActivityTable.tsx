@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import AudioPlayer from "@/components/AudioPlayer";
 import DateChip from "@/components/DateChip";
 import FilterChip from "@/components/FilterChip";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Refreshing } from "@/components/Loading";
 import Link from "@/components/LocaleLink";
@@ -545,8 +545,8 @@ function target(
   if (row.kind.startsWith("report.")) {
     return { href: "/reports?view=all", label: fillFrom(t.report, { id: row.subject ?? "" }) };
   }
-  if (row.kind.startsWith("pack.")) return { href: "/admin/packs", label: t.packs };
-  if (row.kind.startsWith("request.")) return { href: "/admin/teams", label: t.requests };
+  if (row.kind.startsWith("pack.")) return { href: "/back/packs", label: t.packs };
+  if (row.kind.startsWith("request.")) return { href: "/back/teams", label: t.requests };
   if (row.kind.startsWith("contribution.")) {
     return { href: "/contributions", label: fillFrom(t.contribution, { id: row.subject ?? "" }) };
   }
@@ -624,6 +624,7 @@ export default function ActivityTable({
   const sourceOptions = SOURCES.map((source) => ({ value: source, label: t.sections[source] }));
   const date = useLocalDates();
   const lang = useLang();
+  const place = usePlace();
   const { pending, push } = usePendingPush();
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState<Take | null>(null);
@@ -654,20 +655,20 @@ export default function ActivityTable({
     if (merged.source) params.set("source", merged.source);
     if (merged.from) params.set("from", merged.from);
     if (merged.to) params.set("to", merged.to);
-    push(localeHref(lang, `/activity${params.size ? `?${params}` : ""}`));
+    push(localeHref(place, `/activity${params.size ? `?${params}` : ""}`));
   }
 
   function older() {
     if (!next) return;
     const params = new URLSearchParams(window.location.search);
     params.set("before", next);
-    push(localeHref(lang, `/activity?${params}`));
+    push(localeHref(place, `/activity?${params}`));
   }
 
   function newest() {
     const params = new URLSearchParams(window.location.search);
     params.delete("before");
-    push(localeHref(lang, `/activity${params.size ? `?${params}` : ""}`));
+    push(localeHref(place, `/activity${params.size ? `?${params}` : ""}`));
   }
 
   const keyOf = (group: { kind: Group; id: string }) => `${group.kind}:${group.id}:${rangeKey}`;
@@ -684,7 +685,7 @@ export default function ActivityTable({
     const params = new URLSearchParams({ id: group.id, kind: group.kind });
     if (filter.from) params.set("from", filter.from);
     if (filter.to) params.set("to", filter.to);
-    const response = await fetch(withLang(lang, `/api/activity/batch?${params}`)).catch(() => null);
+    const response = await fetch(withLang(place, `/api/activity/batch?${params}`)).catch(() => null);
     const takes = response?.ok ? ((await response.json()) as { takes: ActivityRow[] }).takes : null;
     loading.current.delete(key);
     setGroups((current) => ({ ...current, [key]: takes ?? "failed" }));
@@ -880,7 +881,7 @@ export default function ActivityTable({
           <AudioPlayer
             audioRef={audio}
             src={withLang(
-              lang,
+              place,
               `/api/takes/audio?${new URLSearchParams({
                 source: playing.source,
                 file: playing.file,

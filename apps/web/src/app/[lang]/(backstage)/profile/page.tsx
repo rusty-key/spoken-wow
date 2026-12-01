@@ -11,7 +11,7 @@ import { apiKeyStatus } from "@/lib/api-key";
 import { charactersOf, memberTeams } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { langsWhere, roleLabel, spendsCredits } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -33,9 +33,10 @@ export const dynamic = "force-dynamic";
  */
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const t = (await uiText(await readingLang(lang))).profile;
   const session = await currentSession();
-  if (!session) redirect(localeHref(lang, "/login"));
+  if (!session) redirect(localeHref(place, "/login"));
 
   const role = session.user.role;
   const viewer = await viewerOf(session);

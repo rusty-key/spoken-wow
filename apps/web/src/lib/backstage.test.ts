@@ -9,6 +9,8 @@ vi.mock("@/lib/session", () => ({ currentSession: async () => session }));
 vi.mock("@/lib/grants/store", () => ({
   viewerOf: async (s: typeof session) => (s ? { role: s.user.role, grants } : null),
 }));
+// A request with no team in its address: the core team's.
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);

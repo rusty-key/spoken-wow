@@ -10,6 +10,7 @@ const zhTW: Dictionary = {
     register: "註冊",
     signOut: "登出",
     admin: "管理",
+    siteAdmin: "網站管理",
     voices: "語音",
     pronunciation: "發音",
     reports: "回報",
@@ -35,10 +36,7 @@ const zhTW: Dictionary = {
   },
   admin: {
     everyLanguage: "所有語言",
-    switchLanguage: "切換語言",
-    openTeam: "開啟某個語言的團隊",
-    youAdminister: "你管理的語言",
-    otherTeams: "其他團隊（無權限）",
+    notYours: "你不負責{lang}。請在頁首選擇你負責的語言。",
     tabsLabel: "管理",
     tabs: {
       dashboard: "總覽",
@@ -600,12 +598,6 @@ const zhTW: Dictionary = {
       drop: "捨棄",
       failed: "沒有成功，請再試一次。",
       changedLine: "自你覆寫之後，原文有了改動。",
-    },
-    /** Whose takes a page is playing, when it is not the viewer's own team. */
-    team: {
-      listening: "你正在聽 {name} 的版本。播放的是他們做的錄音，成果歸他們。",
-      back: "回到 {name}",
-      failed: "無法切換團隊。",
     },
     /** The label maps the filters offer, keyed by the corpus value each stands for. */
     facets: {

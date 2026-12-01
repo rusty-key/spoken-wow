@@ -94,7 +94,7 @@ export async function requireToken(
 
 /**
  * requireToken, with `work` acting as the token's owner. A token acts as its owner's membership,
- * never as a session or a site owner's acting cookie the request may also carry: `work` runs in
+ * never as a session or the page address the request may also carry: `work` runs in
  * the teams its grants were checked in where the language has several teams, and as no team
  * where it has one, which reads no membership.
  */

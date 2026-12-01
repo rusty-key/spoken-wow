@@ -5,7 +5,7 @@ import { BatchGenerate } from "@/components/catalogue/RowParts";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
 import { useHistoryMode } from "@/components/useHistoryMode";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,13 +22,11 @@ import TextOverrideDialog from "@/components/TextOverrideDialog";
 import type { RowState } from "@/components/readables/PageRow";
 import { Player } from "@/components/readables/Player";
 import { SearchBar } from "@/components/readables/SearchBar";
-import TeamPicker from "@/components/TeamPicker";
 import { Wide } from "@/components/Width";
 import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import type { BookFacet } from "@/lib/readables/catalogue";
-import { forTeam, isOwn, keepTeam, otherTeam, type TeamView } from "@/lib/teams/view";
 import {
   filterParams,
   filtersFromParams,
@@ -58,24 +56,21 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
-export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } & TeamView) {
+export function Explorer({ books }: { books: BookFacet[] }) {
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const pathname = usePathname();
   const params = useSearchParams();
 
   // What this visitor may do. Read in the browser for UserMenu's reason: a session read in
   // the layout would put a database round trip in front of every page view. Every one of
   // these is checked again server-side; nothing here is an access control.
-  //
-  // Team-specific writes target the acting team, so another team's view hides them. The
-  // original text is shared, so its pencil stays.
+
   const may = useCan();
-  const own = isOwn(viewed);
-  const team = otherTeam(viewed);
-  const canRegenerate = own && may("regenerate");
+  const canRegenerate = may("regenerate");
   const canEdit = may("text");
-  const canTriage = own && triages(may);
+  const canTriage = triages(may);
   // The book owner's name in this language, written as its own version in entity_name.
   const [naming, setNaming] = useState<TranslateSubject | null>(null);
 
@@ -194,14 +189,14 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
 
   const updateFilters = useCallback(
     (next: Partial<PageFilters>) => {
-      writeQuery(keepTeam(filterParams({ ...filters, ...next }), params));
+      writeQuery(filterParams({ ...filters, ...next }));
     },
     [filters, params, writeQuery],
   );
 
   const filtersHref = useCallback(
     (next: Partial<PageFilters>) => {
-      const query = keepTeam(filterParams({ ...filters, ...next }), params).toString();
+      const query = filterParams({ ...filters, ...next }).toString();
       return query ? `${pathname}?${query}` : pathname;
     },
     [filters, params, pathname],
@@ -234,7 +229,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
     const search = new URLSearchParams(filterQuery);
     if (page > 1) search.set("page", String(page));
 
-    fetch(withLang(lang, forTeam(`/api/readables/search?${search}`, team)), { signal: controller.signal })
+    fetch(withLang(place, `/api/readables/search?${search}`), { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json();
         // 503 with a code, not a crash: "nobody has run the import yet" is a deployment
@@ -254,17 +249,17 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
       });
 
     return () => controller.abort();
-  }, [filterQuery, page, lang, team]);
+  }, [filterQuery, page, place]);
 
   const refetch = useCallback(() => {
     const search = new URLSearchParams(filterQueryRef.current);
     if (pageRef.current > 1) search.set("page", String(pageRef.current));
-    fetch(withLang(lang, forTeam(`/api/readables/search?${search}`, team)))
+    fetch(withLang(place, `/api/readables/search?${search}`))
       .then(async (response) => {
         if (response.ok) setResult((await response.json()) as SearchResult);
       })
       .catch(() => {});
-  }, [lang, team]);
+  }, [place]);
 
   /**
    * Fetch these rows again by id and swap them in where they sit, so a row the change moved
@@ -273,14 +268,14 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
   const refreshRows = useCallback(
     async (ids: string[]) => {
       const fresh = await fetchRows<ResultLine>(
-        (id) => withLang(lang, forTeam(`/api/readables/search?${new URLSearchParams({ line: id })}`, team)),
+        (id) => withLang(place, `/api/readables/search?${new URLSearchParams({ line: id })}`),
         ids,
       );
       setResult((current) =>
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.id, (row) => row.id) },
       );
     },
-    [lang, team],
+    [place],
   );
 
   // Laid over the row at once, then fetched again for the server's view of it.
@@ -308,9 +303,9 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
   useEffect(() => {
     if (!canRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, lang).then(setStatus);
+    void fetchGenerationStatus(place, controller.signal).then(setStatus);
     return () => controller.abort();
-  }, [canRegenerate, lang]);
+  }, [canRegenerate, place]);
 
   /**
    * One page, awaited.
@@ -322,7 +317,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
     (line: ResultLine) => {
       setRowStates((state) => ({ ...state, [line.id]: { phase: "busy" } }));
 
-      fetch(withLang(lang, "/api/readables/regenerate"), {
+      fetch(withLang(place, "/api/readables/regenerate"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lineId: line.id }),
@@ -369,7 +364,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
           }));
         });
     },
-    [refreshRows, lang],
+    [refreshRows, place],
   );
 
   /**
@@ -381,11 +376,11 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
    */
   /** Every dirty page the current filter matches, not just this screen's. */
   const clearAllDirty = useCallback(() => {
-    fetch(withLang(lang, `/api/readables/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `/api/readables/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
       .then(({ dirtyFiles }: { dirtyFiles?: string[] }) => clearDirty(dirtyFiles ?? []))
       .catch(() => {});
-  }, [clearDirty, lang]);
+  }, [clearDirty, place]);
 
   const askToRegenerateAll = useCallback(() => {
     if (!result || result.total === 0) return;
@@ -399,7 +394,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
     const settle = (next: (open: Batch) => Batch) =>
       setPendingBatch((open) => (open && request === batchRequest.current ? next(open) : open));
 
-    fetch(withLang(lang, `/api/readables/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `/api/readables/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
       .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
@@ -415,7 +410,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
-  }, [result, status, lang]);
+  }, [result, status, place]);
 
   /** Hand the batch to the queue. The ids are the ones the estimate was built from. */
   const startBatch = useCallback(async () => {
@@ -424,7 +419,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
     setPendingBatch(null);
     setQueueNote(null);
 
-    const queued = await queueBatch({ source: "readables", lineIds }, label, lang);
+    const queued = await queueBatch({ source: "readables", lineIds }, label, place);
 
     if (!queued) {
       // No reason offered because none was given: the route refused for a cause this
@@ -438,12 +433,12 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
       setQueueNote(`${queued.skipped.toLocaleString()} already queued`);
     }
 
-    const snapshot = await fetchQueue(cursor.current);
+    const snapshot = await fetchQueue(place, cursor.current);
     if (snapshot) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, lang]);
+  }, [pendingBatch, place]);
 
   /**
    * The queue, polled.
@@ -461,7 +456,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
     const controller = new AbortController();
 
     async function poll() {
-      const snapshot = await fetchQueue(cursor.current, controller.signal);
+      const snapshot = await fetchQueue(place, cursor.current, controller.signal);
       if (cancelled) return;
 
       if (snapshot) {
@@ -508,7 +503,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
   //----------------------------------------------------------------------------
 
   const pageCount = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
-  const showRecordings = own && result?.recordable === true;
+  const showRecordings = result?.recordable === true;
 
   if (empty) {
     return (
@@ -521,11 +516,6 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
   return (
     <>
       <div className="bs-wide">
-        <TeamPicker
-          teams={teams}
-          viewed={viewed}
-          home={home}
-        />
 
         <SearchBar
           books={books}
@@ -535,7 +525,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
           onQueryChange={setQuery}
           onQuerySubmit={submitQuery}
           onChange={updateFilters}
-          onClearAll={() => writeQuery(keepTeam(new URLSearchParams(), params))}
+          onClearAll={() => writeQuery(new URLSearchParams())}
           canTriage={canTriage}
           madeBy={result?.madeBy}
           recordable={showRecordings}
@@ -617,7 +607,7 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
                 onRegenerate={regenerateOne}
                 onSelectBook={(line) => updateFilters({ bookId: line.bookId })}
                 bookHref={(line) => filtersHref({ bookId: line.bookId })}
-                onReport={own ? setReportFor : null}
+                onReport={setReportFor}
                 onEditText={setEditFor}
                 onOverride={setOverriding}
                 onOverrideAnswered={(line) => void refreshRows([line.id])}
@@ -659,11 +649,10 @@ export function Explorer({ books, teams, viewed, home }: { books: BookFacet[] } 
         <RegenerationPanel
           queue={queue}
           note={queueNote}
-          onStop={() => void stopQueue()}
+          onStop={() => void stopQueue(place)}
           onDismiss={() => setQueueNote(null)}
         />
         <Player
-          team={team}
           line={current}
           version={current ? (versions[current.id] ?? current.take?.version) : undefined}
           audioRef={audio}

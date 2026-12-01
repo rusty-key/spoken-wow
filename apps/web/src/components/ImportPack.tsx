@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { usePlace } from "@/components/LangProvider";
 
 import { Button } from "@/components/ui/button";
 import { useUiText } from "@/components/UiTextProvider";
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import { readPacks, zipEntries, type Clip, type Pack, type PackEntry } from "@/lib/pack-import/pack";
 import { runImport, type Outcome } from "@/lib/pack-import/run";
 import type { Verdict } from "@/lib/pack-import/store";
@@ -33,7 +34,7 @@ async function post(url: string, body: object | FormData): Promise<Record<string
   return answer;
 }
 
-async function check(lang: Lang, pack: Pack): Promise<Checked> {
+async function check(place: Place, pack: Pack): Promise<Checked> {
   if (pack.error) return { pack, toImport: [], unmatched: 0, skipped: 0 };
   const verdicts: Verdict[] = [];
   for (let at = 0; at < pack.clips.length; at += CHECK_BATCH) {
@@ -50,7 +51,7 @@ async function check(lang: Lang, pack: Pack): Promise<Checked> {
         )),
       );
     }
-    const answer = await post(withLang(lang, "/api/import/quests/check"), { items });
+    const answer = await post(withLang(place, "/api/import/quests/check"), { items });
     verdicts.push(...(answer.verdicts as Verdict[]));
   }
   return {
@@ -71,6 +72,7 @@ function folderEntries(files: FileList): PackEntry[] {
 }
 
 export default function ImportPack({ lang }: { lang: Lang }) {
+  const place = usePlace();
   const t = useUiText().admin.importPack;
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export default function ImportPack({ lang }: { lang: Lang }) {
       const out: Checked[] = [];
       for (const pack of packs) {
         setStatus(fill(t.checking, { n: pack.clips.length }));
-        out.push(await check(lang, pack));
+        out.push(await check(place, pack));
       }
       setChecked(out);
     } catch (e) {
@@ -103,7 +105,7 @@ export default function ImportPack({ lang }: { lang: Lang }) {
     const setRun = (run: Progress) => setProgress((p) => ({ ...p, [pack.folder]: run }));
     setRun({ done: 0 });
     try {
-      const { importId } = await post(withLang(lang, "/api/import/quests/start"), { pack: pack.folder, clips: toImport.length });
+      const { importId } = await post(withLang(place, "/api/import/quests/start"), { pack: pack.folder, clips: toImport.length });
       const outcome = await runImport(
         toImport,
         async (clip) => {
@@ -112,7 +114,7 @@ export default function ImportPack({ lang }: { lang: Lang }) {
           body.set("modifiedAt", String(clip.entry.modifiedAt));
           body.set("importId", String(importId));
           body.set("audio", new Blob([(await clip.entry.read()) as Uint8Array<ArrayBuffer>], { type: "audio/ogg" }), "clip.ogg");
-          return (await post(withLang(lang, "/api/import/quests"), body)).verdict as Verdict;
+          return (await post(withLang(place, "/api/import/quests"), body)).verdict as Verdict;
         },
         (done) => setRun({ done }),
       );

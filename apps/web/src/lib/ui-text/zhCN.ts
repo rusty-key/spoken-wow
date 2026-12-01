@@ -10,6 +10,7 @@ const zhCN: Dictionary = {
     register: "注册",
     signOut: "退出登录",
     admin: "管理",
+    siteAdmin: "站点管理",
     voices: "语音",
     pronunciation: "发音",
     reports: "报告",
@@ -34,10 +35,7 @@ const zhCN: Dictionary = {
   },
   admin: {
     everyLanguage: "所有语言",
-    switchLanguage: "切换语言",
-    openTeam: "打开某个语言的团队",
-    youAdminister: "你管理的语言",
-    otherTeams: "其他团队（无权限）",
+    notYours: "你不负责{lang}。请在页眉中选择你负责的语言。",
     tabsLabel: "管理",
     tabs: {
       dashboard: "概览",
@@ -580,11 +578,6 @@ const zhCN: Dictionary = {
       uploadCount: "上传 {n} 个",
       cancel: "取消",
       choose: "选择文件",
-    },
-    team: {
-      listening: "你正在收听 {name} 的版本。播放的是他们做的录音，成果归他们。",
-      back: "回到 {name}",
-      failed: "无法切换团队。",
     },
     facets: {
       source: {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, Pause, Play, X } from "lucide-react";
+import { usePlace } from "@/components/LangProvider";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export default function RegenerationPanel({
   /** Called when the panel is closed, so the page can drop its own note. */
   onDismiss: () => void;
 }) {
+  const place = usePlace();
   const t = useUiText().catalogue.queue;
   const [confirming, setConfirming] = useState(false);
   // Held while a pause or resume is in flight, so a second click cannot undo the first before
@@ -150,7 +152,7 @@ export default function RegenerationPanel({
               title={pauses.length > 0 ? t.resumeShort : t.pauseShort}
               onClick={() => {
                 setToggling(true);
-                void (pauses.length > 0 ? resumeQueue() : pauseQueue()).finally(() =>
+                void (pauses.length > 0 ? resumeQueue(place) : pauseQueue(place)).finally(() =>
                   setToggling(false),
                 );
               }}
@@ -170,7 +172,7 @@ export default function RegenerationPanel({
               }
               setClosed(snapshot.through);
               onDismiss();
-              if (snapshot.through) void dismissQueue(snapshot.through);
+              if (snapshot.through) void dismissQueue(place, snapshot.through);
             }}
           >
             <X />

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import { BackHeaderView } from "@/components/AdminHeaderView";
 import LiveTeamPacks from "@/components/releases/LiveTeamPacks";
 import ReviewQueue from "@/components/releases/ReviewQueue";
 import { Toaster } from "@/components/ui/toast";
 import { Contained } from "@/components/Width";
-import { allLangs } from "@/lib/lang";
 import { isAdmin } from "@/lib/permissions";
 import { liveTeamPacks, waitingReviews } from "@/lib/releases/review";
 import { currentSession } from "@/lib/session";
@@ -27,10 +26,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   return (
     <main className="pb-36">
-      <AdminHeader
-        lang={null}
-        administered={allLangs()}
-        global
+      <BackHeaderView
         tab="team-releases"
         pendingReleases={waiting.length}
         description={t.teamReleasesLede}

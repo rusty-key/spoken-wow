@@ -10,6 +10,7 @@ const frFR: Dictionary = {
     register: "Créer un compte",
     signOut: "Se déconnecter",
     admin: "Administration",
+    siteAdmin: "Administration du site",
     voices: "Voix",
     pronunciation: "Prononciation",
     reports: "Signalements",
@@ -35,10 +36,7 @@ const frFR: Dictionary = {
   },
   admin: {
     everyLanguage: "toutes les langues",
-    switchLanguage: "Changer de langue",
-    openTeam: "Ouvrir une équipe de langue",
-    youAdminister: "Vous administrez",
-    otherTeams: "Autres équipes (sans accès)",
+    notYours: "Vous ne gérez pas {lang}. Choisissez l'une de vos langues dans l'en-tête.",
     tabsLabel: "Administration",
     tabs: {
       dashboard: "Tableau de bord",
@@ -606,12 +604,6 @@ const frFR: Dictionary = {
       drop: "Abandonner",
       failed: "Cela n'est pas passé, réessayez.",
       changedLine: "L'original a changé depuis votre substitution.",
-    },
-    /** Les prises qu'une page fait écouter, quand ce n'est pas votre propre équipe. */
-    team: {
-      listening: "Vous écoutez {name}. Leurs prises sont jouées ; leur travail leur appartient.",
-      back: "Revenir à {name}",
-      failed: "Impossible de changer d'équipe.",
     },
     /** Les maps de libellés qu'offrent les filtres, indexées par la valeur du corpus. */
     facets: {

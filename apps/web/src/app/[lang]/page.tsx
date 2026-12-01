@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Suspense } from "react";
 
-import ActingBanner, { actingIn } from "@/components/ActingBanner";
 import Link from "@/components/LocaleLink";
 import { body, display } from "@/components/landing/fonts";
 import BrandIcon from "@/components/landing/BrandIcon";
@@ -74,7 +72,7 @@ function installRows(lang: Lang, t: SiteText["install"]): InstallRow[] {
 
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
-  const [t, acting, voices, heroLines] = await Promise.all([siteText(lang), actingIn(lang), voicesFor(lang), heroFor(lang)]);
+  const [t, voices, heroLines] = await Promise.all([siteText(lang), voicesFor(lang), heroFor(lang)]);
   const newTab = <span className="sr-only">{t.newTab}</span>;
   const languages: InstallLanguage[] = BUILTIN.map(({ code, native }) => ({
     code,
@@ -85,12 +83,6 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   return (
     <SiteTextProvider text={t}>
-      {/* Suspense because the banner's picker reads the search params. */}
-      {acting && (
-        <Suspense>
-          <ActingBanner {...acting} />
-        </Suspense>
-      )}
       <div className={`bn ${display.variable} ${body.variable}`}>
         <a className="bn-skip" href="#main">
           {t.skip}

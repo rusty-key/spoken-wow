@@ -8,7 +8,7 @@ import { Contained, Wide } from "@/components/Width";
 import { clientOf } from "@/lib/contributions/client";
 import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
@@ -34,6 +34,7 @@ export default async function Page({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const session = await currentSession();
   if (!session) notFound();
   const admin = isAdmin(session.user.role);
@@ -66,8 +67,8 @@ export default async function Page({
             label={t.menu.npcs}
             active={tab}
             tabs={[
-              { value: "npcs", label: t.menu.npcs, href: localeHref(lang, "/npcs") },
-              { value: "types", label: t.npc.tabTypes, href: localeHref(lang, "/npcs?tab=types") },
+              { value: "npcs", label: t.menu.npcs, href: localeHref(place, "/npcs") },
+              { value: "types", label: t.npc.tabTypes, href: localeHref(place, "/npcs?tab=types") },
             ]}
           />
         ) : null}

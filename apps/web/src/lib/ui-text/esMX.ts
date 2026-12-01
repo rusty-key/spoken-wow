@@ -10,6 +10,7 @@ const esMX: Dictionary = {
     register: "Registrarse",
     signOut: "Cerrar sesión",
     admin: "Administración",
+    siteAdmin: "Administración del sitio",
     voices: "Voces",
     pronunciation: "Pronunciación",
     reports: "Reportes",
@@ -35,10 +36,7 @@ const esMX: Dictionary = {
   },
   admin: {
     everyLanguage: "todos los idiomas",
-    switchLanguage: "Cambiar de idioma",
-    openTeam: "Abrir un equipo de idioma",
-    youAdminister: "Administras",
-    otherTeams: "Otros equipos (sin acceso)",
+    notYours: "No te encargas de {lang}. Elige uno de tus idiomas en el encabezado.",
     tabsLabel: "Administración",
     tabs: {
       dashboard: "Panel",
@@ -606,12 +604,6 @@ const esMX: Dictionary = {
       drop: "Descartar",
       failed: "Eso no se completó, inténtalo de nuevo.",
       changedLine: "El original cambió desde tu sustitución.",
-    },
-    /** Las tomas de quién reproduce una página, cuando no es el equipo de quien mira. */
-    team: {
-      listening: "Estás escuchando a {name}. Suenan sus tomas; su trabajo es suyo.",
-      back: "Volver a {name}",
-      failed: "No se pudo cambiar de equipo.",
     },
     /** Los mapas de etiquetas que ofrecen los filtros, con la clave del valor del corpus. */
     facets: {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { usePlace } from "@/components/LangProvider";
+import { withLang } from "@/lib/lang";
 
 import { useUiText } from "@/components/UiTextProvider";
 
@@ -10,13 +12,14 @@ type Senders = { senders: { name: string; count: number }[]; anonymous: number }
 
 /** A contribution's count, opening who sent it. Fetched on open: most counts are never pressed. */
 export default function SendersButton({ id, count }: { id: number; count: number }) {
+  const place = usePlace();
   const words = useUiText().common;
   const [senders, setSenders] = useState<Senders | null>(null);
   const [error, setError] = useState(false);
 
   async function load() {
     setError(false);
-    const response = await fetch(`/api/contributions/senders?id=${id}`).catch(() => null);
+    const response = await fetch(withLang(place, `/api/contributions/senders?id=${id}`)).catch(() => null);
     if (!response?.ok) {
       setError(true);
       return;

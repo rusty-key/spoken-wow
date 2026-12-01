@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { DAY_TIME, useLocalDates } from "@/components/useLocalDates";
-import { langName, withLang } from "@/lib/lang";
+import { langName, localeHref, withLang } from "@/lib/lang";
 import type { WaitingVersion } from "@/lib/releases/sections";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
@@ -194,7 +194,7 @@ function QueueItem({ version }: { version: WaitingVersion }) {
           {t.readAndListen}
         </Button>
         <LocaleLink
-          href={withLang(version.lang, `/${version.section}?team=${encodeURIComponent(team.slug)}`)}
+          href={{ pathname: localeHref({ lang: version.lang, team: team.slug }, `/${version.section}`) }}
           className="text-muted-foreground hover:text-foreground underline underline-offset-4"
         >
           {t.openInExplorer}
