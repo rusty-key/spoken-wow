@@ -12,7 +12,7 @@ DEFAULT_STORE_DIR = "audio"
 #: One per lineId kind, as tts_cli/naming.py:subfolder_from_line_id names them. A kind missing
 #: here is audio every walk below skips: the pack would ship its lookup entries and none of
 #: its files.
-SUBFOLDERS = ("quests", "gossip", "followup", "barks")
+SUBFOLDERS = ("quests", "gossip", "followup", "barks", "barks-mid", "barks-far")
 #: What counts as audio when walking a directory. The folder itself is always mp3 - the
 #: masters, as ElevenLabs made them - but scripts/quests/package-audio.sh stages a transcoded copy
 #: and hands it to `build --store`, and that copy is ogg for the packs this project ships.

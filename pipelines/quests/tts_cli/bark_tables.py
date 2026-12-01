@@ -9,13 +9,16 @@ flavor, and is never silent. A race-gender with any gap keeps the game's voice w
 from __future__ import annotations
 
 from tts_cli.barks import KINDS
+
+#: The quieter copies package-audio.sh writes beside each bark, as barks-<level>/, nearest first.
+BARK_LEVELS = ("mid", "far")
 from tts_cli.naming import bark_file_name, bark_type
 from tts_cli.npc_bodies import body_name
 
 
 def bark_tables(barks: dict, audio_stems: set) -> dict:
     """{table name: data} for BarkPoolsBySet, BarkSetByNPCID, BarkPoolsByType, BarkMuteFiles,
-    BarkTypeByNPCID and BarkDefaultFlavor.
+    BarkTypeByNPCID, BarkDefaultFlavor and BarkLevels.
 
     A creature whose own set is known plays from that set's pools, and only when the set is muted:
     most named NPCs greet in a set of their own that is never muted. The type pools are for a
@@ -62,5 +65,9 @@ def bark_tables(barks: dict, audio_stems: set) -> dict:
                  if type_ in pools and int(npc_id) not in creature_sets}
     defaults = {race_gender: flavor for race_gender, flavor in barks["defaults"].items()
                 if race_gender in covered}
-    return {"BarkPoolsBySet": set_pools, "BarkSetByNPCID": creature_sets, "BarkPoolsByType": pools,
+    # The quieter copies the pack carries, by folder: an addon's sound has no position, so a far
+    # NPC's bark plays from one of these where the game's own would fade.
+    levels = [level for level in BARK_LEVELS
+              if any(stem.startswith(f"barks-{level}/") for stem in audio_stems)]
+    return {"BarkLevels": levels, "BarkPoolsBySet": set_pools, "BarkSetByNPCID": creature_sets, "BarkPoolsByType": pools,
             "BarkMuteFiles": mutes, "BarkTypeByNPCID": creatures, "BarkDefaultFlavor": defaults}

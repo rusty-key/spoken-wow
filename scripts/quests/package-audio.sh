@@ -281,6 +281,35 @@ else
   rm -f "$todo"
 fi
 
+# --- quieter barks ---------------------------------------------------------------------
+#
+# An addon's sound has no position, so a bark is as loud from across the street as up close. Each
+# bark ships twice more, quieter, for the addon to pick by how far the NPC stands: the game's own
+# clips fade from full at 8 yards to nothing at 45 (its SoundKit table), and these are about where
+# that falls at the distances an addon can tell apart.
+BARK_LEVELS="mid:0.4 far:0.2"
+if [ -d "$staging/barks" ] && ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "warning: no ffmpeg, so barks ship at full volume only" >&2
+elif [ -d "$staging/barks" ]; then
+  export OGG_FLAGS
+  quiet_one() {
+    # $1 the staged bark, $2 the gain, $3 where its quieter copy goes.
+    if [ "${1##*.}" = ogg ]; then
+      ffmpeg -nostdin -loglevel error -i "$1" -af "volume=$2" -ac 1 -f wav - | oggenc -Q $OGG_FLAGS -o "$3" -
+    else
+      ffmpeg -nostdin -loglevel error -i "$1" -af "volume=$2" -codec:a libmp3lame -q:a 6 -ac 1 -f mp3 "$3"
+    fi
+  }
+  export -f quiet_one
+  for level in $BARK_LEVELS; do
+    name="${level%%:*}" gain="${level#*:}"
+    mkdir -p "$staging/barks-$name"
+    echo "barks at $gain volume into barks-$name/"
+    find "$staging/barks" -maxdepth 1 -type f \( -name '*.ogg' -o -name '*.mp3' \) -print0 \
+      | xargs -0 -P "$JOBS" -I{} bash -c 'quiet_one "$1" "$2" "$3/$(basename "$1")"' _ {} "$gain" "$staging/barks-$name"
+  done
+fi
+
 # --- the modules -----------------------------------------------------------------------
 #
 # ONE STAGED STORE, SEVERAL PACKS. 600 MB is more than CurseForge takes in one upload and more
