@@ -139,7 +139,7 @@ describe('parseIndexV2', () => {
         { jaJP: { code: 'jaJP', name: 'Japanese', native: '日本語' } }
       )
     )
-    expect(index.packs.SpokenPlacesAudio_deDE_stimmen).toEqual({ ...entry, lang: 'deDE', section: 'places', pack: null, team: STIMMEN })
+    expect(index.packs.SpokenPlacesAudio_deDE_stimmen).toEqual({ ...entry, lang: 'deDE', section: 'places', pack: null, team: STIMMEN, authors: [] })
     expect(index.packs.SpokenQuestsAudioHorde_jaJP?.pack).toBe('horde')
     expect(index.packs.SpokenPlacesAudio_deDE?.team).toBeNull()
     expect(index.languages).toEqual({ jaJP: { name: 'Japanese', native: '日本語' } })
@@ -165,6 +165,35 @@ describe('parseIndexV2', () => {
     expect(logged.join('\n')).toContain('SpokenReadablesAudio_deDE')
   })
 
+  it("reads a pack's authors, and loses a bad name or a bad list without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, authors: ['Ada', '', 7, 'x'.repeat(201), 'Bo'] },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', authors: 'Ada' },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', authors: Array.from({ length: 60 }, (_, i) => `N${i}`) }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.authors).toEqual(['Ada', 'Bo'])
+    expect(index.packs.SpokenReadablesAudio_deDE?.authors).toEqual([])
+    expect(index.packs.SpokenBossesAudio_deDE?.authors).toHaveLength(50)
+  })
+
+  it("reads a release's notes, and loses notes that are not text or too long without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, notes: '**Westfall** is spoken now.' },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', notes: 7 },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', notes: 'x'.repeat(5001) }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.notes).toBe('**Westfall** is spoken now.')
+    expect(index.packs.SpokenReadablesAudio_deDE).toBeDefined()
+    expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('notes')
+    expect(index.packs.SpokenBossesAudio_deDE).not.toHaveProperty('notes')
+  })
+
   it('drops a language it cannot name', () => {
     const languages = { jaJP: { name: 'Japanese' }, xx: { name: 'X', native: 'X' }, koKR: { name: 'Korean', native: '한국어' } }
     expect(parseIndexV2(v2({}, languages)).languages).toEqual({ koKR: { name: 'Korean', native: '한국어' } })
@@ -177,8 +206,8 @@ describe('parseIndexV2', () => {
   it('reads an index.json as v2, placing each id through the products and dropping one it cannot place', () => {
     const index = fromV1(parseIndex(JSON.stringify({ generatedAt: 'now', packs: { SpokenPlacesAudio_deDE: entry, SpokenQuestsAudioGossip: entry, SpokenQuestsAudioActed_deDE: entry } })))
     expect(index.packs).toEqual({
-      SpokenPlacesAudio_deDE: { ...entry, lang: 'deDE', section: 'places', pack: null, team: null },
-      SpokenQuestsAudioGossip: { ...entry, lang: 'enUS', section: 'quests', pack: 'gossip', team: null }
+      SpokenPlacesAudio_deDE: { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] },
+      SpokenQuestsAudioGossip: { ...entry, lang: 'enUS', section: 'quests', pack: 'gossip', team: null, authors: [] }
     })
     expect(index.languages).toEqual({})
   })

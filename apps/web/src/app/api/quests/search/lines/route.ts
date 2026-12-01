@@ -8,6 +8,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 
+import { backstageDenied } from "@/lib/backstage";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { corpus } from "@/lib/quests/catalogue";
 import { publicSearchContext, searchContext } from "@/lib/quests/context";
@@ -21,6 +22,8 @@ import { viewedOther, viewOnly } from "@/lib/teams/viewing";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   // Another team's lines are matched as its search page shows them, from its corpus and live

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { blindLabels, buildDifferencePrompt, buildPrompt, buildRevisePrompt, compareBlind, describeDifference, GEMINI_MODEL, reviseVoice, verifyGeminiKey } from "./gemini";
-import { PROMPT_ENDING } from "./limits";
 
 describe("verifyGeminiKey", () => {
   it("lists the models, which costs nothing, with the key in its header", async () => {
@@ -63,7 +62,7 @@ describe("compareBlind", () => {
       ],
       fetchImpl: fetchImpl as never,
     });
-    expect(result.voices.A.voice_design_prompt).toBe(`A gruff orc. ${PROMPT_ENDING}`);
+    expect(result.voices.A.voice_design_prompt).toBe("A gruff orc.");
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`);
     expect(GEMINI_MODEL).toBe("gemini-3.1-pro-preview");
@@ -116,23 +115,31 @@ describe("compareBlind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
-  it("asks for no consonant or effect wording, and the agreed ending", () => {
+  it("asks for no consonant or effect wording, and no fixed ending", () => {
     const prompt = buildPrompt({ group: "troll-male", flavors: [{ label: "A", npcs: [], measures: null }] });
     expect(prompt).toContain("Never describe consonants or sibilants");
-    expect(prompt).toContain(PROMPT_ENDING);
+    expect(prompt).not.toContain("audiobook recording");
     expect(prompt).not.toContain("Perfect audio quality");
   });
 });
 
+const reply = (answer: unknown) =>
+  vi.fn(async (_url: string, _init: RequestInit) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+
+const heard = (fetchImpl: ReturnType<typeof reply>, call = 0) =>
+  JSON.parse(String(fetchImpl.mock.calls[call][1].body))
+    .contents[0].parts.slice(1)
+    .map((p: { inline_data: { data: string } }) => Buffer.from(p.inline_data.data, "base64").toString());
+
 describe("reviseVoice", () => {
   const history = [
-    { version: 1, prompt: "A troll. ".repeat(40), reviews: [{ status: "needs-work", note: "Sounds female", observations: [], players: [] }], satisfiedBy: 2 },
+    { version: 1, prompt: "A troll. ".repeat(40), reviews: [{ status: "needs-work" as const, note: "Sounds female", observations: [], players: [] }], satisfiedBy: 2 },
     {
       version: 2,
       prompt: "A troll, unmistakably masculine.",
       reviews: [
         {
-          status: "needs-work",
+          status: "needs-work" as const,
           note: "No accent at all",
           observations: [],
           players: [
@@ -159,7 +166,7 @@ describe("reviseVoice", () => {
 
   it("tells Gemini every version's notes, the siblings' notes and the old prompt", () => {
     const text = buildRevisePrompt({ ...input, hasLive: true });
-    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?", PROMPT_ENDING]) {
+    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
       expect(text).toContain(part);
     }
     // An old version's prompt is cut short; the one revised is given whole.
@@ -169,30 +176,19 @@ describe("reviseVoice", () => {
   });
 
   it("hears the reference, the live take and the version's take, in that order", async () => {
-    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) =>
-      Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ heard: "No accent.", prompt: "A troll, thick Jamaican accent.", preview_text: "Hey mon, welcome." }]) }] } }] }),
-    );
-    const heard = (call: number) =>
-      JSON.parse(String(fetchImpl.mock.calls[call][1].body))
-        .contents[0].parts.slice(1)
-        .map((p: { inline_data: { data: string } }) => Buffer.from(p.inline_data.data, "base64").toString());
+    const fetchImpl = reply([{ heard: "No accent.", prompt: "A troll, thick Jamaican accent.", preview_text: "Hey mon, welcome." }]);
     const revision = await reviseVoice({ ...input, apiKey: "k", reference: Buffer.from("ref"), live: Buffer.from("live"), sample: Buffer.from("smp"), fetchImpl: fetchImpl as never });
-    // An array answer is read as its first element, and the prompt gets the agreed ending.
-    expect(revision).toEqual({ heard: "No accent.", prompt: `A troll, thick Jamaican accent. ${PROMPT_ENDING}`, preview_text: "Hey mon, welcome.", changes: "" });
-    expect(heard(0)).toEqual(["ref", "live", "smp"]);
+    // An array answer is read as its first element.
+    expect(revision).toEqual({ heard: "No accent.", prompt: "A troll, thick Jamaican accent.", preview_text: "Hey mon, welcome.", changes: "" });
+    expect(heard(fetchImpl)).toEqual(["ref", "live", "smp"]);
 
     await reviseVoice({ ...input, apiKey: "k", reference: Buffer.from("ref"), live: null, sample: Buffer.from("smp"), fetchImpl: fetchImpl as never });
-    expect(heard(1)).toEqual(["ref", "smp"]);
+    expect(heard(fetchImpl, 1)).toEqual(["ref", "smp"]);
     expect(JSON.parse(String(fetchImpl.mock.calls[1][1].body)).contents[0].parts[0].text).toContain("This line has no live take");
   });
 });
 
 describe("describeDifference", () => {
-  const reply = (answer: unknown) => vi.fn(async (_url: string, _init: RequestInit) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
-  const heard = (fetchImpl: ReturnType<typeof reply>) =>
-    JSON.parse(String(fetchImpl.mock.calls[0][1].body))
-      .contents[0].parts.slice(1)
-      .map((p: { inline_data: { data: string } }) => Buffer.from(p.inline_data.data, "base64").toString());
   const input = { apiKey: "k", slot: "bloodelf-female", version: 3, text: "t", live: Buffer.from("live"), sample: Buffer.from("new") };
 
   it("reads the observation and its opposite as the wish, kept apart, and each aspect's weight", async () => {

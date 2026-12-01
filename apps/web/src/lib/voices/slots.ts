@@ -9,7 +9,9 @@
  * Being a closed set also makes it a whitelist, which is what keeps a slot name safe to use as
  * a path segment. Same reasoning as isSafeAudioPath in range.ts.
  */
+import type { CorpusLine } from "@/lib/corpus";
 import type { Lang } from "@/lib/lang";
+import { memoOn } from "@/lib/memo";
 import { corpus } from "@/lib/quests/catalogue";
 import { hasNarration, NARRATOR_VOICE } from "@/lib/generation/narration";
 
@@ -36,7 +38,7 @@ export type VoiceSlot = {
  * narrator also reads the stage directions inside other NPCs' lines (generation/narration.ts),
  * so those count towards it as well as the lines it speaks itself.
  */
-export async function voiceSlots(lang: Lang): Promise<VoiceSlot[]> {
+function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSlot[] {
   const lines = new Map<string, number>();
   const npcs = new Map<string, Set<number>>();
   const count = (voice: string, npcId: number) => {
@@ -45,36 +47,33 @@ export async function voiceSlots(lang: Lang): Promise<VoiceSlot[]> {
     npcs.get(voice)!.add(npcId);
   };
 
-  for (const line of (await corpus()).lines) {
+  for (const line of corpusLines) {
     if (hasNarration(line.text) && line.voice !== NARRATOR_VOICE) count(NARRATOR_VOICE, line.npcId);
     if (line.generatable) count(line.voice, line.npcId);
   }
 
-  return (await loadRoster(lang)).voiceNames.map((name) => ({
+  return roster.voiceNames.map((name) => ({
     name,
     lineCount: lines.get(name) ?? 0,
     npcCount: npcs.get(name)?.size ?? 0,
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Per roster, as each team's is its own instance; each entry kept while its lines are the catalogue's. */
-const built = new WeakMap<Roster, { lines: unknown; slots: VoiceSlot[] }>();
+const slotsKey = Symbol.for("spoken.voice-slots");
 
 /**
  * Tied to the catalogue's own array rather than memoised forever: the counts come from the
  * lines, and the lines are a table now -- an edit that moves a line to another voice moves
- * the counts with it.
+ * the counts with it. Per roster too, as each team's is its own instance.
  */
 export async function slots(lang: Lang): Promise<VoiceSlot[]> {
   const lines = (await corpus()).lines;
   // A voice an admin just added is a slot before any line speaks in it.
   const roster = await loadRoster(lang);
-  let entry = built.get(roster);
-  if (!entry || entry.lines !== lines) {
-    entry = { lines, slots: await voiceSlots(lang) };
-    built.set(roster, entry);
-  }
-  return entry.slots;
+  const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
+  let value = perRoster.get(roster);
+  if (!value) perRoster.set(roster, (value = voiceSlots(lines, roster)));
+  return value;
 }
 
 /**

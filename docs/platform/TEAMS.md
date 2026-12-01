@@ -350,9 +350,36 @@ carry its slug (*A language's teams*).
 
 Every section publishes from the droplet, whose copy of the signing key sits in
 `shared/release.env`, as PLAN.md decided.
-Every section ships Ogg Vorbis (`ogg-q0-44k`): the site encodes each take when it is committed
-(`apps/web/src/lib/takes/encode.ts`), a release points at those Oggs, and a build from the archive
-encodes the same way (`scripts/quests/package-audio.sh`, `scripts/lib/ogg.mjs`).
+Every section ships Ogg Vorbis in its team's encoding profile: the site encodes each take when it
+is committed (`apps/web/src/lib/takes/encode.ts`), a release points at those Oggs, and a build from
+the archive encodes the same way (`scripts/quests/package-audio.sh`, `scripts/lib/ogg.mjs`).
+
+#### Pack encoding
+
+`team.packProfile` (migration 0146) picks the recipe, from `scripts/lib/encodings.mjs`, which every
+encoder reads:
+
+- `ogg-q0-44k`, also what an empty column ships: the take decoded to mono and encoded with
+  `oggenc -q 0`.
+- `ogg-q0-44k-soft`: the same after three filters. A 3.5 dB cut around 6.5 kHz takes off the extra
+  brightness `eleven_v4` has over `eleven_v3` on the same line and voice. A take louder than
+  −18 LUFS is turned down to it, and a quieter one is left alone. A limiter at −3 dBFS keeps the
+  Ogg from clipping, which `oggenc` otherwise pushes past full scale on hot takes.
+
+Only the packs change: the site keeps and plays the takes as they were voiced. Encodings are kept
+per profile, so a team's switch re-encodes its live takes, and its players download every clip once
+more. A release stops on a live take with no encoding in its team's profile, so encode first, then
+switch, on the droplet with the site's `app.env`:
+
+```sh
+cd apps/web
+npx tsx --conditions=react-server scripts/encode-takes.mts --team=<slug> --profile=ogg-q0-44k-soft quests places readables bosses
+npx tsx --conditions=react-server scripts/cut-pieces.mts --team=<slug> --profile=ogg-q0-44k-soft
+psql "$DATABASE_URL" -c "update team set \"packProfile\" = 'ogg-q0-44k-soft' where slug = '<slug>'"
+```
+
+Takes committed between the backfill and the switch are encoded by the next release's press, as any
+take without an encoding is.
 
 ### Team releases
 
@@ -385,8 +412,9 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   language with no badged icon wears English's mark; a page pack missing its badge is still an error.
   The language comes from the `language` table, not `pipelines/lib/locales.mjs`.
 - **Two indexes.** `index-v2.json` is the channel's record: every pack, each with `lang`, `section`,
-  `pack` (the quests side, else null) and `team` (`{ slug, name, official }`, null for a page pack),
-  and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
+  `pack` (the quests side, else null), `team` (`{ slug, name, official }`, null for a page pack) and
+  `authors` (the names of the releasing team's members in the language, admins first, then by who
+  joined first; a publish that names none keeps the live ones), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
   from it in the same publish with only the ids older Managers accept, in the shape they read, so
   they never see a team's pack. The first publish seeds `index-v2.json` from `index.json`. Spoken's
   own zips are `publish-addon.mjs`'s, which writes `index.json`; each pack publish copies them to

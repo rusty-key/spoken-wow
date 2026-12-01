@@ -40,8 +40,27 @@ export async function releaseTeam(db, lang, slug = null) {
     name: team.name,
     official: team.official,
     packName: team.packName,
+    authors: await teamAuthors(db, team.id, lang),
     language: { code: language.code, name: language.name, native: language.native, client: language.client },
   };
+}
+
+/**
+ * The names the Manager credits a team's packs in `lang` to: its members there, admins first, then
+ * by who joined first. A name left blank or an account banned now is not credited.
+ */
+export async function teamAuthors(db, teamId, lang) {
+  const { rows } = await db.query(
+    `select u."name"
+       from "team_member" m join "user" u on u."id" = m."userId"
+      where m."teamId" = $1 and m."lang" = $2
+        and not (coalesce(u."banned", false) and (u."banExpires" is null or u."banExpires" > now()))
+      group by u."id", u."name"
+      order by bool_or(m."capability" = 'admin') desc, min(m."grantedAt"), u."name"`,
+    [teamId, lang],
+  );
+  // JavaScript's trim, not btrim: a name of ideographic spaces is blank too.
+  return rows.map(({ name }) => name.trim()).filter(Boolean);
 }
 
 /**

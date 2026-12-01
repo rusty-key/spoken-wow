@@ -20,6 +20,8 @@ local developers = {
     ["Player-6949-0021AECE"] = true,
     ["Player-6949-0021A0D8"] = true,
     ["Player-6949-05E29238"] = true,
+    -- Rusty
+    ["Player-6948-012947AD"] = true,
 }
 
 SpokenDeveloperCharacters = SpokenDeveloperCharacters or {}

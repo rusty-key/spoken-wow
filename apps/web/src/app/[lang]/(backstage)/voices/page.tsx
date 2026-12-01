@@ -10,7 +10,8 @@ import { apiKeyStatus, readApiKey } from "@/lib/api-key";
 import { readPreference } from "@/lib/generation/preference";
 import { isProvider } from "@/lib/generation/providers";
 import { readSettings } from "@/lib/generation/settings";
-import { generationRoster } from "@/lib/generation/status";
+import { generationRoster, isReadable, modelOptions } from "@/lib/generation/status";
+import { voiceStudioRoster } from "@/lib/generation/speakers/voicestudio";
 import { viewerOf } from "@/lib/grants/store";
 import { can, canManageVoices, canViewVoices } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -55,34 +56,37 @@ export default async function Page({
   // after it, so an ElevenLabs that is slow or down costs the ElevenLabs parts of the page,
   // not the page. Without the subscription, which VoicesTabs asks for once the page is up.
   // A key row that will not open reads as none; /profile says which of the two it was.
+  // Streamed, so a VoiceStudio service that is asleep does not hold up the page.
+  const voiceStudio = readApiKey(userId, "voicestudio")
+    .catch(() => null)
+    .then((stored) => (stored ? voiceStudioRoster(stored, lang) : null))
+    .then((roster) => roster && { existing: [...roster.ids.keys()], error: roster.error, model: roster.model });
+
   const account = readApiKey(userId)
     .catch(() => null)
-    .then((key) => (key ? generationRoster({ apiKey: key }, lang) : null))
+    .then((key) => (key ? generationRoster({ apiKey: key, userId }, lang) : null))
     .then((roster) => {
       if (!roster) return null;
-      const readable = !(roster.error && roster.voiceIds.size === 0);
       return {
-        models: readable
-          ? roster.models.map((model) => ({ id: model.id, name: model.name }))
-          : null,
-        existing: readable ? [...roster.voiceIds.keys()] : null,
+        models: modelOptions(roster),
+        existing: isReadable(roster) ? [...roster.voiceIds.keys()] : null,
         error: roster.error,
       };
     });
 
   // The statuses, never the keys: sent to a client component as props.
-  const [all, elevenStatus, fishStatus, preference, settings, references] =
+  const [all, elevenStatus, fishStatus, voiceStudioStatus, preference, settings, references] =
     await Promise.all([
       slots(lang),
       apiKeyStatus(userId),
       apiKeyStatus(userId, "fish"),
+      apiKeyStatus(userId, "voicestudio"),
       readPreference(userId, lang),
       // The accent tags: the voices are everyone's, but how each language speaks them is its own.
       readSettings(lang),
       // Not the account's: a fish.audio reference is a row here, the same for every key.
       listReferences(lang),
     ]);
-
 
   // One readdir per slot, so the roster arrives with its clip counts already filled in
   // rather than each row fetching its own once expanded.
@@ -120,7 +124,11 @@ export default async function Page({
       <VoicesTabs
         initialTab={isProvider(tab) ? tab : preference.provider}
         active={preference.provider}
-        keys={{ elevenlabs: elevenStatus !== null, fish: fishStatus !== null }}
+        keys={{
+          elevenlabs: elevenStatus !== null,
+          fish: fishStatus !== null,
+          voicestudio: voiceStudioStatus !== null,
+        }}
         settings={{ elevenlabs: preference.elevenlabs, fish: preference.fish }}
         account={account}
         fishModels={FISH_MODELS.map((model) => ({
@@ -139,6 +147,7 @@ export default async function Page({
         seedSlots={seedSlots}
         initialReferences={Object.fromEntries(references)}
         raceTags={settings.config.raceTags}
+        voiceStudio={voiceStudio}
         manager={canManageVoices(viewer, lang)}
         directs={can(viewer, "configure", lang)}
       />

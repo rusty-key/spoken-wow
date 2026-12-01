@@ -64,6 +64,8 @@ export type DropletJob = {
   teamSlug: string;
   bump: ReleaseBump | null;
   stage: boolean;
+  /** A release's notes for players, which the packs it lists carry on the channel. */
+  notes: string | null;
   /** A promote's staged release, which it lists. */
   staged: unknown;
 };
@@ -77,6 +79,7 @@ export function jobOf(run: DropletJob) {
     bump: run.bump ?? "patch",
     team: run.teamSlug,
     stage: run.stage,
+    notes: run.kind === "release" ? run.notes : null,
     input: run.kind === "promote" ? run.staged : null,
   };
 }

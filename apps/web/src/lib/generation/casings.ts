@@ -13,6 +13,7 @@
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import type { CorpusLine } from "@/lib/corpus";
+import { memoOn } from "@/lib/memo";
 import { corpus } from "@/lib/quests/catalogue";
 
 /** Case-insensitive and word-bounded, matching how the rules themselves match. */
@@ -68,9 +69,7 @@ export function scanCasings(
   );
 }
 
-const key = Symbol.for("wow-voiceover.grapheme-casings");
-type Memo = { lines: CorpusLine[]; casings: Record<string, string[]> };
-type Holder = { [key]?: Memo };
+const key = Symbol.for("spoken.grapheme-casings");
 
 /**
  * Casings for the current lexicon, scanning only for names not already known.
@@ -84,13 +83,9 @@ export async function graphemeCasings(
   lang: Lang = BASE_LANG,
 ): Promise<Record<string, string[]>> {
   const lines = (await corpus(lang)).lines;
-  const holder = globalThis as Holder;
+  const casings = memoOn(key, lines, (): Record<string, string[]> => Object.create(null));
+  const missing = graphemes.filter((grapheme) => !(grapheme in casings));
+  if (missing.length > 0) Object.assign(casings, scanCasings(missing, lines));
 
-  let memo = holder[key];
-  if (!memo || memo.lines !== lines) memo = holder[key] = { lines, casings: {} };
-
-  const missing = graphemes.filter((grapheme) => !(grapheme in memo!.casings));
-  if (missing.length > 0) Object.assign(memo.casings, scanCasings(missing, lines));
-
-  return Object.fromEntries(graphemes.map((g) => [g, memo!.casings[g]]));
+  return Object.fromEntries(graphemes.map((g) => [g, casings[g]]));
 }

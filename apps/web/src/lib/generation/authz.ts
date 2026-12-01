@@ -130,6 +130,12 @@ export async function currentSpender() {
 
 export type KeyGuard = { key: string; denied: null } | { key: null; denied: Response };
 
+const NO_KEY: Partial<Record<KeyProvider, string>> = {
+  elevenlabs: "This spends ElevenLabs credits, and you have no key set.",
+  fish: "This spends from your fish.audio balance, and you have no fish.audio key set.",
+  voicestudio: "This generates with your own VoiceStudio service, and you have not connected one.",
+};
+
 function noKey(message: string): Response {
   return Response.json({ error: message, code: "no_api_key" }, { status: NO_API_KEY });
 }
@@ -140,10 +146,9 @@ function noKey(message: string): Response {
  * Run AFTER a role guard, never instead of one: a key is a credential, not a permission,
  * and a member who pasted one must still be refused.
  *
- * There is no fallback to a server-wide ELEVENLABS_API_KEY, deliberately. With one, "who
- * paid for this line" would have no answer, and granting somebody regenerate in a language
- * would quietly grant them the deployer's bill as well. fish.audio has none for the same
- * reason.
+ * There is no fallback to a server-wide ELEVENLABS_API_KEY or fish.audio key, deliberately.
+ * With one, "who paid for this line" would have no answer. VoiceStudio has no balance, but
+ * the machine it runs on is the collaborator's, so it is their own connection all the same.
  */
 export async function requireApiKey(
   userId: string,
@@ -166,13 +171,7 @@ export async function requireApiKey(
   if (!key) {
     return {
       key: null,
-      denied: noKey(
-        provider === "elevenlabs"
-          ? "This spends ElevenLabs credits, and you have no key set."
-          : provider === "fish"
-            ? "This spends from your fish.audio balance, and you have no fish.audio key set."
-            : `This spends from your ${name} account, and you have no ${name} key set.`,
-      ),
+      denied: noKey(NO_KEY[provider] ?? `This spends from your ${name} account, and you have no ${name} key set.`),
     };
   }
 
@@ -200,7 +199,16 @@ export async function requireSpeaker(
   const chosen = provider ?? preference.provider;
   const { key, denied } = await requireApiKey(userId, chosen);
   if (denied) return { speaker: null, provider: chosen, key: null, denied };
-  return { speaker: speakerFrom(chosen, key, preference), provider: chosen, key, denied: null };
+  let speaker: Speaker;
+  try {
+    speaker = speakerFrom(chosen, key, preference, userId);
+  } catch (error) {
+    // A VoiceStudio connection saved under rules that have since tightened: saving it again
+    // is the fix, so this is the same answer as having none.
+    const why = error instanceof Error ? error.message : String(error);
+    return { speaker: null, provider: chosen, key: null, denied: noKey(`${why}. Connect it again in your profile.`) };
+  }
+  return { speaker, provider: chosen, key, denied: null };
 }
 
 //------------------------------------------------------------------------------

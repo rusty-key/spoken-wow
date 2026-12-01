@@ -9,6 +9,7 @@ import {
   momentSiblingsFor,
   type LineBroadcast,
 } from "@/lib/broadcast/store";
+import { backstageDenied } from "@/lib/backstage";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { publicSearchContext, searchContext } from "@/lib/quests/context";
@@ -33,6 +34,8 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const limit = Number(params.get("limit")) || PAGE_SIZE;
@@ -70,7 +73,7 @@ export async function GET(request: NextRequest) {
   // A link to a gossip line merged into another (lib/broadcast/relink.ts) shows the line it went into.
   if (filters.line?.startsWith("g:")) filters = { ...filters, line: (await mergedInto(filters.line)) ?? filters.line };
   if (!recordings) filters = { ...filters, recorded: undefined };
-  const index = fileIndexOf(lines, lang);
+  const index = fileIndexOf(lines);
   const { voiced, context: base } = other
     ? await publicSearchContext(lang, other, needsLevels(filters))
     : // Staleness for the whole corpus on every search, not only under an outdated filter: the

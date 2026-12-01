@@ -33,6 +33,18 @@ export function isReleaseBump(value: unknown): value is ReleaseBump {
   return typeof value === "string" && (RELEASE_BUMPS as readonly string[]).includes(value);
 }
 
+/** The Manager drops longer notes, so a longer press would reach no player. */
+export const RELEASE_NOTES_MAX = 5000;
+
+/** The notes a press sent, trimmed; null for none, and undefined when they are not text or too long. */
+export function releaseNotes(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const notes = value.trim();
+  if (notes.length > RELEASE_NOTES_MAX) return undefined;
+  return notes || null;
+}
+
 /**
  * A run waits `queued` while another is active, then runs. A staged release (a team that is not
  * official) ends `awaiting_review`; a site owner's approval makes it `approved` while its
@@ -149,6 +161,8 @@ export type WaitingVersion = {
   error: string | null;
   /** Approved, and its promotion has not finished. */
   approving: boolean;
+  /** Its notes go live with it, so the approval covers them too. */
+  notes: string | null;
   pending: PendingView;
 };
 

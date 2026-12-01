@@ -26,7 +26,7 @@ export const S_EN = {
     label: 'Refresh the List of Releases'
   },
   banners: {
-    listen: 'Share feedback on upcoming voices:',
+    listen: 'Share feedback on new voices:',
     offline: "Can't reach GitHub. Showing the last list.",
     updateReady: (v: string) => `Update ready: restart to use ${v}`,
     updating: (pct: number) => `Downloading a manager update: ${pct}%`,
@@ -135,14 +135,16 @@ export const S_EN = {
     title: 'Voice Packs',
     languages: 'Voice Language',
     sections: {
-      quests: { title: 'Quests', text: 'Every quest, spoken as you read it, and the gossip of the people who give them.' },
-      places: { title: 'Places', text: 'The story of each zone, dungeon and place, told as you arrive.' },
-      readables: { title: 'Readables', text: 'Books, letters and notes read aloud when you open them.' },
-      bosses: { title: 'Bosses', text: 'The story of each dungeon and raid boss, told when it falls.' }
-    } satisfies Record<Section, { title: string; text: string }>,
-    packNames: { all: 'All Quests', alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
-    splitHint: 'Or Only Part of It',
+      quests: { title: 'Quests' },
+      places: { title: 'Places' },
+      readables: { title: 'Readables' },
+      bosses: { title: 'Bosses' }
+    } satisfies Record<Section, { title: string }>,
+    packNames: { alliance: 'Alliance', horde: 'Horde', shared: 'Shared', gossip: 'Gossip' },
+    parts: 'Choose Parts',
+    partsInstalled: (n: number, m: number) => `${n} of ${m} parts installed`,
     by: (name: string) => `by ${name}`,
+    teamWith: (team: string, people: string) => `${team} (${people})`,
     // Page packs: index-v2.json names no team for them.
     pageAuthor: 'Official',
     author: 'Author',
@@ -160,7 +162,8 @@ export const S_EN = {
     confirmAll: (n: number, size: string, lang: string) =>
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
-    nothingReleased: 'No voice packs have been released yet.'
+    nothingReleased: 'No voice packs have been released yet.',
+    whatsNew: "What's New"
   },
   community: {
     title: 'Community Voice Packs',

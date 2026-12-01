@@ -178,6 +178,12 @@ function QueueItem({ version }: { version: WaitingVersion }) {
           </>
         )}
       </p>
+      {version.notes && (
+        <div className="mt-3 text-sm">
+          <p className="text-muted-foreground text-xs">{t.notesLabel}</p>
+          <p className="bg-muted/30 mt-1 rounded-md border px-3 py-2 break-words whitespace-pre-wrap">{version.notes}</p>
+        </div>
+      )}
       {version.error && (
         <p role="alert" className="text-destructive mt-2 text-sm">
           {version.error}

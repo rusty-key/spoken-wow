@@ -1,4 +1,5 @@
 import { pageLang } from "@/lib/lang-server";
+import { requireBackstage } from "@/lib/backstage";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -28,6 +29,7 @@ export default async function Page({
   searchParams: Promise<{ team?: string | string[] }>;
 }) {
   const lang = await pageLang(params);
+  await requireBackstage(lang);
   // Read before the empty-state return too, so its section tabs keep the team being viewed.
   const { team } = await searchParams;
   const viewedTeam = typeof team === "string" ? team : undefined;

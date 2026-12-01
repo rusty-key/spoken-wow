@@ -408,7 +408,7 @@ test("a first publish onto a channel with only index.json seeds index-v2.json fr
   store.log.length = 0;
   await run(store, d, { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: later });
   const v2 = indexV2(store);
-  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null });
+  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null, authors: [] });
   assert.equal(v2.packs.SpokenPlacesAudio_frFR.lang, "frFR");
   assert.deepEqual(v2.addons, SPOKEN);
   assert.deepEqual(index(store).addons, SPOKEN);
@@ -496,6 +496,50 @@ test("a pack whose files are unchanged takes its new team and language names, at
   assert.deepEqual(store.log.filter(([op]) => op === "put").map(([, k]) => k), ["index-v2.json", "index.json"]);
 });
 
+test("a pack's authors are in index-v2.json and not in index.json, and new ones relabel it at its rev", async () => {
+  const store = memoryStore();
+  const folder = "SpokenPlacesAudio_deDE";
+  const d = distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "eins" } });
+  const first = await run(store, d, { packs: [{ folder, section: "places", lang: "deDE", team: null, authors: ["Ada", "Bo"] }] });
+  assert.deepEqual(indexV2(store).packs[folder].authors, ["Ada", "Bo"]);
+  assert.equal(index(store).packs[folder].authors, undefined);
+  const out = await run(store, d, { packs: [{ folder, section: "places", lang: "deDE", team: null, authors: ["Cy", "Ada"] }], now: later });
+  assert.deepEqual(out.changed, []);
+  assert.equal(indexV2(store).packs[folder].rev, first.rev);
+  assert.deepEqual(indexV2(store).packs[folder].authors, ["Cy", "Ada"]);
+});
+
+test("a publish that names no authors keeps the live ones, changed files or not", async () => {
+  const store = memoryStore();
+  const folder = "SpokenPlacesAudio_deDE";
+  await run(store, distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "eins" } }), {
+    packs: [{ folder, section: "places", lang: "deDE", authors: ["Ada"] }],
+  });
+  const same = await run(store, distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "eins" } }), {
+    packs: [{ folder, section: "places", lang: "deDE" }], now: later,
+  });
+  assert.equal(same.rev, null);
+  await run(store, distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": "zwei" } }), {
+    packs: [{ folder, section: "places", lang: "deDE" }], now: new Date(later.getTime() + 60_000),
+  });
+  assert.deepEqual(indexV2(store).packs[folder].authors, ["Ada"]);
+});
+
+test("a release's notes are in index-v2.json with the rev they describe, and not in index.json", async () => {
+  const store = memoryStore();
+  const folder = "SpokenPlacesAudio_deDE";
+  const dir = (clip) => distOf({ [folder]: { [`${folder}.toc`]: "toc", "s/1.ogg": clip } });
+  await run(store, dir("eins"), { notes: "**Neu:** Westfall" });
+  assert.equal(indexV2(store).packs[folder].notes, "**Neu:** Westfall");
+  assert.equal(index(store).packs[folder].notes, undefined);
+  // Unchanged files keep the rev, and with it the notes that describe it.
+  await run(store, dir("eins"), { notes: "Other notes", now: later });
+  assert.equal(indexV2(store).packs[folder].notes, "**Neu:** Westfall");
+  // A new rev without notes says nothing, rather than the last version's.
+  await run(store, dir("zwei"), { now: new Date(later.getTime() + 60_000) });
+  assert.equal(indexV2(store).packs[folder].notes, undefined);
+});
+
 test("a publish that finds index.json behind index-v2.json brings it up to date", async () => {
   const store = memoryStore();
   const d = dist({ "SpokenPlacesAudio_deDE.toc": "toc", "s/1.ogg": "one" });
@@ -551,6 +595,14 @@ test("a staged publish leaves both indexes as they were, with its manifest and b
   assert.ok(store.objects.has(`blobs/${sha256Text("eins")}`));
   assert.deepEqual(out.staged.languages, { deDE: GERMAN[0] });
   assert.equal(out.version, "1.0.0");
+});
+
+test("a staged release carries its notes into what promoting lists", async () => {
+  const store = memoryStore();
+  const out = await stage(store, { "s/1.ogg": "eins" }, { notes: "Erste Version" });
+  assert.equal(out.staged.packs[stimmenFolder].notes, "Erste Version");
+  await promoting(store, out.staged);
+  assert.equal(indexV2(store).packs[stimmenFolder].notes, "Erste Version");
 });
 
 test("a staged publish of nothing new stages nothing", async () => {

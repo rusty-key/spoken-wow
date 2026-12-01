@@ -110,7 +110,7 @@ async function setup(o: Options = {}) {
     write(path.join(game.addOnsPath, folder, `${folder}.toc`), `## Title: ${title}\n## Version: ${version}\n`)
     write(path.join(game.addOnsPath, folder, 'sounds', 'a.ogg'), 'clip')
     savePackState(game, { packId: folder, rev, files: {} })
-    svc.channel!.packs[folder] = { rev, manifestSha256: 'x', fileCount: 1, totalSize: 1, requires: { Spoken: '>=3.0.0' }, lang: 'deDE', section: 'places', pack: null, team: null }
+    svc.channel!.packs[folder] = { rev, manifestSha256: 'x', fileCount: 1, totalSize: 1, requires: { Spoken: '>=3.0.0' }, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
   }
 
   const jobs = (): JobProgress[] => events.filter((e) => e.channel === CHANNELS.jobProgress).map((e) => e.payload as JobProgress)
@@ -591,6 +591,27 @@ describe('saveStore', () => {
 })
 
 describe('publish', () => {
+  it("an upload carries its own release's notes, not those of a newer rev the channel moved to while the run went", async () => {
+    const changelogs: Record<string, string> = {}
+    let harness: Harness | null = null
+    const h = await signedIn({
+      route: cfUpload(async (project, call) => {
+        changelogs[project] = /"changelog":"([^"]*)"/.exec(await new Response(call.init.body as BodyInit).text())![1]!
+        // A refresh between the first upload and the second.
+        harness!.svc.channel!.packs[READABLES] = { ...harness!.svc.channel!.packs[READABLES]!, rev: 'r2', notes: 'Notes of r2' }
+        return json({ id: Number(project) + 1000 })
+      })
+    })
+    harness = h
+    h.install(PLACES)
+    h.install(READABLES)
+    h.svc.channel!.packs[PLACES]!.notes = 'Notes of r1'
+    h.svc.channel!.packs[READABLES]!.notes = 'Readables r1'
+    configureCf(h, { [PLACES]: '100', [READABLES]: '200' })
+    expect((await h.finished(await h.svc.contributor.publish(h.game.id, 'deDE', 'curseforge'))).phase).toBe('done')
+    expect(changelogs).toEqual({ '100': 'Notes of r1', '200': 'Readables r1' })
+  })
+
   it('publish uploads only Unreleased rows, records each upload as it finishes, and reports published, skipped and failed', async () => {
     let harness: Harness | null = null
     const seen: Array<{ project: string; recorded: string[]; changelog: string; zips: number }> = []
@@ -616,6 +637,7 @@ describe('publish', () => {
     h.install(quests)
     configureCf(h, { [PLACES]: '100', [READABLES]: '200', [quests]: '300' })
     h.store.recordUpload({ store: 'curseforge', folder: quests, version: '1.2.0', fileId: '1', at: 'now' }) // awaiting
+    h.svc.channel!.packs[READABLES]!.notes = 'Every book in Stormwind is read aloud now.'
 
     const jobId = await h.svc.contributor.publish(h.game.id, 'deDE', 'curseforge')
     const end = await h.finished(jobId)
@@ -623,7 +645,9 @@ describe('publish', () => {
 
     expect(seen.map((s) => s.project)).toEqual(['100', '200'])
     expect(seen.find((s) => s.project === '200')?.recorded).toContain(PLACES)
+    // Without notes from its release, the pack's title and version.
     expect(seen.find((s) => s.project === '100')?.changelog).toBe(`${PLACES} voices 1.2.0`)
+    expect(seen.find((s) => s.project === '200')?.changelog).toBe('Every book in Stormwind is read aloud now.')
     expect(seen.every((s) => s.zips === 1)).toBe(true)
 
     const lastRun = (await h.svc.contributor.view()).lastRuns.curseforge

@@ -2,7 +2,10 @@
 // One section and language onto the Manager channel, with no clips on this machine and no zip:
 // pointers for the clips, the pack's generated files from the database, then the publish.
 //
-//   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
+//   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--notes=<file>] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
+//
+// --notes names a markdown file of what the release tells players, which every pack it changes
+// carries on the channel for the Manager to show.
 //
 // --team names the team the release builds for, which the site passes; without it, the
 // language's only team, and a language with several is refused. Every step reads that team's live takes (SPOKEN_RELEASE_TEAM,
@@ -34,6 +37,7 @@ import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
 import { languageNames, releaseTeam } from "./release-team.mjs";
 import { stagePack, stagedWithTakes } from "./stage-pack.mjs";
 
+const NOTES_MAX = 5000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const LOOKUPS = {
@@ -53,13 +57,14 @@ const [section, lang, ...flags] = process.argv.slice(2);
 const quests = section === "quests";
 const bump = flags.find((flag) => flag.startsWith("--bump="))?.slice("--bump=".length) ?? "patch";
 if ((!quests && !LOOKUPS[section]) || !/^[a-z]{2}[A-Z]{2}$/.test(lang ?? "") || !BUMPS.includes(bump)) {
-  console.error("usage: release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
+  console.error("usage: release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--notes=<file>] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
   process.exit(2);
 }
 const stageOnly = flags.includes("--stage-only");
 const stageFlag = flags.find((flag) => flag === "--stage" || flag.startsWith("--stage="));
 const stagedFile = stageFlag ? stageFlag.slice("--stage=".length) || join(ROOT, "dist", "staged.json") : null;
 const teamSlug = flags.find((flag) => flag.startsWith("--team="))?.slice("--team=".length) || null;
+const notesFile = flags.find((flag) => flag.startsWith("--notes="))?.slice("--notes=".length) || null;
 // What the clip pointers were made from, for a staged release's review.
 const selectionFile = join(ROOT, "dist", "selected-takes.json");
 
@@ -108,6 +113,10 @@ try {
   // Some steps read LOCAL_DB and some DATABASE_URL: each names the one database, which every step
   // inherits, so the team read here is the one whose takes they look up.
   process.env.LOCAL_DB = process.env.DATABASE_URL = process.env.LOCAL_DB || process.env.DATABASE_URL;
+  // Read before any step, so a missing file fails the release before it builds anything.
+  const notes = notesFile ? (await readFile(notesFile, "utf8")).trim() || null : null;
+  // The Manager drops longer notes, so no player would see them.
+  if (notes && notes.length > NOTES_MAX) throw new Error(`the notes run to ${notes.length} characters; the most is ${NOTES_MAX}`);
   const { team, languages } = await readTeam();
   const plan = releasePlan(section, lang, team);
   // Only where the site has opened team releases (docs/platform/TEAMS.md, *Releases*) does a
@@ -132,6 +141,7 @@ try {
       published = await publishFromEnv({
         packs: plan.folders,
         languages,
+        notes,
         distDir: join(ROOT, "dist"),
         cache: new Map(),
         bump,

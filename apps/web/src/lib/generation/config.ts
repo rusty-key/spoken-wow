@@ -23,6 +23,29 @@ export type VoiceSettings = {
   use_speaker_boost: boolean;
 };
 
+export type VoiceSettingKey = keyof VoiceSettings;
+
+const ALL_SETTINGS: readonly VoiceSettingKey[] = ["stability", "similarity_boost", "style", "use_speaker_boost"];
+
+/** ElevenLabs' v4 models, by exact id: a variant not yet listed keeps the settings every older model takes. */
+export const V4_MODELS = ["eleven_v4", "eleven_v4_turbo"] as const;
+
+const isV4 = (modelId: string) => (V4_MODELS as readonly string[]).includes(modelId);
+
+/**
+ * The voice settings a model takes. ElevenLabs on v4: "Both variants use two voice settings:
+ * Stability and Similarity. Style and Speed sliders are not available in Eleven v4." A setting the
+ * model has none of is neither offered nor sent, so no take records one it never had.
+ */
+export function voiceSettingsOf(modelId: string): readonly VoiceSettingKey[] {
+  return isV4(modelId) ? ["stability", "similarity_boost"] : ALL_SETTINGS;
+}
+
+/** The settings as sent for `modelId`: only those it takes. */
+export function sentVoiceSettings(modelId: string, settings: VoiceSettings): Partial<VoiceSettings> {
+  return Object.fromEntries(voiceSettingsOf(modelId).map((key) => [key, settings[key]]));
+}
+
 export type GenerationConfig = {
   modelId: string;
   voiceSettings: VoiceSettings;
