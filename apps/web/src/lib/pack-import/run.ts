@@ -1,7 +1,6 @@
 /** The import page's upload loop, apart from the page so it can be tested without a browser. */
 import type { Clip } from "./pack";
-
-export type Sent = "import" | "skip" | "unmatched";
+import type { Verdict } from "./store";
 
 export type Outcome = { imported: number; skipped: number; failed: { clip: Clip; error: string }[] };
 
@@ -11,7 +10,7 @@ export type Outcome = { imported: number; skipped: number; failed: { clip: Clip;
  */
 export async function runImport(
   clips: Clip[],
-  send: (clip: Clip) => Promise<Sent>,
+  send: (clip: Clip) => Promise<Verdict>,
   onProgress: (done: number, failed: Outcome["failed"]) => void,
   { concurrency = 4, attempts = 3 } = {},
 ): Promise<Outcome> {

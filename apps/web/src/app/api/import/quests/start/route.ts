@@ -9,8 +9,8 @@ export const POST = withTeamAdmin(async (request, { lang, userId }) => {
   if (refused) return refused;
   const body = objectOf(await bodyOf(request));
   const pack = body?.pack;
-  const clips = body?.clips;
+  const clips = Number(body?.clips);
   if (typeof pack !== "string" || !pack || pack.length > 100) return bad("pack must name the pack's folder.");
-  if (!Number.isInteger(clips) || (clips as number) < 0) return bad("clips must be a count.");
-  return Response.json({ importId: await startImport(lang, pack, clips as number, userId) });
+  if (!Number.isInteger(clips) || clips < 0) return bad("clips must be a count.");
+  return Response.json({ importId: await startImport(lang, pack, clips, userId) });
 });

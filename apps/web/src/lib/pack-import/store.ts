@@ -12,7 +12,7 @@ import type { Lang } from "@/lib/lang";
 import { probeRecording } from "@/lib/recordings/probe";
 import { commitTake } from "@/lib/takes/commit";
 import { PROFILE, profileOf } from "@/lib/takes/encode";
-import { teamOf } from "@/lib/teams/store";
+import { teamOf, type TeamId } from "@/lib/teams/store";
 
 export type Verdict = "import" | "skip" | "unmatched";
 export type CheckItem = { file: string; sha256: string; modifiedAt: number };
@@ -26,8 +26,10 @@ const PLAIN_CHANNELS = 1;
  * newer than the clip, else `import`.
  */
 export async function verdicts(lang: Lang, items: CheckItem[]): Promise<Verdict[]> {
-  const index = await fileIndex(lang);
-  const team = await teamOf(lang);
+  return judge(lang, await fileIndex(lang), await teamOf(lang), items);
+}
+
+async function judge(lang: Lang, index: Map<string, unknown>, team: TeamId, items: CheckItem[]): Promise<Verdict[]> {
   // A pack the site built holds the takes' encodings, not their masters: either is the same audio.
   const rows = await queryIn<{ file: string; hashes: (string | null)[]; createdAt: Date }>(
     team,
@@ -60,9 +62,12 @@ export async function importClip(
   lang: Lang,
   clip: { file: string; data: Buffer; modifiedAt: number; importId: string; actorId: string | null },
 ): Promise<Imported> {
+  const index = await fileIndex(lang);
+  const team = await teamOf(lang);
   // Again here: the browser's check may be older than a take made on the site since.
-  const [verdict] = await verdicts(lang, [{ file: clip.file, sha256: sha256Of(clip.data), modifiedAt: clip.modifiedAt }]);
-  if (verdict !== "import") return { verdict };
+  const [verdict] = await judge(lang, index, team, [{ file: clip.file, sha256: sha256Of(clip.data), modifiedAt: clip.modifiedAt }]);
+  const line = index.get(clip.file);
+  if (verdict !== "import" || !line) return { verdict };
 
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-import-"));
   try {
@@ -72,8 +77,7 @@ export async function importClip(
     if ("error" in probed) return { verdict, error: `The clip ${probed.error}.` };
     if (probed.format !== "ogg") return { verdict, error: "The clip is mp3; a pack's clips are Ogg Vorbis." };
 
-    const line = (await fileIndex(lang)).get(clip.file)!;
-    const plain = (await profileOf(await teamOf(lang))) === PROFILE;
+    const plain = (await profileOf(team)) === PROFILE;
     const committed = await commitTake(
       "quests",
       clip.file,

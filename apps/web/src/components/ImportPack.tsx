@@ -4,39 +4,54 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useUiText } from "@/components/UiTextProvider";
-import type { Lang } from "@/lib/lang";
+import { withLang, type Lang } from "@/lib/lang";
 import { readPacks, zipEntries, type Clip, type Pack, type PackEntry } from "@/lib/pack-import/pack";
-import { runImport, type Outcome, type Sent } from "@/lib/pack-import/run";
+import { runImport, type Outcome } from "@/lib/pack-import/run";
+import type { Verdict } from "@/lib/pack-import/store";
 import { fill } from "@/lib/site-text/format";
 
 /** One check request's worth: the route takes at most this many. */
 const CHECK_BATCH = 1000;
+/** Clips read and hashed at once: enough to overlap reads, few enough to bound memory. */
+const HASH_AT_ONCE = 16;
 
 type Checked = { pack: Pack; toImport: Clip[]; unmatched: number; skipped: number };
-type Progress = { done: number; total: number; outcome?: Outcome };
+type Progress = { done: number; outcome?: Outcome };
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function post(url: string, body: BodyInit, json = true): Promise<Record<string, unknown>> {
-  const response = await fetch(url, { method: "POST", body, ...(json ? { headers: { "content-type": "application/json" } } : {}) });
+async function post(url: string, body: object | FormData): Promise<Record<string, unknown>> {
+  const response =
+    body instanceof FormData
+      ? await fetch(url, { method: "POST", body })
+      : await fetch(url, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   const answer = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) throw new Error(typeof answer.error === "string" ? answer.error : `HTTP ${response.status}`);
   return answer;
 }
 
 async function check(lang: Lang, pack: Pack): Promise<Checked> {
-  const verdicts: Sent[] = [];
+  if (pack.error) return { pack, toImport: [], unmatched: 0, skipped: 0 };
+  const verdicts: Verdict[] = [];
   for (let at = 0; at < pack.clips.length; at += CHECK_BATCH) {
     const batch = pack.clips.slice(at, at + CHECK_BATCH);
     const items = [];
-    for (const clip of batch) {
-      items.push({ file: clip.file, sha256: await sha256Hex(await clip.entry.read()), modifiedAt: clip.entry.modifiedAt });
+    for (let i = 0; i < batch.length; i += HASH_AT_ONCE) {
+      items.push(
+        ...(await Promise.all(
+          batch.slice(i, i + HASH_AT_ONCE).map(async (clip) => ({
+            file: clip.file,
+            sha256: await sha256Hex(await clip.entry.read()),
+            modifiedAt: clip.entry.modifiedAt,
+          })),
+        )),
+      );
     }
-    const answer = await post(`/api/import/quests/check?lang=${lang}`, JSON.stringify({ items }));
-    verdicts.push(...(answer.verdicts as Sent[]));
+    const answer = await post(withLang(lang, "/api/import/quests/check"), { items });
+    verdicts.push(...(answer.verdicts as Verdict[]));
   }
   return {
     pack,
@@ -73,10 +88,6 @@ export default function ImportPack({ lang }: { lang: Lang }) {
       const packs = await readPacks(await entries(), lang);
       const out: Checked[] = [];
       for (const pack of packs) {
-        if (pack.error) {
-          out.push({ pack, toImport: [], unmatched: 0, skipped: 0 });
-          continue;
-        }
         setStatus(fill(t.checking, { n: pack.clips.length }));
         out.push(await check(lang, pack));
       }
@@ -89,10 +100,10 @@ export default function ImportPack({ lang }: { lang: Lang }) {
   };
 
   const start = async ({ pack, toImport }: Checked) => {
-    const total = toImport.length;
-    setProgress((p) => ({ ...p, [pack.folder]: { done: 0, total } }));
+    const setRun = (run: Progress) => setProgress((p) => ({ ...p, [pack.folder]: run }));
+    setRun({ done: 0 });
     try {
-      const { importId } = await post(`/api/import/quests/start?lang=${lang}`, JSON.stringify({ pack: pack.folder, clips: total }));
+      const { importId } = await post(withLang(lang, "/api/import/quests/start"), { pack: pack.folder, clips: toImport.length });
       const outcome = await runImport(
         toImport,
         async (clip) => {
@@ -101,11 +112,11 @@ export default function ImportPack({ lang }: { lang: Lang }) {
           body.set("modifiedAt", String(clip.entry.modifiedAt));
           body.set("importId", String(importId));
           body.set("audio", new Blob([(await clip.entry.read()) as Uint8Array<ArrayBuffer>], { type: "audio/ogg" }), "clip.ogg");
-          return (await post(`/api/import/quests?lang=${lang}`, body, false)).verdict as Sent;
+          return (await post(withLang(lang, "/api/import/quests"), body)).verdict as Verdict;
         },
-        (done) => setProgress((p) => ({ ...p, [pack.folder]: { done, total } })),
+        (done) => setRun({ done }),
       );
-      setProgress((p) => ({ ...p, [pack.folder]: { done: total, total, outcome } }));
+      setRun({ done: toImport.length, outcome });
     } catch (e) {
       // The import never started: bring its button back.
       setProgress(({ [pack.folder]: _, ...rest }) => rest);
@@ -206,7 +217,7 @@ export default function ImportPack({ lang }: { lang: Lang }) {
                     )}
                   </div>
                 ) : (
-                  <p className="mt-3">{fill(t.sending, { done: run.done, n: run.total })}</p>
+                  <p className="mt-3">{fill(t.sending, { done: run.done, n: c.toImport.length })}</p>
                 )}
               </>
             )}
