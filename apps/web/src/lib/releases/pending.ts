@@ -75,7 +75,7 @@ function liveAt(at: string): string {
            group by o."file") f
     left join (select distinct on (e."subject") e."subject", (e."detail"->>'version')::int as "version"
                  from "activity" e
-                where e."lang" = $2 and e."source" = $1 and e."kind" in ('take.generated', 'take.restored')
+                where e."lang" = $2 and e."source" = $1 and e."kind" in ('take.generated', 'take.imported', 'take.restored')
                   and e."at" <= ${at}
                 order by e."subject", e."at" desc) a on a."subject" = f."file"`;
 }

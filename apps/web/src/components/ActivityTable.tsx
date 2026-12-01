@@ -116,6 +116,10 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
           : fill(t.takeRestored, { version }),
         quote: null,
       };
+    case "take.imported":
+      return { what: fill(t.takeImported, { version }), quote: null };
+    case "import.quests":
+      return { what: fill(t.importQuests, { pack: str(d.pack) ?? "?" }), quote: null };
     case "take.encode_failed":
       return { what: fill(t.takeEncodeFailed, { version }), quote: str(d.error) };
     case "recording.uploaded":
@@ -575,7 +579,7 @@ function takesOf(row: ActivityRow): Take[] {
   const version = num(row.detail.version);
   if (version === null) return [];
   const take = (v: number): Take => ({ source: row.source!, file: row.subject!, version: v });
-  if (row.kind === "take.generated") return [take(version)];
+  if (row.kind === "take.generated" || row.kind === "take.imported") return [take(version)];
   if (row.kind === "take.restored") {
     const from = num(row.detail.from);
     return from ? [take(version), take(from)] : [take(version)];

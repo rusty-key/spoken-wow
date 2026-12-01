@@ -19,7 +19,7 @@ const tools = has("ffmpeg", "-version") && has("oggenc", "--version");
 const { db, closeDb } = await import("@/lib/db");
 const { memoryBlobs, sha256Of, useArchiveForTests } = await import("@/lib/blobs/store");
 const { PROFILE, encodeArchivedForPack, encodeForPack, encodeMissingForPack, encodeOgg, oggDurationSec } = await import("./encode");
-const { SOFT, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
+const { SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
 const { commitTake } = await import("./commit");
 const { asSystem, dropTeam, newTeamIn, plainTeam } = await import("@/lib/teams/testing");
 const { asTeam } = await import("@/lib/teams/acting");
@@ -60,6 +60,27 @@ function tone(): string {
 afterAll(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
   await closeDb();
+});
+
+describe("inputFormat", () => {
+  it("reads an Ogg by its first bytes, whatever the file is called", async () => {
+    expect(await inputFormat(clip("master-ogg", Buffer.from("OggS\0\x02rest")))).toBe("ogg");
+  });
+
+  it("takes anything else for the mp3 every older master is", async () => {
+    expect(await inputFormat(clip("master-id3", Buffer.from("ID3\x04rest")))).toBe("mp3");
+    expect(await inputFormat(clip("master-frame", Buffer.from([0xff, 0xfb, 0x90, 0x64])))).toBe("mp3");
+  });
+});
+
+describe.skipIf(!tools)("encodeOgg", () => {
+  it("encodes an Ogg master with no extension", async () => {
+    const ogg = path.join(dir, "tone-ogg");
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", tone(), "-c:a", "libvorbis", "-f", "ogg", ogg]);
+    const out = await encodeOgg(ogg, PROFILE);
+    expect(out.subarray(0, 4).toString()).toBe("OggS");
+    expect(oggDurationSec(out)).toBeGreaterThan(0.9);
+  });
 });
 
 describe.skipIf(!tools)("encodeForPack", () => {
