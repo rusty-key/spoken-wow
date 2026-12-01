@@ -70,11 +70,15 @@ function Barks:Apply()
                 muted[file] = true
             end
         end
-    else
-        for file in pairs(muted) do
-            if UnmuteSoundFile then pcall(UnmuteSoundFile, file) end
-            muted[file] = nil
+    elseif UnmuteSoundFile then
+        -- A mute outlives /reload while this table does not, so the pack's whole list is given back.
+        for _, file in ipairs(self:Module() and self:Module().BarkMuteFiles or {}) do
+            pcall(UnmuteSoundFile, file)
         end
+        for file in pairs(muted) do
+            pcall(UnmuteSoundFile, file)
+        end
+        muted = {}
     end
 end
 
