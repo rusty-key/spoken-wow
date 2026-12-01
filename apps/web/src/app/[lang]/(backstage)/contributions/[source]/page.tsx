@@ -53,7 +53,8 @@ import {
   type Show,
 } from "@/lib/contributions/query";
 import { listedWithPending } from "@/lib/contributions/pending";
-import { observationMeta, type Contribution } from "@/lib/contributions/store";
+import { judgeReaderWords } from "@/lib/contributions/reader-copies";
+import { observationMeta, readerCopiesOf, type Contribution } from "@/lib/contributions/store";
 import {
   bookFor,
   npcSummaryFrom,
@@ -382,9 +383,10 @@ export default async function Page({
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
-    const [questEnglish, placeEnglish] = await Promise.all([
+    const [questEnglish, placeEnglish, copies] = await Promise.all([
       englishFor(rows),
       places ?? (source === "places" ? existingTextFor(rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
+      readerCopiesOf(rows),
     ]);
     const englishOf = (row: Contribution): string | null =>
       row.source === "quests"
@@ -392,7 +394,12 @@ export default async function Page({
         : row.source === "readables"
           ? bookEnglish(bookMatches.get(row.id))
           : (placeEnglish[row.id] ?? null);
-    return new Map(rows.map((row) => [row.id, { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale }), english: englishOf(row) }]));
+    return new Map(
+      rows.map((row) => {
+        const readers = judgeReaderWords(row, copies.get(row.id) ?? []);
+        return [row.id, { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale, readers }), english: englishOf(row) }];
+      }),
+    );
   }
 
   // To review groups and sorts the whole queue, so its first page is what keeps in one click and

@@ -13,6 +13,7 @@
  */
 import { BASE_LANG, clientLang } from "@/lib/lang";
 
+import type { ReaderJudgement } from "./reader-copies";
 import { textHints } from "./text-hints";
 
 /** Where the review page puts a line. */
@@ -93,17 +94,23 @@ function genderSides(english: string): [string, string] {
 }
 
 export function checkLine({
-  text,
+  text: sent,
   english,
   locale,
+  readers,
 }: {
   text: string | null;
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
+  /** What other players' copies say about the class and race words intake swapped. */
+  readers?: ReaderJudgement | null;
 }): LineCheck {
-  if (!text?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
-  const findings: Finding[] = [];
+  if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
+  // Checked as it would be kept: with the words the copies show to be the line's own put back.
+  const text = readers?.text ?? sent;
+  const readerFindings = readers?.findings ?? [];
+  const findings: Finding[] = [...readerFindings];
   const translated = (clientLang(locale) ?? BASE_LANG) !== BASE_LANG;
 
   if (translated && readsAsEnglish(text, english)) {
@@ -173,7 +180,16 @@ export function checkLine({
         ? "look"
         : "clean";
   // Offered only when it is the whole story: a fix beside another problem would not settle the line.
-  return { verdict, findings, fix: verdict === "fix" && findings.length === 1 ? fix : undefined };
+  const own = findings.length - readerFindings.length;
+  if (!readers || readers.text === sent) {
+    return { verdict, findings, fix: verdict === "fix" && findings.length === 1 ? fix : undefined };
+  }
+  const settled = verdict === "fix" && findings.every((finding) => finding.tone === "fix") && (own === 0 || (own === 1 && fix));
+  return {
+    verdict,
+    findings,
+    fix: settled && readers.change ? { ...readers.change, text: fix?.text ?? text } : undefined,
+  };
 }
 
 /** A text hint as a sentence: capitalised, with its dash turned into a colon. */

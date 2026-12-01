@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vitest";
+
+import { checkLine } from "./checks";
+import type { Envelope } from "./envelope";
+import { judgeReaderWords } from "./reader-copies";
+import { submissionFrom } from "./submission";
+
+type Reader = { race: string; class: string; classID?: string };
+
+const ORC_WARRIOR: Reader = { race: "오크", class: "전사", classID: "1" };
+const UNDEAD_MAGE: Reader = { race: "언데드", class: "마법사", classID: "8" };
+const UNDEAD_ROGUE: Reader = { race: "언데드", class: "도적", classID: "4" };
+const TROLL_HUNTER: Reader = { race: "트롤", class: "사냥꾼", classID: "3" };
+const TAUREN_DRUID: Reader = { race: "타우렌", class: "드루이드", classID: "11" };
+const DWARF_WARRIOR: Reader = { race: "드워프", class: "전사", classID: "1" };
+const HUMAN_HUNTER: Reader = { race: "인간", class: "사냥꾼", classID: "3" };
+const HUMAN_MAGE: Reader = { race: "인간", class: "마법사", classID: "8" };
+
+let nextId = 1;
+
+/** A row as intake stores it, from the text one reader's client showed. */
+function row(text: string, reader: Reader, where: Record<string, string>, locale = "koKR") {
+  const envelope: Envelope = {
+    source: "quests",
+    fields: {
+      ...where,
+      npc: "1 X",
+      locale,
+      build: "1.12.1/5875",
+      shown: "1",
+      readerRace: reader.race,
+      readerClass: reader.class,
+      ...(reader.classID ? { readerClassID: reader.classID } : {}),
+    },
+    text,
+  };
+  const submission = submissionFrom(envelope)!;
+  return { id: nextId++, raw: submission.raw, text: submission.text };
+}
+
+const quest = (id: number, event: string) => ({ quest: String(id), event });
+
+// 375 "The Chill of Death" accept (every Horde race), the sentence holding the word. The army is
+// the Forsaken's whoever reads it.
+const CHILL = (_: Reader) => "저는 부름에 따라 실바나스님의 강력한 언데드 군대를 위해 시체 운반 가방을 수선해 왔어요.";
+const CHILL_ENGLISH = "When the call arose I sewed body bags for the fallen soldiers of Sylvanas's mighty army.";
+
+// 1063 "The Elder Crone" accept (every Horde race): four times the tauren, each a fixed phrase.
+const CRONE_KO =
+  "돌발톱 산맥의 정령들을 수호하려면 우리의 동맹인 타우렌에게 조언을 구해야 해요. 원로들이라면 지혜를 나눠줄 거예요.\n\n" +
+  "타우렌 족장들을 많이 알지는 못하지만 나이 많고 지혜로운 마가타라는 족장은 알고 있답니다. 그녀에게서 타우렌 종족의 지혜를 얻을 수 있을 거예요.\n\n" +
+  "마가타는 타우렌의 수도 썬더 블러프의 북동쪽 절벽에 있는 장로의 봉우리에 살고 있어요.";
+const CRONE_EN =
+  "To truly tend the spirits of Stonetalon we must consult the tauren elders.  I do not know many of their leaders' names, " +
+  "but I do know of one: Magatha.  I have heard that she is very old, and she knows much.  If anyone can marshal spiritual " +
+  "aid from the tauren, it is she.";
+
+// 2279 "The Platinum Discs" complete (every Alliance race): the class is the reader's ($C|1이여;여;,
+// which the client prints with the particle the class takes), the dwarves are the line's.
+const DISCS = (reader: Reader, particle: string) =>
+  `대단한 ${reader.class}${particle}, 자네는 올해의 고고학적 발견에 해당하는 유물을 찾은 걸세! 아니. 그걸로는 부족하지. 세기의 발견이야! ` +
+  "바로 드워프의 마법적 창조에 대한 정당성을 확증할 수도 있단 말이지!";
+const DISCS_ENGLISH =
+  "My fine $c, you may have just made the archaeological find of the year!  By the Gods who am I kidding, the find of the century!  " +
+  "This may well prove outright once and for all the legitimacy of the Dwarves' enchanted creation!";
+
+// 4105 "Salve via Gathering" complete (every Alliance race): "$r을" is the reader's race.
+const SALVE = (reader: Reader) =>
+  `수고하셨습니다 Tester - 우리가 이것을 정화하면 악령의 숲을 되찾는 데 도움이 될 것입니다. 부패로부터 땅을 되찾는 일은 ${reader.race}을 기다리지 않습니다!`;
+
+describe("judgeReaderWords", () => {
+  it("keeps a race word another race saw too: 375's undead army", () => {
+    const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    expect(undead.text).toContain("강력한 $R 군대");
+    expect(orc.text).toContain("강력한 언데드 군대");
+
+    const judged = judgeReaderWords(undead, [orc]);
+    expect(judged?.text).toBe(orc.text);
+    expect(judged?.change).toEqual({ removed: "$R", added: "언데드" });
+    expect(judged?.findings).toEqual([
+      { tone: "fix", message: '"언데드" is part of the line, not the player\'s race: 오크 saw the same word here.' },
+    ]);
+  });
+
+  it("offers the kept word as the fix on the review page", () => {
+    const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    const check = checkLine({
+      text: undead.text,
+      english: CHILL_ENGLISH,
+      locale: "koKR",
+      readers: judgeReaderWords(undead, [orc]),
+    });
+    expect(check.verdict).toBe("fix");
+    expect(check.fix).toEqual({ removed: "$R", added: "언데드", text: orc.text });
+  });
+
+  it("keeps every fixed phrase in a line: 1063's tauren, in Korean and English", () => {
+    const tauren = row(CRONE_KO, TAUREN_DRUID, quest(1063, "accept"));
+    expect(tauren.text).toContain("동맹인 $R에게");
+    expect(tauren.text).toContain("$R 족장들");
+    const orc = row(CRONE_KO, ORC_WARRIOR, quest(1063, "accept"));
+    expect(judgeReaderWords(tauren, [orc])?.text).toBe(CRONE_KO);
+
+    const taurenEn = row(CRONE_EN, { race: "Tauren", class: "Druid" }, quest(1063, "accept"), "enUS");
+    const orcEn = row(CRONE_EN, { race: "Orc", class: "Warrior" }, quest(1063, "accept"), "enUS");
+    expect(taurenEn.text).toContain("consult the $r elders");
+    expect(judgeReaderWords(taurenEn, [orcEn])?.text).toBe(CRONE_EN);
+  });
+
+  it("matches a copy whose class took the other form of the particle: 2279", () => {
+    const dwarf = row(DISCS(DWARF_WARRIOR, "여"), DWARF_WARRIOR, quest(2279, "complete"));
+    const human = row(DISCS(HUMAN_HUNTER, "이여"), HUMAN_HUNTER, quest(2279, "complete"));
+    expect(dwarf.text).toContain("대단한 $C여");
+    expect(dwarf.text).toContain("바로 $R의 마법적");
+
+    const judged = judgeReaderWords(dwarf, [human]);
+    // The class stays a token, since the hunter saw their own class there; the dwarves are the line's.
+    expect(judged?.text).toBe(DISCS({ ...DWARF_WARRIOR, class: "$C" }, "여"));
+    const check = checkLine({ text: dwarf.text, english: DISCS_ENGLISH, locale: "koKR", readers: judged });
+    expect(check.verdict).toBe("fix");
+    expect(check.fix?.text).toBe(judged?.text);
+  });
+
+  it("leaves a token every other reader saw as their own: 4105's race", () => {
+    const human = row(SALVE(HUMAN_MAGE), HUMAN_MAGE, quest(4105, "complete"));
+    const dwarf = row(SALVE(DWARF_WARRIOR), DWARF_WARRIOR, quest(4105, "complete"));
+    expect(human.text).toContain("일은 $R을");
+    expect(judgeReaderWords(human, [dwarf])).toBeNull();
+  });
+
+  it("learns nothing from a copy by the same race", () => {
+    const mage = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const rogue = row(CHILL(UNDEAD_ROGUE), UNDEAD_ROGUE, quest(375, "accept"));
+    expect(judgeReaderWords(mage, [rogue])).toBeNull();
+  });
+
+  it("asks for a look where copies disagree", () => {
+    const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    // A copy where the word followed the reader, as a line voiced from a wrongly accepted
+    // contribution would show it.
+    const troll = row(CHILL(TROLL_HUNTER).replace("언데드", "트롤"), TROLL_HUNTER, quest(375, "accept"));
+
+    const judged = judgeReaderWords(undead, [orc, troll]);
+    expect(judged?.text).toBe(undead.text);
+    expect(judged?.findings).toEqual([
+      {
+        tone: "info",
+        message:
+          'Players disagree on "언데드": 오크 saw it as written, 트롤 saw their own race. Check whether it is the player\'s race ($R) or part of the line.',
+      },
+    ]);
+    const check = checkLine({ text: undead.text, english: null, locale: "koKR", readers: judged });
+    expect(check.verdict).toBe("look");
+    expect(check.fix).toBeUndefined();
+  });
+
+  it("pairs a gossip line only with copies of the same line: NPC 4262's Warrior's Terrace", () => {
+    const where = {};
+    const terrace = "누구를 찾고 있는지 알겠어요. 전사의 정원에 있는 브로군 스톤쉴드에게 가보십시오.";
+    const warrior = row(terrace, DWARF_WARRIOR, where);
+    const mage = row(terrace, HUMAN_MAGE, where);
+    // Another of the same sentinel's lines, from a mage: same key, nothing to say about this one.
+    const other = row(
+      "저희 파수꾼들도 대부분 일예니아 문파이어에게 무기 훈련을 받았습니다. 새로운 무기의 사용법을 배우고 싶다면 전사의 정원으로 일예니아를 찾아가보십시오.",
+      HUMAN_MAGE,
+      where,
+    );
+    expect(warrior.text).toContain("$C의 정원");
+
+    expect(judgeReaderWords(warrior, [other])).toBeNull();
+    expect(judgeReaderWords(warrior, [other, mage])?.text).toBe(mage.text);
+  });
+
+  it("leaves a row whose text no longer reads as intake wrote it", () => {
+    const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    expect(judgeReaderWords({ ...undead, text: `${undead.text} ` }, [orc])).toBeNull();
+    expect(judgeReaderWords({ ...undead, text: undead.text!.replace("수선해", "고쳐") }, [orc])).toBeNull();
+  });
+});

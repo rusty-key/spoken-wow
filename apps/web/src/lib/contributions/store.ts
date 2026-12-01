@@ -462,3 +462,30 @@ export async function contributionLocales(ids: readonly number[]): Promise<Map<n
 
 /** The longest reason a reject may carry (migration 0117's check). */
 export const REJECT_REASON_MAX = 200;
+
+/**
+ * The other rows of each row's key and language, whatever their status, as their clients sent them:
+ * other players' copies of the same lines. Only rows holding a class or race token are looked up,
+ * since the copies settle nothing else.
+ */
+export async function readerCopiesOf(
+  rows: readonly Pick<Contribution, "id" | "source" | "key" | "locale" | "text">[],
+): Promise<Map<number, { id: number; raw: string }[]>> {
+  const asked = rows.filter((row) => row.text && /\$[CcRr]/.test(row.text));
+  if (asked.length === 0) return new Map();
+  const group = (row: Pick<Contribution, "source" | "key" | "locale">) => `${row.source}\u0000${row.key}\u0000${row.locale}`;
+  const { rows: copies } = await db().query<Pick<Contribution, "id" | "source" | "key" | "locale" | "raw">>(
+    `select c."id", c."source", c."key", c."locale", c."raw"
+       from "contribution" c
+       join (select distinct * from unnest($1::text[], $2::text[], $3::text[]) as k ("source", "key", "locale")) k
+         on c."source" = k."source" and c."key" = k."key" and c."locale" = k."locale"`,
+    [asked.map((row) => row.source), asked.map((row) => row.key), asked.map((row) => row.locale)],
+  );
+  const byGroup = new Map<string, { id: number; raw: string }[]>();
+  for (const copy of copies) {
+    const list = byGroup.get(group(copy)) ?? [];
+    list.push({ id: copy.id, raw: copy.raw });
+    byGroup.set(group(copy), list);
+  }
+  return new Map(asked.map((row) => [row.id, (byGroup.get(group(row)) ?? []).filter((copy) => copy.id !== row.id)]));
+}

@@ -18,6 +18,7 @@ import {
   fillContributionNpcs,
   listContributions,
   observationMeta,
+  readerCopiesOf,
   recordContributionHit,
   setContributionNpc,
   setContributionNpcKind,
@@ -317,5 +318,28 @@ describe("observationMeta", () => {
     expect(
       observationMeta({ ...stored, meta: { npc: "1 X" }, build: "1.15.7/1", npcId: 2, npcName: "Y" }).npc,
     ).toBe("1 X");
+  });
+});
+
+describe("readerCopiesOf", () => {
+  it("finds the other rows of a row's key and language, whatever their status", async () => {
+    const sender = { body: null, name: null, email: null, userId: null, ip };
+    await createContributions(
+      [
+        submission({ text: "Встань, $R.", raw: "mine", dedup: `${dedup}-mine` }),
+        submission({ text: "Встань, орк.", raw: "accepted", dedup: `${dedup}-accepted` }),
+        submission({ text: "Встань, орк.", raw: "other language", locale: "deDE", dedup: `${dedup}-de` }),
+        submission({ text: "Встань, орк.", raw: "other key", key: `${key}x`, dedup: `${dedup}-key` }),
+      ],
+      sender,
+    );
+    const rows = ours(await listContributions("new"));
+    const mine = rows.find((row) => row.raw === "mine")!;
+    await setContributionStatus(rows.find((row) => row.raw === "accepted")!.id, "accepted", RESOLVER);
+
+    const copies = await readerCopiesOf([mine, rows.find((row) => row.raw === "other language")!]);
+    expect(copies.get(mine.id)?.map((copy) => copy.raw)).toEqual(["accepted"]);
+    // A row with no class or race token is not looked up.
+    expect(copies.size).toBe(1);
   });
 });
