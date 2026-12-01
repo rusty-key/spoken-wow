@@ -30,6 +30,8 @@ export type LineCheck = {
   findings: Finding[];
   /** The one change that settles the findings, where there is exactly one. */
   fix?: { removed: string; added: string; text: string };
+  /** Where editing starts when there is no `fix`: the words other copies show to be the line's own already put back. */
+  draft?: string;
 };
 
 /** The placeholders compared: name, class, race. */
@@ -185,11 +187,8 @@ export function checkLine({
     return { verdict, findings, fix: verdict === "fix" && findings.length === 1 ? fix : undefined };
   }
   const settled = verdict === "fix" && findings.every((finding) => finding.tone === "fix") && (own === 0 || (own === 1 && fix));
-  return {
-    verdict,
-    findings,
-    fix: settled && readers.change ? { ...readers.change, text: fix?.text ?? text } : undefined,
-  };
+  if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text: fix?.text ?? text } };
+  return { verdict, findings, draft: text };
 }
 
 /** A text hint as a sentence: capitalised, with its dash turned into a colon. */

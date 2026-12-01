@@ -96,12 +96,32 @@ describe("judgeReaderWords", () => {
     expect(check.fix).toEqual({ removed: "$R", added: "언데드", text: orc.text });
   });
 
+  it("starts an edit from the kept word where another finding leaves no one-click fix", () => {
+    const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    // The full English line asks for the name, which the Korean leaves out.
+    const check = checkLine({
+      text: undead.text,
+      english: `${CHILL_ENGLISH}  Help me, $N, so that I can continue to serve the cause.`,
+      locale: "koKR",
+      readers: judgeReaderWords(undead, [orc]),
+    });
+    expect(check.verdict).toBe("fix");
+    expect(check.fix).toBeUndefined();
+    expect(check.draft).toBe(orc.text);
+  });
+
   it("keeps every fixed phrase in a line: 1063's tauren, in Korean and English", () => {
     const tauren = row(CRONE_KO, TAUREN_DRUID, quest(1063, "accept"));
     expect(tauren.text).toContain("동맹인 $R에게");
     expect(tauren.text).toContain("$R 족장들");
     const orc = row(CRONE_KO, ORC_WARRIOR, quest(1063, "accept"));
-    expect(judgeReaderWords(tauren, [orc])?.text).toBe(CRONE_KO);
+    const judged = judgeReaderWords(tauren, [orc]);
+    expect(judged?.text).toBe(CRONE_KO);
+    // One finding for the word, not one per place it stands.
+    expect(judged?.findings).toEqual([
+      { tone: "fix", message: '"타우렌" is part of the line, not the player\'s race: 오크 saw the same word here. (4 places)' },
+    ]);
 
     const taurenEn = row(CRONE_EN, { race: "Tauren", class: "Druid" }, quest(1063, "accept"), "enUS");
     const orcEn = row(CRONE_EN, { race: "Orc", class: "Warrior" }, quest(1063, "accept"), "enUS");

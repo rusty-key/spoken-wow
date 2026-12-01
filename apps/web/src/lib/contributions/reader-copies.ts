@@ -115,23 +115,32 @@ export function judgeReaderWords(
   }
 
   const kept = new Set<number>();
-  const findings: Finding[] = [];
+  // One finding per word and outcome, however often the line says it.
+  const said = new Map<string, { finding: Finding; places: number }>();
+  const add = (key: string, finding: Finding) => {
+    const known = said.get(key);
+    if (known) known.places += 1;
+    else said.set(key, { finding, places: 1 });
+  };
   words.forEach((word, index) => {
     const { asWritten, asTheirs } = seen[index];
     if (asWritten.length === 0) return;
     if (asTheirs.length > 0) {
-      findings.push({
+      add(`look\u0000${word.word}`, {
         tone: "info",
         message: `Players disagree on "${word.word}": ${listed(asWritten)} saw it as written, ${listed(asTheirs)} saw their own ${word.kind}. Check whether it is the player's ${word.kind} (${word.token}) or part of the line.`,
       });
       return;
     }
     kept.add(index);
-    findings.push({
+    add(`keep\u0000${word.word}`, {
       tone: "fix",
       message: `"${word.word}" is part of the line, not the player's ${word.kind}: ${listed(asWritten)} saw the same word here.`,
     });
   });
+  const findings = [...said.values()].map(({ finding, places }) =>
+    places === 1 ? finding : { ...finding, message: `${finding.message} (${places} places)` },
+  );
   if (findings.length === 0) return null;
 
   const first = words.find((_, index) => kept.has(index));
