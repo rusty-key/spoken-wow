@@ -175,6 +175,7 @@ const SELECTED = `(r."takes" is not null and (had."id" is null or had."recorded"
 type WaitingRow = {
   id: string; teamId: string; slug: string; name: string; lang: Lang; section: ReleaseSection; version: string | null;
   requestedBy: string | null; createdAt: Date; error: string | null; approving: boolean; since: Date | null;
+  notes: string | null;
   /** When its build started, which a queued press does after it was pressed. */
   startedAt: Date;
   selected: boolean;
@@ -208,7 +209,7 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
   const rows = await withTeam(ALL_TEAMS, async (client) => {
     const { rows } = await client.query<WaitingRow>(
       `select r."id", r."teamId", t."slug", t."name", r."lang", r."section", r."version", r."requestedBy",
-              r."createdAt", r."error", r."state" = 'approved' as "approving", ${SINCE} as "since",
+              r."createdAt", r."error", r."notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
               ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId"
          ${waitingFrom(HAD)} order by r."createdAt"`,
     );
@@ -228,6 +229,7 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
       pressedAt: row.createdAt.toISOString(),
       error: row.error,
       approving: row.approving,
+      notes: row.notes,
       pending: await changesOf(row, false),
     });
   }

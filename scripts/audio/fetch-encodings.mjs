@@ -16,8 +16,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scriptTeamId } from "../../pipelines/lib/release-team.mjs";
-import { archiveOf, encodesOf, ENCODING_PROFILE as PROFILE } from "../lib/archives.mjs";
+import { packProfile, scriptTeamId } from "../../pipelines/lib/release-team.mjs";
+import { archiveOf, encodesOf } from "../lib/archives.mjs";
 import { archiveBase, downloadVerified, eachParallel } from "../lib/download.mjs";
 
 /** The cache file's name for a take, from its row and its master's path. */
@@ -49,10 +49,16 @@ export async function fillCache(rows, { archive, cache, base, key = keyOf("quest
   return tally;
 }
 
-/** A section's live takes of team `slug` in the language, else of its plain packs' team, with their encodings. */
-export function liveEncodings(database, section, lang, slug = null) {
+/** The team `slug` names in the language, else its plain packs' team, and the profile its packs ship. */
+export function teamEncoding(database, lang, slug = null) {
   const team = scriptTeamId(database, lang, slug);
-  return execFileSync("psql", [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${PROFILE}`, "-v", `team=${team}`, "-f", "-"], {
+  return { team, profile: packProfile(database, lang, team) };
+}
+
+/** A section's live takes of teamEncoding's team, with their encodings in its profile. */
+export function liveEncodings(database, section, lang, slug = null) {
+  const { team, profile } = teamEncoding(database, lang, slug);
+  return execFileSync("psql", [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-v", `team=${team}`, "-f", "-"], {
     // The owner connection bypasses row-level security, so the team is named.
     input: `select t."sha256", e."encodedSha256" from "take" t
               join "take_encoding" e on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = :'profile'
@@ -86,7 +92,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const rows = liveEncodings(database, section, lang, team);
   const tally = await fillCache(rows, {
     archive: archiveOf(section),
-    cache: encodesOf(section, lang),
+    cache: encodesOf(section, lang, teamEncoding(database, lang, team).profile),
     base: archiveBase(base),
     key: keyOf(section),
   });

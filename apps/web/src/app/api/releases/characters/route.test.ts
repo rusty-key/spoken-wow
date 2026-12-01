@@ -1,4 +1,4 @@
-/** The release page's decisions. Needs DATABASE_URL and migrations through 0145; the session is mocked. */
+/** The release page's decisions. Needs DATABASE_URL and migrations through 0151; the session is mocked. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";

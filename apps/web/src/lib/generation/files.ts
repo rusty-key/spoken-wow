@@ -19,10 +19,11 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
-import { directionFor } from "./narration";
+import { directionFor, segmentDirection, segments, slotOf, type Segment } from "./narration";
 import { applyPronunciation } from "./pronunciation";
 import type { Provider } from "./providers";
 import { SHAPE } from "./speakers/shape";
+import { spokenHash } from "./spoken-hash";
 
 export function generationPath(dir: string = VOICE_CONFIG_DIR): string {
   return path.join(dir, "generation.json");
@@ -126,4 +127,56 @@ export function shapedText(
     raceTags,
     npc,
   });
+}
+
+/**
+ * Added to the hash of a fish.audio line of several voices. A take spoken with speaker tags has
+ * a sob or a moan where the voice changes and the same text as a clean one, so only this tells
+ * the two apart. Changing it marks every such take outdated.
+ */
+const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
+
+export type DirectedTurn = Segment & { slot: string; instructions: string | undefined };
+
+/**
+ * The turns a line is spoken as. Regenerating sends these and VoiceStudio's hash covers them,
+ * so the two cannot drift: its directions travel in a request field, not in the text.
+ */
+export function directedTurns(
+  shaped: string,
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): DirectedTurn[] {
+  return segments(shaped).map((part) => ({
+    ...part,
+    slot: slotOf(part, voice),
+    instructions: segmentDirection(part, voice, raceTags, npc),
+  }));
+}
+
+/**
+ * The hash a quests take of `shaped` records. Regenerating, the staleness check and an
+ * override's spoken hashes must all arrive at the same one.
+ */
+export function takeHash(
+  shaped: string,
+  provider: Provider,
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): string {
+  if (provider === "voicestudio") {
+    const turns = directedTurns(shaped, voice, raceTags, npc).map(({ speaker, slot, text, instructions }) => ({
+      speaker,
+      voice: slot,
+      text,
+      instructions: instructions ?? null,
+    }));
+    return spokenHash(JSON.stringify(turns));
+  }
+  if (provider !== "fish") return spokenHash(shaped);
+  // A line of one voice was always sent bare, so its takes never had the sound.
+  const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));
+  return spokenHash(slots.size > 1 ? shaped + FISH_LAYOUT : shaped);
 }

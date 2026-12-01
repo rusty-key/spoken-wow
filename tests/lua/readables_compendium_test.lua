@@ -189,6 +189,8 @@ Expect("...inside one with nothing to read, on the zone", panel.page.title.text,
 _G.GetInstanceInfo = nil
 Reopen(9003)
 Expect("the list sits on the professions list's background", panel.inset.Bg.atlas, "Professions-background-summarylist")
+Expect("...untiled, since a tiled atlas draws as a single pixel", panel.inset.Bg.horizTile, false)
+Expect("...in either direction", panel.inset.Bg.vertTile, false)
 do
     local bar
     for _, child in ipairs(panel.inset.children or {}) do

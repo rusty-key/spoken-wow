@@ -1,9 +1,9 @@
 /**
  * A take's clip as its pack ships it, encoded at commit so a release need not encode it again.
  *
- * Every section's packs ship it. The recipe must match scripts/quests/package-audio.sh's
- * ogg-q0-44k and scripts/lib/ogg.mjs, so a clip encoded here and one encoded by a build are the
- * same file. Best effort: a zip's build encodes whatever
+ * Every section's packs ship it, in the profile the take's team picked. The recipes live in
+ * scripts/lib/encodings.mjs, which the builds read too, so a clip encoded here and one encoded by a
+ * build are the same file. Best effort: a zip's build encodes whatever
  * scripts/audio/fetch-encodings.mjs does not find, and a Manager release stops on it.
  */
 import "server-only";
@@ -23,9 +23,23 @@ import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
 
+import { filterArgs, inputFormat, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
 import { withLocalCopy } from "./bytes";
 
-export const PROFILE = "ogg-q0-44k";
+/** The profile a team that picked none ships. */
+export const PROFILE = PLAIN;
+
+export async function profileOf(team: TeamId): Promise<string> {
+  const [row] = await queryIn<{ packProfile: string | null }>(
+    ALL_TEAMS,
+    `select "packProfile" from "team" where "id" = $1`,
+    [team],
+  );
+  const profile = row?.packProfile ?? PROFILE;
+  // A value the check constraint allows but this code does not know would ship unencoded clips.
+  if (!isProfile(profile)) throw new Error(`team ${team} ships ${profile}, which this site cannot encode`);
+  return profile;
+}
 
 /** A stuck encoder would otherwise hold its take's lock, or a release press, forever. */
 const ENCODE_TIMEOUT_MS = 60_000;
@@ -50,11 +64,12 @@ export const ENCODERS: Encoders = { ffmpeg: "ffmpeg", oggenc: "oggenc" };
  * missing or exits early leaves the decoder writing into a closed pipe, and an unheard EPIPE is
  * an uncaught exception that takes the server down. Either failing kills both.
  */
-export async function encodeOgg(master: string, tools: Encoders = ENCODERS): Promise<Buffer> {
-  return encodeOggFrom(["-f", "mp3", "-i", master], tools);
+export async function encodeOgg(master: string, profile: string = PROFILE, tools: Encoders = ENCODERS): Promise<Buffer> {
+  const input = ["-f", await inputFormat(master), "-i", master];
+  return encodeOggFrom([...input, ...(await filterArgs(profile, input, tools.ffmpeg))], tools);
 }
 
-/** encodeOgg's recipe for what ffmpeg reads with `input`, its arguments up to the output's. */
+/** PLAIN's recipe for what ffmpeg reads with `input`, its arguments up to the output's. */
 export async function encodeOggFrom(input: string[], tools: Encoders = ENCODERS): Promise<Buffer> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-encode-"));
   const out = path.join(dir, "clip.ogg");
@@ -106,11 +121,11 @@ export type Encoding = { encodedSha256: string; bytes: number; durationSec: numb
  * A row with no length counts as none, and so does a zero length: scripts/audio/sounds.mjs stops
  * a release on either.
  */
-async function recorded(source: Source, sha256: string): Promise<Encoding | undefined> {
+async function recorded(source: Source, sha256: string, profile: string): Promise<Encoding | undefined> {
   const [done] = await query<Encoding>(
     `select "encodedSha256", "bytes", "durationSec"::float8 as "durationSec" from "take_encoding"
       where "source" = $1 and "sha256" = $2 and "profile" = $3 and "durationSec" > 0`,
-    [source, sha256, PROFILE],
+    [source, sha256, profile],
   );
   return done;
 }
@@ -168,9 +183,23 @@ async function encodeAndRecord(
   source: Source,
   sha256: string,
   master: string,
+  profile: string,
   lang: Lang | undefined,
 ): Promise<Encoding> {
-  const encoded = await encodeOgg(master);
+  return recordEncoding(source, sha256, profile, await encodeOgg(master, profile), lang);
+}
+
+/**
+ * Keep `encoded` as `sha256`'s encoding in `profile` and record it. An imported clip already in
+ * the profile is its own encoding, so it ships byte for byte as players had it.
+ */
+export async function recordEncoding(
+  source: Source,
+  sha256: string,
+  profile: string,
+  encoded: Buffer,
+  lang: Lang | undefined,
+): Promise<Encoding> {
   const durationSec = oggDurationSec(encoded);
   if (!(durationSec > 0)) throw new Error("the Ogg has no length: the take may hold no audio");
   const encodedSha256 = sha256Of(encoded);
@@ -186,9 +215,9 @@ async function encodeAndRecord(
         set "encodedSha256" = excluded."encodedSha256", "bytes" = excluded."bytes", "durationSec" = excluded."durationSec"
       where coalesce("take_encoding"."durationSec", 0) <= 0
      returning "encodedSha256", "bytes", "durationSec"::float8 as "durationSec"`,
-    [source, sha256, PROFILE, encodedSha256, encoded.byteLength, durationSec],
+    [source, sha256, profile, encodedSha256, encoded.byteLength, durationSec],
   );
-  const done = kept ?? (await recorded(source, sha256));
+  const done = kept ?? (await recorded(source, sha256, profile));
   if (!done) throw new Error("its encoding was neither recorded nor found");
   return done;
 }
@@ -205,10 +234,11 @@ export async function encodeForPack(
   source: Source,
   sha256: string,
   master: string,
+  profile: string,
   take?: EncodedTake,
 ): Promise<Encoding | null> {
   try {
-    const done = await recorded(source, sha256);
+    const done = await recorded(source, sha256, profile);
     if (done) return done;
   } catch (error) {
     await failed(source, sha256, take, error);
@@ -216,7 +246,7 @@ export async function encodeForPack(
   }
   for (let attempt = 1; ; attempt++) {
     try {
-      return await encodeAndRecord(source, sha256, master, take?.lang);
+      return await encodeAndRecord(source, sha256, master, profile, take?.lang);
     } catch (error) {
       if (attempt >= 2) {
         await failed(source, sha256, take, error);
@@ -228,13 +258,13 @@ export async function encodeForPack(
 }
 
 /** The master from the archive, encoded. Never throws; false when it could not be. */
-async function encodeFromArchive(source: Source, sha256: string, take?: EncodedTake): Promise<boolean> {
+async function encodeFromArchive(source: Source, sha256: string, profile: string, take?: EncodedTake): Promise<boolean> {
   try {
     const master = await blobBytes(blobKey("takes", sha256), take?.lang);
     if (!master) throw new Error("its audio is not in the archive's bucket: regenerate the line");
     // A team's bucket answers for what it holds: the encoding is kept under the master's hash.
     if (sha256Of(master) !== sha256) throw new Error("the archive's copy does not match its hash: regenerate the line");
-    return (await withLocalCopy(master, "mp3", (file) => encodeForPack(source, sha256, file, take))) !== null;
+    return (await withLocalCopy(master, "mp3", (file) => encodeForPack(source, sha256, file, profile, take))) !== null;
   } catch (error) {
     await failed(source, sha256, take, error);
     return false;
@@ -253,14 +283,19 @@ async function encodeFromArchive(source: Source, sha256: string, take?: EncodedT
  * failed in the past day last, so a take that will never encode does not spend every press's time.
  * Takes at most 500, and says how many it encoded and how many it tried that had not failed in the
  * past day: a caller that goes on while those are left reaches every take once.
+ *
+ * In the team's profile, or in `profile`: encoding a team's takes in a profile before it switches to
+ * it, so its next release does not stop on a whole pack of takes without one.
  */
 export async function encodeMissingForPack(
   source: Source,
   lang: Lang,
   team: TeamId,
   budgetMs = 30_000,
+  profile?: string,
 ): Promise<{ encoded: number; fresh: number }> {
   const until = Date.now() + budgetMs;
+  profile ??= await profileOf(team);
   const missing = await queryIn<{ sha256: string; file: string; version: number; lineId: string | null; failedBefore: boolean }>(
     ALL_TEAMS,
     `select "sha256", "file", "version", "lineId", "failedBefore" from (
@@ -278,7 +313,7 @@ export async function encodeMissingForPack(
                          and a."subject" = live."file" and a."detail"->>'version' = live."version"::text) as "failedBefore") f
      order by "failedBefore", "createdAt" desc
      limit 500`,
-    [source, lang, PROFILE, FAILED, team],
+    [source, lang, profile, FAILED, team],
   );
   const counts = { encoded: 0, fresh: 0 };
   for (const { sha256, failedBefore, ...take } of missing) {
@@ -287,7 +322,7 @@ export async function encodeMissingForPack(
     let timer: NodeJS.Timeout | undefined;
     const outOfTime = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), left)));
     // As the team: where the language has several, nobody else finds where its take is kept.
-    const encoded = asTeam(lang, team, () => encodeFromArchive(source, sha256, { lang, ...take }));
+    const encoded = asTeam(lang, team, () => encodeFromArchive(source, sha256, profile, { lang, ...take }));
     const result = await Promise.race([encoded, outOfTime]);
     clearTimeout(timer);
     if (result === "late") break;
@@ -298,12 +333,12 @@ export async function encodeMissingForPack(
 }
 
 /** For a take put back live, which may be older than encoding at commit. Never throws. */
-export async function encodeArchivedForPack(source: Source, sha256: string, take?: EncodedTake): Promise<void> {
+export async function encodeArchivedForPack(source: Source, sha256: string, profile: string, take?: EncodedTake): Promise<void> {
   try {
-    if (await recorded(source, sha256)) return;
+    if (await recorded(source, sha256, profile)) return;
   } catch (error) {
     await failed(source, sha256, take, error);
     return;
   }
-  await encodeFromArchive(source, sha256, take);
+  await encodeFromArchive(source, sha256, profile, take);
 }

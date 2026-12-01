@@ -5,14 +5,14 @@ import { DEFAULT_SETTINGS, type ReleaseInfo } from '../src/shared/types'
 import { emptyCatalog } from '../src/main/catalog'
 import { isChannelRelease } from '../src/shared/channel'
 import { channelRelease, revToIso, withChannel } from '../src/main/packs-catalog'
-import type { ChannelIndex, ChannelIndexV2 } from '../src/main/packs-remote'
+import { fromV1, type ChannelIndexV2 } from '../src/main/packs-remote'
 import { savePackState } from '../src/main/packs-state'
 import type { StateFile } from '../src/main/state'
 import { computeStatuses } from '../src/main/status'
 import { makeGame, tmpDir, write } from './helpers'
 
 const entry = (rev: string, totalSize = 10) => ({ rev, manifestSha256: 'a'.repeat(64), fileCount: 1, totalSize, requires: { Spoken: '>=3.0.0' } })
-const index: ChannelIndex = {
+const index: ChannelIndexV2 = fromV1({
   generatedAt: '',
   packs: {
     SpokenPlacesAudio_deDE: entry('20261018T000000Z'),
@@ -21,7 +21,7 @@ const index: ChannelIndex = {
     SpokenQuestsAudioShared: entry('20261003T000000Z', 3),
     SpokenQuestsAudioGossip: entry('20261004T000000Z', 4)
   }
-}
+})
 const BASE = 'https://packs.spoken.quest/'
 
 describe('channelRelease', () => {
@@ -36,6 +36,12 @@ describe('channelRelease', () => {
     const r = channelRelease(productById('quests-audio')!, index, BASE)!
     expect(r.tag).toBe('channel/20261001T000000Z+20261002T000000Z+20261003T000000Z+20261004T000000Z')
     expect(r.assetSize).toBe(10)
+  })
+  it("carries the notes of the newest folder's release", () => {
+    expect(channelRelease(productById('places-audio-deDE')!, index, BASE)!.notes).toBe('')
+    const noted = { ...index, packs: { ...index.packs, SpokenQuestsAudioShared: { ...index.packs.SpokenQuestsAudioShared!, notes: 'Older' }, SpokenQuestsAudioGossip: { ...index.packs.SpokenQuestsAudioGossip!, notes: 'Newest' } } }
+    expect(channelRelease(productById('quests-audio')!, noted, BASE)!.notes).toBe('Newest')
+    expect(channelRelease(productById('quests-audio-shared')!, noted, BASE)!.notes).toBe('Older')
   })
   it('is null when the channel lacks one of the folders, and for Spoken', () => {
     expect(channelRelease(productById('places-audio-frFR')!, index, BASE)).toBeNull()
@@ -62,7 +68,7 @@ describe('withChannel: Spoken zips', () => {
     htmlUrl: 'https://github.example/r'
   })
   const offered = (list: ReleaseInfo[], copies = [{ version: '3.8.3', sha256: sha, size: 72 }]): ReleaseInfo[] =>
-    withChannel({ ...emptyCatalog(), releases: { spoken: list } }, [spoken], { generatedAt: '', packs: {}, addons: { spoken: copies } }, BASE).releases.spoken!
+    withChannel({ ...emptyCatalog(), releases: { spoken: list } }, [spoken], { generatedAt: '', packs: {}, addons: { spoken: copies }, languages: {} }, BASE).releases.spoken!
 
   it('serves a listed version from the channel, with GitHub as the second source', () => {
     const [latest, older] = offered([gh('3.8.3'), gh('3.8.2')])

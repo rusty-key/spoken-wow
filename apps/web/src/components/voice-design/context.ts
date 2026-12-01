@@ -28,7 +28,7 @@ export type Draft = {
 export type Workbench = {
   lang: Lang;
   viewer: { id: string; designs: boolean; admin: boolean };
-  keys: Record<Exclude<KeyProvider, "fish">, boolean>;
+  keys: Record<Exclude<KeyProvider, "fish" | "voicestudio">, boolean>;
   /** The viewer's own model and voice settings for the language, which sample lines use by default. */
   own: PricedSettings;
   /** Slots whose sample lines use their own settings instead. */
@@ -49,6 +49,8 @@ export type Workbench = {
   updateAnalysis: (analysis: Analysis) => void;
   /** Drops a deleted version from its slot, so the one before is the slot's newest again. */
   removeDesign: (design: Design) => void;
+  /** The slot's voice for the viewer's account is now this one. */
+  pointSlot: (slot: string, voiceId: string) => void;
 };
 
 export const WorkbenchContext = createContext<Workbench | null>(null);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import ApiKeySection from "@/components/ApiKeySection";
+import VoiceStudioSection from "@/components/VoiceStudioSection";
 import ApiTokenSection, { type TokenLang } from "@/components/ApiTokenSection";
 import DeveloperCharactersSection from "@/components/DeveloperCharactersSection";
 import UiLanguageSetting from "@/components/UiLanguageSetting";
@@ -50,10 +51,11 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // that decides what the browser can possibly learn.
   // Gemini and Claude judge voices on /voices/design, which is for whoever configures a language.
   const designs = langsWhere(viewer, "configure").length > 0;
-  const [tokens, status, fishStatus, geminiStatus, anthropicStatus, uiLang, teams] = await Promise.all([
+  const [tokens, status, fishStatus, voiceStudioStatus, geminiStatus, anthropicStatus, uiLang, teams] = await Promise.all([
     listTokens(session.user.id),
     spends ? apiKeyStatus(session.user.id) : null,
     spends ? apiKeyStatus(session.user.id, "fish") : null,
+    spends ? apiKeyStatus(session.user.id, "voicestudio") : null,
     designs ? apiKeyStatus(session.user.id, "gemini") : null,
     designs ? apiKeyStatus(session.user.id, "anthropic") : null,
     uiLangOf(session.user.id),
@@ -98,6 +100,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
             </p>
             <ApiKeySection initial={status} />
             <ApiKeySection initial={fishStatus} provider="fish" />
+            <VoiceStudioSection initial={voiceStudioStatus} />
             {designs ? <ApiKeySection initial={geminiStatus} provider="gemini" /> : null}
             {designs ? <ApiKeySection initial={anthropicStatus} provider="anthropic" /> : null}
           </div>

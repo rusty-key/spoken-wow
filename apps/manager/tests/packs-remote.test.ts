@@ -179,6 +179,21 @@ describe('parseIndexV2', () => {
     expect(index.packs.SpokenBossesAudio_deDE?.authors).toHaveLength(50)
   })
 
+  it("reads a release's notes, and loses notes that are not text or too long without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, notes: '**Westfall** is spoken now.' },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', notes: 7 },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', notes: 'x'.repeat(5001) }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.notes).toBe('**Westfall** is spoken now.')
+    expect(index.packs.SpokenReadablesAudio_deDE).toBeDefined()
+    expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('notes')
+    expect(index.packs.SpokenBossesAudio_deDE).not.toHaveProperty('notes')
+  })
+
   it('drops a language it cannot name', () => {
     const languages = { jaJP: { name: 'Japanese' }, xx: { name: 'X', native: 'X' }, koKR: { name: 'Korean', native: '한국어' } }
     expect(parseIndexV2(v2({}, languages)).languages).toEqual({ koKR: { name: 'Korean', native: '한국어' } })

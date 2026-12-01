@@ -15,13 +15,14 @@ import { fill } from "@/lib/site-text/format";
 import type { ActingTeamName } from "@/lib/teams/store";
 import { cn } from "@/lib/utils";
 
-export type AdminTab = "dashboard" | "team" | "release" | "storage" | "teams" | "team-releases" | "packs";
+export type AdminTab = "dashboard" | "team" | "release" | "storage" | "import" | "teams" | "team-releases" | "packs";
 
 const PATHS: Record<AdminTab, string> = {
   dashboard: "/admin/dashboard",
   team: "/admin",
   release: "/admin/release",
   storage: "/admin/storage",
+  import: "/admin/import",
   teams: "/admin/teams",
   "team-releases": "/admin/team-releases",
   packs: "/admin/packs",
@@ -79,6 +80,7 @@ export default function AdminHeaderView({
     { tab: "team", label: global && !lang ? t.tabs.users : t.tabs.team },
     { tab: "release", label: t.tabs.release },
     { tab: "storage", label: t.tabs.storage },
+    { tab: "import", label: t.tabs.import },
     ...(global
       ? [
           { tab: "teams" as const, label: t.tabs.teams },
@@ -143,6 +145,7 @@ function Title({ lang, team, tab }: { lang: Lang | null; team: ActingTeamName | 
       team: t.tabs.users,
       release: t.tabs.release,
       storage: t.tabs.storage,
+      import: t.tabs.import,
       teams: t.tabs.teams,
       "team-releases": t.tabs.teamReleases,
       packs: t.tabs.packsTitle,

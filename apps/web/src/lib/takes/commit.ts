@@ -35,9 +35,9 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { historyDirOf } from "./adapters";
 import { archiveName, withLocalCopy } from "./bytes";
-import { encodeForPack } from "./encode";
+import { encodeForPack, profileOf, recordEncoding } from "./encode";
 import { cutForPack } from "./pieces";
-import type { Provider } from "@/lib/generation/providers";
+import type { TakeProvider } from "@/lib/generation/providers";
 
 /** What a take was made with. Anything unknown is null, which means unknown, not unchanged. */
 export type TakeFields = {
@@ -51,8 +51,8 @@ export type TakeFields = {
   settings?: unknown;
   characters?: number | null;
   credits?: number | null;
-  /** Which generator made it. ElevenLabs when omitted, which every caller before fish was. */
-  provider?: Provider;
+  /** Which generator made it, or `import`. ElevenLabs when omitted, which every caller before fish was. */
+  provider?: TakeProvider;
   /** fish.audio's cost in dollars; never ElevenLabs credits. See migration 0043. */
   costUsd?: number | null;
   spokenHash?: string | null;
@@ -98,11 +98,20 @@ export async function commitTake(
     measure?: (clip: string) => Promise<number | null>;
     /** The queue batch this take was cut for, which the activity log folds it under. */
     batchId?: string;
+    /** `imported` for a clip from a team's own pack, logged under its `importId`. */
+    origin?: "generated" | "imported";
+    importId?: string;
+    /** An imported pack's clips are kept as the Ogg they came as. */
+    format?: "mp3" | "ogg";
+    /** The bytes are already the team's pack encoding: ship them as they are. */
+    asEncoding?: boolean;
   } = {},
 ): Promise<Committed> {
   const lang = options.lang ?? BASE_LANG;
   // Before any bytes are kept, so a language nobody owns leaves nothing behind.
   const team = await teamOf(lang);
+  // Before the take goes live: a failure after it would report a live take as not made.
+  const profile = await profileOf(team);
 
   const [{ next }] = await queryIn<{ next: number }>(
     team,
@@ -111,9 +120,10 @@ export async function commitTake(
     [source, file, lang],
   );
 
-  const name = archiveName(next, data);
+  const format = options.format ?? "mp3";
+  const name = archiveName(next, data, format);
   const archived = path.join(historyDirOf(source, file, lang), name);
-  const sha256 = await keep("takes", data, "audio/mpeg", archived, lang);
+  const sha256 = await keep("takes", data, format === "ogg" ? "audio/ogg" : "audio/mpeg", archived, lang);
   const onDisk = !readsBlobs();
   const archiveFile = onDisk ? name : null;
 
@@ -131,12 +141,20 @@ export async function commitTake(
       archiveFile,
       sha256,
       batchId: options.batchId,
+      origin: options.origin ?? "generated",
+      importId: options.importId,
     });
     // After the row, so the take is live even when its pack encoding fails. Only for a
     // master in the bucket, which is where a build finds its encoding.
     if (sha256) {
-      await encodeForPack(source, sha256, clip, { lang, file, version: next, lineId: fields.lineId });
-      await cutForPack(source, sha256, clip, {
+      const own = options.asEncoding
+        ? await recordEncoding(source, sha256, profile, data, lang).catch((error: unknown) => {
+            console.warn(`keeping imported ${source} take ${file} as its own encoding failed, encoding it instead:`, error);
+            return null;
+          })
+        : null;
+      if (!own) await encodeForPack(source, sha256, clip, profile, { lang, file, version: next, lineId: fields.lineId });
+      await cutForPack(source, sha256, clip, profile, {
         lang,
         file,
         version: next,
@@ -146,7 +164,7 @@ export async function commitTake(
     }
     return { version: next, bytes: data.byteLength, archiveFile, sha256, durationSec };
   };
-  return onDisk ? commit(archived) : withLocalCopy(data, "mp3", commit);
+  return onDisk ? commit(archived) : withLocalCopy(data, format, commit);
 }
 
 /** Insert one take and make it the only live one, in one transaction as the language's team. */
@@ -162,6 +180,8 @@ async function insertLive(input: {
   archiveFile: string | null;
   sha256: string | null;
   batchId?: string;
+  origin: "generated" | "imported";
+  importId?: string;
 }): Promise<void> {
   const { source, file, lang, version, fields } = input;
   // || rather than ??: the worker passes "" for a batch whose owner's account is gone, and
@@ -189,7 +209,7 @@ async function insertLive(input: {
           "characters", "credits", "durationSec", "bytes", "spokenHash", "dictionaryId",
           "dictionaryVersion", "leadIn", "leadInSec", "createdBy", "archiveFile",
           "provider", "costUsd", "wordTimes", "sha256", "shownText")
-       values ($1, $2, $3, $4, $5, true, 'generated', $6, $7, $8, $9, $10, $11, $12::jsonb,
+       values ($1, $2, $3, $4, $5, true, $29, $6, $7, $8, $9, $10, $11, $12::jsonb,
                $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)`,
       [
         source,
@@ -222,24 +242,24 @@ async function insertLive(input: {
         fields.wordTimes ?? null,
         input.sha256,
         fields.shownText ?? null,
+        input.origin,
       ],
     );
+    const at = { lang: lang as Lang, source, subject: file, lineId: fields.lineId, actorId: createdBy };
     await recordActivity(
-      {
-        kind: "take.generated",
-        lang: lang as Lang,
-        source,
-        subject: file,
-        lineId: fields.lineId,
-        actorId: createdBy,
-        detail: {
-          version,
-          provider: fields.provider ?? "elevenlabs",
-          credits: fields.credits ?? null,
-          costUsd: fields.costUsd ?? null,
-          ...(input.batchId ? { batchId: input.batchId } : {}),
-        },
-      },
+      input.origin === "imported"
+        ? { ...at, kind: "take.imported", detail: { version, ...(input.importId ? { importId: input.importId } : {}) } }
+        : {
+            ...at,
+            kind: "take.generated",
+            detail: {
+              version,
+              provider: fields.provider ?? "elevenlabs",
+              credits: fields.credits ?? null,
+              costUsd: fields.costUsd ?? null,
+              ...(input.batchId ? { batchId: input.batchId } : {}),
+            },
+          },
       client,
     );
   });

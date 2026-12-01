@@ -6,6 +6,7 @@ import { installedVoiceProduct, languagesFor, productsFor, type ChannelListing }
 import { DEFAULT_SETTINGS, type ChannelTeam, type GameInstall, type Product, type ProductStatus, type QuestsSide, type ReleaseInfo, type Section, type Settings } from '../src/shared/types'
 import { InstallAllConfirm, VoicePacksPage } from '../src/renderer/src/pages/VoicePacksPage'
 import { GameCard } from '../src/renderer/src/components/GameCard'
+import { NotesModal } from '../src/renderer/src/components/NotesModal'
 import { initial, StoreContext, type Actions, type State } from '../src/renderer/src/store'
 import { setUiLanguage } from '../src/renderer/src/strings'
 import { ALL_AUTHORS, authorsOf, groupByAuthor, installAllPlan, type InstallAllPlan } from '../src/renderer/src/voices'
@@ -59,12 +60,22 @@ function draw(state: State): string {
   return renderToStaticMarkup(createElement(StoreContext.Provider, { value: { state, actions } }, createElement(VoicePacksPage)))
 }
 
-/** The text of the section headed `title`. */
+/** The rows titled `title`, every team's, in the order the list shows them. */
 function section(html: string, title: string): string {
-  const start = html.indexOf(`>${title}</h2>`)
+  const rows = html.split('<li class="row pack-row">').slice(1).map((r) => r.slice(0, r.indexOf('</li>')))
+  // The title's text, which for a quests row runs on into its parts.
+  const titleOf = (row: string): string => (/<span class="row-title">(.*?)<\/span><span class="row-text">/.exec(row)?.[1] ?? '').replace(/<[^>]*>/g, '')
+  const titled = rows.filter((r) => titleOf(r).startsWith(title))
+  expect(titled.length).toBeGreaterThan(0)
+  return titled.join('\n')
+}
+
+/** The list from the heading `name` to the next heading. */
+function team(html: string, name: string): string {
+  const start = html.indexOf(`<li class="row-label">${name}</li>`)
   expect(start).toBeGreaterThan(-1)
-  const end = html.indexOf('</section>', start)
-  return html.slice(start, end)
+  const end = html.indexOf('<li class="row-label">', start + 1)
+  return html.slice(start, end < 0 ? undefined : end)
 }
 
 afterEach(() => setUiLanguage('enUS'))
@@ -121,13 +132,13 @@ describe('Voice Packs: every language, and who made each pack', () => {
     expect(draw(stateFor(LISTING, { voiceLanguage: 'jaJP' }))).toContain('由 Nihongo 制作')
   })
 
-  it('groups a section with two teams under their names, official first, and gives one team no heading', () => {
+  it('lists each team under its name, official first, and gives one team no heading', () => {
     const html = draw(stateFor(LISTING, { voiceLanguage: 'deDE' }))
-    const places = section(html, 'Places')
-    expect(places).toContain('<li class="row-label">Official</li>')
-    expect(places).toContain('<li class="row-label">Stimmen</li>')
-    expect(places.indexOf('>Official<')).toBeLessThan(places.indexOf('>Stimmen<'))
-    expect(section(html, 'Readables')).not.toContain('<li class="row-label">')
+    expect(html.indexOf('<li class="row-label">Official</li>')).toBeGreaterThan(-1)
+    expect(html.indexOf('<li class="row-label">Official</li>')).toBeLessThan(html.indexOf('<li class="row-label">Stimmen</li>'))
+    expect(team(html, 'Official')).toContain('<span class="row-title">Readables</span>')
+    expect(team(html, 'Stimmen')).toContain('<span class="row-title">Places</span>')
+    expect(draw(stateFor(LISTING, { voiceLanguage: 'frFR' }))).not.toContain('<li class="row-label">')
   })
 })
 
@@ -170,6 +181,37 @@ describe('Voice Packs: an installed pack the channel no longer lists', () => {
   })
 })
 
+describe("Voice Packs: a release's notes", () => {
+  const withNotes = (notes: string): State => {
+    const state = stateFor(LISTING, { voiceLanguage: 'frFR' })
+    const releases = Object.fromEntries(Object.entries(state.catalog.releases).map(([id, list]) => [id, list.map((r) => ({ ...r, notes }))]))
+    return { ...state, catalog: { ...state.catalog, releases } }
+  }
+
+  it("makes a pack's release date open its notes", () => {
+    expect(section(draw(withNotes('- New lines')), 'Places')).toContain('aria-label="What&#x27;s New: Oct 18, 2026"')
+  })
+
+  it('links the release of a pack installed by hand, whose text names none', () => {
+    const state = withNotes('- New lines')
+    const id = state.products.find((p) => p.lang === 'frFR' && p.section === 'places')!.id
+    const unknown: ProductStatus = { gameId: GAME.id, productId: id, state: 'unknown', installedVersion: '1.0.0', installedFolders: [] }
+    expect(section(draw({ ...state, statuses: { [GAME.id]: [unknown] } }), 'Places')).toContain('aria-label="What&#x27;s New: Oct 18, 2026"')
+  })
+
+  it('leaves the date plain when the release has no notes', () => {
+    expect(section(draw(withNotes('')), 'Places')).not.toContain('link-version')
+  })
+
+  it('shows the notes as Markdown under the pack and its version', () => {
+    const html = renderToStaticMarkup(createElement(NotesModal, { title: 'Places', version: 'Oct 18, 2026', notes: '- **New** lines', onClose: () => {} }))
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain('>Places</h2>')
+    expect(html).toContain('Oct 18, 2026')
+    expect(html).toContain('<strong>New</strong>')
+  })
+})
+
 describe('Voice Packs: the Author filter', () => {
   const authorPills = (html: string): string | null => {
     const at = html.indexOf('id="voice-author"')
@@ -189,9 +231,9 @@ describe('Voice Packs: the Author filter', () => {
     expect(authorPills(html)).toContain('aria-pressed="true">Stimmen<')
     const places = section(html, 'Places')
     expect(places).toContain('by Stimmen')
-    expect(places).not.toContain('<li class="row-label">')
+    expect(html).not.toContain('<li class="row-label">')
     expect(places.split('Not Installed').length - 1).toBe(1)
-    expect(html).not.toContain('>Readables</h2>')
+    expect(html).not.toContain('<span class="row-title">Readables</span>')
   })
 
   it("shows a team whose slug is 'all' as that team, not as All", () => {
@@ -207,8 +249,8 @@ describe('Voice Packs: the Author filter', () => {
   it('reads a saved team with no packs left as All', () => {
     const html = draw(stateFor(LISTING, { voiceLanguage: 'deDE', voiceAuthors: { deDE: 'gone' } }))
     expect(authorPills(html)).toContain('aria-pressed="true">All<')
-    expect(section(html, 'Places')).toContain('<li class="row-label">Stimmen</li>')
-    expect(html).toContain('>Readables</h2>')
+    expect(team(html, 'Stimmen')).toContain('<span class="row-title">Places</span>')
+    expect(html).toContain('<span class="row-title">Readables</span>')
   })
 })
 
@@ -323,5 +365,42 @@ describe('Install All with several teams', () => {
     setUiLanguage('zhCN')
     const html = renderToStaticMarkup(createElement(InstallAllConfirm, { plan: planFor('plPL'), lang: 'Polski', size: '~1 MB', onPick: () => undefined, onInstall: () => undefined, onCancel: () => undefined }))
     expect(html).toContain('安装哪个团队的语音包？')
+  })
+})
+
+describe('Voice Packs: a team\'s quests', () => {
+  const sides = (lang: string, suffix: string, team: ChannelTeam | null) =>
+    Object.fromEntries((['alliance', 'horde', 'shared', 'gossip'] as QuestsSide[]).map((s) => [`SpokenQuestsAudio${s[0]!.toUpperCase()}${s.slice(1)}_${lang}${suffix}`, at(lang, 'quests', s, team)]))
+  const QUESTS: ChannelListing = { packs: { ...sides('deDE', '_stimmen', STIMMEN), ...sides('frFR', '_stimmen', STIMMEN) }, languages: {} }
+  const on = (id: string, state: ProductStatus['state'] = 'up-to-date'): ProductStatus => ({ gameId: GAME.id, productId: id, state, installedVersion: '1.0.0', installedFolders: [] })
+
+  it('is one Quests row with a cog, not a row per part', () => {
+    const html = draw(stateFor(QUESTS, { voiceLanguage: 'deDE' }))
+    const quests = section(html, 'Quests')
+    expect(quests).toContain('aria-label="Choose Parts"')
+    for (const part of ['Alliance', 'Horde', 'Shared', 'Gossip']) expect(html).not.toContain(`<span class="row-title">${part}</span>`)
+  })
+
+  it('ticks the parts on disk, shows Remove for them and Install for none', () => {
+    const state = stateFor(QUESTS, { voiceLanguage: 'deDE' })
+    const quests = section(draw({ ...state, statuses: { [GAME.id]: [on('quests-audio-alliance-deDE-stimmen')] } }), 'Quests')
+    expect(quests).toContain('Alliance')
+    expect(quests).toContain('>Remove</button>')
+    expect(quests).not.toContain('>Install</button>')
+  })
+
+  it('keeps Remove for installed parts that have no release left', () => {
+    const state = stateFor(QUESTS, { voiceLanguage: 'deDE' })
+    const bare = { ...state, catalog: { ...state.catalog, releases: {} }, statuses: { [GAME.id]: [on('quests-audio-horde-deDE-stimmen', 'unknown')] } }
+    const quests = section(draw(bare), 'Quests')
+    expect(quests).toContain('>Remove</button>')
+    expect(quests).not.toContain('Not Released Yet')
+  })
+
+  it('shows a linked part as linked, with nothing to press', () => {
+    const state = stateFor(QUESTS, { voiceLanguage: 'deDE' })
+    const quests = section(draw({ ...state, statuses: { [GAME.id]: [on('quests-audio-gossip-deDE-stimmen', 'linked')] } }), 'Quests')
+    expect(quests).toContain('Linked')
+    expect(quests).not.toContain('>Remove</button>')
   })
 })

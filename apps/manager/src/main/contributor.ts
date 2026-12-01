@@ -13,7 +13,7 @@ import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVers
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
 import { isLinked } from './guard'
 import type { JobManager, JobSpec } from './jobs'
-import type { ChannelIndex } from './packs-remote'
+import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
 import { log } from './state'
 import { parseTocVersion } from './status'
@@ -38,7 +38,7 @@ export interface ContributorDeps {
   siteUrl?: string
   jobs: JobManager
   game: (gameId: string) => GameInstall
-  channel: () => ChannelIndex | null
+  channel: () => ChannelIndexV2 | null
   /** Replaces what `channel` answers; rejects, leaving it as it was, when no verified index came back. `maxAgeMs` accepts one that recent. */
   refreshChannel: (options: { maxAgeMs?: number; signal?: AbortSignal }) => Promise<void>
   changed: (view: ContributorView) => void
@@ -67,6 +67,8 @@ interface Pack {
   title?: string
   linked: boolean
   stale: boolean
+  /** Its release's notes, read with the rev that makes it current, so they describe this version. */
+  notes?: string
 }
 
 function tocTitle(text: string): string | undefined {
@@ -247,15 +249,6 @@ export class ContributorService {
 
   // ---------------------------------------------------------------- rows
 
-  /**
-   * Stale also covers a channel that is not loaded or does not carry the folder: a release must not
-   * publish what cannot be confirmed current.
-   */
-  private isStale(game: GameInstall, folder: string): boolean {
-    const wanted = this.deps.channel()?.packs[folder]?.rev
-    return !wanted || loadPackState(game, folder)?.rev !== wanted
-  }
-
   private async inspect(game: GameInstall, folders: string[]): Promise<Pack[]> {
     // An AddOns (or Interface) folder that is itself a link counts for every pack in it.
     const addOnsLinked = (await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))
@@ -269,12 +262,17 @@ export class ContributorService {
         }
         const version = parseTocVersion(text)
         const title = tocTitle(text)
+        // Stale also covers a channel that is not loaded or does not carry the folder: a release must not
+        // publish what cannot be confirmed current.
+        const entry = this.deps.channel()?.packs[folder]
+        const stale = !entry || loadPackState(game, folder)?.rev !== entry.rev
         return {
           folder,
           ...(version && compareVersions(version, version) !== null ? { version } : {}),
           ...(title ? { title } : {}),
           linked: addOnsLinked || (await isLinked(path.join(game.addOnsPath, folder))),
-          stale: this.isStale(game, folder)
+          stale,
+          ...(!stale && entry.notes ? { notes: entry.notes } : {})
         }
       })
     )
@@ -485,7 +483,7 @@ export class ContributorService {
   private async sendOne(pack: Pack, store: StoreId, token: string, config: ContributorConfig, zip: string, gameVersionIds: number[], result: PublishResult, ctx: JobContext, onProgress: UploadProgress): Promise<void> {
     const { folder } = pack
     const version = pack.version!
-    const notes = `${pack.title ?? folder} ${version}`
+    const notes = pack.notes ?? `${pack.title ?? folder} ${version}`
     const common = { token, folder, version, zip, notes, signal: ctx.signal, fetchImpl: this.deps.fetchImpl, onProgress }
     let fileId: string | null = null
     let link: string

@@ -1,9 +1,8 @@
 "use client";
 
-import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, Wand2, X } from "lucide-react";
+import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import Link from "@/components/LocaleLink";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
@@ -77,6 +76,7 @@ function Confirm({
   onCancel,
   onConfirm,
   trigger,
+  Icon = Trash2,
 }: {
   question: string;
   label: string;
@@ -86,6 +86,7 @@ function Confirm({
   onCancel: () => void;
   onConfirm: () => void;
   trigger: ReactNode;
+  Icon?: LucideIcon;
 }) {
   const t = useUiText().voiceDesign;
   if (!open) return trigger;
@@ -93,7 +94,7 @@ function Confirm({
     <span className="vd-confirm">
       {question}
       <button type="button" className="bs-btn bs-btn-danger" disabled={disabled} onClick={onConfirm}>
-        {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
+        {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Icon size={14} aria-hidden="true" />}
         {label}
       </button>
       <button type="button" className="bs-btn bs-btn-text" onClick={onCancel}>
@@ -160,7 +161,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const t = useUiText().voiceDesign;
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
-  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
+  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings, pointSlot } = useWorkbench();
   const slotSettings = sampleSettings[slot.name];
   const { rate, modelId: model } = slotSettings ?? own;
   const last = design.reviews.at(-1);
@@ -195,6 +196,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmBack, setConfirmBack] = useState(false);
+  const [confirmAdopt, setConfirmAdopt] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -206,6 +208,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const hasVoice = design.voiceId !== null && design.voiceDeletedAt === null;
   const can = viewer.designs;
   const fromAccount = isPicked(design);
+  const adopted = hasVoice && slot.pointedVoiceId === design.voiceId;
   const sampleChars = design.samples.length > 0 ? design.samples.reduce((sum, s) => sum + s.text.length, 0) : slot.sampleChars;
   const tag = `v${design.version}`;
   const again = design.samples.length > 0;
@@ -246,6 +249,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       {t.saveAsVoice}
     </button>
   );
+
+  const adopt = () =>
+    run("adopt", async () => {
+      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
+      setConfirmAdopt(false);
+      pointSlot(slot.name, design.voiceId!);
+    });
 
   const voice = (lines: "same" | "other", position?: number) =>
     act(position === undefined ? "sample" : `sample-${position}-${lines}`, `/api/voices/design/${design.id}/samples`, {
@@ -333,6 +343,35 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
+
+  const adoptControl = !hasVoice ? null : !holds ? (
+    last?.status === "good" ? <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span> : null
+  ) : adopted ? (
+    <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
+  ) : (
+    <Confirm
+      question={t.adoptConfirm}
+      label={t.adopt}
+      open={confirmAdopt}
+      working={busy === "adopt"}
+      disabled={busy !== null}
+      onCancel={() => setConfirmAdopt(false)}
+      onConfirm={() => void adopt()}
+      Icon={UserCheck}
+      trigger={
+        <button
+          type="button"
+          className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
+          title={t.adoptTitle}
+          disabled={busy !== null || !keys.elevenlabs}
+          onClick={() => setConfirmAdopt(true)}
+        >
+          <UserCheck size={14} aria-hidden="true" />
+          {t.adopt}
+        </button>
+      }
+    />
+  );
 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
@@ -844,16 +883,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   ) : null}
                 </PopoverContent>
               </Popover>
-              {last?.status === "good" && hasVoice ? (
-                <span className="vd-muted">
-                  {t.adoptBefore}
-                  <Link href="/voices" className="vd-link">
-                    {t.voicesLink}
-                  </Link>
-                  {t.adoptAfter}
-                </span>
-              ) : null}
-              {hasVoice && holds && !fromAccount ? (
+              {adoptControl}
+              {hasVoice && holds && !fromAccount && !adopted ? (
                 <span className="vd-push">
                   <Confirm
                     question={t.deleteConfirm}
