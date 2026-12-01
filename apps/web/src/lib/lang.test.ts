@@ -142,6 +142,22 @@ describe("addresses", () => {
     expect(stripLang("/xxYY/quests")).toEqual({ lang: "enUS", path: "/xxYY/quests" });
   });
 
+  it("puts a team that is not the core one before the language, English included", async () => {
+    const { localeHref } = await import("./lang");
+    expect(localeHref({ lang: "enUS", team: "crew-2" }, "/quests?q=1")).toBe("/crew-2/enUS/quests?q=1");
+    expect(localeHref({ lang: "deDE", team: "crew-2" }, "/")).toBe("/crew-2/deDE");
+    expect(localeHref({ lang: "deDE", team: null }, "/quests")).toBe("/deDE/quests");
+    expect(localeHref({ lang: "enUS", team: null }, "/quests")).toBe("/quests");
+    expect(localeHref({ lang: "deDE", team: "crew-2" }, "/api/x")).toBe("/api/x");
+  });
+
+  it("takes a team's prefix off with its language", async () => {
+    const { stripLang } = await import("./lang");
+    expect(stripLang("/crew-2/deDE/quests?q=1")).toEqual({ lang: "deDE", path: "/quests?q=1" });
+    expect(stripLang("/crew-2/enUS")).toEqual({ lang: "enUS", path: "/" });
+    expect(stripLang("/deDE/npcs")).toEqual({ lang: "deDE", path: "/npcs" });
+  });
+
   it("asks an API for a language only when it is not English", async () => {
     const { withLang } = await import("./lang");
     expect(withLang("enUS", "/api/quests/search?q=1")).toBe("/api/quests/search?q=1");

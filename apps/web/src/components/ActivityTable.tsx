@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import AudioPlayer from "@/components/AudioPlayer";
 import DateChip from "@/components/DateChip";
 import FilterChip from "@/components/FilterChip";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Refreshing } from "@/components/Loading";
 import Link from "@/components/LocaleLink";
@@ -624,6 +624,7 @@ export default function ActivityTable({
   const sourceOptions = SOURCES.map((source) => ({ value: source, label: t.sections[source] }));
   const date = useLocalDates();
   const lang = useLang();
+  const place = usePlace();
   const { pending, push } = usePendingPush();
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState<Take | null>(null);
@@ -654,20 +655,20 @@ export default function ActivityTable({
     if (merged.source) params.set("source", merged.source);
     if (merged.from) params.set("from", merged.from);
     if (merged.to) params.set("to", merged.to);
-    push(localeHref(lang, `/activity${params.size ? `?${params}` : ""}`));
+    push(localeHref(place, `/activity${params.size ? `?${params}` : ""}`));
   }
 
   function older() {
     if (!next) return;
     const params = new URLSearchParams(window.location.search);
     params.set("before", next);
-    push(localeHref(lang, `/activity?${params}`));
+    push(localeHref(place, `/activity?${params}`));
   }
 
   function newest() {
     const params = new URLSearchParams(window.location.search);
     params.delete("before");
-    push(localeHref(lang, `/activity${params.size ? `?${params}` : ""}`));
+    push(localeHref(place, `/activity${params.size ? `?${params}` : ""}`));
   }
 
   const keyOf = (group: { kind: Group; id: string }) => `${group.kind}:${group.id}:${rangeKey}`;

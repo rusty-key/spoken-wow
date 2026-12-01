@@ -184,17 +184,24 @@ export function interfaceFace(page: Lang, reading: Lang): "SC" | "TC" | "JP" | n
   return cjkFace(page) ? null : cjkFace(reading);
 }
 
+/** A page's language, and its team where that is not the language's core team (lib/teams/place.ts). */
+export type Place = { lang: Lang; team: string | null };
+
 /**
- * A page's address in a language: the bare path for English, `/ptBR/...` for the rest.
+ * A page's address in a language: the bare path for English, `/ptBR/...` for the rest, and
+ * `/team/ptBR/...` (`/team/enUS/...` too) in a team that is not the core one.
  *
  * English keeps the addresses it has always had -- every link already out there, from the
  * addons' Report buttons to a bookmark, is a bare path, and the rewrites (lib/locale-routes.ts)
  * answers one as English. Only a path on this site gets a prefix: an API route is addressed
  * by `?lang=` instead (see withLang), and an external URL is not ours to rewrite.
  */
-export function localeHref(lang: Lang, href: string): string {
-  if (lang === BASE_LANG || !href.startsWith("/") || href.startsWith("//")) return href;
+export function localeHref(where: Lang | Place, href: string): string {
+  const { lang, team } = typeof where === "string" ? { lang: where, team: null } : where;
+  if (!href.startsWith("/") || href.startsWith("//")) return href;
   if (href.startsWith("/api/") || href === "/api") return href;
+  if (team) return href === "/" ? `/${team}/${lang}` : `/${team}/${lang}${href}`;
+  if (lang === BASE_LANG) return href;
   return href === "/" ? `/${lang}` : `/${lang}${href}`;
 }
 
@@ -203,6 +210,9 @@ export function localeHref(lang: Lang, href: string): string {
  * any other language. A path with no prefix is already English.
  */
 export function stripLang(href: string): { lang: Lang; path: string } {
+  // A team's address, `/team/deDE/...`: the team goes with the language.
+  const teamed = href.match(/^\/[a-z0-9][a-z0-9-]*(?=\/[a-z]{2}[A-Z]{2}(?:\/|\?|#|$))(.*)$/);
+  if (teamed && !/^\/[a-z]{4}\//i.test(href)) href = teamed[1];
   const match = href.match(/^\/([a-z]{2}[A-Z]{2})(?=\/|\?|#|$)(.*)$/);
   if (match && isLang(match[1])) {
     const rest = match[2];

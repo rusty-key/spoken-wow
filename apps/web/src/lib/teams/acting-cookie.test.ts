@@ -108,6 +108,17 @@ describe("a site owner's cookie", () => {
     }
   });
 
+  it("the core team's empty entry wins over the site owner's own membership", async () => {
+    await addMember(b, owner.id, lang, "regenerate");
+    try {
+      mocks.session = { user: { id: owner.id, role: "admin" } };
+      choose({ [lang]: "" });
+      expect(await ownerOrAll(lang)).toBe(a);
+    } finally {
+      await asSystem.query(`delete from "team_member" where "userId" = $1`, [owner.id]);
+    }
+  });
+
   it("naming no team of the language acts as before", async () => {
     mocks.session = { user: { id: owner.id, role: "admin" } };
     choose({ [lang]: "nope" });

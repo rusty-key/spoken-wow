@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth";
 import { missingAudioRanking } from "@/lib/contributions/missing-audio";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, localeHref } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 import { explorerHref } from "@/lib/links";
@@ -25,6 +25,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const session = await auth.api.getSession({ headers: await headers() });
   // 404, as /contributions: the counts are per install, and only a collaborator acts on them.
   const viewer = await viewerOf(session);
@@ -58,7 +59,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                   <td className="py-1 pr-3 font-mono whitespace-nowrap">
                     <Link
                       className="underline"
-                      href={localeHref(lang, explorerHref(row.lineId.startsWith("b:") ? "readables" : "quests", row.lineId))}
+                      href={localeHref(place, explorerHref(row.lineId.startsWith("b:") ? "readables" : "quests", row.lineId))}
                     >
                       {row.lineId}
                     </Link>

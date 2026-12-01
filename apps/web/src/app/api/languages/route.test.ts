@@ -11,14 +11,9 @@ import { forgetLanguages } from "@/lib/languages/catalogue";
 import { asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 import { forgetTeams } from "@/lib/teams/store";
 
-const who = vi.hoisted(() => ({ role: null as string | null, id: "", cookie: undefined as string | undefined }));
+const who = vi.hoisted(() => ({ role: null as string | null, id: "" }));
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-  cookies: async () => ({
-    get: (name: string) => (name === "spoken_team" && who.cookie !== undefined ? { name, value: who.cookie } : undefined),
-  }),
-}));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth", () => ({
   auth: { api: { getSession: async () => ({ user: { id: who.id, role: who.role } }) } },
 }));
@@ -36,7 +31,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   who.role = "admin";
-  who.cookie = undefined;
 });
 
 afterEach(async () => {
@@ -71,7 +65,7 @@ function post(body: unknown): Promise<Response> {
 }
 
 describe("GET /api/languages", () => {
-  it("lists the teams of a language with several, and the one picked", async () => {
+  it("lists the teams of a language with several, the core team first", async () => {
     const lang = await uniqueLang();
     const a = await newTeamIn(lang, true, "test-languages-a");
     const b = await newTeamIn(lang, false, "test-languages-b");
@@ -82,13 +76,10 @@ describe("GET /api/languages", () => {
         [[a, b], a],
       );
       const entry = async () =>
-        ((await (await GET()).json()) as { languages: { code: string; teams?: unknown; team?: string }[] }).languages.find(
+        ((await (await GET()).json()) as { languages: { code: string; teams?: unknown }[] }).languages.find(
           (language) => language.code === lang,
         );
-      expect(await entry()).toMatchObject({ teams: slugs, team: slugs[0].slug });
-
-      who.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs[1].slug }));
-      expect((await entry())?.team).toBe(slugs[1].slug);
+      expect((await entry())?.teams).toEqual(slugs);
     } finally {
       await dropTeam(a);
       await dropTeam(b);

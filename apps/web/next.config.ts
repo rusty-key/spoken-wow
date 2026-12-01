@@ -6,6 +6,7 @@ import { discordRedirects } from "./src/lib/discord";
 import { localeRedirects, localeRewrites } from "./src/lib/locale-routes";
 import { pageSections } from "./src/lib/page-sections";
 import { sectionRedirects } from "./src/lib/section-routes";
+import { teamRewrites } from "./src/lib/teams/place";
 
 // The monorepo root, two levels up from apps/web/.
 const repoRoot = path.resolve(__dirname, "..", "..");
@@ -95,7 +96,8 @@ const config: NextConfig = {
     return [...discordRedirects, ...sectionRedirects, ...localeRedirects];
   },
   async rewrites() {
-    return { beforeFiles: localeRewrites(pageSections()), afterFiles: [], fallback: [] };
+    const sections = pageSections();
+    return { beforeFiles: [...teamRewrites(sections), ...localeRewrites(sections)], afterFiles: [], fallback: [] };
   },
   // Pages that stream: they draw at once and the ElevenLabs account follows in the same
   // response. nginx buffers a proxied response by default, which would hold the whole page

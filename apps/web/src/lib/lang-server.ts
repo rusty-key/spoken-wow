@@ -10,15 +10,18 @@
  */
 import "server-only";
 
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
-import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
+import { BASE_LANG, isLang, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { isEnabled } from "@/lib/languages/store";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { worksIn } from "@/lib/permissions";
+import { REST_HEADER, TEAM_HEADER } from "@/lib/teams/place";
+import { teamsOf } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -89,4 +92,24 @@ export async function pageLang(params: Promise<{ lang: string }>): Promise<Lang>
   if (lang !== BASE_LANG) await loadLanguages();
   if (!isLang(lang) || !(await visible(lang))) notFound();
   return lang;
+}
+
+/**
+ * The team the address names for `lang` (lib/teams/place.ts), null for the core team. A slug
+ * naming no team of the language is a 404; the core team's own slug is sent to the address
+ * without it, so each team has one address.
+ */
+export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
+  const asked = (await headers()).get(TEAM_HEADER) ?? "";
+  if (!asked) return null;
+  const teams = await teamsOf(lang);
+  const index = teams.findIndex((team) => team.slug === asked);
+  if (index < 0) notFound();
+  if (index === 0) redirect(localeHref(lang, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+  return asked;
+});
+
+/** The page's language with its team, for links built on the server. */
+export async function pagePlace(lang: Lang): Promise<Place> {
+  return { lang, team: await pageTeam(lang) };
 }

@@ -11,7 +11,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import { LiteButton, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useHistoryMode } from "@/components/useHistoryMode";
 import { useRosterEdits } from "@/components/RosterEdits";
 import SortHeader from "@/components/SortHeader";
@@ -391,6 +391,7 @@ export default function NpcEditor({
   ownDirections: boolean;
 }) {
   const lang = useLang();
+  const place = usePlace();
   const t = useUiText();
   const words = t.npc;
   const language = langName(lang);
@@ -814,7 +815,7 @@ export default function NpcEditor({
                     {lookups(npc.npcId, client, words).map(({ label, path, where }) => (
                       <a
                         key={label}
-                        href={localeHref(lang, path)}
+                        href={localeHref(place, path)}
                         title={fill(words.findLines, { where })}
                         aria-label={fill(words.findIn, { name: npc.npcName ?? npc.npcId, where })}
                         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 p-1 text-xs"

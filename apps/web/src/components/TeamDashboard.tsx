@@ -6,6 +6,7 @@ import Link from "next/link";
 import { describe } from "@/components/ActivityTable";
 import Avatar from "@/components/Avatar";
 import { CAPABILITY_COLOURS } from "@/components/GrantCell";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { useLocalDates } from "@/components/useLocalDates";
 import type { Dashboard } from "@/lib/admin/dashboard";
@@ -44,7 +45,8 @@ const joined = (parts: (string | false | null)[]) => parts.filter(Boolean).join(
  */
 export default function TeamDashboard({ lang, data, access }: { lang: Lang; data: Dashboard; access: DashboardAccess }) {
   const date = useLocalDates();
-  const to = (path: string) => localeHref(lang, path);
+  const place = usePlace();
+  const to = (path: string) => localeHref(place, path);
   const text = useUiText();
   const t = text.dashboard;
   const { contributions: c, reports, missing } = data;

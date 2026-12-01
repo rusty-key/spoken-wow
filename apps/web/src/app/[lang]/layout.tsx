@@ -11,7 +11,7 @@ import { LangProvider } from "@/components/LangProvider";
 import { LanguagesProvider } from "@/components/LanguagesProvider";
 import NavigationProgress from "@/components/NavigationProgress";
 import { langTag, registeredForBrowser } from "@/lib/lang";
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, pageTeam } from "@/lib/lang-server";
 import { cn } from "@/lib/utils";
 import { body, display } from "@/components/landing/fonts";
 
@@ -55,6 +55,7 @@ export default async function RootLayout({
   // database down. Only the languages beyond the built-in ones, and a built-in's row words, travel
   // to the browser.
   const extras = registeredForBrowser();
+  const team = await pageTeam(lang);
   return (
     // Dark-only for now: this is a tool for listening to game dialog, and the light
     // palette is untested. The shadcn tokens make flipping it a one-line change.
@@ -66,7 +67,7 @@ export default async function RootLayout({
           <NavigationProgress />
         </Suspense>
         <LanguagesProvider languages={extras}>
-          <LangProvider lang={lang}>
+          <LangProvider lang={lang} team={team}>
             <GrantsProvider>
               {children}
             </GrantsProvider>

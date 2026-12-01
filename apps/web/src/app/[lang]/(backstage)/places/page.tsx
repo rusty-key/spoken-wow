@@ -22,18 +22,9 @@ export const metadata: Metadata = { title: "Places · Spoken" };
  */
 export const dynamic = "force-dynamic";
 
-export default async function Page({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ lang: string }>;
-  searchParams: Promise<{ team?: string | string[] }>;
-}) {
+export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
   await requireBackstage(lang);
-  // Read before the empty-state return too, so its section tabs keep the team being viewed.
-  const { team } = await searchParams;
-  const viewedTeam = typeof team === "string" ? team : undefined;
   let zones;
   try {
     zones = await zoneFacets(lang);
@@ -43,7 +34,7 @@ export default async function Page({
     // somebody that the import has not been run.
     if (!isCorpusEmpty(error)) throw error;
     return (
-      <AudioPage lang={lang} section="places" team={viewedTeam}>
+      <AudioPage lang={lang} section="places">
         <AudioPageEmpty>
             The lore corpus has not been loaded into this database yet, so there is nothing to
             show. It is seeded from the committed Lua with{" "}
@@ -53,11 +44,10 @@ export default async function Page({
     );
   }
 
-  // An unknown team slug falls back to the default team.
-  const view = await teamView(lang, viewedTeam ?? null);
+  const view = await teamView(lang, null);
 
   return (
-    <AudioPage lang={lang} section="places" team={viewedTeam}>
+    <AudioPage lang={lang} section="places">
       {/* Suspense is required: Explorer calls useSearchParams(). */}
       {/* Outside the column: the explorer places its own search (capped) and table (wide). */}
       <Suspense>

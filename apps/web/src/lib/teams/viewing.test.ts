@@ -20,7 +20,7 @@ const { teamLivePath, teamLiveTakes } = await import("@/lib/takes/store");
 const { asActor } = await import("./acting");
 const { everyTeamOf, forgetTeams, plainTeamOf, sharedLangs } = await import("./store");
 const { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } = await import("./testing");
-const { pickedTeams, teamLiveOverrides, teamsVoicing, teamView, viewedTeam } = await import("./viewing");
+const { teamLiveOverrides, teamsVoicing, teamView, viewedTeam } = await import("./viewing");
 
 let lang: Lang;
 let otherLang: Lang;
@@ -177,7 +177,13 @@ describe("teamView", () => {
     expect(other.home).toBe(slugs.get(b));
   });
 
-  it("is the header's pick without a slug, read-only for anybody it does not act for", async () => {
+  it("is the core team for the empty entry an address without a team leaves", async () => {
+    jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: "" }));
+    const view = await asActor(user.id, () => teamView(lang, null));
+    expect(view.viewed).toMatchObject({ team: a, own: false });
+  });
+
+  it("is the address's team without a slug, read-only for anybody it does not act for", async () => {
     jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs.get(d) }));
     const view = await asActor(user.id, () => teamView(lang, null));
     expect(view.viewed).toMatchObject({ team: d, own: false });
@@ -193,15 +199,6 @@ describe("teamView", () => {
       expect(view.viewed).toMatchObject({ team: b, own: true });
     }
     expect(await teamView(lang, "no-such-team")).toMatchObject({ viewed: { team: a, own: false }, home: slugs.get(a) });
-  });
-});
-
-describe("pickedTeams", () => {
-  it("names the team picked in each language with several, and none for the rest", async () => {
-    jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs.get(d) }));
-    expect(await asActor(user.id, () => pickedTeams([lang, otherLang]))).toEqual({ [lang]: slugs.get(d) });
-    jar.cookie = undefined;
-    expect(await asActor(user.id, () => pickedTeams([lang]))).toEqual({ [lang]: slugs.get(b) });
   });
 });
 

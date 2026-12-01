@@ -3,8 +3,8 @@
  *
  * GET is public: the header's switcher asks it, and an enabled language is no secret. An
  * admin is also told about the languages that are off, so they can open one to prepare it
- * before anybody else sees it. A language with several teams lists them, with the one the
- * visitor has picked, so the switcher offers each pair of language and team. PUT and POST are
+ * before anybody else sees it. A language with several teams lists them, the core team first,
+ * so the switcher offers each pair of language and team. PUT and POST are
  * admin-only.
  */
 import { headers } from "next/headers";
@@ -18,7 +18,6 @@ import { recordActivity } from "@/lib/activity/store";
 import { inTransaction } from "@/lib/db";
 import { isAdmin } from "@/lib/permissions";
 import { forgetTeams, sharedLangs, teamsOf } from "@/lib/teams/store";
-import { pickedTeams } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +29,6 @@ export async function GET() {
   const admin = isAdmin(session?.user.role);
   const shown = states.filter((state) => state.enabled || admin);
   const shared = await sharedLangs();
-  const picked = await pickedTeams(shown.map((state) => state.code).filter((code) => shared.has(code)));
   const languages = await Promise.all(
     shown.map(async (state) => ({
       code: state.code,
@@ -38,7 +36,6 @@ export async function GET() {
       enabled: state.enabled,
       ...(shared.has(state.code) && {
         teams: (await teamsOf(state.code)).map((team) => ({ slug: team.slug, name: team.name })),
-        team: picked[state.code],
       }),
     })),
   );

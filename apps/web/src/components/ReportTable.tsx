@@ -12,7 +12,7 @@
  * Never renders `ip`: it is the rate limiter's key and nothing else, and a triager reading a
  * stranger's address serves no purpose that reading their report does not.
  */
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { localeHref } from "@/lib/lang";
 import Link from "@/components/LocaleLink";
@@ -139,6 +139,7 @@ export default function ReportTable({
   const places = placesSection([], t.sectionLabels.places);
   const bosses = bossesSection([], t.sectionLabels.bosses);
   const lang = useLang();
+  const place = usePlace();
   const [resolved, setResolved] = useState<Record<number, Report>>({});
   /** Reports with a resolution in flight. A set, because a group resolves all of its at once. */
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
@@ -243,7 +244,7 @@ export default function ReportTable({
   const pass = (id: number, to: Queue) => act([id], (each) => passReport(each, to)).then(refresh);
 
   /** Move one filter and keep the rest, through the URL so a narrowed queue can be shared. */
-  const hrefFor = (next: Partial<ReportFilters>, toPage = 1) => localeHref(lang, reportsHref(filters, next, toPage));
+  const hrefFor = (next: Partial<ReportFilters>, toPage = 1) => localeHref(place, reportsHref(filters, next, toPage));
   const go = (next: Partial<ReportFilters>, toPage = 1) => push(hrefFor(next, toPage));
   const [query, setQuery] = useSearchBox(filters.q, (next) => go({ q: next }));
 

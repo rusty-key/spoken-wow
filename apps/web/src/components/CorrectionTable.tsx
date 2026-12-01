@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { STAGE_LABELS } from "@/components/contribution-chips";
@@ -97,6 +97,7 @@ export default function CorrectionTable({
   const when = useLocalDates();
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   /**
    * Statuses changed here, with the server's status they were changed from: once a refresh brings
    * another status for the row (another tab reopened it), the server's wins.
@@ -423,7 +424,7 @@ export default function CorrectionTable({
                 {t.contributions.sentBy} <SendersButton id={row.id} count={row.count} />
               </span>
               <span>{fill(t.contributions.filed, { when: when(row.createdAt) })}</span>
-              <Link href={localeHref(lang, wording.editHref)} className="underline underline-offset-[3px]">
+              <Link href={localeHref(place, wording.editHref)} className="underline underline-offset-[3px]">
                 {source === "readables" ? t.corrections.openPage : t.corrections.openLine}
               </Link>
             </div>

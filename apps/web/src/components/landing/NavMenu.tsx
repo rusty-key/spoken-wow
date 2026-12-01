@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { localeHref } from "@/lib/lang";
 
 import { NAV } from "./nav";
@@ -15,6 +15,7 @@ import { useSiteText } from "./SiteTextProvider";
 export default function NavMenu({ home = false }: { home?: boolean }) {
   const t = useSiteText();
   const lang = useLang();
+  const place = usePlace();
   const menu = useRef<HTMLDetailsElement>(null);
   const close = () => {
     if (menu.current) menu.current.open = false;
@@ -47,7 +48,7 @@ export default function NavMenu({ home = false }: { home?: boolean }) {
       </summary>
       <nav aria-label={t.nav.menu}>
         {NAV.map((link) => (
-          <a key={link.href} href={home ? link.href : localeHref(lang, `/${link.href}`)} onClick={close}>
+          <a key={link.href} href={home ? link.href : localeHref(place, `/${link.href}`)} onClick={close}>
             {t.nav[link.key]}
           </a>
         ))}

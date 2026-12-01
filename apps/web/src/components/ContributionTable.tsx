@@ -19,7 +19,7 @@
  * regardless of what this file goes on to render. `ip`, `name`, `email` and `raw` have no
  * reason to make that crossing at all.
  */
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { langName, localeHref, type Lang } from "@/lib/lang";
@@ -242,6 +242,7 @@ export default function ContributionTable({
   const router = useRouter();
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const roster = useMemo(() => new Roster(rosterData), [rosterData]);
   const labels = useMemo(
     () => bookLabels(books, t.contributions.newBookChoice),
@@ -572,7 +573,7 @@ export default function ContributionTable({
   const filters = { status, bucket, client, build, source, stage, sort, q, searchIn, show };
   const waitingTab = status === "new" && bucket === "blocked";
   function go(next: FilterChange, toPage = 1) {
-    push(localeHref(lang, contributionsHref(filters, next, toPage)));
+    push(localeHref(place, contributionsHref(filters, next, toPage)));
   }
 
   const [query, setQuery] = useSearchBox(q, (next) => go({ q: next }));
@@ -588,7 +589,7 @@ export default function ContributionTable({
             {
               value: "review",
               label: t.contributions.toReview,
-              href: localeHref(lang, contributionsHref(filters, { status: "new", bucket: "ready" })),
+              href: localeHref(place, contributionsHref(filters, { status: "new", bucket: "ready" })),
               count: status === "new" ? bucketCounts.ready : undefined,
             },
             // Readables and places name no speaker, so nothing of theirs waits on an admin; nor
@@ -598,13 +599,13 @@ export default function ContributionTable({
                   {
                     value: "waiting",
                     label: t.contributions.waitingOnAdmin,
-                    href: localeHref(lang, contributionsHref(filters, { status: "new", bucket: "blocked" })),
+                    href: localeHref(place, contributionsHref(filters, { status: "new", bucket: "blocked" })),
                     count: status === "new" ? bucketCounts.blocked : undefined,
                   },
                 ]
               : []),
-            { value: "accepted", label: t.contributions.accepted, href: localeHref(lang, contributionsHref(filters, { status: "accepted" })) },
-            { value: "rejected", label: t.contributions.rejected, href: localeHref(lang, contributionsHref(filters, { status: "rejected" })) },
+            { value: "accepted", label: t.contributions.accepted, href: localeHref(place, contributionsHref(filters, { status: "accepted" })) },
+            { value: "rejected", label: t.contributions.rejected, href: localeHref(place, contributionsHref(filters, { status: "rejected" })) },
           ]}
         />
       </div>
@@ -625,17 +626,17 @@ export default function ContributionTable({
             onGo={push}
             active={show}
             tabs={[
-              { value: "all", label: t.contributions.showAll, href: localeHref(lang, contributionsHref(filters, { show: "all" })) },
+              { value: "all", label: t.contributions.showAll, href: localeHref(place, contributionsHref(filters, { show: "all" })) },
               {
                 value: "lines",
                 label: t.contributions.newLines,
-                href: localeHref(lang, contributionsHref(filters, { show: "lines" })),
+                href: localeHref(place, contributionsHref(filters, { show: "lines" })),
                 count: shownCounts.lines,
               },
               {
                 value: "corrections",
                 label: t.contributions.corrections,
-                href: localeHref(lang, contributionsHref(filters, { show: "corrections" })),
+                href: localeHref(place, contributionsHref(filters, { show: "corrections" })),
                 count: shownCounts.corrections,
               },
             ]}
@@ -1024,6 +1025,7 @@ const ReviewRow = memo(function ReviewRow({
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
 }) {
   const when = useLocalDates();
+  const place = usePlace();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
   const t = useUiText();
   const pageWritten = current === "accepted" && (row.hasLine || lineCreated);
@@ -1146,7 +1148,7 @@ const ReviewRow = memo(function ReviewRow({
             <div className="flex flex-col gap-1">
               <div className="flex min-w-0 items-baseline gap-1">
                 <a
-                  href={localeHref(lang, `/quests?q=${npc.npcId}&filter=npc&client=all`)}
+                  href={localeHref(place, `/quests?q=${npc.npcId}&filter=npc&client=all`)}
                   className="bs-who-name truncate hover:underline"
                   title={npc.npcName ?? undefined}
                 >
@@ -1317,6 +1319,7 @@ const ReviewRow = memo(function ReviewRow({
 /** Which quest and panel a quests row was read off, or that it is gossip. */
 function QuestLine({ row }: { row: ContributionRow }) {
   const lang = useLang();
+  const place = usePlace();
   if (row.quest === null) return null;
   if (row.quest === "gossip") return <span className="bs-who-sub">{STAGE_LABELS.gossip}</span>;
   return (
@@ -1467,6 +1470,7 @@ function MatchCell({
 }) {
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const [choice, setChoice] = useState("");
   const [pageNumber, setPageNumber] = useState(String(book.number ?? 1));
   const picked = books.get(choice.trim());

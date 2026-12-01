@@ -15,6 +15,7 @@ import type { OverrideView } from "@/lib/text-overrides/types";
 
 import { asTeam } from "./acting";
 import { currentChoice } from "./acting-cookie";
+import { CORE } from "./place";
 import { ownerOf, readerOf, sharedLangs, teamsOf, type TeamId, type TeamRef } from "./store";
 import type { TeamView } from "./view";
 
@@ -45,8 +46,8 @@ export async function viewedTeam(lang: Lang, slug: string | null): Promise<Viewe
 
 /**
  * What an explorer page needs: the teams of `lang`, the one whose takes play and the slug of the
- * default one, which a link names by leaving `team` out of the address. Without `slug` the
- * header's pick, kept in the acting cookie, names the team. A slug naming no team of `lang`
+ * default one. Without `slug` the team in the page's address names it (the middleware keeps it
+ * in the acting cookie), and no team there is the core one. A slug naming no team of `lang`
  * falls back to the default. In a language with one team, or none, there is no view (`viewed`
  * null: the visitor's own), and nothing is read beyond the memo.
  */
@@ -54,21 +55,10 @@ export async function teamView(lang: Lang, slug: string | null): Promise<TeamVie
   const teams = await teamsVoicing(lang);
   if (teams.length === 0) return { teams, viewed: null, home: null };
   const home = await viewedTeam(lang, null);
-  const asked = slug ?? (await currentChoice())[lang] ?? null;
+  const chosen = (await currentChoice())[lang];
+  const asked = slug ?? (chosen === CORE ? teams[0].slug : (chosen ?? null));
   const named = asked && asked !== home?.slug ? await viewedTeam(lang, asked) : null;
   return { teams, viewed: named ?? home, home: home?.slug ?? null };
-}
-
-/** The slug of the team the header shows as picked in each of `langs` with several teams. */
-export async function pickedTeams(langs: readonly Lang[]): Promise<Partial<Record<Lang, string>>> {
-  const shared = await sharedLangs();
-  const picked: Partial<Record<Lang, string>> = {};
-  for (const lang of langs) {
-    if (!shared.has(lang)) continue;
-    const view = await teamView(lang, null);
-    if (view.viewed) picked[lang] = view.viewed.slug;
-  }
-  return picked;
 }
 
 /**
