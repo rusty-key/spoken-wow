@@ -191,6 +191,38 @@ Expect("...and is noted for the contribution log", noted, true)
 Spoken:StopAll()
 CloseAll()
 
+-- The game greets as an NPC is selected, window or not; its window right after is the same greeting.
+Reset()
+local inRange = true
+_G.CheckInteractDistance = function() return inRange end
+world.npcFriendly = true
+world.npcName, world.npcGUID = "Innkeeper Jayka", "Creature-0-0-0-0-3052-0"
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("selecting an NPC greets, before any window", Bark("n1-orc-v1"), true)
+stub.Advance(2)
+Reset()
+world.npcPresent = true
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.1)
+Expect("...and its window a moment later does not greet again", Bark("n"), false)
+Spoken:StopAll()
+CloseAll()
+stub.Advance(15)
+
+Reset()
+inRange = false
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("an NPC selected from afar, where ours would be too loud, says nothing", Bark("n"), false)
+inRange = true
+world.npcFriendly = false
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("an NPC the player can fight does not greet on being selected", Bark("n"), false)
+stub.Advance(15)
+
 local pack = VO.DataModules:GetModule("TestPack")
 pack.METADATA.Language = "deDE"
 Expect("a pack in another language than the voice does not replace the game's greetings",

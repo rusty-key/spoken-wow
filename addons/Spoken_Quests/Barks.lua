@@ -20,6 +20,11 @@ local WINDOWS = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFra
     "AuctionFrame", "PetStableFrame", "PetitionFrame", "TabardFrame", "DUIQuestFrame", "ImmersionFrame" }
 -- The game is annoyed by the third visit to one NPC in a short while.
 local PISSED_VISITS, PISSED_WINDOW = 3, 10
+-- The game greets as an NPC is selected; a window it opens within this long is the same greeting.
+local SELECT_GRACE = 3
+-- An addon's sound has no position, so it is as loud from across the street as up close. Beyond
+-- the client's longest distance check (about 28 yards) a selected NPC's greeting is left unsaid.
+local GREET_RANGE = 4
 -- After the last window hides, how long the NPC may open another and still be the same visit: a
 -- quest accepted or turned in closes its window, and the next one comes back from the server.
 local REVISIT_GRACE = 0.5
@@ -32,6 +37,7 @@ local visit              -- the NPC whose windows are open
 local closing            -- the close being waited out, until a window opens or it ends the visit
 local pending            -- a visit waiting for its NPC's model before it can greet
 local visits = {}        -- recent visit start times per NPC, for the pissed count
+local greetedAt = {}     -- when each NPC last greeted on being selected
 local busyUntil = 0      -- a bark plays until then
 local greetingUntil = 0  -- Spoken's lines wait until then
 
@@ -187,6 +193,19 @@ local function Greet(guid, kinds)
     end
 end
 
+--- A visit or a selection of the NPC: greets, or grumbles on the third in a short while.
+local function Approach(guid, shop)
+    local now, recent = GetTime(), {}
+    for _, at in ipairs(visits[guid] or {}) do
+        if now - at < PISSED_WINDOW then recent[#recent + 1] = at end
+    end
+    recent[#recent + 1] = now
+    visits[guid] = recent
+    pending = nil
+    -- The shopkeeper's lines are in a shopkeeper's set already; `shop` is for one known by type.
+    Greet(guid, #recent >= PISSED_VISITS and { "pissed" } or shop and { "greeting", "shop" } or { "greeting" })
+end
+
 local function Opened(event)
     local guid = Utils:GetNPCGUID()
     if not guid then
@@ -198,15 +217,25 @@ local function Opened(event)
         return
     end
     visit = guid
-    local now, recent = GetTime(), {}
-    for _, at in ipairs(visits[guid] or {}) do
-        if now - at < PISSED_WINDOW then recent[#recent + 1] = at end
+    -- Selected a moment ago, it has greeted already.
+    if greetedAt[guid] and GetTime() - greetedAt[guid] < SELECT_GRACE then
+        return
     end
-    recent[#recent + 1] = now
-    visits[guid] = recent
-    -- The shopkeeper's lines are in a shopkeeper's set already; `shop` is for one known by type.
-    Greet(guid, #recent >= PISSED_VISITS and { "pissed" }
-        or event == "MERCHANT_SHOW" and { "greeting", "shop" } or { "greeting" })
+    Approach(guid, event == "MERCHANT_SHOW")
+end
+
+local function Selected()
+    local guid = NotSecret(UnitGUID("target"))
+    if not (guid and Utils:GetCreatureIDFromGUID(guid)) or UnitIsPlayer("target") or UnitCanAttack("player", "target") then
+        return
+    end
+    local ok, inRange = pcall(CheckInteractDistance or error, "target", GREET_RANGE)
+    local near = not ok or inRange
+    if not near or visit == guid then
+        return
+    end
+    greetedAt[guid] = GetTime()
+    Approach(guid, false)
 end
 
 local function AnyWindowShown()
@@ -254,10 +283,9 @@ function Barks:Setup()
             end
         end)
     end
-    -- A greeting that waited for the NPC's model says itself once the model is in, if the visit is
-    -- still on.
+    -- A greeting that waited for the NPC's model says itself once the model is in.
     table.insert(NPCModel.onLoaded, function(guid)
-        if pending and pending.guid == guid and visit == guid then
+        if pending and pending.guid == guid then
             local kinds = pending.kinds
             pending = nil
             Greet(guid, kinds)
@@ -266,8 +294,11 @@ function Barks:Setup()
     local frame = CreateFrame("Frame")
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
+    pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
     frame:SetScript("OnEvent", function(_, event)
-        if IS_CLOSE[event] then
+        if event == "PLAYER_TARGET_CHANGED" then
+            Selected()
+        elseif IS_CLOSE[event] then
             Closed()
         else
             Opened(event)
