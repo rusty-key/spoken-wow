@@ -21,10 +21,12 @@ import { refuseUnseenTeam } from "@/lib/teams/viewing";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
-  const closed = await backstageDenied(lang);
-  if (closed) return closed;
+  const elsewhere = await backstageDenied(lang);
+  if (elsewhere) return elsewhere;
   const refused = await refuseUnseenTeam(request.nextUrl.searchParams, lang);
   if (refused) return refused;
   // Gated like the search itself, or narrowing by author here would say whose lines are whose.

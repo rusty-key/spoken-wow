@@ -33,10 +33,12 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
-  const closed = await backstageDenied(lang);
-  if (closed) return closed;
+  const elsewhere = await backstageDenied(lang);
+  if (elsewhere) return elsewhere;
   const limit = Number(params.get("limit")) || PAGE_SIZE;
   // The page number is what the URL carries, so a link stays meaningful if the page size
   // ever changes; the offset is arithmetic and belongs on this side of it.

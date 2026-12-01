@@ -12,7 +12,8 @@ vi.mock("@/lib/grants/store", () => ({
 // A request for /quests?q=1 with no team in its address: the core team's.
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-spoken-rest": "/quests?q=1" }) }));
 // Every team visible and nobody in one, so only the language decides.
-vi.mock("@/lib/teams/viewing", () => ({ maySeeTeam: async () => true, ownPlace: async () => undefined }));
+const own = vi.hoisted(() => ({ place: undefined as { lang: string; team: string | null } | undefined }));
+vi.mock("@/lib/teams/viewing", () => ({ maySeeTeam: async () => true, ownPlace: async () => own.place }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
@@ -24,6 +25,7 @@ const { backstageDenied, requireBackstage } = await import("./backstage");
 beforeEach(() => {
   session = null;
   grants = [];
+  own.place = undefined;
 });
 
 describe("backstageDenied", () => {
@@ -60,6 +62,14 @@ describe("requireBackstage", () => {
     grants = [{ lang: "deDE", capability: "edit" }];
     await expect(requireBackstage("enUS")).rejects.toThrow("redirect /deDE/quests?q=1");
     await expect(requireBackstage("deDE")).resolves.toBeUndefined();
+  });
+
+  it("never sends somebody to a team of a language they hold no grant in", async () => {
+    session = { user: { id: "u", role: "member" } };
+    grants = [{ lang: "deDE", capability: "text" }];
+    // A team being deleted still lists them, though their grants there are gone.
+    own.place = { lang: "frFR", team: "leaving" };
+    await expect(requireBackstage("enUS")).rejects.toThrow("redirect /deDE/quests?q=1");
   });
 
   it("lets a site admin into every language", async () => {

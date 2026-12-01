@@ -93,6 +93,10 @@ describe("GET /api/languages", () => {
       // A team works in its own languages only, English and the rest not offered.
       const codes = ((await (await GET()).json()) as { languages: { code: string }[] }).languages.map((l) => l.code);
       expect(codes).toEqual([lang]);
+      // Switched off, it is still theirs to prepare.
+      await asSystem.query(`update "language" set "enabled" = false where "code" = $1`, [lang]);
+      expect((await entry())?.code).toBe(lang);
+      await asSystem.query(`update "language" set "enabled" = true where "code" = $1`, [lang]);
 
       who.id = admin.id;
       expect((await entry())?.teams).toEqual([]);

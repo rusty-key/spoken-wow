@@ -28,17 +28,24 @@ export async function requireBackstage(lang: Lang): Promise<void> {
   if (!viewer || !seesBackstage(viewer)) redirect(localeHref(place, "/profile"));
   if (!worksIn(viewer, lang)) {
     const { ownPlace } = await import("@/lib/teams/viewing");
-    const own = (await ownPlace(lang)) ?? { lang: viewer.grants[0].lang as Lang, team: null };
-    redirect(localeHref(own, await askedPath()));
+    // Only to a language they hold a grant in: a team being deleted still lists them as a member,
+    // and sending them there would send them back here, forever.
+    const own = await ownPlace(lang);
+    const to = own && worksIn(viewer, own.lang) ? own : { lang: viewer.grants[0].lang as Lang, team: null };
+    redirect(localeHref(to, await askedPath()));
   }
   await requireSeenTeam(lang);
 }
 
-/** The 401 or 403 an explorer's route returns instead of `lang`'s rows, or null to go on. */
-export async function backstageDenied(lang: Lang): Promise<Response | null> {
+/**
+ * The 401 or 403 an explorer's route returns instead of its rows, or null to go on. Asked once
+ * before the route reads its language, so a caller signed out learns nothing of which languages
+ * exist, and again with `lang` once it has.
+ */
+export async function backstageDenied(lang?: Lang): Promise<Response | null> {
   const session = await currentSession();
   if (!session) return Response.json({ error: "sign in" }, { status: 401 });
   const viewer = await viewerOf(session);
-  if (!seesBackstage(viewer) || !worksIn(viewer, lang)) return Response.json({ error: "not allowed" }, { status: 403 });
+  if (!seesBackstage(viewer) || (lang && !worksIn(viewer, lang))) return Response.json({ error: "not allowed" }, { status: 403 });
   return null;
 }

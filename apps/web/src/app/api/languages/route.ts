@@ -31,10 +31,12 @@ export async function GET() {
     languageStates(),
   ]);
   const admin = isAdmin(session?.user.role);
-  // Somebody on a team is offered only its languages; the public pages of the rest stay open to
-  // a visitor, who works in none.
+  // Somebody on a team is offered only its languages, switched off ones included, as they may
+  // open those; the public pages of the rest stay open to a visitor, who works in none.
   const viewer = session && !admin ? await viewerOf(session) : null;
-  const shown = states.filter((state) => (state.enabled || admin) && (!seesBackstage(viewer) || worksIn(viewer, state.code)));
+  const shown = states.filter((state) =>
+    seesBackstage(viewer) ? worksIn(viewer, state.code) : state.enabled || admin,
+  );
   const shared = await sharedLangs();
   // Teams are walled off from each other: a site owner is offered every team, a member only theirs.
   const member = session && !admin && shared.size > 0 ? await memberTeams(session.user.id) : new Map<string, string>();
