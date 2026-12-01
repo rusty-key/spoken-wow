@@ -2207,6 +2207,7 @@ const zhTW: Dictionary = {
       removing: "移除等待核准",
       failed: "儲存失敗。",
       guid: "Player-1234-0ABC12EF",
+      removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
     },
     keyCheckedGemini: "儲存前會先向 Gemini 驗證，不會產生費用。",
     keyCheckedAnthropic: "儲存前會向 Anthropic 驗證，不會產生費用。",
@@ -2569,7 +2570,7 @@ const zhTW: Dictionary = {
   },
   releases: {
     characters: {
-      title: "等待處理的開發者角色",
+      title: "開發者角色",
       lede: "核准的角色會隨本團隊的下一次發布一起發出，並在遊戲中顯示「Spoken Developer」。",
       add: "新增",
       remove: "移除",
@@ -2578,6 +2579,7 @@ const zhTW: Dictionary = {
       by: "由 {email} 提出",
       failed: "儲存失敗。",
       shipping: "目前隨包發布",
+      removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
     },
     bumps: {
       major: "主版本",

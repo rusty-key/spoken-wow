@@ -1674,6 +1674,7 @@ export const EN = {
       approved: "Approved",
       removing: "Removal waiting for approval",
       failed: "That did not save.",
+      removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
     },
   },
   /** A community pack, from the author submitting it to an admin reviewing it. */
@@ -2530,7 +2531,7 @@ export const EN = {
   /** The release screens: what goes out, what waits for a site owner, and a run's own output. */
   releases: {
     characters: {
-      title: "Developer characters waiting",
+      title: "Developer characters",
       lede: "Approved characters ship in this team's next release and show \"Spoken Developer\" in game.",
       add: "Add",
       remove: "Remove",
@@ -2539,6 +2540,7 @@ export const EN = {
       by: "asked by {email}",
       failed: "That did not save.",
       shipping: "Shipping now",
+      removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
     },
     /** A count of audio lines, as its number asks. */
     lineOne: "{n} line",

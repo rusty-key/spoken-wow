@@ -55,7 +55,8 @@ export default function DeveloperCharactersReview({
   return (
     <section className="mb-8 max-w-3xl">
       <h2 className="mb-1 font-medium">{t.title}</h2>
-      <p className="text-muted-foreground mb-3 text-sm">{t.lede}</p>
+      <p className="text-muted-foreground mb-1 text-sm">{t.lede}</p>
+      <p className="text-muted-foreground mb-3 text-sm">{t.removalNote}</p>
       {error ? (
         <p role="alert" className="mb-2 text-sm text-red-400">
           {error}

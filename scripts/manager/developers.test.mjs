@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { developerList } from "./developers.mjs";
+import { developerList, writeDeveloperList } from "./developers.mjs";
 
 const REPO = 'SpokenDeveloperCharacters = SpokenDeveloperCharacters or {}\nSpokenDeveloperCharacters["Player-1-0000000A"] = true\n';
 
@@ -33,4 +33,18 @@ test("a team's approved characters join the list, and an earlier copy's stay", (
 
 test("a GUID in any other shape is refused before it reaches the Lua", () => {
   assert.throws(() => developerList(REPO, ['Player-1-0000000A"] = true os.exit() --']), /not a GUID/);
+});
+
+test("only an official team's approved characters ship: a community team's release ships the repo list", async () => {
+  const root = mkdtempSync(join(tmpdir(), "developers-root-"));
+  mkdirSync(join(root, "addons/Spoken/Data"), { recursive: true });
+  writeFileSync(join(root, "addons/Spoken/Data/DeveloperList.lua"), REPO);
+  const db = { query: async () => ({ rows: [{ guid: "Player-3-0000000D" }] }) };
+  const out = join(root, "build/Developers.lua");
+
+  await writeDeveloperList(db, { root, team: { id: "t", official: false }, out });
+  assert.equal(readFileSync(out, "utf8"), REPO);
+
+  await writeDeveloperList(db, { root, team: { id: "t", official: true }, out });
+  assert.match(readFileSync(out, "utf8"), /Player-3-0000000D/);
 });

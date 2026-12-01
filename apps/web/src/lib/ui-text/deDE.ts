@@ -2220,6 +2220,7 @@ const deDE: Dictionary = {
       removing: "Entfernen wartet auf Freigabe",
       failed: "Das wurde nicht gespeichert.",
       guid: "Player-1234-0ABC12EF",
+      removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
     },
     keyCheckedGemini: "Wird vor dem Speichern gegen Gemini geprüft, das kostet nichts.",
     keyCheckedAnthropic: "Wird vor dem Speichern gegen Anthropic geprüft, das kostet nichts.",
@@ -2582,7 +2583,7 @@ const deDE: Dictionary = {
   },
   releases: {
     characters: {
-      title: "Entwickler-Charaktere warten",
+      title: "Entwickler-Charaktere",
       lede: "Freigegebene Charaktere kommen in die nächste Veröffentlichung dieses Teams und zeigen im Spiel „Spoken Developer“.",
       add: "Hinzufügen",
       remove: "Entfernen",
@@ -2591,6 +2592,7 @@ const deDE: Dictionary = {
       by: "angefragt von {email}",
       failed: "Das wurde nicht gespeichert.",
       shipping: "Wird ausgeliefert",
+      removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
     },
     bumps: {
       major: "Major",

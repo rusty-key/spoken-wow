@@ -64,7 +64,8 @@ export default function DeveloperCharactersSection({
     <section id="characters" className="mt-10 max-w-2xl scroll-mt-20">
       <h2 className="mb-1 font-medium">{t.title}</h2>
       <p className="text-muted-foreground mb-1 text-sm">{t.lede}</p>
-      <p className="text-muted-foreground mb-3 text-sm">{t.guidHint}</p>
+      <p className="text-muted-foreground mb-1 text-sm">{t.guidHint}</p>
+      <p className="text-muted-foreground mb-3 text-sm">{t.removalNote}</p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Input value={guid} onChange={(e) => setGuid(e.target.value)} placeholder={t.guid} className="w-56 font-mono" />
         <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t.label} className="w-56" />

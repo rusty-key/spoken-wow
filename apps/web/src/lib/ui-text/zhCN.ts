@@ -2168,6 +2168,7 @@ const zhCN: Dictionary = {
       removing: "移除等待批准",
       failed: "保存失败。",
       guid: "Player-1234-0ABC12EF",
+      removalNote: "移除要等每个分区都重新发布后才会在游戏中生效：旧的音频包仍然列出该角色。",
     },
     keyCheckedGemini: "保存前会先向 Gemini 验证，不产生费用。",
     keyCheckedAnthropic: "存储前会向 Anthropic 验证，不产生费用。",
@@ -2530,7 +2531,7 @@ const zhCN: Dictionary = {
   },
   releases: {
     characters: {
-      title: "等待处理的开发者角色",
+      title: "开发者角色",
       lede: "批准的角色会随本团队的下一次发布一起发出，并在游戏中显示“Spoken Developer”。",
       add: "添加",
       remove: "移除",
@@ -2539,6 +2540,7 @@ const zhCN: Dictionary = {
       by: "由 {email} 提出",
       failed: "保存失败。",
       shipping: "当前随包发布",
+      removalNote: "移除要等每个分区都重新发布后才会在游戏中生效：旧的音频包仍然列出该角色。",
     },
     bumps: {
       major: "主版本",

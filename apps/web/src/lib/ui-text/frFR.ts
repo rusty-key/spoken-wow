@@ -2218,6 +2218,7 @@ const frFR: Dictionary = {
       removing: "Retrait en attente d’approbation",
       failed: "L’enregistrement a échoué.",
       guid: "Player-1234-0ABC12EF",
+      removalNote: "Un retrait ne prend effet en jeu qu’une fois chaque section republiée : les anciens packs listent encore le personnage.",
     },
     keyCheckedGemini: "Vérifiée auprès de Gemini avant enregistrement, ce qui ne coûte rien.",
     keyCheckedAnthropic: "Vérifiée auprès d'Anthropic avant d'être stockée, sans frais.",
@@ -2580,7 +2581,7 @@ const frFR: Dictionary = {
   },
   releases: {
     characters: {
-      title: "Personnages de développeurs en attente",
+      title: "Personnages de développeurs",
       lede: "Les personnages approuvés partent dans la prochaine publication de cette équipe et affichent « Spoken Developer » en jeu.",
       add: "Ajouter",
       remove: "Retirer",
@@ -2589,6 +2590,7 @@ const frFR: Dictionary = {
       by: "demandé par {email}",
       failed: "L’enregistrement a échoué.",
       shipping: "Publiés actuellement",
+      removalNote: "Un retrait ne prend effet en jeu qu’une fois chaque section republiée : les anciens packs listent encore le personnage.",
     },
     bumps: {
       major: "Majeure",

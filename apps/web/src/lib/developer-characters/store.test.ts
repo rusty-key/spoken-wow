@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { closeDb } from "@/lib/db";
-import { addMember, dropTeam, newTeamIn, systemRows, testUser } from "@/lib/teams/testing";
+import { addMember, asSystem, dropTeam, newTeamIn, systemRows, testUser } from "@/lib/teams/testing";
 import type { TeamId } from "@/lib/teams/store";
 
 import {
@@ -36,6 +36,7 @@ beforeAll(async () => {
   other = await newTeamIn("frFR", false, "devchar-other");
   await addMember(team, member.id, "deDE", "regenerate");
   await addMember(other, member.id, "frFR", "regenerate");
+  await asSystem.query(`update "team" set "official" = true where "id" = any($1)`, [[team, other]]);
 });
 
 afterAll(async () => {
@@ -113,5 +114,17 @@ describe("developer characters", () => {
     expect(await dropApproved(other, left.id)).toBe(false);
     expect(await dropApproved(team, left.id)).toBe(true);
     expect(await statusOf(left.id)).toBeNull();
+  });
+
+  it("leaves out a team that is not official: its releases ship no characters", async () => {
+    const community = await newTeamIn("esES", false, "devchar-community");
+    await addMember(community, member.id, "esES", "regenerate");
+    try {
+      expect((await memberTeams(member.id)).some((t) => t.id === community)).toBe(false);
+      await expect(addCharacter(member.id, community, guid(), null)).rejects.toBeInstanceOf(NotMemberError);
+    } finally {
+      await asSystem.query(`delete from "team_member" where "teamId" = $1`, [community]);
+      await dropTeam(community);
+    }
   });
 });

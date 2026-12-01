@@ -1,8 +1,8 @@
 /**
  * Game characters a team member asks to have tagged "Spoken Developer" in game. A team admin
- * approves each addition and removal; a team's release ships its `approved` and `removing` rows
- * (scripts/manager/developers.mjs). A member who leaves the team keeps their approved rows until
- * a team admin removes them (dropApproved).
+ * approves each addition and removal; an official team's release ships its `approved` and
+ * `removing` rows. A member who leaves the team keeps their approved rows until a team admin
+ * removes them.
  */
 import { ALL_TEAMS, query, withTeam } from "@/lib/db";
 import type { TeamId, TeamRef } from "@/lib/teams/store";
@@ -44,11 +44,14 @@ export class InvalidGuidError extends Error {
 const SELECT = `select c."id", c."teamId", t."name" as "teamName", c."userId", u."email", c."guid", c."label", c."status"
   from "developer_character" c join "team" t on t."id" = c."teamId" join "user" u on u."id" = c."userId"`;
 
-/** The teams `userId` holds any capability in, leaving out one being deleted. */
+/**
+ * The official teams `userId` holds any capability in, leaving out one being deleted. Only an
+ * official team's release ships its characters: Spoken appointed no one else's admin.
+ */
 export async function memberTeams(userId: string): Promise<TeamRef[]> {
   return query<TeamRef>(
     `select distinct t."id", t."slug", t."name" from "team_member" m join "team" t on t."id" = m."teamId"
-      where m."userId" = $1 and t."deletingAt" is null order by t."name"`,
+      where m."userId" = $1 and t."official" and t."deletingAt" is null order by t."name"`,
     [userId],
   );
 }

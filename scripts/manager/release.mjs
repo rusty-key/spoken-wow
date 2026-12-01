@@ -128,7 +128,7 @@ try {
       await db.connect();
       try {
         // Every build step after this copies it into the pack it builds.
-        process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList(db, { root: ROOT, team: team.id, out: join(ROOT, "build", "Developers.lua") });
+        process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList(db, { root: ROOT, team, out: join(ROOT, "build", "Developers.lua") });
       } finally {
         await db.end();
       }

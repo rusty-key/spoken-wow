@@ -2217,6 +2217,7 @@ const esMX: Dictionary = {
       removing: "Retiro pendiente de aprobación",
       failed: "No se guardó.",
       guid: "Player-1234-0ABC12EF",
+      removalNote: "Un retiro surte efecto en el juego cuando se vuelve a publicar cada sección: los paquetes anteriores todavía incluyen al personaje.",
     },
     keyCheckedGemini: "Se comprueba con Gemini antes de guardarla, lo que no cuesta nada.",
     keyCheckedAnthropic: "Se verifica con Anthropic antes de guardarla, sin costo.",
@@ -2579,7 +2580,7 @@ const esMX: Dictionary = {
   },
   releases: {
     characters: {
-      title: "Personajes de desarrolladores pendientes",
+      title: "Personajes de desarrolladores",
       lede: "Los personajes aprobados van en la próxima publicación de este equipo y muestran «Spoken Developer» en el juego.",
       add: "Agregar",
       remove: "Quitar",
@@ -2588,6 +2589,7 @@ const esMX: Dictionary = {
       by: "pedido por {email}",
       failed: "No se guardó.",
       shipping: "Se publican ahora",
+      removalNote: "Un retiro surte efecto en el juego cuando se vuelve a publicar cada sección: los paquetes anteriores todavía incluyen al personaje.",
     },
     bumps: {
       major: "Mayor",

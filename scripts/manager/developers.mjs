@@ -1,5 +1,5 @@
-// The Developers.lua a team's release ships: the repo's list, then the characters the team's
-// admin approved on the site. A character waiting for removal still ships until it is approved.
+// The Developers.lua a team's release ships: the repo's list, then the characters an official
+// team's admin approved on the site. A character waiting for removal still ships until it is approved.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -32,9 +32,14 @@ export async function shippedGuids(db, team) {
   return rows.map((row) => row.guid);
 }
 
-/** Writes `out` for `team` and returns its path. */
+/**
+ * Writes `out` for `team` ({ id, official }) and returns its path. A team that is not official
+ * ships the repo's list: its admin is no one Spoken appointed, and the site owner's review of its
+ * release shows takes, not this list.
+ */
 export async function writeDeveloperList(db, { root, team, out }) {
-  const text = developerList(await readFile(join(root, DEVELOPER_LIST), "utf8"), await shippedGuids(db, team));
+  const guids = team.official ? await shippedGuids(db, team.id) : [];
+  const text = developerList(await readFile(join(root, DEVELOPER_LIST), "utf8"), guids);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, text);
   return out;

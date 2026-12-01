@@ -646,8 +646,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     shutil.copy2(icon_source(icon_language or language), os.path.join(module_dir, ICON_NAME))
 
-    # A release writes the team's own list (scripts/manager/developers.mjs); a build by hand ships
-    # the repo's.
+    # A release writes the team's own list; a build by hand ships the repo's.
     shutil.copy2(os.environ.get("SPOKEN_DEVELOPER_LIST") or DEVELOPER_LIST,
                  os.path.join(module_dir, DEVELOPER_LIST_NAME))
     with open(os.path.join(module_dir, "Module.lua"), "w", encoding="utf-8") as f:

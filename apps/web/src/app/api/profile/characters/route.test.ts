@@ -30,6 +30,7 @@ beforeAll(async () => {
   stranger = await testUser("profile-chars");
   team = await newTeamIn("deDE", false, "profchar");
   await addMember(team, member.id, "deDE", "regenerate");
+  await asSystem.query(`update "team" set "official" = true where "id" = $1`, [team]);
 });
 
 afterAll(async () => {

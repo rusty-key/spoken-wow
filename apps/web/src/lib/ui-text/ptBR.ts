@@ -2217,6 +2217,7 @@ const ptBR: Dictionary = {
       removing: "Remoção aguardando aprovação",
       failed: "Não foi salvo.",
       guid: "Player-1234-0ABC12EF",
+      removalNote: "Uma remoção só vale no jogo depois que cada seção for publicada de novo: pacotes antigos ainda listam o personagem.",
     },
     keyCheckedGemini: "Verificada no Gemini antes de ser guardada, o que não custa nada.",
     keyCheckedAnthropic: "Verificada com a Anthropic antes de ser guardada, sem custo.",
@@ -2579,7 +2580,7 @@ const ptBR: Dictionary = {
   },
   releases: {
     characters: {
-      title: "Personagens de desenvolvedores aguardando",
+      title: "Personagens de desenvolvedores",
       lede: "Os personagens aprovados entram na próxima publicação desta equipe e mostram \"Spoken Developer\" no jogo.",
       add: "Adicionar",
       remove: "Remover",
@@ -2588,6 +2589,7 @@ const ptBR: Dictionary = {
       by: "pedido por {email}",
       failed: "Não foi salvo.",
       shipping: "Publicados agora",
+      removalNote: "Uma remoção só vale no jogo depois que cada seção for publicada de novo: pacotes antigos ainda listam o personagem.",
     },
     bumps: {
       major: "Maior",
