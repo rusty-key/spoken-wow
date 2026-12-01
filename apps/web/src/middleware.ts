@@ -10,11 +10,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { BASE_LANG } from "@/lib/lang";
-import { PAGE_HEADER, REST_HEADER, teamPath } from "@/lib/teams/place";
+import { PAGE_HEADER, REST_HEADER } from "@/lib/teams/place";
 
 export function middleware(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
-  const named = teamPath(pathname);
   let page = pathname;
   if (pathname.startsWith("/api/")) {
     const lang = searchParams.get("lang") || BASE_LANG;
@@ -24,7 +23,7 @@ export function middleware(request: NextRequest) {
   // Always set, never taken from the browser: a request acts on the address it names.
   const headers = new Headers(request.headers);
   headers.set(PAGE_HEADER, page);
-  headers.set(REST_HEADER, named ? `${named.rest}${search}` : "");
+  headers.set(REST_HEADER, page === pathname ? `${pathname}${search}` : "");
   return NextResponse.next({ request: { headers } });
 }
 

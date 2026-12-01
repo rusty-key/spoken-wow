@@ -105,7 +105,7 @@ export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
   if (asked === null) return null;
   const [team, core] = await Promise.all([teamBySlug(lang, asked), teamBySlug(lang, null)]);
   if (!team) notFound();
-  if (team.id === core?.id) redirect(localeHref(lang, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+  if (team.id === core?.id) redirect(localeHref(lang, await askedPath()));
   return asked;
 });
 
@@ -120,10 +120,19 @@ export async function requestPlace(lang: Lang): Promise<Place> {
 }
 
 /**
- * A 404 unless the request may see the team the page's address names: in a language with several
- * teams, only the team it acts in. For every page showing a team's work.
+ * For every page showing a team's work: somebody whose address names a team they may not see (in
+ * a language with several, any but the one they act in) is sent to the same page of their own
+ * team, and anybody in no team gets a 404.
  */
 export async function requireSeenTeam(lang: Lang): Promise<void> {
-  const { maySeeTeam } = await import("@/lib/teams/viewing");
-  if (!(await maySeeTeam(lang, await pageTeam(lang)))) notFound();
+  const { maySeeTeam, ownPlace } = await import("@/lib/teams/viewing");
+  if (await maySeeTeam(lang, await pageTeam(lang))) return;
+  const own = await ownPlace(lang);
+  if (!own) notFound();
+  redirect(localeHref(own, await askedPath()));
+}
+
+/** The address the page was asked for, past its language and team, with its query. */
+async function askedPath(): Promise<string> {
+  return stripLang((await headers()).get(REST_HEADER) || "/").path;
 }

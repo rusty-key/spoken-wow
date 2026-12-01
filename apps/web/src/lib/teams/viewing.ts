@@ -6,14 +6,15 @@
 import "server-only";
 
 import { query } from "@/lib/db";
-import type { Lang } from "@/lib/lang";
+import type { Lang, Place } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { serveTake } from "@/lib/takes/serve";
 import { livePath } from "@/lib/takes/store";
 import type { LineOverride } from "@/lib/quests/override";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
-import { ownerOf, readerOf, sharedLangs, teamBySlug, teamsOf, type TeamId, type TeamRef } from "./store";
+import { actingTeams } from "./acting";
+import { ownerOf, readerOf, sharedLangs, teamBySlug, teamPlace, teamsOf, type TeamId, type TeamRef } from "./store";
 
 /** The teams of `lang` where it has several, as teamsOf lists them; none where it has one. */
 export async function teamsVoicing(lang: Lang): Promise<TeamRef[]> {
@@ -29,6 +30,16 @@ export async function maySeeTeam(lang: Lang, slug: string | null): Promise<boole
   if (!(await sharedLangs()).has(lang)) return true;
   const named = await teamBySlug(lang, slug);
   return named !== undefined && named.id === (await ownerOf(lang));
+}
+
+/**
+ * Where somebody refused a team works instead: their team of `lang`, else their team of another
+ * language, so a maintainer arriving on another language's page lands on their own work.
+ */
+export async function ownPlace(lang: Lang): Promise<Place | undefined> {
+  const teams = await actingTeams();
+  const [where, team] = teams.has(lang) ? [lang, teams.get(lang)] : ([...teams][0] ?? []);
+  return where && team ? teamPlace(where, team) : undefined;
 }
 
 /** The override text `team`'s live takes speak, by line key: a quest line's file, else its line id. */
