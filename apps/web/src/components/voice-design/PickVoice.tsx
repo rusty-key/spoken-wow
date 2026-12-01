@@ -11,11 +11,12 @@ import { withLang } from "@/lib/lang";
 import type { Design } from "@/lib/voice-design/types";
 import type { AccountVoice } from "@/lib/voices/elevenlabs";
 
-import { send, useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 
 export default function PickVoice({ slot }: { slot: string }) {
   const t = useUiText().voiceDesign;
   const { lang, keys, updateDesign } = useWorkbench();
+  const place = useWorkbenchPlace();
   const [open, setOpen] = useState(false);
   const [voices, setVoices] = useState<AccountVoice[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ export default function PickVoice({ slot }: { slot: string }) {
 
   const load = () =>
     run(async () => {
-      const response = await fetch(withLang(lang, "/api/voices/account"), { cache: "no-store" });
+      const response = await fetch(withLang(place, "/api/voices/account"), { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? `${response.status}`);
       setVoices(body.voices);
@@ -45,7 +46,7 @@ export default function PickVoice({ slot }: { slot: string }) {
   const pick = (voice: AccountVoice) => {
     setOpen(false);
     return run(async () => {
-      const { design } = await send<{ design: Design }>(withLang(lang, "/api/voices/design/pick"), { body: { slot, voiceId: voice.voiceId } });
+      const { design } = await send<{ design: Design }>(withLang(place, "/api/voices/design/pick"), { body: { slot, voiceId: voice.voiceId } });
       updateDesign(design);
     });
   };

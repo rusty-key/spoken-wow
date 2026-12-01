@@ -11,10 +11,7 @@ import { BASE_LANG, LANG_SHAPE } from "../lang";
 /** The request header with the address past the team, for the layout's redirect of a core team's slug. */
 export const REST_HEADER = "x-spoken-rest";
 
-/**
- * The header naming the address of the page a request is for: the page's own, or the page an API
- * call is made from.
- */
+/** The header the middleware hands a request with the address naming its team, as a page's path. */
 export const PAGE_HEADER = "x-spoken-page";
 
 /** A language's core team, which has no slug in the address. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { BASE_LANG, langName, withLang } from "@/lib/lang";
@@ -126,6 +126,7 @@ export default function VoiceSlotList({
 }: Props) {
   const t = useUiText().voices.slots;
   const lang = useLang();
+  const place = usePlace();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState("");
   // Kept with the tab it was picked on: "No reference" means nothing on ElevenLabs.
@@ -169,14 +170,14 @@ export default function VoiceSlotList({
     for (const [index, slot] of targets.entries()) {
       try {
         const json = { "Content-Type": "application/json" };
-        const imported = await fetch(withLang(lang, `/api/voices/${slot.name}/samples/import`), {
+        const imported = await fetch(withLang(place, `/api/voices/${slot.name}/samples/import`), {
           method: "POST",
           headers: json,
           body: JSON.stringify({ replace: true }),
         });
         if (!imported.ok) throw new Error(String(imported.status));
 
-        const cloned = await fetch(withLang(lang, `/api/voices/${slot.name}/clone`), {
+        const cloned = await fetch(withLang(place, `/api/voices/${slot.name}/clone`), {
           method: "POST",
           headers: json,
           body: JSON.stringify({ replace: true }),
@@ -219,7 +220,7 @@ export default function VoiceSlotList({
     setSavingKey(key);
     setTagError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/generation/settings/race-tags"), {
+      const response = await fetch(withLang(place, "/api/generation/settings/race-tags"), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ raceTags: next }),
@@ -320,11 +321,11 @@ export default function VoiceSlotList({
     if (tab === "fish") {
       const reference = references[slot.name];
       return reference
-        ? withLang(lang, `/api/voices/${slot.name}/reference/audio?v=${reference.clipHash}`)
+        ? withLang(place, `/api/voices/${slot.name}/reference/audio?v=${reference.clipHash}`)
         : null;
     }
     const first = (samples[slot.name] ?? [])[0];
-    return first ? withLang(lang, `/api/voices/${slot.name}/samples/${first.file}`) : null;
+    return first ? withLang(place, `/api/voices/${slot.name}/samples/${first.file}`) : null;
   }
 
   return (
@@ -738,6 +739,7 @@ function ClonePanel({
 }) {
   const t = useUiText().voices.slots;
   const lang = useLang();
+  const place = usePlace();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -746,7 +748,7 @@ function ClonePanel({
     setConfirming(false);
     setBusy(true);
     setError(null);
-    const failure = await cloneVoice(lang, voice, exists);
+    const failure = await cloneVoice(place, voice, exists);
     setBusy(false);
     if (failure) setError(failure);
     else onCloned();
@@ -773,7 +775,7 @@ function ClonePanel({
       <ul className="vo-clips">
         {samples.map((sample) => (
           <li key={sample.file}>
-            <audio controls preload="none" src={withLang(lang, `/api/voices/${voice}/samples/${sample.file}`)} />
+            <audio controls preload="none" src={withLang(place, `/api/voices/${voice}/samples/${sample.file}`)} />
             <span className="vo-clip-name">{displayName(sample.file)}</span>
           </li>
         ))}
@@ -829,6 +831,7 @@ function ClonePanel({
 function ReferencePlayer({ voice, reference }: { voice: string; reference: ReferenceView | null }) {
   const t = useUiText().voices.slots;
   const lang = useLang();
+  const place = usePlace();
   if (!reference) {
     return <p className="vo-note">{fill(t.referenceOnly, { lang: langName(lang) })}</p>;
   }
@@ -839,7 +842,7 @@ function ReferencePlayer({ voice, reference }: { voice: string; reference: Refer
         controls
         preload="none"
         // The hash in the URL makes a re-cut clip a new resource, not a cached old one.
-        src={withLang(lang, `/api/voices/${voice}/reference/audio?v=${reference.clipHash}`)}
+        src={withLang(place, `/api/voices/${voice}/reference/audio?v=${reference.clipHash}`)}
         className="vo-reference"
       />
       {reference.pinned && (

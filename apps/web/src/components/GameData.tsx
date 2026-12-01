@@ -1,6 +1,8 @@
 "use client";
 
 import { useUiText } from "@/components/UiTextProvider";
+import { usePlace } from "@/components/LangProvider";
+import { withLang } from "@/lib/lang";
 
 /**
  * /contributions/game-data: the chat commands for a game client, and what its cache says back.
@@ -26,6 +28,7 @@ const voiceName = (v: { race: string | null; gender: string | null; flavor: stri
   v.race && v.gender ? [v.race, v.gender, v.flavor].filter(Boolean).join("-") : null;
 
 export default function GameData({ pending, script }: { pending: Pending[]; script: string[] }) {
+  const place = usePlace();
   const t = useUiText().contributions;
   const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export default function GameData({ pending, script }: { pending: Pending[]; scri
     setBusy(true);
     try {
       const creatures = parseCreatureCache(await file.arrayBuffer());
-      const response = await fetch("/api/contributions/game-data", {
+      const response = await fetch(withLang(place, "/api/contributions/game-data"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ creatures }),
@@ -75,7 +78,7 @@ export default function GameData({ pending, script }: { pending: Pending[]; scri
     setBusy(true);
     for (const proposal of result.proposals) {
       if (!chosen.has(proposal.npcId) || !proposal.voice) continue;
-      const response = await fetch("/api/contributions/npc", {
+      const response = await fetch(withLang(place, "/api/contributions/npc"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

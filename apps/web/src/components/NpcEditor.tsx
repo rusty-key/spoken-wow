@@ -28,7 +28,7 @@ import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
 import type { Roster, RosterData } from "@/lib/voices/roster";
 import type { NpcSummary } from "@/lib/contributions/triage";
-import { langName, localeHref } from "@/lib/lang";
+import { langName, localeHref, withLang } from "@/lib/lang";
 import { isProvenance, PROVENANCES, sexOf, type NpcRowKind, type Provenance, type Sex } from "@/lib/npc/npc";
 import type { NpcResolution, NpcBodyAnswer } from "@/lib/npc/store";
 import type { UiText } from "@/lib/ui-text/en";
@@ -508,7 +508,7 @@ export default function NpcEditor({
     async (npc: NpcSummary, direction: string, inLanguage: boolean): Promise<string | null> => {
       const k = key(npc.npcKind, npc.npcId);
       setBusy(k);
-      const url = inLanguage ? `/api/npcs/language-direction?lang=${lang}` : "/api/npcs/direction";
+      const url = inLanguage ? withLang(place, `/api/npcs/language-direction`) : "/api/npcs/direction";
       const response = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },

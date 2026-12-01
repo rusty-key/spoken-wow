@@ -17,7 +17,7 @@ import DifferencePanel, { type Answer } from "./DifferencePanel";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
-import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, type Draft } from "./context";
+import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import SampleSettingsDialog from "./SampleSettingsDialog";
 import type { SlotView } from "./Workbench";
@@ -162,6 +162,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
   const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings, pointSlot } = useWorkbench();
+  const place = useWorkbenchPlace();
   const slotSettings = sampleSettings[slot.name];
   const { rate, modelId: model } = slotSettings ?? own;
   const last = design.reviews.at(-1);
@@ -203,7 +204,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
   const [direction, setDirection] = useState("");
 
-  const audio = (sha: string) => designAudioUrl(lang, sha);
+  const audio = (sha: string) => designAudioUrl(place, sha);
   const holds = design.holderId === viewer.id;
   const hasVoice = design.voiceId !== null && design.voiceDeletedAt === null;
   const can = viewer.designs;
@@ -231,7 +232,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const act = (what: string, url: string, init: { method?: string; body?: unknown } = {}) =>
     run(what, async () => {
-      const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(lang, url), init);
+      const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(place, url), init);
       updateDesign(design, live);
     });
 
@@ -252,7 +253,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const adopt = () =>
     run("adopt", async () => {
-      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
+      await send(withLang(place, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
       setConfirmAdopt(false);
       pointSlot(slot.name, design.voiceId!);
     });
@@ -284,7 +285,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         judges.map(async (by) => {
           let answer: Answer;
           try {
-            answer = await send<{ difference: JudgedDifference }>(withLang(lang, `/api/voices/design/${design.id}/difference`), { body: { position, by } });
+            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { position, by } });
           } catch (err) {
             answer = { error: `${JUDGE_NAME[by]}: ${err instanceof Error ? err.message : String(err)}` };
           }
@@ -296,7 +297,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // A slot has one public version: the one players heard before is not public any more.
   const show = () =>
     run("show", async () => {
-      const { design: shown } = await send<{ design: Design }>(withLang(lang, `/api/voices/design/${design.id}/show`), { body: {} });
+      const { design: shown } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/show`), { body: {} });
       updateDesign(shown);
       for (const other of slot.designs) if (other.id !== shown.id && other.isPublic) updateDesign({ ...other, isPublic: false });
     });
@@ -310,7 +311,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     });
 
   const revisable = isRevisable(design);
-  const revision = () => requestRevision(lang, design, fill(t.geminiRevision, { v: tag }));
+  const revision = () => requestRevision(place, design, fill(t.geminiRevision, { v: tag }));
   const revise = () => run("revise", async () => setDraft(slot.name, await revision()));
   // Only the holder can remix: the voice is in their account and the call spends from their key.
   const remixable = hasVoice && holds && !fromAccount;
@@ -337,9 +338,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         throw err;
       }
     });
-  const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(lang, slot.name, draft));
-  const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(lang, draft, remixSettings));
-  const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(lang, draft, remixSettings));
+  const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
+  const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
+  const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
@@ -503,7 +504,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     onCancel={() => setConfirmBack(false)}
                     onConfirm={() =>
                       void run("back", async () => {
-                        await send(withLang(lang, `/api/voices/design/${design.id}`), { method: "DELETE" });
+                        await send(withLang(place, `/api/voices/design/${design.id}`), { method: "DELETE" });
                         removeDesign(design);
                       })
                     }

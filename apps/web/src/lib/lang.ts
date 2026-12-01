@@ -222,13 +222,18 @@ export function stripLang(href: string): { lang: Lang; path: string } {
 }
 
 /**
- * An API URL asking for a language's rows. English sends no parameter, so every URL the
- * site requested before languages existed is byte for byte what it requests now -- the
- * audio routes' cache entries included.
+ * An API URL asking for a language's rows, as the team `place` names: `?lang=` and `&team=`.
+ * English's core team sends no parameter, so every URL the site requested before languages
+ * existed is byte for byte what it requests now -- the audio routes' cache entries included.
+ * A Place, never a bare language, so no call can leave its team out by accident: one that
+ * means the core team says `team: null`.
  */
-export function withLang(lang: Lang, url: string): string {
-  if (lang === BASE_LANG) return url;
+export function withLang({ lang, team }: Place, url: string): string {
+  const params = [lang === BASE_LANG ? null : `lang=${lang}`, team ? `team=${encodeURIComponent(team)}` : null].filter(
+    (param): param is string => param !== null,
+  );
+  if (params.length === 0) return url;
   const [base, hash] = url.split("#", 2);
-  const joined = `${base}${base.includes("?") ? "&" : "?"}lang=${lang}`;
+  const joined = `${base}${base.includes("?") ? "&" : "?"}${params.join("&")}`;
   return hash === undefined ? joined : `${joined}#${hash}`;
 }

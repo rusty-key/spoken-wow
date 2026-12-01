@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 
 import { BASE_LANG, type Lang, type Place } from "@/lib/lang";
 import { teamPath } from "@/lib/teams/place";
@@ -31,5 +31,7 @@ export function useLang(): Lang {
 export function usePlace(): Place {
   const lang = useLang();
   const named = teamPath(usePathname() ?? "");
-  return { lang, team: named?.lang === lang ? named.team : null };
+  const team = named?.lang === lang ? named.team : null;
+  // One object while the page stays put, so it can sit in a hook's dependencies.
+  return useMemo(() => ({ lang, team }), [lang, team]);
 }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { withLang } from "@/lib/lang";
 
-import { useLang } from "./LangProvider";
+import { useLang, usePlace } from "./LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 
@@ -49,6 +49,7 @@ export function TranslateDialog({ subject, onClose, onSaved }: Props) {
   const words = useUiText().catalogue.dialogs;
   const t = words.translate;
   const lang = useLang();
+  const place = usePlace();
   const dialog = useRef<HTMLDialogElement | null>(null);
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
@@ -71,7 +72,7 @@ export function TranslateDialog({ subject, onClose, onSaved }: Props) {
 
     let cancelled = false;
     const params = new URLSearchParams({ kind: subject.kind, entityId: subject.entityId });
-    fetch(withLang(lang, `${ROUTE}?${params}`))
+    fetch(withLang(place, `${ROUTE}?${params}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("could not load history"))))
       .then((data: { versions: Version[] }) => {
         if (cancelled) return;
@@ -95,7 +96,7 @@ export function TranslateDialog({ subject, onClose, onSaved }: Props) {
     const named = subject!;
     setBusy(true);
     setError(null);
-    const res = await fetch(withLang(lang, ROUTE), {
+    const res = await fetch(withLang(place, ROUTE), {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({

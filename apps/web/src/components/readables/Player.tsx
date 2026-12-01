@@ -1,8 +1,7 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
-import { forTeam } from "@/lib/teams/view";
 import AudioPlayer from "@/components/AudioPlayer";
 import type { ResultLine } from "@/lib/readables/search";
 
@@ -14,15 +13,14 @@ import type { ResultLine } from "@/lib/readables/search";
  */
 type Props = {
   line: ResultLine | null;
-  /** The slug of another team whose take plays, sent as `team`; null for the visitor's own. */
-  team?: string | null;
   /** Take version, used only to bust the browser cache after a regeneration. */
   version?: number;
   audioRef: React.RefObject<HTMLAudioElement | null>;
 };
 
-export function Player({ line, team = null, version, audioRef }: Props) {
+export function Player({ line, version, audioRef }: Props) {
   const lang = useLang();
+  const place = usePlace();
   const query = new URLSearchParams();
   if (version !== undefined) query.set("v", String(version));
 
@@ -35,7 +33,7 @@ export function Player({ line, team = null, version, audioRef }: Props) {
       audioRef={audioRef}
       src={
         playable
-          ? withLang(lang, forTeam(`/api/readables/audio/${line.file}.mp3${query.size ? `?${query}` : ""}`, team))
+          ? withLang(place, `/api/readables/audio/${line.file}.mp3${query.size ? `?${query}` : ""}`)
           : undefined
       }
       title={

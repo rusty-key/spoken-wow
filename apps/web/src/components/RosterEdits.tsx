@@ -7,6 +7,8 @@
  * by `refusal` next to the control that made it.
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { usePlace } from "@/components/LangProvider";
+import { withLang } from "@/lib/lang";
 
 import { useLang } from "@/components/LangProvider";
 import { LiteButton, LiteCheckbox, ROW_BUTTON } from "@/components/LiteControls";
@@ -32,6 +34,7 @@ export type RosterEdits = {
 };
 
 export function useRosterEdits(initial: RosterData): RosterEdits {
+  const place = usePlace();
   const lang = useLang();
   const t = useUiText();
   const words = t.voices.roster;
@@ -51,7 +54,7 @@ export function useRosterEdits(initial: RosterData): RosterEdits {
     setBusy(true);
     setError(null);
     setPending(null);
-    const response = await fetch(`/api/types?lang=${lang}`, {
+    const response = await fetch(withLang(place, `/api/types`), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

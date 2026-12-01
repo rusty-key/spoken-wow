@@ -3,7 +3,7 @@
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
 import { useHistoryMode } from "@/components/useHistoryMode";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,7 +48,7 @@ import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { withTextOverride } from "@/lib/text-overrides/rows";
 import * as echo from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import { forTeam, isOwn, keepTeam, otherTeam, type TeamView } from "@/lib/teams/view";
+import { isOwn, type TeamView } from "@/lib/teams/view";
 
 // Long enough to hold a whole typed word: the timer restarts on every keystroke, so this
 // is the pause after the last one, not a rate limit. Anyone who wants results before it
@@ -66,6 +66,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const { source, api, nameOf } = section;
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -87,7 +88,6 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // original text is shared, so its pencil stays.
   const may = useCan();
   const own = isOwn(viewed);
-  const team = otherTeam(viewed);
   const canRegenerate = own && may("regenerate");
   const canEdit = may("text");
   const canTriage = own && triages(may);
@@ -226,13 +226,13 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const merge = useCallback((next: Partial<ExplorerFilters>) => ({ ...filters, ...next }) as F, [filters]);
 
   const updateFilters = useCallback(
-    (next: Partial<ExplorerFilters>) => writeQuery(keepTeam(toParams(merge(next)), params)),
+    (next: Partial<ExplorerFilters>) => writeQuery(toParams(merge(next))),
     [merge, params, toParams, writeQuery],
   );
 
   const filtersHref = useCallback(
     (next: Partial<ExplorerFilters>) => {
-      const query = keepTeam(toParams(merge(next)), params).toString();
+      const query = toParams(merge(next)).toString();
       return query ? `${pathname}?${query}` : pathname;
     },
     [merge, params, pathname, toParams],
@@ -259,7 +259,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     const search = new URLSearchParams(filterQuery);
     if (page > 1) search.set("page", String(page));
 
-    fetch(withLang(lang, forTeam(`${api}/search?${search}`, team)), { signal: controller.signal })
+    fetch(withLang(place, `${api}/search?${search}`), { signal: controller.signal })
       .then(async (response) => {
         // An error body is no result: a team renamed since the page loaded answers 404.
         setResult(response.ok ? ((await response.json()) as ExplorerResult<L>) : null);
@@ -270,7 +270,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       });
 
     return () => controller.abort();
-  }, [api, filterQuery, page, lang, team]);
+  }, [api, filterQuery, page, lang, place.team]);
 
   //----------------------------------------------------------------------------
   // Pronunciation marks
@@ -285,7 +285,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // -- so the state moves with the text rather than waiting for a refetch.
   /** Every dirty line the current filter matches, not just this page's. */
   const clearAllDirty = useCallback(() => {
-    fetch(withLang(lang, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
       .then(({ dirtyFiles }: { dirtyFiles?: string[] }) => clearDirty(dirtyFiles ?? []))
       .catch(() => {});
@@ -320,12 +320,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const refetch = useCallback(() => {
     const search = new URLSearchParams(filterQueryRef.current);
     if (pageRef.current > 1) search.set("page", String(pageRef.current));
-    fetch(withLang(lang, forTeam(`${api}/search?${search}`, team)))
+    fetch(withLang(place, `${api}/search?${search}`))
       .then(async (response) => {
         if (response.ok) setResult((await response.json()) as ExplorerResult<L>);
       })
       .catch(() => {});
-  }, [api, lang, team]);
+  }, [api, lang, place.team]);
 
   /**
    * Fetch these rows again by id and swap them in where they sit, so a row the change moved
@@ -334,14 +334,14 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const refreshRows = useCallback(
     async (ids: string[]) => {
       const fresh = await fetchRows<L>(
-        (id) => withLang(lang, forTeam(`${api}/search?${new URLSearchParams({ line: id })}`, team)),
+        (id) => withLang(place, `${api}/search?${new URLSearchParams({ line: id })}`),
         ids,
       );
       setResult((current) =>
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.id, (row) => row.id) },
       );
     },
-    [api, lang, team],
+    [api, lang, place.team],
   );
 
   // Laid over the row at once, then fetched again for the server's view of it.
@@ -365,7 +365,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   useEffect(() => {
     if (!canRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, lang).then(setStatus);
+    void fetchGenerationStatus(controller.signal, place).then(setStatus);
     return () => controller.abort();
   }, [canRegenerate, lang]);
 
@@ -379,7 +379,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     (line: L) => {
       setRowStates((current) => ({ ...current, [line.id]: { phase: "busy" } }));
 
-      fetch(withLang(lang, `${api}/regenerate`), {
+      fetch(withLang(place, `${api}/regenerate`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lineId: line.id }),
@@ -450,7 +450,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     const settle = (next: (open: Batch) => Batch) =>
       setPendingBatch((open) => (open && request === batchRequest.current ? next(open) : open));
 
-    fetch(withLang(lang, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
       .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
@@ -482,7 +482,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     setPendingBatch(null);
     setQueueNote(null);
 
-    const queued = await queueBatch({ source, lineIds }, pendingBatch.label, lang);
+    const queued = await queueBatch({ source, lineIds }, pendingBatch.label, place);
 
     if (!queued) {
       // No reason offered because none was given: the route refused for a cause this
@@ -496,7 +496,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       setQueueNote(`${queued.skipped.toLocaleString()} already queued`);
     }
 
-    const snapshot = await fetchQueue(cursor.current);
+    const snapshot = await fetchQueue(place, cursor.current);
     if (snapshot) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
@@ -524,7 +524,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     const controller = new AbortController();
 
     async function poll() {
-      const snapshot = await fetchQueue(cursor.current, controller.signal);
+      const snapshot = await fetchQueue(place, cursor.current, controller.signal);
       if (cancelled) return;
 
       if (snapshot) {
@@ -661,7 +661,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
           onQueryChange={setQuery}
           onQuerySubmit={submitQuery}
           onChange={updateFilters}
-          onClearAll={() => writeQuery(keepTeam(new URLSearchParams(), params))}
+          onClearAll={() => writeQuery(new URLSearchParams())}
         />
 
         {showRecordings && <RecordingDropZone source={source} onUploaded={refetch} />}
@@ -858,12 +858,11 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         <RegenerationPanel
           queue={queue}
           note={queueNote}
-          onStop={() => void stopQueue()}
+          onStop={() => void stopQueue(place)}
           onDismiss={() => setQueueNote(null)}
         />
         <Player
           section={section}
-          team={team}
           line={current}
           version={current ? (versions[current.id] ?? current.take?.version) : undefined}
           audioRef={audio}

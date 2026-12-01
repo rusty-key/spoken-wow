@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, Pencil, SlidersHorizontal, Sparkles } from "lucide-react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import Link from "@/components/LocaleLink";
@@ -90,6 +90,7 @@ export default function VoicesTabs(props: Props) {
   const text = useUiText();
   const t = text.voices;
   const lang = useLang();
+  const place = usePlace();
   const [tab, setTab] = useState(props.initialTab);
   const [active, setActive] = useState(props.active);
   const [activating, setActivating] = useState(false);
@@ -124,7 +125,7 @@ export default function VoicesTabs(props: Props) {
   useEffect(() => {
     if (!hasElevenLabsKey) return;
     let cancelled = false;
-    fetch(withLang(lang, "/api/voices/subscription"))
+    fetch(withLang(place, "/api/voices/subscription"))
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { slotsUsed: number | null; slotLimit: number | null } | null) => {
         if (cancelled || !body) return;
@@ -155,7 +156,7 @@ export default function VoicesTabs(props: Props) {
     setActivating(true);
     setActivateError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/voices/generator"), {
+      const response = await fetch(withLang(place, "/api/voices/generator"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider: tab }),

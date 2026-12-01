@@ -1,4 +1,4 @@
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { withLang } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "@/components/LocaleLink";
@@ -69,6 +69,7 @@ export async function generateMetadata({
 
 export default async function Page({ params }: { params: Promise<Params> }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const dictionary = await uiText(await readingLang(lang));
   const t = dictionary.reports.landing;
   const row = dictionary.catalogue.row;
@@ -102,7 +103,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
               className="mt-4 w-full"
               // The take version busts the browser cache after a regeneration; without it
               // someone sent back to check a fix would hear the clip they complained about.
-              src={withLang(lang, `/api/places/audio/${audioRelPath(entry.file)}?v=${take.version}`)}
+              src={withLang(place, `/api/places/audio/${audioRelPath(entry.file)}?v=${take.version}`)}
             />
           ) : (
             <p className="text-muted-foreground mt-4 text-sm">{t.places.noNarration}</p>

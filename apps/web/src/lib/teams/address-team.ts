@@ -1,8 +1,6 @@
 /**
- * The team the request's page names in its address (lib/teams/place.ts), with no state kept
- * between requests. A page's own request carries its address from the middleware, the API calls
- * it makes carry it from the browser's fetch, and an audio element, which can send no header,
- * carries it as its Referer. TEAMS.md lets a site owner act inside any team without being a
+ * The team a request names in its address, with no state kept between requests: a page's path
+ * (`/team/lang/...`), an API call's `?lang=` and `&team=`, both handed on by the middleware. TEAMS.md lets a site owner act inside any team without being a
  * member; for anyone else it only picks the team they listen to, so a forged address moves
  * nobody out of their team.
  */
@@ -25,15 +23,7 @@ export async function currentChoice(): Promise<Record<string, string>> {
     if (error instanceof Error && error.message.includes("was called outside a request scope")) return {};
     throw error;
   }
-  let page = asked.get(PAGE_HEADER);
-  if (page === null) {
-    const referer = asked.get("referer");
-    try {
-      page = referer ? new URL(referer).pathname : null;
-    } catch {
-      page = null;
-    }
-  }
+  const page = asked.get(PAGE_HEADER);
   if (page === null) return {};
   const { lang, team } = placeOf(page);
   return { [lang]: team };

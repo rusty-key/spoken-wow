@@ -16,9 +16,12 @@ const navigation = vi.hoisted(() => ({
   params: new URLSearchParams(),
 }));
 
+// The page's address: another team's view is that team's own address.
+const address = vi.hoisted(() => ({ path: "/deDE/places" }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigation.push, replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/deDE/places",
+  usePathname: () => address.path,
   useSearchParams: () => navigation.params,
 }));
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
@@ -98,6 +101,7 @@ const mainView: ViewedTeam = { team: main.id, slug: main.slug, name: main.name, 
 const ownView: ViewedTeam = { team: second.id, slug: second.slug, name: second.name, own: true };
 
 function explorer(viewed: ViewedTeam | null, teams = [main, second]) {
+  address.path = viewed && !viewed.own ? `/${viewed.slug}/deDE/places` : "/deDE/places";
   render(
     <LangProvider lang="deDE">
       <Explorer

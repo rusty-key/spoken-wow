@@ -185,7 +185,7 @@ export default function ReportTable({
       if (known && !fresh) return known;
 
       const request = (async () => {
-        const response = await fetch(searchPath(reportSource, lineId, lang)).catch(() => null);
+        const response = await fetch(searchPath(reportSource, lineId, place)).catch(() => null);
         const body = response?.ok
           ? ((await response.json().catch(() => null)) as { lines?: SourceLine[] } | null)
           : null;

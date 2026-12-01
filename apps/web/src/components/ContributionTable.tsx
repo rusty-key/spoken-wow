@@ -22,7 +22,7 @@
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { langName, localeHref, type Lang } from "@/lib/lang";
+import { langName, localeHref, type Lang, type Place, withLang } from "@/lib/lang";
 import { CheckIcon, ChevronDownIcon, CircleAlertIcon, ClockIcon, SearchIcon, WrenchIcon, XIcon, EyeIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
@@ -289,7 +289,7 @@ export default function ContributionTable({
       answer: SpeakerAnswer,
     ) => {
       setNpcBusy(contributionId);
-      const response = await fetch(`/api/contributions/npc?lang=${lang}`, {
+      const response = await fetch(withLang(place, `/api/contributions/npc`), {
         method: "POST",
         headers: { "content-type": "application/json" },
         // A kind-less row's moderator-chosen kind wins over the row's own null. `??` rather than
@@ -306,7 +306,7 @@ export default function ContributionTable({
       // too, so a later answer for the other kind under the same id can never turn this row
       // into a conflict.
       if (npc.npcKind === null && answer.npcKind) {
-        await recordKind(contributionId, answer.npcKind);
+        await recordKind(place, contributionId, answer.npcKind);
       }
       // A saved answer is always "settled" (provenance "moderator" is always confirmed --
       // migration 0031), so nothing here ever renders the flavor select again to need
@@ -331,7 +331,7 @@ export default function ContributionTable({
     async (contributionId: number, npc: NpcSummary, option: NpcConflictOption) => {
       setNpcBusy(contributionId);
       // Conflicts are between a creature and a gameobject: getResolutionsById reads no items.
-      const ok = await recordKind(contributionId, option.npcKind as NpcKind);
+      const ok = await recordKind(place, contributionId, option.npcKind as NpcKind);
       setNpcBusy(null);
       if (!ok) {
         setRefusals(withRefusal(contributionId, t.contributions.failed));
@@ -366,7 +366,7 @@ export default function ContributionTable({
   const nameNpc = useCallback(
     async (contributionId: number, answer: { npcKind: NpcRowKind; npcId: number; npcName: string }) => {
       setNpcBusy(contributionId);
-      const response = await fetch("/api/contributions/npc-identity", {
+      const response = await fetch(withLang(place, "/api/contributions/npc-identity"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: contributionId, ...answer }),
@@ -398,7 +398,7 @@ export default function ContributionTable({
   const matchPage = useCallback(
     async (contributionId: number, answer: MatchAnswer) => {
       setNpcBusy(contributionId);
-      const response = await fetch("/api/contributions/page", {
+      const response = await fetch(withLang(place, "/api/contributions/page"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: contributionId, ...(answer ?? { clear: true }) }),
@@ -429,7 +429,7 @@ export default function ContributionTable({
   const send = useCallback(async (id: number, next: ContributionStatus, extra: ResolveExtra = {}): Promise<boolean> => {
     // What the row was shown to match, so the accept refuses it if that has changed since.
     const bookMatch = next === "accepted" ? initial.find((row) => row.id === id)?.book?.match : undefined;
-    const response = await fetch("/api/contributions/resolve", {
+    const response = await fetch(withLang(place, "/api/contributions/resolve"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id, status: next, bookMatch, ...extra }),
@@ -491,7 +491,7 @@ export default function ContributionTable({
       const refused: { id: number; message: string }[] = [];
       for (let start = 0; start < ids.length; start += RESOLVE_MANY_MAX) {
         const chunk = ids.slice(start, start + RESOLVE_MANY_MAX);
-        const response = await fetch("/api/contributions/resolve-many", {
+        const response = await fetch(withLang(place, "/api/contributions/resolve-many"), {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ids: chunk, status: next, reason }),
@@ -1382,8 +1382,8 @@ function withoutRefusal(id: number): (current: Refusals) => Refusals {
 }
 
 /** Record a kind-less contribution's NPC kind (api/contributions/kind). True when it landed. */
-async function recordKind(contributionId: number, npcKind: NpcKind): Promise<boolean> {
-  const response = await fetch("/api/contributions/kind", {
+async function recordKind(place: Place, contributionId: number, npcKind: NpcKind): Promise<boolean> {
+  const response = await fetch(withLang(place, "/api/contributions/kind"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ id: contributionId, npcKind }),

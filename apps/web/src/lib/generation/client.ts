@@ -7,7 +7,7 @@
  * always, and the production build is the only thing that catches the difference.
  */
 
-import { BASE_LANG, withLang, type Lang } from "@/lib/lang";
+import { BASE_LANG, withLang, type Lang, type Place } from "@/lib/lang";
 import { noApiKeyMessage } from "@/lib/no-api-key";
 import type { Source } from "@/lib/sections";
 import type { Rate } from "./billing";
@@ -92,11 +92,11 @@ export type GenerationStatusResponse = {
 
 export async function fetchGenerationStatus(
   signal?: AbortSignal,
-  lang: Lang = BASE_LANG,
+  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<GenerationStatusResponse | null> {
   try {
     // Per language: which slots have a clone is the page's language's answer.
-    const response = await fetch(withLang(lang, "/api/generation/status"), { signal });
+    const response = await fetch(withLang(place, "/api/generation/status"), { signal });
     if (!response.ok) return null;
     return (await response.json()) as GenerationStatusResponse;
   } catch {
@@ -135,10 +135,10 @@ export type BatchJobs = {
 export async function fetchBatchJobs(
   params: URLSearchParams,
   signal?: AbortSignal,
-  lang: Lang = BASE_LANG,
+  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<BatchJobs | null> {
   try {
-    const response = await fetch(withLang(lang, `/api/quests/search/lines?${params}`), { signal });
+    const response = await fetch(withLang(place, `/api/quests/search/lines?${params}`), { signal });
     if (!response.ok) return null;
     return (await response.json()) as BatchJobs;
   } catch {
@@ -149,11 +149,11 @@ export async function fetchBatchJobs(
 export async function regenerate(
   lineId: string,
   signal?: AbortSignal,
-  lang: Lang = BASE_LANG,
+  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<RegenerateResponse> {
   let response: Response;
   try {
-    response = await fetch(withLang(lang, "/api/quests/regenerate"), {
+    response = await fetch(withLang(place, "/api/quests/regenerate"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lineId }),
@@ -252,10 +252,10 @@ export async function queueBatch(
     // failure the quote exists to prevent.
     | { source: "places" | "readables" | "bosses"; lineIds: string[] },
   label: string,
-  lang: Lang = BASE_LANG,
+  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<QueuedBatch | { error: string; noKey: boolean } | null> {
   try {
-    const response = await fetch(withLang(lang, "/api/regenerate/queue"), {
+    const response = await fetch(withLang(place, "/api/regenerate/queue"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
@@ -281,12 +281,13 @@ export async function queueBatch(
 }
 
 export async function fetchQueue(
+  place: Place,
   since: string | null,
   signal?: AbortSignal,
 ): Promise<QueueSnapshot | null> {
   try {
     const params = since ? `?since=${encodeURIComponent(since)}` : "";
-    const response = await fetch(`/api/regenerate/queue${params}`, { signal });
+    const response = await fetch(withLang(place, `/api/regenerate/queue${params}`), { signal });
     if (!response.ok) return null;
     return (await response.json()) as QueueSnapshot;
   } catch {
@@ -297,16 +298,16 @@ export async function fetchQueue(
 }
 
 /** Wave away finished work up to `through`, the newest settled job the panel was showing. */
-export async function dismissQueue(through: string): Promise<void> {
-  await fetch("/api/regenerate/queue/dismiss", {
+export async function dismissQueue(place: Place, through: string): Promise<void> {
+  await fetch(withLang(place, "/api/regenerate/queue/dismiss"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ through }),
   }).catch(() => {});
 }
 
-export async function stopQueue(): Promise<void> {
-  await fetch("/api/regenerate/queue/stop", {
+export async function stopQueue(place: Place): Promise<void> {
+  await fetch(withLang(place, "/api/regenerate/queue/stop"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
@@ -314,13 +315,13 @@ export async function stopQueue(): Promise<void> {
 }
 
 /** Hold the queue in the caller's languages, keeping what is waiting. */
-export async function pauseQueue(): Promise<void> {
-  await fetch("/api/regenerate/queue/pause", { method: "POST" }).catch(() => {});
+export async function pauseQueue(place: Place): Promise<void> {
+  await fetch(withLang(place, "/api/regenerate/queue/pause"), { method: "POST" }).catch(() => {});
 }
 
 /** Let a paused queue run again, in the caller's languages. */
-export async function resumeQueue(): Promise<void> {
-  await fetch("/api/regenerate/queue/resume", { method: "POST" }).catch(() => {});
+export async function resumeQueue(place: Place): Promise<void> {
+  await fetch(withLang(place, "/api/regenerate/queue/resume"), { method: "POST" }).catch(() => {});
 }
 
 /**
@@ -334,10 +335,10 @@ export async function resumeQueue(): Promise<void> {
 export async function clearDirty(
   source: string,
   files: string[],
-  lang: Lang = BASE_LANG,
+  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<boolean> {
   try {
-    const response = await fetch(withLang(lang, "/api/dirty"), {
+    const response = await fetch(withLang(place, "/api/dirty"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source, files }),

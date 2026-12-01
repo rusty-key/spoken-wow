@@ -303,7 +303,8 @@ export async function connectCloudflare(
 const COOKIE = "spoken_cloudflare";
 
 export type Pending =
-  | { step: "authorize"; lang: Lang; state: string; verifier: string; until: number }
+  /** `team` the one the admin started in, which the address names; absent from a cookie set before it was kept. */
+  | { step: "authorize"; lang: Lang; team?: string | null; state: string; verifier: string; until: number }
   | { step: "connected"; lang: Lang; token: string; mintsKeys: boolean; until: number };
 
 const bound = (userId: string) => `cloudflare-oauth:${userId}`;

@@ -685,7 +685,7 @@ export default function ActivityTable({
     const params = new URLSearchParams({ id: group.id, kind: group.kind });
     if (filter.from) params.set("from", filter.from);
     if (filter.to) params.set("to", filter.to);
-    const response = await fetch(withLang(lang, `/api/activity/batch?${params}`)).catch(() => null);
+    const response = await fetch(withLang(place, `/api/activity/batch?${params}`)).catch(() => null);
     const takes = response?.ok ? ((await response.json()) as { takes: ActivityRow[] }).takes : null;
     loading.current.delete(key);
     setGroups((current) => ({ ...current, [key]: takes ?? "failed" }));
@@ -881,7 +881,7 @@ export default function ActivityTable({
           <AudioPlayer
             audioRef={audio}
             src={withLang(
-              lang,
+              place,
               `/api/takes/audio?${new URLSearchParams({
                 source: playing.source,
                 file: playing.file,

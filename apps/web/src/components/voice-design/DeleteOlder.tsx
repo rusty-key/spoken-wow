@@ -8,7 +8,7 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import type { Design } from "@/lib/voice-design/types";
 
-import { send, useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
 
 /** Every version below its slot's newest whose voice is still in the viewer's ElevenLabs account. */
@@ -25,6 +25,7 @@ export function olderVoices(slots: SlotView[], viewerId: string): Design[] {
 export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
   const t = useUiText().voiceDesign;
   const { lang, viewer, updateDesign } = useWorkbench();
+  const place = useWorkbenchPlace();
   const [confirm, setConfirm] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -37,7 +38,7 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
     for (const [index, design] of older.entries()) {
       setProgress({ done: index, total: older.length });
       try {
-        const { design: updated } = await send<{ design: Design }>(withLang(lang, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
+        const { design: updated } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
         updateDesign(updated);
       } catch (err) {
         setLog((lines) => [...lines, `${design.slot} v${design.version}: ${err instanceof Error ? err.message : String(err)}`]);

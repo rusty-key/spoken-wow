@@ -2,7 +2,7 @@
 
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { isTypingTarget } from "@/lib/keyboard";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
 import { clientFilterOf, DEFAULT_CLIENT_FILTER } from "@/lib/contributions/client";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -55,7 +55,7 @@ import type { Filter, LineFilters, ResultLine, SearchResult } from "@/lib/search
 import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { type Pending, receive, target, write } from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import { forTeam, isOwn, keepTeam, otherTeam, type TeamView } from "@/lib/teams/view";
+import { isOwn, type TeamView } from "@/lib/teams/view";
 
 /** What a line's Regenerate button is doing, keyed by lineId. */
 export type LineState =
@@ -118,6 +118,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
+  const place = usePlace();
   const params = useSearchParams();
   const pathname = usePathname();
   const { data: session } = useSession();
@@ -129,7 +130,6 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
   // and speakers are shared.
   const may = useCan();
   const own = isOwn(viewed);
-  const team = otherTeam(viewed);
   const showRegenerate = own && may("regenerate");
   const canName = may("text");
   const canTriage = own && triages(may);
@@ -361,7 +361,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
   const clearAll = useCallback(() => {
     setQuery("");
     pending.current = write(pending.current, "");
-    const kept = keepTeam(new URLSearchParams(), params).toString();
+    const kept = new URLSearchParams().toString();
     router[historyMode(false)](kept ? `${pathname}?${kept}` : pathname, { scroll: false });
   }, [historyMode, params, pathname, router]);
 
@@ -392,7 +392,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
     if (page > 1) search.set("page", String(page));
 
     setLoading(true);
-    fetch(withLang(lang, forTeam(`/api/quests/search?${search}`, team)), { signal: controller.signal })
+    fetch(withLang(place, `/api/quests/search?${search}`), { signal: controller.signal })
       .then(async (r) => {
         // An error body is no result: a team renamed since the page loaded answers 404.
         setResult(r.ok ? ((await r.json()) as SearchResult) : null);
@@ -403,12 +403,12 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
       });
 
     return () => controller.abort();
-  }, [filterQuery, page, refreshKey, lang, team]);
+  }, [filterQuery, page, refreshKey, lang, place.team]);
 
   useEffect(() => {
     if (!showRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, lang).then(setStatus);
+    void fetchGenerationStatus(controller.signal, place).then(setStatus);
     return () => controller.abort();
   }, [showRegenerate, lang]);
 
@@ -458,7 +458,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
         (id) => {
           const search = new URLSearchParams({ line: id });
           if (ignored.has(id)) search.set("ignored", "1");
-          return withLang(lang, forTeam(`/api/quests/search?${search}`, team));
+          return withLang(place, `/api/quests/search?${search}`);
         },
         rows.map((row) => row.lineId),
       );
@@ -466,7 +466,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.lineId, (row) => row.key) },
       );
     },
-    [lang, team],
+    [lang, place.team],
   );
 
   /**
@@ -476,7 +476,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
   const removeSpeaker = useCallback(
     async (line: ResultLine) => {
       const params = new URLSearchParams({ lineId: line.lineId, npcType: line.npcType, npcId: String(line.npcId) });
-      const response = await fetch(withLang(lang, `/api/quests/lines/speakers?${params}`), { method: "DELETE" }).catch(
+      const response = await fetch(withLang(place, `/api/quests/lines/speakers?${params}`), { method: "DELETE" }).catch(
         () => null,
       );
       if (!response?.ok) {
@@ -621,7 +621,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
     const controller = new AbortController();
 
     async function poll() {
-      const snapshot = await fetchQueue(cursor.current, controller.signal);
+      const snapshot = await fetchQueue(place, cursor.current, controller.signal);
       if (cancelled) return;
 
       if (snapshot) {
@@ -659,7 +659,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
   const regenerateLine = useCallback(async (line: ResultLine) => {
     setLineStates((current) => ({ ...current, [line.lineId]: { phase: "busy" } }));
 
-    const response = await regenerate(line.lineId, undefined, lang);
+    const response = await regenerate(line.lineId, undefined, place);
 
     if (!response.ok) {
       setLineStates((current) => ({
@@ -682,7 +682,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
   const clearAllDirty = useCallback(async () => {
     const params = new URLSearchParams(filterQuery);
     params.set("ids", "1");
-    const response = await fetch(withLang(lang, `/api/quests/search?${params}`)).catch(() => null);
+    const response = await fetch(withLang(place, `/api/quests/search?${params}`)).catch(() => null);
     if (!response?.ok) return;
     const { dirtyFiles } = (await response.json()) as { dirtyFiles?: string[] };
     clearDirty(dirtyFiles ?? []);
@@ -700,7 +700,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
     const quoted = filterQuery;
     // Open on the click: on the whole corpus the set takes seconds to come back.
     setPendingBatch({ label: "every line this search matches", filters: quoted, estimate: null });
-    const batch = await fetchBatchJobs(new URLSearchParams(quoted), undefined, lang);
+    const batch = await fetchBatchJobs(new URLSearchParams(quoted), undefined, place);
 
     // Only into the dialog this request opened, which may have been cancelled, or replaced
     // by a later click, while the set was on its way.
@@ -745,7 +745,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
     const result = await queueBatch(
       { source: "quests", filters: new URLSearchParams(pendingBatch.filters) },
       pendingBatch.label,
-      lang,
+      place,
     );
     if (!result) {
       // No reason offered because none was given: the route refused for a cause this
@@ -761,7 +761,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
     // the poll effect's own fetch harmlessly: applySuccess is idempotent and the cursor only
     // advances, so whichever answer lands first, adopting it twice or out of order changes
     // nothing.
-    const snapshot = await fetchQueue(cursor.current);
+    const snapshot = await fetchQueue(place, cursor.current);
     if (snapshot) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
@@ -1070,13 +1070,12 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
         <RegenerationPanel
           queue={queue}
           note={queueNote}
-          onStop={() => void stopQueue()}
+          onStop={() => void stopQueue(place)}
           onDismiss={() => setQueueNote(null)}
         />
 
         <Player
           ref={audio}
-          team={team}
           line={current}
           version={current ? (versions[current.audioPath] ?? current.take?.version) : undefined}
         />

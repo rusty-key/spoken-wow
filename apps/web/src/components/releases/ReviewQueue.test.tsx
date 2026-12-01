@@ -50,7 +50,7 @@ test("lists a waiting version with its team, counts and a link to the team's tak
   expect(screen.getByText("Stimmen")).toBeTruthy();
   expect(screen.getByText("2 lines")).toBeTruthy();
   expect(screen.getByText(/1 text changes/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open in the explorer" }).getAttribute("href")).toContain("team=stimmen");
+  expect(screen.getByRole("link", { name: "Open in the explorer" }).getAttribute("href")).toBe("/stimmen/deDE/places");
 });
 
 test("rejecting needs a reason before it can be sent, and sends it", async () => {

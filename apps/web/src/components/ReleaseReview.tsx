@@ -1,6 +1,7 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
+import { usePlace } from "@/components/LangProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import Avatar from "@/components/Avatar";
@@ -134,6 +135,7 @@ function Review({
   onCancel: () => void;
   onRelease: (bump: ReleaseBump, notes: string) => void;
 }) {
+  const place = usePlace();
   const date = useLocalDates();
   const words = useUiText();
   const t = words.releases;
@@ -198,7 +200,7 @@ function Review({
     // another team only its live takes.
     element.src = reviewed
       ? stagedTakeUrl(reviewed.runId, change.file, change.version)
-      : withLang(lang, `/api/takes/audio?${new URLSearchParams({ source: section, file: change.file, version: String(change.version) })}`);
+      : withLang(place, `/api/takes/audio?${new URLSearchParams({ source: section, file: change.file, version: String(change.version) })}`);
     void element.play().catch(() => setPlaying(null));
     setPlaying(key);
   }

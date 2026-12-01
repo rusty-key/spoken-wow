@@ -10,7 +10,7 @@
 import { Library, Loader2 } from "lucide-react";
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -40,6 +40,7 @@ export default function AccountVoicePicker({
   onAdopted: () => void;
 }) {
   const lang = useLang();
+  const place = usePlace();
   const words = useUiText().voices.accountVoice;
   const target = cloneName(voice, lang);
   const [open, setOpen] = useState(false);
@@ -54,7 +55,7 @@ export default function AccountVoicePicker({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, `/api/voices/account?slot=${encodeURIComponent(voice)}`), { cache: "no-store" });
+      const response = await fetch(withLang(place, `/api/voices/account?slot=${encodeURIComponent(voice)}`), { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? fill(words.listFailed, { status: response.status }));
       setVoices(body.voices);
@@ -72,7 +73,7 @@ export default function AccountVoicePicker({
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, `/api/voices/${voice}/adopt`), {
+      const response = await fetch(withLang(place, `/api/voices/${voice}/adopt`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ voiceId: picked.voiceId }),

@@ -5,13 +5,13 @@
  * into a sentence: an actor dropping forty files needs to read which three were refused and
  * why, not a status code.
  */
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 
 import { MAX_RECORDING_BYTES, parseUploadName } from "./match";
 
 export async function uploadRecording(
-  lang: Lang,
+  place: Place,
   target: { source: Source; file: string },
   audio: File,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -26,7 +26,7 @@ export async function uploadRecording(
   form.set("file", target.file);
   form.set("audio", audio);
   try {
-    const response = await fetch(withLang(lang, "/api/recordings"), { method: "POST", body: form });
+    const response = await fetch(withLang(place, "/api/recordings"), { method: "POST", body: form });
     if (response.ok) return { ok: true };
     // The route answers its refusals as JSON; a proxy's 413 or a 404 is plain text.
     const text = await response.text();
@@ -44,6 +44,6 @@ export async function uploadRecording(
 }
 
 /** The URL one recording plays from. */
-export function recordingAudioUrl(lang: Lang, source: Source, file: string, version: number): string {
-  return withLang(lang, `/api/recordings/audio?${new URLSearchParams({ source, file, version: String(version) })}`);
+export function recordingAudioUrl(place: Place, source: Source, file: string, version: number): string {
+  return withLang(place, `/api/recordings/audio?${new URLSearchParams({ source, file, version: String(version) })}`);
 }

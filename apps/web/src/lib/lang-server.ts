@@ -114,3 +114,16 @@ export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
 export async function pagePlace(lang: Lang): Promise<Place> {
   return { lang, team: await pageTeam(lang) };
 }
+
+/** The language and team an API call names (`?lang=`, `&team=`), unchecked: a route answers for the team it acts in. */
+export async function requestPlace(lang: Lang): Promise<Place> {
+  let page: string | null;
+  try {
+    page = (await headers()).get(PAGE_HEADER);
+  } catch (error) {
+    // A test or a script calling a route: no request, so no team named.
+    if (error instanceof Error && error.message.includes("was called outside a request scope")) page = null;
+    else throw error;
+  }
+  return { lang, team: (page && placeOf(page).team) || null };
+}

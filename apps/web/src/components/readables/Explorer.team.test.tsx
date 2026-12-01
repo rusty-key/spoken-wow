@@ -9,9 +9,12 @@ import type { ViewedTeam } from "@/lib/teams/viewing";
 
 import { Explorer } from "./Explorer";
 
+// The page's address: another team's view is that team's own address.
+const address = vi.hoisted(() => ({ path: "/deDE/readables" }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/deDE/readables",
+  usePathname: () => address.path,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
@@ -81,6 +84,7 @@ const teams = [
 ];
 
 function explorer(viewed: ViewedTeam | null) {
+  address.path = viewed && !viewed.own ? `/${viewed.slug}/deDE/readables` : "/deDE/readables";
   render(
     <LangProvider lang="deDE">
       <Explorer books={[]} teams={viewed ? teams : []} viewed={viewed} home="second-crew" />

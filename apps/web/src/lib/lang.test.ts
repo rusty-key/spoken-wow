@@ -158,11 +158,17 @@ describe("addresses", () => {
     expect(stripLang("/deDE/npcs")).toEqual({ lang: "deDE", path: "/npcs" });
   });
 
+  it("names a team that is not the core one beside the language, English included", async () => {
+    const { withLang } = await import("./lang");
+    expect(withLang({ lang: "enUS", team: "crew-2" }, "/api/quests/search?q=1")).toBe("/api/quests/search?q=1&team=crew-2");
+    expect(withLang({ lang: "ptBR", team: "crew-2" }, "/api/x#y")).toBe("/api/x?lang=ptBR&team=crew-2#y");
+  });
+
   it("asks an API for a language only when it is not English", async () => {
     const { withLang } = await import("./lang");
-    expect(withLang("enUS", "/api/quests/search?q=1")).toBe("/api/quests/search?q=1");
-    expect(withLang("ptBR", "/api/quests/search?q=1")).toBe("/api/quests/search?q=1&lang=ptBR");
-    expect(withLang("ptBR", "/api/quests/audio/quests/1-accept.mp3")).toBe(
+    expect(withLang({ lang: "enUS", team: null }, "/api/quests/search?q=1")).toBe("/api/quests/search?q=1");
+    expect(withLang({ lang: "ptBR", team: null }, "/api/quests/search?q=1")).toBe("/api/quests/search?q=1&lang=ptBR");
+    expect(withLang({ lang: "ptBR", team: null }, "/api/quests/audio/quests/1-accept.mp3")).toBe(
       "/api/quests/audio/quests/1-accept.mp3?lang=ptBR",
     );
   });

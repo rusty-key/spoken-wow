@@ -6,12 +6,12 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useUiText } from "@/components/UiTextProvider";
 import { ElevenLabsVoiceFields, type ElevenLabsModelOption } from "@/components/voices/GeneratorSettings";
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 import type { PricedSettings, SampleSettings } from "@/lib/voice-design/sample-settings";
 
-import { send, useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 
 const pick = ({ modelId, voiceSettings }: SampleSettings): SampleSettings => ({ modelId, voiceSettings });
 const same = (a: SampleSettings, b: SampleSettings) => JSON.stringify(pick(a)) === JSON.stringify(pick(b));
@@ -21,18 +21,18 @@ const same = (a: SampleSettings, b: SampleSettings) => JSON.stringify(pick(a)) =
  * every card's dialog, a reopen mid-request included.
  */
 const modelsAsked = new Map<Lang, Promise<ElevenLabsModelOption[] | null>>();
-function accountModels(lang: Lang): Promise<ElevenLabsModelOption[] | null> {
-  let asked = modelsAsked.get(lang);
+function accountModels(place: Place): Promise<ElevenLabsModelOption[] | null> {
+  let asked = modelsAsked.get(place.lang);
   if (!asked) {
-    asked = send<{ models: ElevenLabsModelOption[] | null }>(withLang(lang, "/api/voices/design/models"), { method: "GET" })
+    asked = send<{ models: ElevenLabsModelOption[] | null }>(withLang(place, "/api/voices/design/models"), { method: "GET" })
       .then((answer) => answer.models)
       .catch(() => null)
       .then((models) => {
         // Unread is not kept: a passing failure must not leave every dialog without models until a reload.
-        if (models === null) modelsAsked.delete(lang);
+        if (models === null) modelsAsked.delete(place.lang);
         return models;
       });
-    modelsAsked.set(lang, asked);
+    modelsAsked.set(place.lang, asked);
   }
   return asked;
 }
@@ -44,6 +44,7 @@ function accountModels(lang: Lang): Promise<ElevenLabsModelOption[] | null> {
 export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: string; holds: boolean; disabled: boolean }) {
   const t = useUiText().voiceDesign;
   const { lang, own, sampleSettings, setSampleSettings } = useWorkbench();
+  const place = useWorkbenchPlace();
   const current = sampleSettings[slot] ?? null;
     const [title, lede] = current
     ? [fill(t.sampleSettingsOwnTitle, { model: current.modelId }), t.sampleSettingsOwnLede]
@@ -61,7 +62,7 @@ export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: 
     if (!next) return;
     setDraft(pick(current ?? own));
     setError(null);
-    void accountModels(lang).then(setModels);
+    void accountModels(place).then(setModels);
   };
 
   const act = async (what: "save" | "reset", work: () => Promise<PricedSettings | null>) => {
@@ -76,7 +77,7 @@ export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: 
       setBusy(null);
     }
   };
-  const url = withLang(lang, `/api/voices/design/settings/${encodeURIComponent(slot)}`);
+  const url = withLang(place, `/api/voices/design/settings/${encodeURIComponent(slot)}`);
   const save = () =>
     act("save", async () => {
       const { settings } = await send<{ settings: PricedSettings }>(url, { method: "PUT", body: draft });
