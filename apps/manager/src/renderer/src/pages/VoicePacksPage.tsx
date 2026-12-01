@@ -3,14 +3,15 @@ import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
-import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
+import { inSequence, jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
+import { useDismiss, Switch } from '../components/Controls'
 import { IconGear } from '../components/Icons'
 import { NoGame } from '../components/EmptyGames'
 import { NotesModal } from '../components/NotesModal'
 import { PackRow } from '../components/PackRow'
 import { formatBytes, formatDate, formatNames } from '../format'
-import { questsPlan } from '../pack-plan'
+import { questsPlan, singlePlan } from '../pack-plan'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
 import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
@@ -71,9 +72,10 @@ export function VoicePacksPage(): ReactNode {
   const lang = languageName(chosen)
   const installAll = (): void => {
     setConfirmAll(false)
-    void (async () => {
-      for (const p of todo) await actions.install(game.id, p.id)
-    })()
+    void inSequence(
+      todo.map((p) => p.id),
+      (id) => actions.install(game.id, id)
+    )
   }
   // A section with nothing released still shows its first product, as not released; under one team's name it would
   // read as that team's.
@@ -230,32 +232,20 @@ function packName(p: Product): string {
 function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null; sides: Product[]; gameId: string; writable: boolean }): ReactNode {
   const { state } = useStore()
   const status = (id: string): ProductStatus | undefined => statusOf(state, gameId, id)
-  const released = (id: string): boolean => !!latestOf(state, gameId, id)
-  // Until the player ticks something, the ticks follow what is on disk, so statuses that arrive late still count.
+  // Null until the player ticks something, so the ticks follow statuses that arrive late.
   const [edited, setEdited] = useState<ReadonlySet<string> | null>(null)
-  const onDisk = questsPlan(bundle, sides, new Set(sides.map((p) => p.id)), status, released).installed
-  const ticked = edited ?? new Set((onDisk.length > 0 ? onDisk : sides).map((p) => p.id))
-  const plan = questsPlan(bundle, sides, ticked, status, released)
+  const plan = questsPlan(bundle, sides, edited, status, (id) => !!latestOf(state, gameId, id))
   const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
   const popRef = useRef<HTMLSpanElement>(null)
+  useDismiss(popRef, open, close)
 
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent): void => {
-      if (!popRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
-
-  const whole = plan.chosen.length === sides.length
   const lead = plan.viaBundle && bundle ? bundle : (plan.chosen[0] ?? sides[0]!)
   const bytes = (ps: readonly Product[]): number => ps.reduce((sum, p) => sum + (latestOf(state, gameId, p.id)?.assetSize ?? 0), 0)
-  const size = bytes(lead === bundle ? [lead] : plan.chosen)
-  const all = plan.installed.length === plan.chosen.length
-  const progress = plan.installed.length === 0 ? S.voices.notInstalled : all ? null : S.voices.partsInstalled(plan.installed.length, plan.chosen.length)
+  const size = bytes(plan.viaBundle && bundle ? [bundle] : plan.chosen)
+  const progress = !plan.present ? S.voices.notInstalled : plan.installed.length === plan.chosen.length ? null : S.voices.partsInstalled(plan.installed.length, plan.chosen.length)
   const toggle = (id: string, on: boolean): void => {
-    const next = new Set(ticked)
+    const next = new Set(plan.ticked)
     if (on) next.add(id)
     else next.delete(id)
     setEdited(next)
@@ -264,35 +254,30 @@ function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null
   return (
     <PackRow
       gameId={gameId}
-      productId={lead.id}
-      productIds={[...(bundle ? [bundle.id] : []), ...sides.map((p) => p.id)]}
       writable={writable}
-      released={plan.released}
       plan={plan}
       title={
         <span className="row-title-parts">
           {S.voices.sections.quests.title}
-          {!whole && <span className="row-parts">{plan.chosen.map(packName).join(', ')}</span>}
-          <span className="parts" ref={popRef}>
+          {!plan.whole && <span className="row-parts">{plan.chosen.map(packName).join(', ')}</span>}
+          <span className="parts" ref={popRef} onKeyDown={(e) => e.key === 'Escape' && close()}>
             <button type="button" className="icon-btn icon-btn-sm" aria-label={S.voices.parts} title={S.voices.parts} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               <IconGear size={15} />
             </button>
             {open && (
               <span className="parts-pop" role="group" aria-label={S.voices.parts}>
                 {sides.map((p) => {
-                  const on = ticked.has(p.id)
+                  const on = plan.ticked.has(p.id)
+                  const installed = plan.partState(p) !== 'not-installed' ? ` · ${S.voices.badge.installed}` : ''
                   return (
-                    <label key={p.id} className="switch parts-item">
-                      <input type="checkbox" checked={on} disabled={on && ticked.size === 1} onChange={(e) => toggle(p.id, e.target.checked)} />
-                      <span className="switch-track" aria-hidden="true" />
-                      <span className="switch-copy">
-                        <span className="switch-label">{packName(p)}</span>
-                        <span className="switch-text">
-                          {formatBytes(bytes([p]))}
-                          {plan.partState(p) !== 'not-installed' ? ` · ${S.voices.badge.installed}` : ''}
-                        </span>
-                      </span>
-                    </label>
+                    <Switch
+                      key={p.id}
+                      checked={on}
+                      disabled={on && plan.ticked.size === 1}
+                      onChange={(v) => toggle(p.id, v)}
+                      label={packName(p)}
+                      text={`${formatBytes(bytes([p]))}${installed}`}
+                    />
                   )
                 })}
               </span>
@@ -338,9 +323,8 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
   return (
     <PackRow
       gameId={gameId}
-      productId={product.id}
       writable={writable}
-      released={!!latest}
+      plan={singlePlan(product.id, status, !!latest)}
       title={title}
       text={
         <>

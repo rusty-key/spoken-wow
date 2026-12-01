@@ -30,7 +30,7 @@ describe('questsPlan', () => {
 
   it('offers nothing for a linked part', () => {
     const plan = questsPlan(BUNDLE, SIDES, ALL, lookup(status('horde', 'linked')), released)
-    expect(plan.linked).toBe(true)
+    expect(plan.state).toBe('linked')
     expect([...plan.install, ...plan.update, ...plan.repair, ...plan.remove]).toEqual([])
   })
 
@@ -46,6 +46,11 @@ describe('questsPlan', () => {
     expect(plan.update).toEqual(['shared'])
     expect(plan.repair).toEqual(['shared'])
     expect(plan.needsSpoken).toBe(true)
+  })
+
+  it('ticks the parts on disk, or every part when none is', () => {
+    expect([...questsPlan(BUNDLE, SIDES, null, lookup(status('horde', 'up-to-date')), released).ticked]).toEqual(['horde'])
+    expect(questsPlan(BUNDLE, SIDES, null, lookup(), released).ticked).toEqual(ALL)
   })
 })
 

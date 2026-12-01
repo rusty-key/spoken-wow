@@ -63,7 +63,9 @@ function draw(state: State): string {
 /** The rows titled `title`, every team's, in the order the list shows them. */
 function section(html: string, title: string): string {
   const rows = html.split('<li class="row pack-row">').slice(1).map((r) => r.slice(0, r.indexOf('</li>')))
-  const titled = rows.filter((r) => r.includes(`<span class="row-title">${title}</span>`) || r.includes(`<span class="row-title"><span class="row-title-parts">${title}<`))
+  // The title's text, which for a quests row runs on into its parts.
+  const titleOf = (row: string): string => (/<span class="row-title">(.*?)<\/span><span class="row-text">/.exec(row)?.[1] ?? '').replace(/<[^>]*>/g, '')
+  const titled = rows.filter((r) => titleOf(r).startsWith(title))
   expect(titled.length).toBeGreaterThan(0)
   return titled.join('\n')
 }

@@ -818,16 +818,20 @@ svg.is-spinning {
   display: flex;
 }
 
-.menu-list {
+.menu-list,
+.parts-pop {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
   z-index: 20;
-  width: calc(var(--rail-w) - 50px);
-  padding: 4px;
   background: #23262c;
   border-radius: var(--radius-m);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.menu-list {
+  right: 0;
+  bottom: calc(100% + 6px);
+  width: calc(var(--rail-w) - 50px);
+  padding: 4px;
 }
 
 .menu-item {
@@ -1429,24 +1433,6 @@ svg.is-spinning {
   color: var(--label);
   font-size: 12px;
   user-select: text;
-}
-
-.sections {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.section-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 16px 18px 10px;
-}
-
-.section-head p {
-  color: var(--label);
-  font-size: var(--fs-small);
 }
 
 .filter-bar {
@@ -2627,17 +2613,12 @@ svg.is-spinning {
 }
 
 .parts-pop {
-  position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 200px;
   padding: 14px 16px;
-  background: #23262c;
-  border-radius: var(--radius-m);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
   font-weight: 400;
 }

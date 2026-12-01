@@ -73,7 +73,7 @@ own folder, and removing one leaves the others alone.
 A team's quests are one row, Quests. Its cog lists the parts (Alliance, Horde, Shared, Gossip) to
 tick. The ticks start on the parts installed, or on all of them, and last until the window closes.
 With every part ticked and none installed, Install downloads the whole quests pack; otherwise it
-installs the ticked parts missing, and Update and Remove act on the ticked parts.
+installs the ticked parts missing, and Update, Repair and Remove act on the ticked parts. A whole quests pack is removed only with every part ticked.
 
 A pack installed earlier that the channel no longer lists stays on the page, under its team's slug,
 with Remove only.
