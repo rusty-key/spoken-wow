@@ -6,11 +6,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LangProvider } from "@/components/LangProvider";
 import type { Facets } from "@/lib/facets";
 import type { ResultLine, SearchResult } from "@/lib/search";
-import type { ViewedTeam } from "@/lib/teams/viewing";
 
 import Explorer from "./Explorer";
 
-// The page's address: another team's view is that team's own address.
+// The page's address, which names its team.
 const address = vi.hoisted(() => ({ path: "/deDE/quests" }));
 
 vi.mock("next/navigation", () => ({
@@ -81,16 +80,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const teams = [
-  { id: "t-main", slug: "main-crew", name: "Main Crew" },
-  { id: "t-second", slug: "second-crew", name: "Second Crew" },
-];
-
-function explorer(viewed: ViewedTeam | null) {
-  address.path = viewed && viewed.slug !== "second-crew" ? `/${viewed.slug}/deDE/quests` : "/deDE/quests";
+/** The explorer at a team's address, or the core team's (null), which names no team. */
+function explorer(team: string | null) {
+  address.path = team ? `/${team}/deDE/quests` : "/deDE/quests";
   render(
     <LangProvider lang="deDE">
-      <Explorer facets={facets} teams={viewed ? teams : []} viewed={viewed} home="second-crew" />
+      <Explorer facets={facets} />
     </LangProvider>,
   );
 }
@@ -105,7 +100,7 @@ async function playGrunt() {
 }
 
 test("a team's address names its team in every call and every take, with every control", async () => {
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: true });
+  explorer("main-crew");
   await screen.findByRole("button", { name: "All 12" });
 
   expect(urls().filter((url) => url.startsWith("/api/quests/search"))).not.toHaveLength(0);
@@ -137,7 +132,7 @@ test("the core team's address offers the batch and sends no team", async () => {
 
 test("a team the search no longer knows leaves no rows, rather than breaking the page", async () => {
   fetchMock.mockImplementation(async () => Response.json({ error: "no team main-crew voices deDE" }, { status: 404 }));
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: true });
+  explorer("main-crew");
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
 });

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, Loader2, Scissors, Trash2 } from "lucide-react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -52,7 +52,6 @@ export default function FishReference({
   initial,
   onChange,
 }: Props) {
-  const lang = useLang();
   const place = usePlace();
   const t = useUiText();
   const words = t.voices.reference;

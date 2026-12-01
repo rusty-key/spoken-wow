@@ -8,53 +8,27 @@ import "server-only";
 import { query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
-import { notFound } from "next/navigation";
-
 import { serveTake } from "@/lib/takes/serve";
 import { livePath } from "@/lib/takes/store";
 import type { LineOverride } from "@/lib/quests/override";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
-import { currentChoice } from "./address-team";
-import { CORE } from "./place";
-import { ownerOf, readerOf, sharedLangs, teamsOf, type TeamId, type TeamRef } from "./store";
-import type { TeamView } from "./view";
+import { ownerOf, readerOf, sharedLangs, teamBySlug, teamsOf, type TeamId, type TeamRef } from "./store";
 
-export type TeamChoice = TeamRef;
-
-/** The teams a visitor may pick between, as teamsOf lists them: none where the language has one team, so no picker shows. */
-export async function teamsVoicing(lang: Lang): Promise<TeamChoice[]> {
+/** The teams of `lang` where it has several, as teamsOf lists them; none where it has one. */
+export async function teamsVoicing(lang: Lang): Promise<TeamRef[]> {
   if (!(await sharedLangs()).has(lang)) return [];
   return teamsOf(lang);
 }
 
-export type ViewedTeam = { team: TeamId; slug: string; name: string; own: boolean };
-
 /**
- * The team of `lang` a request names (`slug`, null for the core team) when the request acts in
- * it, else null: another team's, an unknown slug, or a requester in none of them. Undefined for a
- * language one team voices, which everyone sees as before.
+ * Whether the request may see the team of `lang` a slug names (null: the core team): in a language
+ * one team voices, always; in one of several, only the team it acts in.
  */
-export async function seenTeam(lang: Lang, slug: string | null): Promise<TeamRef | null | undefined> {
-  const teams = await teamsVoicing(lang);
-  if (teams.length === 0) return undefined;
-  const named = slug === null || slug === CORE ? teams[0] : teams.find((team) => team.slug === slug);
-  if (!named) return null;
-  return named.id === (await ownerOf(lang)) ? named : null;
-}
-
-/**
- * What an explorer page needs: the teams of `lang` and the one the page's address names, which
- * must be the team the request acts in: any other is a 404. In a language with one team, or
- * none, there is no view (`viewed` null), and nothing is read beyond the memo.
- */
-export async function teamView(lang: Lang): Promise<TeamView> {
-  const teams = await teamsVoicing(lang);
-  if (teams.length === 0) return { teams, viewed: null, home: null };
-  const chosen = (await currentChoice())[lang];
-  const team = await seenTeam(lang, chosen ?? null);
-  if (!team) notFound();
-  return { teams, viewed: { team: team.id, slug: team.slug, name: team.name, own: true }, home: teams[0].slug };
+export async function maySeeTeam(lang: Lang, slug: string | null): Promise<boolean> {
+  if (!(await sharedLangs()).has(lang)) return true;
+  const named = await teamBySlug(lang, slug);
+  return named !== undefined && named.id === (await ownerOf(lang));
 }
 
 /** The override text `team`'s live takes speak, by line key: a quest line's file, else its line id. */
@@ -67,7 +41,7 @@ export async function teamLiveOverrides(team: TeamId, source: Source, lang: Lang
 
 /**
  * Entries as somebody who does not work in the language sees their team's: an override only
- * where a live take speaks it, as another team's view shows one, and never who wrote it. An
+ * where a live take speaks it, and never who wrote it. An
  * override still in progress is the team's unfinished work, so the line shows as `base` has it.
  */
 export async function asPublished<E extends { id: string; override?: OverrideView }>(
@@ -101,24 +75,20 @@ export async function publishedOverrides(lang: Lang, overrides: Map<string, Line
   );
 }
 
-/** The answer to a `team` parameter naming no team of the language. */
-export function unknownTeam(slug: string, lang: Lang): Response {
+/** The answer to a `team` parameter naming no team of the language, or one the request may not see. */
+function unknownTeam(slug: string, lang: Lang): Response {
   return Response.json({ error: `no team ${slug} voices ${lang}` }, { status: 404 });
 }
 
-/**
- * Null when the request may see the team its `team` parameter names (none: the core team), as
- * seenTeam decides; else the 404 a team it may not see answers, as an unknown one does.
- */
-export async function viewedOther(params: URLSearchParams, lang: Lang): Promise<Response | null> {
+/** The 404 for a request whose `team` parameter (none: the core team) it may not see, else null. */
+export async function refuseUnseenTeam(params: URLSearchParams, lang: Lang): Promise<Response | null> {
   const slug = params.get("team") || null;
-  if ((await seenTeam(lang, slug)) === null) return unknownTeam(slug ?? "", lang);
-  return null;
+  return (await maySeeTeam(lang, slug)) ? null : unknownTeam(slug ?? "", lang);
 }
 
-/** The live take of `file` for the team the request acts in, once viewedOther lets it see it. */
+/** The live take of `file` for the team the request acts in, which it must name. */
 export async function serveViewed(request: Request, source: Source, file: string, lang: Lang): Promise<Response> {
-  const refused = await viewedOther(new URL(request.url).searchParams, lang);
+  const refused = await refuseUnseenTeam(new URL(request.url).searchParams, lang);
   if (refused) return refused;
   const perVisitor = (await sharedLangs()).has(lang);
   return serveTake(request, await livePath(source, file, lang), { immutable: false, lang, perVisitor });

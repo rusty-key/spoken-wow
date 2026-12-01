@@ -47,7 +47,6 @@ import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { withTextOverride } from "@/lib/text-overrides/rows";
 import * as echo from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import type { TeamView } from "@/lib/teams/view";
 
 // Long enough to hold a whole typed word: the timer restarts on every keystroke, so this
 // is the pause after the last one, not a rate limit. Anyone who wants results before it
@@ -60,7 +59,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section,
 }: {
   section: ExplorerSection<L, F>;
-} & TeamView) {
+}) {
   const { source, api, nameOf } = section;
   const t = useUiText();
   const lang = useLang();
@@ -264,7 +263,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       });
 
     return () => controller.abort();
-  }, [api, filterQuery, page, lang, place.team]);
+  }, [api, filterQuery, page, place]);
 
   //----------------------------------------------------------------------------
   // Pronunciation marks
@@ -283,7 +282,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       .then((response) => response.json())
       .then(({ dirtyFiles }: { dirtyFiles?: string[] }) => clearDirty(dirtyFiles ?? []))
       .catch(() => {});
-  }, [api, clearDirty, lang]);
+  }, [api, clearDirty, place]);
 
   const withEdits = useCallback(
     (line: L): L => {
@@ -319,7 +318,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         if (response.ok) setResult((await response.json()) as ExplorerResult<L>);
       })
       .catch(() => {});
-  }, [api, lang, place.team]);
+  }, [api, place]);
 
   /**
    * Fetch these rows again by id and swap them in where they sit, so a row the change moved
@@ -335,7 +334,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.id, (row) => row.id) },
       );
     },
-    [api, lang, place.team],
+    [api, place],
   );
 
   // Laid over the row at once, then fetched again for the server's view of it.
@@ -359,9 +358,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   useEffect(() => {
     if (!canRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, place).then(setStatus);
+    void fetchGenerationStatus(place, controller.signal).then(setStatus);
     return () => controller.abort();
-  }, [canRegenerate, lang]);
+  }, [canRegenerate, place]);
 
   /**
    * One line, awaited.
@@ -420,7 +419,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
           }));
         });
     },
-    [api, refreshRows, lang],
+    [api, refreshRows, place],
   );
 
   /**
@@ -461,7 +460,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
-  }, [api, result, status, lang]);
+  }, [api, result, status, place]);
 
   /**
    * Hand the batch to the queue.
@@ -495,7 +494,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, lang, source]);
+  }, [pendingBatch, place, source]);
 
   /**
    * The queue, polled.

@@ -5,7 +5,7 @@ import { localeRewrites } from "../locale-routes";
 
 import { addressable, backRedirects, teamPath, teamRewrites } from "./place";
 
-/** Next's matching, as locale-routes.test.ts does it: case-insensitive. */
+/** Next's matching: case-insensitive. */
 function route(rules: { source: string; destination: string }[], path: string): string | null {
   for (const rule of rules) {
     const found = match<Record<string, string | string[]>>(rule.source, { decode: decodeURIComponent })(path);

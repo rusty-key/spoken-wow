@@ -20,8 +20,9 @@ import { isEnabled } from "@/lib/languages/store";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { worksIn } from "@/lib/permissions";
-import { CORE, PAGE_HEADER, placeOf, REST_HEADER } from "@/lib/teams/place";
-import { teamsOf } from "@/lib/teams/store";
+import { requestAddress } from "@/lib/teams/address-team";
+import { REST_HEADER } from "@/lib/teams/place";
+import { teamBySlug } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -95,18 +96,16 @@ export async function pageLang(params: Promise<{ lang: string }>): Promise<Lang>
 }
 
 /**
- * The team the address names for `lang` (lib/teams/place.ts), null for the core team. A slug
+ * The team the address names for `lang`, null for the core team. A slug
  * naming no team of the language is a 404; the core team's own slug is sent to the address
  * without it, so each team has one address.
  */
 export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
-  const page = (await headers()).get(PAGE_HEADER);
-  const asked = page === null ? CORE : placeOf(page).team;
-  if (!asked) return null;
-  const teams = await teamsOf(lang);
-  const index = teams.findIndex((team) => team.slug === asked);
-  if (index < 0) notFound();
-  if (index === 0) redirect(localeHref(lang, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+  const asked = (await requestAddress())?.team ?? null;
+  if (asked === null) return null;
+  const [team, core] = await Promise.all([teamBySlug(lang, asked), teamBySlug(lang, null)]);
+  if (!team) notFound();
+  if (team.id === core?.id) redirect(localeHref(lang, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
   return asked;
 });
 
@@ -117,23 +116,14 @@ export async function pagePlace(lang: Lang): Promise<Place> {
 
 /** The language and team an API call names (`?lang=`, `&team=`), unchecked: a route answers for the team it acts in. */
 export async function requestPlace(lang: Lang): Promise<Place> {
-  let page: string | null;
-  try {
-    page = (await headers()).get(PAGE_HEADER);
-  } catch (error) {
-    // A test or a script calling a route: no request, so no team named.
-    if (error instanceof Error && error.message.includes("was called outside a request scope")) page = null;
-    else throw error;
-  }
-  return { lang, team: (page && placeOf(page).team) || null };
+  return { lang, team: (await requestAddress())?.team ?? null };
 }
 
 /**
  * A 404 unless the request may see the team the page's address names: in a language with several
- * teams, only the team it acts in (lib/teams/viewing.ts, seenTeam). For every page showing a
- * team's work.
+ * teams, only the team it acts in. For every page showing a team's work.
  */
 export async function requireSeenTeam(lang: Lang): Promise<void> {
-  const { seenTeam } = await import("@/lib/teams/viewing");
-  if ((await seenTeam(lang, await pageTeam(lang))) === null) notFound();
+  const { maySeeTeam } = await import("@/lib/teams/viewing");
+  if (!(await maySeeTeam(lang, await pageTeam(lang)))) notFound();
 }

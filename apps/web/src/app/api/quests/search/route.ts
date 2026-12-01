@@ -19,7 +19,7 @@ import { recordingsFor } from "@/lib/recordings/store";
 import { filtersFromParams, needsDirty, needsLevels, withoutMadeBy } from "@/lib/search-request";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { search } from "@/lib/search";
-import { viewedOther } from "@/lib/teams/viewing";
+import { refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
 
@@ -41,8 +41,7 @@ export async function GET(request: NextRequest) {
   // The page number is what the URL carries, so a link stays meaningful if the page size
   // ever changes; the offset is arithmetic and belongs on this side of it.
   const page = Math.max(1, Math.floor(Number(params.get("page")) || 1));
-  // Only the team the request acts in: another team's `team` is a 404.
-  const refused = await viewedOther(params, lang);
+  const refused = await refuseUnseenTeam(params, lang);
   if (refused) return refused;
 
   // Only the context depends on the filters, so the corpus is fetched alongside them.

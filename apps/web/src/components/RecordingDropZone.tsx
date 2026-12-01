@@ -3,7 +3,7 @@
 import { Loader2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,6 @@ type Progress = { done: number; total: number; failed: { name: string; error: st
  */
 export default function RecordingDropZone({ source, onUploaded }: { source: Source; onUploaded: () => void }) {
   const t = useUiText().catalogue.recording;
-  const lang = useLang();
   const place = usePlace();
   const input = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState<Plan | null>(null);

@@ -184,7 +184,7 @@ export function interfaceFace(page: Lang, reading: Lang): "SC" | "TC" | "JP" | n
   return cjkFace(page) ? null : cjkFace(reading);
 }
 
-/** A page's language, and its team where that is not the language's core team (lib/teams/place.ts). */
+/** A page's language, and its team where that is not the language's core team. */
 export type Place = { lang: Lang; team: string | null };
 
 /**

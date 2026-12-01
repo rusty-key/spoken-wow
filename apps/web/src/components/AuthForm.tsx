@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { localeHref } from "@/lib/lang";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -23,7 +23,6 @@ const COPY = {
 /** `invite`: a pending invite the form answers (its token is in a cookie); it sends back to /invite, never a free path. */
 export default function AuthForm({ mode, invite }: { mode: Mode; invite?: { email: string } }) {
   const router = useRouter();
-  const lang = useLang();
   const place = usePlace();
   const t = useUiText();
   const copy = {

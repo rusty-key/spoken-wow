@@ -54,7 +54,6 @@ import type { Filter, LineFilters, ResultLine, SearchResult } from "@/lib/search
 import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { type Pending, receive, target, write } from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import type { TeamView } from "@/lib/teams/view";
 
 /** What a line's Regenerate button is doing, keyed by lineId. */
 export type LineState =
@@ -113,7 +112,7 @@ function questNarrowing(line: ResultLine) {
   return { q: String(line.questId), filter: "quest", type: undefined };
 }
 
-export default function Explorer({ facets }: { facets: Facets } & TeamView) {
+export default function Explorer({ facets }: { facets: Facets }) {
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
@@ -356,9 +355,8 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
   const clearAll = useCallback(() => {
     setQuery("");
     pending.current = write(pending.current, "");
-    const kept = new URLSearchParams().toString();
-    router[historyMode(false)](kept ? `${pathname}?${kept}` : pathname, { scroll: false });
-  }, [historyMode, params, pathname, router]);
+    router[historyMode(false)](pathname, { scroll: false });
+  }, [historyMode, pathname, router]);
 
   // Held in a ref so the debounce below restarts on keystrokes only. `updateUrl` changes
   // identity on every param change, and letting that reset the timer would let a filter
@@ -398,12 +396,12 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
       });
 
     return () => controller.abort();
-  }, [filterQuery, page, refreshKey, lang, place.team]);
+  }, [filterQuery, page, refreshKey, place]);
 
   useEffect(() => {
     if (!showRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, place).then(setStatus);
+    void fetchGenerationStatus(place, controller.signal).then(setStatus);
     return () => controller.abort();
   }, [showRegenerate, place]);
 
@@ -461,7 +459,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.lineId, (row) => row.key) },
       );
     },
-    [lang, place.team],
+    [place],
   );
 
   /**
@@ -481,7 +479,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
       }
       void refreshRows((row) => row.lineId === line.lineId || row.audioPath === line.audioPath);
     },
-    [lang, refreshRows],
+    [place, refreshRows],
   );
 
   /**
@@ -654,7 +652,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
   const regenerateLine = useCallback(async (line: ResultLine) => {
     setLineStates((current) => ({ ...current, [line.lineId]: { phase: "busy" } }));
 
-    const response = await regenerate(line.lineId, undefined, place);
+    const response = await regenerate(place, line.lineId);
 
     if (!response.ok) {
       setLineStates((current) => ({
@@ -665,7 +663,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
     }
 
     applySuccess(response.file, response.version, line.lineId);
-  }, [applySuccess, lang]);
+  }, [applySuccess, place]);
 
   /**
    * Clear every dirty file the current search matches, not just this page's.
@@ -681,7 +679,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
     if (!response?.ok) return;
     const { dirtyFiles } = (await response.json()) as { dirtyFiles?: string[] };
     clearDirty(dirtyFiles ?? []);
-  }, [filterQuery, clearDirty, lang]);
+  }, [filterQuery, clearDirty, place]);
 
   /**
    * Ask to regenerate everything the current search matches.
@@ -695,7 +693,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
     const quoted = filterQuery;
     // Open on the click: on the whole corpus the set takes seconds to come back.
     setPendingBatch({ label: "every line this search matches", filters: quoted, estimate: null });
-    const batch = await fetchBatchJobs(new URLSearchParams(quoted), undefined, place);
+    const batch = await fetchBatchJobs(place, new URLSearchParams(quoted));
 
     // Only into the dialog this request opened, which may have been cancelled, or replaced
     // by a later click, while the set was on its way.
@@ -722,7 +720,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
           pinned && fishJobs.length > 0 ? estimateBatch(priced(fishJobs), pinned.rate) : null,
       };
     });
-  }, [filterQuery, status, lang]);
+  }, [filterQuery, status, place]);
 
   /**
    * Hand the confirmed batch to the server.
@@ -761,7 +759,7 @@ export default function Explorer({ facets }: { facets: Facets } & TeamView) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, lang]);
+  }, [pendingBatch, place]);
 
   const play = useCallback((line: ResultLine) => {
     setCurrent(line);

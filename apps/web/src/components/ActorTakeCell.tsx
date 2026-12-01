@@ -3,7 +3,7 @@
 import { ChevronDown, Loader2, Pause, Play, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { when } from "@/components/TakeSelector";
@@ -48,7 +48,6 @@ export default function ActorTakeCell({
   onChanged: () => void;
 }) {
   const t = useUiText().catalogue.takes;
-  const lang = useLang();
   const place = usePlace();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -162,7 +161,6 @@ function RecordingHistory({
 }) {
   const t = useUiText().catalogue.takes;
   const words = useUiText().catalogue.dialogs;
-  const lang = useLang();
   const place = usePlace();
   // Read here, the one place it matters: one's own recordings are one's to remove, and an
   // admin's are everyone's.

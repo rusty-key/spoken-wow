@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
 import AudioPlayer from "@/components/AudioPlayer";
 import type { ResultLine } from "@/lib/search";
@@ -38,7 +38,6 @@ type Props = {
 };
 
 export default function Player({ line, version, ref }: Props) {
-  const lang = useLang();
   const place = usePlace();
   return (
     <AudioPlayer

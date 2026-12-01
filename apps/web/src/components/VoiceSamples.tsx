@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
 import { useRef, useState } from "react";
 import { Combine, Download, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
@@ -54,7 +54,6 @@ export default function VoiceSamples({
   onChange,
   onCloned,
 }: Props) {
-  const lang = useLang();
   const place = usePlace();
   const t = useUiText();
   const words = t.voices.samples;

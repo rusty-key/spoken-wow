@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LangProvider } from "@/components/LangProvider";
 import { EN } from "@/lib/ui-text/en";
 import type { ResultLine, SearchResult } from "@/lib/places/search";
-import type { TeamChoice, ViewedTeam } from "@/lib/teams/viewing";
 
 import { Explorer } from "./Explorer";
 import { placesSection } from "./sections";
@@ -16,7 +15,7 @@ const navigation = vi.hoisted(() => ({
   params: new URLSearchParams(),
 }));
 
-// The page's address: another team's view is that team's own address.
+// The page's address, which names its team.
 const address = vi.hoisted(() => ({ path: "/deDE/places" }));
 
 vi.mock("next/navigation", () => ({
@@ -95,21 +94,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const main: TeamChoice = { id: "t-main", slug: "main-crew", name: "Main Crew" };
-const second: TeamChoice = { id: "t-second", slug: "second-crew", name: "Second Crew" };
-const mainView: ViewedTeam = { team: main.id, slug: main.slug, name: main.name, own: true };
-const ownView: ViewedTeam = { team: second.id, slug: second.slug, name: second.name, own: true };
-
-function explorer(viewed: ViewedTeam | null, teams = [main, second]) {
-  address.path = viewed && viewed.slug !== second.slug ? `/${viewed.slug}/deDE/places` : "/deDE/places";
+/** The explorer at a team's address, or the core team's (null), which names no team. */
+function explorer(team: string | null) {
+  address.path = team ? `/${team}/deDE/places` : "/deDE/places";
   render(
     <LangProvider lang="deDE">
-      <Explorer
-        section={placesSection([], EN.sectionLabels.places)}
-        teams={viewed ? teams : []}
-        viewed={viewed}
-        home={viewed ? second.slug : null}
-      />
+      <Explorer section={placesSection([], EN.sectionLabels.places)} />
     </LangProvider>,
   );
 }
@@ -126,7 +116,7 @@ async function playGoldshire() {
 }
 
 test("a team's address names its team in every call and every take, with every control", async () => {
-  explorer(mainView);
+  explorer("main-crew");
   await screen.findByText("A town at a crossroads.");
 
   expect(searches()).not.toHaveLength(0);
@@ -138,31 +128,20 @@ test("a team's address names its team in every call and every take, with every c
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
 });
 
-for (const [name, viewed] of [
-  ["the core team's address", ownView],
-  ["a language with one team, or none", null],
-] as const) {
-  test(`${name} keeps today's controls and sends no team`, async () => {
-    explorer(viewed);
-    await screen.findByText("A town at a crossroads.");
-
-    for (const url of searches()) expect(url).not.toContain("team=");
-    expect(pencil()).not.toBeNull();
-    // Regenerate, Override and Report sit behind the row's More menu once the row has Edit.
-    expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).toBeNull();
-    expect(overrideButton()).toBeNull();
-    await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
-    expect(regenerate()).not.toHaveLength(0);
-    expect(overrideButton()).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
-
-    await playGoldshire();
-    expect(audioSrc()).not.toContain("team=");
-  });
-}
-
-test("the explorer offers no team picker: the header's switch picks the team", async () => {
-  explorer(ownView);
+test("the core team's address keeps every control and sends no team", async () => {
+  explorer(null);
   await screen.findByText("A town at a crossroads.");
-  expect(screen.queryByLabelText("Team")).toBeNull();
+
+  for (const url of searches()) expect(url).not.toContain("team=");
+  expect(pencil()).not.toBeNull();
+  // Regenerate, Override and Report sit behind the row's More menu once the row has Edit.
+  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).toBeNull();
+  expect(overrideButton()).toBeNull();
+  await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
+  expect(regenerate()).not.toHaveLength(0);
+  expect(overrideButton()).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
+
+  await playGoldshire();
+  expect(audioSrc()).not.toContain("team=");
 });

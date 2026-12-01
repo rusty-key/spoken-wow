@@ -152,7 +152,7 @@ export default function SortQueue({
     // The take this session made or restored, else the live one: either way a cache buster,
     // since a new take keeps its path and the browser would replay the one it replaced.
     const version = line ? (versions[id!] ?? line.take?.version) : undefined;
-    const detail = line ? detailOf(source, line, version, place) : null;
+    const detail = line ? detailOf(place, source, line, version) : null;
     return {
       looked,
       line,
@@ -168,7 +168,7 @@ export default function SortQueue({
   const load = useCallback(
     async (id: string) => {
       requested.current.add(id);
-      const response = await fetch(searchPath(source, id, place)).catch(() => null);
+      const response = await fetch(searchPath(place, source, id)).catch(() => null);
       const body = response?.ok
         ? ((await response.json().catch(() => null)) as { lines?: SourceLine[] } | null)
         : null;
@@ -236,7 +236,7 @@ export default function SortQueue({
     setRegenerating(lineId);
     setError(null);
     setNotice(null);
-    const result = await regenerateLine(source, lineId, place);
+    const result = await regenerateLine(place, source, lineId);
     setBusy(null);
     setRegenerating(null);
     if ("error" in result) return setError(fill(t.reports.regenerateFailed, { error: result.error }));

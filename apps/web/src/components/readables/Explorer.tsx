@@ -27,7 +27,6 @@ import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import type { BookFacet } from "@/lib/readables/catalogue";
-import type { TeamView } from "@/lib/teams/view";
 import {
   filterParams,
   filtersFromParams,
@@ -57,7 +56,7 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
-export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
+export function Explorer({ books }: { books: BookFacet[] }) {
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
@@ -250,7 +249,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
       });
 
     return () => controller.abort();
-  }, [filterQuery, page, lang, place.team]);
+  }, [filterQuery, page, place]);
 
   const refetch = useCallback(() => {
     const search = new URLSearchParams(filterQueryRef.current);
@@ -260,7 +259,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
         if (response.ok) setResult((await response.json()) as SearchResult);
       })
       .catch(() => {});
-  }, [lang, place.team]);
+  }, [place]);
 
   /**
    * Fetch these rows again by id and swap them in where they sit, so a row the change moved
@@ -276,7 +275,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.id, (row) => row.id) },
       );
     },
-    [lang, place.team],
+    [place],
   );
 
   // Laid over the row at once, then fetched again for the server's view of it.
@@ -304,9 +303,9 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
   useEffect(() => {
     if (!canRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, place).then(setStatus);
+    void fetchGenerationStatus(place, controller.signal).then(setStatus);
     return () => controller.abort();
-  }, [canRegenerate, lang]);
+  }, [canRegenerate, place]);
 
   /**
    * One page, awaited.
@@ -365,7 +364,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
           }));
         });
     },
-    [refreshRows, lang],
+    [refreshRows, place],
   );
 
   /**
@@ -381,7 +380,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
       .then((response) => response.json())
       .then(({ dirtyFiles }: { dirtyFiles?: string[] }) => clearDirty(dirtyFiles ?? []))
       .catch(() => {});
-  }, [clearDirty, lang]);
+  }, [clearDirty, place]);
 
   const askToRegenerateAll = useCallback(() => {
     if (!result || result.total === 0) return;
@@ -411,7 +410,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
-  }, [result, status, lang]);
+  }, [result, status, place]);
 
   /** Hand the batch to the queue. The ids are the ones the estimate was built from. */
   const startBatch = useCallback(async () => {
@@ -439,7 +438,7 @@ export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, lang]);
+  }, [pendingBatch, place]);
 
   /**
    * The queue, polled.

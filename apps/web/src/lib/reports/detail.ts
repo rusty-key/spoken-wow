@@ -10,7 +10,7 @@
  * readables have `id`, `file` and a `state` - so the reading is done once, here, rather than in
  * a row that would silently render an empty panel if it reached for the wrong pair.
  */
-import { BASE_LANG, withLang, type Lang, type Place } from "@/lib/lang";
+import { withLang, type Place } from "@/lib/lang";
 import { noApiKeyMessage } from "@/lib/no-api-key";
 import type { ResultLine as BookLine } from "@/lib/readables/search";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
@@ -82,11 +82,11 @@ export function reportTargetOf(source: Source, line: SourceLine): string | null 
 }
 
 /** The section's search, narrowed to the one line a report is about. */
-export function searchPath(source: Source, lineId: string, place: Place = { lang: BASE_LANG, team: null }): string {
+export function searchPath(place: Place, source: Source, lineId: string): string {
   return withLang(place, `/api/${source}/search?${new URLSearchParams({ line: lineId, limit: "1" })}`);
 }
 
-export function regeneratePath(source: Source, place: Place = { lang: BASE_LANG, team: null }): string {
+export function regeneratePath(place: Place, source: Source): string {
   return withLang(place, `/api/${source}/regenerate`);
 }
 
@@ -97,11 +97,11 @@ export function regeneratePath(source: Source, place: Place = { lang: BASE_LANG,
  * those words rather than reading as a failure of the line.
  */
 export async function regenerateLine(
+  place: Place,
   source: Source,
   lineId: string,
-  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<{ version: number } | { error: string }> {
-  const response = await fetch(regeneratePath(source, place), {
+  const response = await fetch(regeneratePath(place, source), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ lineId }),
@@ -140,10 +140,10 @@ export function fileOf(source: Source, line: SourceLine): string {
  * change - and without this the browser replays the take that was just overwritten.
  */
 export function detailOf(
+  place: Place,
   source: Source,
   line: SourceLine,
   version?: number,
-  place: Place = { lang: BASE_LANG, team: null },
 ): LineDetail {
   if (source === "quests") return questDetail(line as QuestLine, version, place);
   if (source === "places") return zoneDetail(line as ZoneLine, version, place);

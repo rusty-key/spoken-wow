@@ -64,7 +64,7 @@ export default function ReportDetail({
     setError(null);
     setDone(false);
 
-    const result = await regenerateLine(source, lineId, place);
+    const result = await regenerateLine(place, source, lineId);
     setBusy(false);
     if ("error" in result) return setError(result.error);
 
@@ -87,7 +87,7 @@ export default function ReportDetail({
     );
   }
 
-  const detail = detailOf(source, line, undefined, place);
+  const detail = detailOf(place, source, line);
 
   return (
     <div className="flex flex-col gap-2 px-3 py-3">

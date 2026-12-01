@@ -12,7 +12,7 @@ import { baseCatalogue, catalogue, loadContext } from "@/lib/bosses/catalogue";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { filtersFromParams, type LineFilters } from "@/lib/bosses/filters";
 import { search } from "@/lib/bosses/search";
-import { asPublished, viewedOther } from "@/lib/teams/viewing";
+import { asPublished, refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
 
@@ -60,8 +60,7 @@ export async function GET(request: Request) {
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const page = Math.max(1, Number(params.get("page")) || 1);
-  // Only the team the request acts in: another team's `team` is a 404.
-  const refused = await viewedOther(params, lang);
+  const refused = await refuseUnseenTeam(params, lang);
   if (refused) return refused;
 
   const { entries, context: withRecordings, filters } = await own(lang, filtersFromParams(params));

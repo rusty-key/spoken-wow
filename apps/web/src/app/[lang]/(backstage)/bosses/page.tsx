@@ -1,4 +1,4 @@
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, pageTeam } from "@/lib/lang-server";
 import { requireBackstage } from "@/lib/backstage";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -6,8 +6,6 @@ import { Suspense } from "react";
 import { BossesExplorer } from "@/components/bosses/BossesExplorer";
 import { instanceFacets } from "@/lib/bosses/catalogue";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
-import { viewKey } from "@/lib/teams/view";
-import { teamView } from "@/lib/teams/viewing";
 
 export const metadata: Metadata = { title: "Bosses · Spoken" };
 
@@ -37,13 +35,14 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     );
   }
 
-  const view = await teamView(lang);
+  // A new team starts a fresh explorer: the router would keep one team's rows under the other's address.
+  const team = await pageTeam(lang);
 
   return (
     <AudioPage lang={lang} section="bosses">
       {/* Suspense is required: Explorer calls useSearchParams(). */}
       <Suspense>
-        <BossesExplorer key={viewKey(view)} instances={instances} {...view} />
+        <BossesExplorer key={team ?? ""} instances={instances} />
       </Suspense>
     </AudioPage>
   );

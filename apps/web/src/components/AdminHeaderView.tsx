@@ -25,7 +25,7 @@ const ADMIN_PATHS: Record<AdminTab, string> = {
 };
 
 /** Site administration has no language or team in its address: it spans all of them. */
-export const BACK_PATHS: Record<BackTab, string> = {
+const BACK_PATHS: Record<BackTab, string> = {
   users: "/back",
   teams: "/back/teams",
   "team-releases": "/back/team-releases",
@@ -34,7 +34,6 @@ export const BACK_PATHS: Record<BackTab, string> = {
 
 type TabLink = { href: string; label: string; current: boolean; count?: { value: number; title: string } };
 
-/** A title over a row of tabs, shared by a team's admin pages and the site's. */
 function HeaderShell({
   badge,
   title,
@@ -80,10 +79,7 @@ function HeaderShell({
   );
 }
 
-/**
- * The top of a team's admin pages: the language and team they act on, which the header's switch
- * picks, and the tabs. `team` is the team acted as, since a language can have more than one.
- */
+/** `team` is the team acted as: a language can have more than one. */
 export default function AdminHeaderView({
   lang,
   team,
@@ -120,8 +116,6 @@ export default function AdminHeaderView({
 }
 
 /**
- * The top of the site's own administration, which no team owns.
- *
  * `pendingPacks` and `pendingReleases` are a review page's own count, fresher than the one the
  * header was given when the page first loaded; each replaces that one, so the badges agree with it.
  */

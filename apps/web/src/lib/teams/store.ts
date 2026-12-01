@@ -112,6 +112,12 @@ export async function teamsOf(lang: Lang): Promise<TeamRef[]> {
   return (langs.get(lang) ?? []).flatMap((id) => teams.get(id) ?? []);
 }
 
+/** The team of `lang` a slug names, or its core team (the first teamsOf lists) for null. */
+export async function teamBySlug(lang: Lang, slug: string | null): Promise<TeamRef | undefined> {
+  const teams = await teamsOf(lang);
+  return slug === null ? teams[0] : teams.find((team) => team.slug === slug);
+}
+
 /** Where `team` works on `lang`: its own address, or none for the language's core team. */
 export async function teamPlace(lang: Lang, team: TeamId): Promise<Place> {
   const teams = await teamsOf(lang);

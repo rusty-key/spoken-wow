@@ -86,7 +86,7 @@ function choiceOf(code: string, team?: string | null): string {
 
 /**
  * Every pair of language and team, one entry per language where it has a single team. A pick
- * opens the same page at that team's address (lib/teams/place.ts), the core team's without a
+ * opens the same page at that team's address, the core team's without a
  * prefix. A `page` named the old team's results, so it goes.
  */
 function useHeaderSwitch({ offered }: { offered: Offered[] }) {

@@ -7,7 +7,7 @@
  * always, and the production build is the only thing that catches the difference.
  */
 
-import { BASE_LANG, withLang, type Lang, type Place } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import { noApiKeyMessage } from "@/lib/no-api-key";
 import type { Source } from "@/lib/sections";
 import type { Rate } from "./billing";
@@ -91,8 +91,8 @@ export type GenerationStatusResponse = {
 };
 
 export async function fetchGenerationStatus(
+  place: Place,
   signal?: AbortSignal,
-  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<GenerationStatusResponse | null> {
   try {
     // Per language: which slots have a clone is the page's language's answer.
@@ -133,9 +133,9 @@ export type BatchJobs = {
  * "regenerate all of this" costs, and a figure for the visible fifty would be a lie.
  */
 export async function fetchBatchJobs(
+  place: Place,
   params: URLSearchParams,
   signal?: AbortSignal,
-  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<BatchJobs | null> {
   try {
     const response = await fetch(withLang(place, `/api/quests/search/lines?${params}`), { signal });
@@ -147,9 +147,9 @@ export async function fetchBatchJobs(
 }
 
 export async function regenerate(
+  place: Place,
   lineId: string,
   signal?: AbortSignal,
-  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<RegenerateResponse> {
   let response: Response;
   try {
@@ -252,7 +252,7 @@ export async function queueBatch(
     // failure the quote exists to prevent.
     | { source: "places" | "readables" | "bosses"; lineIds: string[] },
   label: string,
-  place: Place = { lang: BASE_LANG, team: null },
+  place: Place,
 ): Promise<QueuedBatch | { error: string; noKey: boolean } | null> {
   try {
     const response = await fetch(withLang(place, "/api/regenerate/queue"), {
@@ -333,9 +333,9 @@ export async function resumeQueue(place: Place): Promise<void> {
  * screen, and the worst case is a row that comes back marked on the next search.
  */
 export async function clearDirty(
+  place: Place,
   source: string,
   files: string[],
-  place: Place = { lang: BASE_LANG, team: null },
 ): Promise<boolean> {
   try {
     const response = await fetch(withLang(place, "/api/dirty"), {

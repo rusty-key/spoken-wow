@@ -66,7 +66,7 @@ const sessionTeams = cache(async (): Promise<Teams> => {
 });
 
 /** Next's refusal of headers() where there is no request: the worker, a script, a test. */
-function outsideRequest(error: unknown): boolean {
+export function outsideRequest(error: unknown): boolean {
   return error instanceof Error && error.message.includes("was called outside a request scope");
 }
 

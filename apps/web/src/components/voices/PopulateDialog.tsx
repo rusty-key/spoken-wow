@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -72,7 +72,6 @@ export default function PopulateDialog({
   slotLimit: number | null;
   onCloned: (voice: string) => void;
 }) {
-  const lang = useLang();
   const place = usePlace();
   const t = useUiText();
   const words = t.voices;

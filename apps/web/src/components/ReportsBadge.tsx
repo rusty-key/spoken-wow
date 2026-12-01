@@ -13,7 +13,7 @@
  * Fetched on open rather than shipped with the search: a page of rows carries a count each,
  * and the bodies are wanted for the one row somebody clicks.
  */
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { MessageSquareIcon } from "lucide-react";
@@ -48,7 +48,6 @@ type Props = {
 };
 
 export default function ReportsBadge({ source, lineId, count, canTriage }: Props) {
-  const lang = useLang();
   const place = usePlace();
   const [open, setOpen] = useState(false);
   /** Undefined until fetched; the reports, open first, once they are. */

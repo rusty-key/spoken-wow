@@ -14,10 +14,6 @@ export const REST_HEADER = "x-spoken-rest";
 /** The header the middleware hands a request with the address naming its team, as a page's path. */
 export const PAGE_HEADER = "x-spoken-page";
 
-/** A language's core team, which has no slug in the address. */
-export const CORE = "";
-
-/** A team's slug as the address carries it. */
 export const SLUG_SHAPE = "[a-z0-9][a-z0-9-]*";
 
 const SLUG = new RegExp(`^${SLUG_SHAPE}$`);
@@ -31,18 +27,14 @@ export function teamPath(pathname: string): { team: string; lang: string; rest: 
   return { team: first, lang: second, rest: `/${[second, ...more].join("/")}` };
 }
 
-/** The language and team of a page's address; a bare one is English, a language's own its core team. */
-export function placeOf(pathname: string): { lang: string; team: string } {
+/** The language and team of a page's address; a bare one is English, and no team is the core team. */
+export function placeOf(pathname: string): { lang: string; team: string | null } {
   const named = teamPath(pathname);
   if (named) return { lang: named.lang, team: named.team };
   const first = pathname.split("/")[1] ?? "";
-  return { lang: LANG.test(first) ? first : BASE_LANG, team: CORE };
+  return { lang: LANG.test(first) ? first : BASE_LANG, team: null };
 }
 
-/**
- * The rewrites serving `/team/lang/...` from `/lang/...`. The first segment may be no page, no
- * language and none of Next's or the public folder's directories, so no other address is taken.
- */
 /** First segments an address keeps for itself besides the pages: the API, Next's files, the public folder's. */
 const RESERVED = ["api", "_next", "landing", "icons"];
 
@@ -69,6 +61,10 @@ function langParam(sections: string[]): string {
   return `:lang((?!(?:${sections.join("|")})${END})${LANG_SHAPE})`;
 }
 
+/**
+ * The rewrites serving `/team/lang/...` from `/lang/...`. The first segment may be no page and
+ * none of Next's or the public folder's directories, so no other address is taken.
+ */
 export function teamRewrites(sections: string[]) {
   const team = teamParam(sections);
   const lang = langParam(sections);

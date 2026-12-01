@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
 import AudioPlayer from "@/components/AudioPlayer";
 import type { ResultLine } from "@/lib/readables/search";
@@ -19,7 +19,6 @@ type Props = {
 };
 
 export function Player({ line, version, audioRef }: Props) {
-  const lang = useLang();
   const place = usePlace();
   const query = new URLSearchParams();
   if (version !== undefined) query.set("v", String(version));

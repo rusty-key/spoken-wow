@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
 import AudioPlayer from "@/components/AudioPlayer";
 import { canPlay, type ExplorerLine, type ExplorerSection } from "@/components/explorer/section";
@@ -20,7 +20,6 @@ type Props<L extends ExplorerLine> = {
 };
 
 export function Player<L extends ExplorerLine>({ section, line, version, audioRef }: Props<L>) {
-  const lang = useLang();
   const place = usePlace();
   const query = new URLSearchParams();
   if (version !== undefined) query.set("v", String(version));

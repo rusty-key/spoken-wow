@@ -45,7 +45,7 @@ export default function ReportDialog({ subject, onClose }: Props) {
   // is the second half of one decision rather than a case anyone should reach.
   if (!subject || !target) return null;
 
-  const detail = detailOf(subject.source, subject.line, undefined, place);
+  const detail = detailOf(place, subject.source, subject.line);
   const context = [detail.speaker?.name, detail.aside].filter(Boolean).join(" · ");
 
   return (

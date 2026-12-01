@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -68,7 +68,6 @@ function Choice({
  * nobody has answered is answered here, as /npcs would, since a speaker needs a voice.
  */
 export default function AddSpeakerDialog({ line, replace = false, onSaved, onCancel }: Props) {
-  const lang = useLang();
   const place = usePlace();
   const words = useUiText().npc;
   const [npcType, setNpcType] = useState<NpcRowKind>("creature");

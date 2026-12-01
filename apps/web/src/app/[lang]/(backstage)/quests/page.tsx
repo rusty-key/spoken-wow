@@ -3,24 +3,23 @@ import { Suspense } from "react";
 
 import Explorer from "@/components/Explorer";
 import { facets } from "@/lib/facets";
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, pageTeam } from "@/lib/lang-server";
 import { requireBackstage } from "@/lib/backstage";
 import AudioPage from "@/components/catalogue/AudioPage";
-import { viewKey } from "@/lib/teams/view";
-import { teamView } from "@/lib/teams/viewing";
 
 export const metadata: Metadata = { title: "Quests · Spoken" };
 
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
   await requireBackstage(lang);
-  const view = await teamView(lang);
+  // A new team starts a fresh explorer: the router would keep one team's rows under the other's address.
+  const team = await pageTeam(lang);
   // Read here rather than fetched, so the filters are there on first paint.
   return (
     <AudioPage lang={lang} section="quests">
       {/* The explorer places its own search (in the column) and table (full width). */}
       <Suspense>
-        <Explorer key={viewKey(view)} facets={await facets(lang)} {...view} />
+        <Explorer key={team ?? ""} facets={await facets(lang)} />
       </Suspense>
     </AudioPage>
   );

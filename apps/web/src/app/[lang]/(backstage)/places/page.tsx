@@ -1,4 +1,4 @@
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, pageTeam } from "@/lib/lang-server";
 import { requireBackstage } from "@/lib/backstage";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -6,8 +6,6 @@ import { Suspense } from "react";
 import { PlacesExplorer } from "@/components/places/PlacesExplorer";
 import { isCorpusEmpty, zoneFacets } from "@/lib/places/catalogue";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
-import { viewKey } from "@/lib/teams/view";
-import { teamView } from "@/lib/teams/viewing";
 
 export const metadata: Metadata = { title: "Places · Spoken" };
 
@@ -44,14 +42,15 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     );
   }
 
-  const view = await teamView(lang);
+  // A new team starts a fresh explorer: the router would keep one team's rows under the other's address.
+  const team = await pageTeam(lang);
 
   return (
     <AudioPage lang={lang} section="places">
       {/* Suspense is required: Explorer calls useSearchParams(). */}
       {/* Outside the column: the explorer places its own search (capped) and table (wide). */}
       <Suspense>
-        <PlacesExplorer key={viewKey(view)} zones={zones} {...view} />
+        <PlacesExplorer key={team ?? ""} zones={zones} />
       </Suspense>
     </AudioPage>
   );

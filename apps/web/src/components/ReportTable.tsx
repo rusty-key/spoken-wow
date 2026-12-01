@@ -12,7 +12,7 @@
  * Never renders `ip`: it is the rate limiter's key and nothing else, and a triager reading a
  * stranger's address serves no purpose that reading their report does not.
  */
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { localeHref } from "@/lib/lang";
 import Link from "@/components/LocaleLink";
@@ -138,7 +138,6 @@ export default function ReportTable({
   // No facets: the table plays lines, it does not narrow to them.
   const places = placesSection([], t.sectionLabels.places);
   const bosses = bossesSection([], t.sectionLabels.bosses);
-  const lang = useLang();
   const place = usePlace();
   const [resolved, setResolved] = useState<Record<number, Report>>({});
   /** Reports with a resolution in flight. A set, because a group resolves all of its at once. */
@@ -185,7 +184,7 @@ export default function ReportTable({
       if (known && !fresh) return known;
 
       const request = (async () => {
-        const response = await fetch(searchPath(reportSource, lineId, place)).catch(() => null);
+        const response = await fetch(searchPath(place, reportSource, lineId)).catch(() => null);
         const body = response?.ok
           ? ((await response.json().catch(() => null)) as { lines?: SourceLine[] } | null)
           : null;

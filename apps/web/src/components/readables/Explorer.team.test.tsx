@@ -5,11 +5,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
 import type { ResultLine, SearchResult } from "@/lib/readables/search";
-import type { ViewedTeam } from "@/lib/teams/viewing";
 
 import { Explorer } from "./Explorer";
 
-// The page's address: another team's view is that team's own address.
+// The page's address, which names its team.
 const address = vi.hoisted(() => ({ path: "/deDE/readables" }));
 
 vi.mock("next/navigation", () => ({
@@ -78,16 +77,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const teams = [
-  { id: "t-main", slug: "main-crew", name: "Main Crew" },
-  { id: "t-second", slug: "second-crew", name: "Second Crew" },
-];
-
-function explorer(viewed: ViewedTeam | null) {
-  address.path = viewed && viewed.slug !== "second-crew" ? `/${viewed.slug}/deDE/readables` : "/deDE/readables";
+/** The explorer at a team's address, or the core team's (null), which names no team. */
+function explorer(team: string | null) {
+  address.path = team ? `/${team}/deDE/readables` : "/deDE/readables";
   render(
     <LangProvider lang="deDE">
-      <Explorer books={[]} teams={viewed ? teams : []} viewed={viewed} home="second-crew" />
+      <Explorer books={[]} />
     </LangProvider>,
   );
 }
@@ -96,7 +91,7 @@ const named = (name: RegExp) => screen.queryAllByRole("button", { name });
 const audioSrc = () => document.querySelector("audio")?.getAttribute("src") ?? null;
 
 test("a team's address names its team in every call and every take", async () => {
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: true });
+  explorer("main-crew");
   await userEvent.setup().click(await screen.findByRole("button", { name: "Play page 1 of Ein Brief" }));
   await waitFor(() => expect(audioSrc()).not.toBeNull());
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useLang, usePlace } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { signIn, signOut } from "@/lib/auth-client";
 import { localeHref } from "@/lib/lang";
@@ -20,7 +20,6 @@ import { useLandingSession } from "./useLandingSession";
 export default function LoginPanel() {
   const t = useSiteText().login;
   const router = useRouter();
-  const lang = useLang();
   const place = usePlace();
   const { session, pending: loading } = useLandingSession();
   const [email, setEmail] = useState("");

@@ -36,7 +36,7 @@ export function useClearDirty(source: Source): DirtyClearing {
     (files: string[]) => {
       if (!files.length) return;
       setCleared((current) => new Set([...current, ...files]));
-      void clearDirty(source, files, place).then((ok) => {
+      void clearDirty(place, source, files).then((ok) => {
         if (ok) return;
         setCleared((current) => {
           const next = new Set(current);
