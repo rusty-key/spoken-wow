@@ -5,12 +5,12 @@ import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
 import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
-import { IconAlert, IconCheck, IconGear, IconX } from '../components/Icons'
-import { JobBar } from '../components/JobBar'
+import { IconGear } from '../components/Icons'
 import { NoGame } from '../components/EmptyGames'
 import { NotesModal } from '../components/NotesModal'
 import { PackRow } from '../components/PackRow'
 import { formatBytes, formatDate, formatNames } from '../format'
+import { questsPlan } from '../pack-plan'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
 import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
@@ -214,7 +214,8 @@ function AuthorRows({ heading, rows, gameId, writable }: { heading: string | nul
         if (section !== 'quests') return own.map((p) => <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />)
         const bundle = own.find((p) => p.pack === 'all') ?? null
         const sides = own.filter((p) => p.pack !== 'all')
-        if (sides.length > 0) return <QuestsRow key="quests" bundle={bundle} sides={sides} gameId={gameId} writable={writable} />
+        // Keyed by its products: another language's row must not inherit these ticks.
+        if (sides.length > 0) return <QuestsRow key={sides.map((p) => p.id).join()} bundle={bundle} sides={sides} gameId={gameId} writable={writable} />
         return bundle && <VoiceRow key={bundle.id} product={bundle} gameId={gameId} writable={writable} />
       })}
     </>
@@ -226,18 +227,17 @@ function packName(p: Product): string {
   return S.voices.sections[p.section ?? 'quests'].title
 }
 
-/** With every part ticked and none installed, Install takes the bundle: one download instead of four. */
 function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null; sides: Product[]; gameId: string; writable: boolean }): ReactNode {
-  const { state, actions } = useStore()
-  const stateOf = (p: Product): ProductStatus['state'] => statusOf(state, gameId, p.id)?.state ?? 'not-installed'
-  // The bundle's folders are its parts' folders, so an installed bundle is every part installed.
-  const bundleState = bundle ? stateOf(bundle) : 'not-installed'
-  const partState = (p: Product): ProductStatus['state'] => (bundleState !== 'not-installed' ? bundleState : stateOf(p))
-  const installed = sides.filter((p) => partState(p) !== 'not-installed')
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set((installed.length > 0 ? installed : sides).map((p) => p.id)))
+  const { state } = useStore()
+  const status = (id: string): ProductStatus | undefined => statusOf(state, gameId, id)
+  const released = (id: string): boolean => !!latestOf(state, gameId, id)
+  // Until the player ticks something, the ticks follow what is on disk, so statuses that arrive late still count.
+  const [edited, setEdited] = useState<ReadonlySet<string> | null>(null)
+  const onDisk = questsPlan(bundle, sides, new Set(sides.map((p) => p.id)), status, released).installed
+  const ticked = edited ?? new Set((onDisk.length > 0 ? onDisk : sides).map((p) => p.id))
+  const plan = questsPlan(bundle, sides, ticked, status, released)
   const [open, setOpen] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const popRef = useRef<HTMLDivElement>(null)
+  const popRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -248,110 +248,39 @@ function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const chosen = sides.filter((p) => ticked.has(p.id))
-  const whole = chosen.length === sides.length
-  const present = chosen.filter((p) => partState(p) !== 'not-installed')
-  const missing = chosen.filter((p) => partState(p) === 'not-installed')
-  const stale = chosen.filter((p) => partState(p) === 'update-available')
-  const useBundle = !!bundle && whole && (bundleState !== 'not-installed' || present.length === 0)
-  const members = useBundle ? [bundle] : chosen
-  const job = [bundle, ...sides].map((p) => p && state.jobs[jobKey(gameId, p.id)]).find((j) => j && jobBusy(j))
-  const failed = [bundle, ...sides].map((p) => p && { p, j: state.jobs[jobKey(gameId, p.id)] }).find((x) => x?.j?.phase === 'error')
-  const latest = latestOf(state, gameId, (members[0] ?? sides[0]!).id)
-  const bytes = (ps: (Product | null)[]): number => ps.reduce((sum, p) => sum + (p ? (latestOf(state, gameId, p.id)?.assetSize ?? 0) : 0), 0)
-  const size = formatBytes(bytes(useBundle ? [bundle] : chosen))
-  const maker = makerOf(sides[0]!)
-  const reason = writable ? null : S.common.readOnly
-
-  const run = (fn: (id: string) => Promise<unknown>, ps: Product[]): void => {
-    void (async () => {
-      for (const p of ps) await fn(p.id)
-    })()
-  }
-  const install = (): void => run((id) => actions.install(gameId, id), useBundle ? [bundle!] : missing)
-  const update = (): void => run((id) => actions.install(gameId, id), bundleState === 'update-available' ? [bundle!] : stale)
-  const remove = (): void => run((id) => actions.uninstall(gameId, id), bundleState !== 'not-installed' ? [bundle!] : present)
-
-  const all = present.length === chosen.length && chosen.length > 0
-  const badge = !all ? null : stale.length > 0 ? (
-    <span className="badge badge-warn">
-      <IconAlert size={13} />
-      {S.voices.badge.update}
-    </span>
-  ) : (
-    <span className="badge badge-ok">
-      <IconCheck size={13} />
-      {S.voices.badge.installed}
-    </span>
-  )
-  const progress = present.length === 0 ? S.voices.notInstalled : all ? null : S.voices.partsInstalled(present.length, chosen.length)
-  const dated = formatDate(latest?.publishedAt)
-
-  let action: ReactNode
-  if (job) action = <JobBar job={job} size="sm" onCancel={() => actions.cancel(job.jobId)} />
-  else if (!latest) action = <span className="muted">{S.common.notReleased}</span>
-  else if (confirm)
-    action = (
-      <span className="inline-confirm">
-        <span>{S.voices.confirmRemove}</span>
-        <button
-          type="button"
-          className="btn btn-danger btn-sm"
-          onClick={() => {
-            setConfirm(false)
-            remove()
-          }}
-        >
-          {S.common.remove}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => setConfirm(false)}>
-          {S.common.keep}
-        </button>
-      </span>
-    )
-  else
-    action = (
-      <span className="row-buttons">
-        {missing.length > 0 && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={install}>
-            {S.voices.install}
-          </button>
-        )}
-        {stale.length > 0 && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={update}>
-            {S.voices.update}
-          </button>
-        )}
-        {present.length > 0 && (
-          <button type="button" className="btn btn-sm" disabled={!!reason} onClick={() => setConfirm(true)}>
-            {S.common.remove}
-          </button>
-        )}
-      </span>
-    )
-
+  const whole = plan.chosen.length === sides.length
+  const lead = plan.viaBundle && bundle ? bundle : (plan.chosen[0] ?? sides[0]!)
+  const bytes = (ps: readonly Product[]): number => ps.reduce((sum, p) => sum + (latestOf(state, gameId, p.id)?.assetSize ?? 0), 0)
+  const size = bytes(lead === bundle ? [lead] : plan.chosen)
+  const all = plan.installed.length === plan.chosen.length
+  const progress = plan.installed.length === 0 ? S.voices.notInstalled : all ? null : S.voices.partsInstalled(plan.installed.length, plan.chosen.length)
   const toggle = (id: string, on: boolean): void => {
     const next = new Set(ticked)
     if (on) next.add(id)
     else next.delete(id)
-    setTicked(next)
+    setEdited(next)
   }
 
   return (
-    <li className="row pack-row">
-      <div className="row-main">
-        <span className="row-title row-title-parts">
+    <PackRow
+      gameId={gameId}
+      productId={lead.id}
+      productIds={[...(bundle ? [bundle.id] : []), ...sides.map((p) => p.id)]}
+      writable={writable}
+      released={plan.released}
+      plan={plan}
+      title={
+        <span className="row-title-parts">
           {S.voices.sections.quests.title}
-          {!whole && <span className="row-parts">{chosen.map(packName).join(', ')}</span>}
+          {!whole && <span className="row-parts">{plan.chosen.map(packName).join(', ')}</span>}
           <span className="parts" ref={popRef}>
             <button type="button" className="icon-btn icon-btn-sm" aria-label={S.voices.parts} title={S.voices.parts} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               <IconGear size={15} />
             </button>
             {open && (
-              <div className="parts-pop" role="group" aria-label={S.voices.parts}>
+              <span className="parts-pop" role="group" aria-label={S.voices.parts}>
                 {sides.map((p) => {
                   const on = ticked.has(p.id)
-                  const st = partState(p)
                   return (
                     <label key={p.id} className="switch parts-item">
                       <input type="checkbox" checked={on} disabled={on && ticked.size === 1} onChange={(e) => toggle(p.id, e.target.checked)} />
@@ -360,35 +289,26 @@ function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null
                         <span className="switch-label">{packName(p)}</span>
                         <span className="switch-text">
                           {formatBytes(bytes([p]))}
-                          {st !== 'not-installed' ? ` · ${S.voices.badge.installed}` : ''}
+                          {plan.partState(p) !== 'not-installed' ? ` · ${S.voices.badge.installed}` : ''}
                         </span>
                       </span>
                     </label>
                   )
                 })}
-              </div>
+              </span>
             )}
           </span>
         </span>
-        <span className="row-text">
-          {maker ? `${S.voices.by(maker)} · ` : ''}
-          {latest ? `${size} · ` : ''}
-          {progress ? `${progress}${dated ? ' · ' : ''}` : ''}
-          {dated}
-        </span>
-        {failed?.j && (
-          <span className="row-error" role="alert">
-            <IconAlert size={14} />
-            {failed.j.message ?? S.jobs.error}
-            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.common.dismiss} onClick={() => actions.dismissJob(jobKey(gameId, failed.p!.id))}>
-              <IconX size={13} />
-            </button>
-          </span>
-        )}
-      </div>
-      {!job && badge}
-      <div className="row-action">{action}</div>
-    </li>
+      }
+      text={
+        <>
+          {rowMaker(sides[0]!)}
+          {size > 0 ? `${formatBytes(size)} · ` : ''}
+          {progress ?? installedText(status(lead.id))}
+          <Release gameId={gameId} product={lead} title={S.voices.sections.quests.title} />
+        </>
+      }
+    />
   )
 }
 
@@ -399,24 +319,22 @@ function makerOf(p: Product): string | null {
   return team && people ? S.voices.teamWith(team, people) : (team ?? people)
 }
 
+function installedText(status: ProductStatus | undefined): string {
+  return status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.badge.installed
+}
+
+function rowMaker(p: Product): string {
+  const maker = makerOf(p)
+  return maker ? `${S.voices.by(maker)} · ` : ''
+}
+
 function VoiceRow({ product, gameId, writable }: { product: Product; gameId: string; writable: boolean }): ReactNode {
   const { state } = useStore()
   const status = statusOf(state, gameId, product.id)
   const latest = latestOf(state, gameId, product.id)
-  const s = status?.state ?? 'not-installed'
-  const present = s !== 'not-installed'
-  const channel = isChannelRelease(latest)
+  const present = (status?.state ?? 'not-installed') !== 'not-installed'
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
-  const dated = formatDate(latest?.publishedAt)
-  const latestLabel = channel ? dated : (latest?.version ?? '')
-  // Every state shows some release, so its notes stay reachable.
-  const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
-  const maker = makerOf(product)
   const title = packName(product)
-  const notes = latest?.notes ?? ''
-  // Here, not in the link: the link moves when an update finishes, and open notes must survive it.
-  const [notesOpen, setNotesOpen] = useState(false)
-  const closeNotes = useCallback(() => setNotesOpen(false), [])
   return (
     <PackRow
       gameId={gameId}
@@ -426,25 +344,44 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
       title={title}
       text={
         <>
-          {maker ? `${S.voices.by(maker)} · ` : ''}
+          {rowMaker(product)}
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
-          {latest && release ? (
-            <>
-              {s === 'update-available' ? ' → ' : ' · '}
-              {notes ? (
-                <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${release}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
-                  {release}
-                </button>
-              ) : (
-                release
-              )}
-            </>
-          ) : null}
-          {/* Out of the row: a dialog inside its text would sit in a <span> in an <li>. */}
-          {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={closeNotes} />, document.body)}
+          <Release gameId={gameId} product={product} title={title} />
         </>
       }
     />
+  )
+}
+
+/** A row's release, which opens its notes. Always rendered, so open notes survive an update finishing. */
+function Release({ gameId, product, title }: { gameId: string; product: Product; title: string }): ReactNode {
+  const { state } = useStore()
+  const [notesOpen, setNotesOpen] = useState(false)
+  const closeNotes = useCallback(() => setNotesOpen(false), [])
+  const latest = latestOf(state, gameId, product.id)
+  const s = statusOf(state, gameId, product.id)?.state ?? 'not-installed'
+  const dated = formatDate(latest?.publishedAt)
+  const latestLabel = isChannelRelease(latest) ? dated : (latest?.version ?? '')
+  // Every state shows some release, so its notes stay reachable.
+  const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
+  const notes = latest?.notes ?? ''
+  return (
+    <>
+      {latest && release ? (
+        <>
+          {s === 'update-available' ? ' → ' : ' · '}
+          {notes ? (
+            <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${release}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
+              {release}
+            </button>
+          ) : (
+            release
+          )}
+        </>
+      ) : null}
+      {/* Out of the row: a dialog inside its text would sit in a <span> in an <li>. */}
+      {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={closeNotes} />, document.body)}
+    </>
   )
 }

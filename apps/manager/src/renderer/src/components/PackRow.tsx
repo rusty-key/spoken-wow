@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
+import type { JobProgress } from '@shared/types'
 import { jobBusy, statusOf } from '../catalog'
+import { singlePlan, type RowPlan } from '../pack-plan'
 import { jobKey, useStore } from '../store'
 import { S } from '../strings'
 import { IconAlert, IconCheck, IconLink, IconX } from './Icons'
@@ -14,6 +16,10 @@ interface Props {
   blockedReason?: string | null
   /** False when there is nothing to install and nothing installed. */
   released: boolean
+  /** For a row over several products: what it shows and what its buttons act on. */
+  plan?: RowPlan
+  /** Every product whose jobs the row shows, for a row over several. */
+  productIds?: readonly string[]
   title: ReactNode
   /** The first muted line under the title. */
   text: ReactNode
@@ -22,16 +28,19 @@ interface Props {
 }
 
 /** One pack in a list: title, state badge, and Install / Update / Remove or the job's progress bar. */
-export function PackRow({ gameId, productId, writable, blockedReason, released, title, text, children }: Props): ReactNode {
+export function PackRow({ gameId, productId, writable, blockedReason, released, plan: given, productIds, title, text, children }: Props): ReactNode {
   const { state, actions } = useStore()
   const [confirm, setConfirm] = useState(false)
   const status = statusOf(state, gameId, productId)
-  const job = state.jobs[jobKey(gameId, productId)]
-  const busy = jobBusy(job)
-  const s = status?.state ?? 'not-installed'
-  const present = s !== 'not-installed'
+  const plan = given ?? singlePlan(productId, status, released)
+  const ids = productIds ?? [productId]
+  const jobOf = (id: string): JobProgress | undefined => state.jobs[jobKey(gameId, id)]
+  const job = ids.map(jobOf).find(jobBusy)
+  const failedId = ids.find((id) => jobOf(id)?.phase === 'error')
+  const failed = failedId ? jobOf(failedId) : undefined
   const reason = blockedReason ?? (writable ? null : S.common.readOnly)
 
+  const s = plan.state
   const badge =
     s === 'up-to-date' ? (
       <span className="badge badge-ok">
@@ -54,22 +63,25 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
       <span className="badge badge-muted">{S.voices.badge.unknown}</span>
     ) : null
 
-  const label = (base: string): string => (status?.needsSpoken ? S.voices.withSpoken(base) : base)
-  const install = (): void => void actions.install(gameId, productId)
-  const repair = (): void => void actions.repair(gameId, productId)
-  const retry = (): void => {
-    if (job?.action === 'uninstall') void actions.uninstall(gameId, productId)
-    else if (job?.action === 'repair') repair()
-    else install()
+  const label = (base: string): string => (plan.needsSpoken ? S.voices.withSpoken(base) : base)
+  // One after another: two jobs at once would race over the same AddOns folder.
+  const run = (targets: readonly string[], fn: (id: string) => Promise<unknown>): void => {
+    void (async () => {
+      for (const id of targets) await fn(id)
+    })()
   }
-  // Installed by hand: a repair needs to know the version, an update puts the newest one over it. With no release
-  // there is nothing to repair from, only to remove.
-  const canRepair = released && present && (s !== 'unknown' || !!status?.installedVersion)
+  const install = (targets: readonly string[]): void => run(targets, (id) => actions.install(gameId, id))
+  const retry = (): void => {
+    if (!failedId) return
+    if (failed?.action === 'uninstall') void actions.uninstall(gameId, failedId)
+    else if (failed?.action === 'repair') void actions.repair(gameId, failedId)
+    else void actions.install(gameId, failedId)
+  }
 
   let action: ReactNode
-  if (busy) {
+  if (job) {
     action = <JobBar job={job} size="sm" onCancel={() => actions.cancel(job.jobId)} />
-  } else if (!released && !present) {
+  } else if (!plan.released && !plan.present) {
     action = <span className="muted">{S.common.notReleased}</span>
   } else if (confirm) {
     action = (
@@ -80,7 +92,7 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
           className="btn btn-danger btn-sm"
           onClick={() => {
             setConfirm(false)
-            void actions.uninstall(gameId, productId)
+            run(plan.remove, (id) => actions.uninstall(gameId, id))
           }}
         >
           {S.common.remove}
@@ -90,27 +102,27 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
         </button>
       </span>
     )
-  } else if (s === 'linked') {
+  } else if (plan.linked) {
     action = null
   } else {
     action = (
       <span className="row-buttons">
-        {s === 'not-installed' && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={install}>
+        {plan.install.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={() => install(plan.install)}>
             {label(S.voices.install)}
           </button>
         )}
-        {(s === 'update-available' || (s === 'unknown' && released)) && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={install}>
+        {plan.update.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={() => install(plan.update)}>
             {label(S.voices.update)}
           </button>
         )}
-        {canRepair && (
-          <button type="button" className="btn btn-sm" disabled={!!reason} onClick={repair}>
+        {plan.repair.length > 0 && (
+          <button type="button" className="btn btn-sm" disabled={!!reason} onClick={() => run(plan.repair, (id) => actions.repair(gameId, id))}>
             {S.common.repair}
           </button>
         )}
-        {present && (
+        {plan.remove.length > 0 && (
           <button type="button" className="btn btn-sm" disabled={!!reason} onClick={() => setConfirm(true)}>
             {S.common.remove}
           </button>
@@ -125,26 +137,26 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
         <span className="row-title">{title}</span>
         <span className="row-text">{text}</span>
         {children}
-        {reason && !busy && s !== 'linked' && (
+        {reason && !job && !plan.linked && (
           <span className="row-note">
             <IconAlert size={14} />
             {reason}
           </span>
         )}
-        {job?.phase === 'error' && (
+        {failed && failedId && (
           <span className="row-error" role="alert">
             <IconAlert size={14} />
-            {job.message ?? S.jobs.error}
+            {failed.message ?? S.jobs.error}
             <button type="button" className="link" onClick={retry}>
               {S.common.retry}
             </button>
-            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.common.dismiss} onClick={() => actions.dismissJob(jobKey(gameId, productId))}>
+            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.common.dismiss} onClick={() => actions.dismissJob(jobKey(gameId, failedId))}>
               <IconX size={13} />
             </button>
           </span>
         )}
       </div>
-      {!busy && badge}
+      {!job && badge}
       <div className="row-action">{action}</div>
     </li>
   )

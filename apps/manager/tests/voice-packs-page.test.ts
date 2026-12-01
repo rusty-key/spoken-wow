@@ -63,7 +63,7 @@ function draw(state: State): string {
 /** The rows titled `title`, every team's, in the order the list shows them. */
 function section(html: string, title: string): string {
   const rows = html.split('<li class="row pack-row">').slice(1).map((r) => r.slice(0, r.indexOf('</li>')))
-  const titled = rows.filter((r) => r.includes(`<span class="row-title">${title}</span>`))
+  const titled = rows.filter((r) => r.includes(`<span class="row-title">${title}</span>`) || r.includes(`<span class="row-title"><span class="row-title-parts">${title}<`))
   expect(titled.length).toBeGreaterThan(0)
   return titled.join('\n')
 }
@@ -363,5 +363,42 @@ describe('Install All with several teams', () => {
     setUiLanguage('zhCN')
     const html = renderToStaticMarkup(createElement(InstallAllConfirm, { plan: planFor('plPL'), lang: 'Polski', size: '~1 MB', onPick: () => undefined, onInstall: () => undefined, onCancel: () => undefined }))
     expect(html).toContain('安装哪个团队的语音包？')
+  })
+})
+
+describe('Voice Packs: a team\'s quests', () => {
+  const sides = (lang: string, suffix: string, team: ChannelTeam | null) =>
+    Object.fromEntries((['alliance', 'horde', 'shared', 'gossip'] as QuestsSide[]).map((s) => [`SpokenQuestsAudio${s[0]!.toUpperCase()}${s.slice(1)}_${lang}${suffix}`, at(lang, 'quests', s, team)]))
+  const QUESTS: ChannelListing = { packs: { ...sides('deDE', '_stimmen', STIMMEN), ...sides('frFR', '_stimmen', STIMMEN) }, languages: {} }
+  const on = (id: string, state: ProductStatus['state'] = 'up-to-date'): ProductStatus => ({ gameId: GAME.id, productId: id, state, installedVersion: '1.0.0', installedFolders: [] })
+
+  it('is one Quests row with a cog, not a row per part', () => {
+    const html = draw(stateFor(QUESTS, { voiceLanguage: 'deDE' }))
+    const quests = section(html, 'Quests')
+    expect(quests).toContain('aria-label="Choose Parts"')
+    for (const part of ['Alliance', 'Horde', 'Shared', 'Gossip']) expect(html).not.toContain(`<span class="row-title">${part}</span>`)
+  })
+
+  it('ticks the parts on disk, shows Remove for them and Install for none', () => {
+    const state = stateFor(QUESTS, { voiceLanguage: 'deDE' })
+    const quests = section(draw({ ...state, statuses: { [GAME.id]: [on('quests-audio-alliance-deDE-stimmen')] } }), 'Quests')
+    expect(quests).toContain('Alliance')
+    expect(quests).toContain('>Remove</button>')
+    expect(quests).not.toContain('>Install</button>')
+  })
+
+  it('keeps Remove for installed parts that have no release left', () => {
+    const state = stateFor(QUESTS, { voiceLanguage: 'deDE' })
+    const bare = { ...state, catalog: { ...state.catalog, releases: {} }, statuses: { [GAME.id]: [on('quests-audio-horde-deDE-stimmen', 'unknown')] } }
+    const quests = section(draw(bare), 'Quests')
+    expect(quests).toContain('>Remove</button>')
+    expect(quests).not.toContain('Not Released Yet')
+  })
+
+  it('shows a linked part as linked, with nothing to press', () => {
+    const state = stateFor(QUESTS, { voiceLanguage: 'deDE' })
+    const quests = section(draw({ ...state, statuses: { [GAME.id]: [on('quests-audio-gossip-deDE-stimmen', 'linked')] } }), 'Quests')
+    expect(quests).toContain('Linked')
+    expect(quests).not.toContain('>Remove</button>')
   })
 })
