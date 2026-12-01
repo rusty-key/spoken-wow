@@ -271,7 +271,7 @@ elif args.mode == "build":
         pack_stems(corpus, load_sides(args.factions), args.pack, load_aliases(args.aliases))
     # Barks are NPCs talking, as gossip is, and belong to no quest's side.
     if args.pack == "gossip":
-        include |= {stem for stem in stored_stems(stored_files(args.store)) if stem.startswith("barks/")}
+        include |= {stem for stem in stored_stems(stored_files(args.store)) if stem.split("/", 1)[0].startswith("barks")}
     barks = None
     if args.barks:
         import json as _json

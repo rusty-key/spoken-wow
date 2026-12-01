@@ -73,3 +73,9 @@ def test_a_creature_with_a_voice_of_its_own_keeps_its_set_and_so_the_game_s_voic
     tables = bark_tables(data, audio(1, 2, 3, 5))
     assert tables["BarkSetByNPCID"] == {300: 3776}
     assert 3776 not in tables["BarkPoolsBySet"]
+
+
+def test_the_quieter_copies_a_pack_carries_are_named():
+    stems = audio(1, 2, 3, 5) | {"barks-mid/n1-orc-female-v1", "barks-far/n1-orc-female-v1"}
+    assert bark_tables(ORC, stems)["BarkLevels"] == ["mid", "far"]
+    assert bark_tables(ORC, audio(1, 2, 3, 5))["BarkLevels"] == []
