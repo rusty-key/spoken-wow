@@ -84,7 +84,7 @@ const teams = [
 ];
 
 function explorer(viewed: ViewedTeam | null) {
-  address.path = viewed && !viewed.own ? `/${viewed.slug}/deDE/readables` : "/deDE/readables";
+  address.path = viewed && viewed.slug !== "second-crew" ? `/${viewed.slug}/deDE/readables` : "/deDE/readables";
   render(
     <LangProvider lang="deDE">
       <Explorer books={[]} teams={viewed ? teams : []} viewed={viewed} home="second-crew" />
@@ -95,8 +95,8 @@ function explorer(viewed: ViewedTeam | null) {
 const named = (name: RegExp) => screen.queryAllByRole("button", { name });
 const audioSrc = () => document.querySelector("audio")?.getAttribute("src") ?? null;
 
-test("another team's view asks for its pages and plays its takes, with no write or report", async () => {
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: false });
+test("a team's address names its team in every call and every take", async () => {
+  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: true });
   await userEvent.setup().click(await screen.findByRole("button", { name: "Play page 1 of Ein Brief" }));
   await waitFor(() => expect(audioSrc()).not.toBeNull());
 
@@ -104,13 +104,9 @@ test("another team's view asks for its pages and plays its takes, with no write 
   expect(searches).not.toHaveLength(0);
   for (const url of searches) expect(new URL(url, "http://x").searchParams.get("team")).toBe("main-crew");
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
-  expect(named(/^Override/)).toHaveLength(0);
-  expect(named(/regenerate/i)).toHaveLength(0);
-  expect(named(/^Report /)).toHaveLength(0);
-  expect(named(/^Edit the text/)).toHaveLength(1);
 });
 
-test("the visitor's own view keeps every control and sends no team", async () => {
+test("the core team's address keeps every control and sends no team", async () => {
   explorer(null);
   await screen.findByRole("button", { name: "Play page 1 of Ein Brief" });
 

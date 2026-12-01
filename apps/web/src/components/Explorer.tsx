@@ -20,7 +20,6 @@ import OverrideDialog from "./OverrideDialog";
 import RegenerateDialog, { type PendingBatch } from "./RegenerateDialog";
 import RegenerationPanel from "./RegenerationPanel";
 import SearchBar from "./SearchBar";
-import TeamNote from "./TeamNote";
 import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
@@ -55,7 +54,7 @@ import type { Filter, LineFilters, ResultLine, SearchResult } from "@/lib/search
 import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { type Pending, receive, target, write } from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import { isOwn, type TeamView } from "@/lib/teams/view";
+import type { TeamView } from "@/lib/teams/view";
 
 /** What a line's Regenerate button is doing, keyed by lineId. */
 export type LineState =
@@ -114,7 +113,7 @@ function questNarrowing(line: ResultLine) {
   return { q: String(line.questId), filter: "quest", type: undefined };
 }
 
-export default function Explorer({ facets, viewed }: { facets: Facets } & TeamView) {
+export default function Explorer({ facets }: { facets: Facets } & TeamView) {
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
@@ -125,18 +124,14 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
 
   // Read once here and drilled down, rather than a hook per row: a page renders fifty
   // LineRows and the answer is the same for all of them.
-  //
-  // Team-specific writes target the acting team, so another team's view hides them. Names
-  // and speakers are shared.
   const may = useCan();
-  const own = isOwn(viewed);
-  const showRegenerate = own && may("regenerate");
+  const showRegenerate = may("regenerate");
   const canName = may("text");
-  const canTriage = own && triages(may);
+  const canTriage = triages(may);
   // Ignoring hides a line from everyone and takes it out of the module, which is the reach
   // the generation settings have rather than the reach a rewrite has. Same gate as the API.
   const canConfigure = canConfigureGeneration(session?.user.role);
-  const canIgnore = own && may("ignore");
+  const canIgnore = may("ignore");
   // Who speaks a line holds in every language, as an NPC's answer does: admins only, as the API.
   const canSpeakers = isAdmin(session?.user.role);
 
@@ -852,12 +847,11 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
 
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
   const showMadeBy = result?.madeBy !== undefined;
-  const showRecordings = own && result?.recordable === true;
+  const showRecordings = result?.recordable === true;
 
   return (
     <>
       <div className="bs-wide">
-        <TeamNote viewed={viewed} />
 
         <SearchBar
           ref={searchInput}
@@ -985,7 +979,7 @@ export default function Explorer({ facets, viewed }: { facets: Facets } & TeamVi
                       onAddSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: false }) : null}
                       onReplaceSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: true }) : null}
                       onRemoveSpeaker={canSpeakers ? (l) => void removeSpeaker(l) : null}
-                      onReport={own ? setReporting : null}
+                      onReport={setReporting}
                       onRegenerate={regenerateLine}
                       onRestored={handleRestored}
                       onNarrowToQuest={narrowToQuest}

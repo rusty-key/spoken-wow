@@ -605,10 +605,6 @@ const frFR: Dictionary = {
       failed: "Cela n'est pas passé, réessayez.",
       changedLine: "L'original a changé depuis votre substitution.",
     },
-    /** Les prises qu'une page fait écouter, quand ce n'est pas votre propre équipe. */
-    team: {
-      listening: "Vous écoutez {name}. Leurs prises sont jouées ; leur travail leur appartient.",
-    },
     /** Les maps de libellés qu'offrent les filtres, indexées par la valeur du corpus. */
     facets: {
       source: {

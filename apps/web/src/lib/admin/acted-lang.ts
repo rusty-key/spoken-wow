@@ -3,7 +3,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { isLang, localeHref, type Lang } from "@/lib/lang";
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, requireSeenTeam } from "@/lib/lang-server";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -15,7 +15,10 @@ type Query = Record<string, string | string[] | undefined>;
 export async function adminLang(params: Promise<{ lang: string }>, query: Query, path: string): Promise<Lang> {
   const lang = await pageLang(params);
   const asked = query.lang;
-  if (asked === undefined) return lang;
+  if (asked === undefined) {
+    await requireSeenTeam(lang);
+    return lang;
+  }
   const rest = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (key === "lang" || value === undefined) continue;

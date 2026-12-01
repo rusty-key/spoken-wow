@@ -643,10 +643,6 @@ export const EN = {
       drop: "Drop",
       failed: "That didn't go through, try again.",
     },
-    /** Whose takes a page is playing, when it is not the viewer's own team. */
-    team: {
-      listening: "You are listening to {name}. Their takes play; their work is theirs.",
-    },
     /** The label maps the filters offer, keyed by the corpus value each stands for. */
     facets: {
       source: {

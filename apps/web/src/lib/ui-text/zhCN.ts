@@ -579,9 +579,6 @@ const zhCN: Dictionary = {
       cancel: "取消",
       choose: "选择文件",
     },
-    team: {
-      listening: "你正在收听 {name} 的版本。播放的是他们做的录音，成果归他们。",
-    },
     facets: {
       source: {
         accept: "任务接取",

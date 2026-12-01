@@ -127,3 +127,13 @@ export async function requestPlace(lang: Lang): Promise<Place> {
   }
   return { lang, team: (page && placeOf(page).team) || null };
 }
+
+/**
+ * A 404 unless the request may see the team the page's address names: in a language with several
+ * teams, only the team it acts in (lib/teams/viewing.ts, seenTeam). For every page showing a
+ * team's work.
+ */
+export async function requireSeenTeam(lang: Lang): Promise<void> {
+  const { seenTeam } = await import("@/lib/teams/viewing");
+  if ((await seenTeam(lang, await pageTeam(lang))) === null) notFound();
+}

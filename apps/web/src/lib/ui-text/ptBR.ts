@@ -606,10 +606,6 @@ const ptBR: Dictionary = {
       failed: "Isso não foi, tente de novo.",
       changedLine: "O original mudou depois da sua substituição.",
     },
-    /** De quem são as gravações que a página toca, quando não é a sua equipe. */
-    team: {
-      listening: "Você está ouvindo {name}. As gravações são dessa pessoa; o trabalho é dela.",
-    },
     /** Os mapas de rótulos que os filtros oferecem, indexados pelo valor do corpus que cada um representa. */
     facets: {
       source: {

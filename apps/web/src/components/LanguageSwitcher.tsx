@@ -10,9 +10,9 @@ import { localeHref, stripLang, type Lang } from "@/lib/lang";
 import { useLang, usePlace } from "./LangProvider";
 import { usePendingPush } from "./usePendingPush";
 
-export type OfferedTeam = { slug: string; name: string };
+export type OfferedTeam = { slug: string; name: string; core: boolean };
 
-/** `teams` only for a language with several teams, the core team first. */
+/** `teams` only for a language with several teams: those the visitor may see, the core one marked. */
 export type Offered = { code: Lang; name: string; enabled: boolean; teams?: OfferedTeam[] };
 
 export type OfferedLanguages = { offered: Offered[]; settled: boolean; retry: () => void };
@@ -94,7 +94,9 @@ function useHeaderSwitch({ offered }: { offered: Offered[] }) {
   const pathname = usePathname();
   const { pending, push } = usePendingPush();
   const [chosen, setChosen] = useState<string | null>(null);
-  const core = offered.find((language) => language.code === place.lang)?.teams?.[0]?.slug;
+  const coreOf = (code: string) =>
+    offered.find((language) => language.code === code)?.teams?.find((team) => team.core)?.slug;
+  const core = coreOf(place.lang);
   const current = choiceOf(place.lang, place.team ?? core);
 
   function choose(next: string) {
@@ -104,9 +106,8 @@ function useHeaderSwitch({ offered }: { offered: Offered[] }) {
     if (team !== (code === place.lang ? (place.team ?? core) : undefined)) params.delete("page");
     const query = params.toString();
     const here = `${stripLang(pathname).path}${query ? `?${query}` : ""}`;
-    const first = offered.find((language) => language.code === code)?.teams?.[0]?.slug;
     setChosen(next);
-    push(localeHref({ lang: code, team: team && team !== first ? team : null }, here));
+    push(localeHref({ lang: code, team: team && team !== coreOf(code) ? team : null }, here));
   }
 
   return { value: pending && chosen ? chosen : current, pending, choose };

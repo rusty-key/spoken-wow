@@ -87,7 +87,7 @@ const teams = [
 ];
 
 function explorer(viewed: ViewedTeam | null) {
-  address.path = viewed && !viewed.own ? `/${viewed.slug}/deDE/quests` : "/deDE/quests";
+  address.path = viewed && viewed.slug !== "second-crew" ? `/${viewed.slug}/deDE/quests` : "/deDE/quests";
   render(
     <LangProvider lang="deDE">
       <Explorer facets={facets} teams={viewed ? teams : []} viewed={viewed} home="second-crew" />
@@ -104,24 +104,20 @@ async function playGrunt() {
   await waitFor(() => expect(audioSrc()).not.toBeNull());
 }
 
-test("another team's view asks for its lines, and offers no batch or queue", async () => {
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: false });
+test("a team's address names its team in every call and every take, with every control", async () => {
+  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: true });
   await screen.findByRole("button", { name: "All 12" });
 
   expect(urls().filter((url) => url.startsWith("/api/quests/search"))).not.toHaveLength(0);
   for (const url of urls()) expect(new URL(url, "http://x").searchParams.get("team")).toBe("main-crew");
-  expect(screen.queryByRole("button", { name: /Regenerate all/ })).toBeNull();
-  expect(urls().some((url) => url.includes("/api/regenerate/queue"))).toBe(false);
-  expect(screen.getByText("Lok'tar ogar.")).not.toBeNull();
-  expect(named(/^Edit the spoken text/)).toHaveLength(0);
-  expect(named(/^Report /)).toHaveLength(0);
-  expect(named(/^Never voice this line/)).toHaveLength(0);
+  expect(screen.getByRole("button", { name: /Regenerate all 12/ })).not.toBeNull();
+  expect(named(/^Edit the spoken text/)).toHaveLength(1);
 
   await playGrunt();
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
 });
 
-test("the visitor's own view offers the batch and sends no team", async () => {
+test("the core team's address offers the batch and sends no team", async () => {
   explorer(null);
   await screen.findByRole("button", { name: "All 12" });
 
@@ -141,9 +137,8 @@ test("the visitor's own view offers the batch and sends no team", async () => {
 
 test("a team the search no longer knows leaves no rows, rather than breaking the page", async () => {
   fetchMock.mockImplementation(async () => Response.json({ error: "no team main-crew voices deDE" }, { status: 404 }));
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: false });
+  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: true });
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-  await waitFor(() => expect(screen.getByText(/^You are listening to Main Crew/)).not.toBeNull());
   expect(screen.queryByRole("button", { name: /^All \d/ })).toBeNull();
 });
 

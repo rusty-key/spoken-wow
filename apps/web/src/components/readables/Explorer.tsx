@@ -22,13 +22,12 @@ import TextOverrideDialog from "@/components/TextOverrideDialog";
 import type { RowState } from "@/components/readables/PageRow";
 import { Player } from "@/components/readables/Player";
 import { SearchBar } from "@/components/readables/SearchBar";
-import TeamNote from "@/components/TeamNote";
 import { Wide } from "@/components/Width";
 import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import type { BookFacet } from "@/lib/readables/catalogue";
-import { isOwn, type TeamView } from "@/lib/teams/view";
+import type { TeamView } from "@/lib/teams/view";
 import {
   filterParams,
   filtersFromParams,
@@ -58,7 +57,7 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
-export function Explorer({ books, viewed }: { books: BookFacet[] } & TeamView) {
+export function Explorer({ books }: { books: BookFacet[] } & TeamView) {
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
@@ -68,14 +67,11 @@ export function Explorer({ books, viewed }: { books: BookFacet[] } & TeamView) {
   // What this visitor may do. Read in the browser for UserMenu's reason: a session read in
   // the layout would put a database round trip in front of every page view. Every one of
   // these is checked again server-side; nothing here is an access control.
-  //
-  // Team-specific writes target the acting team, so another team's view hides them. The
-  // original text is shared, so its pencil stays.
+
   const may = useCan();
-  const own = isOwn(viewed);
-  const canRegenerate = own && may("regenerate");
+  const canRegenerate = may("regenerate");
   const canEdit = may("text");
-  const canTriage = own && triages(may);
+  const canTriage = triages(may);
   // The book owner's name in this language, written as its own version in entity_name.
   const [naming, setNaming] = useState<TranslateSubject | null>(null);
 
@@ -508,7 +504,7 @@ export function Explorer({ books, viewed }: { books: BookFacet[] } & TeamView) {
   //----------------------------------------------------------------------------
 
   const pageCount = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
-  const showRecordings = own && result?.recordable === true;
+  const showRecordings = result?.recordable === true;
 
   if (empty) {
     return (
@@ -521,7 +517,6 @@ export function Explorer({ books, viewed }: { books: BookFacet[] } & TeamView) {
   return (
     <>
       <div className="bs-wide">
-        <TeamNote viewed={viewed} />
 
         <SearchBar
           books={books}
@@ -613,7 +608,7 @@ export function Explorer({ books, viewed }: { books: BookFacet[] } & TeamView) {
                 onRegenerate={regenerateOne}
                 onSelectBook={(line) => updateFilters({ bookId: line.bookId })}
                 bookHref={(line) => filtersHref({ bookId: line.bookId })}
-                onReport={own ? setReportFor : null}
+                onReport={setReportFor}
                 onEditText={setEditFor}
                 onOverride={setOverriding}
                 onOverrideAnswered={(line) => void refreshRows([line.id])}

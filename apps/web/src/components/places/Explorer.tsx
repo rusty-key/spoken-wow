@@ -23,7 +23,6 @@ import { Player } from "@/components/places/Player";
 import TextOverrideDialog from "@/components/TextOverrideDialog";
 import ReportDialog from "@/components/ReportDialog";
 import { SearchBar } from "@/components/places/SearchBar";
-import TeamNote from "@/components/TeamNote";
 import { totals as estimateTotals, LIST_RATE } from "@/lib/generation/billing";
 import {
   fetchGenerationStatus,
@@ -48,7 +47,7 @@ import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { withTextOverride } from "@/lib/text-overrides/rows";
 import * as echo from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import { isOwn, type TeamView } from "@/lib/teams/view";
+import type { TeamView } from "@/lib/teams/view";
 
 // Long enough to hold a whole typed word: the timer restarts on every keystroke, so this
 // is the pause after the last one, not a rate limit. Anyone who wants results before it
@@ -59,7 +58,6 @@ type Batch = PendingBatch & { lineIds: string[] };
 
 export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section,
-  viewed,
 }: {
   section: ExplorerSection<L, F>;
 } & TeamView) {
@@ -83,14 +81,10 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // In the page's language: a translator may write this language's lore without being able
   // to regenerate it, so editing and regenerating are asked separately. Triage goes with
   // editing -- reading a report and fixing the text it is about are one job.
-  //
-  // Team-specific writes target the acting team, so another team's view hides them. The
-  // original text is shared, so its pencil stays.
   const may = useCan();
-  const own = isOwn(viewed);
-  const canRegenerate = own && may("regenerate");
+  const canRegenerate = may("regenerate");
   const canEdit = may("text");
-  const canTriage = own && triages(may);
+  const canTriage = triages(may);
   // A line's name in this language, written as its own version in entity_name, and the line
   // to refresh once it is saved: a boss is named by its id, not by its line's.
   const [naming, setNaming] = useState<{ subject: TranslateSubject; lineId: string } | null>(null);
@@ -640,12 +634,11 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
   const showMadeBy = result?.madeBy !== undefined;
-  const showRecordings = own && result?.recordable === true;
+  const showRecordings = result?.recordable === true;
 
   return (
     <div className="pb-24">
       <div className="bs-wide">
-        <TeamNote viewed={viewed} />
 
         <SearchBar
           section={section}
@@ -772,7 +765,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                   setVersions((current) => ({ ...current, [l.id]: version }));
                   void refreshRows([l.id]);
                 }}
-                onReport={own ? setReportFor : null}
+                onReport={setReportFor}
                 onEditText={(l) => setEditFor(withEdits(l))}
                 onOverride={setOverriding}
                 onOverrideAnswered={(l) => void refreshRows([l.id])}

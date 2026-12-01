@@ -7,7 +7,7 @@ import { Contained } from "@/components/Width";
 import { adminLang } from "@/lib/admin/acted-lang";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
-import { readingLang } from "@/lib/lang-server";
+import { pageTeam, readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 import { isAdmin, langsWhere } from "@/lib/permissions";
@@ -51,7 +51,7 @@ export default async function Page({
         {closed ? (
           <p className="text-muted-foreground text-sm">{t.releasesClosed}</p>
         ) : (
-          <ReleasePanel key={lang} lang={lang} initial={await releaseView(lang)} />
+          <ReleasePanel key={`${lang}:${await pageTeam(lang) ?? ""}`} lang={lang} initial={await releaseView(lang)} />
         )}
       </Contained>
     </main>

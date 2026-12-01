@@ -6,7 +6,7 @@ import ImportPack from "@/components/ImportPack";
 import { Contained } from "@/components/Width";
 import { adminLang } from "@/lib/admin/acted-lang";
 import { viewerOf } from "@/lib/grants/store";
-import { readingLang } from "@/lib/lang-server";
+import { pageTeam, readingLang } from "@/lib/lang-server";
 import { isAdmin, langsWhere } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { ownersOf } from "@/lib/teams/store";
@@ -35,7 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <main className="pb-36">
       <AdminHeader lang={lang} tab="import" description={t.importLede} />
       <Contained className="pt-6">
-        <ImportPack key={lang} lang={lang} />
+        <ImportPack key={`${lang}:${await pageTeam(lang) ?? ""}`} lang={lang} />
       </Contained>
     </main>
   );

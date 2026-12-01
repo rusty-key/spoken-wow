@@ -10,7 +10,7 @@ import { langName } from "@/lib/lang";
 import { textByTeam } from "@/lib/languages/store";
 import { isAdmin, langsWhere } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
-import { readingLang } from "@/lib/lang-server";
+import { pageTeam, readingLang } from "@/lib/lang-server";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
 import { Contained } from "@/components/Width";
@@ -62,7 +62,7 @@ export default async function Page({
       />
       <Contained className="pt-6">
         <TeamMatrix
-          key={team}
+          key={`${team}:${await pageTeam(team) ?? ""}`}
           lang={team}
           grants={grants}
           invites={invites}

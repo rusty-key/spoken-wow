@@ -1,6 +1,6 @@
 import { viewerOf } from "@/lib/grants/store";
 import { BASE_LANG } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -31,6 +31,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // learning that this page exists. Per language: each has its own lexicon, looked after by
   // whoever configures it.
   if (!session || !can(await viewerOf(session), "configure", lang)) notFound();
+  await requireSeenTeam(lang);
   const english = lang === BASE_LANG;
 
   // The admin's own key: which voices the account has decides which one each preview would

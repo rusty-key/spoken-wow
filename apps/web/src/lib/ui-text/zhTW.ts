@@ -599,10 +599,6 @@ const zhTW: Dictionary = {
       failed: "沒有成功，請再試一次。",
       changedLine: "自你覆寫之後，原文有了改動。",
     },
-    /** Whose takes a page is playing, when it is not the viewer's own team. */
-    team: {
-      listening: "你正在聽 {name} 的版本。播放的是他們做的錄音，成果歸他們。",
-    },
     /** The label maps the filters offer, keyed by the corpus value each stands for. */
     facets: {
       source: {

@@ -1,19 +1,20 @@
 /**
- * The teams that voice a language, and the one a visitor listens to. Viewing a team other than
- * the acting one is read-only: its live takes and the overrides they speak are public, the rest
- * of its rows are not (TEAMS.md, "Who sees what").
+ * The teams that voice a language, and the one a request may see. In a language with several,
+ * teams are walled off from each other: a request sees only the team it acts in (a member's own,
+ * the one a site owner's address names), and someone in none of them sees none.
  */
 import "server-only";
 
 import { query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
+import { notFound } from "next/navigation";
+
 import { serveTake } from "@/lib/takes/serve";
-import { livePath, teamLivePath } from "@/lib/takes/store";
+import { livePath } from "@/lib/takes/store";
 import type { LineOverride } from "@/lib/quests/override";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
-import { asTeam } from "./acting";
 import { currentChoice } from "./address-team";
 import { CORE } from "./place";
 import { ownerOf, readerOf, sharedLangs, teamsOf, type TeamId, type TeamRef } from "./store";
@@ -30,43 +31,30 @@ export async function teamsVoicing(lang: Lang): Promise<TeamChoice[]> {
 export type ViewedTeam = { team: TeamId; slug: string; name: string; own: boolean };
 
 /**
- * The team whose takes play: the one `slug` names, else the acting team, else the first as
- * teamsOf lists them (the one with plain packs, else the first by name). Null for a slug naming no
- * team of `lang`, or for a language no team voices. `own` is whether the view is the visitor's
- * acting team, the one their work goes to.
+ * The team of `lang` a request names (`slug`, null for the core team) when the request acts in
+ * it, else null: another team's, an unknown slug, or a requester in none of them. Undefined for a
+ * language one team voices, which everyone sees as before.
  */
-export async function viewedTeam(lang: Lang, slug: string | null): Promise<ViewedTeam | null> {
-  const teams = await teamsOf(lang);
-  if (teams.length === 0) return null;
-  const acting = await ownerOf(lang);
-  const found =
-    slug === null ? (teams.find((team) => team.id === acting) ?? teams[0]) : teams.find((team) => team.slug === slug);
-  return found ? { team: found.id, slug: found.slug, name: found.name, own: found.id === acting } : null;
+export async function seenTeam(lang: Lang, slug: string | null): Promise<TeamRef | null | undefined> {
+  const teams = await teamsVoicing(lang);
+  if (teams.length === 0) return undefined;
+  const named = slug === null || slug === CORE ? teams[0] : teams.find((team) => team.slug === slug);
+  if (!named) return null;
+  return named.id === (await ownerOf(lang)) ? named : null;
 }
 
 /**
- * What an explorer page needs: the teams of `lang`, the one whose takes play and the slug of the
- * default one. Without `slug` the team in the page's address names it, and no team there is the
- * core one. A slug naming no team of `lang`
- * falls back to the default. In a language with one team, or none, there is no view (`viewed`
- * null: the visitor's own), and nothing is read beyond the memo.
+ * What an explorer page needs: the teams of `lang` and the one the page's address names, which
+ * must be the team the request acts in: any other is a 404. In a language with one team, or
+ * none, there is no view (`viewed` null), and nothing is read beyond the memo.
  */
-export async function teamView(lang: Lang, slug: string | null): Promise<TeamView> {
+export async function teamView(lang: Lang): Promise<TeamView> {
   const teams = await teamsVoicing(lang);
   if (teams.length === 0) return { teams, viewed: null, home: null };
-  const home = await viewedTeam(lang, null);
   const chosen = (await currentChoice())[lang];
-  const asked = slug ?? (chosen === CORE ? teams[0].slug : (chosen ?? null));
-  const named = asked && asked !== home?.slug ? await viewedTeam(lang, asked) : null;
-  return { teams, viewed: named ?? home, home: home?.slug ?? null };
-}
-
-/**
- * `work` as the viewed team when it is another team's, else as the visitor: for what that
- * team's own rows shape, such as the quests voice filter its roster names.
- */
-export function asViewed<T>(lang: Lang, viewed: ViewedTeam | null, work: () => Promise<T>): Promise<T> {
-  return viewed && !viewed.own ? asTeam(lang, viewed.team, work) : work();
+  const team = await seenTeam(lang, chosen ?? null);
+  if (!team) notFound();
+  return { teams, viewed: { team: team.id, slug: team.slug, name: team.name, own: true }, home: teams[0].slug };
 }
 
 /** The override text `team`'s live takes speak, by line key: a quest line's file, else its line id. */
@@ -119,64 +107,19 @@ export function unknownTeam(slug: string, lang: Lang): Response {
 }
 
 /**
- * Filters a view of another team cannot answer, dropped rather than left to match nothing: who
- * made a take, recordings, reports, dirt and staleness are that team's private rows.
+ * Null when the request may see the team its `team` parameter names (none: the core team), as
+ * seenTeam decides; else the 404 a team it may not see answers, as an unknown one does.
  */
-export function viewOnly<
-  F extends { model?: string; author?: string; recorded?: unknown; reports?: unknown; dirty?: boolean; state?: string },
->(filters: F): F {
-  return {
-    ...filters,
-    model: undefined,
-    author: undefined,
-    recorded: undefined,
-    reports: undefined,
-    dirty: undefined,
-    state: filters.state === "stale" ? undefined : filters.state,
-  };
-}
-
-/**
- * Lines as another team is heard: a line it has a live take of shows the override that take
- * speaks, and reads as current, since the view has none of the rows that would say otherwise.
- * `spoken` and `hash` stay the original's; the take is given the line's hash to match.
- */
-export function asHeard<
-  E extends { id: string; hash: string | null; override?: OverrideView },
-  T extends { textHash: string },
-  C extends { takes: Map<string, T> },
->(entries: E[], context: C, overrides: Map<string, string>): { entries: E[]; context: C } {
-  const takes = new Map(context.takes);
-  const heard = entries.map((entry) => {
-    const take = takes.get(entry.id);
-    if (take && entry.hash !== null) takes.set(entry.id, { ...take, textHash: entry.hash });
-    const text = overrides.get(entry.id);
-    return text === undefined ? entry : { ...entry, override: { text, drifted: false, updatedAt: "", updatedBy: null } };
-  });
-  return { entries: heard, context: { ...context, takes } };
-}
-
-/**
- * The team a request's `team` parameter names, when it is not the one the visitor reads as
- * (readerOf): null without one (an empty one counts as none), and then no lookup is made; null
- * for that team's own slug; a 404 for a slug naming no team of `lang`.
- */
-export async function viewedOther(params: URLSearchParams, lang: Lang): Promise<TeamId | null | Response> {
+export async function viewedOther(params: URLSearchParams, lang: Lang): Promise<Response | null> {
   const slug = params.get("team") || null;
-  if (slug === null) return null;
-  const viewed = await viewedTeam(lang, slug);
-  if (!viewed) return unknownTeam(slug, lang);
-  return viewed.team === (await readerOf(lang)) ? null : viewed.team;
+  if ((await seenTeam(lang, slug)) === null) return unknownTeam(slug ?? "", lang);
+  return null;
 }
 
-/**
- * The live take of `file` the request's `team` parameter names: the acting team's without one,
- * as always; another team's only where it has a live take, through team_live_takes.
- */
+/** The live take of `file` for the team the request acts in, once viewedOther lets it see it. */
 export async function serveViewed(request: Request, source: Source, file: string, lang: Lang): Promise<Response> {
-  const other = await viewedOther(new URL(request.url).searchParams, lang);
-  if (other instanceof Response) return other;
-  if (other !== null) return serveTake(request, await teamLivePath(other, source, file, lang), { immutable: false, lang });
+  const refused = await viewedOther(new URL(request.url).searchParams, lang);
+  if (refused) return refused;
   const perVisitor = (await sharedLangs()).has(lang);
   return serveTake(request, await livePath(source, file, lang), { immutable: false, lang, perVisitor });
 }

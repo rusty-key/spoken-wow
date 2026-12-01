@@ -97,11 +97,11 @@ afterEach(cleanup);
 
 const main: TeamChoice = { id: "t-main", slug: "main-crew", name: "Main Crew" };
 const second: TeamChoice = { id: "t-second", slug: "second-crew", name: "Second Crew" };
-const mainView: ViewedTeam = { team: main.id, slug: main.slug, name: main.name, own: false };
+const mainView: ViewedTeam = { team: main.id, slug: main.slug, name: main.name, own: true };
 const ownView: ViewedTeam = { team: second.id, slug: second.slug, name: second.name, own: true };
 
 function explorer(viewed: ViewedTeam | null, teams = [main, second]) {
-  address.path = viewed && !viewed.own ? `/${viewed.slug}/deDE/places` : "/deDE/places";
+  address.path = viewed && viewed.slug !== second.slug ? `/${viewed.slug}/deDE/places` : "/deDE/places";
   render(
     <LangProvider lang="deDE">
       <Explorer
@@ -125,26 +125,21 @@ async function playGoldshire() {
   await waitFor(() => expect(audioSrc()).not.toBeNull());
 }
 
-test("another team's view asks for its takes, and offers no write but the original's pencil", async () => {
+test("a team's address names its team in every call and every take, with every control", async () => {
   explorer(mainView);
   await screen.findByText("A town at a crossroads.");
 
   expect(searches()).not.toHaveLength(0);
   for (const url of searches()) expect(new URL(url, "http://x").searchParams.get("team")).toBe("main-crew");
-  expect(regenerate()).toHaveLength(0);
-  expect(overrideButton()).toBeNull();
-  expect(pencil()).not.toBeNull();
-  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).toBeNull();
-  expect(screen.getByText("You are listening to Main Crew. Their takes play; their work is theirs.")).not.toBeNull();
-  // No queue or generation status is read for a team the visitor cannot act on.
-  expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/regenerate/queue"))).toBe(false);
+  await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
+  expect(regenerate()).not.toHaveLength(0);
 
   await playGoldshire();
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
 });
 
 for (const [name, viewed] of [
-  ["the visitor's own team", ownView],
+  ["the core team's address", ownView],
   ["a language with one team, or none", null],
 ] as const) {
   test(`${name} keeps today's controls and sends no team`, async () => {
@@ -160,7 +155,6 @@ for (const [name, viewed] of [
     expect(regenerate()).not.toHaveLength(0);
     expect(overrideButton()).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
-    expect(screen.queryByText(/You are listening to/)).toBeNull();
 
     await playGoldshire();
     expect(audioSrc()).not.toContain("team=");

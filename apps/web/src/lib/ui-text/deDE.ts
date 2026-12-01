@@ -608,10 +608,6 @@ const deDE: Dictionary = {
       failed: "Das ging nicht durch, versuch es nochmal.",
       changedLine: "Das Original hat sich seit deiner Überschreibung geändert.",
     },
-    /** Wessen Aufnahmen eine Seite spielt, wenn es nicht die eigene Arbeit ist. */
-    team: {
-      listening: "Du hörst {name}. Die Aufnahmen laufen, und die Arbeit bleibt die des Teams.",
-    },
     /** Die Beschriftungen der Filter, nach dem Korpuswert benannt, für den sie stehen. */
     facets: {
       source: {

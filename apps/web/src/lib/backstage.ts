@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref, type Lang } from "@/lib/lang";
-import { pagePlace } from "@/lib/lang-server";
+import { pagePlace, requireSeenTeam } from "@/lib/lang-server";
 import { seesBackstage } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 
@@ -23,6 +23,7 @@ export async function requireBackstage(lang: Lang): Promise<void> {
   const session = await currentSession();
   if (!session) redirect(localeHref(place, "/login"));
   if (!seesBackstage(await viewerOf(session))) redirect(localeHref(place, "/profile"));
+  await requireSeenTeam(lang);
 }
 
 /** The 401 or 403 an explorer's route returns instead of its rows, or null to go on. */

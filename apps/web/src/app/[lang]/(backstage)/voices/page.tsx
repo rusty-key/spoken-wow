@@ -1,5 +1,5 @@
 import { cloneName } from "@/lib/voices/clone-name";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 import type { Metadata } from "next";
@@ -46,6 +46,7 @@ export default async function Page({
   // choose what they spend with; what the voices are made from stays the language admin's, inside.
   const viewer = session ? await viewerOf(session) : null;
   if (!session || !canViewVoices(viewer, lang)) notFound();
+  await requireSeenTeam(lang);
   const userId = session.user.id;
 
   // The viewer's own account, since the generator resolves voices by name against the key

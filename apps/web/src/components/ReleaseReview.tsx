@@ -145,7 +145,7 @@ function Review({
   const runId = reviewed?.runId;
   useEffect(() => {
     let live = true;
-    const url = runId ? `/api/releases/${runId}/review` : `/api/releases?${new URLSearchParams({ lang, section })}`;
+    const url = runId ? `/api/releases/${runId}/review` : withLang(place, `/api/releases?${new URLSearchParams({ section })}`);
     fetch(url, { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<{ pending: PendingView }>) : null))
       .then((body) => live && (body ? setLoaded(body.pending) : setFailed(true)))
@@ -153,7 +153,7 @@ function Review({
     return () => {
       live = false;
     };
-  }, [lang, section, runId]);
+  }, [place, section, runId]);
   const pending = loaded ?? counted;
   const [bump, setBump] = useState<ReleaseBump>("patch");
   const [notes, setNotes] = useState("");

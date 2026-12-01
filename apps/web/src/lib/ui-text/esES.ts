@@ -605,10 +605,6 @@ const esES: Dictionary = {
       failed: "No se pudo completar, inténtalo de nuevo.",
       changedLine: "El original ha cambiado desde tu sustitución.",
     },
-    /** Las tomas de quién reproduce una página, cuando no es el equipo de quien mira. */
-    team: {
-      listening: "Estás escuchando a {name}. Suenan sus tomas; su trabajo es suyo.",
-    },
     /** Los mapas de etiquetas que ofrecen los filtros, con la clave del valor del corpus. */
     facets: {
       source: {

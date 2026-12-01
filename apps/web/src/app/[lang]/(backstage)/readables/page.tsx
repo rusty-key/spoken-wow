@@ -44,7 +44,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     );
   }
 
-  const view = await teamView(lang, null);
+  const view = await teamView(lang);
 
   return (
     <AudioPage lang={lang} section="readables">

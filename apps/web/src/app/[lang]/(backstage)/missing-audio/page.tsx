@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth";
 import { missingAudioRanking } from "@/lib/contributions/missing-audio";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, localeHref } from "@/lib/lang";
-import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 import { explorerHref } from "@/lib/links";
@@ -30,6 +30,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // 404, as /contributions: the counts are per install, and only a collaborator acts on them.
   const viewer = await viewerOf(session);
   if (!session || !can(viewer, "edit", lang)) notFound();
+  await requireSeenTeam(lang);
 
   const rows = await missingAudioRanking(lang);
   const t = (await uiText(await readingLang(lang))).missingAudio;
