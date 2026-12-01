@@ -11,15 +11,7 @@ const jar = vi.hoisted(() => ({ page: undefined as string | undefined }));
 vi.mock("next/headers", () => ({
   headers: async () => {
     if (jar.page === undefined) throw new Error("`headers` was called outside a request scope");
-    return new Headers({ "x-spoken-page": jar.page, "x-spoken-rest": `${jar.page}?q=1` });
-  },
-}));
-vi.mock("next/navigation", () => ({
-  notFound: () => {
-    throw new Error("404");
-  },
-  redirect: (to: string) => {
-    throw new Error(`redirect ${to}`);
+    return new Headers({ "x-spoken-page": jar.page });
   },
 }));
 
@@ -27,8 +19,7 @@ const { closeDb, db } = await import("@/lib/db");
 const { asActor } = await import("./acting");
 const { everyTeamOf, forgetTeams, plainTeamOf, sharedLangs } = await import("./store");
 const { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } = await import("./testing");
-const { requireSeenTeam } = await import("@/lib/lang-server");
-const { maySeeTeam, ownPlace, refuseUnseenTeam, teamLiveOverrides, teamsVoicing } = await import("./viewing");
+const { maySeeTeam, refuseUnseenTeam, teamLiveOverrides, teamsVoicing } = await import("./viewing");
 
 let lang: Lang;
 let otherLang: Lang;
@@ -139,45 +130,6 @@ describe("maySeeTeam", () => {
   it("refuses a slug naming no team of the language", async () => {
     expect(await asActor(user.id, () => maySeeTeam(lang, slugs.get(c)!))).toBe(false);
     expect(await asActor(user.id, () => maySeeTeam(lang, "no-such-team"))).toBe(false);
-  });
-});
-
-describe("ownPlace", () => {
-  it("is the member's own team of the language", async () => {
-    expect(await asActor(user.id, () => ownPlace(lang))).toEqual({ lang, team: slugs.get(b) });
-  });
-
-  it("is the member's team in another language, for a language they are in no team of", async () => {
-    const e = await newTeamIn(otherLang, false, "test-view-e");
-    try {
-      // The maintainer of another language, sent from a page of a team they may not see.
-      expect(await asActor(user.id, () => ownPlace(otherLang))).toEqual({ lang, team: slugs.get(b) });
-    } finally {
-      await dropTeam(e);
-    }
-  });
-
-  it("is nowhere for somebody in no team", async () => {
-    expect(await ownPlace(lang)).toBeUndefined();
-  });
-});
-
-describe("requireSeenTeam", () => {
-  it("sends a member on another team's page to the same page of their own", async () => {
-    jar.page = `/${lang}/quests`;
-    await expect(asActor(user.id, () => requireSeenTeam(lang))).rejects.toThrow(
-      `redirect /${slugs.get(b)}/${lang}/quests?q=1`,
-    );
-  });
-
-  it("lets a member see their own team's page", async () => {
-    jar.page = `/${slugs.get(b)}/${lang}/quests`;
-    await expect(asActor(user.id, () => requireSeenTeam(lang))).resolves.toBeUndefined();
-  });
-
-  it("answers 404 to somebody in no team", async () => {
-    jar.page = `/${lang}/quests`;
-    await expect(requireSeenTeam(lang)).rejects.toThrow("404");
   });
 });
 

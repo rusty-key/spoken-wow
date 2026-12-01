@@ -243,11 +243,8 @@ the hash.
 In a language with several teams, teams are walled off from each other: nobody in one team sees
 anything of another, its live takes included. A request sees only the team it acts in: a member
 their own, a site owner the one the page's address names. Somebody who works in none of the
-language's teams sees none of them. Opening one of those pages (the explorers, the admin pages,
-activity, lexicon, missing audio, voices and reports) sends a member to the same page of their own
-team, in that language or else in one they work in, so a maintainer arriving from another
-language's page lands on their own work. Anybody in no team at all gets a 404, and the search and
-audio routes are a 404 regardless. *(User.)* Released
+language's teams sees none of them: the explorers, the admin pages, activity, lexicon, missing
+audio, voices and reports are a 404, and so are the search and audio routes. *(User.)* Released
 packs stay public, as they are on CurseForge. Writes are always scoped to the team being worked in.
 
 A language with one team has one address, and everybody sees it as before. With several, each team

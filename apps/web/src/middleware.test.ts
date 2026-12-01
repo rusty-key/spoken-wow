@@ -22,14 +22,6 @@ describe("the address a request names its team by", () => {
     expect(handed("/api/quests/search")).toBe("/enUS");
   });
 
-  it("hands a page the address it was asked for, query included, and an API call none", () => {
-    const rest = (url: string) =>
-      middleware(new NextRequest(new URL(url, "http://x"))).headers.get("x-middleware-request-x-spoken-rest");
-    expect(rest("/quests?q=1")).toBe("/quests?q=1");
-    expect(rest("/crew-2/deDE/quests?q=1")).toBe("/crew-2/deDE/quests?q=1");
-    expect(rest("/api/quests/search?lang=deDE")).toBe("");
-  });
-
   it("is never the browser's own claim", () => {
     expect(handed("/api/quests/search?lang=deDE", { "x-spoken-page": "/crew-2/deDE" })).toBe("/deDE");
   });
