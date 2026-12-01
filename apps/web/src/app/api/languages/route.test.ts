@@ -65,7 +65,7 @@ function post(body: unknown): Promise<Response> {
 }
 
 describe("GET /api/languages", () => {
-  it("offers a site owner every team of a language with several, a member theirs, anybody else none", async () => {
+  it("offers a site owner every team of a language with several, a member theirs and no other language, anybody else none", async () => {
     const lang = await uniqueLang();
     const a = await newTeamIn(lang, true, "test-languages-a");
     const b = await newTeamIn(lang, false, "test-languages-b");
@@ -90,6 +90,9 @@ describe("GET /api/languages", () => {
       who.role = "member";
       who.id = member.id;
       expect((await entry())?.teams).toEqual([{ ...otherSlug, core: false }]);
+      // A team works in its own languages only, English and the rest not offered.
+      const codes = ((await (await GET()).json()) as { languages: { code: string }[] }).languages.map((l) => l.code);
+      expect(codes).toEqual([lang]);
 
       who.id = admin.id;
       expect((await entry())?.teams).toEqual([]);

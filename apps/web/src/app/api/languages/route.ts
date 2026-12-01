@@ -3,7 +3,8 @@
  *
  * GET is public: the header's switcher asks it, and an enabled language is no secret. An
  * admin is also told about the languages that are off, so they can open one to prepare it
- * before anybody else sees it. A language with several teams lists those the visitor may see,
+ * before anybody else sees it. Somebody holding a grant is offered only the languages they hold one
+ * in. A language with several teams lists those the visitor may see,
  * each marked when it is the core team: every one for a site owner, their own for a member, none
  * for anybody else. PUT and POST are
  * admin-only.
@@ -11,13 +12,14 @@
 import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
+import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { forgetLanguages } from "@/lib/languages/catalogue";
 import { describedName, isPageSection, LANG_CODE } from "@/lib/languages/validate";
 import { LanguageExistsError, addLanguage, languageStates, setEnabled } from "@/lib/languages/store";
 import { recordActivity } from "@/lib/activity/store";
 import { inTransaction } from "@/lib/db";
-import { isAdmin } from "@/lib/permissions";
+import { isAdmin, seesBackstage, worksIn } from "@/lib/permissions";
 import { memberTeams } from "@/lib/teams/acting";
 import { forgetTeams, sharedLangs, teamsOf } from "@/lib/teams/store";
 
@@ -29,7 +31,10 @@ export async function GET() {
     languageStates(),
   ]);
   const admin = isAdmin(session?.user.role);
-  const shown = states.filter((state) => state.enabled || admin);
+  // Somebody on a team is offered only its languages; the public pages of the rest stay open to
+  // a visitor, who works in none.
+  const viewer = session && !admin ? await viewerOf(session) : null;
+  const shown = states.filter((state) => (state.enabled || admin) && (!seesBackstage(viewer) || worksIn(viewer, state.code)));
   const shared = await sharedLangs();
   // Teams are walled off from each other: a site owner is offered every team, a member only theirs.
   const member = session && !admin && shared.size > 0 ? await memberTeams(session.user.id) : new Map<string, string>();

@@ -250,6 +250,12 @@ language's page lands on their own work. Anybody in no team at all gets a 404, a
 audio routes are a 404 regardless. *(User.)* Released
 packs stay public, as they are on CurseForge. Writes are always scoped to the team being worked in.
 
+A team works only in its own languages, whether or not they have other teams. Somebody holding a
+grant is offered only the languages they hold one in by the header's switch, and an explorer of
+any other language sends them to the same page of one they work in; its search routes answer 403.
+A site owner reaches every language, and a visitor with no grant still sees every language's
+public pages. *(User.)*
+
 A language with one team has one address, and everybody sees it as before. With several, each team
 has its own address, `/{team}/{lang}/...`, and the core team (the one with plain packs, else the
 first by name) has none. The header's switch offers a site owner every team, a member their own

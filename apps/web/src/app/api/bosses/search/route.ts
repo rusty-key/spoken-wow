@@ -55,10 +55,10 @@ async function own(lang: Lang, filters: LineFilters) {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const closed = await backstageDenied();
-  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
+  const closed = await backstageDenied(lang);
+  if (closed) return closed;
   const page = Math.max(1, Number(params.get("page")) || 1);
   const refused = await refuseUnseenTeam(params, lang);
   if (refused) return refused;

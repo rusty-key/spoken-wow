@@ -133,6 +133,6 @@ export async function requireSeenTeam(lang: Lang): Promise<void> {
 }
 
 /** The address the page was asked for, past its language and team, with its query. */
-async function askedPath(): Promise<string> {
+export async function askedPath(): Promise<string> {
   return stripLang((await headers()).get(REST_HEADER) || "/").path;
 }

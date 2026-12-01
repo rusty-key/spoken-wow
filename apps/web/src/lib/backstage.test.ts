@@ -9,8 +9,10 @@ vi.mock("@/lib/session", () => ({ currentSession: async () => session }));
 vi.mock("@/lib/grants/store", () => ({
   viewerOf: async (s: typeof session) => (s ? { role: s.user.role, grants } : null),
 }));
-// A request with no team in its address: the core team's.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+// A request for /quests?q=1 with no team in its address: the core team's.
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-spoken-rest": "/quests?q=1" }) }));
+// Every team visible and nobody in one, so only the language decides.
+vi.mock("@/lib/teams/viewing", () => ({ maySeeTeam: async () => true, ownPlace: async () => undefined }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
@@ -26,27 +28,45 @@ beforeEach(() => {
 
 describe("backstageDenied", () => {
   it("asks somebody signed out to sign in", async () => {
-    expect((await backstageDenied())?.status).toBe(401);
+    expect((await backstageDenied("enUS"))?.status).toBe(401);
   });
 
   it("refuses a member with no grant", async () => {
     session = { user: { id: "u", role: "member" } };
-    expect((await backstageDenied())?.status).toBe(403);
+    expect((await backstageDenied("enUS"))?.status).toBe(403);
   });
 
-  it("lets in a voice actor, a maintainer of any language, and an admin", async () => {
+  it("refuses a maintainer another language", async () => {
+    session = { user: { id: "u", role: "member" } };
+    grants = [{ lang: "deDE", capability: "edit" }];
+    expect((await backstageDenied("enUS"))?.status).toBe(403);
+  });
+
+  it("lets in a voice actor and a maintainer of their language, and an admin", async () => {
     session = { user: { id: "u", role: "member" } };
     grants = [{ lang: "deDE", capability: "record" }];
-    expect(await backstageDenied()).toBeNull();
+    expect(await backstageDenied("deDE")).toBeNull();
     grants = [{ lang: "frFR", capability: "text" }];
-    expect(await backstageDenied()).toBeNull();
+    expect(await backstageDenied("frFR")).toBeNull();
     session = { user: { id: "u", role: "admin" } };
     grants = [];
-    expect(await backstageDenied()).toBeNull();
+    expect(await backstageDenied("deDE")).toBeNull();
   });
 });
 
 describe("requireBackstage", () => {
+  it("sends somebody to a language they work in from one they do not", async () => {
+    session = { user: { id: "u", role: "member" } };
+    grants = [{ lang: "deDE", capability: "edit" }];
+    await expect(requireBackstage("enUS")).rejects.toThrow("redirect /deDE/quests?q=1");
+    await expect(requireBackstage("deDE")).resolves.toBeUndefined();
+  });
+
+  it("lets a site admin into every language", async () => {
+    session = { user: { id: "u", role: "admin" } };
+    await expect(requireBackstage("frFR")).resolves.toBeUndefined();
+  });
+
   it("sends somebody signed out to sign in, and a member to their profile", async () => {
     await expect(requireBackstage("enUS")).rejects.toThrow("redirect /login");
     session = { user: { id: "u", role: "member" } };
