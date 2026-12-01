@@ -6,15 +6,18 @@
  * Shared by the middleware, next.config's rewrites and the pages, so it imports nothing that
  * needs a server.
  */
-import { LANG_SHAPE } from "../lang";
-
-/** The request header the middleware hands the layout: a team's slug, or empty for the core team. */
-export const TEAM_HEADER = "x-spoken-team";
+import { BASE_LANG, LANG_SHAPE } from "../lang";
 
 /** The request header with the address past the team, for the layout's redirect of a core team's slug. */
 export const REST_HEADER = "x-spoken-rest";
 
-/** The cookie's value for a language's core team, which has no slug in the address. */
+/**
+ * The header naming the address of the page a request is for: the page's own, or the page an API
+ * call is made from.
+ */
+export const PAGE_HEADER = "x-spoken-page";
+
+/** A language's core team, which has no slug in the address. */
 export const CORE = "";
 
 /**
@@ -34,22 +37,12 @@ export function teamPath(pathname: string): { team: string; lang: string; rest: 
   return { team: first, lang: second, rest: `/${[second, ...more].join("/")}` };
 }
 
-/** The `{ [lang]: slug }` cookie value, as acting-cookie.ts reads it. */
-export function encodeChoice(choice: Record<string, string>): string {
-  return encodeURIComponent(JSON.stringify(choice));
-}
-
-export function decodeChoice(raw: string | undefined): Record<string, string> {
-  if (!raw) return {};
-  try {
-    const value: unknown = JSON.parse(decodeURIComponent(raw));
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-    return Object.fromEntries(
-      Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-    );
-  } catch {
-    return {};
-  }
+/** The language and team of a page's address; a bare one is English, a language's own its core team. */
+export function placeOf(pathname: string): { lang: string; team: string } {
+  const named = teamPath(pathname);
+  if (named) return { lang: named.lang, team: named.team };
+  const first = pathname.split("/")[1] ?? "";
+  return { lang: LANG.test(first) ? first : BASE_LANG, team: CORE };
 }
 
 /**

@@ -3,21 +3,19 @@
  * and pauses, while a single-team language's rows pass as they always have.
  *
  * Needs DATABASE_URL and migrations applied. Jobs are inserted as done; nothing is queued or
- * generated. Only the session, the cookie jar and the worker's wake-up are mocked.
+ * generated. Only the session, the page address and the worker's wake-up are mocked.
  */
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  cookie: undefined as string | undefined,
+  /** The address of the page the call is made from. */
+  page: undefined as string | undefined,
   session: null as { user: { id: string; name: string; role: string | null } } | null,
 }));
 
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-  cookies: async () => ({
-    get: (name: string) => (name === "spoken_team" && mocks.cookie !== undefined ? { name, value: mocks.cookie } : undefined),
-  }),
+  headers: async () => new Headers(mocks.page === undefined ? {} : { "x-spoken-page": mocks.page }),
 }));
 vi.mock("@/lib/session", () => ({ currentSession: async () => mocks.session }));
 vi.mock("@/lib/generation/boot", () => ({ ensureQueueRunning: () => {} }));
@@ -95,7 +93,7 @@ beforeEach(async () => {
       lang, team, pauser.id,
     ]);
   }
-  mocks.cookie = undefined;
+  mocks.page = undefined;
   mocks.session = { user: { id: owner.id, name: "Owner", role: "admin" } };
 });
 
@@ -194,9 +192,9 @@ describe("snapshot with teams", () => {
 describe("GET /api/regenerate/queue", () => {
   const get = () => GET(new NextRequest(`https://example.com/api/regenerate/queue?since=${since}`));
 
-  it("narrows a site owner's panel to the team the acting cookie picks", async () => {
+  it("narrows a site owner's panel to the team the address names", async () => {
     const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [b]);
-    mocks.cookie = encodeURIComponent(JSON.stringify({ [lang]: slug }));
+    mocks.page = `/${slug}/${lang}/quests`;
     const seen = (await (await get()).json()) as QueueSnapshot;
     expect(finishedOf(seen)).toEqual([`g:${tag}-b`, `g:${tag}-s`]);
     expect(pausedOf(seen)).toEqual([pausers.b.id]);

@@ -5,14 +5,14 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import type { Lang } from "@/lib/lang";
 
-const jar = vi.hoisted(() => ({ cookie: undefined as string | undefined }));
+const jar = vi.hoisted(() => ({ page: undefined as string | undefined }));
 
-// The cookie jar alone: headers() still refuses outside a request, so acting stays asActor's.
-vi.mock("next/headers", async (original) => ({
-  ...(await original<typeof import("next/headers")>()),
-  cookies: async () => ({
-    get: (name: string) => (name === "spoken_team" && jar.cookie !== undefined ? { name, value: jar.cookie } : undefined),
-  }),
+// Outside a request without a page, as Next refuses it, so acting stays asActor's.
+vi.mock("next/headers", () => ({
+  headers: async () => {
+    if (jar.page === undefined) throw new Error("`headers` was called outside a request scope");
+    return new Headers({ "x-spoken-page": jar.page });
+  },
 }));
 
 const { closeDb, db } = await import("@/lib/db");
@@ -50,7 +50,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  jar.cookie = undefined;
+  jar.page = undefined;
   for (const table of ["take", "text_override"]) {
     await asSystem.query(`delete from "${table}" where "teamId" = any($1)`, [[a, b, c, d]]);
   }
@@ -178,13 +178,13 @@ describe("teamView", () => {
   });
 
   it("is the core team for the empty entry an address without a team leaves", async () => {
-    jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: "" }));
+    jar.page = `/${lang}/quests`;
     const view = await asActor(user.id, () => teamView(lang, null));
     expect(view.viewed).toMatchObject({ team: a, own: false });
   });
 
   it("is the address's team without a slug, read-only for anybody it does not act for", async () => {
-    jar.cookie = encodeURIComponent(JSON.stringify({ [lang]: slugs.get(d) }));
+    jar.page = `/${slugs.get(d)}/${lang}/quests`;
     const view = await asActor(user.id, () => teamView(lang, null));
     expect(view.viewed).toMatchObject({ team: d, own: false });
     expect(view.home).toBe(slugs.get(b));

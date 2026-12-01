@@ -10,6 +10,7 @@ import { GrantsProvider } from "@/components/GrantsProvider";
 import { LangProvider } from "@/components/LangProvider";
 import { LanguagesProvider } from "@/components/LanguagesProvider";
 import NavigationProgress from "@/components/NavigationProgress";
+import PageAddress from "@/components/PageAddress";
 import { langTag, registeredForBrowser } from "@/lib/lang";
 import { pageLang, pageTeam } from "@/lib/lang-server";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ export default async function RootLayout({
     // palette is untested. The shadcn tokens make flipping it a one-line change.
     <html lang={langTag(lang)} className={cn("dark font-sans", geist.variable, display.variable, body.variable)}>
       <body>
+        <PageAddress />
         {/* Suspense because it reads the search params, which would otherwise hold the
             whole page to client rendering. */}
         <Suspense>

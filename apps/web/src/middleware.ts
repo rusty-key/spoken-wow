@@ -1,44 +1,24 @@
 /**
- * Reads the team from the address and hands it on: to the page as a request header, and to
- * the API calls the page makes as the acting cookie, which they carry and the address does not.
+ * Hands a page its own address, which names its team. A rewrite serves `/team/lang/...` from
+ * `/lang/...`, and a page cannot read the address it was asked for, only the one it is served
+ * from.
  *
- * No rewrite here: a middleware rewrite looped in the standalone bundle (locale-routes.ts).
- * next.config's rewrites serve `/team/lang/...`; this only passes the request on.
+ * No rewrite here: a middleware rewrite looped in the standalone bundle, proxying the request
+ * back into the server under a host it did not answer to.
  */
 import { NextResponse, type NextRequest } from "next/server";
 
-import { BASE_LANG, LANG_SHAPE } from "@/lib/lang";
-import { CORE, decodeChoice, encodeChoice, REST_HEADER, TEAM_HEADER, teamPath } from "@/lib/teams/place";
-
-const COOKIE = "spoken_team";
-const YEAR_S = 365 * 24 * 60 * 60;
-const LANG = new RegExp(`^${LANG_SHAPE}$`);
+import { PAGE_HEADER, REST_HEADER, teamPath } from "@/lib/teams/place";
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const named = teamPath(pathname);
-  const first = pathname.split("/")[1] ?? "";
-  const lang = named?.lang ?? (LANG.test(first) ? first : BASE_LANG);
-  const team = named?.team ?? CORE;
-
-  const choice = decodeChoice(request.cookies.get(COOKIE)?.value);
-  const changed = choice[lang] !== team;
-  choice[lang] = team;
-  const value = encodeChoice(choice);
-
+  // Set here, never taken from the browser: the page acts on the address it was asked for.
   const headers = new Headers(request.headers);
-  headers.set(TEAM_HEADER, team);
+  headers.set(PAGE_HEADER, pathname);
   headers.set(REST_HEADER, named ? `${named.rest}${search}` : "");
-  request.cookies.set(COOKIE, value);
-  headers.set("cookie", request.cookies.toString());
-
-  const response = NextResponse.next({ request: { headers } });
-  if (changed) {
-    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-    response.headers.append("Set-Cookie", `${COOKIE}=${value}; Path=/; Max-Age=${YEAR_S}; HttpOnly; SameSite=Lax${secure}`);
-  }
-  return response;
+  return NextResponse.next({ request: { headers } });
 }
 
-// Pages only: the API keeps the cookie the page last set, and files carry no team.
+// Pages only: an API call brings its page's address itself, and a file has no team.
 export const config = { matcher: ["/((?!api/|_next/|.*\\..*).*)"] };

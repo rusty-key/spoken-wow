@@ -20,7 +20,7 @@ import { isEnabled } from "@/lib/languages/store";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { worksIn } from "@/lib/permissions";
-import { REST_HEADER, TEAM_HEADER } from "@/lib/teams/place";
+import { CORE, PAGE_HEADER, placeOf, REST_HEADER } from "@/lib/teams/place";
 import { teamsOf } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
@@ -100,7 +100,8 @@ export async function pageLang(params: Promise<{ lang: string }>): Promise<Lang>
  * without it, so each team has one address.
  */
 export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
-  const asked = (await headers()).get(TEAM_HEADER) ?? "";
+  const page = (await headers()).get(PAGE_HEADER);
+  const asked = page === null ? CORE : placeOf(page).team;
   if (!asked) return null;
   const teams = await teamsOf(lang);
   const index = teams.findIndex((team) => team.slug === asked);

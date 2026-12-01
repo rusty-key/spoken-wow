@@ -14,7 +14,7 @@ import type { LineOverride } from "@/lib/quests/override";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
 import { asTeam } from "./acting";
-import { currentChoice } from "./acting-cookie";
+import { currentChoice } from "./address-team";
 import { CORE } from "./place";
 import { ownerOf, readerOf, sharedLangs, teamsOf, type TeamId, type TeamRef } from "./store";
 import type { TeamView } from "./view";
@@ -46,8 +46,8 @@ export async function viewedTeam(lang: Lang, slug: string | null): Promise<Viewe
 
 /**
  * What an explorer page needs: the teams of `lang`, the one whose takes play and the slug of the
- * default one. Without `slug` the team in the page's address names it (the middleware keeps it
- * in the acting cookie), and no team there is the core one. A slug naming no team of `lang`
+ * default one. Without `slug` the team in the page's address names it, and no team there is the
+ * core one. A slug naming no team of `lang`
  * falls back to the default. In a language with one team, or none, there is no view (`viewed`
  * null: the visitor's own), and nothing is read beyond the memo.
  */
