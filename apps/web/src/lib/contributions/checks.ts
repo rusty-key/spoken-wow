@@ -183,7 +183,7 @@ export function checkLine({
   // Offered only when it is the whole story: a fix beside another problem would not settle the line.
   const own = findings.length - readerFindings.length;
   if (!readers || readers.text === sent) {
-    return { verdict, findings, fix: verdict === "fix" && findings.length === 1 ? fix : undefined };
+    return { verdict, findings, fix: verdict === "fix" && own === 1 ? fix : undefined };
   }
   // Keep saves `fix.text`, so it may hold no change beyond the one word the page marks.
   const settled = verdict === "fix" && own === 0 && findings.every((finding) => finding.tone === "fix");

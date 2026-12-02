@@ -182,6 +182,23 @@ describe("judgeReaderWords", () => {
     expect(check.fix).toBeUndefined();
   });
 
+  it("keeps a one-click fix of its own beside a disagreement", () => {
+    const line = (reader: Reader, army: string) => `${reader.class}, ${CHILL(reader).replace("언데드", army)}`;
+    const undead = row(line(UNDEAD_MAGE, "언데드"), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(line(ORC_WARRIOR, "언데드"), ORC_WARRIOR, quest(375, "accept"));
+    const troll = row(line(TROLL_HUNTER, "트롤"), TROLL_HUNTER, quest(375, "accept"));
+    expect(undead.text).toMatch(/^\$C, .*강력한 \$R 군대/);
+
+    const check = checkLine({
+      text: undead.text,
+      english: "$N, I sewed body bags for the fallen soldiers of the $R army.",
+      locale: "koKR",
+      readers: judgeReaderWords(undead, [orc, troll]),
+    });
+    expect(check.findings.map((finding) => finding.tone)).toEqual(["info", "fix"]);
+    expect(check.fix).toEqual({ removed: "$C", added: "$N", text: undead.text!.replace("$C", "$N") });
+  });
+
   it("pairs a gossip line only with copies of the same line: NPC 4262's Warrior's Terrace", () => {
     const where = {};
     const terrace = "누구를 찾고 있는지 알겠어요. 전사의 정원에 있는 브로군 스톤쉴드에게 가보십시오.";
