@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/lib/db";
 import { packIcons } from "@/lib/pack-icons/store";
 import { decodeIcon, ICON_SIZE } from "@/lib/pack-icons/tga";
-import { addMember, asSystem, ownTeam, testUser } from "@/lib/teams/testing";
+import { pngOf, solid } from "@/lib/pack-icons/testing";
+import { addMember, asSystem, ownTeam, systemRows, testUser } from "@/lib/teams/testing";
 
 const who = vi.hoisted(() => ({ id: "" }));
 
@@ -18,11 +19,8 @@ let admin: Awaited<ReturnType<typeof testUser>>;
 let member: Awaited<ReturnType<typeof testUser>>;
 let fr: Awaited<ReturnType<typeof ownTeam>>;
 
-const red = () => {
-  const rgba = new Uint8Array(ICON_SIZE * ICON_SIZE * 4);
-  for (let i = 0; i < rgba.length; i += 4) rgba.set([255, 0, 0, 255], i);
-  return rgba;
-};
+const red = (size: number) => solid(size, [255, 0, 0, 255]);
+const source = (size = 512) => pngOf(red(size), size).toString("base64");
 
 const put = (section: string, body: unknown) =>
   PUT(new Request(`http://x/api/releases/icons/${section}?lang=frFR`, { method: "PUT", body: JSON.stringify(body) }), {
@@ -53,10 +51,15 @@ afterAll(async () => {
 describe("/api/releases/icons", () => {
   it("stores the team admin's image as the icon file the pack ships, and puts the default back", async () => {
     who.id = admin.id;
-    expect((await put("places", { pixels: Buffer.from(red()).toString("base64") })).status).toBe(200);
+    const response = await put("places", { source: source() });
+    expect(response.status).toBe(200);
     const stored = (await packIcons(fr.team, "frFR")).places;
+    // The file it answers with is the one stored, which the dialog then shows.
+    expect((await response.json()).tga).toBe(stored);
     expect(stored).toBeDefined();
-    expect(decodeIcon(Buffer.from(stored!, "base64"))?.rgba).toEqual(red());
+    expect(decodeIcon(Buffer.from(stored!, "base64"))?.rgba).toEqual(red(ICON_SIZE));
+    const [row] = await systemRows<{ source: Buffer }>(`select "source" from "pack_icon" where "teamId" = $1`, [fr.team]);
+    expect(row.source.toString("base64")).toBe(source());
     expect((await packIcons(fr.team, "frFR")).quests).toBeUndefined();
 
     expect((await remove("places")).status).toBe(200);
@@ -65,14 +68,15 @@ describe("/api/releases/icons", () => {
 
   it("refuses a member who is not the team's admin", async () => {
     who.id = member.id;
-    expect((await put("quests", { pixels: Buffer.from(red()).toString("base64") })).status).toBe(403);
+    expect((await put("quests", { source: source() })).status).toBe(403);
     expect((await packIcons(fr.team, "frFR")).quests).toBeUndefined();
   });
 
-  it("refuses an image of any other size, and a section that is not one", async () => {
+  it("refuses a source of any other size, one that is no PNG, and a section that is not one", async () => {
     who.id = admin.id;
-    expect((await put("quests", { pixels: Buffer.from(red().subarray(4)).toString("base64") })).status).toBe(400);
-    expect((await put("quests", { pixels: "not base64!" })).status).toBe(400);
-    expect((await put("lore", { pixels: Buffer.from(red()).toString("base64") })).status).toBe(404);
+    expect((await put("quests", { source: source(256) })).status).toBe(400);
+    expect((await put("quests", { source: Buffer.from("not a png").toString("base64") })).status).toBe(400);
+    expect((await put("quests", { source: "not base64!" })).status).toBe(400);
+    expect((await put("lore", { source: source() })).status).toBe(404);
   });
 });

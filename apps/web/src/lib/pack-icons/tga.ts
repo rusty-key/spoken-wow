@@ -6,7 +6,10 @@
 /** The edge an icon is stored at. Icons set before it grew are 64 pixels, and still load. */
 export const ICON_SIZE = 128;
 
-export const ICON_RGBA_BYTES = ICON_SIZE * ICON_SIZE * 4;
+const ICON_RGBA_BYTES = ICON_SIZE * ICON_SIZE * 4;
+
+/** The edge an icon's source image is kept at, so a later, larger size can be made from it. */
+export const SOURCE_SIZE = 512;
 
 const HEADER = 18;
 const SIZES = [64, ICON_SIZE];

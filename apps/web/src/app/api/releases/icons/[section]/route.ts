@@ -1,13 +1,14 @@
 /**
- * PUT `?lang=` `{ pixels }`: the acting team's admin sets its pack icon for the section, as
- * base64 RGBA of a 128x128 image, top row first. DELETE `?lang=` puts the default back. Either
- * ships with the team's next release of the section.
+ * PUT `?lang=` `{ source }`: the acting team's admin sets its pack icon for the section, as a
+ * base64 512x512 PNG, and gets back `{ tga }`, the game's file made from it, base64. DELETE
+ * `?lang=` puts the default back. Either ships with the team's next release of the section.
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireCapability } from "@/lib/generation/authz";
 import { langParam } from "@/lib/lang-server";
 import { clearPackIcon, setPackIcon } from "@/lib/pack-icons/store";
-import { encodeIcon, ICON_RGBA_BYTES, ICON_SIZE } from "@/lib/pack-icons/tga";
+import { iconFromSource } from "@/lib/pack-icons/source";
+import { SOURCE_SIZE } from "@/lib/pack-icons/tga";
 import { releasesClosedFor } from "@/lib/releases/droplet";
 import { isReleaseSection, TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
 import { deletingResponse } from "@/lib/teams/deleting";
@@ -16,6 +17,9 @@ import { actingTeamRow } from "@/lib/teams/store";
 export const dynamic = "force-dynamic";
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+// The schema's bound too; a 512x512 PNG is at most about 1 MB.
+const MAX_SOURCE = 4 * 1024 * 1024;
 
 type Params = { params: Promise<{ section: string }> };
 
@@ -36,7 +40,7 @@ async function target(request: Request, { params }: Params) {
   return { lang, session, team, section };
 }
 
-async function written(write: () => Promise<unknown>): Promise<Response> {
+async function written(write: () => Promise<unknown>, answer: Record<string, unknown> = {}): Promise<Response> {
   try {
     await write();
   } catch (error) {
@@ -44,17 +48,29 @@ async function written(write: () => Promise<unknown>): Promise<Response> {
     if (deleting) return deleting;
     throw error;
   }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, ...answer });
+}
+
+/** The PNG a body sends and the game's file made from it; null for anything else. */
+function iconOf(body: Record<string, unknown> | null): { source: Buffer; tga: Uint8Array } | null {
+  const source = typeof body?.source === "string" && BASE64.test(body.source) ? Buffer.from(body.source, "base64") : null;
+  if (!source || source.length > MAX_SOURCE) return null;
+  try {
+    return { source, tga: iconFromSource(source) };
+  } catch {
+    return null;
+  }
 }
 
 export async function PUT(request: Request, context: Params) {
   const found = await target(request, context);
   if (found.refusal) return found.refusal;
   const { lang, session, team, section } = found;
-  const body = objectOf(await bodyOf(request));
-  const pixels = typeof body?.pixels === "string" && BASE64.test(body.pixels) ? Buffer.from(body.pixels, "base64") : null;
-  if (!pixels || pixels.length !== ICON_RGBA_BYTES) return bad(`expected { pixels }: a ${ICON_SIZE}x${ICON_SIZE} image's RGBA, base64`);
-  return written(() => setPackIcon(team.id, lang, section, encodeIcon(pixels), session.user.id));
+  const icon = iconOf(objectOf(await bodyOf(request)));
+  if (!icon) return bad(`expected { source }: a ${SOURCE_SIZE}x${SOURCE_SIZE} PNG, base64`);
+  return written(() => setPackIcon(team.id, lang, section, icon, session.user.id), {
+    tga: Buffer.from(icon.tga).toString("base64"),
+  });
 }
 
 export async function DELETE(request: Request, context: Params) {
