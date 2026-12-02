@@ -1,6 +1,6 @@
 /**
  * PUT `?lang=` `{ pixels }`: the acting team's admin sets its pack icon for the section, as
- * base64 RGBA of a 64x64 image, top row first. DELETE `?lang=` puts the default back. Either
+ * base64 RGBA of a 128x128 image, top row first. DELETE `?lang=` puts the default back. Either
  * ships with the team's next release of the section.
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";

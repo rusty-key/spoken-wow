@@ -2553,12 +2553,16 @@ export const EN = {
       removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
     },
     icons: {
-      title: "Pack icons",
-      lede: "Shown beside each pack in game and in the Spoken Manager, from the section's next release. Any image works; it is cropped square.",
+      set: "Set the {section} pack icon",
+      title: "{section} pack icon",
+      lede: "Shown beside the pack in the game's AddOns list and in the Spoken Manager. A new icon ships with the section's next release.",
+      requirements: "PNG, JPEG or WebP, at least {min}×{min} pixels, up to {mb} MB. A picture that is not square is cropped to its centre.",
       default: "Default",
       upload: "Choose image",
       reset: "Use default",
       unreadable: "That file is not an image this browser can read.",
+      tooSmall: "That image is {width}×{height} pixels; it needs to be at least {min}×{min}.",
+      tooBig: "That file is over {mb} MB.",
       /** A staged version's review: the team's own icon, which goes live with it. */
       newIcon: "The team's pack icon",
       /** A release card's unreleased changes: the icon is new since the last release. */
