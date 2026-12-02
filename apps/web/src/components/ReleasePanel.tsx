@@ -325,11 +325,13 @@ function SectionCard({
   return (
     <article className={cn("bg-card flex flex-col gap-3 rounded-lg border p-4", (current || total > 0) && "border-primary/30")}>
       <header className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 font-semibold capitalize">
+        <div className="flex items-center gap-2.5">
           <PackIcon section={section} initial={icon} onChange={onIconChange} />
-          {section}
-          {tag && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium normal-case", tag.tone)}>{tag.text}</span>}
-        </h2>
+          <h2 className="flex items-center gap-2.5 font-semibold capitalize">
+            {section}
+            {tag && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium normal-case", tag.tone)}>{tag.text}</span>}
+          </h2>
+        </div>
         <span className="text-muted-foreground font-mono text-sm">
           {released?.version ? `v${released.version}` : "no version yet"}
         </span>

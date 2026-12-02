@@ -35,7 +35,10 @@ async function iconPixels(file: File): Promise<{ pixels: Uint8Array } | { width:
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = ICON_SIZE;
   const context = canvas.getContext("2d");
-  if (!context) return null;
+  if (!context) {
+    bitmap.close();
+    return null;
+  }
   const side = Math.min(width, height);
   context.imageSmoothingQuality = "high";
   context.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, ICON_SIZE, ICON_SIZE);
@@ -52,7 +55,8 @@ export function IconPreview({ tga, className }: { tga: string; className?: strin
     if (!icon || !context) return;
     context.putImageData(new ImageData(new Uint8ClampedArray(icon.rgba), icon.size, icon.size), 0, 0);
   }, [icon]);
-  return <canvas ref={canvas} width={icon?.size} height={icon?.size} className={cn("rounded", className ?? "size-16")} />;
+  if (!icon) return <span className={cn("block rounded border border-dashed", className ?? "size-16")} />;
+  return <canvas ref={canvas} width={icon.size} height={icon.size} className={cn("rounded", className ?? "size-16")} />;
 }
 
 /**
@@ -81,10 +85,16 @@ export default function PackIcon({ section, initial, onChange }: { section: Rele
 
   async function upload(file: File) {
     if (file.size > MAX_SOURCE_BYTES) return setError(fill(t.tooBig, { mb: MAX_MB }));
-    const read = await iconPixels(file);
-    if (!read) return setError(t.unreadable);
-    if (!("pixels" in read)) return setError(fill(t.tooSmall, { width: read.width, height: read.height, min: MIN_SOURCE }));
-    if (await sent("PUT", { pixels: toBase64(read.pixels) })) setIcon(toBase64(encodeIcon(read.pixels)));
+    // Busy while the image is read too, or a second pick meanwhile would race the first.
+    setBusy(true);
+    try {
+      const read = await iconPixels(file);
+      if (!read) return setError(t.unreadable);
+      if (!("pixels" in read)) return setError(fill(t.tooSmall, { width: read.width, height: read.height, min: MIN_SOURCE }));
+      if (await sent("PUT", { pixels: toBase64(read.pixels) })) setIcon(toBase64(encodeIcon(read.pixels)));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function reset() {
