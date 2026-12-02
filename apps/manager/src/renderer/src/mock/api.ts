@@ -551,6 +551,9 @@ export function createMockApi(): ManagerApi {
     async openExternal(url) {
       console.info('[mock] openExternal', url)
     },
+    async openDonation(productId) {
+      console.info('[mock] openDonation', productId)
+    },
     async openLogs() {
       console.info('[mock] openLogs')
     },

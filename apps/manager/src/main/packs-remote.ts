@@ -4,7 +4,6 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { isDonationUrl } from '../shared/donation'
 import { PRODUCTS } from '../shared/products'
 import { LANG_CODE, QUESTS_SIDES, SECTIONS, TEAM_SLUG, type ChannelTeam, type QuestsSide, type Section } from '../shared/types'
 import { PlainError } from './errors'
@@ -206,9 +205,18 @@ function parseIcon(v: unknown): { icon?: string } {
   return typeof v === 'string' && SHA.test(v) ? { icon: v } : {}
 }
 
-/** A link that is no donation page is dropped, never the pack. */
+// The site checks which services a link may name; the signed index is trusted for that.
+const DONATION_MAX = 200
+
+/** A link that is no plain https address is dropped, never the pack. */
 function parseDonation(v: unknown): { donation?: string } {
-  return isDonationUrl(v) ? { donation: v } : {}
+  if (typeof v !== 'string' || v.length > DONATION_MAX) return {}
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && u.username === '' && u.password === '' ? { donation: v } : {}
+  } catch {
+    return {}
+  }
 }
 
 /** A bad name is dropped, never the pack. */

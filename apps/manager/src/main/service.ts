@@ -651,6 +651,11 @@ export class ManagerService {
     })
   }
 
+  /** The donation page the channel lists for a voice pack; null for none. */
+  donationOf(productId: string): string | null {
+    return this.productLists().all.find((p) => p.id === productId)?.donation ?? null
+  }
+
   packIcon(sha256: string): Promise<string | null> {
     return packIcon(sha256, this.channelOptions())
   }

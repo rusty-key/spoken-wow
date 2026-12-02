@@ -22,6 +22,7 @@ describe("donationUrl", () => {
       "https://ko-fi.com/a|cffff0000",
       "javascript:alert(1)",
       `https://ko-fi.com/${"x".repeat(200)}`,
+      `https://ko-fi.com/${"é".repeat(90)}`,
       null,
     ]) {
       expect(donationUrl(bad), String(bad)).toBeNull();

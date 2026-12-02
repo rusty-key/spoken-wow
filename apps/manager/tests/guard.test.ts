@@ -283,8 +283,6 @@ describe('what the window may open', () => {
     expect(isAllowedExternalUrl('https://github.com/rusty-key/spoken-wow/releases')).toBe(true)
     expect(isAllowedExternalUrl('https://raw.githubusercontent.com/a/b/c')).toBe(true)
     expect(isAllowedExternalUrl('https://objects.githubusercontent.com/x')).toBe(true)
-    expect(isAllowedExternalUrl('https://ko-fi.com/stimmen')).toBe(true)
-    expect(isAllowedExternalUrl('https://www.patreon.com/stimmen')).toBe(true)
     for (const bad of [
       'http://github.com/x',
       'http://spoken.quest/listen',
@@ -293,8 +291,8 @@ describe('what the window may open', () => {
       'https://github.com.evil.com/',
       'https://user:pw@github.com/',
       'https://github.com:8443/',
-      'http://ko-fi.com/stimmen',
-      'https://ko-fi.com.evil.com/stimmen',
+      // A donation page opens only as its pack's, through openDonation.
+      'https://ko-fi.com/stimmen',
       'file:///C:/Windows/System32/calc.exe',
       'javascript:alert(1)',
       'ms-msdt:/x',

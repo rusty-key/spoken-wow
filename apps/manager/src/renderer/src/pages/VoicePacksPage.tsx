@@ -350,7 +350,7 @@ function Donate({ product }: { product: Product }): ReactNode {
   return (
     <>
       {' · '}
-      <button type="button" className="link" title={url} onClick={() => void api().openExternal(url).catch(() => undefined)}>
+      <button type="button" className="link" title={url} onClick={() => void api().openDonation(product.id).catch(() => undefined)}>
         {S.voices.donate}
       </button>
     </>

@@ -109,9 +109,28 @@ local function VoiceCode(lang, team)
     return team and (lang .. "_" .. team) or lang
 end
 
---- A plain https address: a `|` would start one of the game's text escapes where it is shown.
+-- The donation services the site lets a team name. A pack's .toc is not checked by anyone else,
+-- so a page anywhere else is not shown beside Spoken's own links.
+local DONATION_HOSTS = {
+    ["buymeacoffee.com"] = true, ["ko-fi.com"] = true, ["patreon.com"] = true, ["paypal.me"] = true,
+    ["paypal.com"] = true, ["liberapay.com"] = true, ["opencollective.com"] = true, ["boosty.to"] = true,
+    ["github.com"] = true,
+}
+
+--- A plain https page on one of DONATION_HOSTS; on GitHub, a Sponsors page. A `|` would start one
+--- of the game's text escapes where it is shown.
 local function IsDonation(url)
-    return type(url) == "string" and #url <= 200 and url:match("^https://[^%s|]+$") ~= nil
+    if type(url) ~= "string" or #url > 200 then return false end
+    local host, path = url:match("^https://([%w%.%-]+)(/[^%s|]+)$")
+    if not host then return false end
+    host = host:lower():gsub("^www%.", "")
+    if not DONATION_HOSTS[host] or path == "/" then return false end
+    return host ~= "github.com" or path:find("^/sponsors/") ~= nil
+end
+
+--- A name with no `|`, which would start one of the game's text escapes; nil for any other.
+local function PlainName(name)
+    if type(name) == "string" and not name:find("|", 1, true) then return name end
 end
 
 --- Whether the player switched the addon off in the AddOns list for this character.
@@ -154,7 +173,7 @@ function Languages:Declare(code, folder, meta, list)
         -- The first pack to name its team names it, as for a language.
         known.teamName = known.teamName or (team and meta.teamName) or nil
         if not known.donation and meta and IsDonation(meta.donation) then
-            known.donation, known.donationName = meta.donation, meta.donationName
+            known.donation, known.donationName = meta.donation, PlainName(meta.donationName)
         end
         table.insert(known.folders, folder)
         voiceOf[folder] = voiceOf[folder] or { first = voice }

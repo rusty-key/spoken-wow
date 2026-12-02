@@ -207,13 +207,13 @@ describe('parseIndexV2', () => {
     expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('icon')
   })
 
-  it("reads a pack's donation page, and loses one that is no donation page without losing the pack", () => {
+  it("reads a pack's donation page, and loses one that is no https address without losing the pack", () => {
     const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
     const index = parseIndexV2(
       v2({
         SpokenPlacesAudio_deDE: { ...good, donation: 'https://ko-fi.com/stimmen' },
-        SpokenReadablesAudio_deDE: { ...good, section: 'readables', donation: 'https://evil.example/pay' },
-        SpokenBossesAudio_deDE: { ...good, section: 'bosses', donation: 'https://github.com/stimmen' }
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', donation: 'javascript:alert(1)' },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', donation: 'http://ko-fi.com/stimmen' }
       })
     )
     expect(index.packs.SpokenPlacesAudio_deDE?.donation).toBe('https://ko-fi.com/stimmen')

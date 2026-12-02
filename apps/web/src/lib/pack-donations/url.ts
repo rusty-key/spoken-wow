@@ -1,8 +1,8 @@
 // Browser-safe: the release page checks a link before sending it.
 
 /**
- * The donation services a team's link may point at. The Spoken Manager opens only these
- * (apps/manager/src/shared/donation.ts), so a link elsewhere would show there and open nothing.
+ * The donation services a team's link may point at. Spoken checks the same list in
+ * addons/Spoken/Languages.lua, since a pack's .toc reaches it unsigned.
  */
 export const DONATION_HOSTS = [
   "buymeacoffee.com",
@@ -38,5 +38,6 @@ export function donationUrl(value: unknown): string | null {
   if (!(DONATION_HOSTS as readonly string[]).includes(host)) return null;
   if (url.pathname === "/" || url.pathname === "") return null;
   if (host === "github.com" && !url.pathname.startsWith("/sponsors/")) return null;
-  return url.href;
+  // Encoding can lengthen it past what the schema stores.
+  return url.href.length > DONATION_URL_MAX ? null : url.href;
 }
