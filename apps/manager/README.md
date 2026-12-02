@@ -61,7 +61,8 @@ other language the channel carries, named in its own words (日本語). Its pack
 channel's signed `index-v2.json`, which also names the team that made each pack and its people,
 the team's admins first. Every row credits its people ("by Ada, Bo"); a pack by a team that is not
 official names the team first ("by Stimmen (Ada, Bo)"). Past three names, the row counts the rest ("by Ada, Bo, Cy, +2"). A pack released before the channel named
-anyone shows only a team that is not official. A manager
+anyone shows only a team that is not official. A row shows the icon the game shows beside the pack,
+which the index names by hash and the Manager fetches from the channel's `blobs/`. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then

@@ -43,7 +43,7 @@ export const DELETED = [
   // Its voice designs: the account voices stay with their holders, the audio in the bucket.
   "voice_feedback", "voice_design_showing", "voice_design_feedback_summary", "voice_design_review", "voice_design_clip", "voice_design",
   "voice_design_analysis", "voice_design_setting", "voice_pointer",
-  "release_run", "developer_character",
+  "release_run", "developer_character", "pack_icon",
   // Rows only: the objects stay in the bucket (AGENTS.md).
   "archive_object", "storage_move", "storage_backend",
   "activity",

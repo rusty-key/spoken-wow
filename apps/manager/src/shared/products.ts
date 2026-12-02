@@ -207,13 +207,13 @@ export function installedVoiceProduct(id: string): Product | null {
 
 /** What products and languages are read from in the channel's index-v2.json. */
 export interface ChannelListing {
-  packs: Record<string, { lang: string; section: Section; pack: QuestsSide | null; team: ChannelTeam | null; authors: readonly string[] }>
+  packs: Record<string, { lang: string; section: Section; pack: QuestsSide | null; team: ChannelTeam | null; authors: readonly string[]; icon?: string }>
   languages: Record<string, { name: string; native: string }>
 }
 
 /** A pack the table does not name, from its folders as the index lists them. */
-function channelProduct(section: Section, lang: string, slug: string | null, pack: QuestsPack, folders: string[], team: ChannelTeam | null, authors: readonly string[]): Product {
-  return { ...voiceProduct(section, lang, pack, folders, slug), team, authors }
+function channelProduct(section: Section, lang: string, slug: string | null, pack: QuestsPack, folders: string[], team: ChannelTeam | null, authors: readonly string[], icon: string | undefined): Product {
+  return { ...voiceProduct(section, lang, pack, folders, slug), team, authors, ...(icon ? { icon } : {}) }
 }
 
 /** The team slug a folder carries after its language; null for a language's plain folder. */
@@ -232,9 +232,10 @@ export function productsFor(index: ChannelListing | null): Product[] {
   const named = new Set(PRODUCTS.flatMap((p) => [...(p.folders ?? []), ...(p.legacy?.folders ?? [])]))
   const out = PRODUCTS.map((p) => {
     const entry = p.kind === 'voices' ? index.packs[p.folders![0]!] : undefined
-    return entry ? { ...p, team: entry.team, authors: entry.authors } : p
+    return entry ? { ...p, team: entry.team, authors: entry.authors, ...(entry.icon ? { icon: entry.icon } : {}) } : p
   })
   const groups = new Map<string, { section: Section; lang: string; slug: string | null; team: ChannelTeam | null; authors: readonly string[]; folders: Map<QuestsSide | null, string> }>()
+  const iconOf = (folder: string | undefined): string | undefined => (folder ? index.packs[folder]?.icon : undefined)
   for (const [folder, entry] of Object.entries(index.packs)) {
     if (named.has(folder)) continue
     const slug = folderSlug(folder, entry.lang)
@@ -251,12 +252,14 @@ export function productsFor(index: ChannelListing | null): Product[] {
   }
   for (const g of groups.values()) {
     if (g.section !== 'quests') {
-      add(channelProduct(g.section, g.lang, g.slug, 'all', [...g.folders.values()], g.team, g.authors))
+      const folders = [...g.folders.values()]
+      add(channelProduct(g.section, g.lang, g.slug, 'all', folders, g.team, g.authors, iconOf(folders[0])))
       continue
     }
     const present = QUESTS_SIDES.filter((s) => g.folders.has(s))
-    if (present.length === QUESTS_SIDES.length) add(channelProduct('quests', g.lang, g.slug, 'all', present.map((s) => g.folders.get(s)!), g.team, g.authors))
-    for (const side of present) add(channelProduct('quests', g.lang, g.slug, side, [g.folders.get(side)!], g.team, g.authors))
+    // The sides share their section's icon, so the bundle wears its first side's.
+    if (present.length === QUESTS_SIDES.length) add(channelProduct('quests', g.lang, g.slug, 'all', present.map((s) => g.folders.get(s)!), g.team, g.authors, iconOf(g.folders.get(present[0]!))))
+    for (const side of present) add(channelProduct('quests', g.lang, g.slug, side, [g.folders.get(side)!], g.team, g.authors, iconOf(g.folders.get(side))))
   }
   return out
 }

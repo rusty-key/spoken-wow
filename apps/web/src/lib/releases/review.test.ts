@@ -1,4 +1,5 @@
 /** Needs DATABASE_URL and migrations through 0121. The job is never spawned, and no email is sent. */
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -241,6 +242,21 @@ describe("the review page's lists", () => {
     const id = await waiting();
     await asSystem.query(`update "release_run" set "notes" = 'Nouvelles voix à Elwynn' where "id" = $1`, [id]);
     expect((await waitingReviews())[0].notes).toBe("Nouvelles voix à Elwynn");
+  });
+
+  it("shows the team's icon a waiting version ships, and not one set since its build", async () => {
+    const tga = Buffer.alloc(18 + 64 * 64 * 4, 7);
+    const sha = createHash("sha256").update(tga).digest("hex");
+    await asSystem.query(`insert into "pack_icon" ("teamId", "lang", "section", "tga") values ($1, 'frFR', 'places', $2)`, [second, tga]);
+    try {
+      const id = await waiting();
+      expect((await waitingReviews())[0].icon).toBeNull();
+      const pack = { ...STAGED.packs.SpokenPlacesAudio_frFR_second, icon: sha };
+      await asSystem.query(`update "release_run" set "staged" = $2 where "id" = $1`, [id, JSON.stringify({ ...STAGED, packs: { SpokenPlacesAudio_frFR_second: pack } })]);
+      expect((await waitingReviews())[0].icon).toBe(tga.toString("base64"));
+    } finally {
+      await asSystem.query(`delete from "pack_icon" where "teamId" = $1`, [second]);
+    }
   });
 
   it("counts what the version was built from: the takes live when it was pressed, not those cut since", async () => {

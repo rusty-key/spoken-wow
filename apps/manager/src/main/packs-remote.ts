@@ -59,6 +59,8 @@ export interface ChannelPackV2 extends ChannelPack {
   authors: string[]
   /** What the release of this rev tells players, markdown; absent when it said nothing. */
   notes?: string
+  /** The sha256 of the pack's icon in blobs/; absent when the channel names none. */
+  icon?: string
 }
 export interface ChannelIndexV2 {
   generatedAt: string
@@ -196,6 +198,11 @@ function parseNotes(v: unknown): { notes?: string } {
   return typeof v === 'string' && v.trim() !== '' && v.length <= NOTES_MAX ? { notes: v } : {}
 }
 
+/** A bad icon is dropped, never the pack. */
+function parseIcon(v: unknown): { icon?: string } {
+  return typeof v === 'string' && SHA.test(v) ? { icon: v } : {}
+}
+
 /** A bad name is dropped, never the pack. */
 function parseAuthors(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
@@ -219,7 +226,7 @@ export function parseIndexV2(signed: string, report: (line: string) => void = (l
       report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
       continue
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes) }
+    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon) }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {

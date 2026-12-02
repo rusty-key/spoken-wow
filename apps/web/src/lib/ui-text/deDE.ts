@@ -2604,6 +2604,16 @@ const deDE: Dictionary = {
       shipping: "Wird ausgeliefert",
       removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
     },
+    icons: {
+      title: "Paket-Icons",
+      lede: "Das Icon neben jedem Paket in der AddOn-Liste des Spiels und im Spoken Manager. Ein neues Icon erscheint mit der nächsten Veröffentlichung des Bereichs.",
+      hint: "Jedes Bild; es wird quadratisch zugeschnitten und auf 64 mal 64 Pixel verkleinert.",
+      default: "Standard",
+      upload: "Bild wählen",
+      reset: "Standard verwenden",
+      unreadable: "Diese Datei ist kein Bild, das dieser Browser lesen kann.",
+      newIcon: "Das Paket-Icon des Teams",
+    },
     bumps: {
       major: "Major",
       patch: "Patch",

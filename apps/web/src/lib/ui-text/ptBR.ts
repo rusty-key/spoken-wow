@@ -2601,6 +2601,16 @@ const ptBR: Dictionary = {
       shipping: "Publicados agora",
       removalNote: "Uma remoção só vale no jogo depois que cada seção for publicada de novo: pacotes antigos ainda listam o personagem.",
     },
+    icons: {
+      title: "Ícones dos pacotes",
+      lede: "O ícone ao lado de cada pacote na lista de AddOns do jogo e no Spoken Manager. Um ícone novo sai com a próxima publicação da seção.",
+      hint: "Qualquer imagem; ela é cortada em um quadrado e reduzida para 64 por 64 pixels.",
+      default: "Padrão",
+      upload: "Escolher imagem",
+      reset: "Usar o padrão",
+      unreadable: "Esse arquivo não é uma imagem que este navegador consiga ler.",
+      newIcon: "O ícone de pacote da equipe",
+    },
     bumps: {
       major: "Maior",
       patch: "Correção",

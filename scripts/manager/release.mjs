@@ -32,6 +32,7 @@ import { parseFrontmatter, forStore } from "../lib/frontmatter.mjs";
 import { PUBLISHERS_DIR } from "../lib/packs.mjs";
 import { errorText, publishFromEnv } from "./channel.mjs";
 import { shippedGuids, writeDeveloperList } from "./developers.mjs";
+import { applyIcon, teamIcon } from "./pack-icon.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
@@ -70,15 +71,20 @@ const notesFile = flags.find((flag) => flag.startsWith("--notes="))?.slice("--no
 const selectionFile = join(ROOT, "dist", "selected-takes.json");
 
 /**
- * The team and language the release builds for, every language's names, and the characters the
- * team ships, read before any step runs.
+ * The team and language the release builds for, every language's names, and the characters and
+ * icon the team ships, read before any step runs.
  */
 async function readTeam() {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
     const team = await releaseTeam(db, lang, teamSlug);
-    return { team, languages: await languageNames(db), developers: await shippedGuids(db, team) };
+    return {
+      team,
+      languages: await languageNames(db),
+      developers: await shippedGuids(db, team),
+      icon: await teamIcon(db, team.id, lang, section),
+    };
   } finally {
     await db.end();
   }
@@ -122,7 +128,7 @@ try {
   const notes = notesFile ? (await readFile(notesFile, "utf8")).trim() || null : null;
   // The Manager drops longer notes, so no player would see them.
   if (notes && notes.length > NOTES_MAX) throw new Error(`the notes run to ${notes.length} characters; the most is ${NOTES_MAX}`);
-  const { team, languages, developers } = await readTeam();
+  const { team, languages, developers, icon } = await readTeam();
   const plan = releasePlan(section, lang, team);
   // Only where the site has opened team releases (docs/platform/TEAMS.md, *Releases*) does a
   // release build a pack the Manager labels with its team.
@@ -146,6 +152,7 @@ try {
       runNode("scripts/audio/sounds.mjs", [`--lang=${lang}`, section], { SPOKEN_SELECTED_TAKES: selectionFile });
     }],
     ...build,
+    ...(icon ? [["the team's icon", () => applyIcon(join(ROOT, "dist"), plan.folders.map((f) => f.folder), icon)]] : []),
     ...(stageOnly ? [] : [["publish", async () => {
       published = await publishFromEnv({
         packs: plan.folders,

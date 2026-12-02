@@ -21,6 +21,7 @@ const version: WaitingVersion = {
   error: null,
   approving: false,
   notes: null,
+  icon: null,
   pending: {
     since: "2026-11-01T10:00:00Z",
     count: 2,

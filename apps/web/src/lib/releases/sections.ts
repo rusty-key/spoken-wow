@@ -163,6 +163,8 @@ export type WaitingVersion = {
   approving: boolean;
   /** Its notes go live with it, so the approval covers them too. */
   notes: string | null;
+  /** The team's own icon the version ships, base64 TGA; null for the default, or one changed since. */
+  icon: string | null;
   pending: PendingView;
 };
 

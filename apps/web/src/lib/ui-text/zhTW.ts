@@ -2591,6 +2591,16 @@ const zhTW: Dictionary = {
       shipping: "目前隨包發布",
       removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
     },
+    icons: {
+      title: "語音包圖示",
+      lede: "遊戲插件清單與 Spoken Manager 中每個語音包旁顯示的圖示。新圖示會隨該部分的下一次發布一起推出。",
+      hint: "任何圖片皆可；會被裁成正方形並縮小為 64×64 像素。",
+      default: "預設",
+      upload: "選擇圖片",
+      reset: "使用預設圖示",
+      unreadable: "此瀏覽器無法讀取該檔案中的圖片。",
+      newIcon: "團隊的語音包圖示",
+    },
     bumps: {
       major: "主版本",
       patch: "修補版本",

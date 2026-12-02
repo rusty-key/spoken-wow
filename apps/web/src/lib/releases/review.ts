@@ -170,12 +170,23 @@ const HAD = `left join lateral (
    order by s."createdAt" desc limit 1) had on true`;
 
 /** Whether the version's lines come from the takes its build recorded, against those players have. */
+const ICON = `left join "pack_icon" pi on pi."teamId" = r."teamId" and pi."lang" = r."lang" and pi."section" = r."section"`;
+
+/**
+ * The team's icon, when the staged packs carry it. One the admin changed or cleared since the
+ * build is not what would go live, so it is not shown.
+ */
+const STAGED_ICON = `case when exists (
+    select 1 from jsonb_each(r."staged"->'packs') p where p.value->>'icon' = encode(sha256(pi."tga"), 'hex')
+  ) then pi."tga" end`;
+
 const SELECTED = `(r."takes" is not null and (had."id" is null or had."recorded"))`;
 
 type WaitingRow = {
   id: string; teamId: string; slug: string; name: string; lang: Lang; section: ReleaseSection; version: string | null;
   requestedBy: string | null; createdAt: Date; error: string | null; approving: boolean; since: Date | null;
   notes: string | null;
+  icon: Buffer | null;
   /** When its build started, which a queued press does after it was pressed. */
   startedAt: Date;
   selected: boolean;
@@ -210,8 +221,8 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
     const { rows } = await client.query<WaitingRow>(
       `select r."id", r."teamId", t."slug", t."name", r."lang", r."section", r."version", r."requestedBy",
               r."createdAt", r."error", r."notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
-              ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId"
-         ${waitingFrom(HAD)} order by r."createdAt"`,
+              ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId", ${STAGED_ICON} as "icon"
+         ${waitingFrom(`${HAD} ${ICON}`)} order by r."createdAt"`,
     );
     return rows;
   });
@@ -230,6 +241,7 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
       error: row.error,
       approving: row.approving,
       notes: row.notes,
+      icon: row.icon ? row.icon.toString("base64") : null,
       pending: await changesOf(row, false),
     });
   }

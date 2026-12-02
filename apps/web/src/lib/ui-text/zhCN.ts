@@ -2553,6 +2553,16 @@ const zhCN: Dictionary = {
       shipping: "当前随包发布",
       removalNote: "移除要等每个分区都重新发布后才会在游戏中生效：旧的音频包仍然列出该角色。",
     },
+    icons: {
+      title: "语音包图标",
+      lede: "游戏插件列表和 Spoken Manager 中每个语音包旁显示的图标。新图标会随该部分的下一次发布一起推出。",
+      hint: "任意图片均可；会被裁成正方形并缩小到 64×64 像素。",
+      default: "默认",
+      upload: "选择图片",
+      reset: "使用默认图标",
+      unreadable: "此浏览器无法读取该文件中的图片。",
+      newIcon: "团队的语音包图标",
+    },
     bumps: {
       major: "主版本",
       patch: "补丁版本",
