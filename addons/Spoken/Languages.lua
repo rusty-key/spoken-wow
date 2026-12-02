@@ -293,7 +293,7 @@ function Languages:Voices()
 end
 
 --- The donation pages of the teams whose voices are installed, in Voices order, each `{ name, url }`
---- once: `name` is the team's, or its language's where the pack names neither.
+--- once: `name` is the team's, or its language's where the pack names none.
 function Languages:Donations()
     local list, seen = {}, {}
     for _, voice in ipairs(self:Voices()) do
@@ -301,7 +301,7 @@ function Languages:Donations()
         if url and not seen[url] then
             seen[url] = true
             local entry = self:Get(voice.lang)
-            table.insert(list, { name = voice.donationName or voice.teamName or entry.name or voice.lang, url = url })
+            table.insert(list, { name = voice.donationName or entry.name or voice.lang, url = url })
         end
     end
     return list

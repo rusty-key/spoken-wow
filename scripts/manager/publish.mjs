@@ -105,7 +105,7 @@ const V2_ONLY = [...V2_FIELDS, "notes"];
  * otherwise take every pack's credits away. `icon` is the sha256 of the pack's icon file, which
  * the Manager fetches from blobs/ to show beside the pack; `donation` the link its .toc names.
  */
-function packFields({ folder, lang, section, pack, team, authors }, entry, icon = null, donation = null) {
+function packFields({ folder, lang, section, pack, team, authors }, entry, { icon = null, donation = null } = {}) {
   const named = describeFolder(folder);
   return {
     lang: lang ?? named?.lang ?? null,
@@ -268,10 +268,9 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     if (dup) throw new Error(`${folder} lists ${dup} twice, differing only in case`);
     const diff = diffFiles(before, files);
     const toc = await readFile(tocPath, "utf8");
-    const icon = iconSha(toc, folder, files);
-    const donation = tocDonation(toc);
+    const fromToc = { icon: iconSha(toc, folder, files), donation: tocDonation(toc) };
     if (diff.same && entry?.requires.Spoken === requires.Spoken) {
-      const fields = packFields(given, entry, icon, donation);
+      const fields = packFields(given, entry, fromToc);
       if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key]))) {
         retagged[folder] = { ...entry, ...fields };
         log(`${folder}: unchanged files, new metadata`);
@@ -284,7 +283,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > before.length * MAX_REMOVED_SHARE) {
       throw new Error(`${folder} would lose ${diff.lost} of its ${before.length} files: check the build, or allow it with --allow-removals`);
     }
-    changes.push({ folder, files, requires, icon, donation });
+    changes.push({ folder, files, requires, fromToc });
   }
 
   const version = bump && changes.length > 0 ? nextVersion(liveVersions, stagedVersions, bump) : null;
@@ -346,7 +345,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     await store.put(`packs/${c.folder}/${rev}.json`, sealed.text, { contentType: "application/json", cacheControl: IMMUTABLE, ifNoneMatch: "*" });
     entries[c.folder] = {
       rev, manifestSha256: sha256Text(sealed.signed), fileCount: manifest.fileCount, totalSize: manifest.totalSize, requires: c.requires,
-      ...packFields(given.get(c.folder), live[c.folder], c.icon, c.donation),
+      ...packFields(given.get(c.folder), live[c.folder], c.fromToc),
       ...(notes ? { notes } : {}),
     };
   }

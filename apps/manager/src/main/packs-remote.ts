@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { PRODUCTS } from '../shared/products'
 import { LANG_CODE, QUESTS_SIDES, SECTIONS, TEAM_SLUG, type ChannelTeam, type QuestsSide, type Section } from '../shared/types'
+import { isHttps } from './community'
 import { PlainError } from './errors'
 import { PACKS_BASE_URL, PACKS_PUBLIC_KEY } from './packs-key'
 import { log } from './state'
@@ -205,18 +206,9 @@ function parseIcon(v: unknown): { icon?: string } {
   return typeof v === 'string' && SHA.test(v) ? { icon: v } : {}
 }
 
-// The site checks which services a link may name; the signed index is trusted for that.
-const DONATION_MAX = 200
-
-/** A link that is no plain https address is dropped, never the pack. */
+/** A link that is no plain https address is dropped, never the pack. The site checks which services it may name. */
 function parseDonation(v: unknown): { donation?: string } {
-  if (typeof v !== 'string' || v.length > DONATION_MAX) return {}
-  try {
-    const u = new URL(v)
-    return u.protocol === 'https:' && u.username === '' && u.password === '' ? { donation: v } : {}
-  } catch {
-    return {}
-  }
+  return isHttps(v) ? { donation: v } : {}
 }
 
 /** A bad name is dropped, never the pack. */

@@ -64,7 +64,7 @@ official names the team first ("by Stimmen (Ada, Bo)"). Past three names, the ro
 anyone shows only a team that is not official. A row shows the icon the game shows beside the pack,
 which the index names by hash and the Manager fetches from the channel's `blobs/`. A pack whose
 team named a donation page shows Donate, which opens it in the browser; the Manager opens only the
-donation services the site accepts. A manager
+page the signed index lists for that pack. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then
