@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
@@ -11,6 +12,8 @@ import { decodeIcon, encodeIcon, ICON_SIZE } from "@/lib/pack-icons/tga";
 import { RELEASE_SECTIONS, SECTION_LABELS, type ReleaseSection } from "@/lib/releases/sections";
 import { send } from "@/lib/send";
 
+
+const COLLAPSED_KEY = "spoken.packIcons.collapsed";
 
 const toBase64 = (bytes: Uint8Array) => {
   let text = "";
@@ -54,6 +57,26 @@ export default function PackIcons({ initial, onChange }: { initial: Icons; onCha
   const [icons, setIcons] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage?.getItem(COLLAPSED_KEY)) setOpen(false);
+    } catch {
+      // Storage blocked: the panel starts open.
+    }
+  }, []);
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    try {
+      if (next) window.localStorage?.removeItem(COLLAPSED_KEY);
+      else window.localStorage?.setItem(COLLAPSED_KEY, "1");
+    } catch {
+      // Storage blocked: the choice lasts for this page.
+    }
+  }
 
   async function sent(section: ReleaseSection, method: "PUT" | "DELETE", body?: unknown): Promise<boolean> {
     setBusy(true);
@@ -83,53 +106,66 @@ export default function PackIcons({ initial, onChange }: { initial: Icons; onCha
 
   return (
     <section className="mb-8 max-w-3xl">
-      <h2 className="mb-1 font-medium">{t.title}</h2>
-      <p className="text-muted-foreground mb-1 text-sm">{t.lede}</p>
-      <p className="text-muted-foreground mb-3 text-sm">{t.hint}</p>
-      {error ? (
-        <p role="alert" className="mb-2 text-sm text-red-400">
-          {error}
-        </p>
-      ) : null}
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {RELEASE_SECTIONS.map((section) => {
-          const icon = icons[section];
-          return (
-            <li key={section} className="flex flex-col items-center gap-2 text-sm">
-              <span className="font-medium">{SECTION_LABELS[section]}</span>
-              {icon ? (
-                <IconPreview tga={icon} />
-              ) : (
-                <span className="text-muted-foreground flex size-16 items-center justify-center rounded border border-dashed text-xs">
-                  {t.default}
-                </span>
-              )}
-              <label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    // Cleared, so choosing the same file again still uploads it.
-                    event.target.value = "";
-                    if (file) void upload(section, file);
-                  }}
-                />
-                <Button asChild size="sm" variant="outline" disabled={busy}>
-                  <span className={busy ? "pointer-events-none opacity-50" : "cursor-pointer"}>{t.upload}</span>
-                </Button>
-              </label>
-              {icon ? (
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset(section)}>
-                  {t.reset}
-                </Button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      <h2 className="mb-1 font-medium">
+        <button
+          type="button"
+          className="flex items-center gap-1"
+          aria-expanded={open}
+          aria-controls="pack-icons"
+          onClick={toggle}
+        >
+          <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "" : "-rotate-90"}`} />
+          {t.title}
+        </button>
+      </h2>
+      <div id="pack-icons" hidden={!open}>
+        <p className="text-muted-foreground mb-1 text-sm">{t.lede}</p>
+        <p className="text-muted-foreground mb-3 text-sm">{t.hint}</p>
+        {error ? (
+          <p role="alert" className="mb-2 text-sm text-red-400">
+            {error}
+          </p>
+        ) : null}
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {RELEASE_SECTIONS.map((section) => {
+            const icon = icons[section];
+            return (
+              <li key={section} className="flex flex-col items-center gap-2 text-sm">
+                <span className="font-medium">{SECTION_LABELS[section]}</span>
+                {icon ? (
+                  <IconPreview tga={icon} />
+                ) : (
+                  <span className="text-muted-foreground flex size-16 items-center justify-center rounded border border-dashed text-xs">
+                    {t.default}
+                  </span>
+                )}
+                <label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    disabled={busy}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      // Cleared, so choosing the same file again still uploads it.
+                      event.target.value = "";
+                      if (file) void upload(section, file);
+                    }}
+                  />
+                  <Button asChild size="sm" variant="outline" disabled={busy}>
+                    <span className={busy ? "pointer-events-none opacity-50" : "cursor-pointer"}>{t.upload}</span>
+                  </Button>
+                </label>
+                {icon ? (
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reset(section)}>
+                    {t.reset}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </section>
   );
 }
