@@ -4,6 +4,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
+- **Settings > Sharing shows your last send as soon as the Manager starts.**
+  *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs show their icon** on the Voice Packs page, the same one the game shows in its
   AddOns list. *([rusty-key](https://github.com/rusty-key))*
 
