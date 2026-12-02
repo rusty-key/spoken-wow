@@ -10,7 +10,7 @@ import { withLang } from "@/lib/lang";
 import { DONATION_URL_MAX, donationUrl } from "@/lib/pack-donations/url";
 import { send } from "@/lib/send";
 
-/** The team's donation link for its packs in the page's language, above the release cards. */
+/** The team's donation link for its packs in the page's language, below the release cards. */
 export default function PackDonation({ initial }: { initial: string | null }) {
   const t = useUiText().releases.donation;
   const place = usePlace();
@@ -41,7 +41,7 @@ export default function PackDonation({ initial }: { initial: string | null }) {
 
   const changed = text.trim() !== (saved ?? "");
   return (
-    <section aria-labelledby="pack-donation" className="bg-card mb-5 rounded-lg border p-4">
+    <section aria-labelledby="pack-donation" className="bg-card mt-5 rounded-lg border p-4">
       <h2 id="pack-donation" className="font-semibold">
         {t.title}
       </h2>

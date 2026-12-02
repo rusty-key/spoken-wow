@@ -69,8 +69,8 @@ export default async function Page({
           <>
             {/* Decided before the release that ships them. */}
             <DeveloperCharactersReview key={`characters-${key}`} initial={open[0]} />
-            {team && <PackDonation key={`donation-${key}`} initial={open[3]} />}
             <ReleasePanel key={key} lang={lang} initial={open[1]} icons={open[2]} />
+            {team && <PackDonation key={`donation-${key}`} initial={open[3]} />}
           </>
         )}
       </Contained>
