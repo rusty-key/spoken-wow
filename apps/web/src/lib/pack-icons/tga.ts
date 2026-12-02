@@ -6,11 +6,7 @@
 /** The edge an icon is stored at. Icons set before it grew are 64 pixels, and still load. */
 export const ICON_SIZE = 128;
 
-/** The smallest image an admin may give: smaller would be blown up and blurred. */
-export const MIN_SOURCE = ICON_SIZE;
-
-/** The largest file an admin may give, in bytes. */
-export const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
+export const ICON_RGBA_BYTES = ICON_SIZE * ICON_SIZE * 4;
 
 const HEADER = 18;
 const SIZES = [64, ICON_SIZE];
@@ -35,8 +31,7 @@ function flip(size: number, from: Uint8Array, fromAt: number, to: Uint8Array, to
 
 /** `rgba` is ICON_SIZE rows of RGBA, top row first, as a canvas's getImageData gives them. */
 export function encodeIcon(rgba: Uint8Array): Uint8Array {
-  const pixels = ICON_SIZE * ICON_SIZE * 4;
-  if (rgba.length !== pixels) throw new Error(`an icon is ${pixels} bytes of RGBA, not ${rgba.length}`);
+  if (rgba.length !== ICON_RGBA_BYTES) throw new Error(`an icon is ${ICON_RGBA_BYTES} bytes of RGBA, not ${rgba.length}`);
   const out = new Uint8Array(iconBytes(ICON_SIZE));
   // Uncompressed true-colour; 32 bits; descriptor 0x08: 8 alpha bits, origin bottom-left. A
   // top-down file loads upside down rather than failing.
