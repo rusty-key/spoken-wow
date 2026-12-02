@@ -185,8 +185,9 @@ export function checkLine({
   if (!readers || readers.text === sent) {
     return { verdict, findings, fix: verdict === "fix" && findings.length === 1 ? fix : undefined };
   }
-  const settled = verdict === "fix" && findings.every((finding) => finding.tone === "fix") && (own === 0 || (own === 1 && fix));
-  if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text: fix?.text ?? text } };
+  // Keep saves `fix.text`, so it may hold no change beyond the one word the page marks.
+  const settled = verdict === "fix" && own === 0 && findings.every((finding) => finding.tone === "fix");
+  if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text } };
   return { verdict, findings, draft: text };
 }
 

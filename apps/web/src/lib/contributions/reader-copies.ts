@@ -20,7 +20,7 @@ export type ReaderJudgement = {
   /** The text with every word the copies show to be the line's own put back as written. */
   text: string;
   findings: Finding[];
-  /** The first word put back, for the review page to mark. */
+  /** The word put back, only where it goes back in one place: the review page marks one. */
   change?: { removed: string; added: string };
 };
 
@@ -150,10 +150,10 @@ export function judgeReaderWords(
   );
   if (findings.length === 0) return null;
 
-  const first = words.find((_, index) => kept.has(index));
+  const only = kept.size === 1 ? words[[...kept][0]] : undefined;
   return {
     text: kept.size > 0 ? normaliseText(detemplatedKeeping(own, kept) ?? "") : row.text,
     findings,
-    change: first ? { removed: first.token, added: first.word } : undefined,
+    change: only ? { removed: only.token, added: only.word } : undefined,
   };
 }

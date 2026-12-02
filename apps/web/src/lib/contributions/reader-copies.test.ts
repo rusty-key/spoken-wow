@@ -125,6 +125,11 @@ describe("judgeReaderWords", () => {
 
     const taurenEn = row(CRONE_EN, { race: "Tauren", class: "Druid" }, quest(1063, "accept"), "enUS");
     const orcEn = row(CRONE_EN, { race: "Orc", class: "Warrior" }, quest(1063, "accept"), "enUS");
+    // Four places go back, more than the page can mark, so the edit starts from them instead.
+    const check = checkLine({ text: tauren.text, english: CRONE_EN, locale: "koKR", readers: judged });
+    expect(check.fix).toBeUndefined();
+    expect(check.draft).toBe(CRONE_KO);
+
     expect(taurenEn.text).toContain("consult the $r elders");
     expect(judgeReaderWords(taurenEn, [orcEn])?.text).toBe(CRONE_EN);
   });
