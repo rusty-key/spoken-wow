@@ -1,9 +1,8 @@
 /**
  * The regeneration queue: adding to it, and watching it.
  *
- * One queue for both sections. GET is the whole of it rather than one batch, because there
- * is one plan and one budget behind it and a batch someone else started is spending the
- * same money.
+ * One queue for every section. GET is the whole of the viewer's teams' queue rather than one
+ * batch, because a batch a teammate started is ahead of theirs and theirs to stop.
  *
  * POST takes a source and, for quests, the *filters* rather than a list of jobs: the job
  * set is re-derived here with the same query /api/quests/search/lines runs, so queueing
@@ -23,7 +22,7 @@ import { planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/
 import { snapshot } from "@/lib/generation/queue";
 import { ensureQueueRunning } from "@/lib/generation/boot";
 import { isAdmin } from "@/lib/permissions";
-import { freshOwners, sharedLangs } from "@/lib/teams/store";
+import { freshOwners, ownersOf, sharedLangs } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +87,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const { session, denied } = await requireAnyRegenerate();
+  const { session, langs, denied } = await requireAnyRegenerate();
   if (denied) return denied;
 
   // The poll is what resumes a batch after a deploy: Explorer calls this every fifteen
@@ -112,13 +111,17 @@ export async function GET(request: NextRequest) {
   const owners = second.size ? await freshOwners([...second]) : null;
   const teams = owners && new Map([...owners].filter(([lang]) => second.has(lang)));
 
-  // A global admin watches every line; anybody else sees only their own being said or
-  // failing, while still seeing whose queues are ahead of theirs.
+  // A global admin watches every team's queue and every line. Anybody else sees only the teams
+  // they work as in the languages they may regenerate in, and of those only their own lines
+  // being said or failing.
+  const admin = isAdmin(session.user.role);
+  const only = admin ? undefined : [...new Set((await ownersOf(langs)).values())];
   return NextResponse.json(
     await snapshot(rawSince, {
       viewerId: session.user.id,
-      linesOf: isAdmin(session.user.role) ? undefined : session.user.id,
+      linesOf: admin ? undefined : session.user.id,
       ...(teams && { teams }),
+      ...(only && { only }),
     }),
   );
 }
