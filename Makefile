@@ -159,6 +159,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/module_settings_test.lua
 	@$(LUA) tests/lua/module_profiles_test.lua
 	@$(LUA) tests/lua/new_character_profile_test.lua
+	@$(LUA) tests/lua/realmless_character_test.lua
 	@$(LUA) tests/lua/locale_parity_test.lua
 	@$(LUA) tests/lua/readables_reader_test.lua
 	@$(LUA) tests/lua/readables_playlist_test.lua

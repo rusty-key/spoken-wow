@@ -8,6 +8,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
   *([Nucabe](https://github.com/Nucabe))*
+- **NPCs you have talked to stay quiet after a login without the realm's name,** and the greetings
+  heard and settings changed since are kept. *([ThoWie187](https://github.com/ThoWie187))*
+- For feature addons: `Spoken:NewSettingsDB` sets up AceDB settings that stay under the character's
+  realm. *([ThoWie187](https://github.com/ThoWie187))*
 
 ## 3.13.2 — 2026-11-27
 

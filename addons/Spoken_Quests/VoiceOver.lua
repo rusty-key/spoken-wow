@@ -738,7 +738,8 @@ function Addon:OnInitialize()
     -- A character Spoken put on the profile chosen for new characters starts on it here too, so the
     -- two stay one profile. AceDB uses it only where these settings have not seen the character.
     local profile = Spoken and Spoken.NewCharacterStartProfile and Spoken:NewCharacterStartProfile()
-    self.db = LibStub("AceDB-3.0"):New("SpokenQuestsSettings", defaults, profile)
+    self.db = Spoken and Spoken.NewSettingsDB and Spoken:NewSettingsDB("SpokenQuestsSettings", defaults, profile)
+        or LibStub("AceDB-3.0"):New("SpokenQuestsSettings", defaults, profile)
     -- A Started Only saved off before it was on by default would read as the player's choice:
     -- cleared once behind this marker, as unset reads as on. An off set after that is kept.
     local global = self.db.global

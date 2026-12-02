@@ -173,6 +173,82 @@ local function MoveKeys(saved, renamed)
     end
 end
 
+-- Puts `from` into `into`, `from` on top: lists such as greetings heard keep the entries of both.
+local function Merge(into, from)
+    for key, value in pairs(from) do
+        if type(value) == "table" and type(into[key]) == "table" then
+            Merge(into[key], value)
+        elseif type(value) == "table" or type(into[key]) ~= "table" then
+            into[key] = value
+        end
+    end
+end
+
+-- Databases whose character still waits for the client's realm, with whether a character without
+-- one was saved before this login.
+local waitingForRealm = {}
+
+--- AceDB reads the realm once, as its file loads, and with Spoken's saved variables loaded first
+--- the Forever client may have none yet: the character is then "Name - ", with settings and
+--- greetings heard of its own. Puts the character back under "Name - Realm", with what it saved
+--- without the realm folded in: its data on top of the other's, and its profile where it was saved
+--- before this login, as the one last played. Only the character's own sections and the profile
+--- follow; Spoken keeps nothing per realm. False while the client has no realm yet.
+local function KeepRealm(db, savedBefore)
+    local name, realm = UnitName("player"), GetRealmName()
+    if not name or not realm or realm == "" then return false end
+    local realmless, key = name .. " - ", name .. " - " .. realm
+    local sv, from = db.sv, db.keys.char
+    if from ~= realmless and (from ~= key or (sv.profileKeys or {})[realmless] == nil) then return true end
+    local chars = sv.char
+    if type(chars) == "table" and type(chars[realmless]) == "table" then
+        if type(chars[key]) ~= "table" then chars[key] = {} end
+        Merge(chars[key], chars[realmless])
+        chars[realmless] = nil
+    end
+    local keys, profiles = sv.profileKeys, sv.profiles or {}
+    local chosen, moved = keys[realmless], false
+    keys[realmless] = nil
+    if chosen ~= nil and (savedBefore or keys[key] == nil) then
+        if chosen == realmless then
+            moved = type(profiles[realmless]) == "table"
+            if moved then profiles[key] = profiles[realmless] end
+            chosen = key
+        end
+        keys[key] = chosen
+    end
+    db.keys.char = key
+    rawset(db, "char", nil)
+    local profile = keys[key] or key
+    if moved and db.keys.profile == realmless then
+        -- The table AceDB has been handing out is the one now saved under the realm.
+        db.keys.profile = key
+    elseif profile ~= db.keys.profile then
+        db:SetProfile(profile)
+    end
+    if from == realmless then
+        -- AceDB saves a profile chosen this session under the key it read as it loaded.
+        db.RegisterCallback(waitingForRealm, "OnProfileChanged", function(_, _, chosenNow)
+            keys[key], keys[realmless] = chosenNow, nil
+        end)
+    end
+    keys[realmless] = nil
+    local inUse = false
+    for _, other in pairs(keys) do inUse = inUse or other == realmless end
+    if not inUse then profiles[realmless] = nil end
+    return true
+end
+
+--- An AceDB database for Spoken's or a feature addon's settings, whose character keeps its realm.
+function Addon:NewSettingsDB(name, defaults, defaultProfile)
+    local player, saved = UnitName("player"), rawget(_G, name)
+    local savedBefore = player ~= nil and type(saved) == "table" and type(saved.profileKeys) == "table"
+        and saved.profileKeys[player .. " - "] ~= nil
+    local db = LibStub("AceDB-3.0"):New(name, defaults, defaultProfile)
+    if not KeepRealm(db, savedBefore) then waitingForRealm[db] = savedBefore end
+    return db
+end
+
 --- Idempotent, so the test harness and ADDON_LOADED can both call it.
 function Addon:InitDB()
     if self.db then
@@ -187,7 +263,7 @@ function Addon:InitDB()
     if newProfile then
         for key in pairs(rawget(_G, "SpokenSettings").profileKeys or {}) do known[key] = true end
     end
-    self.db = LibStub("AceDB-3.0"):New("SpokenSettings", Defaults, newProfile)
+    self.db = self:NewSettingsDB("SpokenSettings", Defaults, newProfile)
     local charKey = newProfile and self.db.keys.char
     if charKey and not known[charKey] then
         if SeenBefore(self.db.sv, charKey) then
@@ -837,6 +913,9 @@ loader:SetScript("OnEvent", function(_, ev, name)
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then
+        for db, savedBefore in pairs(waitingForRealm) do
+            if KeepRealm(db, savedBefore) then waitingForRealm[db] = nil end
+        end
         Addon:TakeVoiceLanguageFromQuests()
         Addon:BuildVoiceList()
         Addon:Enable()
