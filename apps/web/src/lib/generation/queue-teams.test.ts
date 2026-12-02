@@ -251,4 +251,29 @@ describe("GET /api/regenerate/queue for a team's member", () => {
       await busy.cleanup();
     }
   });
+
+  it("says a queue is paused when the member's share of it is, though another team's still moves", async () => {
+    await asSystem.query(`delete from "regeneration_pause" where "teamId" = $1`, [a]);
+    await asSystem.query(`insert into "regeneration_pause" ("lang", "teamId") values ($1, $2)`, [single, s]);
+    const theirs = await runningJob(lang, a);
+    const ours = await runningJob(single, s);
+    try {
+      const seen = (await (await get()).json()) as QueueSnapshot;
+      expect(seen.queues.map((queue) => [queue.running, queue.status])).toEqual([[1, "paused"]]);
+    } finally {
+      await ours.cleanup();
+      await theirs.cleanup();
+    }
+  });
+
+  it("says nothing of another team's stopped batch", async () => {
+    const [stopped] = await systemRows<{ id: string }>(
+      `insert into "regeneration_batch" ("label", "lang", "teamId", "stoppedBecause")
+       values ($1, $2, $3, 'stopped elsewhere') returning "id"`,
+      [`test-${tag}-stopped`, lang, a],
+    );
+    batches.push(stopped.id);
+    const seen = (await (await get()).json()) as QueueSnapshot;
+    expect(seen.latestBatch?.stoppedBecause ?? null).toBeNull();
+  });
 });

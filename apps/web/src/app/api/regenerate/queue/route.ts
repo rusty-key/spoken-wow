@@ -22,7 +22,8 @@ import { planCatalogue, planQuestsByFilters, queuePlan, type Plan } from "@/lib/
 import { snapshot } from "@/lib/generation/queue";
 import { ensureQueueRunning } from "@/lib/generation/boot";
 import { isAdmin } from "@/lib/permissions";
-import { freshOwners, ownersOf, sharedLangs } from "@/lib/teams/store";
+import { freshOwners, sharedLangs, type TeamId } from "@/lib/teams/store";
+import type { Lang } from "@/lib/lang";
 
 export const dynamic = "force-dynamic";
 
@@ -107,15 +108,14 @@ export async function GET(request: NextRequest) {
 
   // In a language with several teams, the finished lines and pauses are the acting team's (a
   // site owner's chosen one). A single-team language is not named, so its rows pass whole.
-  const second = await sharedLangs();
-  const owners = second.size ? await freshOwners([...second]) : null;
-  const teams = owners && new Map([...owners].filter(([lang]) => second.has(lang)));
-
-  // A global admin watches every team's queue and every line. Anybody else sees only the teams
-  // they work as in the languages they may regenerate in, and of those only their own lines
-  // being said or failing.
+  // A global admin sees every team and every line. Anybody else sees only the teams they work
+  // as, and of those only their own lines being said or failing.
   const admin = isAdmin(session.user.role);
-  const only = admin ? undefined : [...new Set((await ownersOf(langs)).values())];
+  const second = await sharedLangs();
+  const wanted = new Set<Lang>([...second, ...(admin ? [] : langs)]);
+  const owners = wanted.size ? await freshOwners([...wanted]) : new Map<Lang, TeamId>();
+  const teams = second.size ? new Map([...owners].filter(([lang]) => second.has(lang))) : null;
+  const only = admin ? undefined : [...new Set(langs.flatMap((lang) => owners.get(lang) ?? []))];
   return NextResponse.json(
     await snapshot(rawSince, {
       viewerId: session.user.id,
