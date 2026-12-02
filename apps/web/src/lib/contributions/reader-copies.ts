@@ -24,11 +24,8 @@ export type ReaderJudgement = {
   change?: { removed: string; added: string };
 };
 
-/** More gaps than this and a copy could match by accident, and the pattern costs too much to try. */
+/** More gaps than this and a copy could match by accident. */
 const MOST_WORDS = 6;
-
-/** Longer than any class or race the game has. */
-const LONGEST_WORD = 64;
 
 const PARTICLE_PAIR = new Map(PARTICLE_PAIRS.flatMap((pair) => pair.map((form) => [form, pair] as const)));
 const PARTICLE_FORMS = [...PARTICLE_PAIR.keys()].sort((a, b) => b.length - a.length);
@@ -45,24 +42,42 @@ function followingPattern(literal: string): string {
   return `(?:${PARTICLE_PAIR.get(form)!.map(escaped).join("|")})${escaped(literal.slice(form.length))}`;
 }
 
-function patternOf(text: string, words: readonly ReaderWord[]): RegExp | null {
-  if (words.length === 0 || words.length > MOST_WORDS) return null;
+/**
+ * Each gap takes only this row's word or the copy reader's own: an open gap lets a near-miss copy
+ * (envelopes are public pastes) backtrack through every split and stall the page.
+ */
+function patternOf(text: string, words: readonly ReaderWord[], theirs: Reader): RegExp {
   let source = `^${escaped(text.slice(0, words[0].start))}`;
   words.forEach((word, index) => {
-    source += `(.{1,${LONGEST_WORD}}?)`;
+    const forms = [...new Set([word.word, ...theirs.forms[word.kind]])].sort((a, b) => b.length - a.length);
+    source += `(${forms.map(escaped).join("|")})`;
     source += followingPattern(text.slice(word.end, words[index + 1]?.start ?? text.length));
   });
   return new RegExp(`${source}$`, "su");
 }
 
-type Reader = { race: string[]; class: string[]; label: Record<ReaderWord["kind"], string> };
+type Reader = {
+  race: string[];
+  class: string[];
+  /** As the text may write them: as answered, in lower case, and capitalised. */
+  forms: Record<ReaderWord["kind"], string[]>;
+  label: Record<ReaderWord["kind"], string>;
+};
+
+const casings = (word: string) => {
+  const lower = word.toLowerCase();
+  return [word, lower, lower.charAt(0).toUpperCase() + lower.slice(1)];
+};
 
 /** A race includes its short word, so the two zhCN branches that both say 天裔 count as one race. */
 function readerOf(fields: Record<string, string>): Reader {
-  const words = (...keys: string[]) => keys.flatMap((key) => (fields[key] ? [fields[key].toLowerCase()] : []));
+  const answered = (...keys: string[]) => keys.flatMap((key) => (fields[key] ? [fields[key]] : []));
+  const race = answered("readerRace").flatMap(raceWordsOf);
+  const classes = answered("readerClass", "readerClassMale", "readerClassFemale");
   return {
-    race: words("readerRace").flatMap((race) => raceWordsOf(race).map((word) => word.toLowerCase())),
-    class: words("readerClass", "readerClassMale", "readerClassFemale"),
+    race: race.map((word) => word.toLowerCase()),
+    class: classes.map((word) => word.toLowerCase()),
+    forms: { race: [...new Set(race.flatMap(casings))], class: [...new Set(classes.flatMap(casings))] },
     label: { race: fields.readerRace ?? "", class: fields.readerClass ?? "" },
   };
 }
@@ -85,17 +100,17 @@ export function judgeReaderWords(
   const own = envelopeOf(row.raw);
   if (!own || !row.text || normaliseText(detemplated(own) ?? "") !== row.text) return null;
   const words = readerWords(own);
-  const pattern = patternOf(own.text!, words);
-  if (!pattern) return null;
+  if (words.length === 0 || words.length > MOST_WORDS) return null;
 
   const mine = readerOf(own.fields);
   const seen = words.map(() => ({ asWritten: [] as string[], asTheirs: [] as string[] }));
   for (const copy of copies) {
     if (copy.id === row.id) continue;
     const other = envelopeOf(copy.raw);
-    const match = other && pattern.exec(other.text!);
-    if (!other || !match) continue;
+    if (!other) continue;
     const theirs = readerOf(other.fields);
+    const match = patternOf(own.text!, words, theirs).exec(other.text!);
+    if (!match) continue;
     words.forEach((word, index) => {
       const their = theirs[word.kind];
       // A reader of the same class or race sees the same word either way.

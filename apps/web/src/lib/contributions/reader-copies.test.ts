@@ -201,6 +201,17 @@ describe("judgeReaderWords", () => {
     expect(judgeReaderWords({ ...undead, text: undead.text!.replace("수선해", "고쳐") }, [orc])).toBeNull();
   });
 
+  it("gives up on a near-miss copy at once", () => {
+    const where = quest(9124, "accept");
+    const warrior = row("전사 전사 전사 전사 전사 전사 X", ORC_WARRIOR, where);
+    const pasted = row(`${Array(200).fill("a").join(" ")} Y`, UNDEAD_MAGE, where);
+    expect(warrior.text).toBe("$C $C $C $C $C $C X");
+
+    const started = performance.now();
+    expect(judgeReaderWords(warrior, [pasted])).toBeNull();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("counts the two zhCN branches that say 天裔 as one race", () => {
     // 战士 is the line's own; 天裔 is the reader's race, which either branch's client shows.
     const line = "天裔，战士的训练场就在城门附近。";
