@@ -376,10 +376,7 @@ export function connect(
         snap.games.forEach((g) => refetch(g.id))
       }
       // The start-up send often ends meanwhile when it finds nothing new; the snapshot's would leave it sending.
-      if (lateSharing) {
-        dispatch({ type: 'sharing', status: lateSharing })
-        lateSharing = null
-      }
+      if (lateSharing) dispatch({ type: 'sharing', status: lateSharing })
       opts.ready()
     } catch (e) {
       starting = false
