@@ -1,14 +1,19 @@
 // What the window may ask the main process to open. No electron imports, so it can be tested.
 import fs from 'node:fs'
 import path from 'node:path'
+import { isDonationUrl } from '../shared/donation'
 import { isInside } from './guard'
 
 // curseforge.com and www.curseforge.com carry the project links of a release, authors.curseforge.com
 // the page a pack too big for the API is uploaded on; github.com a repo's; spoken.quest the site's pages.
 const EXTERNAL_HOSTS = new Set(['spoken.quest', 'github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com', 'curseforge.com', 'www.curseforge.com', 'authors.curseforge.com'])
 
-/** Only plain https links to the site's, GitHub's and CurseForge's own hosts: no other scheme, no credentials, no odd port. */
+/**
+ * Only plain https links to the site's, GitHub's and CurseForge's own hosts, or a team's donation page: no other scheme,
+ * no credentials, no odd port.
+ */
 export function isAllowedExternalUrl(value: unknown): boolean {
+  if (isDonationUrl(value)) return true
   if (typeof value !== 'string' || value.length > 2048) return false
   let u: URL
   try {

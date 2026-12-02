@@ -4,6 +4,7 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { isDonationUrl } from '../shared/donation'
 import { PRODUCTS } from '../shared/products'
 import { LANG_CODE, QUESTS_SIDES, SECTIONS, TEAM_SLUG, type ChannelTeam, type QuestsSide, type Section } from '../shared/types'
 import { PlainError } from './errors'
@@ -61,6 +62,8 @@ export interface ChannelPackV2 extends ChannelPack {
   notes?: string
   /** The sha256 of the pack's icon in blobs/; absent when the channel names none. */
   icon?: string
+  /** The team's donation page; absent when the channel names none. */
+  donation?: string
 }
 export interface ChannelIndexV2 {
   generatedAt: string
@@ -203,6 +206,11 @@ function parseIcon(v: unknown): { icon?: string } {
   return typeof v === 'string' && SHA.test(v) ? { icon: v } : {}
 }
 
+/** A link that is no donation page is dropped, never the pack. */
+function parseDonation(v: unknown): { donation?: string } {
+  return isDonationUrl(v) ? { donation: v } : {}
+}
+
 /** A bad name is dropped, never the pack. */
 function parseAuthors(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
@@ -226,7 +234,7 @@ export function parseIndexV2(signed: string, report: (line: string) => void = (l
       report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
       continue
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon) }
+    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon), ...parseDonation(x.donation) }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {

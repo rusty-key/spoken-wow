@@ -99,12 +99,13 @@ function release(productId: string, [version, date, sizeMB, notes]: Row): Releas
 const team = (slug: string, name: string): ChannelTeam => ({ slug, name, official: false })
 const AUTHORS = ['Ada', 'Bo', 'Cy']
 
-/** ?teams=1: deDE has Stimmen's packs beside its own, jaJP one team's, and plPL two teams'. */
+/** ?teams=1: deDE has Stimmen's packs, with a donation page, beside its own, jaJP one team's, and plPL two teams'. */
 function teamListing(): ChannelListing {
   const packs: ChannelListing['packs'] = {}
   const add = (lang: string, section: Section, t: ChannelTeam, suffixed: boolean): void => {
     const slug = suffixed ? t.slug : null
-    for (const side of section === 'quests' ? QUESTS_SIDES : [null]) packs[packFolder(section, lang, side, slug)] = { lang, section, pack: side, team: t, authors: AUTHORS }
+    const donation = t.slug === 'stimmen' ? { donation: 'https://ko-fi.com/stimmen' } : {}
+    for (const side of section === 'quests' ? QUESTS_SIDES : [null]) packs[packFolder(section, lang, side, slug)] = { lang, section, pack: side, team: t, authors: AUTHORS, ...donation }
   }
   const stimmen = team('stimmen', 'Stimmen')
   const kotoba = team('kotoba', 'Kotoba')

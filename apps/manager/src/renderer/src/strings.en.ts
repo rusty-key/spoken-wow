@@ -163,7 +163,9 @@ export const S_EN = {
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
     nothingReleased: 'No voice packs have been released yet.',
-    whatsNew: "What's New"
+    whatsNew: "What's New",
+    /** A link to the donation page of the team that released a pack. */
+    donate: 'Donate'
   },
   community: {
     title: 'Community Voice Packs',

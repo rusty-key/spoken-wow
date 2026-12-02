@@ -2553,6 +2553,14 @@ const zhCN: Dictionary = {
       shipping: "当前随包发布",
       removalNote: "移除要等每个分区都重新发布后才会在游戏中生效：旧的音频包仍然列出该角色。",
     },
+    donation: {
+      title: "捐助链接",
+      lede: "玩家会在 Spoken 设置和 Spoken Manager 中看到它，显示在你们的语音包旁。它会随每个分区的下一次发布一起发布。",
+      save: "保存",
+      remove: "移除",
+      saved: "已保存。它会随每个分区的下一次发布一起发布。",
+      invalid: "请使用指向以下服务之一上你们页面的 https 链接：Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors。",
+    },
     icons: {
       set: "设置{section}语音包图标",
       title: "{section}语音包图标",

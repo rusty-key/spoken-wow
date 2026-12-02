@@ -62,7 +62,9 @@ channel's signed `index-v2.json`, which also names the team that made each pack 
 the team's admins first. Every row credits its people ("by Ada, Bo"); a pack by a team that is not
 official names the team first ("by Stimmen (Ada, Bo)"). Past three names, the row counts the rest ("by Ada, Bo, Cy, +2"). A pack released before the channel named
 anyone shows only a team that is not official. A row shows the icon the game shows beside the pack,
-which the index names by hash and the Manager fetches from the channel's `blobs/`. A manager
+which the index names by hash and the Manager fetches from the channel's `blobs/`. A pack whose
+team named a donation page shows Donate, which opens it in the browser; the Manager opens only the
+donation services the site accepts. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then

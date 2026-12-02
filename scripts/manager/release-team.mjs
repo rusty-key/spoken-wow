@@ -25,8 +25,9 @@ export async function releaseTeam(db, lang, slug = null) {
   );
   if (languages.length === 0) throw new Error(`${lang} is not a language`);
   const { rows } = await db.query(
-    `select t."id", t."slug", t."name", t."official", tl."packName"
+    `select t."id", t."slug", t."name", t."official", tl."packName", d."url" as "donation"
        from "team" t join "team_language" tl on tl."teamId" = t."id"
+       left join "pack_donation" d on d."teamId" = t."id" and d."lang" = tl."lang"
       where tl."lang" = $1 and ($2::text is null or t."slug" = $2)`,
     [lang, slug],
   );
@@ -40,6 +41,7 @@ export async function releaseTeam(db, lang, slug = null) {
     name: team.name,
     official: team.official,
     packName: team.packName,
+    donation: team.donation,
     authors: await teamAuthors(db, team.id, lang),
     language: { code: language.code, name: language.name, native: language.native, client: language.client },
   };

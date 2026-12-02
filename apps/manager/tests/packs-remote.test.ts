@@ -207,6 +207,21 @@ describe('parseIndexV2', () => {
     expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('icon')
   })
 
+  it("reads a pack's donation page, and loses one that is no donation page without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, donation: 'https://ko-fi.com/stimmen' },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', donation: 'https://evil.example/pay' },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', donation: 'https://github.com/stimmen' }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.donation).toBe('https://ko-fi.com/stimmen')
+    expect(index.packs.SpokenReadablesAudio_deDE).toBeDefined()
+    expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('donation')
+    expect(index.packs.SpokenBossesAudio_deDE).not.toHaveProperty('donation')
+  })
+
   it('drops a language it cannot name', () => {
     const languages = { jaJP: { name: 'Japanese' }, xx: { name: 'X', native: 'X' }, koKR: { name: 'Korean', native: '한국어' } }
     expect(parseIndexV2(v2({}, languages)).languages).toEqual({ koKR: { name: 'Korean', native: '한국어' } })

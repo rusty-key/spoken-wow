@@ -2601,6 +2601,14 @@ const esES: Dictionary = {
       shipping: "Se publican ahora",
       removalNote: "Una retirada surte efecto en el juego cuando se ha vuelto a publicar cada sección: los paquetes anteriores aún incluyen al personaje.",
     },
+    donation: {
+      title: "Enlace de donaciones",
+      lede: "Los jugadores lo ven junto a vuestros paquetes en los ajustes de Spoken y en Spoken Manager. Se incluye en la próxima publicación de cada sección.",
+      save: "Guardar",
+      remove: "Quitar",
+      saved: "Guardado. Se incluye en la próxima publicación de cada sección.",
+      invalid: "Usa un enlace https a vuestra página en uno de estos servicios: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "Elegir el icono del paquete de {section}",
       title: "Icono del paquete de {section}",

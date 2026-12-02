@@ -2604,6 +2604,14 @@ const deDE: Dictionary = {
       shipping: "Wird ausgeliefert",
       removalNote: "Eine Entfernung wirkt im Spiel erst, wenn jeder Bereich erneut veröffentlicht wurde: ältere Pakete führen den Charakter noch.",
     },
+    donation: {
+      title: "Spendenlink",
+      lede: "Spieler sehen ihn neben euren Paketen in Spokens Einstellungen und im Spoken Manager. Er erscheint mit der nächsten Veröffentlichung jedes Bereichs.",
+      save: "Speichern",
+      remove: "Entfernen",
+      saved: "Gespeichert. Er erscheint mit der nächsten Veröffentlichung jedes Bereichs.",
+      invalid: "Nutze einen https-Link zu eurer Seite bei einem dieser Dienste: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "Paket-Icon für {section} festlegen",
       title: "Paket-Icon für {section}",

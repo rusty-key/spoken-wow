@@ -119,6 +119,30 @@ Expect("IsVoice: an upper case team", env.Languages:IsVoice("deDE_Stimmen"), fal
 Expect("IsVoice: auto is no voice", env.Languages:IsVoice("auto"), false)
 Expect("IsVoice: nil", env.Languages:IsVoice(nil), false)
 
+-- A team's donation page, named in its packs' .toc, listed once per page in Voices order, with the
+-- name to thank.
+local function Donations(env)
+    local out = {}
+    for _, d in ipairs(env.Languages:Donations()) do out[#out + 1] = d.name .. "=" .. d.url end
+    return table.concat(out, ",")
+end
+local KOFI = "https://ko-fi.com/stimmen"
+env = Install({
+    Pack("SpokenPlacesAudio_deDE_stimmen", { ["X-SpokenPlaces-Language"] = "deDE", ["X-Spoken-Team"] = "stimmen",
+        ["X-Spoken-TeamName"] = "Stimmen", ["X-Spoken-Donation"] = KOFI, ["X-Spoken-DonationName"] = "Stimmen" }),
+    Pack("SpokenBossesAudio_deDE_stimmen", { ["X-SpokenBosses-Language"] = "deDE", ["X-Spoken-Team"] = "stimmen",
+        ["X-Spoken-TeamName"] = "Stimmen", ["X-Spoken-Donation"] = KOFI, ["X-Spoken-DonationName"] = "Stimmen" }),
+    Pack("SpokenPlacesAudio_frFR", { ["X-SpokenPlaces-Language"] = "frFR",
+        ["X-Spoken-Donation"] = "https://www.patreon.com/voix", ["X-Spoken-DonationName"] = "Voix" }),
+    Pack("SpokenPlacesAudio_esES", { ["X-SpokenPlaces-Language"] = "esES", ["X-Spoken-Donation"] = "https://ko-fi.com/voces" }),
+    Pack("SpokenPlacesAudio_ruRU", { ["X-SpokenPlaces-Language"] = "ruRU", ["X-Spoken-Donation"] = "https://x.ru/a|cffff0000" }),
+    Pack("SpokenPlacesAudio", { ["X-SpokenPlaces-Language"] = "enUS" }),
+})
+Expect("donation: each team's page once, a plain pack's by the team it names, else by its language", Donations(env),
+    "Stimmen=" .. KOFI .. ",Spanish (Spain)=https://ko-fi.com/voces,Voix=https://www.patreon.com/voix")
+Expect("donation: kept on the voice", env.Languages:Voice("deDE_stimmen").donation, KOFI)
+Expect("donation: a page with a text escape in it is none", env.Languages:Voice("ruRU").donation, nil)
+
 env = Install({ Pack("SpokenCommunity_ivrit", HEBREW, { loadable = false, reason = "DISABLED" }) })
 Expect("a switched-off pack does not count", env.Languages:Get("heIL"), nil)
 Expect("a switched-off pack lists nothing", #env.Languages:Installed(), 0)

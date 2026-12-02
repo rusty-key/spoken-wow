@@ -2599,6 +2599,14 @@ const koKR: Dictionary = {
       shipping: "현재 배포 중",
       removalNote: "제거는 모든 섹션을 다시 배포한 뒤에 게임에 반영됩니다. 이전 팩에는 캐릭터가 아직 남아 있습니다.",
     },
+    donation: {
+      title: "후원 링크",
+      lede: "플레이어는 Spoken 설정과 Spoken Manager에서 팩 옆에 이 링크를 봅니다. 각 섹션의 다음 릴리스와 함께 배포됩니다.",
+      save: "저장",
+      remove: "제거",
+      saved: "저장했습니다. 각 섹션의 다음 릴리스와 함께 배포됩니다.",
+      invalid: "다음 중 한 곳의 페이지로 가는 https 링크를 사용하세요: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "{section} 팩 아이콘 설정",
       title: "{section} 팩 아이콘",

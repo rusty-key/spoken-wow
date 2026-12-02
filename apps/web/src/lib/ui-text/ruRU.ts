@@ -2602,6 +2602,14 @@ const ruRU: Dictionary = {
       shipping: "Сейчас в пакетах",
       removalNote: "Удаление действует в игре, только когда каждый раздел выпущен заново: старые пакеты ещё содержат персонажа.",
     },
+    donation: {
+      title: "Ссылка для пожертвований",
+      lede: "Игроки видят её рядом с вашими пакетами в настройках Spoken и в Spoken Manager. Она выйдет со следующим релизом каждого раздела.",
+      save: "Сохранить",
+      remove: "Убрать",
+      saved: "Сохранено. Ссылка выйдет со следующим релизом каждого раздела.",
+      invalid: "Укажите https-ссылку на вашу страницу в одном из сервисов: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "Задать значок пакета «{section}»",
       title: "Значок пакета «{section}»",

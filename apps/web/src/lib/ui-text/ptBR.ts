@@ -2601,6 +2601,14 @@ const ptBR: Dictionary = {
       shipping: "Publicados agora",
       removalNote: "Uma remoção só vale no jogo depois que cada seção for publicada de novo: pacotes antigos ainda listam o personagem.",
     },
+    donation: {
+      title: "Link de doação",
+      lede: "Os jogadores o veem ao lado dos seus pacotes nas configurações do Spoken e no Spoken Manager. Ele vai junto com a próxima publicação de cada seção.",
+      save: "Salvar",
+      remove: "Remover",
+      saved: "Salvo. Ele vai junto com a próxima publicação de cada seção.",
+      invalid: "Use um link https para a sua página em um destes serviços: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "Definir o ícone do pacote de {section}",
       title: "Ícone do pacote de {section}",

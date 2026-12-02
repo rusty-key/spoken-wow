@@ -2602,6 +2602,14 @@ const frFR: Dictionary = {
       shipping: "Publiés actuellement",
       removalNote: "Un retrait ne prend effet en jeu qu’une fois chaque section republiée : les anciens packs listent encore le personnage.",
     },
+    donation: {
+      title: "Lien de don",
+      lede: "Les joueurs le voient à côté de vos packs dans les options de Spoken et dans Spoken Manager. Il part avec la prochaine publication de chaque section.",
+      save: "Enregistrer",
+      remove: "Retirer",
+      saved: "Enregistré. Il part avec la prochaine publication de chaque section.",
+      invalid: "Utilisez un lien https vers votre page sur l'un de ces services : Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "Choisir l'icône du pack {section}",
       title: "Icône du pack {section}",
