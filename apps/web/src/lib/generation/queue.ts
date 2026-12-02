@@ -121,8 +121,8 @@ export type QueueSnapshot = {
    */
   paused: { lang: Lang; pausedAt: string; by: string | null }[];
   /**
-   * Whether any team has paused any language. Global like the counts, which a pause narrowed
-   * away still holds still, so the panel does not read paused work as regenerating.
+   * Whether any of the viewer's teams paused anything. Wider than `paused`, which a site owner's
+   * pick narrows while the counts stay whole, so paused work never reads as regenerating.
    */
   pausedAnywhere: boolean;
   /**
@@ -631,8 +631,8 @@ type JobAggregateRow = {
 /**
  * The whole queue as the panel needs it.
  *
- * Scoped to the last day rather than to one batch: there is one ElevenLabs account and one
- * budget, so a batch someone else started is spending the same money and belongs on screen.
+ * Scoped to the last day rather than to one batch, and to the viewer's teams (`only`): a batch a
+ * teammate started belongs on screen, and another team's is none of the viewer's business.
  *
  * One query against `regeneration_job` plus one against `regeneration_batch`, not seven: every
  * poll opens this many pooled connections, and with a leader and up to a dozen jobs already
@@ -647,9 +647,9 @@ type JobAggregateRow = {
  * Takes the id rather than reading the maximum itself, so what is dismissed is what the panel
  * was showing when the X was pressed. A job that finished in between stays news.
  *
- * Each team keeps its own mark. The one panel every team watches (snapshot) is cut at the
- * latest of them, so a dismissal still hides the news for everybody, except the finished lines
- * of a language narrowed to one team, which that team's own mark cuts.
+ * Each team keeps its own mark. A panel is cut at the latest mark of the teams it shows, so a
+ * site admin's, which shows every team, loses the news to any team's dismissal, except the
+ * finished lines of a language narrowed to one team, which that team's own mark cuts.
  */
 export async function dismissThrough(jobId: string, userId: string | null, lang: Lang): Promise<void> {
   await queryAs(
@@ -675,18 +675,23 @@ export async function snapshot(
     maxActive?: number;
     linesOf?: string;
     teams?: ReadonlyMap<Lang, TeamId>;
+    /** The only teams whose work is shown at all; every team's when unset. */
+    only?: readonly TeamId[];
   } = {},
 ): Promise<QueueSnapshot> {
   const maxActive = options.maxActive ?? maxActiveFrom(process.env.QUEUE_MAX_ACTIVE);
   const viewerId = options.viewerId ?? null;
   // Whose running lines and failures to list: one owner's, or everybody's when unset. The
-  // counts and the per-person queues stay whole either way, so a waiting batch still says
-  // what it is waiting behind - only what is being said, and why it failed, is private.
+  // counts and the per-person queues cover all of `only` either way, so a waiting batch still
+  // says what it is waiting behind - only what is being said, and why it failed, is private.
   const linesOf = options.linesOf ?? null;
   // The team whose finished lines and pauses to list, per language; a language not named keeps
   // every team's. A team's finished lines are its own work, as its pauses are, and only
   // its own dismissal hides them. Both "teamId" columns are not null, so the match is exact.
   const teams = JSON.stringify(Object.fromEntries(options.teams ?? []));
+  const only = options.only ? [...options.only] : null;
+  const visible = (column = `"teamId"`, param = "$4") =>
+    `(${param}::uuid[] is null or ${column} = any(${param}::uuid[]))`;
   // Live work first, then whatever finished recently: the two halves of what the panel is
   // for. Never just the age, for the reason WINDOW records.
   //
@@ -699,12 +704,16 @@ export async function snapshot(
     `("state" in ('pending', 'running') or ("queuedAt" > now() - interval '${WINDOW}' ` +
     `and "id" > (select through from dismissal)))`;
 
-  // As ALL_TEAMS: one panel shows every team's queue.
+  // As ALL_TEAMS, because the ranking spans every team; everything else reads `jobs`, the
+  // viewer's teams' rows, so a CTE added later cannot show another team's work by forgetting to.
   const [[row], [latestBatch]] = await Promise.all([
     queryIn<JobAggregateRow>(
       ALL_TEAMS,
       `with dismissal as (
-         select coalesce((select max("throughJobId") from "queue_dismissal"), 0) as through
+         select coalesce((select max("throughJobId") from "queue_dismissal" where ${visible()}), 0) as through
+       ),
+       jobs as not materialized (
+         select * from "regeneration_job" where ${visible()}
        ),
        job_counts as (
          select
@@ -717,21 +726,21 @@ export async function snapshot(
            coalesce(sum("costUsd"), 0)::text as "costUsd",
            count(*) filter (where "state" = 'done' and "credits" is null and "costUsd" is null)::text
              as unpriced
-         from "regeneration_job"
+         from jobs
          where ${window}
        ),
        running_jobs as (
-         select "source", "lang", "lineId", "npcName", "preview" from "regeneration_job"
+         select "source", "lang", "lineId", "npcName", "preview" from jobs
           where "state" = 'running' and ($2::text is null or "owner" = $2)
           order by "id" limit 20
        ),
        recent_failures as (
-         select "source", "lang", "lineId", "error" as message from "regeneration_job"
+         select "source", "lang", "lineId", "error" as message from jobs
           where "state" = 'failed' and ${window} and ($2::text is null or "owner" = $2)
           order by "id" desc limit 20
        ),
        finished_page as (
-         select "id"::text as "id", "source", "lang", "lineId", "file", "version" from "regeneration_job"
+         select "id"::text as "id", "source", "lang", "lineId", "file", "version" from jobs
           where "state" = 'done' and "version" is not null
             and (not ($3::jsonb ? "lang")
                  or ("teamId" = ($3::jsonb ->> "lang")::uuid
@@ -745,26 +754,29 @@ export async function snapshot(
                                        where d."teamId" = ($3::jsonb ->> "lang")::uuid), 0)
                        else (select through from dismissal) end)
           -- The table's id, not the text alias above: as text, 1000 sorts before 999.
-          order by "regeneration_job"."id" limit ${FINISHED_PAGE}
+          order by jobs."id" limit ${FINISHED_PAGE}
        ),
        terminal as (
-         select max("id")::text as max from "regeneration_job"
+         select max("id")::text as max from jobs
           where "state" in ('done', 'failed') and "id" > (select through from dismissal)
        ),
        queue_owners as (
          -- Ranked by the oldest job the worker may claim, as activeLanes ranks them, so a
-         -- queue whose work is all paused has no place rather than one it is not using.
+         -- queue whose work is all paused has no place rather than one it is not using. Ranked
+         -- over every team, which share the worker, so a waiting queue's place is its real one;
+         -- paused when none of the work the viewer sees may move.
          select "owner",
                 min("id") filter (where ${UNPAUSED}) as first,
-                count(*) filter (where "state" = 'pending')::int as pending,
-                count(*) filter (where "state" = 'running')::int as running
+                bool_or(${UNPAUSED} and ${visible()}) as live,
+                count(*) filter (where "state" = 'pending' and ${visible()})::int as pending,
+                count(*) filter (where "state" = 'running' and ${visible()})::int as running
            from "regeneration_job"
           where "state" in ('pending', 'running')
           group by "owner"
        ),
        ranked_queues as (
          select q."owner", coalesce(u."name", 'Deleted account') as name, q.pending, q.running,
-                case when q.first is not null
+                case when q.live
                      then (row_number() over (order by q.first nulls last) - 1)::int end as rank
            from queue_owners q
            left join "user" u on u."id" = q."owner"
@@ -772,10 +784,11 @@ export async function snapshot(
        pauses as (
          select p."lang", p."pausedAt", u."name" as by from "regeneration_pause" p
            left join "user" u on u."id" = p."pausedBy"
-          where not ($3::jsonb ? p."lang") or p."teamId" = ($3::jsonb ->> p."lang")::uuid
+          where (not ($3::jsonb ? p."lang") or p."teamId" = ($3::jsonb ->> p."lang")::uuid)
+            and ${visible('p."teamId"')}
        ),
        shown as (
-         select max("id")::text as max from "regeneration_job"
+         select max("id")::text as max from jobs
           where "state" in ('done', 'failed', 'cancelled') and ${window}
        )
        select
@@ -783,21 +796,25 @@ export async function snapshot(
          coalesce((select json_agg(r) from running_jobs r), '[]') as running,
          coalesce((select json_agg(f) from recent_failures f), '[]') as failures,
          coalesce((select json_agg(p order by p."id"::bigint) from finished_page p), '[]') as finished,
-         coalesce((select json_agg(r order by r.rank nulls last, r.name) from ranked_queues r), '[]')
+         coalesce((select json_agg(r order by r.rank nulls last, r.name)
+                     from ranked_queues r where r.pending + r.running > 0), '[]')
            as queues,
          coalesce((select json_agg(p order by p."lang") from pauses p), '[]') as paused,
-         exists (select 1 from "regeneration_pause") as "pausedAnywhere",
+         exists (select 1 from "regeneration_pause" where ${visible()}) as "pausedAnywhere",
          (select max from terminal) as cursor,
          (select max from shown) as through
        from job_counts jc`,
-      [since, linesOf, teams],
+      [since, linesOf, teams, only],
     ),
     queryIn<{ stoppedBecause: string | null; cancelled: string }>(
       ALL_TEAMS,
       `select b."stoppedBecause",
               (select count(*)::text from "regeneration_job" j
                 where j."batchId" = b."id" and j."state" = 'cancelled') as cancelled
-         from "regeneration_batch" b order by b."createdAt" desc limit 1`,
+         from "regeneration_batch" b
+        where ${visible('b."teamId"', "$1")}
+        order by b."createdAt" desc limit 1`,
+      [only],
     ),
   ]);
 
