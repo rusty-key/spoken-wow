@@ -77,7 +77,7 @@ export interface ChannelOptions {
   signal?: AbortSignal
 }
 
-const SHA = /^[0-9a-f]{64}$/
+export const SHA = /^[0-9a-f]{64}$/
 const REV = /^\d{8}T\d{6}Z$/
 // A pack's folder: Spoken and its name, then a language code but for English's, then the slug of a team whose packs
 // in the language are not the plain ones.
@@ -275,15 +275,20 @@ export function parseManifest(signed: string, packId: string, pack: ChannelPack)
 // net.fetch has no time limit of its own, and a silent server would hold the job forever.
 const GET_TIMEOUT_MS = 60_000
 
+/** A GET from the channel, with the options' agent and signal, cut off after GET_TIMEOUT_MS. */
+export function channelGet(url: string, opts: ChannelOptions): Promise<Response> {
+  const timeout = AbortSignal.timeout(GET_TIMEOUT_MS)
+  return (opts.fetchImpl ?? fetch)(url, {
+    headers: opts.userAgent ? { 'User-Agent': opts.userAgent } : {},
+    signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
+  })
+}
+
 /** The body; with `missing`, null on a 404. */
 async function getText(url: string, opts: ChannelOptions): Promise<string>
 async function getText(url: string, opts: ChannelOptions, missing: 'may-be-missing'): Promise<string | null>
 async function getText(url: string, opts: ChannelOptions, missing?: 'may-be-missing'): Promise<string | null> {
-  const timeout = AbortSignal.timeout(GET_TIMEOUT_MS)
-  const res = await (opts.fetchImpl ?? fetch)(url, {
-    headers: opts.userAgent ? { 'User-Agent': opts.userAgent } : {},
-    signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
-  })
+  const res = await channelGet(url, opts)
   if (missing && res.status === 404) return null
   if (!res.ok) throw new PlainError(t('packs.serverStatus', { status: res.status }))
   return res.text()

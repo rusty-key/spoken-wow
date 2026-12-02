@@ -2,10 +2,9 @@
 // by hash, fetched from blobs/ and handed to the window as a PNG, which it can draw.
 import { createHash } from 'node:crypto'
 import zlib from 'node:zlib'
-import type { ChannelOptions } from './packs-remote'
+import { channelGet, SHA, type ChannelOptions } from './packs-remote'
 import { PACKS_BASE_URL } from './packs-key'
 
-const SHA = /^[0-9a-f]{64}$/
 // The game's icons are 64 pixels; a bigger file is no icon of a pack's.
 const MAX_SIDE = 256
 const MAX_BYTES = 18 + 255 + MAX_SIDE * MAX_SIDE * 4
@@ -94,10 +93,7 @@ export function packIcon(sha256: string, opts: ChannelOptions = {}): Promise<str
 }
 
 async function fetchIcon(sha256: string, opts: ChannelOptions): Promise<string | null> {
-  const res = await (opts.fetchImpl ?? fetch)(`${opts.baseUrl ?? PACKS_BASE_URL}blobs/${sha256}`, {
-    headers: opts.userAgent ? { 'User-Agent': opts.userAgent } : {},
-    ...(opts.signal ? { signal: opts.signal } : {})
-  })
+  const res = await channelGet(`${opts.baseUrl ?? PACKS_BASE_URL}blobs/${sha256}`, opts)
   if (!res.ok) throw new Error(`blobs/${sha256}: ${res.status}`)
   if (Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) return null
   const bytes = new Uint8Array(await res.arrayBuffer())

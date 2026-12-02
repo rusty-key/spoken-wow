@@ -27,6 +27,7 @@ const version: WaitingVersion = {
     count: 2,
     restored: 0,
     textChanges: 1,
+    icon: false,
     people: [{ id: "u1", name: "Ana", count: 2 }],
     changes: [],
   },

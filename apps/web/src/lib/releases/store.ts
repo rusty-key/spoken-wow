@@ -402,9 +402,9 @@ export async function iconChangedSections(lang: Lang): Promise<ReleaseSection[]>
   const rows = await readAs<{ section: ReleaseSection }>(
     lang,
     `select s."section" from unnest($2::text[]) s("section")
-      where (select "tga" from "pack_icon" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section")
+      where (select md5("tga") from "pack_icon" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section")
         is distinct from
-            (select "icon" from "release_run" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section"
+            (select md5("icon") from "release_run" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section"
                 and "kind" = 'release' and "state" in ('done', 'unchanged')
               order by coalesce("startedAt", "createdAt") desc limit 1)`,
     [lang, RELEASE_SECTIONS],

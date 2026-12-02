@@ -7,7 +7,7 @@ import { namesOf } from "@/lib/users/store";
 import { readDropletRun, runsOnDroplet } from "./droplet";
 import { pendingBySection } from "./pending";
 import { isSettled, type ReleaseView, type RunView } from "./sections";
-import { iconChangedSections, lastDoneRuns, recentRuns, type ReleaseRun } from "./store";
+import { lastDoneRuns, recentRuns, type ReleaseRun } from "./store";
 import { syncActive } from "./sync";
 
 const RECENT = 20;
@@ -66,6 +66,5 @@ export async function releaseView(lang: Lang): Promise<ReleaseView> {
     released: Object.fromEntries(done.map((run) => [run.section, ownView(run, names)])),
     onDroplet: runsOnDroplet(),
     pending,
-    iconChanged: await iconChangedSections(lang),
   };
 }

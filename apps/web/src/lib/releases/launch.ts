@@ -15,8 +15,9 @@ export type Launch = (run: ReleaseRun) => Promise<void>;
 
 export async function launchRun(run: ReleaseRun): Promise<void> {
   // A take whose encoding failed at commit would stop the release; a promotion builds nothing.
+  const icon = run.kind === "release" ? await recordIcon(run) : null;
   if (run.kind === "release") await encodeMissingForPack(run.section, run.lang, run.teamId);
-  if (runsOnDroplet()) return startDropletRun({ ...run, icon: run.kind === "release" ? await recordIcon(run) : null });
+  if (runsOnDroplet()) return startDropletRun({ ...run, icon });
   if (run.kind !== "release") throw new Error(`a ${run.kind} runs only on the machine that signs the channel`);
   return dispatchRelease(run);
 }

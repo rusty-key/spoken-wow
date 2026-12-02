@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 
 import AdminHeader, { AdminElsewhere } from "@/components/AdminHeader";
 import DeveloperCharactersReview from "@/components/DeveloperCharactersReview";
-import PackIcons from "@/components/PackIcons";
 import ReleasePanel from "@/components/ReleasePanel";
 import { Contained } from "@/components/Width";
 import { adminLang } from "@/lib/admin/acted-lang";
@@ -63,8 +62,7 @@ export default async function Page({
           <>
             {/* Decided before the release that ships them. */}
             <DeveloperCharactersReview key={`characters-${key}`} initial={open[0]} />
-            {team ? <PackIcons key={`icons-${key}`} initial={open[2]} /> : null}
-            <ReleasePanel key={key} lang={lang} initial={open[1]} />
+            <ReleasePanel key={key} lang={lang} initial={open[1]} icons={open[2]} />
           </>
         )}
       </Contained>

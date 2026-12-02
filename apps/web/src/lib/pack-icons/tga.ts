@@ -11,6 +11,21 @@ const PIXELS = ICON_SIZE * ICON_SIZE * 4;
 /** The length of every icon file, which the schema checks too. */
 export const ICON_TGA_BYTES = HEADER + PIXELS;
 
+/** RGBA top-down to the file's BGRA bottom-up, and back: the change undoes itself. */
+function flip(from: Uint8Array, fromAt: number, to: Uint8Array, toAt: number) {
+  const row = ICON_SIZE * 4;
+  for (let y = 0; y < ICON_SIZE; y++) {
+    const a = fromAt + y * row;
+    const b = toAt + (ICON_SIZE - 1 - y) * row;
+    for (let x = 0; x < row; x += 4) {
+      to[b + x] = from[a + x + 2];
+      to[b + x + 1] = from[a + x + 1];
+      to[b + x + 2] = from[a + x];
+      to[b + x + 3] = from[a + x + 3];
+    }
+  }
+}
+
 /** `rgba` is ICON_SIZE rows of RGBA, top row first, as a canvas's getImageData gives them. */
 export function encodeIcon(rgba: Uint8Array): Uint8Array {
   if (rgba.length !== PIXELS) throw new Error(`an icon is ${PIXELS} bytes of RGBA, not ${rgba.length}`);
@@ -22,17 +37,7 @@ export function encodeIcon(rgba: Uint8Array): Uint8Array {
   out[14] = ICON_SIZE;
   out[16] = 32;
   out[17] = 0x08;
-  const row = ICON_SIZE * 4;
-  for (let y = 0; y < ICON_SIZE; y++) {
-    const from = y * row;
-    const to = HEADER + (ICON_SIZE - 1 - y) * row;
-    for (let x = 0; x < row; x += 4) {
-      out[to + x] = rgba[from + x + 2];
-      out[to + x + 1] = rgba[from + x + 1];
-      out[to + x + 2] = rgba[from + x];
-      out[to + x + 3] = rgba[from + x + 3];
-    }
-  }
+  flip(rgba, 0, out, HEADER);
   return out;
 }
 
@@ -40,16 +45,6 @@ export function encodeIcon(rgba: Uint8Array): Uint8Array {
 export function decodeIcon(tga: Uint8Array): Uint8Array | null {
   if (tga.length !== ICON_TGA_BYTES || tga[2] !== 2 || tga[16] !== 32 || tga[17] !== 0x08) return null;
   const rgba = new Uint8Array(PIXELS);
-  const row = ICON_SIZE * 4;
-  for (let y = 0; y < ICON_SIZE; y++) {
-    const from = HEADER + (ICON_SIZE - 1 - y) * row;
-    const to = y * row;
-    for (let x = 0; x < row; x += 4) {
-      rgba[to + x] = tga[from + x + 2];
-      rgba[to + x + 1] = tga[from + x + 1];
-      rgba[to + x + 2] = tga[from + x];
-      rgba[to + x + 3] = tga[from + x + 3];
-    }
-  }
+  flip(tga, HEADER, rgba, 0);
   return rgba;
 }

@@ -32,13 +32,8 @@ export async function setPackIcon(team: TeamId, lang: Lang, section: ReleaseSect
   );
 }
 
-/** False when the section had no icon of the team's. */
-export async function clearPackIcon(team: TeamId, lang: Lang, section: ReleaseSection): Promise<boolean> {
-  return withTeam(team, async (client) => {
-    const { rowCount } = await client.query(
-      `delete from "pack_icon" where "teamId" = $1 and "lang" = $2 and "section" = $3`,
-      [team, lang, section],
-    );
-    return Boolean(rowCount);
-  });
+export async function clearPackIcon(team: TeamId, lang: Lang, section: ReleaseSection): Promise<void> {
+  await withTeam(team, (client) =>
+    client.query(`delete from "pack_icon" where "teamId" = $1 and "lang" = $2 and "section" = $3`, [team, lang, section]),
+  );
 }

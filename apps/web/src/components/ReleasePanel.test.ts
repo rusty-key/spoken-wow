@@ -24,7 +24,7 @@ describe("outcomeText", () => {
   });
 });
 
-const view = (patch: Partial<ReleaseView>): ReleaseView => ({ active: null, recent: [], released: {}, onDroplet: true, pending: {}, iconChanged: [], ...patch });
+const view = (patch: Partial<ReleaseView>): ReleaseView => ({ active: null, recent: [], released: {}, onDroplet: true, pending: {}, ...patch });
 
 describe("the team's own runs", () => {
   it("takes a site owner's queued delisting for neither the team's queued release nor one it may cancel", () => {

@@ -6,14 +6,11 @@ import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { withLang } from "@/lib/lang";
+import type { PackIcons as Icons } from "@/lib/pack-icons/store";
 import { decodeIcon, encodeIcon, ICON_SIZE } from "@/lib/pack-icons/tga";
 import { RELEASE_SECTIONS, SECTION_LABELS, type ReleaseSection } from "@/lib/releases/sections";
 import { send } from "@/lib/send";
 
-type Icons = Partial<Record<ReleaseSection, string>>;
-
-/** Sent on window when an icon changes, so the release cards count it at once. */
-export const ICON_CHANGED = "spoken:pack-icon-changed";
 
 const toBase64 = (bytes: Uint8Array) => {
   let text = "";
@@ -51,7 +48,7 @@ export function IconPreview({ tga }: { tga: string }) {
 }
 
 /** The release page's pack icons: one per section, each shipping with that section's next release. */
-export default function PackIcons({ initial }: { initial: Icons }) {
+export default function PackIcons({ initial, onChange }: { initial: Icons; onChange: () => void }) {
   const t = useUiText().releases.icons;
   const place = usePlace();
   const [icons, setIcons] = useState(initial);
@@ -64,7 +61,7 @@ export default function PackIcons({ initial }: { initial: Icons }) {
     const result = await send(withLang(place, `/api/releases/icons/${section}`), method, body);
     setBusy(false);
     if (!result.ok) setError(result.error);
-    else window.dispatchEvent(new Event(ICON_CHANGED));
+    else onChange();
     return result.ok;
   }
 

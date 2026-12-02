@@ -82,7 +82,7 @@ export function jobOf(run: DropletJob) {
     team: run.teamSlug,
     stage: run.stage,
     notes: run.kind === "release" ? run.notes : null,
-    icon: run.kind === "release" && run.icon ? run.icon.toString("base64") : null,
+    icon: run.icon?.toString("base64") ?? null,
     input: run.kind === "promote" ? run.staged : null,
   };
 }

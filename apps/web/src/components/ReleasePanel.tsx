@@ -20,7 +20,8 @@ import {
   type ReleaseView,
   type RunView,
 } from "@/lib/releases/sections";
-import { ICON_CHANGED } from "@/components/PackIcons";
+import PackIcons from "@/components/PackIcons";
+import type { PackIcons as PackIconFiles } from "@/lib/pack-icons/store";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 
 const POLL_MS = 15_000;
@@ -81,7 +82,7 @@ export const queuedRun = (view: ReleaseView, lang: Lang, section: ReleaseSection
   null;
 
 // A shell, because useToast has to find a provider above the component that calls it.
-export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }) {
+export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
   return (
     <Toaster>
       <Panel {...props} />
@@ -89,7 +90,7 @@ export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }
   );
 }
 
-function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
+function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
   const place = usePlace();
   const toast = useToast();
   const [view, setView] = useState(initial);
@@ -160,11 +161,6 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
     };
   }, [refresh]);
 
-  useEffect(() => {
-    const changed = () => void refresh();
-    window.addEventListener(ICON_CHANGED, changed);
-    return () => window.removeEventListener(ICON_CHANGED, changed);
-  }, [refresh]);
 
   const ours = ownRun(view, lang);
 
@@ -212,6 +208,8 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
   const holdUp = active ? `${SOURCE_LABELS[active.section]} in ${langName(active.lang)}` : null;
   return (
     <div>
+      {/* A new icon is something to release, so the cards ask again once one is set. */}
+      <PackIcons initial={icons} onChange={() => void refresh()} />
       {error && (
         <p role="alert" className="text-destructive mb-3 text-sm">
           {error}
@@ -252,7 +250,6 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
             section={section}
             lang={lang}
             pending={view.pending[section]}
-            iconChanged={view.iconChanged.includes(section)}
             last={lastSettled(view, section)}
             released={view.released[section]}
             current={ours?.section === section ? ours : null}
@@ -276,7 +273,6 @@ function SectionCard({
   section,
   lang,
   pending,
-  iconChanged,
   last,
   released,
   current,
@@ -290,7 +286,6 @@ function SectionCard({
   section: ReleaseSection;
   lang: Lang;
   pending: PendingView;
-  iconChanged: boolean;
   /** Its newest settled run. */
   last: RunView | undefined;
   /** Its newest run that released, however far back. */
@@ -311,7 +306,7 @@ function SectionCard({
   const logRun = current ?? last;
   const [reviewing, setReviewing] = useState(false);
   const total = pending.count + pending.textChanges;
-  const nothing = total === 0 && !iconChanged;
+  const nothing = total === 0 && !pending.icon;
   const tag = current
     ? { text: "Releasing", tone: "border-primary/35 text-primary-ink" }
     : nothing && pending.since
@@ -372,7 +367,7 @@ function SectionCard({
                   {pending.textChanges.toLocaleString()} {pending.textChanges === 1 ? "text change" : "text changes"}
                 </span>
               )}
-              {iconChanged && (
+              {pending.icon && (
                 <span className={total > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
                   {total > 0 ? " · " : ""}
                   {t.releases.icons.changed}
