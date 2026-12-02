@@ -18,6 +18,7 @@ import {
   fillContributionNpcs,
   listContributions,
   observationMeta,
+  COPIES_PER_LINE,
   readerCopiesOf,
   recordContributionHit,
   setContributionNpc,
@@ -341,5 +342,21 @@ describe("readerCopiesOf", () => {
     expect(copies.get(mine.id)?.map((copy) => copy.raw)).toEqual(["accepted"]);
     // A row with no class or race token is not looked up.
     expect(copies.size).toBe(1);
+  });
+
+  it("reads only the newest copies of a line", async () => {
+    const sender = { body: null, name: null, email: null, userId: null, ip };
+    await createContributions(
+      Array.from({ length: COPIES_PER_LINE + 1 }, (_, index) =>
+        submission({ text: `Встань, $R ${index}.`, raw: `copy ${index}`, dedup: `${dedup}-copy-${index}` }),
+      ),
+      sender,
+    );
+    const rows = ours(await listContributions("new"));
+    const oldest = rows.find((row) => row.raw === "copy 0")!;
+
+    const copies = (await readerCopiesOf([oldest])).get(oldest.id)!;
+    expect(copies).toHaveLength(COPIES_PER_LINE);
+    expect(copies.map((copy) => copy.raw)).not.toContain("copy 0");
   });
 });
