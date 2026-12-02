@@ -2604,8 +2604,7 @@ const frFR: Dictionary = {
     },
     icons: {
       title: "Icônes des packs",
-      lede: "L'icône à côté de chaque pack dans la liste des AddOns du jeu et dans Spoken Manager. Une nouvelle icône part avec la prochaine publication de la section.",
-      hint: "N'importe quelle image ; elle est recadrée en carré et réduite à 64 sur 64 pixels.",
+      lede: "Affichée à côté de chaque pack en jeu et dans Spoken Manager, dès la prochaine publication de la section. Toute image convient ; elle est recadrée en carré.",
       default: "Par défaut",
       upload: "Choisir une image",
       reset: "Utiliser l'icône par défaut",

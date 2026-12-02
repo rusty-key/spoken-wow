@@ -2603,8 +2603,7 @@ const esES: Dictionary = {
     },
     icons: {
       title: "Iconos de los paquetes",
-      lede: "El icono junto a cada paquete en la lista de accesorios del juego y en Spoken Manager. Un icono nuevo se publica con la siguiente publicación de la sección.",
-      hint: "Cualquier imagen; se recorta a un cuadrado y se reduce a 64 por 64 píxeles.",
+      lede: "Aparece junto a cada paquete en el juego y en Spoken Manager, desde la siguiente publicación de la sección. Vale cualquier imagen; se recorta en cuadrado.",
       default: "Predeterminado",
       upload: "Elegir imagen",
       reset: "Usar el predeterminado",

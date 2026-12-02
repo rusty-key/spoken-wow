@@ -2593,8 +2593,7 @@ const zhTW: Dictionary = {
     },
     icons: {
       title: "語音包圖示",
-      lede: "遊戲插件清單與 Spoken Manager 中每個語音包旁顯示的圖示。新圖示會隨該部分的下一次發布一起推出。",
-      hint: "任何圖片皆可；會被裁成正方形並縮小為 64×64 像素。",
+      lede: "顯示在遊戲與 Spoken Manager 中每個語音包旁，從該部分的下一次發布起生效。任何圖片皆可，會被裁成正方形。",
       default: "預設",
       upload: "選擇圖片",
       reset: "使用預設圖示",

@@ -2554,8 +2554,7 @@ export const EN = {
     },
     icons: {
       title: "Pack icons",
-      lede: "The icon beside each pack in the game's AddOns list and in the Spoken Manager. A new icon ships with the section's next release.",
-      hint: "Any image; it is cropped to a square and shrunk to 64 by 64 pixels.",
+      lede: "Shown beside each pack in game and in the Spoken Manager, from the section's next release. Any image works; it is cropped square.",
       default: "Default",
       upload: "Choose image",
       reset: "Use default",

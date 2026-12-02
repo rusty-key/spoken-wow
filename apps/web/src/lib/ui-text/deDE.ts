@@ -2606,8 +2606,7 @@ const deDE: Dictionary = {
     },
     icons: {
       title: "Paket-Icons",
-      lede: "Das Icon neben jedem Paket in der AddOn-Liste des Spiels und im Spoken Manager. Ein neues Icon erscheint mit der nächsten Veröffentlichung des Bereichs.",
-      hint: "Jedes Bild; es wird quadratisch zugeschnitten und auf 64 mal 64 Pixel verkleinert.",
+      lede: "Erscheint neben jedem Paket im Spiel und im Spoken Manager, ab der nächsten Veröffentlichung des Bereichs. Jedes Bild geht; es wird quadratisch zugeschnitten.",
       default: "Standard",
       upload: "Bild wählen",
       reset: "Standard verwenden",

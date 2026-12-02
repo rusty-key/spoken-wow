@@ -15,6 +15,12 @@ import { send } from "@/lib/send";
 
 const COLLAPSED_KEY = "spoken.packIcons.collapsed";
 
+/**
+ * Runs as the page is parsed, before it paints: waiting for hydration would show a box the admin
+ * folded for a moment, and push the release cards down and back up.
+ */
+const FOLD_IF_COLLAPSED = `try{if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)}))document.currentScript.previousElementSibling.open=false}catch(e){}`;
+
 const toBase64 = (bytes: Uint8Array) => {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -57,21 +63,20 @@ export default function PackIcons({ initial, onChange }: { initial: Icons; onCha
   const [icons, setIcons] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState(true);
+  const box = useRef<HTMLDetailsElement>(null);
 
+  // A client navigation inserts the script without running it.
   useEffect(() => {
     try {
-      if (window.localStorage?.getItem(COLLAPSED_KEY)) setOpen(false);
+      if (box.current && window.localStorage?.getItem(COLLAPSED_KEY)) box.current.open = false;
     } catch {
-      // Storage blocked: the panel starts open.
+      // Storage blocked: the box starts open.
     }
   }, []);
 
-  function toggle() {
-    const next = !open;
-    setOpen(next);
+  function remember(open: boolean) {
     try {
-      if (next) window.localStorage?.removeItem(COLLAPSED_KEY);
+      if (open) window.localStorage?.removeItem(COLLAPSED_KEY);
       else window.localStorage?.setItem(COLLAPSED_KEY, "1");
     } catch {
       // Storage blocked: the choice lasts for this page.
@@ -105,22 +110,19 @@ export default function PackIcons({ initial, onChange }: { initial: Icons; onCha
   }
 
   return (
-    <section className="mb-8 max-w-3xl">
-      <h2 className="mb-1 font-medium">
-        <button
-          type="button"
-          className="flex items-center gap-1"
-          aria-expanded={open}
-          aria-controls="pack-icons"
-          onClick={toggle}
-        >
-          <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "" : "-rotate-90"}`} />
-          {t.title}
-        </button>
-      </h2>
-      <div id="pack-icons" hidden={!open}>
-        <p className="text-muted-foreground mb-1 text-sm">{t.lede}</p>
-        <p className="text-muted-foreground mb-3 text-sm">{t.hint}</p>
+    <>
+      <details
+        ref={box}
+        open
+        suppressHydrationWarning
+        className="group mb-8 max-w-3xl"
+        onToggle={(event) => remember(event.currentTarget.open)}
+      >
+        <summary className="mb-1 flex cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+          <ChevronDown aria-hidden className="size-4 -rotate-90 transition-transform group-open:rotate-0" />
+          <h2 className="font-medium">{t.title}</h2>
+        </summary>
+        <p className="text-muted-foreground mb-3 text-sm">{t.lede}</p>
         {error ? (
           <p role="alert" className="mb-2 text-sm text-red-400">
             {error}
@@ -165,7 +167,8 @@ export default function PackIcons({ initial, onChange }: { initial: Icons; onCha
             );
           })}
         </ul>
-      </div>
-    </section>
+      </details>
+      <script dangerouslySetInnerHTML={{ __html: FOLD_IF_COLLAPSED }} />
+    </>
   );
 }

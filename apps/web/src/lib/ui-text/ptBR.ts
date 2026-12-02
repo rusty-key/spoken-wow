@@ -2603,8 +2603,7 @@ const ptBR: Dictionary = {
     },
     icons: {
       title: "Ícones dos pacotes",
-      lede: "O ícone ao lado de cada pacote na lista de AddOns do jogo e no Spoken Manager. Um ícone novo sai com a próxima publicação da seção.",
-      hint: "Qualquer imagem; ela é cortada em um quadrado e reduzida para 64 por 64 pixels.",
+      lede: "Aparece ao lado de cada pacote no jogo e no Spoken Manager, a partir da próxima publicação da seção. Qualquer imagem serve; ela é cortada em quadrado.",
       default: "Padrão",
       upload: "Escolher imagem",
       reset: "Usar o padrão",
