@@ -163,7 +163,7 @@ export type WaitingVersion = {
   approving: boolean;
   /** Its notes go live with it, so the approval covers them too. */
   notes: string | null;
-  /** The team's own icon the version ships, base64 TGA; null for the default, or one changed since. */
+  /** The team's own icon the version ships, base64 TGA; null for the default. */
   icon: string | null;
   pending: PendingView;
 };
@@ -194,4 +194,6 @@ export type ReleaseView = {
   onDroplet: boolean;
   /** Per section: what a release would send that players do not have yet. */
   pending: Record<string, PendingView>;
+  /** The sections whose pack icon players do not have yet. */
+  iconChanged: ReleaseSection[];
 };

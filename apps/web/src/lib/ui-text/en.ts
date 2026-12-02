@@ -2562,6 +2562,8 @@ export const EN = {
       unreadable: "That file is not an image this browser can read.",
       /** A staged version's review: the team's own icon, which goes live with it. */
       newIcon: "The team's pack icon",
+      /** A release card's unreleased changes: the icon is new since the last release. */
+      changed: "new pack icon",
     },
     /** A count of audio lines, as its number asks. */
     lineOne: "{n} line",

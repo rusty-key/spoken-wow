@@ -17,3 +17,7 @@ alter table "pack_icon" force row level security;
 create policy "team_isolation" on "pack_icon"
   using ("teamId" = spoken_team() or spoken_all_teams())
   with check ("teamId" = spoken_team() or spoken_all_teams());
+
+-- The icon a release built its packs with, taken when its build starts; null for the default. A
+-- staged version's review shows it, and the release page counts a different icon as unreleased.
+alter table "release_run" add column "icon" bytea;

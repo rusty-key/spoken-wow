@@ -2610,6 +2610,7 @@ const esMX: Dictionary = {
       reset: "Usar el predeterminado",
       unreadable: "Ese archivo no es una imagen que este navegador pueda leer.",
       newIcon: "El ícono de paquete del equipo",
+      changed: "ícono de paquete nuevo",
     },
     bumps: {
       major: "Mayor",

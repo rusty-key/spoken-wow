@@ -2610,6 +2610,7 @@ const esES: Dictionary = {
       reset: "Usar el predeterminado",
       unreadable: "Ese archivo no es una imagen que este navegador pueda leer.",
       newIcon: "El icono de paquete del equipo",
+      changed: "icono de paquete nuevo",
     },
     bumps: {
       major: "Mayor",

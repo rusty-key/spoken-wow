@@ -2613,6 +2613,7 @@ const deDE: Dictionary = {
       reset: "Standard verwenden",
       unreadable: "Diese Datei ist kein Bild, das dieser Browser lesen kann.",
       newIcon: "Das Paket-Icon des Teams",
+      changed: "neues Paket-Icon",
     },
     bumps: {
       major: "Major",

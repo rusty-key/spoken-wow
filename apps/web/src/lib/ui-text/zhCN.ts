@@ -2562,6 +2562,7 @@ const zhCN: Dictionary = {
       reset: "使用默认图标",
       unreadable: "此浏览器无法读取该文件中的图片。",
       newIcon: "团队的语音包图标",
+      changed: "新的语音包图标",
     },
     bumps: {
       major: "主版本",

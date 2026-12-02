@@ -12,6 +12,9 @@ import { send } from "@/lib/send";
 
 type Icons = Partial<Record<ReleaseSection, string>>;
 
+/** Sent on window when an icon changes, so the release cards count it at once. */
+export const ICON_CHANGED = "spoken:pack-icon-changed";
+
 const toBase64 = (bytes: Uint8Array) => {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -61,6 +64,7 @@ export default function PackIcons({ initial }: { initial: Icons }) {
     const result = await send(withLang(place, `/api/releases/icons/${section}`), method, body);
     setBusy(false);
     if (!result.ok) setError(result.error);
+    else window.dispatchEvent(new Event(ICON_CHANGED));
     return result.ok;
   }
 

@@ -68,6 +68,8 @@ export type DropletJob = {
   notes: string | null;
   /** A promote's staged release, which it lists. */
   staged: unknown;
+  /** The team's icon a release builds with (recordIcon); null for the default. */
+  icon?: Buffer | null;
 };
 
 /** job.json, all release-job.mjs is told of the run: it maps the kind to its command (jobCommand). */
@@ -80,6 +82,7 @@ export function jobOf(run: DropletJob) {
     team: run.teamSlug,
     stage: run.stage,
     notes: run.kind === "release" ? run.notes : null,
+    icon: run.kind === "release" && run.icon ? run.icon.toString("base64") : null,
     input: run.kind === "promote" ? run.staged : null,
   };
 }

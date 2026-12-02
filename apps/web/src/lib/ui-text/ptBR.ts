@@ -2610,6 +2610,7 @@ const ptBR: Dictionary = {
       reset: "Usar o padrão",
       unreadable: "Esse arquivo não é uma imagem que este navegador consiga ler.",
       newIcon: "O ícone de pacote da equipe",
+      changed: "ícone de pacote novo",
     },
     bumps: {
       major: "Maior",

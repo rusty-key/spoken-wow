@@ -20,6 +20,7 @@ import {
   type ReleaseView,
   type RunView,
 } from "@/lib/releases/sections";
+import { ICON_CHANGED } from "@/components/PackIcons";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 
 const POLL_MS = 15_000;
@@ -159,6 +160,12 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    const changed = () => void refresh();
+    window.addEventListener(ICON_CHANGED, changed);
+    return () => window.removeEventListener(ICON_CHANGED, changed);
+  }, [refresh]);
+
   const ours = ownRun(view, lang);
 
   async function release(section: ReleaseSection, bump: ReleaseBump, notes: string) {
@@ -245,6 +252,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
             section={section}
             lang={lang}
             pending={view.pending[section]}
+            iconChanged={view.iconChanged.includes(section)}
             last={lastSettled(view, section)}
             released={view.released[section]}
             current={ours?.section === section ? ours : null}
@@ -268,6 +276,7 @@ function SectionCard({
   section,
   lang,
   pending,
+  iconChanged,
   last,
   released,
   current,
@@ -281,6 +290,7 @@ function SectionCard({
   section: ReleaseSection;
   lang: Lang;
   pending: PendingView;
+  iconChanged: boolean;
   /** Its newest settled run. */
   last: RunView | undefined;
   /** Its newest run that released, however far back. */
@@ -301,7 +311,7 @@ function SectionCard({
   const logRun = current ?? last;
   const [reviewing, setReviewing] = useState(false);
   const total = pending.count + pending.textChanges;
-  const nothing = total === 0;
+  const nothing = total === 0 && !iconChanged;
   const tag = current
     ? { text: "Releasing", tone: "border-primary/35 text-primary-ink" }
     : nothing && pending.since
@@ -360,6 +370,12 @@ function SectionCard({
                 <span className={pending.count > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
                   {pending.count > 0 ? " · " : ""}
                   {pending.textChanges.toLocaleString()} {pending.textChanges === 1 ? "text change" : "text changes"}
+                </span>
+              )}
+              {iconChanged && (
+                <span className={total > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
+                  {total > 0 ? " · " : ""}
+                  {t.releases.icons.changed}
                 </span>
               )}
             </>
@@ -441,7 +457,9 @@ function SectionCard({
               ? "Waiting its turn"
               : nothing
               ? "Nothing to release"
-              : `Review release · ${total.toLocaleString()}`}
+              : total > 0
+                ? `Review release · ${total.toLocaleString()}`
+                : "Review release"}
         </Button>
       </div>
       <ReleaseReview

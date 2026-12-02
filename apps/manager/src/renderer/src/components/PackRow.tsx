@@ -160,6 +160,7 @@ function PackIcon({ sha256 }: { sha256: string }): ReactNode {
     void api()
       .packIcon(sha256)
       .then((url) => current && setSrc(url))
+      .catch(() => {})
     return () => {
       current = false
     }

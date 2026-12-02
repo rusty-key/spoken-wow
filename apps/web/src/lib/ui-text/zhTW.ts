@@ -2600,6 +2600,7 @@ const zhTW: Dictionary = {
       reset: "使用預設圖示",
       unreadable: "此瀏覽器無法讀取該檔案中的圖片。",
       newIcon: "團隊的語音包圖示",
+      changed: "新的語音包圖示",
     },
     bumps: {
       major: "主版本",

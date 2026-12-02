@@ -651,11 +651,11 @@ export class ManagerService {
     })
   }
 
-  /** Deletes the kept zips; not while a download or install runs. */
   packIcon(sha256: string): Promise<string | null> {
     return packIcon(sha256, this.channelOptions())
   }
 
+  /** Deletes the kept zips; not while a download or install runs. */
   async clearDownloads(): Promise<ClearDownloadsResult> {
     if (this.jobs.active().length > 0) throw new PlainError(t('service.waitForJobs'))
     return clearDownloads(this.downloadsPath())

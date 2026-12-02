@@ -2608,6 +2608,7 @@ const koKR: Dictionary = {
       reset: "기본값 사용",
       unreadable: "이 브라우저가 읽을 수 있는 이미지 파일이 아닙니다.",
       newIcon: "팀의 팩 아이콘",
+      changed: "새 팩 아이콘",
     },
     bumps: {
       major: "메이저",

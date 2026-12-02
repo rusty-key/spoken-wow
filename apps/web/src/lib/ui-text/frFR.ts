@@ -2611,6 +2611,7 @@ const frFR: Dictionary = {
       reset: "Utiliser l'icône par défaut",
       unreadable: "Ce fichier n'est pas une image que ce navigateur sait lire.",
       newIcon: "L'icône de pack de l'équipe",
+      changed: "nouvelle icône de pack",
     },
     bumps: {
       major: "Majeure",

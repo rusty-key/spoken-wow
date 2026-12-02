@@ -393,8 +393,10 @@ ship the repo's list alone.
 A team admin may also set the team's pack icon for each section on the release page (`pack_icon`).
 The site crops and shrinks the image to the 64x64 uncompressed TGA the game loads, and the team's
 next release of that section writes it over the file each folder's `.toc` names as `IconTexture`
-(`scripts/manager/pack-icon.mjs`). A section with none ships its default. A staged release's review
-shows the team's icon when the staged packs carry it.
+(`scripts/manager/pack-icon.mjs`). A section with none ships its default. The site records the icon
+on the run when its build starts (`release_run.icon`) and hands it to the job, so a staged release's
+review shows the icon it was built with, and the release page counts a section whose icon differs
+from its last release's as having something to release.
 
 ### Team releases
 
