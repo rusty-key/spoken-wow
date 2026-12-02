@@ -5,7 +5,7 @@ import zlib from 'node:zlib'
 import { channelGet, SHA, type ChannelOptions } from './packs-remote'
 import { PACKS_BASE_URL } from './packs-key'
 
-// The game's icons are 64 pixels; a bigger file is no icon of a pack's.
+// The site stores icons at 128 pixels, and once did at 64; a bigger file is no icon of a pack's.
 const MAX_SIDE = 256
 const MAX_BYTES = 18 + 255 + MAX_SIDE * MAX_SIDE * 4
 

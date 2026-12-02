@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeIcon, encodeIcon, ICON_SIZE, ICON_TGA_BYTES } from "./tga";
+import { decodeIcon, encodeIcon, ICON_SIZE, iconBytes } from "./tga";
 
 const pixels = () => {
   const rgba = new Uint8Array(ICON_SIZE * ICON_SIZE * 4);
@@ -9,10 +9,10 @@ const pixels = () => {
 };
 
 describe("pack icon TGA", () => {
-  it("writes what the game loads: 64x64, 32-bit, uncompressed, bottom-up", () => {
+  it("writes what the game loads: 128x128, 32-bit, uncompressed, bottom-up", () => {
     const tga = encodeIcon(pixels());
-    expect(tga.length).toBe(ICON_TGA_BYTES);
-    expect([...tga.subarray(0, 18)]).toEqual([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 64, 0, 32, 8]);
+    expect(tga.length).toBe(iconBytes(128));
+    expect([...tga.subarray(0, 18)]).toEqual([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 128, 0, 32, 8]);
   });
 
   it("stores the top row last and each pixel as BGRA", () => {
@@ -25,7 +25,14 @@ describe("pack icon TGA", () => {
 
   it("reads back what it wrote", () => {
     const rgba = pixels();
-    expect(decodeIcon(encodeIcon(rgba))).toEqual(rgba);
+    expect(decodeIcon(encodeIcon(rgba))).toEqual({ size: 128, rgba });
+  });
+
+  it("reads an icon set at 64x64 before icons grew", () => {
+    const tga = new Uint8Array(iconBytes(64));
+    tga.set([2], 2);
+    tga.set([64, 0, 64, 0, 32, 8], 12);
+    expect(decodeIcon(tga)?.size).toBe(64);
   });
 
   it("refuses any other file", () => {
@@ -34,6 +41,9 @@ describe("pack icon TGA", () => {
     const rle = tga.slice();
     rle[2] = 10;
     expect(decodeIcon(rle)).toBeNull();
+    const odd = tga.slice();
+    odd[12] = odd[14] = 100;
+    expect(decodeIcon(odd)).toBeNull();
     expect(() => encodeIcon(new Uint8Array(10))).toThrow();
   });
 });

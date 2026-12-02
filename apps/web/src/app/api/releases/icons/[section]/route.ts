@@ -1,13 +1,13 @@
 /**
  * PUT `?lang=` `{ pixels }`: the acting team's admin sets its pack icon for the section, as
- * base64 RGBA of a 64x64 image, top row first. DELETE `?lang=` puts the default back. Either
+ * base64 RGBA of a 128x128 image, top row first. DELETE `?lang=` puts the default back. Either
  * ships with the team's next release of the section.
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireCapability } from "@/lib/generation/authz";
 import { langParam } from "@/lib/lang-server";
 import { clearPackIcon, setPackIcon } from "@/lib/pack-icons/store";
-import { encodeIcon, ICON_SIZE } from "@/lib/pack-icons/tga";
+import { encodeIcon, ICON_RGBA_BYTES, ICON_SIZE } from "@/lib/pack-icons/tga";
 import { releasesClosedFor } from "@/lib/releases/droplet";
 import { isReleaseSection, TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
 import { deletingResponse } from "@/lib/teams/deleting";
@@ -53,7 +53,7 @@ export async function PUT(request: Request, context: Params) {
   const { lang, session, team, section } = found;
   const body = objectOf(await bodyOf(request));
   const pixels = typeof body?.pixels === "string" && BASE64.test(body.pixels) ? Buffer.from(body.pixels, "base64") : null;
-  if (!pixels || pixels.length !== ICON_SIZE * ICON_SIZE * 4) return bad(`expected { pixels }: a ${ICON_SIZE}x${ICON_SIZE} image's RGBA, base64`);
+  if (!pixels || pixels.length !== ICON_RGBA_BYTES) return bad(`expected { pixels }: a ${ICON_SIZE}x${ICON_SIZE} image's RGBA, base64`);
   return written(() => setPackIcon(team.id, lang, section, encodeIcon(pixels), session.user.id));
 }
 

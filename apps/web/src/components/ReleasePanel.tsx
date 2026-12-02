@@ -20,7 +20,7 @@ import {
   type ReleaseView,
   type RunView,
 } from "@/lib/releases/sections";
-import PackIcons from "@/components/PackIcons";
+import PackIcon from "@/components/PackIcon";
 import type { PackIcons as PackIconFiles } from "@/lib/pack-icons/store";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 
@@ -208,8 +208,6 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
   const holdUp = active ? `${SOURCE_LABELS[active.section]} in ${langName(active.lang)}` : null;
   return (
     <div>
-      {/* A new icon is something to release, so the cards ask again once one is set. */}
-      <PackIcons initial={icons} onChange={() => void refresh()} />
       {error && (
         <p role="alert" className="text-destructive mb-3 text-sm">
           {error}
@@ -250,6 +248,9 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
             section={section}
             lang={lang}
             pending={view.pending[section]}
+            icon={icons[section] ?? null}
+            // A new icon is something to release, so the cards ask again once one is set.
+            onIconChange={() => void refresh()}
             last={lastSettled(view, section)}
             released={view.released[section]}
             current={ours?.section === section ? ours : null}
@@ -273,6 +274,8 @@ function SectionCard({
   section,
   lang,
   pending,
+  icon,
+  onIconChange,
   last,
   released,
   current,
@@ -286,6 +289,9 @@ function SectionCard({
   section: ReleaseSection;
   lang: Lang;
   pending: PendingView;
+  /** The team's icon file for the section, base64; null for the default. */
+  icon: string | null;
+  onIconChange: () => void;
   /** Its newest settled run. */
   last: RunView | undefined;
   /** Its newest run that released, however far back. */
@@ -319,10 +325,13 @@ function SectionCard({
   return (
     <article className={cn("bg-card flex flex-col gap-3 rounded-lg border p-4", (current || total > 0) && "border-primary/30")}>
       <header className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 font-semibold capitalize">
-          {section}
-          {tag && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium normal-case", tag.tone)}>{tag.text}</span>}
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <PackIcon section={section} initial={icon} onChange={onIconChange} />
+          <h2 className="flex items-center gap-2.5 font-semibold capitalize">
+            {section}
+            {tag && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium normal-case", tag.tone)}>{tag.text}</span>}
+          </h2>
+        </div>
         <span className="text-muted-foreground font-mono text-sm">
           {released?.version ? `v${released.version}` : "no version yet"}
         </span>

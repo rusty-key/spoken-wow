@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import LocaleLink from "@/components/LocaleLink";
-import { IconPreview } from "@/components/PackIcons";
+import { IconPreview } from "@/components/PackIcon";
 import { TEXTAREA } from "@/components/packs/common";
 import ReleaseReview from "@/components/ReleaseReview";
 import { Badge } from "@/components/ui/badge";

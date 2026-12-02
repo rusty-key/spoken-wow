@@ -1,22 +1,25 @@
 /**
- * A pack's icon as the game loads it: 64x64, 32-bit, uncompressed, rows bottom-up. Browser-safe:
+ * A pack's icon as the game loads it: square, 32-bit, uncompressed, rows bottom-up. Browser-safe:
  * the release page decodes one to show it.
  */
 
-export const ICON_SIZE = 64;
+/** The edge an icon is stored at. Icons set before it grew are 64 pixels, and still load. */
+export const ICON_SIZE = 128;
+
+export const ICON_RGBA_BYTES = ICON_SIZE * ICON_SIZE * 4;
 
 const HEADER = 18;
-const PIXELS = ICON_SIZE * ICON_SIZE * 4;
+const SIZES = [64, ICON_SIZE];
 
-/** The length of every icon file, which the schema checks too. */
-export const ICON_TGA_BYTES = HEADER + PIXELS;
+/** The length of an icon file at `size`, which the schema checks too. */
+export const iconBytes = (size: number) => HEADER + size * size * 4;
 
 /** RGBA top-down to the file's BGRA bottom-up, and back: the change undoes itself. */
-function flip(from: Uint8Array, fromAt: number, to: Uint8Array, toAt: number) {
-  const row = ICON_SIZE * 4;
-  for (let y = 0; y < ICON_SIZE; y++) {
+function flip(size: number, from: Uint8Array, fromAt: number, to: Uint8Array, toAt: number) {
+  const row = size * 4;
+  for (let y = 0; y < size; y++) {
     const a = fromAt + y * row;
-    const b = toAt + (ICON_SIZE - 1 - y) * row;
+    const b = toAt + (size - 1 - y) * row;
     for (let x = 0; x < row; x += 4) {
       to[b + x] = from[a + x + 2];
       to[b + x + 1] = from[a + x + 1];
@@ -28,8 +31,8 @@ function flip(from: Uint8Array, fromAt: number, to: Uint8Array, toAt: number) {
 
 /** `rgba` is ICON_SIZE rows of RGBA, top row first, as a canvas's getImageData gives them. */
 export function encodeIcon(rgba: Uint8Array): Uint8Array {
-  if (rgba.length !== PIXELS) throw new Error(`an icon is ${PIXELS} bytes of RGBA, not ${rgba.length}`);
-  const out = new Uint8Array(ICON_TGA_BYTES);
+  if (rgba.length !== ICON_RGBA_BYTES) throw new Error(`an icon is ${ICON_RGBA_BYTES} bytes of RGBA, not ${rgba.length}`);
+  const out = new Uint8Array(iconBytes(ICON_SIZE));
   // Uncompressed true-colour; 32 bits; descriptor 0x08: 8 alpha bits, origin bottom-left. A
   // top-down file loads upside down rather than failing.
   out[2] = 2;
@@ -37,14 +40,16 @@ export function encodeIcon(rgba: Uint8Array): Uint8Array {
   out[14] = ICON_SIZE;
   out[16] = 32;
   out[17] = 0x08;
-  flip(rgba, 0, out, HEADER);
+  flip(ICON_SIZE, rgba, 0, out, HEADER);
   return out;
 }
 
-/** encodeIcon's file back to RGBA, top row first; null for any other file. */
-export function decodeIcon(tga: Uint8Array): Uint8Array | null {
-  if (tga.length !== ICON_TGA_BYTES || tga[2] !== 2 || tga[16] !== 32 || tga[17] !== 0x08) return null;
-  const rgba = new Uint8Array(PIXELS);
-  flip(tga, HEADER, rgba, 0);
-  return rgba;
+/** encodeIcon's file back to RGBA, top row first, with its edge; null for any other file. */
+export function decodeIcon(tga: Uint8Array): { size: number; rgba: Uint8Array } | null {
+  const size = tga[12];
+  if (!SIZES.includes(size) || tga[14] !== size || tga[13] !== 0 || tga[15] !== 0) return null;
+  if (tga.length !== iconBytes(size) || tga[2] !== 2 || tga[16] !== 32 || tga[17] !== 0x08) return null;
+  const rgba = new Uint8Array(size * size * 4);
+  flip(size, tga, HEADER, rgba, 0);
+  return { size, rgba };
 }

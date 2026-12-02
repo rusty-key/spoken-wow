@@ -56,7 +56,7 @@ describe("/api/releases/icons", () => {
     expect((await put("places", { pixels: Buffer.from(red()).toString("base64") })).status).toBe(200);
     const stored = (await packIcons(fr.team, "frFR")).places;
     expect(stored).toBeDefined();
-    expect(decodeIcon(Buffer.from(stored!, "base64"))).toEqual(red());
+    expect(decodeIcon(Buffer.from(stored!, "base64"))?.rgba).toEqual(red());
     expect((await packIcons(fr.team, "frFR")).quests).toBeUndefined();
 
     expect((await remove("places")).status).toBe(200);
