@@ -2599,6 +2599,16 @@ const koKR: Dictionary = {
       shipping: "현재 배포 중",
       removalNote: "제거는 모든 섹션을 다시 배포한 뒤에 게임에 반영됩니다. 이전 팩에는 캐릭터가 아직 남아 있습니다.",
     },
+    icons: {
+      title: "팩 아이콘",
+      lede: "게임과 Spoken Manager에서 각 팩 옆에 표시되며, 해당 섹션의 다음 릴리스부터 적용됩니다. 어떤 이미지든 정사각형으로 잘립니다.",
+      default: "기본값",
+      upload: "이미지 선택",
+      reset: "기본값 사용",
+      unreadable: "이 브라우저가 읽을 수 있는 이미지 파일이 아닙니다.",
+      newIcon: "팀의 팩 아이콘",
+      changed: "새 팩 아이콘",
+    },
     bumps: {
       major: "메이저",
       patch: "패치",

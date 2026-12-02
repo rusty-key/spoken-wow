@@ -151,6 +151,7 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
   handle(CHANNELS.removeGame, (_e, gameId) => service.removeGame(id(gameId, 'game id')))
   handle(CHANNELS.refreshCatalog, (_e, force) => service.refreshCatalog(force === true))
   handle(CHANNELS.refreshCommunity, (_e, force) => service.refreshCommunity(force === true))
+  handle(CHANNELS.packIcon, (_e, sha) => service.packIcon(String(sha)))
   handle(CHANNELS.statuses, (_e, gameId) => service.statuses(id(gameId, 'game id')))
   handle(CHANNELS.install, (_e, gameId, pid, options) =>
     service.install(id(gameId, 'game id'), productId(pid), installOptions(options))

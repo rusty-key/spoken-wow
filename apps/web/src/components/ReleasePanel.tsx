@@ -20,6 +20,8 @@ import {
   type ReleaseView,
   type RunView,
 } from "@/lib/releases/sections";
+import PackIcons from "@/components/PackIcons";
+import type { PackIcons as PackIconFiles } from "@/lib/pack-icons/store";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 
 const POLL_MS = 15_000;
@@ -80,7 +82,7 @@ export const queuedRun = (view: ReleaseView, lang: Lang, section: ReleaseSection
   null;
 
 // A shell, because useToast has to find a provider above the component that calls it.
-export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }) {
+export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
   return (
     <Toaster>
       <Panel {...props} />
@@ -88,7 +90,7 @@ export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }
   );
 }
 
-function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
+function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
   const place = usePlace();
   const toast = useToast();
   const [view, setView] = useState(initial);
@@ -159,6 +161,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
     };
   }, [refresh]);
 
+
   const ours = ownRun(view, lang);
 
   async function release(section: ReleaseSection, bump: ReleaseBump, notes: string) {
@@ -205,6 +208,8 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
   const holdUp = active ? `${SOURCE_LABELS[active.section]} in ${langName(active.lang)}` : null;
   return (
     <div>
+      {/* A new icon is something to release, so the cards ask again once one is set. */}
+      <PackIcons initial={icons} onChange={() => void refresh()} />
       {error && (
         <p role="alert" className="text-destructive mb-3 text-sm">
           {error}
@@ -301,7 +306,7 @@ function SectionCard({
   const logRun = current ?? last;
   const [reviewing, setReviewing] = useState(false);
   const total = pending.count + pending.textChanges;
-  const nothing = total === 0;
+  const nothing = total === 0 && !pending.icon;
   const tag = current
     ? { text: "Releasing", tone: "border-primary/35 text-primary-ink" }
     : nothing && pending.since
@@ -360,6 +365,12 @@ function SectionCard({
                 <span className={pending.count > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
                   {pending.count > 0 ? " · " : ""}
                   {pending.textChanges.toLocaleString()} {pending.textChanges === 1 ? "text change" : "text changes"}
+                </span>
+              )}
+              {pending.icon && (
+                <span className={total > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
+                  {total > 0 ? " · " : ""}
+                  {t.releases.icons.changed}
                 </span>
               )}
             </>
@@ -441,7 +452,9 @@ function SectionCard({
               ? "Waiting its turn"
               : nothing
               ? "Nothing to release"
-              : `Review release · ${total.toLocaleString()}`}
+              : total > 0
+                ? `Review release · ${total.toLocaleString()}`
+                : "Review release"}
         </Button>
       </div>
       <ReleaseReview

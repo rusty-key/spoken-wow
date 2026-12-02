@@ -9,6 +9,7 @@ export const CHANNELS = {
   removeGame: 'manager:games:remove',
   refreshCatalog: 'manager:catalog:refresh',
   refreshCommunity: 'manager:community:refresh',
+  packIcon: 'manager:pack-icon',
   statuses: 'manager:statuses',
   install: 'manager:install',
   uninstall: 'manager:uninstall',
@@ -98,6 +99,8 @@ export interface ManagerApi {
   /** Reads the community registry (ETag-cached). A pack installs, updates and uninstalls through
    *  the ordinary `install`/`uninstall`/`statuses` with the product id `community/<pack id>`. */
   refreshCommunity(force?: boolean): Promise<CommunityCatalog>
+  /** A voice pack's icon, by the hash its product carries, as a PNG data URL; null when there is none to show. */
+  packIcon(sha256: string): Promise<string | null>
   /** What is installed and what is new, for each product, on one game. */
   statuses(gameId: string): Promise<ProductStatus[]>
   /** Starts a download and install; the progress comes through `onJob`. Returns the job id. */

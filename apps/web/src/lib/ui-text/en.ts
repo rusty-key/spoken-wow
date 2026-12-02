@@ -2552,6 +2552,18 @@ export const EN = {
       shipping: "Shipping now",
       removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
     },
+    icons: {
+      title: "Pack icons",
+      lede: "Shown beside each pack in game and in the Spoken Manager, from the section's next release. Any image works; it is cropped square.",
+      default: "Default",
+      upload: "Choose image",
+      reset: "Use default",
+      unreadable: "That file is not an image this browser can read.",
+      /** A staged version's review: the team's own icon, which goes live with it. */
+      newIcon: "The team's pack icon",
+      /** A release card's unreleased changes: the icon is new since the last release. */
+      changed: "new pack icon",
+    },
     /** A count of audio lines, as its number asks. */
     lineOne: "{n} line",
     lineMany: "{n} lines",

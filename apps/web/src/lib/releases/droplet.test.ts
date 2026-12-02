@@ -101,9 +101,13 @@ describe("startDropletRun", () => {
     expect(args).toContain(join(realpathSync(shared), "release-tools/scripts/manager/release-job.mjs"));
     expect(args.at(-1)).toBe(join(shared, "release-runs/run-1"));
     expect(JSON.parse(readFileSync(join(shared, "release-runs/run-1/job.json"), "utf8"))).toEqual({
-      kind: "release", section: "bosses", lang: "enUS", bump: "minor", team: "english", stage: false, notes: "Fixed the *Deadmines*.", input: null,
+      kind: "release", section: "bosses", lang: "enUS", bump: "minor", team: "english", stage: false, notes: "Fixed the *Deadmines*.", icon: null, input: null,
     });
     expect(Object.keys(options.env).sort()).toEqual(["HOME", "NODE_ENV", "PATH", "SPOKEN_RELEASE_ENV"]);
+  });
+
+  it("hands a release the icon it recorded, base64", () => {
+    expect(jobOf({ ...run, icon: Buffer.from("team icon") }).icon).toBe(Buffer.from("team icon").toString("base64"));
   });
 
   it("stages a release that asks to, and hands a promotion its entries", async () => {

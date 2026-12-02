@@ -17,7 +17,7 @@ import { readAsActing } from "@/lib/teams/store";
 import { namesOf } from "@/lib/users/store";
 
 import { RELEASE_SECTIONS, type PendingChange, type PendingView, type ReleaseSection } from "./sections";
-import { lastReleasedAt } from "./store";
+import { iconChangedSections, lastReleasedAt } from "./store";
 
 /** As many as the dialog lists; the counts are of all of them. */
 const LISTED = 200;
@@ -250,6 +250,7 @@ async function summarize(
     count: byPerson.reduce((sum, row) => sum + Number(row.count), 0),
     restored: byPerson.reduce((sum, row) => sum + Number(row.restored), 0),
     textChanges,
+    icon: false,
     people: people.map((row) => ({ id: row.by, name: name(row.by), count: Number(row.count) })),
     changes,
   };
@@ -284,11 +285,12 @@ export async function textChangeCount(section: ReleaseSection, lang: Lang, since
 
 /** Every section's counts in a language, each from its own last release. */
 export async function pendingBySection(lang: Lang): Promise<Record<ReleaseSection, PendingView>> {
-  const released = await lastReleasedAt(lang);
+  const [released, icons] = await Promise.all([lastReleasedAt(lang), iconChangedSections(lang)]);
   const sections = await Promise.all(
-    RELEASE_SECTIONS.map(
-      async (section) => [section, await pendingChanges(section, lang, released.get(section) ?? null, { list: false })] as const,
-    ),
+    RELEASE_SECTIONS.map(async (section) => {
+      const pending = await pendingChanges(section, lang, released.get(section) ?? null, { list: false });
+      return [section, { ...pending, icon: icons.includes(section) }] as const;
+    }),
   );
   return Object.fromEntries(sections) as Record<ReleaseSection, PendingView>;
 }

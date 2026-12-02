@@ -256,6 +256,7 @@ function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null
       gameId={gameId}
       writable={writable}
       plan={plan}
+      icon={lead.icon}
       title={
         <span className="row-title-parts">
           {S.voices.sections.quests.title}
@@ -325,6 +326,7 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
       gameId={gameId}
       writable={writable}
       plan={singlePlan(product.id, status, !!latest)}
+      icon={product.icon}
       title={title}
       text={
         <>

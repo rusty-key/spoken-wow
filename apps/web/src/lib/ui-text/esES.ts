@@ -2601,6 +2601,16 @@ const esES: Dictionary = {
       shipping: "Se publican ahora",
       removalNote: "Una retirada surte efecto en el juego cuando se ha vuelto a publicar cada sección: los paquetes anteriores aún incluyen al personaje.",
     },
+    icons: {
+      title: "Iconos de los paquetes",
+      lede: "Aparece junto a cada paquete en el juego y en Spoken Manager, desde la siguiente publicación de la sección. Vale cualquier imagen; se recorta en cuadrado.",
+      default: "Predeterminado",
+      upload: "Elegir imagen",
+      reset: "Usar el predeterminado",
+      unreadable: "Ese archivo no es una imagen que este navegador pueda leer.",
+      newIcon: "El icono de paquete del equipo",
+      changed: "icono de paquete nuevo",
+    },
     bumps: {
       major: "Mayor",
       patch: "Parche",

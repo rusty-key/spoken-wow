@@ -408,7 +408,7 @@ test("a first publish onto a channel with only index.json seeds index-v2.json fr
   store.log.length = 0;
   await run(store, d, { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: later });
   const v2 = indexV2(store);
-  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null, authors: [] });
+  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null, authors: [], icon: null });
   assert.equal(v2.packs.SpokenPlacesAudio_frFR.lang, "frFR");
   assert.deepEqual(v2.addons, SPOKEN);
   assert.deepEqual(index(store).addons, SPOKEN);
@@ -438,6 +438,33 @@ test("a second team's pack is in index-v2.json with its team, and not in index.j
   // Every legacy entry is still there, at its rev, in its old shape.
   assert.deepEqual(legacy.packs, legacyBefore);
   assert.equal(legacy.languages, undefined);
+});
+
+test("index-v2.json points at the icon the .toc names, and index.json does not", async () => {
+  const store = memoryStore();
+  const toc = "## IconTexture: Interface\\AddOns\\SpokenPlacesAudio_deDE\\Textures\\AddonIcon.tga\n";
+  const d = dist({ "SpokenPlacesAudio_deDE.toc": toc, "Textures/AddonIcon.tga": "icon" });
+  await run(store, d);
+  assert.equal(indexV2(store).packs.SpokenPlacesAudio_deDE.icon, sha256Text("icon"));
+  assert.equal(index(store).packs.SpokenPlacesAudio_deDE.icon, undefined);
+
+  // A new icon is a new file, so a new rev.
+  writeFolder(d, { "SpokenPlacesAudio_deDE.toc": toc, "Textures/AddonIcon.tga": "team icon" });
+  await run(store, d, { now: later });
+  assert.equal(indexV2(store).packs.SpokenPlacesAudio_deDE.icon, sha256Text("team icon"));
+});
+
+test("a live pack listed before icons were gets its icon without a new rev", async () => {
+  const store = memoryStore();
+  const d = dist({ "SpokenPlacesAudio_deDE.toc": "## IconTexture: Interface\\AddOns\\SpokenPlacesAudio_deDE\\icon\n", "icon.tga": "icon" });
+  await run(store, d);
+  const record = indexV2(store);
+  const { icon: _, ...before } = record.packs.SpokenPlacesAudio_deDE;
+  await store.put("index-v2.json", sealJson({ ...record, packs: { SpokenPlacesAudio_deDE: before } }, keys.privateKey).text, {});
+  await run(store, d, { now: later });
+  const after = indexV2(store).packs.SpokenPlacesAudio_deDE;
+  assert.equal(after.rev, before.rev);
+  assert.equal(after.icon, sha256Text("icon"));
 });
 
 test("a new language's own pack is in both indexes, and index-v2.json names its language", async () => {

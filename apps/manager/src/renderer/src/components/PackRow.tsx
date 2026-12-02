@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { JobProgress } from '@shared/types'
+import { api } from '../api'
 import { inSequence, jobBusy } from '../catalog'
 import type { RowPlan } from '../pack-plan'
 import { jobKey, useStore } from '../store'
@@ -14,6 +15,8 @@ interface Props {
   blockedReason?: string | null
   plan: RowPlan
   title: ReactNode
+  /** The sha256 of the pack's icon on the channel; none shows no icon. */
+  icon?: string
   /** The first muted line under the title. */
   text: ReactNode
   /** More lines under it. */
@@ -21,7 +24,7 @@ interface Props {
 }
 
 /** One pack in a list: title, state badge, and Install / Update / Remove or the job's progress bar. */
-export function PackRow({ gameId, writable, blockedReason, plan, title, text, children }: Props): ReactNode {
+export function PackRow({ gameId, writable, blockedReason, plan, title, icon, text, children }: Props): ReactNode {
   const { state, actions } = useStore()
   const [confirm, setConfirm] = useState(false)
   const jobOf = (id: string): JobProgress | undefined => state.jobs[jobKey(gameId, id)]
@@ -118,6 +121,7 @@ export function PackRow({ gameId, writable, blockedReason, plan, title, text, ch
 
   return (
     <li className="row pack-row">
+      {icon && <PackIcon sha256={icon} />}
       <div className="row-main">
         <span className="row-title">{title}</span>
         <span className="row-text">{text}</span>
@@ -145,4 +149,21 @@ export function PackRow({ gameId, writable, blockedReason, plan, title, text, ch
       <div className="row-action">{action}</div>
     </li>
   )
+}
+
+/** The icon the game shows beside the pack in its AddOns list; nothing until it arrives, or if it never does. */
+function PackIcon({ sha256 }: { sha256: string }): ReactNode {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    let current = true
+    setSrc(null)
+    void api()
+      .packIcon(sha256)
+      .then((url) => current && setSrc(url))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [sha256])
+  return src ? <img className="pack-icon" src={src} alt="" width={32} height={32} /> : null
 }

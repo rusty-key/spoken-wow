@@ -21,6 +21,7 @@ import { readPointer } from "../lib/clip-pointer.mjs";
 import { archiveBase, fetchRetrying } from "../lib/download.mjs";
 import { describeFolder, LEGACY_PACK_ID, PACK_ID } from "../lib/packs.mjs";
 import { buildManifest, caseDuplicate, diffFiles, hashFolder, revOf } from "./manifest.mjs";
+import { iconPath } from "./pack-icon.mjs";
 import { bumpVersion, tocVersion, withTocVersion } from "./pack-version.mjs";
 import { openJson, publicKeyOf, sealJson, sha256Text } from "./sign.mjs";
 import { ConflictError } from "./store.mjs";
@@ -93,7 +94,7 @@ export async function latestSpokenRelease(fetchImpl = fetch, token = process.env
   return versions.sort(compareVersions).at(-1);
 }
 
-const V2_FIELDS = ["lang", "section", "pack", "team", "authors"];
+const V2_FIELDS = ["lang", "section", "pack", "team", "authors", "icon"];
 // Only index-v2.json carries a release's notes, beside the rev they describe; a new rev without
 // notes drops the old rev's, which would describe another version.
 const V2_ONLY = [...V2_FIELDS, "notes"];
@@ -101,9 +102,10 @@ const V2_ONLY = [...V2_FIELDS, "notes"];
 /**
  * What index-v2.json says of a pack beyond index.json's entry. No team is a page pack's. A pack
  * given no authors keeps the live entry's: `make manager-publish` reads no database, and would
- * otherwise take every pack's credits away.
+ * otherwise take every pack's credits away. `icon` is the sha256 of the pack's icon file, which
+ * the Manager fetches from blobs/ to show beside the pack.
  */
-function packFields({ folder, lang, section, pack, team, authors }, entry) {
+function packFields({ folder, lang, section, pack, team, authors }, entry, icon = null) {
   const named = describeFolder(folder);
   return {
     lang: lang ?? named?.lang ?? null,
@@ -111,7 +113,14 @@ function packFields({ folder, lang, section, pack, team, authors }, entry) {
     pack: pack ?? named?.pack ?? null,
     team: team ? { slug: team.slug, name: team.name, official: team.official } : null,
     authors: authors ?? entry?.authors ?? [],
+    icon,
   };
+}
+
+/** The sha256 of the icon the folder's .toc names, among its hashed `files`; null without one. */
+function iconSha(toc, folder, files) {
+  const path = iconPath(toc, folder)?.toLowerCase();
+  return (path && files.find((f) => f.path.toLowerCase() === path)?.sha256) ?? null;
 }
 
 /** index-v2.json as index.json would have been, for the first publish after it came in. */
@@ -252,8 +261,9 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     const dup = caseDuplicate(files);
     if (dup) throw new Error(`${folder} lists ${dup} twice, differing only in case`);
     const diff = diffFiles(before, files);
+    const icon = iconSha(await readFile(tocPath, "utf8"), folder, files);
     if (diff.same && entry?.requires.Spoken === requires.Spoken) {
-      const fields = packFields(given, entry);
+      const fields = packFields(given, entry, icon);
       if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key]))) {
         retagged[folder] = { ...entry, ...fields };
         log(`${folder}: unchanged files, new metadata`);
@@ -266,7 +276,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > before.length * MAX_REMOVED_SHARE) {
       throw new Error(`${folder} would lose ${diff.lost} of its ${before.length} files: check the build, or allow it with --allow-removals`);
     }
-    changes.push({ folder, files, requires });
+    changes.push({ folder, files, requires, icon });
   }
 
   const version = bump && changes.length > 0 ? nextVersion(liveVersions, stagedVersions, bump) : null;
@@ -328,7 +338,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     await store.put(`packs/${c.folder}/${rev}.json`, sealed.text, { contentType: "application/json", cacheControl: IMMUTABLE, ifNoneMatch: "*" });
     entries[c.folder] = {
       rev, manifestSha256: sha256Text(sealed.signed), fileCount: manifest.fileCount, totalSize: manifest.totalSize, requires: c.requires,
-      ...packFields(given.get(c.folder), live[c.folder]),
+      ...packFields(given.get(c.folder), live[c.folder], c.icon),
       ...(notes ? { notes } : {}),
     };
   }

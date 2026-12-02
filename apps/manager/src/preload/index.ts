@@ -23,6 +23,7 @@ const api: ManagerApi = {
   openPath: (path) => ipcRenderer.invoke(CHANNELS.openPath, path),
   openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
   openLogs: () => ipcRenderer.invoke(CHANNELS.openLogs),
+  packIcon: (sha256) => ipcRenderer.invoke(CHANNELS.packIcon, sha256),
   checkManagerUpdate: (background) => ipcRenderer.invoke(CHANNELS.checkManagerUpdate, background),
   restartManager: () => ipcRenderer.invoke(CHANNELS.restartManager),
   clearDownloads: () => ipcRenderer.invoke(CHANNELS.clearDownloads),

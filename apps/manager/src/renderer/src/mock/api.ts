@@ -553,6 +553,9 @@ export function createMockApi(): ManagerApi {
     async openLogs() {
       console.info('[mock] openLogs')
     },
+    async packIcon() {
+      return null
+    },
     async restartManager() {
       console.info('[mock] restartManager')
     },
