@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { decodePng, pngSize } from "./png";
+import { decodePng } from "./png";
 import { pngOf, solid } from "./testing";
-import { shrink } from "./tga";
+import { shrink } from "./source";
 
 const ART = join(__dirname, "../../../../../pipelines/places/assets/spoken-zones-deDE-512.png");
 
@@ -17,15 +17,14 @@ describe("pack icon PNG", () => {
 
   it("reads the repo's artwork, every row filter included", () => {
     const art = readFileSync(ART);
-    expect(pngSize(art)).toEqual({ width: 512, height: 512 });
-    const { rgba } = decodePng(art);
+    const { width, height, rgba } = decodePng(art);
+    expect([width, height]).toEqual([512, 512]);
     // The badge's corner is clear; its middle is not.
     expect(rgba[3]).toBe(0);
     expect(rgba[(256 * 512 + 256) * 4 + 3]).toBe(255);
   });
 
   it("refuses a file that is not a PNG", () => {
-    expect(pngSize(Buffer.from("GIF89a and so on, long enough"))).toBeNull();
     expect(() => decodePng(Buffer.from("not a png at all, really not"))).toThrow();
   });
 });

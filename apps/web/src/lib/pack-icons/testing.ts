@@ -1,5 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 
+import { SIGNATURE } from "./png";
+
 /** A plain RGBA PNG of `rgba`, `size` pixels square, every row unfiltered. */
 export function pngOf(rgba: Uint8Array, size: number): Buffer {
   const chunk = (type: string, data: Buffer) => {
@@ -17,7 +19,7 @@ export function pngOf(rgba: Uint8Array, size: number): Buffer {
   const raw = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y++) raw.set(rgba.subarray(y * size * 4, (y + 1) * size * 4), y * (size * 4 + 1) + 1);
   return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from(SIGNATURE),
     chunk("IHDR", header),
     chunk("IDAT", deflateSync(raw)),
     chunk("IEND", Buffer.alloc(0)),

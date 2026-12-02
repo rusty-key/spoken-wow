@@ -1,7 +1,7 @@
 /**
  * PUT `?lang=` `{ source }`: the acting team's admin sets its pack icon for the section, as a
- * base64 512x512 PNG, from which the game's file is made. DELETE `?lang=` puts the default back. Either
- * ships with the team's next release of the section.
+ * base64 512x512 PNG, and gets back `{ tga }`, the game's file made from it, base64. DELETE
+ * `?lang=` puts the default back. Either ships with the team's next release of the section.
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireCapability } from "@/lib/generation/authz";
@@ -40,7 +40,7 @@ async function target(request: Request, { params }: Params) {
   return { lang, session, team, section };
 }
 
-async function written(write: () => Promise<unknown>): Promise<Response> {
+async function written(write: () => Promise<unknown>, answer: Record<string, unknown> = {}): Promise<Response> {
   try {
     await write();
   } catch (error) {
@@ -48,24 +48,29 @@ async function written(write: () => Promise<unknown>): Promise<Response> {
     if (deleting) return deleting;
     throw error;
   }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, ...answer });
+}
+
+/** The PNG a body sends and the game's file made from it; null for anything else. */
+function iconOf(body: Record<string, unknown> | null): { source: Buffer; tga: Uint8Array } | null {
+  const source = typeof body?.source === "string" && BASE64.test(body.source) ? Buffer.from(body.source, "base64") : null;
+  if (!source || source.length > MAX_SOURCE) return null;
+  try {
+    return { source, tga: iconFromSource(source) };
+  } catch {
+    return null;
+  }
 }
 
 export async function PUT(request: Request, context: Params) {
   const found = await target(request, context);
   if (found.refusal) return found.refusal;
   const { lang, session, team, section } = found;
-  const body = objectOf(await bodyOf(request));
-  const source = typeof body?.source === "string" && BASE64.test(body.source) ? Buffer.from(body.source, "base64") : null;
-  const refused = () => bad(`expected { source }: a ${SOURCE_SIZE}x${SOURCE_SIZE} PNG, base64`);
-  if (!source || source.length > MAX_SOURCE) return refused();
-  let tga: Uint8Array;
-  try {
-    tga = iconFromSource(source);
-  } catch {
-    return refused();
-  }
-  return written(() => setPackIcon(team.id, lang, section, { tga, source }, session.user.id));
+  const icon = iconOf(objectOf(await bodyOf(request)));
+  if (!icon) return bad(`expected { source }: a ${SOURCE_SIZE}x${SOURCE_SIZE} PNG, base64`);
+  return written(() => setPackIcon(team.id, lang, section, icon, session.user.id), {
+    tga: Buffer.from(icon.tga).toString("base64"),
+  });
 }
 
 export async function DELETE(request: Request, context: Params) {

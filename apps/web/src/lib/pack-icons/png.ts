@@ -1,18 +1,10 @@
 /**
- * Just enough PNG for pack icons: the size in the header, and the pixels of an 8-bit RGB or RGBA
- * image that is not interlaced, which is what the artwork and a canvas's toBlob write.
+ * Just enough PNG for pack icons: the pixels of an 8-bit RGB or RGBA image that is not
+ * interlaced, which is what the artwork and a canvas's toBlob write.
  */
 import { inflateSync } from "node:zlib";
 
-const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-/** The width and height IHDR gives; null for a file that is not a PNG. */
-export function pngSize(png: Uint8Array): { width: number; height: number } | null {
-  if (png.length < 24 || SIGNATURE.some((byte, i) => png[i] !== byte)) return null;
-  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  if (String.fromCharCode(...png.subarray(12, 16)) !== "IHDR") return null;
-  return { width: view.getUint32(16), height: view.getUint32(20) };
-}
+export const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 const paeth = (a: number, b: number, c: number) => {
   const p = a + b - c;
@@ -24,9 +16,12 @@ const paeth = (a: number, b: number, c: number) => {
 
 /** RGBA, top row first; throws for any PNG outside what this reads. */
 export function decodePng(png: Uint8Array): { width: number; height: number; rgba: Uint8Array } {
-  const size = pngSize(png);
-  if (!size) throw new Error("not a PNG");
+  if (png.length < 33 || SIGNATURE.some((byte, i) => png[i] !== byte) || String.fromCharCode(...png.subarray(12, 16)) !== "IHDR") {
+    throw new Error("not a PNG");
+  }
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
   const [depth, colour, , , interlace] = png.subarray(24, 29);
   if (depth !== 8 || (colour !== 2 && colour !== 6) || interlace !== 0) {
     throw new Error(`a PNG of depth ${depth}, colour type ${colour}, interlace ${interlace} is not read here`);
@@ -39,7 +34,6 @@ export function decodePng(png: Uint8Array): { width: number; height: number; rgb
     if (type === "IEND") break;
     at += 12 + length;
   }
-  const { width, height } = size;
   const channels = colour === 6 ? 4 : 3;
   const stride = width * channels;
   const raw = inflateSync(Buffer.concat(chunks));

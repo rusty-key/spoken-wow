@@ -51,8 +51,11 @@ afterAll(async () => {
 describe("/api/releases/icons", () => {
   it("stores the team admin's image as the icon file the pack ships, and puts the default back", async () => {
     who.id = admin.id;
-    expect((await put("places", { source: source() })).status).toBe(200);
+    const response = await put("places", { source: source() });
+    expect(response.status).toBe(200);
     const stored = (await packIcons(fr.team, "frFR")).places;
+    // The file it answers with is the one stored, which the dialog then shows.
+    expect((await response.json()).tga).toBe(stored);
     expect(stored).toBeDefined();
     expect(decodeIcon(Buffer.from(stored!, "base64"))?.rgba).toEqual(red(ICON_SIZE));
     const [row] = await systemRows<{ source: Buffer }>(`select "source" from "pack_icon" where "teamId" = $1`, [fr.team]);

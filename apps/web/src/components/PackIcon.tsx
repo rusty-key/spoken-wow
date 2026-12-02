@@ -7,7 +7,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { withLang } from "@/lib/lang";
-import { decodeIcon, encodeIcon, ICON_SIZE, shrink, SOURCE_SIZE } from "@/lib/pack-icons/tga";
+import { decodeIcon, SOURCE_SIZE } from "@/lib/pack-icons/tga";
 import type { ReleaseSection } from "@/lib/releases/sections";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
@@ -25,8 +25,8 @@ const toBase64 = (bytes: Uint8Array) => {
 
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
-/** The image's centre square as a SOURCE_SIZE PNG and its pixels, or why the image will not do. */
-async function iconSource(file: File): Promise<{ png: Blob; rgba: Uint8Array } | { width: number; height: number } | null> {
+/** The image's centre square as a SOURCE_SIZE PNG, or why the image will not do. */
+async function iconSource(file: File): Promise<{ png: Blob } | { width: number; height: number } | null> {
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return null;
   try {
@@ -40,8 +40,7 @@ async function iconSource(file: File): Promise<{ png: Blob; rgba: Uint8Array } |
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, SOURCE_SIZE, SOURCE_SIZE);
     const png = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-    if (!png) return null;
-    return { png, rgba: new Uint8Array(context.getImageData(0, 0, SOURCE_SIZE, SOURCE_SIZE).data.buffer) };
+    return png ? { png } : null;
   } finally {
     bitmap.close();
   }
@@ -94,11 +93,15 @@ export default function PackIcon({ section, initial, onChange }: { section: Rele
     }
   }
 
-  async function sent(method: "PUT" | "DELETE", body?: unknown): Promise<boolean> {
+  /** What the route answered; null when it refused. */
+  async function sent(method: "PUT" | "DELETE", body?: unknown): Promise<{ tga?: string } | null> {
     const result = await send(withLang(place, `/api/releases/icons/${section}`), method, body);
-    if (!result.ok) setError(result.error);
-    else onChange();
-    return result.ok;
+    if (!result.ok) {
+      setError(result.error);
+      return null;
+    }
+    onChange();
+    return (result.body ?? {}) as { tga?: string };
   }
 
   const upload = (file: File) =>
@@ -108,8 +111,8 @@ export default function PackIcon({ section, initial, onChange }: { section: Rele
       if (!read) return setError(t.unreadable);
       if (!("png" in read)) return setError(fill(t.tooSmall, { width: read.width, height: read.height, min: MIN_SOURCE }));
       const source = toBase64(new Uint8Array(await read.png.arrayBuffer()));
-      // The server makes the game's file the same way, so the preview is what ships.
-      if (await sent("PUT", { source })) setIcon(toBase64(encodeIcon(shrink(read.rgba, SOURCE_SIZE, ICON_SIZE))));
+      const answer = await sent("PUT", { source });
+      if (answer?.tga) setIcon(answer.tga);
     });
 
   const reset = () =>
