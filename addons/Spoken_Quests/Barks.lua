@@ -3,8 +3,9 @@ setfenv(1, VoiceOver)
 -- NPC barks (Audio.Barks, on with a pack that carries them): the game's own greeting, farewell
 -- and pissed clips are muted, and an NPC says ours at the same moments, so one voice runs from
 -- the click to the goodbye. As in the game, one bark plays at a time: one that would start while
--- another plays is dropped, so a window shut at once says only its greeting. Spoken's line waits
--- for the greeting, whose length is known.
+-- another plays is dropped, so a window shut at once says only its greeting. Ours follows
+-- Spoken's rule for the game's greeting: cut where Spoken reads the window, unless the player
+-- turned on NPC Voice Before Reading, when Spoken's line waits for it instead.
 Barks = {}
 
 -- Every window the game greets with, and the events that close them.
@@ -40,6 +41,7 @@ local pending            -- a visit waiting for its NPC's model before it can gr
 local visits = {}        -- recent visit start times per NPC, for the pissed count
 local greetedAt = {}     -- when each NPC last greeted on being selected
 local busyUntil = 0      -- a bark plays until then
+local playing            -- the playing bark's sound handle
 local greetingUntil = 0  -- Spoken's lines wait until then
 
 --- The pack whose bark tables are used: the first that carries them, in the voice language. A
@@ -206,9 +208,11 @@ local function Say(guid, kinds, unit)
     end
     -- Not on Dialog: Spoken silences that channel as an NPC's window opens, which would take ours too.
     local channel = Player.source and Player.source:GetChannel() or "Master"
-    if not PlaySoundFile(path, channel) then
+    local willPlay, handle = PlaySoundFile(path, channel)
+    if not willPlay then
         return nil
     end
+    playing = handle
     busyUntil = GetTime() + length
     return length
 end
@@ -252,7 +256,16 @@ local function Opened(event)
     if greetedAt[guid] and GetTime() - greetedAt[guid] < SELECT_GRACE then
         return
     end
-    Approach(guid, event == "MERCHANT_SHOW", "npc")
+    -- Spoken silences the game's greeting where it is about to read the window, unless the
+    -- player asked to hear the NPC first; ours is that greeting, so it stays unsaid too. Asked a
+    -- frame later: Spoken decides in its own handler for the same event, which may run after this.
+    Addon:ScheduleTimer(function()
+        if visit ~= guid or not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead
+            and Spoken:IsMutingGameDialogueAhead() then
+            return
+        end
+        Approach(guid, event == "MERCHANT_SHOW", "npc")
+    end, 0)
 end
 
 local function Selected()
@@ -307,7 +320,7 @@ function Barks:Setup()
     self.ready = true
     for _, source in ipairs(Sources()) do
         source:AddGate(function()
-            if Barks:IsWaiting() then
+            if GreetingFirst:IsOn() and Barks:IsWaiting() then
                 return L.QUEUE_HELD_GREETING
             end
         end)
@@ -335,5 +348,17 @@ function Barks:Setup()
     end)
     -- Packs load after login; the mutes follow them.
     Spoken:RegisterCallback("VOICE_PACKS_LOADED", function() Barks:Apply() end)
+    -- A quest or gossip line silences the game's NPC voice as it starts, where Spoken mutes game
+    -- dialogue and the player did not ask to hear the NPC first; a bark playing then goes with it.
+    Spoken:RegisterCallback("CLIP_STARTED", function(clip)
+        local event = clip and clip.event
+        local line = event and (Enums.SoundEvent:IsQuestEvent(event) or Enums.SoundEvent:IsGossipEvent(event))
+        local muting = SpokenEnv and SpokenEnv.Addon and SpokenEnv.Addon.db
+            and SpokenEnv.Addon.db.profile.Audio.AutoToggleDialog
+        if line and muting and not GreetingFirst:IsOn() and playing and GetTime() < busyUntil then
+            pcall(StopSound, playing, 300)
+            playing, busyUntil, greetingUntil = nil, 0, 0
+        end
+    end)
     self:Apply()
 end

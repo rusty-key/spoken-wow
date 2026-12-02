@@ -1,5 +1,5 @@
 -- NPC barks: with a pack that carries them, the game's greeting, farewell and pissed clips are
--- muted and ours play at the same moments, one at a time, and Spoken's line waits for our greeting.
+-- muted and ours play at the same moments, one at a time, cut or waited for as the game's would be.
 -- Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
@@ -58,6 +58,48 @@ end
 
 Expect("the game's clips are muted at login", muted[557764] and muted[557771], true)
 
+-- With NPC Voice Before Reading off, as by default, Spoken cuts the NPC's greeting to read its
+-- line at once, and ours with it.
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.05)
+Expect("a window Spoken reads from does not greet in our voice", Bark("n"), false)
+stub.Advance(0.3)
+local function Played(file)
+    for _, path in ipairs(world.played) do
+        if path:find(file, 1, true) then return true end
+    end
+    return false
+end
+Expect("...and Spoken's line does not wait", Played("gossip-hash"), true)
+Spoken:StopAll()
+CloseAll()
+stub.Advance(15)
+
+Reset()
+world.npcFriendly = true
+_G.CheckInteractDistance = function() return true end
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+-- The stub's handle is the sound's place in world.played.
+local barkHandle
+for i, path in ipairs(world.played) do
+    if path:find("barks/", 1, true) then barkHandle = i end
+end
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.4)
+local cut = false
+for _, handle in ipairs(world.stopped) do cut = cut or handle == barkHandle end
+Expect("a greeting begun on selecting the NPC stops as Spoken starts reading", barkHandle ~= nil and cut, true)
+Spoken:StopAll()
+CloseAll()
+world.npcFriendly = false
+stub.Advance(15)
+
+-- With it on, the NPC greets first and Spoken reads after.
+VO.Addon.db.profile.Audio.GreetingFirst = true
+Reset()
 stub.ShowGossip("Hail.")
 stub.FireEvent("GOSSIP_SHOW")
 stub.Advance(0.05)
@@ -66,12 +108,6 @@ stub.Advance(0.8)
 local line = Spoken:GetCurrent()
 Expect("Spoken's line waits for our greeting", line and Spoken:GetHeldReason(line), VO.L.QUEUE_HELD_GREETING)
 stub.Advance(1)
-local function Played(file)
-    for _, path in ipairs(world.played) do
-        if path:find(file, 1, true) then return true end
-    end
-    return false
-end
 Expect("...and starts once it is over", Played("gossip-hash"), true)
 Reset()
 world.questID = 7
