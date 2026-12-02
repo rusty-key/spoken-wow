@@ -1,15 +1,10 @@
 /**
- * Whether a class or race word in a contribution is the player's or the line's own, read off
- * other players' copies of the same line.
+ * Whether a class or race word intake swapped is the player's or the line's own, read off other
+ * players' rows of the same key and language: copies that read the same once swapped are one row.
+ * A gossip key holds a whole NPC, so a copy counts only where it matches this line with the reader
+ * words as gaps.
  *
- * Intake swaps every reader word for its token, so "the tauren of Mulgore" sent by a
- * tauren arrives as "the $R of Mulgore". An orc's copy of the same line settles it: "orc" in that
- * place means the word is the player's, "tauren" means it is the line's. Copies that read the same
- * once swapped are one row, so the copies that can settle a word are the other rows of the key and
- * language. A gossip key holds a whole NPC, so another row may be another line: a copy counts only
- * where its text matches this one with the reader words as gaps.
- *
- * Node-free, but it reads `raw`, which never leaves the server.
+ * Reads `raw`, which never leaves the server.
  */
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
@@ -19,7 +14,6 @@ import type { Finding } from "./checks";
 import { parseEnvelope, type Envelope } from "./envelope";
 import { detemplated, detemplatedKeeping, raceWordsOf, readerWords, type ReaderWord } from "./reader";
 
-/** Another row of the same key and language, as its client sent it. */
 export type Copy = { id: number; raw: string };
 
 export type ReaderJudgement = {
@@ -51,7 +45,6 @@ function followingPattern(literal: string): string {
   return `(?:${PARTICLE_PAIR.get(form)!.map(escaped).join("|")})${escaped(literal.slice(form.length))}`;
 }
 
-/** The text with each reader word as a gap, so a copy of the same line from any reader matches it. */
 function patternOf(text: string, words: readonly ReaderWord[]): RegExp | null {
   if (words.length === 0 || words.length > MOST_WORDS) return null;
   let source = `^${escaped(text.slice(0, words[0].start))}`;
@@ -64,11 +57,7 @@ function patternOf(text: string, words: readonly ReaderWord[]): RegExp | null {
 
 type Reader = { race: string[]; class: string[]; label: Record<ReaderWord["kind"], string> };
 
-/**
- * The class and race words a reader's client shows, in lower case. A race includes the short word
- * its lines use, so the two zhCN branches that both say 天裔 count as one race and not as each
- * other's witness.
- */
+/** A race includes its short word, so the two zhCN branches that both say 天裔 count as one race. */
 function readerOf(fields: Record<string, string>): Reader {
   const words = (...keys: string[]) => keys.flatMap((key) => (fields[key] ? [fields[key].toLowerCase()] : []));
   return {
@@ -86,9 +75,8 @@ function envelopeOf(raw: string): Envelope | null {
 const listed = (labels: readonly string[]) => [...new Set(labels)].join(", ");
 
 /**
- * What the copies say about each reader word in a row's text; null where they settle nothing, or
- * where the text is no longer what intake wrote from `raw` (a moderator edited it, or a class-word
- * mark put a word back), since a change worked out from `raw` would undo that.
+ * Null where the copies settle nothing, or where the text is no longer what intake wrote from `raw`
+ * (edited, or a class word marked back), since a change worked out from `raw` would undo that.
  */
 export function judgeReaderWords(
   row: { id: number; raw: string; text: string | null },

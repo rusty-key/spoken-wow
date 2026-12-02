@@ -464,9 +464,8 @@ export async function contributionLocales(ids: readonly number[]): Promise<Map<n
 export const REJECT_REASON_MAX = 200;
 
 /**
- * The other rows of each row's key and language, whatever their status, as their clients sent them:
- * other players' copies of the same lines. Only rows holding a class or race token are looked up,
- * since the copies settle nothing else.
+ * Every status counts, since a rejected row still shows what its reader saw. Only rows holding a
+ * class or race token are looked up: the copies settle nothing else.
  */
 export async function readerCopiesOf(
   rows: readonly Pick<Contribution, "id" | "source" | "key" | "locale" | "text">[],

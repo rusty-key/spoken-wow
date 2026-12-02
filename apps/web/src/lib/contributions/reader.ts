@@ -84,9 +84,8 @@ function pointBefore(text: string, index: number): number | undefined {
 type Found = Swap & { start: number; end: number };
 
 /**
- * Every whole-word occurrence of each swap's word, in one pass over the text, longest word first
- * at each place. One pass, so a part of the name inside a longer class ("Hunter" in "Demon
- * Hunter") cannot take it before the class does.
+ * One pass, longest word first at each place, so a part of the name inside a longer class
+ * ("Hunter" in "Demon Hunter") cannot take it before the class does.
  */
 function findWords(text: string, swaps: readonly Swap[]): Found[] {
   // Most lines hold none of the reader's words, and a batch upload is hundreds of lines.
@@ -227,13 +226,11 @@ export function detemplated(envelope: Envelope): string | null {
   return swapWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)));
 }
 
-/** A class or race word of the reader's in the text as shown, and the token intake writes for it. */
 export type ReaderWord = { kind: "class" | "race"; word: string; token: string; start: number; end: number };
 
 /**
- * The reader's class and race words in the text of a `shown` envelope, in order, each with the
- * token `detemplated` puts there; none for any other envelope. A word intake keeps as written (the
- * class on a quest only that class can take) is left out, since there is nothing to decide.
+ * None for an envelope that is not `shown`. A word intake keeps as written (the class on a quest
+ * only that class can take) is left out: there is nothing to decide.
  */
 export function readerWords(envelope: Envelope): ReaderWord[] {
   if (!isShown(envelope) || envelope.text === null) return [];
@@ -242,10 +239,7 @@ export function readerWords(envelope: Envelope): ReaderWord[] {
     .map(({ kind, word, token, start, end }) => ({ kind: kind as ReaderWord["kind"], word, token, start, end }));
 }
 
-/**
- * The envelope's text as `detemplated` writes it, except that the reader words `kept` (by their
- * index in `readerWords`) stay as written.
- */
+/** `kept` holds indexes into `readerWords`. */
 export function detemplatedKeeping(envelope: Envelope, kept: ReadonlySet<number>): string | null {
   if (!isShown(envelope) || envelope.text === null) return envelope.text;
   const found = findWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)));

@@ -105,7 +105,6 @@ export function checkLine({
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
-  /** What other players' copies say about the class and race words intake swapped. */
   readers?: ReaderJudgement | null;
 }): LineCheck {
   if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
