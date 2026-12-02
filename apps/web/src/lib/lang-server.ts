@@ -22,7 +22,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { worksIn } from "@/lib/permissions";
 import { requestAddress } from "@/lib/teams/address-team";
 import { REST_HEADER } from "@/lib/teams/place";
-import { ownerOf, teamBySlug, teamPlace } from "@/lib/teams/store";
+import { ownPlace, teamBySlug } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -105,9 +105,14 @@ export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
   if (asked === null) return null;
   const [team, core] = await Promise.all([teamBySlug(lang, asked), teamBySlug(lang, null)]);
   if (!team) notFound();
-  if (team.id === core?.id) redirect(localeHref(lang, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+  if (team.id === core?.id) await samePageAt(lang);
   return asked;
 });
+
+/** Redirects to the page the request asked for, query kept, at `place`. */
+async function samePageAt(place: Lang | Place): Promise<never> {
+  redirect(localeHref(place, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+}
 
 /** The page's language with its team, for links built on the server. */
 export async function pagePlace(lang: Lang): Promise<Place> {
@@ -120,15 +125,14 @@ export async function requestPlace(lang: Lang): Promise<Place> {
 }
 
 /**
- * Unless the request may see the team the page's address names (in a language with several teams,
- * only the team it acts in), the same page of the team it acts in, or a 404 where it acts in none.
- * Links built off a page that names no team (the front page's, the addons') name the core team.
- * For every page showing a team's work.
+ * For every page showing a team's work. A member of another team of the language is sent to the
+ * same page of their own: links from pages naming no team (the front page, the addons) name the
+ * core team. Anyone in none of its teams gets a 404.
  */
 export async function requireSeenTeam(lang: Lang): Promise<void> {
   const { maySeeTeam } = await import("@/lib/teams/viewing");
   if (await maySeeTeam(lang, await pageTeam(lang))) return;
-  const own = await ownerOf(lang);
+  const own = await ownPlace(lang);
   if (!own) notFound();
-  redirect(localeHref(await teamPlace(lang, own), stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+  await samePageAt(own);
 }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { isLang, localeHref, type Lang } from "@/lib/lang";
 import { pageLang, requireSeenTeam } from "@/lib/lang-server";
-import { ownerOf, teamPlace } from "@/lib/teams/store";
+import { ownPlace } from "@/lib/teams/store";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -28,6 +28,5 @@ export async function adminLang(params: Promise<{ lang: string }>, query: Query,
   const search = rest.toString();
   const to = typeof asked === "string" && isLang(asked) ? asked : lang;
   // To the visitor's own team there: the core team's address is no page of a member of another.
-  const team = await ownerOf(to);
-  redirect(localeHref(team ? await teamPlace(to, team) : to, search ? `${path}?${search}` : path));
+  redirect(localeHref((await ownPlace(to)) ?? to, search ? `${path}?${search}` : path));
 }

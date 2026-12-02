@@ -125,6 +125,12 @@ export async function teamPlace(lang: Lang, team: TeamId): Promise<Place> {
   return { lang, team: index > 0 ? teams[index].slug : null };
 }
 
+/** Null where the request acts in none of `lang`'s teams. */
+export async function ownPlace(lang: Lang): Promise<Place | null> {
+  const team = await ownerOf(lang);
+  return team ? teamPlace(lang, team) : null;
+}
+
 /** The team a site owner, or anybody with no choice made, acts in: the first as teamsOf lists them. */
 export async function defaultTeamOf(lang: Lang): Promise<TeamRef | undefined> {
   return (await teamsOf(lang))[0];
