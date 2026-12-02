@@ -336,12 +336,18 @@ local LINKS = {
 }
 Options.LINKS = LINKS
 
+local DONATION_ICON = [[Interface\Icons\INV_Misc_Coin_01]]
+
 function Options:AddLinks(layout)
     layout:Section(L.OPT_LINKS_TITLE)
     local frames = {}
     for _, link in ipairs(LINKS) do
         table.insert(frames, layout:Link({ icon = link.icon, title = link.name or L[link.nameKey], url = link.url,
             tooltip = L.OPT_LINKS_TIP }))
+    end
+    for _, donation in ipairs(Languages:Donations()) do
+        table.insert(frames, layout:Link({ icon = DONATION_ICON, title = L.OPT_LINKS_DONATE:format(donation.name),
+            url = donation.url, tooltip = L.OPT_LINKS_TIP }))
     end
     return frames
 end

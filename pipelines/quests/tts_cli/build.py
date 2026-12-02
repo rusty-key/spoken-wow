@@ -495,8 +495,8 @@ def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
     The title is what tells the packs apart in the AddOns list, where five of them can sit at
     once and their folder names differ only by a suffix.
 
-    `extra` is (key, value) pairs written after the header: a team's pack names its team, and a
-    language Spoken does not build in its names, so the addon can show them.
+    `extra` is (key, value) pairs written after the header: a team's pack names its team and its
+    donation link, and a language Spoken does not build in its names, so the addon can show them.
     """
     lines = [TOC_HEADER.format(version=version, title=toc_title(title),
                                module=module_name, icon=ICON_NAME)]

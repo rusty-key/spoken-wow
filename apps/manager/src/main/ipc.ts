@@ -195,6 +195,12 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
     if (problem) log('Could not open a folder:', problem)
   })
 
+  // Only an address the signed index lists: the window names the pack, not the page.
+  handle(CHANNELS.openDonation, async (_e, id) => {
+    const url = service.donationOf(String(id))
+    if (url) await shell.openExternal(url)
+  })
+
   handle(CHANNELS.openExternal, async (_e, url) => {
     if (!isAllowedExternalUrl(url)) throw new Error('That link cannot be opened from here')
     await shell.openExternal(url as string)

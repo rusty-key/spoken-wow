@@ -18,6 +18,7 @@ export const CHANNELS = {
   pickFolder: 'manager:pick-folder',
   openPath: 'manager:open-path',
   openExternal: 'manager:open-external',
+  openDonation: 'manager:open-donation',
   openLogs: 'manager:open-logs',
   checkManagerUpdate: 'manager:updater:check',
   restartManager: 'manager:updater:restart',
@@ -113,6 +114,8 @@ export interface ManagerApi {
   pickFolder(): Promise<string | null>
   openPath(path: string): Promise<void>
   openExternal(url: string): Promise<void>
+  /** Opens the donation page the channel lists for a voice pack, by its product id. */
+  openDonation(productId: string): Promise<void>
   openLogs(): Promise<void>
   /**
    * Asks for a newer manager now. Progress and failures come through `onUpdater`.

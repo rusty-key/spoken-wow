@@ -116,6 +116,16 @@ test("a page pack of a team with plain packs that is not official lists its team
   assert.equal(needsTeamReleases(releasePlan("places", "deDE", plain("deDE"))), false);
 });
 
+test("a team's donation link goes into the .toc of its page packs and its derived ones alike", async () => {
+  const donation = "https://ko-fi.com/stimmen";
+  const page = releasePlan("places", "deDE", { ...plain("deDE"), donation });
+  assert.deepEqual(page.toc, { donation, donationName: "X" });
+  assert.match((await stagedToc("places", "deDE", page)).toc, /^## Version: .+\n## X-Spoken-Donation: https:\/\/ko-fi\.com\/stimmen\n## X-Spoken-DonationName: X$/m);
+  const derived = releasePlan("places", "deDE", { ...plain("deDE"), slug: "stimmen", name: "Stimmen", packName: "slug", donation });
+  assert.deepEqual(derived.toc, { team: "stimmen", teamName: "Stimmen", donation, donationName: "Stimmen" });
+  assert.deepEqual(releasePlan("places", "deDE", { ...plain("deDE"), donation: null }).toc, {});
+});
+
 test("an official team whose packs carry its slug still lists its team, for its suffixed folder", () => {
   const team = { ...plain("deDE"), slug: "stimmen", name: "Stimmen", packName: "slug" };
   const plan = releasePlan("places", "deDE", team);

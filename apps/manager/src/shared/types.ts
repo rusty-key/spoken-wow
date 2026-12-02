@@ -98,6 +98,8 @@ export interface Product {
   authors?: readonly string[]
   /** The sha256 of a voice pack's icon on the channel, which the window asks for with `packIcon`. */
   icon?: string
+  /** The donation page of the team that released a voice pack, as the channel names it. */
+  donation?: string
 }
 
 /**

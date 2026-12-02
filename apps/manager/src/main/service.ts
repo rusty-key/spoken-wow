@@ -651,6 +651,10 @@ export class ManagerService {
     })
   }
 
+  donationOf(productId: string): string | null {
+    return productsFor(this.channel).find((p) => p.id === productId)?.donation ?? null
+  }
+
   packIcon(sha256: string): Promise<string | null> {
     return packIcon(sha256, this.channelOptions())
   }

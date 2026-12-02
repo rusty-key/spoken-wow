@@ -37,7 +37,7 @@ after(async () => {
 test("a team with plain packs builds them", { skip }, async () => {
   const team = await releaseTeam(db, lang, first.slug);
   assert.deepEqual(team, {
-    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", authors: [],
+    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", donation: null, authors: [],
     language: { code: lang, name: "Xq German", native: "Xq Deutsch", client: false },
   });
 });
@@ -54,6 +54,16 @@ test("a team's packs are credited to its members in the language, admins first, 
   seed.member(team.id, lang, { name: "\u3000\t", grantedAt: "2025-01-01" });
   seed.member(team.id, other, { name: "Elsewhere", capabilities: ["admin"] });
   assert.deepEqual((await releaseTeam(db, lang, team.slug)).authors, ["Admin", "Early", "Late", "Pardoned"]);
+});
+
+test("a team's donation link in the language comes with it, and not another language's", { skip }, async () => {
+  const { sql, lit } = seed;
+  seed.onCleanup(`delete from "pack_donation" where "teamId" = ${lit(second.id)}`);
+  sql(`insert into "pack_donation" ("teamId", "lang", "url") values (${lit(second.id)}, ${lit(lang)}, 'https://ko-fi.com/stimmen')`);
+  sql(`insert into "pack_donation" ("teamId", "lang", "url") values (${lit(elsewhere.id)}, ${lit(lang)}, 'https://ko-fi.com/other')`);
+  seed.onCleanup(`delete from "pack_donation" where "teamId" = ${lit(elsewhere.id)}`);
+  assert.equal((await releaseTeam(db, lang, second.slug)).donation, "https://ko-fi.com/stimmen");
+  assert.equal((await releaseTeam(db, other, elsewhere.slug)).donation, null);
 });
 
 test("a team whose packs carry its slug builds those", { skip }, async () => {

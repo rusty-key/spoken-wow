@@ -2,6 +2,11 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Voice packs link to their team's donation page:** click Donate beside a pack on the Voice Packs
+  page. *([rusty-key](https://github.com/rusty-key))*
+
 ## 0.2.8 — 2026-12-02
 
 - **Settings > Sharing shows your last send as soon as the Manager starts.**

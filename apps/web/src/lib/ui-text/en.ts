@@ -2552,6 +2552,15 @@ export const EN = {
       shipping: "Shipping now",
       removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
     },
+    /** The team's donation page for its packs in the language, on the Release tab. */
+    donation: {
+      title: "Donation link",
+      lede: "Players see it beside your packs in Spoken's settings and in the Spoken Manager. It ships with each section's next release.",
+      save: "Save",
+      remove: "Remove",
+      saved: "Saved. It ships with each section's next release.",
+      invalid: "Use an https link to your page on one of: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
     icons: {
       set: "Set the {section} pack icon",
       title: "{section} pack icon",

@@ -20,17 +20,19 @@ const SECTIONS = {
   },
 };
 
-// The .toc keys a derived pack adds (scripts/manager/release-pack.mjs), which the addon reads: the
-// team of a pack carrying a slug, and the names of a language Spoken does not build in
-// (addons/Spoken/Languages.lua).
+// The .toc keys a release adds (scripts/manager/release-pack.mjs), which the addon reads: the
+// team of a pack carrying a slug, the names of a language Spoken does not build in
+// (addons/Spoken/Languages.lua), and the team's donation link and name, which publish.mjs also lists.
 const TOC_KEYS = {
   team: "X-Spoken-Team",
   teamName: "X-Spoken-TeamName",
   languageName: "X-Spoken-LanguageName",
   languageNative: "X-Spoken-LanguageNative",
+  donation: "X-Spoken-Donation",
+  donationName: "X-Spoken-DonationName",
 };
 
-/** A plan's `toc` as [key, value] lines, in a fixed order; none for a page pack's. */
+/** A plan's `toc` as [key, value] lines, in a fixed order. */
 export function tocExtra(toc = {}) {
   return Object.entries(TOC_KEYS).flatMap(([field, key]) => {
     const value = toc[field];

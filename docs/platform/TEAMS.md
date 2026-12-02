@@ -402,6 +402,14 @@ on the run when its build starts (`release_run.icon`) and hands it to the job, s
 review shows the icon it was built with, and the release page counts a section whose icon differs
 from its last release's as having something to release.
 
+A team admin may name a donation page for the team's packs in the language on the release page too
+(`pack_donation`): an https page on one of the services the site accepts
+(`apps/web/src/lib/pack-donations/url.ts`). Each section's next release writes it and the team's
+name into the packs' `.toc` (`X-Spoken-Donation`, `X-Spoken-DonationName`), English's committed
+readables folder excepted. Spoken's settings list it under Links, after Buy Me a Coffee, for every
+team whose voice is installed, and the Manager shows Donate on the pack's row. A changed link counts
+as nothing to release: it ships with the next release, which Release anyway can press.
+
 ### Team releases
 
 Every team admin can press Release; a press builds the packs of the team it was made in, read from
@@ -436,7 +444,8 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
   `pack` (the quests side, else null), `team` (`{ slug, name, official }`, null for a page pack) and
   `authors` (the names of the releasing team's members in the language, admins first, then by who
   joined first; a publish that names none keeps the live ones), `icon` (the sha256 of the file the
-  `.toc` names as `IconTexture`, which the Manager fetches from `blobs/`; null without one), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
+  `.toc` names as `IconTexture`, which the Manager fetches from `blobs/`; null without one),
+  `donation` (the `.toc`'s `X-Spoken-Donation`; null without one), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
   from it in the same publish with only the ids older Managers accept, in the shape they read, so
   they never see a team's pack. The first publish seeds `index-v2.json` from `index.json`. Spoken's
   own zips are `publish-addon.mjs`'s, which writes `index.json`; each pack publish copies them to

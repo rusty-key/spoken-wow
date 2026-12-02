@@ -22,6 +22,7 @@ const api: ManagerApi = {
   pickFolder: () => ipcRenderer.invoke(CHANNELS.pickFolder),
   openPath: (path) => ipcRenderer.invoke(CHANNELS.openPath, path),
   openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
+  openDonation: (productId) => ipcRenderer.invoke(CHANNELS.openDonation, productId),
   openLogs: () => ipcRenderer.invoke(CHANNELS.openLogs),
   packIcon: (sha256) => ipcRenderer.invoke(CHANNELS.packIcon, sha256),
   checkManagerUpdate: (background) => ipcRenderer.invoke(CHANNELS.checkManagerUpdate, background),

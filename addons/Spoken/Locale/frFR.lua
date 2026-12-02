@@ -135,6 +135,7 @@ L.STYLE_PREVIEW_HIDE = "Masquer l'aperçu"
 L.OPT_LINKS_TITLE = "Liens"
 L.OPT_LINKS_WEBSITE = "Site web"
 L.OPT_LINKS_TIP = "Cliquez pour sélectionner l'adresse, puis Ctrl+C pour la copier."
+L.OPT_LINKS_DONATE = "Soutenir %s"
 
 -- Modules
 L.OPT_PARTS_TITLE = "Ce que Spoken lit"

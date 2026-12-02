@@ -2591,6 +2591,14 @@ const zhTW: Dictionary = {
       shipping: "目前隨包發布",
       removalNote: "移除要等每個分區都重新發布後才會在遊戲中生效：舊的音訊包仍然列出該角色。",
     },
+    donation: {
+      title: "贊助連結",
+      lede: "玩家會在 Spoken 設定與 Spoken Manager 中看到它，顯示在你們的語音包旁。它會隨每個分區的下一次發布一起發布。",
+      save: "儲存",
+      remove: "移除",
+      saved: "已儲存。它會隨每個分區的下一次發布一起發布。",
+      invalid: "請使用指向以下服務之一上你們頁面的 https 連結：Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors。",
+    },
     icons: {
       set: "設定{section}語音包圖示",
       title: "{section}語音包圖示",
