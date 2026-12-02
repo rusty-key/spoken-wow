@@ -2602,6 +2602,16 @@ const frFR: Dictionary = {
       shipping: "Publiés actuellement",
       removalNote: "Un retrait ne prend effet en jeu qu’une fois chaque section republiée : les anciens packs listent encore le personnage.",
     },
+    icons: {
+      title: "Icônes des packs",
+      lede: "Affichée à côté de chaque pack en jeu et dans Spoken Manager, dès la prochaine publication de la section. Toute image convient ; elle est recadrée en carré.",
+      default: "Par défaut",
+      upload: "Choisir une image",
+      reset: "Utiliser l'icône par défaut",
+      unreadable: "Ce fichier n'est pas une image que ce navigateur sait lire.",
+      newIcon: "L'icône de pack de l'équipe",
+      changed: "nouvelle icône de pack",
+    },
     bumps: {
       major: "Majeure",
       patch: "Corrective",

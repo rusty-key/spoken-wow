@@ -10,6 +10,7 @@ import { teamCharacters } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
 import { pageTeam, readingLang } from "@/lib/lang-server";
+import { packIcons } from "@/lib/pack-icons/store";
 import { uiText } from "@/lib/ui-text";
 import { fill } from "@/lib/site-text/format";
 import { isAdmin, langsWhere } from "@/lib/permissions";
@@ -43,7 +44,7 @@ export default async function Page({
   // Nothing below is shown while releases are closed for the team.
   const open = releasesClosedFor(team)
     ? null
-    : await Promise.all([team ? teamCharacters(team.id) : [], releaseView(lang)]);
+    : await Promise.all([team ? teamCharacters(team.id) : [], releaseView(lang), team ? packIcons(team.id, lang) : {}]);
   // A new team starts the panels afresh: a client navigation keeps their state otherwise.
   const key = `${lang}:${(await pageTeam(lang)) ?? ""}`;
 
@@ -61,7 +62,7 @@ export default async function Page({
           <>
             {/* Decided before the release that ships them. */}
             <DeveloperCharactersReview key={`characters-${key}`} initial={open[0]} />
-            <ReleasePanel key={key} lang={lang} initial={open[1]} />
+            <ReleasePanel key={key} lang={lang} initial={open[1]} icons={open[2]} />
           </>
         )}
       </Contained>

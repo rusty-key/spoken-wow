@@ -1414,6 +1414,13 @@ svg.is-spinning {
   gap: 8px;
 }
 
+.pack-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+}
+
 .pack-row .jobbar {
   width: 220px;
 }

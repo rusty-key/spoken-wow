@@ -390,6 +390,14 @@ ships until a team admin approves the removal, and a removal reaches players onl
 has been released again, as packs only add names. A team that is not official, and a build by hand,
 ship the repo's list alone.
 
+A team admin may also set the team's pack icon for each section on the release page (`pack_icon`).
+The site crops and shrinks the image to the 64x64 uncompressed TGA the game loads, and the team's
+next release of that section writes it over the file each folder's `.toc` names as `IconTexture`
+(`scripts/manager/pack-icon.mjs`). A section with none ships its default. The site records the icon
+on the run when its build starts (`release_run.icon`) and hands it to the job, so a staged release's
+review shows the icon it was built with, and the release page counts a section whose icon differs
+from its last release's as having something to release.
+
 ### Team releases
 
 Every team admin can press Release; a press builds the packs of the team it was made in, read from
@@ -423,7 +431,8 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
 - **Two indexes.** `index-v2.json` is the channel's record: every pack, each with `lang`, `section`,
   `pack` (the quests side, else null), `team` (`{ slug, name, official }`, null for a page pack) and
   `authors` (the names of the releasing team's members in the language, admins first, then by who
-  joined first; a publish that names none keeps the live ones), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
+  joined first; a publish that names none keeps the live ones), `icon` (the sha256 of the file the
+  `.toc` names as `IconTexture`, which the Manager fetches from `blobs/`; null without one), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
   from it in the same publish with only the ids older Managers accept, in the shape they read, so
   they never see a team's pack. The first publish seeds `index-v2.json` from `index.json`. Spoken's
   own zips are `publish-addon.mjs`'s, which writes `index.json`; each pack publish copies them to

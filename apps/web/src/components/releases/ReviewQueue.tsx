@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import LocaleLink from "@/components/LocaleLink";
+import { IconPreview } from "@/components/PackIcons";
 import { TEXTAREA } from "@/components/packs/common";
 import ReleaseReview from "@/components/ReleaseReview";
 import { Badge } from "@/components/ui/badge";
@@ -182,6 +183,14 @@ function QueueItem({ version }: { version: WaitingVersion }) {
         <div className="mt-3 text-sm">
           <p className="text-muted-foreground text-xs">{t.notesLabel}</p>
           <p className="bg-muted/30 mt-1 rounded-md border px-3 py-2 break-words whitespace-pre-wrap">{version.notes}</p>
+        </div>
+      )}
+      {version.icon && (
+        <div className="mt-3 text-sm">
+          <p className="text-muted-foreground text-xs">{t.icons.newIcon}</p>
+          <div className="mt-1">
+            <IconPreview tga={version.icon} />
+          </div>
         </div>
       )}
       {version.error && (

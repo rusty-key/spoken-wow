@@ -96,6 +96,8 @@ export interface Product {
   team?: ChannelTeam | null
   /** The people a voice pack is credited to, as the channel names them, its team's admins first. */
   authors?: readonly string[]
+  /** The sha256 of a voice pack's icon on the channel, which the window asks for with `packIcon`. */
+  icon?: string
 }
 
 /**

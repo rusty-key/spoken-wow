@@ -21,11 +21,13 @@ const version: WaitingVersion = {
   error: null,
   approving: false,
   notes: null,
+  icon: null,
   pending: {
     since: "2026-11-01T10:00:00Z",
     count: 2,
     restored: 0,
     textChanges: 1,
+    icon: false,
     people: [{ id: "u1", name: "Ana", count: 2 }],
     changes: [],
   },
