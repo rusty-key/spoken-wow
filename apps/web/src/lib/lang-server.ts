@@ -22,7 +22,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { worksIn } from "@/lib/permissions";
 import { requestAddress } from "@/lib/teams/address-team";
 import { REST_HEADER } from "@/lib/teams/place";
-import { teamBySlug } from "@/lib/teams/store";
+import { ownerOf, teamBySlug, teamPlace } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -120,10 +120,15 @@ export async function requestPlace(lang: Lang): Promise<Place> {
 }
 
 /**
- * A 404 unless the request may see the team the page's address names: in a language with several
- * teams, only the team it acts in. For every page showing a team's work.
+ * Unless the request may see the team the page's address names (in a language with several teams,
+ * only the team it acts in), the same page of the team it acts in, or a 404 where it acts in none.
+ * Links built off a page that names no team (the front page's, the addons') name the core team.
+ * For every page showing a team's work.
  */
 export async function requireSeenTeam(lang: Lang): Promise<void> {
   const { maySeeTeam } = await import("@/lib/teams/viewing");
-  if (!(await maySeeTeam(lang, await pageTeam(lang)))) notFound();
+  if (await maySeeTeam(lang, await pageTeam(lang))) return;
+  const own = await ownerOf(lang);
+  if (!own) notFound();
+  redirect(localeHref(await teamPlace(lang, own), stripLang((await headers()).get(REST_HEADER) ?? "/").path));
 }
