@@ -1,4 +1,4 @@
-// The window's start-up: the first snapshot, and a catalog the main process sends while it is being shown.
+// The window's start-up: the first snapshot, and a catalog or sharing status the main process sends while it is being shown.
 import { describe, expect, it } from 'vitest'
 import type { ManagerApi } from '../src/shared/api'
 import { DEFAULT_SETTINGS, type CatalogUpdate, type GameInstall, type Product, type ProductStatus, type SharingStatus, type Snapshot } from '../src/shared/types'
@@ -61,7 +61,8 @@ function fakeApi(snap: Snapshot) {
     statusesAsked,
     send: (u: CatalogUpdate) => catalogListener(u),
     share: (s: SharingStatus) => sharingListener(s),
-    release: (list: ProductStatus[]) => release(list) }
+    release: (list: ProductStatus[]) => release(list)
+  }
 }
 
 async function start(sendDuringStart: CatalogUpdate | null, snap: Snapshot = snapshot(update('A')), sharingDuringStart?: SharingStatus): Promise<State> {

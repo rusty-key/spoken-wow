@@ -4,7 +4,7 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
-- **Settings > Sharing no longer sticks on Sending… after the Manager starts** with nothing new to send.
+- **Settings > Sharing shows your last send as soon as the Manager starts.**
   *([rusty-key](https://github.com/rusty-key))*
 
 ## 0.2.7 — 2026-12-02
