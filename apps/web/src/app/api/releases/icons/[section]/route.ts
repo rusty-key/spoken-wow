@@ -1,13 +1,14 @@
 /**
- * PUT `?lang=` `{ pixels }`: the acting team's admin sets its pack icon for the section, as
- * base64 RGBA of a 128x128 image, top row first. DELETE `?lang=` puts the default back. Either
+ * PUT `?lang=` `{ source }`: the acting team's admin sets its pack icon for the section, as a
+ * base64 512x512 PNG, from which the game's file is made. DELETE `?lang=` puts the default back. Either
  * ships with the team's next release of the section.
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireCapability } from "@/lib/generation/authz";
 import { langParam } from "@/lib/lang-server";
 import { clearPackIcon, setPackIcon } from "@/lib/pack-icons/store";
-import { encodeIcon, ICON_RGBA_BYTES, ICON_SIZE } from "@/lib/pack-icons/tga";
+import { iconFromSource } from "@/lib/pack-icons/source";
+import { SOURCE_SIZE } from "@/lib/pack-icons/tga";
 import { releasesClosedFor } from "@/lib/releases/droplet";
 import { isReleaseSection, TEAM_RELEASES_CLOSED } from "@/lib/releases/sections";
 import { deletingResponse } from "@/lib/teams/deleting";
@@ -16,6 +17,9 @@ import { actingTeamRow } from "@/lib/teams/store";
 export const dynamic = "force-dynamic";
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+// The schema's bound too; a 512x512 PNG is at most about 1 MB.
+const MAX_SOURCE = 4 * 1024 * 1024;
 
 type Params = { params: Promise<{ section: string }> };
 
@@ -52,9 +56,16 @@ export async function PUT(request: Request, context: Params) {
   if (found.refusal) return found.refusal;
   const { lang, session, team, section } = found;
   const body = objectOf(await bodyOf(request));
-  const pixels = typeof body?.pixels === "string" && BASE64.test(body.pixels) ? Buffer.from(body.pixels, "base64") : null;
-  if (!pixels || pixels.length !== ICON_RGBA_BYTES) return bad(`expected { pixels }: a ${ICON_SIZE}x${ICON_SIZE} image's RGBA, base64`);
-  return written(() => setPackIcon(team.id, lang, section, encodeIcon(pixels), session.user.id));
+  const source = typeof body?.source === "string" && BASE64.test(body.source) ? Buffer.from(body.source, "base64") : null;
+  const refused = () => bad(`expected { source }: a ${SOURCE_SIZE}x${SOURCE_SIZE} PNG, base64`);
+  if (!source || source.length > MAX_SOURCE) return refused();
+  let tga: Uint8Array;
+  try {
+    tga = iconFromSource(source);
+  } catch {
+    return refused();
+  }
+  return written(() => setPackIcon(team.id, lang, section, { tga, source }, session.user.id));
 }
 
 export async function DELETE(request: Request, context: Params) {

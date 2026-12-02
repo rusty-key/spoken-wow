@@ -22,12 +22,20 @@ export async function packIcons(team: TeamId, lang: Lang): Promise<PackIcons> {
   });
 }
 
-export async function setPackIcon(team: TeamId, lang: Lang, section: ReleaseSection, tga: Uint8Array, by: string): Promise<void> {
+/** `tga` is the game file, `source` the PNG it was made from. */
+export async function setPackIcon(
+  team: TeamId,
+  lang: Lang,
+  section: ReleaseSection,
+  { tga, source }: { tga: Uint8Array; source: Uint8Array },
+  by: string,
+): Promise<void> {
   await withTeam(team, (client) =>
     client.query(
-      `insert into "pack_icon" ("teamId", "lang", "section", "tga", "updatedBy") values ($1, $2, $3, $4, $5)
-       on conflict ("teamId", "lang", "section") do update set "tga" = excluded."tga", "updatedBy" = excluded."updatedBy", "updated" = now()`,
-      [team, lang, section, Buffer.from(tga), by],
+      `insert into "pack_icon" ("teamId", "lang", "section", "tga", "source", "updatedBy") values ($1, $2, $3, $4, $5, $6)
+       on conflict ("teamId", "lang", "section")
+       do update set "tga" = excluded."tga", "source" = excluded."source", "updatedBy" = excluded."updatedBy", "updated" = now()`,
+      [team, lang, section, Buffer.from(tga), Buffer.from(source), by],
     ),
   );
 }

@@ -8,6 +8,9 @@ export const ICON_SIZE = 128;
 
 export const ICON_RGBA_BYTES = ICON_SIZE * ICON_SIZE * 4;
 
+/** The edge an icon's source image is kept at, so a later, larger size can be made from it. */
+export const SOURCE_SIZE = 512;
+
 const HEADER = 18;
 const SIZES = [64, ICON_SIZE];
 
@@ -52,4 +55,35 @@ export function decodeIcon(tga: Uint8Array): { size: number; rgba: Uint8Array } 
   const rgba = new Uint8Array(size * size * 4);
   flip(size, tga, HEADER, rgba, 0);
   return { size, rgba };
+}
+
+/**
+ * A square image `from` pixels wide shrunk to `to`, each pixel the average of the block it
+ * covers. Averaged by alpha, or a transparent pixel's colour would bleed a dark rim into the edge.
+ */
+export function shrink(rgba: Uint8Array, from: number, to: number): Uint8Array {
+  if (from % to !== 0) throw new Error(`${from} pixels do not shrink evenly to ${to}`);
+  const block = from / to;
+  const out = new Uint8Array(to * to * 4);
+  for (let y = 0; y < to; y++) {
+    for (let x = 0; x < to; x++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let dy = 0; dy < block; dy++) {
+        for (let dx = 0; dx < block; dx++) {
+          const i = ((y * block + dy) * from + x * block + dx) * 4;
+          const alpha = rgba[i + 3];
+          r += rgba[i] * alpha;
+          g += rgba[i + 1] * alpha;
+          b += rgba[i + 2] * alpha;
+          a += alpha;
+        }
+      }
+      const o = (y * to + x) * 4;
+      if (a > 0) out.set([Math.round(r / a), Math.round(g / a), Math.round(b / a), Math.round(a / (block * block))], o);
+    }
+  }
+  return out;
 }

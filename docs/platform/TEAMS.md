@@ -391,10 +391,13 @@ has been released again, as packs only add names. A team that is not official, a
 ship the repo's list alone.
 
 A team admin may also set the team's pack icon for each section, from the square beside the
-section's name on the release page (`pack_icon`). The site takes an image of at least 128x128 and
-at most 2 MB, crops it to its centre square and stores the 128x128 uncompressed TGA the game loads, and the team's
+section's name on the release page (`pack_icon`). The browser crops an image of at least 512x512
+and at most 5 MB to its centre square and sends it as a 512x512 PNG, which the site keeps
+(`source`) and shrinks to the 128x128 uncompressed TGA the game loads (`tga`), and the team's
 next release of that section writes it over the file each folder's `.toc` names as `IconTexture`
-(`scripts/manager/pack-icon.mjs`). A section with none ships its default. The site records the icon
+(`scripts/manager/pack-icon.mjs`). A section with none ships its default. Official teams' icons
+were filled from the repo's badged 512px artwork by `apps/web/scripts/backfill-pack-icons.mts`,
+which leaves an icon a team set alone. The site records the icon
 on the run when its build starts (`release_run.icon`) and hands it to the job, so a staged release's
 review shows the icon it was built with, and the release page counts a section whose icon differs
 from its last release's as having something to release.
