@@ -2,7 +2,7 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.2.7 — 2026-12-02
 
 - **Voice Packs shows every pack in one list, grouped by team.** A team's quests are one Quests row;
   choose its parts with the cog. *([rusty-key](https://github.com/rusty-key))*
