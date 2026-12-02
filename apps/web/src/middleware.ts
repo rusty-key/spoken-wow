@@ -24,7 +24,7 @@ export function middleware(request: NextRequest) {
   // Always set, never taken from the browser: a request acts on the address it names.
   const headers = new Headers(request.headers);
   headers.set(PAGE_HEADER, page);
-  headers.set(REST_HEADER, named ? `${named.rest}${search}` : "");
+  headers.set(REST_HEADER, `${named ? named.rest : pathname}${search}`);
   return NextResponse.next({ request: { headers } });
 }
 

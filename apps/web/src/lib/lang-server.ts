@@ -22,7 +22,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { worksIn } from "@/lib/permissions";
 import { requestAddress } from "@/lib/teams/address-team";
 import { REST_HEADER } from "@/lib/teams/place";
-import { teamBySlug } from "@/lib/teams/store";
+import { ownPlace, teamBySlug } from "@/lib/teams/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 
 /**
@@ -105,9 +105,14 @@ export const pageTeam = cache(async (lang: Lang): Promise<string | null> => {
   if (asked === null) return null;
   const [team, core] = await Promise.all([teamBySlug(lang, asked), teamBySlug(lang, null)]);
   if (!team) notFound();
-  if (team.id === core?.id) redirect(localeHref(lang, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+  if (team.id === core?.id) await samePageAt(lang);
   return asked;
 });
+
+/** Redirects to the page the request asked for, query kept, at `place`. */
+async function samePageAt(place: Lang | Place): Promise<never> {
+  redirect(localeHref(place, stripLang((await headers()).get(REST_HEADER) ?? "/").path));
+}
 
 /** The page's language with its team, for links built on the server. */
 export async function pagePlace(lang: Lang): Promise<Place> {
@@ -120,10 +125,14 @@ export async function requestPlace(lang: Lang): Promise<Place> {
 }
 
 /**
- * A 404 unless the request may see the team the page's address names: in a language with several
- * teams, only the team it acts in. For every page showing a team's work.
+ * For every page showing a team's work. A member of another team of the language is sent to the
+ * same page of their own: links from pages naming no team (the front page, the addons) name the
+ * core team. Anyone in none of its teams gets a 404.
  */
 export async function requireSeenTeam(lang: Lang): Promise<void> {
   const { maySeeTeam } = await import("@/lib/teams/viewing");
-  if (!(await maySeeTeam(lang, await pageTeam(lang)))) notFound();
+  if (await maySeeTeam(lang, await pageTeam(lang))) return;
+  const own = await ownPlace(lang);
+  if (!own) notFound();
+  await samePageAt(own);
 }

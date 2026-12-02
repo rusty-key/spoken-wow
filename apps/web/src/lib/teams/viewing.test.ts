@@ -5,13 +5,21 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import type { Lang } from "@/lib/lang";
 
-const jar = vi.hoisted(() => ({ page: undefined as string | undefined }));
+const jar = vi.hoisted(() => ({ page: undefined as string | undefined, rest: "" }));
 
 // Outside a request without a page, as Next refuses it, so acting stays asActor's.
 vi.mock("next/headers", () => ({
   headers: async () => {
     if (jar.page === undefined) throw new Error("`headers` was called outside a request scope");
-    return new Headers({ "x-spoken-page": jar.page });
+    return new Headers({ "x-spoken-page": jar.page, "x-spoken-rest": jar.rest });
+  },
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
+  notFound: () => {
+    throw new Error("not found");
   },
 }));
 
@@ -20,6 +28,7 @@ const { asActor } = await import("./acting");
 const { everyTeamOf, forgetTeams, plainTeamOf, sharedLangs } = await import("./store");
 const { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } = await import("./testing");
 const { maySeeTeam, refuseUnseenTeam, teamLiveOverrides, teamsVoicing } = await import("./viewing");
+const { requireSeenTeam } = await import("@/lib/lang-server");
 
 let lang: Lang;
 let otherLang: Lang;
@@ -50,6 +59,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   jar.page = undefined;
+  jar.rest = "";
   for (const table of ["take", "text_override"]) {
     await asSystem.query(`delete from "${table}" where "teamId" = any($1)`, [[a, b, c, d]]);
   }
@@ -145,6 +155,34 @@ describe("refuseUnseenTeam", () => {
 
   it("refuses somebody in none of the teams", async () => {
     expect((await ask())?.status).toBe(404);
+  });
+});
+
+describe("requireSeenTeam", () => {
+  const open = (page: string, rest: string) => {
+    jar.page = page;
+    jar.rest = rest;
+    return asActor(user.id, () => requireSeenTeam(lang));
+  };
+
+  it("sends a member from another team's page to the same page of their own, query kept", async () => {
+    // The front page's Backstage button and the addons' links name no team: the core one's.
+    await expect(open(`/${lang}/quests`, `/${lang}/quests?q=1`)).rejects.toThrow(
+      `redirect /${slugs.get(b)}/${lang}/quests?q=1`,
+    );
+    await expect(open(`/${slugs.get(d)}/${lang}/quests`, `/${lang}/quests`)).rejects.toThrow(
+      `redirect /${slugs.get(b)}/${lang}/quests`,
+    );
+  });
+
+  it("lets a member stay on their own team's page", async () => {
+    await expect(open(`/${slugs.get(b)}/${lang}/quests`, `/${lang}/quests`)).resolves.toBeUndefined();
+  });
+
+  it("answers 404 to somebody in none of the teams", async () => {
+    jar.page = `/${lang}/quests`;
+    jar.rest = `/${lang}/quests`;
+    await expect(requireSeenTeam(lang)).rejects.toThrow("not found");
   });
 });
 
