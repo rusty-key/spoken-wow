@@ -22,18 +22,6 @@ import { t } from './i18n'
 app.setName('Spoken Manager')
 if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manager')
 
-// Electron otherwise chooses whichever Linux password-store backend happens to be detected. On
-// lightweight Wayland sessions such as Hyprland that can be KWallet (or the plaintext fallback),
-// even when the Secret Service keyring is available. Keep the backend stable so safeStorage works
-// when the app is launched from a desktop file or restarted by electron-updater, both of which
-// bypass any wrapper script that may have supplied this switch.
-if (
-  process.platform === 'linux' &&
-  !process.argv.some((arg) => arg === '--password-store' || arg.startsWith('--password-store='))
-) {
-  app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
-}
-
 const BACKGROUND = '#16171d'
 const DEV_URL = process.env.ELECTRON_RENDERER_URL
 
