@@ -352,7 +352,7 @@ function Skin:Initialize()
     -- Why the line waits, Stopped and the lines waiting, after the title: each its own text, so
     -- each fades by itself.
     self.stopped = Font(self.title, 12, 1, 1, 1)
-    self.stopped:SetText(format("• (%s)", L.SUBTITLE_STOPPED))
+    self.stopped:SetText(format(SEPARATOR .. " (%s)", L.SUBTITLE_STOPPED))
     self.stopped:Hide()
     self.count = Font(self.title, 12, 1, 1, 1)
     self.count:Hide()

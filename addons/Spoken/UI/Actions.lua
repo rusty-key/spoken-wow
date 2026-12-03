@@ -552,7 +552,7 @@ function Tail:SetStopped(stopped)
         local word = Actions.HaltWord()
         if word ~= self.word then
             self.word = word
-            self.stopped:SetText(format("• (%s)", word))
+            self.stopped:SetText(format(SEPARATOR .. " (%s)", word))
         end
     end
 end
@@ -562,7 +562,7 @@ end
 function Tail:SetHeld(reason)
     if not self.held or reason == self.reason then return end
     self.reason = reason
-    self.held:SetText(reason and "• (" .. reason .. ")" or "")
+    self.held:SetText(reason and SEPARATOR .. " (" .. reason .. ")" or "")
 end
 
 --- `waiting` lines behind the one playing: the count says it, fading in when it grew, or
@@ -573,7 +573,7 @@ function Tail:SetCount(waiting)
             if self.counted and SoundQueue:IsPaused() then self.pulse:Start() else self.fade = 0 end
         end
         self.counted = waiting
-        self.count:SetText(waiting > 0 and "• +" .. waiting or "")
+        self.count:SetText(waiting > 0 and SEPARATOR .. " +" .. waiting or "")
     end
     self.hover:SetShown(waiting > 0)
     self.parts = {}
