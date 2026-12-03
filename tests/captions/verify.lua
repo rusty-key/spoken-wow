@@ -542,12 +542,14 @@ end
 local partial=Typed()
 Check(partial~='' and partial~=line and line:find(partial,1,true)==1,'the typewriter has revealed the start of the line')
 Check(cfg.TypewriterBy=='letter','by default it types letter by letter')
-Check(cfg.HighlightWord and not SubtitleLit(),'typing, the subtitle lights no word, even with Highlight Words on: an estimate typed in front of the reader shows every miss')
+Check(cfg.HighlightWord and SubtitleLit(),'typing, the subtitle highlights the visible part of the word being read')
 do
     cfg.TypewriterBy='word'; S.revealed=nil; S:Render()
     local byWord=Typed()
+    Check(SubtitleLit(),'by word, the subtitle keeps the current word highlighted')
     Check(byWord==line or line:find(byWord..' ',1,true)==1,'by word, each word shows whole as the typing reaches it')
     cfg.TypewriterBy='letter'; S.revealed=nil; S:Render()
+    Check(SubtitleLit(),'by letter, the subtitle keeps the visible word highlighted')
 end
 for _,row in ipairs(S.rows) do Check(S:Width(row.text)<=480,'every subtitle line fits inside the padding') end
 Q:PauseQueue(); Play(2)

@@ -676,13 +676,16 @@ function Subtitle:CharsSpan(n)
 end
 
 --- The rows as the typing has them: each holds the letters typed so far, so nothing yet to come
---- is ever on screen. `lit` is the page's word to light, passed only while the words show whole:
---- an estimated word timing typed in front of the reader shows every miss.
+--- is ever on screen. `lit` is the page's word to light; only the part already typed can be lit.
 function Subtitle:Reveal(count, lit)
     if count == self.revealed and (lit or 0) == self.revealedLit then return end
     self.revealed, self.revealedLit = count, lit or 0
     local from, to
-    if lit then from, to = self:CharsSpan(lit) end
+    if lit then
+        from, to = self:CharsSpan(lit)
+        to = math.min(to, count)
+        if to <= from then from, to = nil, nil end
+    end
     local offset = 0
     for index, row in ipairs(self.rows) do
         local text = count >= row.count and row.text or Prefix(row.text, count)
@@ -848,7 +851,7 @@ function Subtitle:Render()
     local typed = math.floor(math.max(0, elapsed - math.max(page.start, self.turnedAt or 0)) * rate)
     if Config().TypewriterBy == "word" then typed = self:WholeWords(typed) end
     self:Follow(typed - 1)
-    self:Reveal(typed)
+    self:Reveal(typed, self:LitWord(page, elapsed))
 end
 
 --- `count` characters typed, carried on to the end of the word they stop in.
