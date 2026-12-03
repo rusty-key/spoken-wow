@@ -8,6 +8,7 @@ import { CHANNELS, type UpdaterState } from '../shared/api'
 import type { Settings } from '../shared/types'
 import { windowChrome } from './chrome'
 import type { SecretBox } from './contributor-store'
+import { shouldUseAppImageLibsecret } from './desktop'
 import { isAllowedExternalUrl } from './external'
 import { registerIpc } from './ipc'
 import { proxyConfig } from './proxy'
@@ -27,11 +28,7 @@ if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manage
 // plaintext fallback), even when the Secret Service keyring is available. Keep the AppImage's
 // backend stable so safeStorage works when it is launched from a desktop file or restarted by
 // electron-updater, both of which bypass any wrapper script that may have supplied this switch.
-if (
-  process.platform === 'linux' &&
-  Boolean(process.env.APPIMAGE) &&
-  !process.argv.some((arg) => arg === '--password-store' || arg.startsWith('--password-store='))
-) {
+if (shouldUseAppImageLibsecret(process.platform, process.env, process.argv)) {
   app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
 }
 
