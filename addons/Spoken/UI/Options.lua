@@ -230,7 +230,7 @@ function Options:LanguageName(code)
 end
 
 --- A voice's name: its language's, as `LanguageName` gives it ("Deutsch"), or for a team's voice
---- with the team's name after it ("Deutsch · Stimmen"). `menu` names the language as
+--- with the team's name after it ("Deutsch ● Stimmen"). `menu` names the language as
 --- `MenuLanguageName` does, for a row drawn in `LanguageFace`.
 function Options:VoiceName(code, menu)
     local lang, team = Languages:SplitVoice(code)
