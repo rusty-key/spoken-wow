@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Visible separators render across clients.** Spoken now uses the basic Latin period, which is present in every client font.
+- **Visible separators render across clients.** Spoken now uses the standard Unicode bullet, which is present in every client font.
   *([anon1231823](https://github.com/anon1231823))*
 - **Spoken names outdated voice packs in chat,** with your installed version and the newest version seen in your guild, party, or raid.
   *([anon1231823](https://github.com/anon1231823))*

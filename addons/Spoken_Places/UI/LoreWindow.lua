@@ -652,7 +652,7 @@ end
 -- discovered"; no count where there is nothing to count.
 local function InAndCount(where, found, total)
 	local line = string.format(L.IN_ZONE_FMT, ZoneName(where))
-	if total > 0 then line = line .. " . " .. string.format(L.DISCOVERED_FMT, found, total) end
+	if total > 0 then line = line .. " • " .. string.format(L.DISCOVERED_FMT, found, total) end
 	return line
 end
 
