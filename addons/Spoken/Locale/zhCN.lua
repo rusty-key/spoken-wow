@@ -279,6 +279,6 @@ L.REASON_MODULE_OFF_FMT = "在“朗读内容”中开启“%1$s”后才能使�
 L.WAITING_TITLE = "接下来"
 L.DIALOGUE_REPORT_PROBLEM = "报告问题"
 L.FEEDBACK_INVITE_FMT = "欢迎对即将推出的语音提出反馈：%s"
-L.VOICE_PACK_UPDATE_FMT = "%s 有可用更新。已安装版本：%s。Spoken Manager 中的最新已知版本：%s。"
+L.VOICE_PACK_UPDATE_FMT = "%s 有可用更新。已安装版本：%s。检测到的最新版本：%s。"
 L.FEEDBACK_HELP = "对即将推出的语音的反馈"
 L.OPT_HIDE_FEEDBACK = "隐藏语音反馈邀请"

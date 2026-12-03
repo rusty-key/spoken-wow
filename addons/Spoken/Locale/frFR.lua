@@ -299,6 +299,6 @@ L.REASON_MODULE_OFF_FMT = "Activez %1$s sous Ce que Spoken lit pour utiliser cec
 L.WAITING_TITLE = "À suivre"
 L.DIALOGUE_REPORT_PROBLEM = "Signaler un problème"
 L.FEEDBACK_INVITE_FMT = "Donnez votre avis sur les prochaines voix : %s"
-L.VOICE_PACK_UPDATE_FMT = "%s est obsolète. Version installée : %s. Dernière version connue dans Spoken Manager : %s."
+L.VOICE_PACK_UPDATE_FMT = "%s est obsolète. Version installée : %s. Version la plus récente détectée : %s."
 L.FEEDBACK_HELP = "Avis sur les prochaines voix"
 L.OPT_HIDE_FEEDBACK = "Masquer l’avis sur les voix"
