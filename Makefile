@@ -55,6 +55,7 @@ readables-%:
 test-player: ## Run the addons' Lua tests (needs luajit)
 	@[ -n "$(LUA)" ] || { echo "No luajit found: brew install luajit"; exit 1; }
 	@$(LUA) tests/lua/languages_test.lua
+	@$(LUA) tests/lua/pack_updates_test.lua
 	@$(LUA) tests/lua/text_packs_test.lua
 	@$(LUA) tests/lua/interface_packs_test.lua
 	@$(LUA) tests/lua/interface_strings_test.lua

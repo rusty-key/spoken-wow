@@ -4,6 +4,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Visible separators render across clients.** Spoken uses a client-safe bullet: `•` generally and `·` on Chinese clients.
+  *([anon1231823](https://github.com/anon1231823))*
+- **Spoken names outdated voice packs in chat,** with your installed version and the newest version seen in your guild, party, or raid.
+  *([anon1231823](https://github.com/anon1231823))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
