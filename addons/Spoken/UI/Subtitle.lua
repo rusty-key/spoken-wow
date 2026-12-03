@@ -566,8 +566,7 @@ function Subtitle:Layout(page)
     if self.progressShown then wordsBottom = wordsBottom + gap + self.progressHeight end
     self.rowsWidest, self.rowsHeight = widest, wordsBottom + BOTTOM_PAD
     self:Fit()
-    -- Wrapping drops spaces and can split words. Match the spoken characters across
-    -- rows so the voice's word boundaries still point to the right places on screen.
+    -- Wrapping drops spaces and can split words, so word offsets have to cross rows.
     local offset, index, used = 0, 1, 0
     for _, row in ipairs(self.rows) do
         local chars, nextByte = offset, 1
@@ -722,8 +721,7 @@ function Subtitle:Prepare(clip, text)
     local index, used = 1, 0
     for _, part in ipairs(Rolling() and { text } or self:Paginate(text)) do
         local page = { text = part, count = Characters(part), words = {} }
-        -- Pagination keeps non-space characters in order. If a page cuts a word,
-        -- give each piece its share of the word's time, as the windows do.
+        -- Pagination preserves non-space characters, even where a page cuts through a word.
         local remaining = Characters((part:gsub("%s+", "")))
         while remaining > 0 do
             local word = words[index]
