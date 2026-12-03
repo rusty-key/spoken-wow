@@ -119,7 +119,6 @@ function splitTurns<S>(turns: Turn<S>[]): Turn<S>[][] {
  */
 const CLOSING_COLON = /[:：]$/;
 
-/** Whether a part would end in a colon if sent as written, so it is sent with a full stop. */
 export function endsPartWithColon<S>(turns: Turn<S>[]): boolean {
   return splitTurns(turns).some((part) => CLOSING_COLON.test(part[part.length - 1].text));
 }

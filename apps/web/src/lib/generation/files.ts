@@ -187,7 +187,7 @@ export function takeHash(
   // A line of one voice was always sent bare, so its takes never had the sound.
   const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
   const several = new Set(parts.map((part) => part.speaker)).size > 1;
-  // Turns as regenerate.ts sends them: the whole text for one voice, a turn per segment for more.
+  // The turns the line is sent as: the whole text for one voice, a turn per segment for more.
   const turns = several ? parts : [{ text: shaped, speaker: voice }];
   return spokenHash(
     shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(turns) ? FISH_CLOSING_COLON : ""),
