@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Visible separators render across clients.** Spoken now uses a glyph supported by Russian, Korean and Chinese clients.
+- **Visible separators render across clients.** Spoken now draws the dot as game artwork, so it does not depend on a client's font.
   *([anon1231823](https://github.com/anon1231823))*
 - **Spoken names outdated voice packs in chat,** with your installed version and the newest version seen in your guild, party, or raid.
   *([anon1231823](https://github.com/anon1231823))*
