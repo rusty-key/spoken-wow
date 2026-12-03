@@ -279,5 +279,6 @@ L.REASON_MODULE_OFF_FMT = "Schalte „%1$s“ unter „Was Spoken vorliest“ ei
 L.WAITING_TITLE = "Als Nächstes"
 L.DIALOGUE_REPORT_PROBLEM = "Problem melden"
 L.FEEDBACK_INVITE_FMT = "Gib uns Feedback zu kommenden Stimmen: %s"
+L.VOICE_PACK_UPDATE_FMT = "%s ist veraltet. Installiert: %s. Neueste bekannte Version in Spoken Manager: %s."
 L.FEEDBACK_HELP = "Feedback zu kommenden Stimmen"
 L.OPT_HIDE_FEEDBACK = "Stimmen-Feedback ausblenden"

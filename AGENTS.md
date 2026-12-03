@@ -129,6 +129,8 @@ its date.
 - Spoken, its modules and `SpokenContributions` move together, in every `.toc`, both
   `Environment.lua` `AddonVersion` literals included. Their notes go in
   `docs/spoken/CHANGELOG.md`, and they release as the `spoken/vX` tag.
+  In the Spoken release PR, run `node scripts/spoken/update-pack-versions.mjs` and commit the
+  refreshed voice pack versions from the Spoken Manager channel.
 - Spoken Manager versions on its own, in `apps/manager/package.json`. Its notes go in
   `docs/manager/CHANGELOG.md`, and it releases as the `manager/vX` tag.
 - Sound packs version on their own, with sections in their section's changelog.

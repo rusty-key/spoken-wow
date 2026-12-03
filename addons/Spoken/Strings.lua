@@ -260,6 +260,7 @@ L = {
     WAITING_TITLE = "Up Next",
     FEEDBACK_INVITE_FMT = "Share your feedback on upcoming voices: %s",
     FEEDBACK_HELP = "Feedback on Upcoming Voices",
+    VOICE_PACK_UPDATE_FMT = "%s is out of date. Installed: %s. Latest known in Spoken Manager: %s.",
     OPT_HIDE_FEEDBACK = "Hide Voice Feedback Invitation",
     DIALOGUE_REPORT_PROBLEM = "Report a Problem",
     OPT_CUE_BETWEEN = "Chime Between Lines",
