@@ -50,10 +50,7 @@ local NAME_COLOR = { 1, .82, .02 }
 local WORDS_COLOR = { 1, 1, 1 }
 local TAIL_COLOR = { .6, .6, .6 }
 local LABEL_GAP = 6
-local DOT_ATLAS = "WhiteCircle-RaidBlips"
-local DOT_TEXTURE = [[Interface\Buttons\WHITE8X8]]
-local DOT_SIZE = 8
-local LABEL_LEAST = "..."
+local LABEL_LEAST = ". ..."
 
 do
     local font = CreateFont("SpokenNameFont")
@@ -157,12 +154,6 @@ function PlayerFrame:InitHeader()
     container.label:SetWordWrap(false)
     container.label:SetTextColor(unpack(Actions.TITLE_COLOR))
     container.label:Hide()
-    container.dot = container:CreateTexture(nil, "ARTWORK")
-    container.dot:SetSize(DOT_SIZE, DOT_SIZE)
-    container.dot:SetTexture(DOT_TEXTURE)
-    if Actions.HasAtlas(DOT_ATLAS) then container.dot:SetAtlas(DOT_ATLAS) end
-    container.dot:SetVertexColor(unpack(Actions.TITLE_COLOR))
-    container.dot:Hide()
     -- The whole of a line's name cut short.
     container.labelHover = Actions.Hover(container.label, function(owner)
         GameTooltip:SetOwner(owner, "ANCHOR_TOP")
@@ -177,7 +168,7 @@ function PlayerFrame:InitHeader()
         return text
     end
     self.stopped, self.count, self.held = TailText(), TailText(), TailText()
-    self.stopped:SetText(format("● (%s)", L.SUBTITLE_STOPPED))
+    self.stopped:SetText(format(". (%s)", L.SUBTITLE_STOPPED))
     self.tail = Actions.Tail(self.stopped, self.count, self.held)
     for _, text in ipairs({ container.name, self.stopped, self.count, self.held }) do Ellesmere:Refont(text) end
 
@@ -400,7 +391,7 @@ end
 --- The line's name is cut short first, then the speaker's.
 function PlayerFrame:LayoutHeader()
     local container = self.frame.container
-    local name, dot, label, tail = container.name, container.dot, container.label, self.tail
+    local name, label, tail = container.name, container.label, self.tail
     local left = Left()
     local room = math.max(1, FRAME_WIDTH - CORNER_X - self.controls:GetWidth() - NAME_GAP - left)
     local tailRoom = tail:Room()
@@ -410,20 +401,14 @@ function PlayerFrame:LayoutHeader()
     local nameWidth = math.min((name:GetStringWidth() or 0) + 1, math.max(1, room - tailRoom))
     name:SetWidth(nameWidth)
     local x = nameWidth
-    local dotRoom = LABEL_GAP + DOT_SIZE + LABEL_GAP
-    local labelRoom = room - tailRoom - nameWidth - dotRoom
+    local labelRoom = room - tailRoom - nameWidth - LABEL_GAP
     local fits = label:IsShown() and labelRoom >= math.min(self.labelWidth, self.labelLeast)
     if fits then
         local labelWidth = math.min(self.labelWidth, labelRoom)
         label:SetWidth(labelWidth)
-        dot:ClearAllPoints()
-        dot:SetPoint("LEFT", name, "LEFT", x + LABEL_GAP, 0)
-        dot:Show()
         label:ClearAllPoints()
-        label:SetPoint("LEFT", dot, "RIGHT", LABEL_GAP, 0)
-        x = x + dotRoom + labelWidth
-    else
-        dot:Hide()
+        label:SetPoint("LEFT", name, "LEFT", x + LABEL_GAP, 0)
+        x = x + LABEL_GAP + labelWidth
     end
     label:SetAlpha(fits and 1 or 0)
     container.labelHover:SetShown(fits and labelRoom < self.labelWidth)
@@ -554,10 +539,10 @@ function PlayerFrame:Update()
         label:SetWidth(0)
         Addon:ClipFont(label, head)
         -- Measured once a line, unbounded, so the width is the text's own; the row is laid out often.
-        -- Less room than the dot and an ellipsis would draw only a stray fragment.
+        -- Less room than a dot and an ellipsis would draw only a stray fragment.
         label:SetText(LABEL_LEAST)
         self.labelLeast = (label:GetStringWidth() or 0) + 1
-        label:SetText(Label(head))
+        label:SetText(". " .. Label(head))
         self.labelWidth = (label:GetStringWidth() or 0) + 1
     end
 
