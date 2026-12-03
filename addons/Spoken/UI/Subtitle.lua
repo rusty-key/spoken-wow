@@ -80,12 +80,6 @@ local function Measure(subtitle)
     return path, size
 end
 
-local function Words(text)
-    local count = 0
-    for _ in text:gmatch("%S+") do count = count + 1 end
-    return count
-end
-
 local Prefix = Transcript.Prefix
 
 local HIGHLIGHT = Transcript.HIGHLIGHT
@@ -572,13 +566,18 @@ function Subtitle:Layout(text)
     if self.progressShown then wordsBottom = wordsBottom + gap + self.progressHeight end
     self.rowsWidest, self.rowsHeight = widest, wordsBottom + BOTTOM_PAD
     self:Fit()
-    -- Where each word ends, for typing by word (WholeWords): found once, not every frame.
-    self.wordEnds = {}
-    local n = 1
-    while true do
-        local start, finish = self:CharsSpan(n)
-        if finish <= start then break end
-        self.wordEnds[n], n = finish, n + 1
+    -- Use the windows' word boundaries for scripts that do not separate words with spaces.
+    -- Count through the wrapped rows so a space dropped at a wrap does not shift the highlight.
+    self.wordSpans = {}
+    local offset = 0
+    for _, row in ipairs(self.rows) do
+        local chars, nextByte = offset, 1
+        for _, word in ipairs(Transcript:Split(row.text)) do
+            local start = chars + Characters(row.text:sub(nextByte, word.first - 1))
+            chars, nextByte = start + word.count, word.last + 1
+            self.wordSpans[#self.wordSpans + 1] = { start = start, finish = chars }
+        end
+        offset = offset + row.count
     end
     self.revealed = nil
 end
@@ -653,28 +652,6 @@ function Subtitle:FitHeight()
     self.frame:SetHeight(math.max(self.shadowWant.h, self.shadowSize.h) + CONTROL_OFFSET + CONTROL_SIZE)
 end
 
---- Where the page's `n`th word starts and ends among the rows' characters (the rows drop the
---- space at each wrap, so this counts as Reveal does): what is typed before it, and through it.
-function Subtitle:CharsSpan(n)
-    local total = 0
-    for _, row in ipairs(self.rows or {}) do
-        local words = Words(row.text)
-        if n <= words then
-            local seen = 0
-            for start, finish in row.text:gmatch("()%S+()") do
-                seen = seen + 1
-                if seen == n then
-                    return total + Characters(row.text:sub(1, start - 1)),
-                        total + Characters(row.text:sub(1, finish - 1))
-                end
-            end
-        end
-        n = n - words
-        total = total + row.count
-    end
-    return total, total
-end
-
 --- The rows as the typing has them: each holds the letters typed so far, so nothing yet to come
 --- is ever on screen. `lit` is the page's word to light; only the part already typed can be lit.
 function Subtitle:Reveal(count, lit)
@@ -682,8 +659,8 @@ function Subtitle:Reveal(count, lit)
     self.revealed, self.revealedLit = count, lit or 0
     local from, to
     if lit then
-        from, to = self:CharsSpan(lit)
-        to = math.min(to, count)
+        local span = self.wordSpans[lit]
+        from, to = span.start, math.min(span.finish, count)
         if to <= from then from, to = nil, nil end
     end
     local offset = 0
@@ -698,14 +675,23 @@ function Subtitle:Reveal(count, lit)
     end
 end
 
---- The page's word the voice is on, by its share of the page's time, while Highlight Words is on;
---- nil before the voice reaches the page and once it has read it.
-function Subtitle:LitWord(page, elapsed)
+--- While typing by letter, light the last word that has visible letters. Typing can get ahead
+--- of the voice, and using its estimated position would leave newer letters unhighlighted.
+function Subtitle:LitWord(page, elapsed, typed)
     if self.sample or not Config().HighlightWord then return nil end
     local at = (elapsed - page.start) / math.max(.5, page.length) * page.count
     if at < 0 or at >= page.count then return nil end
-    for n, finish in ipairs(self.wordEnds or {}) do
-        if at < finish then return n end
+    if typed then
+        local latest
+        for n, span in ipairs(self.wordSpans) do
+            if typed <= span.start then break end
+            latest = n
+            if typed <= span.finish then break end
+        end
+        return latest
+    end
+    for n, span in ipairs(self.wordSpans) do
+        if at < span.finish then return n end
     end
 end
 
@@ -849,16 +835,17 @@ function Subtitle:Render()
     end
     local rate = page.count / math.max(.5, page.length - .4) + 10
     local typed = math.floor(math.max(0, elapsed - math.max(page.start, self.turnedAt or 0)) * rate)
-    if Config().TypewriterBy == "word" then typed = self:WholeWords(typed) end
+    local byWord = Config().TypewriterBy == "word"
+    if byWord then typed = self:WholeWords(typed) end
     self:Follow(typed - 1)
-    self:Reveal(typed, self:LitWord(page, elapsed))
+    self:Reveal(typed, self:LitWord(page, elapsed, not byWord and typed or nil))
 end
 
 --- `count` characters typed, carried on to the end of the word they stop in.
 function Subtitle:WholeWords(count)
     if count <= 0 then return 0 end
-    for _, finish in ipairs(self.wordEnds or {}) do
-        if count <= finish then return finish end
+    for _, span in ipairs(self.wordSpans) do
+        if count <= span.finish then return span.finish end
     end
     return count
 end
