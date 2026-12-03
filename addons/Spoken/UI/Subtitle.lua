@@ -517,7 +517,7 @@ end
 
 -- Each line gets a slot of its finished width, centred, and its letters are typed in from
 -- the left of it: the text fills in without re-centring or wobbling as it grows.
-function Subtitle:Layout(text)
+function Subtitle:Layout(page)
     local path, size = Measure(self)
     -- Measure puts the words' face back; a clip's own goes over it, or lines are cut to the
     -- wrong width.
@@ -529,7 +529,7 @@ function Subtitle:Layout(text)
     local titleHeight, widest = self:RowHeight(), self:RowWidth(self.shownPaused)
     local titleGap = titleHeight > 0 and TITLE_GAP or 0
     self.rows = {}
-    for index, wrapped in ipairs(self:Wrap(text)) do
+    for index, wrapped in ipairs(self:Wrap(page.text)) do
         local width = self:Width(wrapped)
         widest = math.max(widest, width)
         self.rows[index] = { text = wrapped, count = Characters(wrapped) }
@@ -566,16 +566,25 @@ function Subtitle:Layout(text)
     if self.progressShown then wordsBottom = wordsBottom + gap + self.progressHeight end
     self.rowsWidest, self.rowsHeight = widest, wordsBottom + BOTTOM_PAD
     self:Fit()
-    -- Use the windows' word boundaries for scripts that do not separate words with spaces.
-    -- Count through the wrapped rows so a space dropped at a wrap does not shift the highlight.
-    self.wordSpans = {}
-    local offset = 0
+    -- Wrapping drops spaces and can split words. Match the spoken characters across
+    -- rows so the voice's word boundaries still point to the right places on screen.
+    local offset, index, used = 0, 1, 0
     for _, row in ipairs(self.rows) do
         local chars, nextByte = offset, 1
-        for _, word in ipairs(Transcript:Split(row.text)) do
-            local start = chars + Characters(row.text:sub(nextByte, word.first - 1))
-            chars, nextByte = start + word.count, word.last + 1
-            self.wordSpans[#self.wordSpans + 1] = { start = start, finish = chars }
+        for first, after in row.text:gmatch("()%S+()") do
+            chars = chars + Characters(row.text:sub(nextByte, first - 1))
+            local remaining = Characters(row.text:sub(first, after - 1))
+            while remaining > 0 do
+                local word = page.words[index]
+                local count = math.min(remaining, word.count - used)
+                if used == 0 then word.textStart = chars end
+                chars, remaining, used = chars + count, remaining - count, used + count
+                if used == word.count then
+                    word.textEnd = chars
+                    index, used = index + 1, 0
+                end
+            end
+            nextByte = after
         end
         offset = offset + row.count
     end
@@ -585,7 +594,7 @@ end
 --- The page on screen laid out again where it has scrolled to.
 function Subtitle:Relayout()
     local top, target = self.rollTop, self.rollTarget
-    self:Layout(self.pages[self.page].text)
+    self:Layout(self.pages[self.page])
     self.rollTop, self.rollTarget = top, target
 end
 
@@ -653,14 +662,13 @@ function Subtitle:FitHeight()
 end
 
 --- The rows as the typing has them: each holds the letters typed so far, so nothing yet to come
---- is ever on screen. `lit` is the page's word to light; only the part already typed can be lit.
+--- is ever on screen. Only the part of `lit` already typed can be lit.
 function Subtitle:Reveal(count, lit)
-    if count == self.revealed and (lit or 0) == self.revealedLit then return end
-    self.revealed, self.revealedLit = count, lit or 0
+    if count == self.revealed and lit == self.revealedLit then return end
+    self.revealed, self.revealedLit = count, lit
     local from, to
     if lit then
-        local span = self.wordSpans[lit]
-        from, to = span.start, math.min(span.finish, count)
+        from, to = lit.textStart, math.min(lit.textEnd, count)
         if to <= from then from, to = nil, nil end
     end
     local offset = 0
@@ -675,26 +683,6 @@ function Subtitle:Reveal(count, lit)
     end
 end
 
---- While typing by letter, light the last word that has visible letters. Typing can get ahead
---- of the voice, and using its estimated position would leave newer letters unhighlighted.
-function Subtitle:LitWord(page, elapsed, typed)
-    if self.sample or not Config().HighlightWord then return nil end
-    local at = (elapsed - page.start) / math.max(.5, page.length) * page.count
-    if at < 0 or at >= page.count then return nil end
-    if typed then
-        local latest
-        for n, span in ipairs(self.wordSpans) do
-            if typed <= span.start then break end
-            latest = n
-            if typed <= span.finish then break end
-        end
-        return latest
-    end
-    for n, span in ipairs(self.wordSpans) do
-        if at < span.finish then return n end
-    end
-end
-
 --- Every setting Prepare and Layout read, as one string: when it changes, Update lays the line out
 --- again.
 function Subtitle:LayoutKey()
@@ -705,7 +693,7 @@ end
 
 function Subtitle:Prepare(clip, text)
     Measure(self)
-    self.layoutKey, self.resumeTyping = self:LayoutKey(), nil
+    self.layoutKey = self:LayoutKey()
     self.clip, self.page = clip, nil
     self.pageFade, self.shadowSize = nil, nil
     for _, line in ipairs(self.lines or {}) do line:SetAlpha(1) end
@@ -724,58 +712,33 @@ function Subtitle:Prepare(clip, text)
     -- With no label the dot is Stopped's, fading with it.
     self.dot:SetAlpha(label and 1 or self.pausedAlpha or 0)
     self:ConfigurePicture(clip)
-    -- A clip with no usable length still pages and types, at LoreTeller's reading pace.
+    -- A clip with no usable length still pages and types at a reading pace.
     local duration = tonumber(clip.length)
     if not duration or duration <= 0 then duration = math.max(3, Characters(text) * .072) end
-    local total = math.max(1, Characters(text))
+    local words, weight = Transcript.words, Transcript.totalWeight
+    if Transcript.clip ~= clip or Transcript.text ~= text then words, weight = Transcript:Split(text) end
+    self.duration, self.totalWeight = duration, weight
     self.pages = {}
-    local start = 0
-    for index, page in ipairs(Rolling() and { text } or self:Paginate(text)) do
-        local count = Characters(page)
-        local length = duration * count / total
-        -- Never turned in under a second, however short the first half.
-        if index > 1 then start = math.max(1, start) end
-        self.pages[index] = { text = page, count = count, start = start, length = length }
-        start = start + length
-    end
-    if Transcript.timed and Transcript.clip == clip and Transcript.text == text then
-        self:TimePages(Transcript.words, duration)
-    end
-end
-
---- `at`, moved inside the page that holds word `word` of the line: a line resumed there shows
---- that page at once. The pages' times are estimated by characters and the words' by their own
---- weights, so the two can disagree near a page's edge.
-function Subtitle:PageTimeFor(clip, word, at)
-    if not word or self.clip ~= clip or not self.pages then return at end
-    local first = 1
-    for index, page in ipairs(self.pages) do
-        local count = #Transcript:Split(page.text)
-        if word < first + count then
-            local following = self.pages[index + 1]
-            if at < page.start then return page.start end
-            if following and at >= following.start then return math.max(page.start, following.start - 0.05) end
-            return at
+    local index, used = 1, 0
+    for _, part in ipairs(Rolling() and { text } or self:Paginate(text)) do
+        local page = { text = part, count = Characters(part), words = {} }
+        -- Pagination keeps non-space characters in order. If a page cuts a word,
+        -- give each piece its share of the word's time, as the windows do.
+        local remaining = Characters((part:gsub("%s+", "")))
+        while remaining > 0 do
+            local word = words[index]
+            local count = math.min(remaining, word.count - used)
+            local span = word.finish - word.start
+            page.words[#page.words + 1] = {
+                count = count,
+                start = word.start + span * used / word.count,
+                finish = word.start + span * (used + count) / word.count,
+            }
+            remaining, used = remaining - count, used + count
+            if used == word.count then index, used = index + 1, 0 end
         end
-        first = first + count
-    end
-    return at
-end
-
---- With the clip's own word times, each page turns when the voice reaches its first word. A page
---- cut inside a word counts that word twice; the totals then disagree and the estimate stays.
-function Subtitle:TimePages(words, duration)
-    local starts, word = { 0 }, 1
-    for index, page in ipairs(self.pages) do
-        if index > 1 then
-            if not words[word] then return end
-            starts[index] = words[word].start
-        end
-        word = word + #Transcript:Split(page.text)
-    end
-    if word - 1 ~= #words then return end
-    for index, page in ipairs(self.pages) do
-        page.start, page.length = starts[index], (starts[index + 1] or duration) - starts[index]
+        page.start = #self.pages > 0 and page.words[1].start / weight * duration or 0
+        self.pages[#self.pages + 1] = page
     end
 end
 
@@ -814,40 +777,38 @@ function Subtitle:Render()
             index = self.page
         else
             self.page = index
-            self.turnedAt = not self.resumeTyping and elapsed or nil
-            self.resumeTyping = nil
-            self:Layout(self.pages[index].text)
+            self:Layout(self.pages[index])
         end
     end
     local page = self.pages[index]
-    if self.sample or not Config().Typewriter then
-        self:Follow((elapsed - page.start) / math.max(.5, page.length) * page.count)
-        self:Reveal(page.count, self:LitWord(page, elapsed))
-        return
-    end
-    -- LoreTeller's pace: a little ahead of the voice, so each page is whole a moment before the
-    -- voice finishes reading it, counted from the page's turn. By word, the word being typed
-    -- shows whole.
-    -- Fading out, the page stays whole: resuming restarts the clock, and it would empty at once.
-    if self.pageFade and self.pageFade.phase == "out" then
+    local cfg = Config()
+    -- Keep the old page readable if a replay moves the audio back during a fade.
+    if self.sample or (cfg.Typewriter and self.pageFade and self.pageFade.phase == "out") then
         self:Reveal(page.count)
         return
     end
-    local rate = page.count / math.max(.5, page.length - .4) + 10
-    local typed = math.floor(math.max(0, elapsed - math.max(page.start, self.turnedAt or 0)) * rate)
-    local byWord = Config().TypewriterBy == "word"
-    if byWord then typed = self:WholeWords(typed) end
-    self:Follow(typed - 1)
-    self:Reveal(typed, self:LitWord(page, elapsed, not byWord and typed or nil))
-end
-
---- `count` characters typed, carried on to the end of the word they stop in.
-function Subtitle:WholeWords(count)
-    if count <= 0 then return 0 end
-    for _, span in ipairs(self.wordSpans) do
-        if count <= span.finish then return span.finish end
+    local progress = elapsed / self.duration
+    local at = progress * self.totalWeight
+    local active
+    local typed = Transcript.hasStarted and page.count or 0
+    if Transcript.hasStarted then
+        for _, word in ipairs(page.words) do
+            if at < word.finish then
+                if at >= word.start then
+                    active = word
+                    typed = cfg.TypewriterBy == "word" and word.textEnd
+                        or word.textStart + Transcript.TypedChars(progress, self.totalWeight, word, word.count)
+                else
+                    typed = word.textStart
+                end
+                break
+            end
+        end
     end
-    return count
+    local follow = typed - 1
+    if not cfg.Typewriter and active then follow = active.textStart end
+    self:Follow(follow)
+    self:Reveal(cfg.Typewriter and typed or page.count, cfg.HighlightWord and active or nil)
 end
 
 -- Shown once the audio has begun: the typing is paced to the voice, and before it starts there
@@ -893,10 +854,8 @@ function Subtitle:Update()
         self:Place()
     end
     local clip = speaking and Transcript.clip or self.sample
-    if self.clip and self.pages and self.layoutKey ~= self:LayoutKey() then
+    if clip and clip == self.clip and self.pages and self.layoutKey ~= self:LayoutKey() then
         self:Prepare(self.clip, self.sample and L.SUBTITLE_SAMPLE_TEXT or Transcript.text)
-        -- Typed on from where the voice is, not from the page's start again.
-        self.resumeTyping, self.revealed = true, nil
     end
     if wanted and clip ~= self.clip then
         -- A line still on screen fades out first, as when it ends, and the new one fades in after it.
@@ -1184,8 +1143,7 @@ function Subtitle:Animate(elapsed)
             alpha = 1 - math.min(1, fade.t / PAGE_OUT)
             if fade.t >= PAGE_OUT then
                 self.page = fade.to
-                self.turnedAt = self.sample and 0 or Transcript:AudioElapsed()
-                self:Layout(self.pages[fade.to].text)
+                self:Layout(self.pages[fade.to])
                 fade.phase, fade.t, alpha = "in", 0, 0
                 self:Render()
             end

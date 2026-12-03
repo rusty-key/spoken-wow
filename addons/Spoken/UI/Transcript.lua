@@ -409,7 +409,6 @@ function Transcript:Started(clip, heldOffset)
     local at, word = 0, nil
     if offset > 0 then
         at, word = self:ResumeAnchor(offset)
-        if Subtitle and Subtitle.PageTimeFor then at = Subtitle:PageTimeFor(clip, word, at) end
         -- Just inside the word, so the search for the word at this time lands on it, not before it.
         at = at + 0.01
         self.manualScroll = false

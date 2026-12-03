@@ -514,10 +514,12 @@ do
 end
 Check(S.dot:GetText()=='·' and select(2,S.dot:GetPoint(1))==S.title,'a dot follows the name')
 Check(S.label:GetText()=='Quest sub' and select(2,S.label:GetPoint(1))==S.dot,"...and the quest's title the dot")
-Check(S.frame:GetAlpha()==0 and Typed():gsub('%s','')=='','a new line fades in and types from nothing')
+Check(S.frame:GetAlpha()==0 and Typed()=='H','a new line fades in at the first letter')
 Check(math.abs(S.frame:GetCenter()-UIParent:GetWidth()/2)<.001,'the subtitle is centred until moved')
 Play(1)
 Check(S.frame:GetAlpha()==1,'the fade-in completes')
+T:Render()
+Check(Typed()==Plain(Captions()),'the subtitle and docked window type the same letters at the same audio position')
 -- Spoken Subtitles' progress line under the words, and the buttons in a row under the subtitle.
 Check(not S.progressBroken and S.progressHeight==7 and S.fill.atlas=='widgetstatusbar-fill-yellow',"the progress bar is built in the game's status bar frame")
 Check(S.track:IsShown() and S.fill:GetWidth()>0.01 and S.fill:GetWidth()<S.track:GetWidth(),'the progress line fills as the line is read')
@@ -539,21 +541,19 @@ do
     Check(not S.track:IsShown() and S.frame:GetHeight()<tall,'turned off, the progress line goes and the subtitle closes up')
     cfg.SubtitleProgress=true; S:Update()
 end
-Check(RowShown(1)=='Hello |cffffd100there,|r ',
-    'typing a space keeps the last visible word highlighted')
 Play(.2)
 local partial=Typed()
 Check(partial~='' and partial~=line and line:find(partial,1,true)==1,'the typewriter has revealed the start of the line')
 Check(cfg.TypewriterBy=='letter','by default it types letter by letter')
-local newest=partial:match('(%S+)%s*$')
-Check(newest and #newest<#'traveller.' and ('traveller.'):find(newest,1,true)==1,
-    'the typing is partway through the newest word')
+local newest=partial:match('(%S+)$')
 Check(newest and RowShown(1)==partial:sub(1,#partial-#newest)..'|cffffd100'..newest..'|r',
     'by letter, the highlight reaches the newest visible letters')
 do
     cfg.TypewriterBy='word'; S.revealed=nil; S:Render()
     local byWord=Typed()
     Check(SubtitleLit(),'by word, the subtitle keeps the current word highlighted')
+    T:Render()
+    Check(byWord==Plain(Captions()),'by word, subtitles reveal the same word as the docked window')
     Check(byWord==line or line:find(byWord..' ',1,true)==1,'by word, each word shows whole as the typing reaches it')
     cfg.TypewriterBy='letter'; S.revealed=nil; S:Render()
     cfg.HighlightWord=false; S:Update()
@@ -566,11 +566,11 @@ Check(Typed()==partial,'pausing holds the typing where the voice stopped')
 Check(S.pausedLabel:GetAlpha()==1 and S.label:GetAlpha()==0,"paused, (paused) takes the title's place after the name")
 Check(S.rowLeft==S.rowWant and S.rowWant==-S:RowWidth(true)/2,'...and the row slides to its new middle')
 Q:ResumeQueue()
-Check(Typed():gsub('%s','')=='' and S.frame:GetAlpha()==1,'resuming types again from the start without fading again')
+Check(Typed()=='H' and S.frame:GetAlpha()==1,'resuming types again from the first letter without fading again')
 Play(.5)
 Check(S.pausedLabel:GetAlpha()==0 and S.label:GetAlpha()==1,'...and the title comes back on resuming')
 Play(9.7)
-Check(Typed()==line,'the whole line is typed before the voice finishes')
+Check(#Typed()<#line and line:find(Typed(),1,true)==1,'the subtitle is still typing midway through the line')
 cfg.Typewriter=false; T:RefreshConfig()
 Check(Typed()==line,'without the typewriter the whole line shows at once')
 Check(SubtitleLit(),'...lighting the word being read, as the windows do')
@@ -790,7 +790,7 @@ Check(pcall(V.Player.Prepare,V.Player,unavailable),'missing log APIs do not brea
 -- "(paused)" after a dot of its own, as the waiting count has, the dot fading with it.
 do
     local zone={key='z',path='z',length=5,text='A zone.',present={header='Durotar',label='Durotar'}}
-    S:Prepare(zone,'A zone.'); S.shownPaused=false; S:Layout('A zone.')
+    S:Prepare(zone,'A zone.'); S.shownPaused=false; S:Layout(S.pages[1])
     local plain=S:RowWidth(false)
     Check(S.dot:GetAlpha()==0 and S.label:GetText()=='' and plain==36+8+S.title:GetStringWidth()
         and S.rowWant==-plain/2,"a zone's story names it once, centred, with no dot")
@@ -944,6 +944,16 @@ do
     Q:RemoveAllSoundsFromQueue(); Play(.6)
     local style=E.Addon:PlayerStyle()
     E.Addon:SetPlayerStyle('subtitle'); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
+    local typewriter, by=cfg.Typewriter,cfg.TypewriterBy
+    cfg.Typewriter=true; cfg.TypewriterBy='letter'
+    source:Enqueue(Timed('pace','Primero brújula después',10,{0,4,8})); Play(1)
+    Check(RowShown(1)=='|cffffd100Pr|r','letter typing respects a long first word in the recording')
+    Play(4.3)
+    Check(RowShown(1)=='Primero |cffffd100brú|r','letter typing and highlighting follow the timed UTF-8 word')
+    cfg.TypewriterBy='word'; S:Update()
+    Check(RowShown(1)=='Primero |cffffd100brújula|r','word typing reveals only through the word the voice has reached')
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    cfg.Typewriter,cfg.TypewriterBy=typewriter,by
     cfg.SubtitleSentences=1
     local text=string.rep('A long sentence that keeps going on and on across the screen. ',4)
     local words=#T:Split(text)
@@ -953,6 +963,19 @@ do
     source:Enqueue(Timed('t4',text,words*.1+6,timings)); Play(.7)
     Check(T.timed and #S.pages==4,'a timed line is paged a sentence at a time')
     Check(math.abs(S.pages[2].start-timings[13])<1e-9,"...and its second page turns at its first word's time")
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    source:Enqueue(Timed('split',('é'):rep(300),30,{0}))
+    Check(#S.pages==2 and S.pages[2].start==S.pages[1].words[1].count*.1,
+        'a long word split across pages gives each piece its share of the word time')
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    local resumed=Clip('sub-resume','One two three. Four five six.',12)
+    resumed.pieces='5 7'
+    cfg.Typewriter=true; cfg.TypewriterBy='letter'
+    source:Enqueue(resumed); Play(7)
+    Q:PauseQueue(); Q:ResumeQueue(); Play(.3)
+    Check(S.page==2 and Typed():find('^F') and SubtitleLit(),
+        'resuming an estimated clip types and highlights from the start of the page being read')
+    cfg.Typewriter,cfg.TypewriterBy=typewriter,by
     cfg.SubtitleSentences=3
     Q:RemoveAllSoundsFromQueue(); Play(.6)
     E.Addon:SetPlayerStyle(style); E.PlayerFrame:RefreshConfig(); T:RefreshConfig()
@@ -980,7 +1003,7 @@ do
     local first=math.floor(S.rollTop)
     Check(math.abs(S.lines[first]:GetAlpha()-.25)<1e-6 and math.abs(S.lines[first+2]:GetAlpha()-.75)<1e-6
         and S.lines[first+1]:GetAlpha()==1,'mid-glide the line leaving fades out and the one coming in fades in')
-    cfg.SubtitleScroll='page'; S:Layout(rolling)
+    cfg.SubtitleScroll='page'; S:Layout(S.pages[1])
     Check(S.wordsTop==rollingTop and S.rowsHeight-(S.shownRows-2)*S.lineStep==rollingHeight,
         '...its room reaching over the gaps to the name and the progress line: the words where they are page by page')
     cfg.SubtitleScroll,cfg.Lines=before,lines
@@ -1000,10 +1023,10 @@ do
     Check(S.picture:IsShown(),'...and brings it back')
     local quest=QuestFont
     QuestFont={GetFont=function() return 'quest.ttf',13 end}
-    cfg.FontSize=24; S.revealed=nil; S:Layout(S.pages[S.page].text)
+    cfg.FontSize=24; S.revealed=nil; S:Layout(S.pages[S.page])
     Check(S.lines[1].fontSize==math.floor(13*24/16+.5) and S.measure.fontSize==S.lines[1].fontSize,
         'Text Size sizes the words, and what they are measured by, from the quest text at 16')
-    cfg.FontSize=16; S:Layout(S.pages[S.page].text)
+    cfg.FontSize=16; S:Layout(S.pages[S.page])
     QuestFont=quest
     local CanBePaused=Q.CanBePaused
     for _,button in ipairs({S.pause,S.skip}) do
