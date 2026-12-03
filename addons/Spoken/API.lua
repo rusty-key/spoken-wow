@@ -887,7 +887,7 @@ function Spoken:VoiceOf(folder, lang)
 end
 
 --- A voice's name, in the game's font: its language's ("Deutsch"), and for a team's voice the team's
---- name after it ("Deutsch · Stimmen").
+--- name after it ("Deutsch • Stimmen").
 function Spoken:VoiceName(code)
     return Options:VoiceName(code)
 end
