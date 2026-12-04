@@ -258,6 +258,7 @@ L = {
     OPT_LINE_GAP = "Pause Between Lines",
     -- Over the "+N" count: the lines waiting.
     WAITING_TITLE = "Up Next",
+    CONTENT_NEEDS_UPDATE = "%s needs a newer version of Spoken. Update Spoken to use it.",
     FEEDBACK_INVITE_FMT = "Share your feedback on upcoming voices: %s",
     FEEDBACK_HELP = "Feedback on Upcoming Voices",
     OPT_HIDE_FEEDBACK = "Hide Voice Feedback Invitation",
