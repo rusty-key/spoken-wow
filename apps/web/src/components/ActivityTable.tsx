@@ -402,6 +402,15 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
           : fill(t.teamJoinedLanguage, { slug: str(d.slug) ?? t.unknown }),
         quote: null,
       };
+    case "team.voice_actors_moved":
+      return {
+        what: fill(t.teamVoiceActorsMoved, {
+          moved: Number(d.moved) || 0,
+          recordings: Number(d.recordings) || 0,
+          from: str(d.from) ?? t.unknown,
+        }),
+        quote: null,
+      };
     case "release.started":
       return {
         what: fill(t.releaseStarted, { section: str(d.section) ?? t.aSection }),

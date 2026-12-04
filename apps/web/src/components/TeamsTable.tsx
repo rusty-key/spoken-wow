@@ -21,6 +21,7 @@ import { type Lang } from "@/lib/lang";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import type { TeamSummary } from "@/lib/teams/admin";
+import type { SplitResult } from "@/lib/teams/split";
 import type { UiText } from "@/lib/ui-text/en";
 
 type Props = {
@@ -73,6 +74,10 @@ export default function TeamsTable({ initial, languages }: Props) {
   const [fresh, setFresh] = useState<NewLanguage>({ code: "", name: "", native: "" });
   const [joining, setJoining] = useState<{ lang: Lang; team: TeamSummary } | null>(null);
   const [deleting, setDeleting] = useState<TeamSummary | null>(null);
+  const [splitting, setSplitting] = useState<{ lang: Lang; team: TeamSummary } | null>(null);
+  const [split, setSplit] = useState<SplitResult | null>(null);
+  const emailOf = (userId: string) =>
+    initial.flatMap((team) => team.members).find((member) => member.userId === userId)?.email ?? userId;
   const underway = initial.some((team) => team.deleting && !team.deleting.error);
   useEffect(() => {
     if (!underway) return;
@@ -109,6 +114,18 @@ export default function TeamsTable({ initial, languages }: Props) {
   }
 
 
+  function moveVoiceActors() {
+    if (!splitting) return;
+    const { lang, team } = splitting;
+    setSplitting(null);
+    setSplit(null);
+    void run(async () => {
+      const result = await send(`/api/teams/${team.id}/split?lang=${lang}`, "POST");
+      if (result.ok) setSplit(result.body as SplitResult);
+      return result;
+    });
+  }
+
   async function create(event: React.FormEvent) {
     event.preventDefault();
     await run(async () => {
@@ -136,6 +153,31 @@ export default function TeamsTable({ initial, languages }: Props) {
         <p role="alert" className="text-destructive text-sm">
           {error}
         </p>
+      )}
+      {split && (
+        <div role="status" className="flex flex-col gap-1 text-sm">
+          <p>
+            {fill(words.movedSummary, {
+              moved: split.moved.length,
+              recordings: split.recordings,
+              overrides: split.overrides,
+              ignores: split.ignores,
+            })}
+          </p>
+          {split.kept.length > 0 && (
+            <>
+              <p>{words.keptHeading}</p>
+              <ul className="list-disc pl-5">
+                {split.kept.map((member) => (
+                  <li key={member.userId}>
+                    {emailOf(member.userId)}
+                    <span className="text-muted-foreground text-xs"> {member.capabilities.map(capability).join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       )}
       <table className="w-full text-sm">
         <thead>
@@ -176,6 +218,18 @@ export default function TeamsTable({ initial, languages }: Props) {
                   {team.langs.map((lang) => (
                     <li key={lang} className="font-mono text-xs">
                       {lang}
+                      {team.kind === "va" && (
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto px-2 py-0 font-sans text-xs"
+                          aria-label={fill(words.moveVoiceActorsFor, { lang, slug: team.slug })}
+                          disabled={busy}
+                          onClick={() => setSplitting({ lang, team })}
+                        >
+                          {words.moveVoiceActors}
+                        </Button>
+                      )}
                     </li>
                   ))}
                   {team.langs.length === 0 && <li className="text-muted-foreground text-xs">{words.none}</li>}
@@ -351,6 +405,23 @@ export default function TeamsTable({ initial, languages }: Props) {
           router.refresh();
         }}
       />
+
+      <Dialog open={splitting !== null} onOpenChange={(open) => !open && setSplitting(null)}>
+        {splitting && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{fill(words.moveVoiceActorsTitle, { team: splitting.team.name, lang: splitting.lang })}</DialogTitle>
+              <DialogDescription>{fill(words.moveVoiceActorsBody, { lang: splitting.lang })}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setSplitting(null)}>
+                {words.cancel}
+              </Button>
+              <Button onClick={moveVoiceActors}>{words.move}</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <Dialog open={joining !== null} onOpenChange={(open) => !open && setJoining(null)}>
         {joining && (
