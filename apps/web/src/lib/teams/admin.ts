@@ -269,14 +269,16 @@ export async function joinLanguage(
   const { rows: kinds } = await client.query<{ kind: TeamKind }>(`select "kind" from "team" where "id" = $1`, [team]);
   // Voice actors record their own lines, so there are no voices, roster or settings to start from.
   const voiced = kinds[0]?.kind !== "va";
-  const { rows: teams } = await client.query<{ teamId: TeamId; slug: string }>(
-    `select tl."teamId", t."slug" from "team_language" tl join "team" t on t."id" = tl."teamId"
+  const { rows: teams } = await client.query<{ teamId: TeamId; slug: string; kind: TeamKind }>(
+    `select tl."teamId", t."slug", t."kind" from "team_language" tl join "team" t on t."id" = tl."teamId"
       where tl."lang" = $1
       order by ${TEAM_ORDER}`,
     [lang],
   );
   if (teams.some((row) => row.teamId === team)) throw new TeamError(`That team already voices ${lang}.`, 409);
-  const from = settings === "copy" && voiced ? ((source ? teams.find((row) => row.teamId === source) : teams[0]) ?? null) : null;
+  // A voice actor team has no voices or settings to start from; without an AI team the roster is English's.
+  const copyable = teams.filter((row) => row.kind !== "va");
+  const from = settings === "copy" && voiced ? ((source ? copyable.find((row) => row.teamId === source) : copyable[0]) ?? null) : null;
   if (settings === "copy" && voiced && source && !from) {
     throw new TeamError(`The team to start from no longer voices ${lang}; reload and choose again.`, 409);
   }
