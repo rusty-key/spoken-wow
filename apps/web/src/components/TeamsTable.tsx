@@ -68,7 +68,7 @@ export default function TeamsTable({ initial, languages }: Props) {
     setOwnStorage({});
     setOfficial({});
   }, [initial]);
-  const [form, setForm] = useState({ slug: "", name: "", adminEmail: "", langs: [] as Lang[] });
+  const [form, setForm] = useState({ slug: "", name: "", adminEmail: "", langs: [] as Lang[], voiceActors: false });
   const [newLanguage, setNewLanguage] = useState(false);
   const [fresh, setFresh] = useState<NewLanguage>({ code: "", name: "", native: "" });
   const [joining, setJoining] = useState<{ lang: Lang; team: TeamSummary } | null>(null);
@@ -115,13 +115,14 @@ export default function TeamsTable({ initial, languages }: Props) {
       const result = await send("/api/teams", "POST", {
         slug: form.slug.trim(),
         name: form.name,
+        ...(form.voiceActors ? { kind: "va" } : {}),
         ...(newLanguage
           ? { newLanguage: { code: fresh.code.trim(), name: fresh.name.trim(), native: fresh.native.trim() } }
           : { langs: form.langs }),
         ...(form.adminEmail.trim() ? { adminEmail: form.adminEmail.trim() } : {}),
       });
       if (result.ok) {
-        setForm({ slug: "", name: "", adminEmail: "", langs: [] });
+        setForm({ slug: "", name: "", adminEmail: "", langs: [], voiceActors: false });
         setFresh({ code: "", name: "", native: "" });
         setNewLanguage(false);
       }
@@ -141,6 +142,7 @@ export default function TeamsTable({ initial, languages }: Props) {
           <tr className="text-muted-foreground border-b text-left text-xs">
             <th className="py-2 pr-3 font-normal">{words.slug}</th>
             <th className="py-2 pr-3 font-normal">{words.name}</th>
+            <th className="py-2 pr-3 font-normal">{words.kind}</th>
             <th className="py-2 pr-3 font-normal">{words.languages}</th>
             <th className="py-2 pr-3 font-normal">{words.members}</th>
             <th className="py-2 pr-3 font-normal" title={words.ownStorageHint}>
@@ -168,6 +170,7 @@ export default function TeamsTable({ initial, languages }: Props) {
                   onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
                 />
               </td>
+              <td className="py-2 pr-3 text-xs">{team.kind === "va" ? words.kindVa : words.kindAi}</td>
               <td className="py-2 pr-3">
                 <ul className="flex flex-col gap-1">
                   {team.langs.map((lang) => (
@@ -306,7 +309,23 @@ export default function TeamsTable({ initial, languages }: Props) {
           ))}
         </select>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={newLanguage} onChange={(event) => setNewLanguage(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={form.voiceActors}
+            onChange={(event) => {
+              setForm({ ...form, voiceActors: event.target.checked });
+              if (event.target.checked) setNewLanguage(false);
+            }}
+          />
+          {words.voiceActorsOption}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={newLanguage}
+            disabled={form.voiceActors}
+            onChange={(event) => setNewLanguage(event.target.checked)}
+          />
           {words.newLanguageOption}
         </label>
         {newLanguage && <NewLanguageFields value={fresh} onChange={setFresh} />}

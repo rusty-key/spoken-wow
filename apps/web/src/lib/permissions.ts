@@ -130,6 +130,10 @@ export function isCapability(value: unknown): value is Capability {
 
 export type TeamKind = "ai" | "va";
 
+export function isTeamKind(value: unknown): value is TeamKind {
+  return value === "ai" || value === "va";
+}
+
 /** What only an AI team does: it spends generation credits, which a voice actor team never does. */
 export const AI_CAPABILITIES: readonly Capability[] = ["regenerate", "configure"];
 
