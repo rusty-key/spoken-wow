@@ -457,6 +457,8 @@ local CLIENTS = {
     -- client whose quest log is the modern map-attached one rather than the named QuestLogFrame.
     ["16001"] = { "1.60.1", "70338", 16001, 18 },
     ["11509"] = { "1.15.9", "69109", 11509, 2 },
+    -- Retail on Midnight: the player and its UI only, with content from content packs.
+    ["120105"] = { "12.1.5", "70783", 120105, 1 },
 }
 function M.SetClient(label)
     local c = assert(CLIENTS[label], "unknown client " .. tostring(label))
@@ -1464,7 +1466,7 @@ end
 --- Loads exactly what its addon.xml and then Contribute.xml list, in order (a Blizzard-client
 --- .toc's order), then initialises the saved variables the way ADDON_LOADED would.
 function M.LoadSpoken(addonDirectory)
-    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
+    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "Content", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
         "BackgroundSound", "Strings", "Locale/deDE", "Locale/esES", "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN",
         "Locale/zhTW", "Data/DeveloperList", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton",
@@ -1481,6 +1483,7 @@ function M.LoadSpoken(addonDirectory)
     env.Addon:InitDB()
     env.Texts:Load()
     env.Interface:Load()
+    env.Content:Load()
     -- The suites time the queue by each module's own gap; the player's pause between lines has
     -- a test of its own (queue_test).
     env.Addon.db.profile.Audio.LineGap = 0

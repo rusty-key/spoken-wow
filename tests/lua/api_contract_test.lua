@@ -40,7 +40,7 @@ local PUBLIC = {
     "Pause", "Resume", "Skip", "StopAll",
     "IsPartOn", "Supports",
     "RegisterCallback", "UnregisterCallback",
-    "RegisterText", "RegisterInterfaceStrings",
+    "RegisterText", "RegisterInterfaceStrings", "RegisterContent",
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
     "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",

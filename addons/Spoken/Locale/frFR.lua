@@ -299,5 +299,6 @@ L.REASON_MODULE_OFF_FMT = "Activez %1$s sous Ce que Spoken lit pour utiliser cec
 L.WAITING_TITLE = "À suivre"
 L.DIALOGUE_REPORT_PROBLEM = "Signaler un problème"
 L.FEEDBACK_INVITE_FMT = "Donnez votre avis sur les prochaines voix : %s"
+L.CONTENT_NEEDS_UPDATE = "%s nécessite une version plus récente de Spoken. Mettez Spoken à jour pour l'utiliser."
 L.FEEDBACK_HELP = "Avis sur les prochaines voix"
 L.OPT_HIDE_FEEDBACK = "Masquer l’avis sur les voix"
