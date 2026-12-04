@@ -598,7 +598,8 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                   return row;
                 })}
                 current={current}
-                showMadeBy={result.madeBy !== undefined}
+                showTakes={ai}
+                showMadeBy={ai && result.madeBy !== undefined}
                 showRecordings={showRecordings}
                 onRecordingChanged={(line) => void refreshRows([line.id])}
                 canRegenerate={canRegenerate}

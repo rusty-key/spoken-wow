@@ -852,7 +852,9 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
   ).size;
 
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
-  const showMadeBy = result?.madeBy !== undefined;
+  // A voice actor team's lines have recordings, not takes, so no take state and no voice.
+  const showTakes = ai;
+  const showMadeBy = ai && result?.madeBy !== undefined;
   const showRecordings = result?.recordable === true;
 
   return (
@@ -927,7 +929,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                 <col className="w-12" />
                 <col />
                 <col className="w-56" />
-                <col className="w-36" />
+                {showTakes && <col className="w-36" />}
                 {showMadeBy && <col className="w-36" />}
                 {showRecordings && <col className="w-28" />}
                 <col className="w-48" />
@@ -939,7 +941,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                   </th>
                   <th>{t.columns.line}</th>
                   <th>{t.columns.quest}</th>
-                  <th>{t.columns.audio}</th>
+                  {showTakes && <th>{t.columns.audio}</th>}
                   {showMadeBy && <th>{t.columns.madeBy}</th>}
                   {showRecordings && <th>{t.columns.voiceActor}</th>}
                   <th>
@@ -953,7 +955,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                     {newSpeaker(line, result.lines[index - 1]) && (
                       <SpeakerHeader
                         line={line}
-                        columns={5 + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
+                        columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                         onRename={lang !== BASE_LANG && canName ? rename : null}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
@@ -963,6 +965,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                     <LineRow
                       line={line}
                       current={line.key === current?.key}
+                      showTakes={showTakes}
                       showMadeBy={showMadeBy}
                       showRecordings={showRecordings}
                       onRecordingChanged={(l) => void refreshRows((row) => row.audioPath === l.audioPath)}

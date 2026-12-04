@@ -104,6 +104,7 @@ type Props = {
   line: ResultLine;
   current: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
+  showTakes: boolean;
   showMadeBy: boolean;
   /** Whether to draw the voice actor cell: the search sent recordings, so the viewer records here. */
   showRecordings: boolean;
@@ -213,6 +214,7 @@ export function newSpeaker(line: ResultLine, previous: ResultLine | undefined): 
 export default function LineRow({
   line,
   current,
+  showTakes,
   showMadeBy,
   showRecordings,
   onRecordingChanged,
@@ -444,40 +446,42 @@ export default function LineRow({
         )}
       </td>
 
-      <td className="whitespace-nowrap">
-        {/* What just happened replaces the state: after a regeneration "no audio" is wrong. */}
-        {state?.phase === "busy" ? (
-          <StateWord tone="skip">{t.generating}</StateWord>
-        ) : state?.phase === "error" ? (
-          <StateWord tone="error">{state.message}</StateWord>
-        ) : state?.phase === "done" ? (
-          <StateWord tone="current">v{state.version}</StateWord>
-        ) : missing ? (
-          <StateWord tone={missing.kind === "gap" ? "missing" : "skip"} title={missing.kind === "skip" ? t.notVoiced : undefined}>
-            {missing.skipReason ?? (missing.kind === "gap" ? t.noAudio : t.notVoiced)}
-          </StateWord>
-        ) : stale ? (
-          <StateWord tone="stale" title={t.outdatedWhy}>
-            {t.outdated}
-          </StateWord>
-        ) : (
-          // Which take is live, and the way to any other: the label is the control.
-          <TakeSelector
-            source="quests"
-            file={line.audioPath}
-            version={version}
-            canRestore={canRegenerate}
-            takes={takes}
-            onRestored={(restored) => onRestored(line.audioPath, restored)}
-          />
-        )}
-        {/* Beneath the state: a line can be current and dirty at once, and one word cannot say both. */}
-        {dirty && (
-          <div className="cat-state cat-state-stale mt-0.5" title={t.pronunciationMovedWhy}>
-            {t.pronunciationMoved}
-          </div>
-        )}
-      </td>
+      {showTakes && (
+        <td className="whitespace-nowrap">
+          {/* What just happened replaces the state: after a regeneration "no audio" is wrong. */}
+          {state?.phase === "busy" ? (
+            <StateWord tone="skip">{t.generating}</StateWord>
+          ) : state?.phase === "error" ? (
+            <StateWord tone="error">{state.message}</StateWord>
+          ) : state?.phase === "done" ? (
+            <StateWord tone="current">v{state.version}</StateWord>
+          ) : missing ? (
+            <StateWord tone={missing.kind === "gap" ? "missing" : "skip"} title={missing.kind === "skip" ? t.notVoiced : undefined}>
+              {missing.skipReason ?? (missing.kind === "gap" ? t.noAudio : t.notVoiced)}
+            </StateWord>
+          ) : stale ? (
+            <StateWord tone="stale" title={t.outdatedWhy}>
+              {t.outdated}
+            </StateWord>
+          ) : (
+            // Which take is live, and the way to any other: the label is the control.
+            <TakeSelector
+              source="quests"
+              file={line.audioPath}
+              version={version}
+              canRestore={canRegenerate}
+              takes={takes}
+              onRestored={(restored) => onRestored(line.audioPath, restored)}
+            />
+          )}
+          {/* Beneath the state: a line can be current and dirty at once, and one word cannot say both. */}
+          {dirty && (
+            <div className="cat-state cat-state-stale mt-0.5" title={t.pronunciationMovedWhy}>
+              {t.pronunciationMoved}
+            </div>
+          )}
+        </td>
+      )}
 
       {showMadeBy && <MadeByCell madeBy={line.madeBy} />}
 

@@ -41,6 +41,7 @@ function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }
             section={{ source: "places", facetLabel: "Zone", ownLineText: "Zone line" }}
             line={line}
             current={false}
+            showTakes
             showMadeBy={false}
             showRecordings={false}
             onRecordingChanged={noop}
