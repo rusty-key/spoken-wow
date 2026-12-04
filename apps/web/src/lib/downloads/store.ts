@@ -5,9 +5,14 @@ import { db } from "@/lib/db";
 import { channelZips } from "./channel";
 import { analyticsAccess, fetchHourly, type AnalyticsAccess, type HourCount } from "./cloudflare";
 
-// Each pull asks again for the last day: Cloudflare fills an hour in late, a deploy can skip a
-// pull, and a day is the most every plan lets one query span.
-const WINDOW_MS = 24 * 3_600_000;
+const HOUR_MS = 3_600_000;
+// Each pull asks again for the last day, since Cloudflare fills an hour in late, and a day is
+// the most one query may span.
+const WINDOW_MS = 24 * HOUR_MS;
+// Cloudflare refuses this zone's counts past 31 days. 30 keeps the oldest query clear of that edge.
+const KEPT_MS = 30 * 24 * HOUR_MS;
+
+const hourOf = (ms: number) => Math.floor(ms / HOUR_MS) * HOUR_MS;
 
 export type LabelledCount = HourCount & { label: string | null };
 
@@ -23,18 +28,36 @@ export async function saveHours(rows: readonly LabelledCount[]): Promise<void> {
   );
 }
 
+async function pullSpan(access: AnalyticsAccess, since: Date, until: Date, labels: Map<string, string>, fetchImpl: typeof fetch): Promise<number> {
+  const rows = await fetchHourly(access, since, until, [...labels.keys()], fetchImpl);
+  await saveHours(rows.map((r) => ({ ...r, label: labels.get(r.path) ?? null })));
+  return rows.length;
+}
+
+/**
+ * Copies every hour since the newest one saved, and the last day again, a day per query. An empty
+ * table, or a site that was down, is filled back as far as Cloudflare keeps the counts.
+ */
 export async function pullDownloads(
   now = new Date(),
   access: AnalyticsAccess | null = analyticsAccess(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<number> {
   if (!access) return 0;
-  const zips = await channelZips(fetchImpl);
-  const labels = new Map(zips.map((z) => [z.path, z.label]));
-  const since = new Date(Math.floor((now.getTime() - WINDOW_MS) / 3_600_000) * 3_600_000 + 3_600_000);
-  const rows = await fetchHourly(access, since, now, [...labels.keys()], fetchImpl);
-  await saveHours(rows.map((r) => ({ ...r, label: labels.get(r.path) ?? null })));
-  return rows.length;
+  // Spoken's zips are asked for by the paths the index lists now: a version it has dropped is no
+  // longer offered to any Manager.
+  const labels = new Map((await channelZips(fetchImpl)).map((z) => [z.path, z.label]));
+  const { rows } = await db().query<{ newest: Date | null }>(`select max("hour") as "newest" from "channel_download"`);
+  const floor = hourOf(now.getTime() - KEPT_MS) + HOUR_MS;
+  const lastDay = hourOf(now.getTime() - WINDOW_MS) + HOUR_MS;
+  let since = Math.max(floor, Math.min(lastDay, rows[0]?.newest?.getTime() ?? floor));
+  let saved = 0;
+  while (since < now.getTime()) {
+    const until = Math.min(since + WINDOW_MS, now.getTime());
+    saved += await pullSpan(access, new Date(since), new Date(until), labels, fetchImpl);
+    since = until;
+  }
+  return saved;
 }
 
 export type PathTotals = {
