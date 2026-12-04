@@ -9,11 +9,14 @@
  * those counts here until a release finds it unchanged, which is why the review says its numbers
  * can differ. A new take is a row of its own; putting an older version back writes none, so
  * restores come from the activity log.
+ *
+ * A voice actor team's packs ship its recordings instead, the newest of each file not deleted, so
+ * its counts read those: deleting the newest puts the one before it back.
  */
 import "server-only";
 
 import type { Lang } from "@/lib/lang";
-import { readAsActing } from "@/lib/teams/store";
+import { ownerOf, readAsActing, teamKindOf } from "@/lib/teams/store";
 import { namesOf } from "@/lib/users/store";
 
 import { RELEASE_SECTIONS, type PendingChange, type PendingView, type ReleaseSection } from "./sections";
@@ -124,6 +127,49 @@ function changed(section: ReleaseSection): string {
 }
 
 /**
+ * Per file, the recording live at `at` (a parameter, null for now): the newest made by then and
+ * not deleted by then. As `file, lineId, version, createdAt, createdBy`.
+ */
+function recordingAt(at: string): string {
+  return `select distinct on (r."file") r."file", r."lineId", r."version", r."createdAt", r."createdBy"
+    from "recording" r
+   where r."source" = $1 and r."lang" = $2 and r."teamId" = spoken_team()
+     and (${at} is null and r."deletedAt" is null
+          or ${at} is not null and r."createdAt" <= ${at} and (r."deletedAt" is null or r."deletedAt" > ${at}))
+   order by r."file", r."version" desc`;
+}
+
+/**
+ * changed for a voice actor team: every file whose live recording at `$4` (or now) is not the one
+ * live at `$3`. One made since is new; an older one is back because a newer one was deleted, by
+ * whoever deleted it last.
+ */
+function recordingsChanged(section: ReleaseSection): string {
+  const made = `($3::timestamptz is null or t."createdAt" > $3)`;
+  return `
+  with until_live as (${recordingAt("$4::timestamptz")}),
+       since_live as (${recordingAt("$3::timestamptz")})
+  select t."file", t."lineId", t."version",
+         case when ${made} then t."createdAt" else gone."deletedAt" end as "at",
+         case when ${made} then t."createdBy" else gone."deletedBy" end as "by",
+         case when ${made} then 'new' else 'restored' end as "kind"
+    from until_live t
+    left join since_live s on $3::timestamptz is not null and s."file" = t."file"
+    left join lateral (select d."deletedAt", d."deletedBy" from "recording" d
+                        where d."source" = $1 and d."lang" = $2 and d."file" = t."file" and d."teamId" = spoken_team()
+                          and d."version" > t."version" and d."deletedAt" > $3
+                          and ($4::timestamptz is null or d."deletedAt" <= $4)
+                        order by d."deletedAt" desc limit 1) gone on true
+   where t."version" is distinct from s."version" ${SHIPPED[section]}`;
+}
+
+/** Whether the acting team in `lang` ships recordings rather than takes. */
+async function shipsRecordings(lang: Lang): Promise<boolean> {
+  const team = await ownerOf(lang);
+  return team ? (await teamKindOf(team)) === "va" : false;
+}
+
+/**
  * Text the release rebuilds into the pack's lookup without any audio changing: an edited or
  * retired line, a renamed one, one ignored or let back in. Distinct lines, not edits, and none
  * that has a new take too, since that line is counted with the audio already.
@@ -155,30 +201,32 @@ export async function pendingChanges(
   since: Date | null,
   { list = true, people = list, until = null }: { list?: boolean; people?: boolean; until?: Date | null } = {},
 ): Promise<PendingView> {
-  return summarize(section, lang, changed(section), [since, until], { list, people, since, until });
+  const recorded = await shipsRecordings(lang);
+  const query = recorded ? recordingsChanged(section) : changed(section);
+  return summarize(section, lang, query, [since, until], { list, people, since, until, recorded });
 }
 
 /**
  * The lines of staged run `$3`'s pack (its `takes`, as sounds.mjs recorded them) whose take is not
  * the one players have: none of `$4`'s, the release they have, or another version or hash of it.
  * As `file, lineId, version, at, by, kind`: an older version than one cut before the build counts
- * as put back.
+ * as put back. `clips` is the table the pack was built from, "take" or "recording".
  */
-const STAGED = `
+const staged = (clips: string) => `
   with picked as (select p.key as "file", (p.value->>'version')::int as "version", p.value->>'sha256' as "sha256",
                          coalesce(r."startedAt", r."createdAt") as "built"
                     from "release_run" r, jsonb_each(r."takes") p where r."id" = $3),
        had as (select p.key as "file", (p.value->>'version')::int as "version", p.value->>'sha256' as "sha256"
                  from "release_run" r, jsonb_each(r."takes") p where r."id" = $4)
   select p."file", t."lineId", p."version", coalesce(t."createdAt", p."built") as "at", t."createdBy" as "by",
-         case when exists (select 1 from "take" n
+         case when exists (select 1 from "${clips}" n
                             where n."source" = $1 and n."lang" = $2 and n."file" = p."file"
                               and n."teamId" = spoken_team()
                               and n."version" > p."version" and n."createdAt" <= p."built")
               then 'restored' else 'new' end as "kind"
     from picked p
     left join had h on h."file" = p."file"
-    left join "take" t on t."source" = $1 and t."lang" = $2 and t."file" = p."file" and t."version" = p."version"
+    left join "${clips}" t on t."source" = $1 and t."lang" = $2 and t."file" = p."file" and t."version" = p."version"
                       and t."teamId" = spoken_team()
    where h."file" is null or h."version" is distinct from p."version" or h."sha256" is distinct from p."sha256"`;
 
@@ -195,8 +243,21 @@ export async function stagedChanges(
   playersHave: string | null,
   { list = true, people = list, since, until }: { list?: boolean; people?: boolean; since: Date | null; until: Date | null },
 ): Promise<PendingView> {
-  return summarize(section, lang, STAGED, [runId, playersHave], { list, people, since, until });
+  const recorded = await shipsRecordings(lang);
+  const query = staged(recorded ? "recording" : "take");
+  return summarize(section, lang, query, [runId, playersHave], { list, people, since, until, recorded });
 }
+
+/** Per changed file `c`, the version live now as "version", which a staged one may no longer be. */
+const LIVE_NOW = {
+  take: `select n."version" from "take" n
+          where n."source" = $1 and n."lang" = $2 and n."file" = c."file" and n."isCurrent"
+            and n."teamId" = spoken_team()`,
+  recording: `select n."version" from "recording" n
+               where n."source" = $1 and n."lang" = $2 and n."file" = c."file" and n."deletedAt" is null
+                 and n."teamId" = spoken_team()
+               order by n."version" desc limit 1`,
+};
 
 /** Counts, people and the newest lines of `CHANGED`, a query on `$1` section and `$2` language then `extra`. */
 async function summarize(
@@ -204,7 +265,13 @@ async function summarize(
   lang: Lang,
   CHANGED: string,
   extra: unknown[],
-  { list, people: withPeople, since, until }: { list: boolean; people: boolean; since: Date | null; until: Date | null },
+  {
+    list,
+    people: withPeople,
+    since,
+    until,
+    recorded,
+  }: { list: boolean; people: boolean; since: Date | null; until: Date | null; recorded: boolean },
 ): Promise<PendingView> {
   const params = [section, lang, ...extra];
   // One after another: a page asks for every section at once, and each query here holds a
@@ -221,9 +288,7 @@ async function summarize(
         `select c.*, x."title", x."text", live_now."version" as "current"
            from (select * from (${CHANGED}) changed order by "at" desc limit ${LISTED}) c
            left join lateral (${TEXT[section]}) x on true
-           left join lateral (select n."version" from "take" n
-                               where n."source" = $1 and n."lang" = $2 and n."file" = c."file" and n."isCurrent"
-                                 and n."teamId" = spoken_team()) live_now on true
+           left join lateral (${LIVE_NOW[recorded ? "recording" : "take"]}) live_now on true
           order by c."at" desc`,
         params,
       )
@@ -264,6 +329,13 @@ async function summarize(
 export async function textChangeCount(section: ReleaseSection, lang: Lang, since: Date | null, until: Date | null): Promise<number> {
   // Before any release everything goes out anyway, so there is nothing to add.
   if (!since) return 0;
+  const audio = (await shipsRecordings(lang))
+    ? `select 1 from (${recordingAt("$4::timestamptz")}) t
+        where t."lineId" = coalesce(a."lineId", a."subject") and t."createdAt" > $3`
+    : `select 1 from "take" t
+         left join until_live on until_live."file" = t."file"
+        where t."source" = $1 and t."lang" = $2 and ${LIVE}
+          and t."lineId" = coalesce(a."lineId", a."subject") and t."createdAt" > $3`;
   const rows = await readAsActing<{ count: string }>(
     lang,
     `with until_live as (${liveAt("$4::timestamptz")})
@@ -274,10 +346,7 @@ export async function textChangeCount(section: ReleaseSection, lang: Lang, since
              or (a."lang" is null and a."source" = $1 and a."kind" in ('ignore.set', 'ignore.cleared'))
              or (a."lang" = $2 and a."source" is null and a."kind" in ('name.edited', 'name.restored', 'name.retired', 'name.observed')
                  and split_part(a."subject", ':', 1) = any($6::text[])))
-        and not exists (select 1 from "take" t
-                          left join until_live on until_live."file" = t."file"
-                         where t."source" = $1 and t."lang" = $2 and ${LIVE}
-                           and t."lineId" = coalesce(a."lineId", a."subject") and t."createdAt" > $3)`,
+        and not exists (${audio})`,
     [section, lang, since, until, TEXT_KINDS, SHIPPED_NAMES[section]],
   );
   return Number(rows[0]?.count ?? 0);
