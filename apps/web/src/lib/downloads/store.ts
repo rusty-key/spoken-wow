@@ -45,12 +45,10 @@ async function pullSpan(access: AnalyticsAccess, since: Date, until: Date, label
  */
 export async function pullDownloads(access: AnalyticsAccess, now = new Date(), fetchImpl: typeof fetch = fetch): Promise<number> {
   // Spoken's zips are asked for by the paths the index lists now: a version it has dropped is no
-  // longer offered to any Manager. Without the index, the packs are still counted.
+  // longer offered to any Manager. Without the index nothing is copied: hours copied without the
+  // zips would never be asked for again, and the next pull fills the gap.
   const [zips, { rows }] = await Promise.all([
-    channelZips(fetchImpl).catch((error) => {
-      console.error("downloads: could not read the channel index, so Spoken's zips are not counted:", error);
-      return [];
-    }),
+    channelZips(fetchImpl),
     db().query<{ newest: Date | null }>(`select max("hour") as "newest" from "channel_download"`),
   ]);
   const labels = new Map(zips.map((z) => [z.path, z.label]));

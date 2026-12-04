@@ -6,7 +6,7 @@ import LocaleLink from "@/components/LocaleLink";
 import { Contained } from "@/components/Width";
 import { downloadTotals } from "@/lib/downloads/store";
 import { COUNTS, downloadsView, QUEST_FOLDERS, SECTIONS, type LanguageRow, type Period } from "@/lib/downloads/view";
-import { langName, type Lang } from "@/lib/lang";
+import { langName, langTag, type Lang } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -20,12 +20,10 @@ export const dynamic = "force-dynamic";
 
 const DAY_MS = 24 * 3_600_000;
 const PERIOD_MS: Record<Period, number> = { day: DAY_MS, week: 7 * DAY_MS, month: 30 * DAY_MS, total: Infinity };
-const format = (n: number) => n.toLocaleString("en-US");
-
-function Count({ value, title }: { value: number; title?: string }) {
+function Count({ value, title, tag }: { value: number; title?: string; tag: string }) {
   return (
     <td title={title} className={cn("py-2 pl-4 text-right tabular-nums", value === 0 && "text-muted-foreground/60")}>
-      {format(value)}
+      {value.toLocaleString(tag)}
     </td>
   );
 }
@@ -47,7 +45,9 @@ export default async function Page({
   searchParams: Promise<{ period?: string | string[] }>;
 }) {
   const lang = await pageLang(params);
-  const words = await uiText(await readingLang(lang));
+  const reading = await readingLang(lang);
+  const words = await uiText(reading);
+  const tag = langTag(reading);
   const t = words.admin.downloads;
   const session = await currentSession();
   if (!session || !isAdmin(session.user.role)) notFound();
@@ -88,7 +88,7 @@ export default async function Page({
                 ))}
               </nav>
               {short && (
-                <p className="text-muted-foreground text-xs">{fill(t.since, { date: since.toISOString().slice(0, 10) })}</p>
+                <p className="text-muted-foreground text-xs">{fill(t.since, { date: since.toLocaleDateString(tag, { dateStyle: "medium", timeZone: "UTC" }) })}</p>
               )}
             </div>
 
@@ -107,7 +107,7 @@ export default async function Page({
                       <th scope="row" className="py-2 pr-4 text-left font-normal tabular-nums">
                         {zip.product === "spoken" ? zip.version : `${zip.product} ${zip.version}`}
                       </th>
-                      <Count value={zip[period]} />
+                      <Count value={zip[period]} tag={tag} />
                     </tr>
                   ))}
                 </tbody>
@@ -136,11 +136,12 @@ export default async function Page({
                         {SECTIONS.map((s) => (
                           <Count
                             key={s}
+                            tag={tag}
                             value={row.sections[s][period]}
                             title={
                               s === "quests"
                                 ? QUEST_FOLDERS.filter((f) => row.questFolders[f])
-                                    .map((f) => `${t.folders[f]} ${format(row.questFolders[f]![period])}`)
+                                    .map((f) => `${t.folders[f]} ${row.questFolders[f]![period].toLocaleString(tag)}`)
                                     .join(" · ")
                                 : undefined
                             }

@@ -125,12 +125,13 @@ describe("pullDownloads", () => {
     expect(spans()).toHaveLength(17 + 15);
   });
 
-  it("still counts the packs when the channel index cannot be read", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    await saveHours([{ path: zip, hour: "2026-12-04T11:00:00Z", requests: 1, label: "spoken 3.13.2" }]);
-    const { fetchImpl, filters } = channel((hour) => [group(manifest, hour, 4)], "down");
-    await pullDownloads(access, now, fetchImpl);
-    expect(filters[0]!.AND[3]).toEqual({ OR: [{ clientRequestPath_like: "/packs/%.json" }] });
-    expect((await mine()).find((r) => r.path === manifest)).toMatchObject({ total: 4 });
+  it("copies nothing while the channel index cannot be read, and the gap later", async () => {
+    await saveHours([{ path: manifest, hour: "2026-12-01T05:00:00Z", requests: 1, label: null }]);
+    const down = channel(() => [], "down");
+    await expect(pullDownloads(access, now, down.fetchImpl)).rejects.toThrow("channel index");
+    expect(down.spans()).toEqual([]);
+    const up = channel();
+    await pullDownloads(access, now, up.fetchImpl);
+    expect(up.spans()[0]).toEqual({ datetime_geq: "2026-12-01T05:00:00.000Z", datetime_lt: "2026-12-02T05:00:00.000Z" });
   });
 });
