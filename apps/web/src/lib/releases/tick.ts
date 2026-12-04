@@ -22,7 +22,6 @@ export function startReleaseTick(
   return every(everyMs, "releases: could not move the queue on:", sync);
 }
 
-
 const key = Symbol.for("spoken.releases.tick");
 type Holder = { [key]?: { stop: (waitMs?: number) => Promise<void> } };
 

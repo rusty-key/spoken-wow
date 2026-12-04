@@ -60,11 +60,15 @@ export async function pullDownloads(access: AnalyticsAccess, now = new Date(), f
   let saved = 0;
   while (since < now.getTime()) {
     const until = Math.min(since + WINDOW_MS, now.getTime());
-    // A day Cloudflare refuses is skipped: stopping there would refuse every later pull with it.
-    saved += await pullSpan(access, new Date(since), new Date(until), labels, fetchImpl).catch((error) => {
+    try {
+      saved += await pullSpan(access, new Date(since), new Date(until), labels, fetchImpl);
+    } catch (error) {
       console.error(`downloads: could not copy ${new Date(since).toISOString()} to ${new Date(until).toISOString()}:`, error);
-      return 0;
-    });
+      // A later day saved past a failed one would start the next pull after it, losing it for
+      // good, so the next pull starts here. The oldest day alone is skipped: a refusal at the edge
+      // of what Cloudflare keeps would otherwise stop every pull.
+      if (since !== floor) break;
+    }
     since = until;
   }
   return saved;

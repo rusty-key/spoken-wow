@@ -101,7 +101,7 @@ describe("pullDownloads", () => {
     expect(spans()[0]).toEqual({ datetime_geq: "2026-11-30T05:00:00.000Z", datetime_lt: "2026-12-01T05:00:00.000Z" });
   });
 
-  it("goes past a day Cloudflare refuses", async () => {
+  it("skips the oldest day if Cloudflare refuses it", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { fetchImpl, spans } = channel((hour) =>
       hour.startsWith("2026-11-04") ? "refused" : hour.startsWith("2026-12-03") ? [group(manifest, hour, 3)] : [],
@@ -109,6 +109,20 @@ describe("pullDownloads", () => {
     await pullDownloads(access, now, fetchImpl);
     expect(spans()).toHaveLength(30);
     expect(await mine()).toMatchObject([{ path: manifest, total: 3 }]);
+  });
+
+  it("stops at a later day that fails, so the next pull asks for it again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let down = true;
+    const { fetchImpl, spans } = channel((hour) =>
+      hour.startsWith("2026-11-20") && down ? "refused" : hour.startsWith("2026-11-1") ? [group(manifest, hour, 1)] : [],
+    );
+    await pullDownloads(access, now, fetchImpl);
+    expect(spans()).toHaveLength(17);
+    down = false;
+    await pullDownloads(access, now, fetchImpl);
+    expect(spans()[17]).toEqual({ datetime_geq: "2026-11-19T13:00:00.000Z", datetime_lt: "2026-11-20T13:00:00.000Z" });
+    expect(spans()).toHaveLength(17 + 15);
   });
 
   it("still counts the packs when the channel index cannot be read", async () => {

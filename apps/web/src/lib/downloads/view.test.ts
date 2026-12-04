@@ -22,7 +22,9 @@ describe("downloadsView", () => {
       totals("/packs/SpokenPlacesAudio_deDE/20261201T000000Z.json", 3),
       totals("/packs/SpokenPlacesAudio/20261201T000000Z.json", 20),
       totals("/packs/SpokenBossesAudio_plPL_wowpopolsku-2-0/20261201T000000Z.json", 4),
+      totals("/packs/stray.json", 6),
     ]);
+    expect(view.zips).toEqual([]);
     expect(view.languages.map((l) => [l.lang, l.team])).toEqual([
       ["deDE", null],
       ["enUS", null],

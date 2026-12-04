@@ -19,6 +19,7 @@ export type LanguageRow = {
 };
 
 const MANIFEST = /^\/packs\/([^/]+)\/[^/]+\.json$/;
+const ZIP = /^\/blobs\/[0-9a-f]{64}$/;
 // Zones and Books are the names Places and Readables shipped under before.
 const PACK = /^Spoken(Quests|Places|Zones|Bosses|Books|Readables)Audio(Alliance|Horde|Shared|Gossip)?(?:_([a-z]{2}[A-Z]{2})(?:_([a-z0-9-]+))?)?$/;
 const SECTION_OF: Record<string, Section> = {
@@ -38,9 +39,9 @@ function add(into: Counts, from: Counts): void {
 }
 
 /**
- * Spoken's zips, newest version first, and one row per language and team with each section's
- * count. An install of Quests fetches every folder of it, so the section counts its busiest
- * folder; the other sections have one folder each.
+ * Spoken's zips, newest version first, and one row per language and team, by language code,
+ * with each section's count. An install of Quests fetches every folder of it, so the section
+ * counts its busiest folder; the other sections have one folder each.
  */
 export function downloadsView(rows: readonly PathTotals[]): { zips: ZipRow[]; languages: LanguageRow[] } {
   const zips: ZipRow[] = [];
@@ -48,6 +49,7 @@ export function downloadsView(rows: readonly PathTotals[]): { zips: ZipRow[]; la
   for (const row of rows) {
     const manifest = MANIFEST.exec(row.path);
     if (!manifest) {
+      if (!ZIP.test(row.path)) continue;
       const [product = "", version = row.path.slice(-64, -52)] = (row.label ?? "").split(" ");
       zips.push({ path: row.path, product, version, ...countsOf(row) });
       continue;
@@ -79,8 +81,6 @@ export function downloadsView(rows: readonly PathTotals[]): { zips: ZipRow[]; la
   zips.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
   return {
     zips,
-    languages: [...languages.values()].sort(
-      (a, b) => b.sections.quests.month - a.sections.quests.month || a.lang.localeCompare(b.lang),
-    ),
+    languages: [...languages.values()].sort((a, b) => a.lang.localeCompare(b.lang) || (a.team ?? "").localeCompare(b.team ?? "")),
   };
 }

@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: "Downloads · Spoken" };
 
 export const dynamic = "force-dynamic";
 
-const MONTH_MS = 30 * 24 * 3_600_000;
+const DAY_MS = 24 * 3_600_000;
+const PERIOD_MS: Record<Period, number> = { day: DAY_MS, week: 7 * DAY_MS, month: 30 * DAY_MS, total: Infinity };
 const format = (n: number) => n.toLocaleString("en-US");
 
 function Count({ value, title }: { value: number; title?: string }) {
@@ -52,10 +53,10 @@ export default async function Page({
   if (!session || !isAdmin(session.user.role)) notFound();
 
   const { rows, since } = await downloadTotals();
-  // "All time" says nothing "30 days" does not, until the counts go back further than that.
-  const periods = COUNTS.filter((p) => p !== "total" || (since && Date.now() - since.getTime() > MONTH_MS));
   const asked = (await searchParams).period;
-  const period: Period = periods.find((p) => p === asked) ?? "week";
+  const period: Period = COUNTS.find((p) => p === asked) ?? "week";
+  // A period that reaches back before the first counted hour holds less than its name says.
+  const short = since !== null && PERIOD_MS[period] > Date.now() - since.getTime();
   const { zips, languages } = downloadsView(rows);
   languages.sort((a, b) => b.sections.quests[period] - a.sections.quests[period] || a.lang.localeCompare(b.lang));
   const head = "text-muted-foreground border-b text-xs font-medium";
@@ -70,7 +71,7 @@ export default async function Page({
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <nav aria-label={t.period} className="bg-muted/40 inline-flex rounded-lg border p-0.5">
-                {periods.map((p) => (
+                {COUNTS.map((p) => (
                   <LocaleLink
                     key={p}
                     href={`/back/downloads?period=${p}`}
@@ -86,7 +87,9 @@ export default async function Page({
                   </LocaleLink>
                 ))}
               </nav>
-              <p className="text-muted-foreground text-xs">{fill(t.since, { date: since.toISOString().slice(0, 10) })}</p>
+              {short && (
+                <p className="text-muted-foreground text-xs">{fill(t.since, { date: since.toISOString().slice(0, 10) })}</p>
+              )}
             </div>
 
             <section className="mt-10">
