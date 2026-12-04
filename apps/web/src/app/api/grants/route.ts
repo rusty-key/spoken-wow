@@ -25,7 +25,7 @@ import {
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, isCapability, removesOwnAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
-import { ownerOf } from "@/lib/teams/store";
+import { actingTeamRow, ownerOf } from "@/lib/teams/store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +63,7 @@ export async function PUT(request: Request) {
   }
   const address = normalEmail(email);
   if (!address) return Response.json({ error: `${email} is not an email address` }, { status: 400 });
-  if (await refusedGrant(who.viewer, capabilities, lang)) return notAllowed();
+  if (await refusedGrant(who.viewer, capabilities, lang, (await actingTeamRow(lang))?.kind)) return notAllowed();
 
   // By email, not by id: a language admin cannot list the users, and an address is what
   // a translator gives somebody when asking to be let in.
@@ -125,7 +125,7 @@ export async function DELETE(request: Request) {
   if (!userId || !lang || !isCapability(capability)) {
     return Response.json({ error: "userId, lang and capability are required" }, { status: 400 });
   }
-  if (await refusedGrant(who.viewer, [capability], lang)) return notAllowed();
+  if (await refusedGrant(who.viewer, [capability], lang, (await actingTeamRow(lang))?.kind)) return notAllowed();
   if (removesOwnAdmin(who.viewer, who.userId, userId, capability)) {
     return Response.json({ error: "you cannot remove your own admin" }, { status: 403 });
   }
