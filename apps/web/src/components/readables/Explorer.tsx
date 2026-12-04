@@ -70,6 +70,8 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
 
   const may = useCan();
   const canRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canEdit = may("text");
   const canTriage = triages(may);
   // The book owner's name in this language, written as its own version in entity_name.
@@ -600,6 +602,7 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                 showRecordings={showRecordings}
                 onRecordingChanged={(line) => void refreshRows([line.id])}
                 canRegenerate={canRegenerate}
+                canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
                 rowStates={rowStates}

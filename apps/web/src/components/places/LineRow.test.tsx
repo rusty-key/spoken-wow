@@ -45,6 +45,7 @@ function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }
             showRecordings={false}
             onRecordingChanged={noop}
             {...may}
+            canOverride={may.canRegenerate}
             state={state}
             canTriage={false}
             onPlay={noop}

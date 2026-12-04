@@ -129,6 +129,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
   // LineRows and the answer is the same for all of them.
   const may = useCan();
   const showRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canName = may("text");
   const canTriage = triages(may);
   // Ignoring hides a line from everyone and takes it out of the module, which is the reach
@@ -965,6 +967,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       showRecordings={showRecordings}
                       onRecordingChanged={(l) => void refreshRows((row) => row.audioPath === l.audioPath)}
                       canRegenerate={showRegenerate}
+                      canOverride={canOverride}
                       canTriage={canTriage}
                       onOverrideAnswered={(l) =>
                         void refreshRows((row) => row.driftedOverride?.file === l.driftedOverride?.file)

@@ -36,6 +36,8 @@ type Props = {
   onRecordingChanged: (line: ResultLine) => void;
   /** Editor and up: the regenerate control, and reading and resolving the row's reports. */
   canRegenerate: boolean;
+  /** Writing an override: regenerate in an AI team, record in a voice actor team. */
+  canOverride: boolean;
   /** May write this page's text in the page's language, apart from regenerating it. */
   canEdit: boolean;
   canTriage: boolean;
@@ -102,6 +104,7 @@ export function PageRow({
   showRecordings,
   onRecordingChanged,
   canRegenerate,
+  canOverride,
   canEdit,
   canTriage,
   state,
@@ -184,7 +187,7 @@ export function PageRow({
                 {line.override.text}
               </span>
             )}
-            {line.override?.drifted && canRegenerate && (
+            {line.override?.drifted && canOverride && (
               <TextOverrideDrift
                 source="readables"
                 lineId={line.id}
@@ -283,9 +286,8 @@ export function PageRow({
           ]}
           more={[
             ...(canRegenerate && !needsTake ? [generate] : []),
-            // An override changes only what the team's take says, so it needs what regenerating
-            // needs. English standing in for the language is not this language's text to override.
-            ...(canRegenerate && !line.missing?.text
+            // English standing in for the language is not this language's text to override.
+            ...(canOverride && !line.missing?.text
               ? [
                   {
                     label: t.catalogue.row.override,

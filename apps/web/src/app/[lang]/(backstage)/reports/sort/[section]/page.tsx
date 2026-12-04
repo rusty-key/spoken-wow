@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth";
 import { viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { can, isAdmin } from "@/lib/permissions";
-import { canHere } from "@/lib/teams/kind";
+import { canHere, overrideCapability } from "@/lib/teams/kind";
 import { queuesOf } from "@/lib/reports/reports";
 import { sortQueue } from "@/lib/reports/sort";
 import { latestPackVersions } from "@/lib/releases/store";
@@ -45,7 +45,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string;
       source={section}
       groups={groups}
       canRegenerate={canRegenerate}
-      canEditText={can(viewer, section === "quests" ? "regenerate" : "text", lang)}
+      canEditText={section === "quests" ? can(viewer, await overrideCapability(lang), lang) : can(viewer, "text", lang)}
       canContribute={can(viewer, "text", lang)}
       showNpcPage={isAdmin(session.user.role)}
       latestPacks={latestPacks}
