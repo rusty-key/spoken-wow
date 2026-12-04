@@ -10,6 +10,8 @@
  */
 import "server-only";
 
+import type { TeamKind } from "@/lib/permissions";
+
 import type { ClientBase, PoolClient, QueryResult, QueryResultRow } from "pg";
 
 import { ALL_TEAMS, query, queryIn, type TeamId, withTeam } from "@/lib/db";
@@ -196,16 +198,28 @@ async function overlay({ langs: teams, shared }: Mapping, langs: readonly (Lang 
  */
 export async function actingTeamRow(
   lang: Lang,
-): Promise<{ id: TeamId; slug: string; official: boolean; packName: "plain" | "slug" } | null> {
+): Promise<{ id: TeamId; slug: string; official: boolean; packName: "plain" | "slug"; kind: TeamKind } | null> {
   const team = await ownerOf(lang);
   if (!team) return null;
-  const rows = await query<{ id: TeamId; slug: string; official: boolean; packName: "plain" | "slug" }>(
-    `select t."id", t."slug", t."official", coalesce(tl."packName", 'slug') as "packName"
+  const rows = await query<{
+    id: TeamId;
+    slug: string;
+    official: boolean;
+    packName: "plain" | "slug";
+    kind: TeamKind;
+  }>(
+    `select t."id", t."slug", t."official", t."kind", coalesce(tl."packName", 'slug') as "packName"
        from "team" t left join "team_language" tl on tl."teamId" = t."id" and tl."lang" = $2
       where t."id" = $1`,
     [team, lang],
   );
   return rows[0] ?? null;
+}
+
+/** The kind of `team`: ai when it is gone, as a team always was before kinds. */
+export async function teamKindOf(team: TeamId): Promise<TeamKind> {
+  const rows = await query<{ kind: TeamKind }>(`select "kind" from "team" where "id" = $1`, [team]);
+  return rows[0]?.kind ?? "ai";
 }
 
 /**
