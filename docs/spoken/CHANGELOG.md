@@ -10,6 +10,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nucabe](https://github.com/Nucabe))*
 - **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
   after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
+  voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.13.2 — 2026-11-27
 
