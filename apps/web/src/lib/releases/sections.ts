@@ -13,6 +13,13 @@ export const SECTION_LABELS: Record<ReleaseSection, string> = {
   bosses: "Bosses",
 };
 
+/** The sections whose pack builds read recordings: a voice actor team has nothing to release in another. */
+export const RECORDED_SECTIONS = ["quests", "places", "readables"] as const satisfies readonly ReleaseSection[];
+
+export function isRecordedSection(section: ReleaseSection): boolean {
+  return (RECORDED_SECTIONS as readonly string[]).includes(section);
+}
+
 export function isReleaseSection(value: unknown): value is ReleaseSection {
   return typeof value === "string" && (RELEASE_SECTIONS as readonly string[]).includes(value);
 }

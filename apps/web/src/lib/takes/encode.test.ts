@@ -16,12 +16,18 @@ const has = (tool: string, flag: string) => {
 };
 const tools = has("ffmpeg", "-version") && has("oggenc", "--version");
 
+// A recording from before hashes is read from the volume; this keeps it off the real one.
+const history = fs.mkdtempSync(path.join(os.tmpdir(), "encode-history-"));
+process.env.SPOKEN_QUESTS_AUDIO_HISTORY = history;
+
 const { db, closeDb } = await import("@/lib/db");
 const { memoryBlobs, sha256Of, useArchiveForTests } = await import("@/lib/blobs/store");
-const { PROFILE, encodeArchivedForPack, encodeForPack, encodeMissingForPack, encodeOgg, oggDurationSec } = await import("./encode");
+const encodeModule = await import("./encode");
+const { PROFILE, encodeArchivedForPack, encodeForPack, encodeMissingForPack, encodeOgg, oggDurationSec } = encodeModule;
 const { SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
 const { commitTake } = await import("./commit");
-const { asSystem, dropTeam, newTeamIn, plainTeam } = await import("@/lib/teams/testing");
+const { asSystem, dropLang, dropTeam, newTeamIn, plainTeam, uniqueLang } = await import("@/lib/teams/testing");
+const { recordedDirOf } = await import("./adapters");
 const { asTeam } = await import("@/lib/teams/acting");
 
 const english = async (): Promise<string> =>
@@ -59,6 +65,7 @@ function tone(): string {
 
 afterAll(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(history, { recursive: true, force: true });
   await closeDb();
 });
 
@@ -357,5 +364,121 @@ describe("encodeOgg", () => {
     const master = tone();
     await expect(encodeOgg(master, PROFILE, { ffmpeg: "ffmpeg", oggenc: "/nonexistent/oggenc" })).rejects.toThrow();
     await expect(encodeOgg(master, PROFILE, { ffmpeg: "ffmpeg", oggenc: "false" })).rejects.toThrow();
+  });
+});
+
+/** A real Ogg's two pages, one second long: enough for the length a release needs. */
+function fakeOgg(): Buffer {
+  const page = (flags: number, granule: bigint, body: Buffer) => {
+    const header = Buffer.alloc(27);
+    header.write("OggS", 0, "latin1");
+    header[5] = flags;
+    header.writeBigInt64LE(granule, 6);
+    header.writeUInt32LE(7, 14);
+    return Buffer.concat([header, body]);
+  };
+  const identification = Buffer.alloc(30);
+  identification.writeUInt32LE(44100, 13);
+  return Buffer.concat([page(2, 0n, identification), page(4, 44100n, Buffer.from("audio"))]);
+}
+
+/** ffmpeg and oggenc stand-ins on PATH, so the encoding runs without either installed. */
+function fakeEncoders(): () => void {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "encode-bin-"));
+  const ogg = path.join(bin, "out.ogg");
+  fs.writeFileSync(ogg, fakeOgg());
+  fs.writeFileSync(path.join(bin, "ffmpeg"), "#!/bin/sh\nprintf RIFF\n", { mode: 0o755 });
+  fs.writeFileSync(
+    path.join(bin, "oggenc"),
+    `#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\ncat >/dev/null\ncp "${ogg}" "$out"\n`,
+    { mode: 0o755 },
+  );
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${before}`;
+  return () => {
+    process.env.PATH = before;
+    fs.rmSync(bin, { recursive: true, force: true });
+  };
+}
+
+describe("encoding a voice actor team's recordings", () => {
+  const { encodeRecordingForPack } = encodeModule;
+  const random = () => Math.random().toString(16).slice(2);
+
+  async function setup() {
+    const lang = await uniqueLang();
+    const team = await newTeamIn(lang, false, "encode-va", "va");
+    const bucket = memoryBlobs();
+    const restore = useArchiveForTests(bucket, "r2");
+    const unstub = fakeEncoders();
+    const cleanup = async () => {
+      unstub();
+      restore();
+      await dropTeam(team);
+      await dropLang(lang);
+    };
+    return { lang, team, bucket, cleanup };
+  }
+
+  const insertRecording = (team: string, lang: string, file: string, data: Buffer, sha256: string | null, archiveFile = "v1-rec.ogg") =>
+    asSystem.query(
+      `insert into "recording" ("teamId", "source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes", "durationSec", "credit", "sha256")
+       values ($1, 'quests', $2, $3, 'g:encode-va', 1, 'ogg', $4, $5, 1, 'Ada', $6)`,
+      [team, lang, file, archiveFile, data.byteLength, sha256],
+    );
+  const encodingOf = async (sha256: string) =>
+    (await db().query(`select "profile" from "take_encoding" where "source" = 'quests' and "sha256" = $1`, [sha256])).rows;
+
+  it("encodes a live recording that has no encoding, before its team's release", async () => {
+    const { lang, team, bucket, cleanup } = await setup();
+    const data = Buffer.from(`OggS recorded ${random()}`);
+    const sha = sha256Of(data);
+    try {
+      await bucket.put(`recordings/${sha}`, data, "audio/ogg");
+      await insertRecording(team, lang, `gossip/${random()}encode-va.mp3`, data, sha);
+
+      expect(await encodeMissingForPack("quests", lang, team)).toEqual({ encoded: 1, fresh: 1 });
+      expect(await encodingOf(sha)).toEqual([{ profile: PROFILE }]);
+    } finally {
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await cleanup();
+    }
+  });
+
+  it("hashes a recording from before hashes, keeps it in the bucket and encodes it under that hash", async () => {
+    const { lang, team, bucket, cleanup } = await setup();
+    const data = Buffer.from(`OggS old recording ${random()}`);
+    const sha = sha256Of(data);
+    const file = `gossip/${random()}encode-va-old.mp3`;
+    try {
+      const volume = recordedDirOf("quests", file, lang);
+      fs.mkdirSync(volume, { recursive: true });
+      fs.writeFileSync(path.join(volume, "v1-old.ogg"), data);
+      await insertRecording(team, lang, file, data, null, "v1-old.ogg");
+
+      expect((await encodeMissingForPack("quests", lang, team)).encoded).toBe(1);
+      const { rows } = await asSystem.query(`select "sha256" from "recording" where "teamId" = $1`, [team]);
+      expect(rows).toEqual([{ sha256: sha }]);
+      expect(bucket.objects.get(`recordings/${sha}`)?.data).toEqual(data);
+      expect(await encodingOf(sha)).toEqual([{ profile: PROFILE }]);
+    } finally {
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await cleanup();
+    }
+  });
+
+  it("encodes a recording when it is uploaded", async () => {
+    const { lang, team, bucket, cleanup } = await setup();
+    const data = Buffer.from(`ID3 uploaded ${random()}`);
+    const sha = sha256Of(data);
+    const file = `gossip/${random()}encode-va-upload.mp3`;
+    try {
+      await bucket.put(`recordings/${sha}`, data, "audio/mpeg");
+      await encodeRecordingForPack({ source: "quests", lang, sha256: sha, format: "mp3", file, version: 1, lineId: "g:encode-va" }, team);
+      expect(await encodingOf(sha)).toEqual([{ profile: PROFILE }]);
+    } finally {
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await cleanup();
+    }
   });
 });
