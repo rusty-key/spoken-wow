@@ -267,6 +267,7 @@ export interface Settings {
   lastGameId: string
   /** Sending what Spoken collects to the site: 'unset' until the player answers the first-start question. */
   sharing: SharingChoice
+  contributionName: string
   /**
    * `scheme://host:port`, or '' for the system proxy. Empty leaves publishing and the site going direct: Node
    * cannot read the system setting.
@@ -277,6 +278,7 @@ export interface Settings {
 }
 
 export const SHARING_CHOICES = ['unset', 'on', 'off'] as const
+export const CONTRIBUTION_NAME_MAX_LENGTH = 200
 
 export type SharingChoice = (typeof SHARING_CHOICES)[number]
 
@@ -315,6 +317,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceAuthors: {},
   lastGameId: '',
   sharing: 'unset',
+  contributionName: '',
   proxy: '',
   dismissedAnnouncement: ''
 }

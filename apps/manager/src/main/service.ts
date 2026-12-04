@@ -731,6 +731,7 @@ export class ManagerService {
         ledger: this.ledger,
         games: this.games.filter((g) => isSupportedFlavor(g.flavor)),
         appVersion: this.opts.appVersion,
+        contributionName: this.settings.contributionName,
         signal,
         all,
         ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}),
@@ -778,13 +779,15 @@ export class ManagerService {
       }
     }
     const previous = this.settings
-    this.settings = { ...this.settings, ...clean }
-    setMainLanguage(this.settings.uiLanguage)
+    const next = { ...previous, ...clean }
     try {
-      saveSettings(this.opts.dataPath, this.settings)
+      saveSettings(this.opts.dataPath, next)
     } catch (err) {
       log('Could not save the settings:', err)
+      if (next.contributionName !== previous.contributionName) throw err
     }
+    this.settings = next
+    setMainLanguage(next.uiLanguage)
     this.sharingChanged(previous.sharing)
     if (!previous.autoUpdateContent && this.settings.autoUpdateContent) void this.ready.then(() => this.autoUpdate())
     this.opts.settingsChanged?.(this.settings, previous)

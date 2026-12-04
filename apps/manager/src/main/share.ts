@@ -168,6 +168,7 @@ export interface SendOptions {
   ledger?: ShareLedger
   games: GameInstall[]
   appVersion: string
+  contributionName?: string
   fetchImpl?: typeof fetch
   url?: string
   signal?: AbortSignal
@@ -265,6 +266,7 @@ export async function sendPending(opts: SendOptions): Promise<SendResult> {
   if (fresh.size === 0) return done({ outcome: 'nothing', ...unreadPart })
 
   const doFetch = opts.fetchImpl ?? fetch
+  const sender = opts.contributionName ? { name: opts.contributionName } : {}
   const hashes = [...fresh.keys()]
   let count = 0
   for (const chunk of chunksOf([...fresh.values()])) {
@@ -275,7 +277,7 @@ export async function sendPending(opts: SendOptions): Promise<SendResult> {
       res = await doFetch(opts.url ?? SHARE_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'user-agent': `SpokenManager/${opts.appVersion}` },
-        body: JSON.stringify({ envelopes: chunk, installId: ledger.installId }),
+        body: JSON.stringify({ envelopes: chunk, installId: ledger.installId, ...sender }),
         signal
       })
     } catch (err) {
