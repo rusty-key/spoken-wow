@@ -40,3 +40,11 @@ export async function spendsHere(viewer: Viewer | null): Promise<boolean> {
   const langs = allLangs().filter((lang) => can(viewer, "regenerate", lang) || can(viewer, "configure", lang));
   return (await aiLangs(langs)).length > 0;
 }
+
+/**
+ * What a text override takes in `lang`. A voice actor team has no `regenerate`, and the person who
+ * hears the result there is the one recording it.
+ */
+export async function overrideCapability(lang: Lang): Promise<"regenerate" | "record"> {
+  return (await aiAllowedIn(lang)) ? "regenerate" : "record";
+}

@@ -23,7 +23,7 @@ import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { queuesOf, type Queue } from "@/lib/reports/reports";
 import { can, canConfigureGeneration, isAdmin, langsWhere, type Capability } from "@/lib/permissions";
-import { aiAllowedIn, aiLangs, canHere, spendsHere } from "@/lib/teams/kind";
+import { aiAllowedIn, aiLangs, canHere, overrideCapability, spendsHere } from "@/lib/teams/kind";
 
 export type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
 
@@ -264,4 +264,13 @@ export async function requireAnyRegenerate(): Promise<
   const langs = await aiLangs(langsWhere(await viewerOf(session), "regenerate"));
   if (!session || langs.length === 0) return { session: null, langs: null, denied: FORBIDDEN() };
   return { session, langs, denied: null };
+}
+
+/** `requireIn` for a text override: regenerate in an AI team, record in a voice actor team. */
+export async function requireOverride(request: Request): ReturnType<typeof requireIn> {
+  const { lang, denied } = await langParam(request);
+  if (denied) return { lang: null, session: null, denied };
+  const guard = await requireCapability(await overrideCapability(lang), lang);
+  if (guard.denied) return { lang: null, session: null, denied: guard.denied };
+  return { lang, session: guard.session, denied: null };
 }

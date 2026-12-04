@@ -34,6 +34,8 @@ type Props<L extends ExplorerLine> = {
   onRecordingChanged: (line: L) => void;
   /** Editor and up: the rewrite and regenerate controls. */
   canRegenerate: boolean;
+  /** Writing an override: regenerate in an AI team, record in a voice actor team. */
+  canOverride: boolean;
   /** May write this line's text in the page's language, which a translator may do without
    *  being able to regenerate. */
   canEdit: boolean;
@@ -99,6 +101,7 @@ export function LineRow<L extends ExplorerLine>({
   showRecordings,
   onRecordingChanged,
   canRegenerate,
+  canOverride,
   canEdit,
   canTriage,
   state,
@@ -191,7 +194,7 @@ export function LineRow<L extends ExplorerLine>({
                   {line.override.text}
                 </span>
               )}
-              {line.override?.drifted && canRegenerate && (
+              {line.override?.drifted && canOverride && (
                 <TextOverrideDrift
                   source={section.source}
                   lineId={line.id}
@@ -296,8 +299,7 @@ export function LineRow<L extends ExplorerLine>({
           ]}
           more={[
             ...(canRegenerate && !unwritten && !needsTake ? [generate] : []),
-            // An override changes only what the team's take says, so it needs what regenerating needs.
-            ...(canRegenerate && overridable
+            ...(canOverride && overridable
               ? [
                   {
                     label: t.catalogue.row.override,

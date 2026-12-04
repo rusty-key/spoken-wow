@@ -109,6 +109,8 @@ type Props = {
   showRecordings: boolean;
   onRecordingChanged: (line: ResultLine) => void;
   canRegenerate: boolean;
+  /** Writing an override: regenerate in an AI team, record in a voice actor team. */
+  canOverride: boolean;
   /** Editor and up: may read the report bodies and resolve them from the row. */
   canTriage: boolean;
   onOverrideAnswered: (line: ResultLine) => void;
@@ -215,6 +217,7 @@ export default function LineRow({
   showRecordings,
   onRecordingChanged,
   canRegenerate,
+  canOverride,
   canTriage,
   onOverrideAnswered,
   state,
@@ -345,7 +348,7 @@ export default function LineRow({
             <span className={cn("block whitespace-pre-wrap", !expanded && "line-clamp-1")}>
               <Untranslated missing={line.missing?.text}>{line.override ?? line.text}</Untranslated>
             </span>
-            {line.override !== null && line.driftedOverride && canRegenerate && (
+            {line.override !== null && line.driftedOverride && canOverride && (
               <OverrideDrift
                 file={line.driftedOverride.file}
                 lineId={line.driftedOverride.lineId}
@@ -498,7 +501,7 @@ export default function LineRow({
           subject={subject}
           badge={<ReportsBadge source="quests" lineId={line.lineId} count={line.reportsOpen} canTriage={canTriage} />}
           primary={[
-            ...(canRegenerate && !line.missing?.text
+            ...(canOverride && !line.missing?.text
               ? [
                   {
                     label: t.edit,

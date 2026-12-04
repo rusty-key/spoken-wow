@@ -85,6 +85,8 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // editing -- reading a report and fixing the text it is about are one job.
   const may = useCan();
   const canRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canEdit = may("text");
   const canTriage = triages(may);
   // A line's name in this language, written as its own version in entity_name, and the line
@@ -756,6 +758,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 showRecordings={showRecordings}
                 onRecordingChanged={(l) => void refreshRows([l.id])}
                 canRegenerate={canRegenerate}
+                canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
                 onPlay={play}

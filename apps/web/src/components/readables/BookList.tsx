@@ -23,6 +23,7 @@ type Props = {
   showRecordings: boolean;
   onRecordingChanged: (line: ResultLine) => void;
   canRegenerate: boolean;
+  canOverride: boolean;
   canEdit: boolean;
   canTriage: boolean;
   rowStates: Record<string, RowState>;
@@ -75,6 +76,7 @@ export function BookList({
   showRecordings,
   onRecordingChanged,
   canRegenerate,
+  canOverride,
   canEdit,
   canTriage,
   rowStates,
@@ -141,6 +143,7 @@ export function BookList({
                 showRecordings={showRecordings}
                 onRecordingChanged={onRecordingChanged}
                 canRegenerate={canRegenerate}
+                canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
                 state={rowStates[line.id]}
