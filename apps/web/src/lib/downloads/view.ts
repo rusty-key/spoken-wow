@@ -1,12 +1,12 @@
 import type { PathTotals } from "./store";
 
-export type Counts = Pick<PathTotals, "day" | "week" | "month" | "total">;
-export type ZipRow = Counts & { path: string; label: string };
-export type RevRow = Counts & { rev: string };
-export type PackRow = Counts & { id: string; revs: RevRow[] };
+export const COUNTS = ["day", "week", "month", "total"] as const;
+export type Counts = Record<(typeof COUNTS)[number], number>;
+type ZipRow = Counts & { path: string; label: string };
+type RevRow = Counts & { rev: string };
+type PackRow = Counts & { id: string; revs: RevRow[] };
 
 const MANIFEST = /^\/packs\/([^/]+)\/([^/]+)\.json$/;
-const COUNTS = ["day", "week", "month", "total"] as const;
 
 function add(into: Counts, from: Counts): void {
   for (const k of COUNTS) into[k] += from[k];
@@ -17,7 +17,7 @@ export function downloadsView(rows: readonly PathTotals[]): { zips: ZipRow[]; pa
   const zips: ZipRow[] = [];
   const packs = new Map<string, PackRow>();
   for (const row of rows) {
-    const counts = { day: row.day, week: row.week, month: row.month, total: row.total };
+    const counts = Object.fromEntries(COUNTS.map((k) => [k, row[k]])) as Counts;
     const manifest = MANIFEST.exec(row.path);
     if (manifest) {
       const [, id, rev] = manifest as unknown as [string, string, string];

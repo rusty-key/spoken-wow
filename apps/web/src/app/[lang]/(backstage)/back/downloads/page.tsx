@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BackHeaderView } from "@/components/AdminHeaderView";
 import { Contained } from "@/components/Width";
 import { downloadTotals } from "@/lib/downloads/store";
-import { downloadsView, type Counts } from "@/lib/downloads/view";
+import { COUNTS, downloadsView, type Counts } from "@/lib/downloads/view";
 import { pageLang, readingLang } from "@/lib/lang-server";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -15,10 +15,8 @@ export const metadata: Metadata = { title: "Downloads · Spoken" };
 
 export const dynamic = "force-dynamic";
 
-const COLUMNS = ["day", "week", "month", "total"] as const;
-
 function Numbers({ counts }: { counts: Counts }) {
-  return COLUMNS.map((k) => (
+  return COUNTS.map((k) => (
     <td key={k} className="px-3 py-2 text-right tabular-nums">
       {counts[k].toLocaleString("en-US")}
     </td>
@@ -32,14 +30,13 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const session = await currentSession();
   if (!session || !isAdmin(session.user.role)) notFound();
 
-  const totals = await downloadTotals();
-  const { zips, packs } = downloadsView(totals);
-  const since = totals.reduce<string | null>((min, r) => (min && min < r.firstHour ? min : r.firstHour), null);
+  const { rows, since } = await downloadTotals();
+  const { zips, packs } = downloadsView(rows);
   const head = (first: string) => (
     <thead className="text-muted-foreground border-b text-left text-xs">
       <tr>
         <th className="px-3 py-2 font-medium">{first}</th>
-        {COLUMNS.map((k) => (
+        {COUNTS.map((k) => (
           <th key={k} className="px-3 py-2 text-right font-medium">
             {t[k]}
           </th>
@@ -52,11 +49,11 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     <main className="pb-36">
       <BackHeaderView tab="downloads" description={t.lede} />
       <Contained className="pt-6">
-        {totals.length === 0 ? (
+        {!since ? (
           <p className="text-muted-foreground text-sm">{t.empty}</p>
         ) : (
           <>
-            {since && <p className="text-muted-foreground text-sm">{fill(t.since, { date: since.slice(0, 10) })}</p>}
+            <p className="text-muted-foreground text-sm">{fill(t.since, { date: since.toISOString().slice(0, 10) })}</p>
             <h2 className="mt-8 text-lg font-semibold">{t.addonsHeading}</h2>
             <p className="text-muted-foreground mt-1 text-sm">{t.addonsLede}</p>
             <table className="mt-3 w-full text-sm">

@@ -8,7 +8,7 @@ import "server-only";
 import { CHANNEL_URL } from "./cloudflare";
 
 /** A zip's path on the channel and its label, such as "spoken 3.13.2". */
-export type ChannelZip = { path: string; label: string };
+type ChannelZip = { path: string; label: string };
 
 type Index = { addons?: Record<string, { version?: unknown; sha256?: unknown }[]> };
 

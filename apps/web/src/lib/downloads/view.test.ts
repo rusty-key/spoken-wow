@@ -10,8 +10,6 @@ const totals = (path: string, total: number, label: string | null = null) => ({
   week: total,
   month: total,
   total,
-  firstHour: "2026-12-01T00:00:00.000Z",
-  lastHour: "2026-12-04T00:00:00.000Z",
 });
 
 describe("downloadsView", () => {

@@ -6,7 +6,7 @@
  */
 import "server-only";
 
-export const CHANNEL_HOST = "packs.spoken.quest";
+const CHANNEL_HOST = "packs.spoken.quest";
 export const CHANNEL_URL = `https://${CHANNEL_HOST}/`;
 
 const ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
