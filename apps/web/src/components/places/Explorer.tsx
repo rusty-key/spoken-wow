@@ -55,10 +55,13 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
+/** `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing. */
 export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section,
+  ai,
 }: {
   section: ExplorerSection<L, F>;
+  ai: boolean;
 }) {
   const { source, api, nameOf } = section;
   const t = useUiText();
@@ -81,7 +84,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // to regenerate it, so editing and regenerating are asked separately. Triage goes with
   // editing -- reading a report and fixing the text it is about are one job.
   const may = useCan();
-  const canRegenerate = may("regenerate");
+  const canRegenerate = ai && may("regenerate");
   const canEdit = may("text");
   const canTriage = triages(may);
   // A line's name in this language, written as its own version in entity_name, and the line

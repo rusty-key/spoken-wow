@@ -8,7 +8,7 @@ import { invalid } from "@/lib/text-api/respond";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  return withToken(request, {}, async (context) => {
+  return withToken(request, { ai: true }, async (context) => {
     const [unknown] = new URL(request.url).searchParams.keys();
     if (unknown) return invalid(`unknown parameter ${unknown}`);
 

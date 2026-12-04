@@ -56,7 +56,8 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
-export function Explorer({ books }: { books: BookFacet[] }) {
+/** `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing. */
+export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
@@ -68,7 +69,7 @@ export function Explorer({ books }: { books: BookFacet[] }) {
   // these is checked again server-side; nothing here is an access control.
 
   const may = useCan();
-  const canRegenerate = may("regenerate");
+  const canRegenerate = ai && may("regenerate");
   const canEdit = may("text");
   const canTriage = triages(may);
   // The book owner's name in this language, written as its own version in entity_name.

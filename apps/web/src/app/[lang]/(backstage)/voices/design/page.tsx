@@ -12,6 +12,7 @@ import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { can, canViewVoices, isAdmin } from "@/lib/permissions";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
 import { currentSession } from "@/lib/session";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
 import { groupOf } from "@/lib/voice-design/groups";
@@ -44,7 +45,7 @@ export default async function Page({
   const session = await currentSession();
   // 404 rather than a redirect, as /voices: a member has no business learning this page exists.
   const viewer = session ? await viewerOf(session) : null;
-  if (!session || !canViewVoices(viewer, lang)) notFound();
+  if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
   const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
