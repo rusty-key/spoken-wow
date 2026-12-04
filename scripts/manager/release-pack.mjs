@@ -20,7 +20,7 @@ import { keepsCommittedFolder } from "./stage-pack.mjs";
  *   (quests) or its .toc; `team` is the one index-v2.json lists the pack under (listedTeam), and
  *   `authors` the names it credits the pack to.
  * - `toc`: the .toc keys the pack adds (stage-pack.mjs tocExtra): a derived pack's team and language,
- *   and a voice actor team's actors; empty for an AI team's page pack.
+ *   and a voice actor team's actors, with `author`, its Author line; empty for an AI team's page pack.
  * - `readmePage`: the store page whose body is the README, or null to keep the folder's own.
  * - `badgeOptional`: with no badge drawn for its language the pack wears English's mark, where a
  *   page pack's missing badge is an error.
@@ -28,7 +28,10 @@ import { keepsCommittedFolder } from "./stage-pack.mjs";
 export function releasePlan(section, lang, team, packs = loadPacks()) {
   const pages = managerFolders(packs).filter((p) => p.section === section && p.lang === lang);
   const plan = team.packName === "plain" && pages.length > 0 ? pagePlan(section, lang, team, pages, packs) : derivedPlan(section, lang, team, packs);
-  const toc = team.kind === "va" ? { ...plan.toc, actors: team.actors.join(", ") } : plan.toc;
+  // Credited as an acted pack credits them (scripts/audio/acted.mjs toc).
+  const toc = team.kind === "va"
+    ? { ...plan.toc, actors: team.actors.join(", "), author: ["rusty", ...team.actors].join(", ") }
+    : plan.toc;
   return { ...plan, toc, folders: plan.folders.map((f) => ({ ...f, authors: team.authors })) };
 }
 

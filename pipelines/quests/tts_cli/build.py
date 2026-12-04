@@ -489,17 +489,20 @@ def write_lua_table(path: str, module_name: str, table_name: str, data,
 
 
 def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
-               title: str = DEFAULT_TITLE, language: str = None, extra=()) -> str:
+               title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None) -> str:
     """The TOC, listing exactly the files this build produced.
 
     The title is what tells the packs apart in the AddOns list, where five of them can sit at
     once and their folder names differ only by a suffix.
 
     `extra` is (key, value) pairs written after the header: a team's pack names its team, and a
-    language Spoken does not build in its names, so the addon can show them.
+    language Spoken does not build in its names, so the addon can show them. `author` credits a
+    voice actor team's actors, as their acted packs do; without it the TOC names no author.
     """
-    lines = [TOC_HEADER.format(version=version, title=toc_title(title),
-                               module=module_name, icon=ICON_NAME)]
+    header = TOC_HEADER.format(version=version, title=toc_title(title), module=module_name, icon=ICON_NAME)
+    if author:
+        header = header.replace(f"## Version: {version}\n", f"## Version: {version}\n## Author: {author}\n", 1)
+    lines = [header]
     if language:
         # Only when asked: the addon reads an absent key as enUS, so every English pack keeps
         # its exact TOC.
@@ -515,7 +518,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
                  progress: bool = False, ignored=(), include=None,
                  title: str = DEFAULT_TITLE, language: str = None,
                  locale_text: list = None, icon_language: str = None, toc_extra=(),
-                 locale_names=()) -> dict:
+                 locale_names=(), author: str = None) -> dict:
     """Assemble the data module. Returns a report.
 
     An ignored line's audio is left behind as well as its lookup entry, so a take made
@@ -538,7 +541,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     `icon_language` is the badge the pack wears, `language`'s unless given: a team's pack in a
     language nobody drew a badge for wears English's mark, and its title names the language.
-    `toc_extra` is module_toc's `extra`.
+    `toc_extra` and `author` are module_toc's.
     """
     if locale_text is not None and (not language or language == "enUS"):
         raise ValueError("locale text belongs to a language pack; pass its language")
@@ -655,7 +658,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
             # The unguarded tables are built from the English corpus whatever the pack speaks.
             f.write(f'{lua_global(module_name)}.LookupLocale = "enUS"\n')
     with open(os.path.join(module_dir, module_name + ".toc"), "w", encoding="utf-8") as f:
-        f.write(module_toc(module_name, sorted(written), version, title, language, toc_extra))
+        f.write(module_toc(module_name, sorted(written), version, title, language, toc_extra, author))
 
     return {
         "moduleDir": module_dir,

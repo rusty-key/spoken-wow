@@ -45,11 +45,12 @@ export function tocExtra(toc = {}) {
 // English readables are their folder as committed, .toc and README: nothing is rewritten.
 export const keepsCommittedFolder = (section, folder) => section === "readables" && folder === englishFolder(section);
 
-export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [] }) {
+export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [], author = null }) {
   const rewrites = [
     ["IconTexture", `Interface\\AddOns\\${folder}\\Textures\\AddonIcon.tga`],
     ["Title", title.replace(/^Spoken/, "|cffb48cffSpoken|r")],
     ["Version", version],
+    ...(author ? [["Author", author]] : []),
     ...(tocPrefix ? [[`${tocPrefix}-Quality`, "high"], [`${tocPrefix}-Bitrate`, "128"], [`${tocPrefix}-Language`, lang]] : []),
     ...(languageKey ? [[languageKey, lang]] : []),
   ];
@@ -113,7 +114,7 @@ export async function stagePack(section, lang, { root, plan, readme = null }) {
   if (!keepsCommittedFolder(section, folder)) {
     await writeFile(toc, rewriteToc(text, {
       folder, title, version, lang, tocPrefix: shape.tocPrefix,
-      languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc),
+      languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc), author: plan.toc.author ?? null,
     }));
   }
   return { folder, version };
