@@ -1,6 +1,6 @@
 -- What Spoken Managers fetched from packs.spoken.quest, per hour, as Cloudflare's zone analytics
 -- count it: each pack revision's manifest, which a Manager fetches once per install, and Spoken's
--- zips. Cloudflare keeps these counts for days only, so the site copies them here every hour and
+-- zips. Cloudflare keeps these counts for 31 days only, so the site copies them here every hour and
 -- /back/downloads reads them from here.
 create table if not exists "channel_download" (
   "path"     text        not null check ("path" ~ '^/(packs|blobs)/'),
