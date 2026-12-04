@@ -71,6 +71,12 @@ picker, and reports that carry the pack's team. See *Phase 2* below.
 
 ## Roles
 
+### Team kinds
+
+A team is `ai` or `va`, set when it is founded and never changed. Every team above is `ai`. A `va`
+team holds voice actors' recordings and releases packs built from them, and has no AI tooling. See
+[`VOICE_ACTOR_TEAMS.md`](VOICE_ACTOR_TEAMS.md).
+
 ### A language's teams
 
 A language's teams are equal: none is its main team. What used to make one team "privileged" now
