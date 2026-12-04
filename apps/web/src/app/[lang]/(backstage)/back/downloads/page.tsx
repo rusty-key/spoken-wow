@@ -2,48 +2,63 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { BackHeaderView } from "@/components/AdminHeaderView";
+import LocaleLink from "@/components/LocaleLink";
 import { Contained } from "@/components/Width";
 import { downloadTotals } from "@/lib/downloads/store";
-import { COUNTS, downloadsView, type Counts } from "@/lib/downloads/view";
+import { COUNTS, downloadsView, QUEST_FOLDERS, SECTIONS, type LanguageRow, type Period } from "@/lib/downloads/view";
+import { langName, type Lang } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Downloads · Spoken" };
 
 export const dynamic = "force-dynamic";
 
-function Numbers({ counts }: { counts: Counts }) {
-  return COUNTS.map((k) => (
-    <td key={k} className="px-3 py-2 text-right tabular-nums">
-      {counts[k].toLocaleString("en-US")}
+const MONTH_MS = 30 * 24 * 3_600_000;
+const format = (n: number) => n.toLocaleString("en-US");
+
+function Count({ value, title }: { value: number; title?: string }) {
+  return (
+    <td title={title} className={cn("py-2 pl-4 text-right tabular-nums", value === 0 && "text-muted-foreground/60")}>
+      {format(value)}
     </td>
-  ));
+  );
 }
 
-export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
+function Language({ row }: { row: LanguageRow }) {
+  return (
+    <th scope="row" className="py-2 pr-4 text-left font-normal">
+      {langName(row.lang as Lang)}
+      {row.team && <span className="text-muted-foreground ml-2 text-xs">{row.team}</span>}
+    </th>
+  );
+}
+
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ lang: string }>;
+  searchParams: Promise<{ period?: string | string[] }>;
+}) {
   const lang = await pageLang(params);
-  const reading = await readingLang(lang);
-  const t = (await uiText(reading)).admin.downloads;
+  const words = await uiText(await readingLang(lang));
+  const t = words.admin.downloads;
   const session = await currentSession();
   if (!session || !isAdmin(session.user.role)) notFound();
 
   const { rows, since } = await downloadTotals();
-  const { zips, packs } = downloadsView(rows);
-  const head = (first: string) => (
-    <thead className="text-muted-foreground border-b text-left text-xs">
-      <tr>
-        <th className="px-3 py-2 font-medium">{first}</th>
-        {COUNTS.map((k) => (
-          <th key={k} className="px-3 py-2 text-right font-medium">
-            {t[k]}
-          </th>
-        ))}
-      </tr>
-    </thead>
-  );
+  // "All time" says nothing "30 days" does not, until the counts go back further than that.
+  const periods = COUNTS.filter((p) => p !== "total" || (since && Date.now() - since.getTime() > MONTH_MS));
+  const asked = (await searchParams).period;
+  const period: Period = periods.find((p) => p === asked) ?? "week";
+  const { zips, languages } = downloadsView(rows);
+  languages.sort((a, b) => b.sections.quests[period] - a.sections.quests[period] || a.lang.localeCompare(b.lang));
+  const head = "text-muted-foreground border-b text-xs font-medium";
 
   return (
     <main className="pb-36">
@@ -53,39 +68,87 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
           <p className="text-muted-foreground text-sm">{t.empty}</p>
         ) : (
           <>
-            <p className="text-muted-foreground text-sm">{fill(t.since, { date: since.toISOString().slice(0, 10) })}</p>
-            <h2 className="mt-8 text-lg font-semibold">{t.addonsHeading}</h2>
-            <p className="text-muted-foreground mt-1 text-sm">{t.addonsLede}</p>
-            <table className="mt-3 w-full text-sm">
-              {head(t.version)}
-              <tbody>
-                {zips.map((zip) => (
-                  <tr key={zip.path} className="border-b last:border-0">
-                    <td className="px-3 py-2 font-mono">{zip.label}</td>
-                    <Numbers counts={zip} />
-                  </tr>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <nav aria-label={t.period} className="bg-muted/40 inline-flex rounded-lg border p-0.5">
+                {periods.map((p) => (
+                  <LocaleLink
+                    key={p}
+                    href={`/back/downloads?period=${p}`}
+                    aria-current={p === period ? "page" : undefined}
+                    className={cn(
+                      "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+                      p === period
+                        ? "bg-background text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t[p]}
+                  </LocaleLink>
                 ))}
-              </tbody>
-            </table>
-            <h2 className="mt-10 text-lg font-semibold">{t.packsHeading}</h2>
-            <p className="text-muted-foreground mt-1 max-w-[65ch] text-sm">{t.packsLede}</p>
-            <table className="mt-3 w-full text-sm">
-              {head(t.pack)}
-              {packs.map((pack) => (
-                <tbody key={pack.id} className="border-b last:border-0">
+              </nav>
+              <p className="text-muted-foreground text-xs">{fill(t.since, { date: since.toISOString().slice(0, 10) })}</p>
+            </div>
+
+            <section className="mt-10">
+              <h2 className="text-base font-semibold">{t.addonsHeading}</h2>
+              <table className="mt-3 w-full max-w-xs text-sm">
+                <thead className={head}>
                   <tr>
-                    <td className="px-3 py-2 font-mono font-medium">{pack.id}</td>
-                    <Numbers counts={pack} />
+                    <th className="py-2 pr-4 text-left font-medium">{t.version}</th>
+                    <th className="py-2 pl-4 text-right font-medium">{t[period]}</th>
                   </tr>
-                  {pack.revs.map((rev) => (
-                    <tr key={rev.rev} className="text-muted-foreground">
-                      <td className="py-1 pr-3 pl-8 font-mono text-xs">{rev.rev}</td>
-                      <Numbers counts={rev} />
+                </thead>
+                <tbody className="divide-y">
+                  {zips.map((zip) => (
+                    <tr key={zip.path}>
+                      <th scope="row" className="py-2 pr-4 text-left font-normal tabular-nums">
+                        {zip.product === "spoken" ? zip.version : `${zip.product} ${zip.version}`}
+                      </th>
+                      <Count value={zip[period]} />
                     </tr>
                   ))}
                 </tbody>
-              ))}
-            </table>
+              </table>
+            </section>
+
+            <section className="mt-12">
+              <h2 className="text-base font-semibold">{t.packsHeading}</h2>
+              <p className="text-muted-foreground mt-1 max-w-[65ch] text-sm">{t.packsLede}</p>
+              <div className="mt-3 max-w-3xl overflow-x-auto">
+                <table className="w-full min-w-[32rem] text-sm">
+                  <thead className={head}>
+                    <tr>
+                      <th className="py-2 pr-4 text-left font-medium">{t.language}</th>
+                      {SECTIONS.map((s) => (
+                        <th key={s} className="w-28 py-2 pl-4 text-right font-medium">
+                          {words.dashboard.sections[s]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {languages.map((row) => (
+                      <tr key={`${row.lang}/${row.team ?? ""}`} className="hover:bg-muted/30">
+                        <Language row={row} />
+                        {SECTIONS.map((s) => (
+                          <Count
+                            key={s}
+                            value={row.sections[s][period]}
+                            title={
+                              s === "quests"
+                                ? QUEST_FOLDERS.filter((f) => row.questFolders[f])
+                                    .map((f) => `${t.folders[f]} ${format(row.questFolders[f]![period])}`)
+                                    .join(" · ")
+                                : undefined
+                            }
+                          />
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </>
         )}
       </Contained>
