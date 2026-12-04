@@ -47,9 +47,14 @@ export async function releaseTeam(db, lang, slug = null) {
   };
 }
 
+/** The accounts the maintainers test with, named "Test" or "Test <something>". */
+const TEST_NAME = /^test\b/i;
+
 /**
  * The names the Manager credits a team's packs in `lang` to: its members there, admins first, then
- * by who joined first. A name left blank or an account banned now is not credited.
+ * by who joined first. A name left blank, an account banned now, a test account ("Test", "test 2")
+ * and a voice actor who holds nothing but `record` are not credited: actors are credited on their
+ * own overlay pack, and did not make the generated narration.
  */
 export async function teamAuthors(db, teamId, lang) {
   const { rows } = await db.query(
@@ -58,11 +63,12 @@ export async function teamAuthors(db, teamId, lang) {
       where m."teamId" = $1 and m."lang" = $2
         and not (coalesce(u."banned", false) and (u."banExpires" is null or u."banExpires" > now()))
       group by u."id", u."name"
+     having bool_or(m."capability" <> 'record')
       order by bool_or(m."capability" = 'admin') desc, min(m."grantedAt"), u."name"`,
     [teamId, lang],
   );
   // JavaScript's trim, not btrim: a name of ideographic spaces is blank too.
-  return rows.map(({ name }) => name.trim()).filter(Boolean);
+  return rows.map(({ name }) => name.trim()).filter((name) => name && !TEST_NAME.test(name));
 }
 
 /**
