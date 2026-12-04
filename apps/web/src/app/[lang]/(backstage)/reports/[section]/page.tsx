@@ -9,6 +9,7 @@ import ReportTable from "@/components/ReportTable";
 import { auth } from "@/lib/auth";
 import { viewerOf } from "@/lib/grants/store";
 import { can, isAdmin } from "@/lib/permissions";
+import { canHere } from "@/lib/teams/kind";
 import { isCategory, queuesOf, queueView, type Category, type Status } from "@/lib/reports/reports";
 import {
   isSection,
@@ -116,7 +117,7 @@ export default async function Page({
           statusCounts={statusCounts}
           filters={{ section, view, category, q, dir }}
           npcs={npcs}
-          canRegenerate={can(viewer, "regenerate", lang)}
+          canRegenerate={await canHere(viewer, "regenerate", lang)}
           canContribute={can(viewer, "text", lang)}
           labelled={labelled}
           passTo={passTo}
