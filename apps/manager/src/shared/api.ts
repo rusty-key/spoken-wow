@@ -134,7 +134,8 @@ export interface ManagerApi {
   /** Gives this manager a new random id. */
   resetShareId(): Promise<void>
   /** The signed-in account and the stores' settings, with no secret in it. */
-  contributorView(): Promise<ContributorView>
+  /** `unlock: false` reads no secret, so it cannot raise the keyring's dialog. */
+  contributorView(unlock?: boolean): Promise<ContributorView>
   contributorSignIn(email: string, password: string): Promise<ContributorView>
   contributorSignOut(): Promise<ContributorView>
   contributorSaveStore(input: StoreInput): Promise<ContributorView>

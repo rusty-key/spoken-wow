@@ -123,7 +123,7 @@ async function setup(o: Options = {}) {
     throw new Error('the job did not end')
   }
 
-  return { dir, game: game as GameInstall, svc, store, calls, events, site, install, jobs, finished }
+  return { dir, game: game as GameInstall, svc, store, calls, events, site, install, jobs, finished, fetchImpl }
 }
 
 type Harness = Awaited<ReturnType<typeof setup>>
@@ -227,10 +227,41 @@ describe('signing in', () => {
     expect(err.message).not.toContain(PASSWORD)
   })
 
-  it('a computer that cannot keep secrets refuses before the password leaves it', async () => {
-    const h = await setup({ box: fakeBox(false) })
-    await expect(h.svc.contributor.signIn('me@example.test', PASSWORD)).rejects.toThrow(/cannot keep secrets/)
-    expect(h.calls).toEqual([])
+  it('signs in without a keyring, holding the session until the Manager quits', async () => {
+    const box = fakeBox(false)
+    const seal = vi.spyOn(box, 'seal')
+    const h = await setup({ box })
+    const view = await h.svc.contributor.signIn('me@example.test', PASSWORD)
+    expect(view).toMatchObject({ account: { email: 'me@example.test', adminLangs: ['deDE'] }, forgetsOnQuit: true })
+    expect(seal).not.toHaveBeenCalled()
+    expect((await h.svc.contributor.view()).account).not.toBeNull()
+    expect(allText(h.dir)).not.toContain(COOKIE_VALUE)
+    expect(allText(h.dir)).not.toContain('me@example.test')
+    expect((await h.svc.contributor.view({ unlock: false })).account).not.toBeNull()
+  })
+
+  it('the start shows the saved account without asking the keyring; the Contributor page asks it once', async () => {
+    const h = await signedIn()
+    const box = fakeBox()
+    const touched = [vi.spyOn(box, 'available'), vi.spyOn(box, 'seal'), vi.spyOn(box, 'open')]
+    const svc = new ManagerService({ dataPath: h.dir, appVersion: '1.0.0', send: () => undefined, fetchImpl: h.fetchImpl, autoPaths: [], siteUrl: SITE, secretBox: box })
+    const start = await svc.contributor.view({ unlock: false })
+    expect(start.account).toEqual({ email: 'me@example.test', adminLangs: ['deDE'] })
+    expect(start.forgetsOnQuit).toBe(false)
+    for (const spy of touched) expect(spy).not.toHaveBeenCalled()
+    expect(h.calls.filter((c) => c.url.endsWith('/api/manager/contributor'))).toHaveLength(1)
+
+    await svc.contributor.view()
+    await svc.contributor.view()
+    expect(touched[2]).toHaveBeenCalledTimes(1)
+  })
+
+  it('a session that ended forgets its saved account, so the next start does not show it', async () => {
+    const h = await signedIn()
+    h.site.accountStatus = 401
+    await h.svc.contributor.view()
+    const svc = new ManagerService({ dataPath: h.dir, appVersion: '1.0.0', send: () => undefined, fetchImpl: h.fetchImpl, autoPaths: [], siteUrl: SITE, secretBox: fakeBox() })
+    expect((await svc.contributor.view({ unlock: false })).account).toBeNull()
   })
 
   it('never opens the secret store for someone signed out, even with tokens kept', async () => {
@@ -248,14 +279,15 @@ describe('signing in', () => {
     for (const spy of touched) expect(spy).not.toHaveBeenCalled()
   })
 
-  it('a sealing the system refuses reads as plain words, before the password leaves', async () => {
+  it('a keyring that refuses to seal still signs in, for this run only', async () => {
     const box = fakeBox()
     vi.spyOn(box, 'seal').mockImplementation(() => {
       throw new Error('Error while encrypting the text provided to encryptString.')
     })
     const h = await setup({ box })
-    await expect(h.svc.contributor.signIn('me@example.test', PASSWORD)).rejects.toThrow(/allow it and try again/)
-    expect(h.calls).toEqual([])
+    const view = await h.svc.contributor.signIn('me@example.test', PASSWORD)
+    expect(view).toMatchObject({ account: { email: 'me@example.test' }, forgetsOnQuit: true })
+    expect(allText(h.dir)).not.toContain(COOKIE_VALUE)
   })
 
   it('a 401 from the site clears the session, keeps tokens and ids, and view() returns account null', async () => {
@@ -583,10 +615,11 @@ describe('saveStore', () => {
     expect(h.store.config().repo).toBe('')
   })
 
-  it('a token cannot be saved on a computer that cannot keep secrets, and is never sent to be checked', async () => {
+  it('a token is held for this run on a computer without a keyring', async () => {
     const h = await setup({ box: fakeBox(false) })
-    await expect(h.svc.contributor.saveStore({ store: 'curseforge', token: CF_TOKEN })).rejects.toThrow(/cannot keep secrets/)
-    expect(h.calls.some((c) => c.url.includes('curseforge.com'))).toBe(false)
+    const view = await h.svc.contributor.saveStore({ store: 'curseforge', token: CF_TOKEN })
+    expect(view).toMatchObject({ config: { hasCfToken: true }, forgetsOnQuit: true })
+    expect(allText(h.dir)).not.toContain(CF_TOKEN)
   })
 })
 

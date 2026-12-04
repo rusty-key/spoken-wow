@@ -155,7 +155,10 @@ export class ContributorService {
         this.clearSession()
         return null
       }
-      if (account) this.known = account
+      if (account) {
+        this.known = account
+        this.store.saveAccount(account)
+      }
       this.unreachable = !account
     } catch {
       // Keeps what is known; a cookie still stored tells requireAdmin the site was the problem.
@@ -173,17 +176,30 @@ export class ContributorService {
   }
 
   private localView(): ContributorView {
-    return { account: this.known, config: this.store.config(), siteUnreachable: this.unreachable, sessionExpired: this.expired, lastRuns: { ...this.lastRuns } }
+    return {
+      account: this.known,
+      config: this.store.config(),
+      siteUnreachable: this.unreachable,
+      sessionExpired: this.expired,
+      forgetsOnQuit: this.store.forgetsOnQuit(),
+      lastRuns: { ...this.lastRuns }
+    }
   }
 
-  async view(): Promise<ContributorView> {
+  /**
+   * Without `unlock`, what the Manager's start asks: the account saved beside the session, so the keyring is
+   * not asked before anyone opens a page that needs it. The session is checked at the next unlocked call.
+   */
+  async view(options: { unlock?: boolean } = {}): Promise<ContributorView> {
+    if (options.unlock === false) {
+      this.known ??= this.store.savedAccount()
+      return this.localView()
+    }
     await this.account()
     return this.localView()
   }
 
   async signIn(email: string, password: string): Promise<ContributorView> {
-    // Checked first, so a password is not sent for a session that could not be kept.
-    this.store.requireBox()
     const res = await this.siteRequest('/api/auth/sign-in/email', {
       method: 'POST',
       // The site refuses a sign-in with no Origin, and a main-process request has none of its own.
@@ -228,7 +244,6 @@ export class ContributorService {
   /** Every check runs before the first write, so a refused save changes nothing. */
   async saveStore(input: { store: StoreId; token?: string; projects?: Record<string, string>; repo?: string; gameVersions?: string }): Promise<ContributorView> {
     const token = input.token?.trim()
-    if (token) this.store.requireBox()
     if (input.store === 'curseforge' && token) await checkCfToken(token, this.deps.fetchImpl)
     if (input.store === 'github') {
       const saved = this.store.config().repo

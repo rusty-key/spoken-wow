@@ -195,7 +195,7 @@ export interface Actions {
   /** Sends the collected lines now; null when refused (the reason is in `state.sharing.error`) or when Sharing went off meanwhile. */
   shareNow(): Promise<SendResult | null>
   applyContributor(view: ContributorView): void
-  refreshContributor(): Promise<void>
+  refreshContributor(unlock?: boolean): Promise<void>
 }
 
 function localError(gameId: string, productId: string, action: JobProgress['action'], message: string): JobProgress {
@@ -317,9 +317,9 @@ function makeActions(dispatch: Dispatch<Action>, get: () => State): Actions {
       }
     },
     applyContributor: (view) => dispatch({ type: 'contributor', view }),
-    async refreshContributor() {
+    async refreshContributor(unlock = true) {
       try {
-        dispatch({ type: 'contributor', view: await api().contributorView() })
+        dispatch({ type: 'contributor', view: await api().contributorView(unlock) })
       } catch (e) {
         dispatch({ type: 'contributorError', message: errorText(e) })
       }
@@ -422,7 +422,8 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     const disconnect = connect(api(), dispatch, {
       games: () => ref.current.games,
       route: parseHash,
-      ready: () => void actions.refreshContributor()
+      // The start must not raise the keyring's dialog; the Contributor and Release pages unlock.
+      ready: () => void actions.refreshContributor(false)
     })
     const onHash = (): void => {
       const route = parseHash()
