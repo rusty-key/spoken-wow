@@ -1,5 +1,9 @@
 setfenv(1, SpokenEnv)
 
+local client = GetLocale and GetLocale()
+SEPARATOR = (client == "zhCN" or client == "zhTW") and "·" or "•"
+if Spoken then Spoken.SEPARATOR = SEPARATOR end
+
 -- Interface strings, keyed for the locale overlays in Locale/.
 -- English is the fallback: a locale file assigns only the keys it translates.
 L = {
@@ -117,7 +121,7 @@ L = {
     NARRATOR_OFFER_STYLE_FMT = "%s adds a narrator style. Try it, or keep yours.",
     NARRATOR_OFFER_STYLES_FMT = "%s adds narrator styles. Try one, or keep yours.",
     NARRATOR_OFFER_ADDONS_FMT = "%s add narrator styles. Try one, or keep yours.",
-    NARRATOR_CARD_FMT = "%s |cff8a8a8a· %s|r",
+    NARRATOR_CARD_FMT = "%s |cff8a8a8a• %s|r",
     NARRATOR_OFFER_KEEP_FMT = "Keep %s",
     OPT_DUI_FIT_TEXT = "Fit Window to Words",
     WINDOW_WHEEL_HINT = "Over the window: Ctrl + wheel changes Window Size, Ctrl + Shift + wheel the Word Size.",
@@ -238,7 +242,7 @@ L = {
     OPT_VOICE_REMOVE = "Remove",
     OPT_VOICE_MISSING = "(not installed)",
     OPT_LANG_AUTO_FMT = "Auto (%1$s)",
-    OPT_VOICE_TEAM_FMT = "%1$s · %2$s",
+    OPT_VOICE_TEAM_FMT = "%1$s • %2$s",
     OPT_TEXT_LANGUAGE = "Text Language",
     OPT_TEXT_LANGUAGE_SET_FMT = "The text will be in %1$s after the interface reloads.",
     OPT_TEXT_LANGUAGE_RELOAD = "Type /reload to switch to it.",

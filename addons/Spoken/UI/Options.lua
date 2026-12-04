@@ -1,5 +1,10 @@
 setfenv(1, SpokenEnv)
 
+if SEPARATOR ~= "•" then
+    L.OPT_VOICE_TEAM_FMT = L.OPT_VOICE_TEAM_FMT:gsub("•", SEPARATOR)
+    L.NARRATOR_CARD_FMT = L.NARRATOR_CARD_FMT:gsub("•", SEPARATOR)
+end
+
 -- The player's settings: player-wide things only. Each feature addon keeps its own panel
 -- and nests it under this one.
 --
@@ -230,7 +235,7 @@ function Options:LanguageName(code)
 end
 
 --- A voice's name: its language's, as `LanguageName` gives it ("Deutsch"), or for a team's voice
---- with the team's name after it ("Deutsch · Stimmen"). `menu` names the language as
+--- with the team's name after it ("Deutsch • Stimmen"). `menu` names the language as
 --- `MenuLanguageName` does, for a row drawn in `LanguageFace`.
 function Options:VoiceName(code, menu)
     local lang, team = Languages:SplitVoice(code)
