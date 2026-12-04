@@ -44,8 +44,7 @@ export async function requireRegenerate(): Promise<
 /**
  * The session, or a 403, for one capability in one language.
  *
- * lib/permissions.ts's `can`, over the grants the viewer holds, and for an AI capability only in an
- * AI team.
+ * `can` over the grants the viewer holds, and for an AI capability only in an AI team.
  */
 export async function requireCapability(
   capability: Capability,

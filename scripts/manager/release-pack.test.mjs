@@ -36,7 +36,7 @@ test("a voice actor team's pack credits the actors whose recordings ship", async
   assert.equal(plan.toc.actors, "A, B");
   const toc = await stagedToc("places", plan);
   assert.match(toc, /^## X-Spoken-Actors: A, B$/m);
-  // Author too, as an acted pack credits them.
+  // Author too.
   assert.deepEqual(toc.match(/^## Author:.*$/gm), ["## Author: rusty, A, B"]);
   const quests = releasePlan("quests", "enUS", actors("va"));
   for (const { args } of buildArgs("enUS", quests, { changelogVersion: "9.9.9", localeText: "LOCALE_TEXT" })) {

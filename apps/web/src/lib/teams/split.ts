@@ -4,7 +4,7 @@
  * move, its text overrides and ignores are copied. Activity and reports stay where they were.
  *
  * The recordings' archive objects are not touched: a read finds an object by its hash in whichever
- * bucket holds a copy (lib/blobs/where.ts), so a row that changes team still plays.
+ * bucket holds a copy, so a row that changes team still plays.
  */
 import "server-only";
 
@@ -26,7 +26,7 @@ export type SplitResult = {
   ignores: number;
 };
 
-/** Run again, it moves and copies only what is new, so a second click changes nothing. */
+/** Run again, it moves what is new but copies overrides and ignores again, so run it once. */
 export async function splitVoiceActors(lang: Lang, from: TeamId, to: TeamId, actorId: string): Promise<SplitResult> {
   return inTransaction(async (client) => {
     await actAs(client, ALL_TEAMS);
