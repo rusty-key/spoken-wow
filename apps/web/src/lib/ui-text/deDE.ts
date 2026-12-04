@@ -61,7 +61,6 @@ const deDE: Dictionary = {
       packsLede: "Manager, die eine Revision geladen haben: bei der Installation und im Hintergrund, sobald ein installiertes Paket eine neue Revision bekommt, noch vor dem Update.",
       version: "Version",
       pack: "Paket",
-      revision: "Revision",
       day: "24 Stunden",
       week: "7 Tage",
       month: "30 Tage",

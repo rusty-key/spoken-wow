@@ -60,7 +60,6 @@ const zhCN: Dictionary = {
       packsLede: "获取了某个修订的 Manager 数：安装时获取；已安装的语音包有新修订时，也会在更新前于后台获取。",
       version: "版本",
       pack: "语音包",
-      revision: "修订",
       day: "24 小时",
       week: "7 天",
       month: "30 天",

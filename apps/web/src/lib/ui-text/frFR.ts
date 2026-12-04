@@ -61,7 +61,6 @@ const frFR: Dictionary = {
       packsLede: "Managers ayant récupéré une révision : à l'installation, et en arrière-plan dès qu'une nouvelle révision sort pour un pack installé, avant la mise à jour.",
       version: "Version",
       pack: "Pack",
-      revision: "Révision",
       day: "24 heures",
       week: "7 jours",
       month: "30 jours",

@@ -1,7 +1,7 @@
 /**
  * Needs DATABASE_URL and migrations applied.
  */
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
 
@@ -45,17 +45,22 @@ describe("downloadTotals", () => {
 
 describe("pullDownloads", () => {
   type Filter = { AND: Record<string, unknown>[] };
-  function channel(groups: (path: string) => { count: number; dimensions: object }[] = () => []) {
+  function channel(
+    groups: (hour: string) => { count: number; dimensions: object }[] | "refused" = () => [],
+    index: "up" | "down" = "up",
+  ) {
     const filters: Filter[] = [];
     const fetchImpl = (async (url: string, init?: RequestInit) => {
       if (url.endsWith("index-v2.json")) {
+        if (index === "down") return new Response("", { status: 503 });
         const signed = JSON.stringify({ addons: { spoken: [{ version: "3.13.2", sha256: sha, size: 1 }] } });
         return new Response(JSON.stringify({ signed, sig: "" }));
       }
       const filter = JSON.parse(init!.body as string).variables.filter as Filter;
       filters.push(filter);
-      const hour = (filter.AND[1] as { datetime_geq: string }).datetime_geq;
-      return new Response(JSON.stringify({ data: { viewer: { zones: [{ httpRequestsAdaptiveGroups: groups(hour) }] } } }));
+      const answer = groups((filter.AND[1] as { datetime_geq: string }).datetime_geq);
+      if (answer === "refused") return new Response(JSON.stringify({ data: null, errors: [{ message: "too old" }] }));
+      return new Response(JSON.stringify({ data: { viewer: { zones: [{ httpRequestsAdaptiveGroups: answer }] } } }));
     }) as typeof fetch;
     return { fetchImpl, spans: () => filters.map((f) => f.AND[1]), filters };
   }
@@ -91,6 +96,27 @@ describe("pullDownloads", () => {
     await pullDownloads(now, { token: "t", zoneId: "z" }, fetchImpl);
     expect(spans()).toHaveLength(5);
     expect(spans()[0]).toEqual({ datetime_geq: "2026-11-30T05:00:00.000Z", datetime_lt: "2026-12-01T05:00:00.000Z" });
+  });
+
+  it("goes past a day Cloudflare refuses", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchImpl, spans } = channel((hour) =>
+      hour.startsWith("2026-11-04") ? "refused" : hour.startsWith("2026-12-03") ? [group(manifest, hour, 3)] : [],
+    );
+    await pullDownloads(now, { token: "t", zoneId: "z" }, fetchImpl);
+    expect(spans()).toHaveLength(30);
+    expect(await mine()).toMatchObject([{ path: manifest, total: 3 }]);
+    quiet.mockRestore();
+  });
+
+  it("still counts the packs when the channel index cannot be read", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    await saveHours([{ path: zip, hour: "2026-12-04T11:00:00Z", requests: 1, label: "spoken 3.13.2" }]);
+    const { fetchImpl, filters } = channel((hour) => [group(manifest, hour, 4)], "down");
+    await pullDownloads(now, { token: "t", zoneId: "z" }, fetchImpl);
+    expect(filters[0]!.AND[3]).toEqual({ OR: [{ clientRequestPath_like: "/packs/%.json" }] });
+    expect((await mine()).find((r) => r.path === manifest)).toMatchObject({ total: 4 });
+    quiet.mockRestore();
   });
 
   it("pulls nothing without a token", async () => {

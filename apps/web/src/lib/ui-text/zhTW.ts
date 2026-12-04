@@ -61,7 +61,6 @@ const zhTW: Dictionary = {
       packsLede: "取得某個修訂的 Manager 數：安裝時取得；已安裝的語音包有新修訂時，也會在更新前於背景取得。",
       version: "版本",
       pack: "語音包",
-      revision: "修訂",
       day: "24 小時",
       week: "7 天",
       month: "30 天",

@@ -61,7 +61,6 @@ const ptBR: Dictionary = {
       packsLede: "Managers que baixaram uma revisão: na instalação e em segundo plano quando sai uma revisão nova de um pacote que já têm, antes de atualizar.",
       version: "Versão",
       pack: "Pacote",
-      revision: "Revisão",
       day: "24 horas",
       week: "7 dias",
       month: "30 dias",

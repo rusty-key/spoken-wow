@@ -92,7 +92,6 @@ export const EN = {
       packsLede: "Managers that fetched a revision: on install, and in the background when a new revision appears for a pack they have, before they update.",
       version: "Version",
       pack: "Pack",
-      revision: "Revision",
       day: "24 hours",
       week: "7 days",
       month: "30 days",

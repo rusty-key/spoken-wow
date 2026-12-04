@@ -45,8 +45,12 @@ export async function pullDownloads(
 ): Promise<number> {
   if (!access) return 0;
   // Spoken's zips are asked for by the paths the index lists now: a version it has dropped is no
-  // longer offered to any Manager.
-  const labels = new Map((await channelZips(fetchImpl)).map((z) => [z.path, z.label]));
+  // longer offered to any Manager. Without the index, the packs are still counted.
+  const zips = await channelZips(fetchImpl).catch((error) => {
+    console.error("downloads: could not read the channel index, so Spoken's zips are not counted:", error);
+    return [];
+  });
+  const labels = new Map(zips.map((z) => [z.path, z.label]));
   const { rows } = await db().query<{ newest: Date | null }>(`select max("hour") as "newest" from "channel_download"`);
   const floor = hourOf(now.getTime() - KEPT_MS) + HOUR_MS;
   const lastDay = hourOf(now.getTime() - WINDOW_MS) + HOUR_MS;
@@ -54,7 +58,11 @@ export async function pullDownloads(
   let saved = 0;
   while (since < now.getTime()) {
     const until = Math.min(since + WINDOW_MS, now.getTime());
-    saved += await pullSpan(access, new Date(since), new Date(until), labels, fetchImpl);
+    // A day Cloudflare refuses is skipped: stopping there would refuse every later pull with it.
+    saved += await pullSpan(access, new Date(since), new Date(until), labels, fetchImpl).catch((error) => {
+      console.error(`downloads: could not copy ${new Date(since).toISOString()} to ${new Date(until).toISOString()}:`, error);
+      return 0;
+    });
     since = until;
   }
   return saved;

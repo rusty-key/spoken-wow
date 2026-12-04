@@ -61,7 +61,6 @@ const koKR: Dictionary = {
       packsLede: "리비전을 받은 Manager 수: 설치할 때, 그리고 설치된 팩에 새 리비전이 나오면 업데이트 전에 백그라운드에서 받습니다.",
       version: "버전",
       pack: "팩",
-      revision: "리비전",
       day: "24시간",
       week: "7일",
       month: "30일",

@@ -61,7 +61,6 @@ const esES: Dictionary = {
       packsLede: "Managers que descargaron una revisión: al instalar, y en segundo plano cuando aparece una revisión nueva de un paquete que ya tienen, antes de actualizar.",
       version: "Versión",
       pack: "Paquete",
-      revision: "Revisión",
       day: "24 horas",
       week: "7 días",
       month: "30 días",
