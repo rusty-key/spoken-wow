@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { BackHeaderView } from "@/components/AdminHeaderView";
-import LocaleLink from "@/components/LocaleLink";
+import { Chips } from "@/components/backstage/Tabs";
 import { Contained } from "@/components/Width";
 import { downloadTotals } from "@/lib/downloads/store";
-import { COUNTS, downloadsView, QUEST_FOLDERS, SECTIONS, type LanguageRow, type Period } from "@/lib/downloads/view";
-import { langName, langTag, type Lang } from "@/lib/lang";
+import { COUNTS, downloadsView, PERIOD_HOURS, QUEST_FOLDERS, SECTIONS, type LanguageRow, type Period } from "@/lib/downloads/view";
+import { langName, langTag, localeHref } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -18,8 +18,6 @@ export const metadata: Metadata = { title: "Downloads · Spoken" };
 
 export const dynamic = "force-dynamic";
 
-const DAY_MS = 24 * 3_600_000;
-const PERIOD_MS: Record<Period, number> = { day: DAY_MS, week: 7 * DAY_MS, month: 30 * DAY_MS, total: Infinity };
 function Count({ value, title, tag }: { value: number; title?: string; tag: string }) {
   return (
     <td title={title} className={cn("py-2 pl-4 text-right tabular-nums", value === 0 && "text-muted-foreground/60")}>
@@ -28,13 +26,11 @@ function Count({ value, title, tag }: { value: number; title?: string; tag: stri
   );
 }
 
-function Language({ row }: { row: LanguageRow }) {
-  return (
-    <th scope="row" className="py-2 pr-4 text-left font-normal">
-      {langName(row.lang as Lang)}
-      {row.team && <span className="text-muted-foreground ml-2 text-xs">{row.team}</span>}
-    </th>
-  );
+/** Each quests folder's count, for the Quests cell's hover text. */
+function folderCounts(row: LanguageRow, period: Period, names: Record<(typeof QUEST_FOLDERS)[number], string>, tag: string): string {
+  return QUEST_FOLDERS.filter((f) => row.questFolders[f])
+    .map((f) => `${names[f]} ${row.questFolders[f]![period].toLocaleString(tag)}`)
+    .join(" · ");
 }
 
 export default async function Page({
@@ -56,9 +52,8 @@ export default async function Page({
   const asked = (await searchParams).period;
   const period: Period = COUNTS.find((p) => p === asked) ?? "week";
   // A period that reaches back before the first counted hour holds less than its name says.
-  const short = since !== null && PERIOD_MS[period] > Date.now() - since.getTime();
-  const { zips, languages } = downloadsView(rows);
-  languages.sort((a, b) => b.sections.quests[period] - a.sections.quests[period] || a.lang.localeCompare(b.lang));
+  const short = since !== null && PERIOD_HOURS[period] * 3_600_000 > Date.now() - since.getTime();
+  const { zips, languages } = downloadsView(rows, period);
   const head = "text-muted-foreground border-b text-xs font-medium";
 
   return (
@@ -70,23 +65,11 @@ export default async function Page({
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <nav aria-label={t.period} className="bg-muted/40 inline-flex rounded-lg border p-0.5">
-                {COUNTS.map((p) => (
-                  <LocaleLink
-                    key={p}
-                    href={`/back/downloads?period=${p}`}
-                    aria-current={p === period ? "page" : undefined}
-                    className={cn(
-                      "rounded-md px-3 py-1 text-sm font-medium transition-colors",
-                      p === period
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {t[p]}
-                  </LocaleLink>
-                ))}
-              </nav>
+              <Chips
+                label={t.period}
+                active={period}
+                tabs={COUNTS.map((p) => ({ value: p, label: t[p], href: localeHref(lang, `/back/downloads?period=${p}`) }))}
+              />
               {short && (
                 <p className="text-muted-foreground text-xs">{fill(t.since, { date: since.toLocaleDateString(tag, { dateStyle: "medium", timeZone: "UTC" }) })}</p>
               )}
@@ -105,7 +88,7 @@ export default async function Page({
                   {zips.map((zip) => (
                     <tr key={zip.path}>
                       <th scope="row" className="py-2 pr-4 text-left font-normal tabular-nums">
-                        {zip.product === "spoken" ? zip.version : `${zip.product} ${zip.version}`}
+                        {zip.label.replace(/^spoken /, "")}
                       </th>
                       <Count value={zip[period]} tag={tag} />
                     </tr>
@@ -132,19 +115,16 @@ export default async function Page({
                   <tbody className="divide-y">
                     {languages.map((row) => (
                       <tr key={`${row.lang}/${row.team ?? ""}`} className="hover:bg-muted/30">
-                        <Language row={row} />
+                        <th scope="row" className="py-2 pr-4 text-left font-normal">
+                          {langName(row.lang)}
+                          {row.team && <span className="text-muted-foreground ml-2 text-xs">{row.team}</span>}
+                        </th>
                         {SECTIONS.map((s) => (
                           <Count
                             key={s}
                             tag={tag}
                             value={row.sections[s][period]}
-                            title={
-                              s === "quests"
-                                ? QUEST_FOLDERS.filter((f) => row.questFolders[f])
-                                    .map((f) => `${t.folders[f]} ${row.questFolders[f]![period].toLocaleString(tag)}`)
-                                    .join(" · ")
-                                : undefined
-                            }
+                            title={s === "quests" ? folderCounts(row, period, t.folders, tag) : undefined}
                           />
                         ))}
                       </tr>

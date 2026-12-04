@@ -2,7 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/db";
 
-import type { Counts } from "./view";
+import { PERIOD_HOURS, type Counts } from "./view";
 
 import { channelZips } from "./channel";
 import { fetchHourly, type AnalyticsAccess, type HourCount } from "./cloudflare";
@@ -79,14 +79,14 @@ export async function downloadTotals(now = new Date()): Promise<{ rows: PathTota
   const [totals, first] = await Promise.all([
     db().query<PathTotals>(
       `select "path", max("label") as "label",
-              coalesce(sum("requests") filter (where "hour" > $1::timestamptz - interval '24 hours'), 0)::int as "day",
-              coalesce(sum("requests") filter (where "hour" > $1::timestamptz - interval '7 days'), 0)::int as "week",
-              coalesce(sum("requests") filter (where "hour" > $1::timestamptz - interval '30 days'), 0)::int as "month",
+              coalesce(sum("requests") filter (where "hour" > $1::timestamptz - make_interval(hours => $2)), 0)::int as "day",
+              coalesce(sum("requests") filter (where "hour" > $1::timestamptz - make_interval(hours => $3)), 0)::int as "week",
+              coalesce(sum("requests") filter (where "hour" > $1::timestamptz - make_interval(hours => $4)), 0)::int as "month",
               sum("requests")::int as "total"
          from "channel_download"
         group by "path"
         order by "path"`,
-      [now.toISOString()],
+      [now.toISOString(), PERIOD_HOURS.day, PERIOD_HOURS.week, PERIOD_HOURS.month],
     ),
     db().query<{ since: Date | null }>(`select min("hour") as "since" from "channel_download"`),
   ]);
