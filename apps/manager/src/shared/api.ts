@@ -25,6 +25,7 @@ export const CHANNELS = {
   clearDownloads: 'manager:downloads:clear',
   shareNow: 'manager:sharing:send',
   resetShareId: 'manager:sharing:reset-id',
+  contributorStartView: 'manager:contributor:start-view',
   contributorView: 'manager:contributor:view',
   contributorSignIn: 'manager:contributor:sign-in',
   contributorSignOut: 'manager:contributor:sign-out',
@@ -134,6 +135,8 @@ export interface ManagerApi {
   /** Gives this manager a new random id. */
   resetShareId(): Promise<void>
   /** The signed-in account and the stores' settings, with no secret in it. */
+  /** Reads no secret, so it cannot raise the keyring's dialog. */
+  contributorStartView(): Promise<ContributorView>
   contributorView(): Promise<ContributorView>
   contributorSignIn(email: string, password: string): Promise<ContributorView>
   contributorSignOut(): Promise<ContributorView>
