@@ -600,6 +600,9 @@ export function createMockApi(): ManagerApi {
     async resetShareId() {
       console.info('[mock] resetShareId')
     },
+    async contributorStartView() {
+      return contributor
+    },
     async contributorView() {
       if (contributor.siteUnreachable && Date.now() >= siteBackAt) {
         return setContributor({ ...contributor, siteUnreachable: false, account: { email: 'admin@example.com', adminLangs: LANGUAGES.map((l) => l.code) } })

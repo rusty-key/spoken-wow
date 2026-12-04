@@ -1,7 +1,7 @@
 // Secrets are written only through the SecretBox (Electron's safeStorage) and never returned by config().
 import path from 'node:path'
 import { PlainError } from './errors'
-import type { ContributorConfig, StoreId } from '../shared/types'
+import type { ContributorConfig, ContributorView, StoreId } from '../shared/types'
 import { readJsonFile, writeJsonAtomic } from './state'
 import { t } from './i18n'
 
@@ -25,10 +25,7 @@ export interface UploadRecord {
 
 export const DEFAULT_GAME_VERSIONS = '1.15.9 2.5.6 1.60.1'
 
-export interface SavedAccount {
-  email: string
-  adminLangs: string[]
-}
+export type Account = NonNullable<ContributorView['account']>
 
 interface ContributorFile {
   projects: Record<string, string>
@@ -37,7 +34,7 @@ interface ContributorFile {
   tokens: Partial<Record<StoreId, string>>
   cookie: string | null
   /** The account the sealed cookie belongs to, kept in the clear so the start can show it without the keyring. */
-  account?: SavedAccount
+  account?: Account | undefined
 }
 
 type Secret = 'curseforge' | 'github' | 'cookie'
@@ -49,9 +46,9 @@ function str(v: unknown): string | null {
   return typeof v === 'string' && v !== '' ? v : null
 }
 
-function savedAccount(v: unknown): SavedAccount | undefined {
-  const { email, adminLangs } = (v ?? {}) as { email?: unknown; adminLangs?: unknown }
-  if (typeof email !== 'string' || !Array.isArray(adminLangs) || !adminLangs.every((l) => typeof l === 'string')) return undefined
+export function parseAccount(body: unknown): Account | null {
+  const { email, adminLangs } = (body ?? {}) as { email?: unknown; adminLangs?: unknown }
+  if (typeof email !== 'string' || !Array.isArray(adminLangs) || !adminLangs.every((l) => typeof l === 'string')) return null
   return { email, adminLangs: adminLangs as string[] }
 }
 
@@ -68,10 +65,11 @@ function refuseSharedProjects(projects: Record<string, string>): void {
 export class ContributorStore {
   private readonly file: string
   private readonly uploadsFile: string
-  /** Secrets the system had no keyring for, so held for this run only. */
-  private readonly unsaved = new Map<Secret, string>()
-  /** So the keyring is asked once a run. Null is a refused opening, not asked again this run. */
-  private readonly opened = new Map<string, string | null>()
+  /**
+   * Each secret as this run knows it, so the keyring is asked once a run. `sealed: null` is one held for this
+   * run only, with no keyring to keep it in; `value: null` is a refused opening, not asked again until retried.
+   */
+  private readonly secrets = new Map<Secret, { sealed: string | null; value: string | null }>()
 
   constructor(
     dataPath: string,
@@ -96,53 +94,57 @@ export class ContributorStore {
       const v = str(t[id])
       if (v) tokens[id] = v
     }
-    const account = savedAccount(r.account)
     return {
       projects,
       repo: typeof r.repo === 'string' ? r.repo : '',
       gameVersions: str(r.gameVersions) ?? DEFAULT_GAME_VERSIONS,
       tokens,
       cookie: str(r.cookie),
-      ...(account ? { account } : {})
+      account: parseAccount(r.account) ?? undefined
     }
   }
 
-  /** Null without a usable keyring: signing in must not depend on one. */
-  private trySeal(value: string): string | null {
-    try {
-      return this.box.available() ? this.box.seal(value) : null
-    } catch {
+  /** An empty value forgets the secret. Null without a usable keyring: signing in must not depend on one. */
+  private keep(key: Secret, value: string): string | null {
+    if (value === '') {
+      this.secrets.delete(key)
       return null
     }
-  }
-
-  private keep(key: Secret, value: string): string | null {
-    const sealed = this.trySeal(value)
-    if (sealed) {
-      this.unsaved.delete(key)
-      this.opened.set(sealed, value)
-    } else this.unsaved.set(key, value)
+    let sealed: string | null = null
+    try {
+      if (this.box.available()) sealed = this.box.seal(value)
+    } catch {
+      sealed = null
+    }
+    this.secrets.set(key, { sealed, value })
     return sealed
   }
 
-  private read(key: Secret, sealed: string | null | undefined): string | null {
-    const unsaved = this.unsaved.get(key)
-    if (unsaved !== undefined) return unsaved
+  private read(key: Secret, sealed: string | null): string | null {
+    const known = this.secrets.get(key)
+    if (known && known.sealed === sealed) return known.value
     if (!sealed) return null
-    if (!this.opened.has(sealed)) {
-      let value: string | null = null
-      try {
-        value = this.box.open(sealed) || null
-      } catch {
-        value = null
-      }
-      this.opened.set(sealed, value)
+    let value: string | null
+    try {
+      value = this.box.open(sealed) || null
+    } catch {
+      value = null
     }
-    return this.opened.get(sealed)!
+    this.secrets.set(key, { sealed, value })
+    return value
+  }
+
+  private has(key: Secret, sealed: string | null | undefined): boolean {
+    const known = this.secrets.get(key)
+    return Boolean(sealed) || (known?.sealed === null && known.value !== null)
+  }
+
+  retryRefused(): void {
+    for (const [key, known] of this.secrets) if (known.value === null) this.secrets.delete(key)
   }
 
   forgetsOnQuit(): boolean {
-    return this.unsaved.size > 0
+    return [...this.secrets.values()].some((s) => s.sealed === null && s.value !== null)
   }
 
   config(): ContributorConfig {
@@ -151,8 +153,8 @@ export class ContributorStore {
       projects: f.projects,
       repo: f.repo,
       gameVersions: f.gameVersions,
-      hasCfToken: this.unsaved.has('curseforge') || Boolean(f.tokens.curseforge),
-      hasGhToken: this.unsaved.has('github') || Boolean(f.tokens.github)
+      hasCfToken: this.has('curseforge', f.tokens.curseforge),
+      hasGhToken: this.has('github', f.tokens.github)
     }
   }
 
@@ -185,8 +187,7 @@ export class ContributorStore {
   setToken(store: StoreId, token: string): void {
     const value = token.trim()
     const f = this.load()
-    const sealed = value === '' ? null : this.keep(store, value)
-    if (value === '') this.unsaved.delete(store)
+    const sealed = this.keep(store, value)
     // An older sealed token must not come back at the next start in place of one held for this run.
     if (sealed) f.tokens[store] = sealed
     else delete f.tokens[store]
@@ -194,15 +195,14 @@ export class ContributorStore {
   }
 
   token(store: StoreId): string | null {
-    return this.read(store, this.load().tokens[store])
+    return this.read(store, this.load().tokens[store] ?? null)
   }
 
   /** Setting or clearing the session forgets its saved account, which belonged to the old one. */
   setCookie(cookie: string | null): void {
     const value = cookie?.trim() ?? ''
     const f = this.load()
-    if (value === '') this.unsaved.delete('cookie')
-    f.cookie = value === '' ? null : this.keep('cookie', value)
+    f.cookie = this.keep('cookie', value)
     delete f.account
     writeJsonAtomic(this.file, f)
   }
@@ -211,16 +211,16 @@ export class ContributorStore {
     return this.read('cookie', this.load().cookie)
   }
 
-  savedAccount(): SavedAccount | null {
+  savedAccount(): Account | null {
     const f = this.load()
     return f.cookie ? (f.account ?? null) : null
   }
 
   /** Only for a session on disk: one held for this run alone is gone at the next start. */
-  saveAccount(account: SavedAccount): void {
+  saveAccount(account: Account): void {
     const f = this.load()
-    if (!f.cookie) return
-    f.account = { email: account.email, adminLangs: [...account.adminLangs] }
+    if (!f.cookie || JSON.stringify(f.account) === JSON.stringify(account)) return
+    f.account = account
     writeJsonAtomic(this.file, f)
   }
 

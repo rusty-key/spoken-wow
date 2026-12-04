@@ -25,6 +25,10 @@ const PLACES = 'SpokenPlacesAudio_deDE'
 const READABLES = 'SpokenReadablesAudio_deDE'
 const BOSSES = 'SpokenBossesAudio_deDE'
 
+const dismissed = (): never => {
+  throw new Error('the keyring dialog was dismissed')
+}
+
 function fakeBox(available = true): SecretBox {
   return {
     available: () => available,
@@ -123,7 +127,14 @@ async function setup(o: Options = {}) {
     throw new Error('the job did not end')
   }
 
-  return { dir, game: game as GameInstall, svc, store, calls, events, site, install, jobs, finished, fetchImpl }
+  /** A second Manager on the same data folder, as the next start sees it. */
+  const restart = (secretBox = fakeBox()): ManagerService => {
+    const next = new ManagerService({ dataPath: dir, appVersion: '1.0.0', send: () => undefined, fetchImpl, autoPaths: [], siteUrl: SITE, secretBox })
+    next.games = [game]
+    return next
+  }
+
+  return { dir, game: game as GameInstall, svc, store, calls, events, site, install, jobs, finished, restart }
 }
 
 type Harness = Awaited<ReturnType<typeof setup>>
@@ -237,15 +248,15 @@ describe('signing in', () => {
     expect((await h.svc.contributor.view()).account).not.toBeNull()
     expect(allText(h.dir)).not.toContain(COOKIE_VALUE)
     expect(allText(h.dir)).not.toContain('me@example.test')
-    expect((await h.svc.contributor.view({ unlock: false })).account).not.toBeNull()
+    expect((await h.svc.contributor.startView()).account).not.toBeNull()
   })
 
   it('the start shows the saved account without asking the keyring; the Contributor page asks it once', async () => {
     const h = await signedIn()
     const box = fakeBox()
     const touched = [vi.spyOn(box, 'available'), vi.spyOn(box, 'seal'), vi.spyOn(box, 'open')]
-    const svc = new ManagerService({ dataPath: h.dir, appVersion: '1.0.0', send: () => undefined, fetchImpl: h.fetchImpl, autoPaths: [], siteUrl: SITE, secretBox: box })
-    const start = await svc.contributor.view({ unlock: false })
+    const svc = h.restart(box)
+    const start = await svc.contributor.startView()
     expect(start.account).toEqual({ email: 'me@example.test', adminLangs: ['deDE'] })
     expect(start.forgetsOnQuit).toBe(false)
     for (const spy of touched) expect(spy).not.toHaveBeenCalled()
@@ -256,12 +267,39 @@ describe('signing in', () => {
     expect(touched[2]).toHaveBeenCalledTimes(1)
   })
 
+  it('the saved account is for display: with the site down, the admin check does not trust it', async () => {
+    const h = await signedIn()
+    const svc = h.restart()
+    expect((await svc.contributor.startView()).account).not.toBeNull()
+    h.site.down = true
+    await expect(svc.contributor.rows(h.game.id, 'deDE', 'curseforge')).rejects.toThrow(/reach the site/)
+  })
+
+  it('opening the page again asks a keyring that refused once', async () => {
+    const h = await signedIn()
+    const box = fakeBox()
+    const open = vi.spyOn(box, 'open').mockImplementationOnce(dismissed)
+    const svc = h.restart(box)
+    expect((await svc.contributor.view()).account).toBeNull()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect((await svc.contributor.view()).account).toEqual({ email: 'me@example.test', adminLangs: ['deDE'] })
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+
+  it('a session that ended at the start says so', async () => {
+    const h = await signedIn()
+    const svc = h.restart()
+    await svc.contributor.startView()
+    h.site.accountStatus = 401
+    expect(await svc.contributor.view()).toMatchObject({ account: null, sessionExpired: true })
+  })
+
   it('a session that ended forgets its saved account, so the next start does not show it', async () => {
     const h = await signedIn()
     h.site.accountStatus = 401
     await h.svc.contributor.view()
-    const svc = new ManagerService({ dataPath: h.dir, appVersion: '1.0.0', send: () => undefined, fetchImpl: h.fetchImpl, autoPaths: [], siteUrl: SITE, secretBox: fakeBox() })
-    expect((await svc.contributor.view({ unlock: false })).account).toBeNull()
+    const svc = h.restart()
+    expect((await svc.contributor.startView()).account).toBeNull()
   })
 
   it('never opens the secret store for someone signed out, even with tokens kept', async () => {

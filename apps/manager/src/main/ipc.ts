@@ -161,7 +161,8 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
   handle(CHANNELS.setSettings, (_e, patch) => service.setSettings(settingsPatch(patch)))
 
   // Sign-in and the store form carry secrets: handle() logs the thrown error and never the arguments.
-  handle(CHANNELS.contributorView, (_e, unlock) => service.contributor.view({ unlock: unlock !== false }))
+  handle(CHANNELS.contributorStartView, () => service.contributor.startView())
+  handle(CHANNELS.contributorView, () => service.contributor.view())
   handle(CHANNELS.contributorSignIn, (_e, email, password) =>
     service.contributor.signIn(text(email, 'email', 320), text(password, 'password', 1024))
   )

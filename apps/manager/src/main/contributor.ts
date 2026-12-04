@@ -8,7 +8,7 @@ import { compareVersions } from '../shared/version'
 import { languageFolders } from '../shared/products'
 import { cfPublicVersions, deriveRow, ghHasAsset } from './contributor-status'
 import { CONTRIBUTOR_TMP, CONTRIBUTOR_ZIPS } from './cleanup'
-import { ContributorStore, type SecretBox, type UploadRecord } from './contributor-store'
+import { ContributorStore, parseAccount, type Account, type SecretBox, type UploadRecord } from './contributor-store'
 import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVersions, uploadCurseForge, uploadGitHub, zipFolder, zipName, type UploadProgress } from './contributor-upload'
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
 import { isLinked } from './guard'
@@ -28,7 +28,6 @@ const STORE_NAMES: Record<StoreId, string> = { curseforge: 'CurseForge', github:
 /** Long enough for one screen's stores and its refresh button to share a request. */
 const ROWS_CHANNEL_MAX_AGE_MS = 60_000
 
-type Account = NonNullable<ContributorView['account']>
 type JobContext = Parameters<JobSpec['run']>[0]
 
 export interface ContributorDeps {
@@ -86,17 +85,13 @@ function cookiePairs(res: Response): string {
     .join('; ')
 }
 
-function parseAccount(body: unknown): Account | null {
-  const { email, adminLangs } = (body ?? {}) as { email?: unknown; adminLangs?: unknown }
-  if (typeof email !== 'string' || !Array.isArray(adminLangs) || !adminLangs.every((l) => typeof l === 'string')) return null
-  return { email, adminLangs: adminLangs as string[] }
-}
-
 export class ContributorService {
   private readonly store: ContributorStore
   private readonly site: string
   /** The account as last confirmed; a site that cannot be reached is no reason to forget it. */
   private known: Account | null = null
+  /** The session has been read this run. Until then the window shows the account saved on disk, which the admin checks never trust. */
+  private checked = false
   /** A cookie is kept and the site gave no answer about it. */
   private unreachable = false
   /** The site ended a session the user had not asked to end. */
@@ -131,8 +126,8 @@ export class ContributorService {
 
   /** Tells the window too, since the call that found out may be about something else, such as the rows. */
   private clearSession(): void {
+    this.expired = this.shown() !== null
     this.store.setCookie(null)
-    this.expired = this.known !== null
     this.known = null
     this.unreachable = false
     this.deps.changed(this.localView())
@@ -143,6 +138,7 @@ export class ContributorService {
     const cookie = this.store.cookie()
     if (!cookie) {
       this.known = null
+      this.checked = true
       this.unreachable = false
       return null
     }
@@ -157,6 +153,7 @@ export class ContributorService {
       }
       if (account) {
         this.known = account
+        this.checked = true
         this.store.saveAccount(account)
       }
       this.unreachable = !account
@@ -175,9 +172,13 @@ export class ContributorService {
     if (!account.adminLangs.includes(lang)) throw new PlainError(t('contributor.noAdminFor', { lang }))
   }
 
+  private shown(): Account | null {
+    return this.known ?? (this.checked ? null : this.store.savedAccount())
+  }
+
   private localView(): ContributorView {
     return {
-      account: this.known,
+      account: this.shown(),
       config: this.store.config(),
       siteUnreachable: this.unreachable,
       sessionExpired: this.expired,
@@ -186,15 +187,14 @@ export class ContributorService {
     }
   }
 
-  /**
-   * Without `unlock`, what the Manager's start asks: the account saved beside the session, so the keyring is
-   * not asked before anyone opens a page that needs it. The session is checked at the next unlocked call.
-   */
-  async view(options: { unlock?: boolean } = {}): Promise<ContributorView> {
-    if (options.unlock === false) {
-      this.known ??= this.store.savedAccount()
-      return this.localView()
-    }
+  /** Reads no secret, so the Manager's start cannot raise the keyring's dialog. */
+  startView(): ContributorView {
+    return this.localView()
+  }
+
+  async view(): Promise<ContributorView> {
+    // Opening the page again is the user's retry after a dismissed keyring prompt.
+    this.store.retryRefused()
     await this.account()
     return this.localView()
   }
