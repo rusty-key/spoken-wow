@@ -4,4 +4,5 @@
     <Include file="Contribute.lua"/>
     <Include file="Gather.lua"/>
     <Include file="Feedback.lua"/>
+    <Include file="VoiceNotice.lua"/>
 </Ui>

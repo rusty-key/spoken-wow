@@ -279,5 +279,6 @@ L.REASON_MODULE_OFF_FMT = "Включите «%1$s» в разделе «Что 
 L.WAITING_TITLE = "Далее"
 L.DIALOGUE_REPORT_PROBLEM = "Сообщить о проблеме"
 L.FEEDBACK_INVITE_FMT = "Оцените будущие голоса: %s"
+L.VOICE_NOT_LISTED_FMT = "%1$s установлен, но его нет в ваших голосах, поэтому он молчит. Добавьте его в разделе %2$s настроек Spoken."
 L.FEEDBACK_HELP = "Отзыв о будущих голосах"
 L.OPT_HIDE_FEEDBACK = "Скрыть отзыв о голосах"
