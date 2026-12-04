@@ -96,6 +96,10 @@ export interface Product {
   team?: ChannelTeam | null
   /** The people a voice pack is credited to, as the channel names them, its team's admins first. */
   authors?: readonly string[]
+  /** The sha256 of a voice pack's icon on the channel, which the window asks for with `packIcon`. */
+  icon?: string
+  /** The donation page of the team that released a voice pack, as the channel names it. */
+  donation?: string
 }
 
 /**
@@ -419,6 +423,8 @@ export interface ContributorView {
   siteUnreachable: boolean
   /** The site ended a session the user had not asked to end. */
   sessionExpired: boolean
+  /** The system's keyring could not keep the session or a token, so it is held only until the Manager quits. */
+  forgetsOnQuit: boolean
   /** Each store's own last run, so a run to one does not take away the links of the other. */
   lastRuns: Partial<Record<StoreId, PublishResult>>
 }

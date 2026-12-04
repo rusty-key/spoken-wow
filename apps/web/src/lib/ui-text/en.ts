@@ -18,6 +18,7 @@ export const EN = {
     register: "Register",
     signOut: "Sign out",
     admin: "Admin",
+    siteAdmin: "Site admin",
     voices: "Voices",
     pronunciation: "Pronunciation",
     reports: "Reports",
@@ -43,13 +44,27 @@ export const EN = {
   /** The admin header, its tabs, and the seven pages' own titles. */
   admin: {
     everyLanguage: "every language",
-    switchLanguage: "Switch language",
-    openTeam: "Open a language team",
-    youAdminister: "You administer",
-    otherTeams: "Other teams (no access)",
+    notYours: "You don't look after {lang}. Pick one of your languages in the header.",
     tabsLabel: "Admin",
     storageLede:
       "Where your team's audio is kept. Connect your own S3-compatible bucket (R2, S3, B2, Wasabi, GCS, MinIO) and send new takes there instead of Spoken's archive.",
+    importLede: "Bring in a quests pack your team built before joining Spoken. Each clip becomes your team's live take of its line; a line you have voiced here since is kept.",
+    importPack: {
+      pickFolder: "Choose a pack folder",
+      pickZip: "Choose a zip",
+      reading: "Reading {name}…",
+      checking: "Checking {n} clips…",
+      noPack: "No quests pack in what you chose. Choose the pack's own folder, or the folder holding several.",
+      clips: "{n} clips",
+      toImport: "{n} will become live takes",
+      unmatched: "{n} match no line, skipped",
+      skipped: "{n} same as or older than your live take, skipped",
+      files: "{n} files skipped: not in the pack's length table, or missing",
+      start: "Import {n} clips",
+      sending: "{done} of {n} sent",
+      done: "Done: {imported} imported, {skipped} skipped.",
+      failed: "{n} failed:",
+    },
     teamReleasesLede:
       "A release of a team that is not official builds and uploads its packs, then waits here. Nothing reaches the Spoken Manager until you approve it, and each new version waits for you again.",
     teamsLede:
@@ -60,10 +75,33 @@ export const EN = {
       users: "Users",
       release: "Release",
       storage: "Storage",
+      import: "Import",
       teams: "Teams",
       teamReleases: "Team releases",
       packs: "Packs",
       packsTitle: "Community packs",
+      downloads: "Downloads",
+    },
+    downloads: {
+      lede: "What Spoken Managers fetched from packs.spoken.quest. Cloudflare samples busy hours, so the counts are estimates.",
+      empty: "No counts yet. Only the droplet copies them, every hour, once CLOUDFLARE_ANALYTICS_TOKEN and CLOUDFLARE_ZONE_ID are set there. A local server never does.",
+      since: "Counted since {date}",
+      period: "Period",
+      addonsHeading: "Spoken",
+      packsHeading: "Voice packs",
+      packsLede: "Managers that fetched a pack, on install or when a new version came out. Quests counts its busiest folder: point at a number to see each one.",
+      version: "Version",
+      language: "Language",
+      day: "24 hours",
+      week: "7 days",
+      month: "30 days",
+      total: "All time",
+      folders: {
+        alliance: "Alliance",
+        horde: "Horde",
+        shared: "Shared",
+        gossip: "Gossip",
+      },
     },
     teamTitle: "{lang} team",
     teamLedeAdmin: "Who works on {lang} and what they may do there.",
@@ -100,6 +138,7 @@ export const EN = {
     folded: {
       "take.generated": "generated {n} takes",
       "take.restored": "restored {n} older takes",
+      "take.imported": "imported {n} takes",
       "take.acked": "marked {n} takes fine after a pronunciation change",
       "recording.uploaded": "recorded {n} lines",
       "contribution.resolved": "{status} {n} contributions",
@@ -625,12 +664,6 @@ export const EN = {
       keep: "Keep",
       drop: "Drop",
       failed: "That didn't go through, try again.",
-    },
-    /** Whose takes a page is playing, when it is not the viewer's own team. */
-    team: {
-      listening: "You are listening to {name}. Their takes play; their work is theirs.",
-      back: "Back to {name}",
-      failed: "Could not switch teams.",
     },
     /** The label maps the filters offer, keyed by the corpus value each stands for. */
     facets: {
@@ -1656,6 +1689,22 @@ export const EN = {
       packsAbout:
         "A community packs token needs no language. A script can list, create and update your packs with it at /api/v1/packs, as you do on My packs.",
     },
+    characters: {
+      title: "My characters",
+      lede: "Characters you add here show \"Spoken Developer\" in game once your team admin approves them and releases a pack.",
+      guidHint: "Type /dump UnitGUID(\"player\") in game and paste what it prints.",
+      guid: "Player-1234-0ABC12EF",
+      label: "Name and realm (optional)",
+      team: "Team",
+      add: "Add",
+      remove: "Remove",
+      none: "You have not added a character.",
+      pending: "Waiting for approval",
+      approved: "Approved",
+      removing: "Removal waiting for approval",
+      failed: "That did not save.",
+      removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
+    },
   },
   /** A community pack, from the author submitting it to an admin reviewing it. */
   packs: {
@@ -1884,11 +1933,13 @@ export const EN = {
         batch: "take",
         marks: "file",
         stops: "batch",
+        imports: "take",
       },
       many: {
         batch: "takes",
         marks: "files",
         stops: "batches",
+        imports: "takes",
       },
       /** The lines a stopped batch cancelled. */
       lineOne: "line",
@@ -1904,6 +1955,8 @@ export const EN = {
       credits: "{n} credits",
       takeRestored: "restored take v{version}",
       takeRestoredOver: "restored take v{version} over v{from}",
+      takeImported: "imported take v{version}",
+      importQuests: "imported the {pack} pack",
       takeEncodeFailed: "could not encode take v{version} for its pack",
       recordingUploaded: "recorded v{version}",
       recordingRemoved: "removed recording v{version}",
@@ -2510,6 +2563,42 @@ export const EN = {
   },
   /** The release screens: what goes out, what waits for a site owner, and a run's own output. */
   releases: {
+    characters: {
+      title: "Developer characters",
+      lede: "Approved characters ship in this team's next release and show \"Spoken Developer\" in game.",
+      add: "Add",
+      remove: "Remove",
+      approve: "Approve",
+      reject: "Reject",
+      by: "asked by {email}",
+      shipping: "Shipping now",
+      removalNote: "A removal takes effect in game once every section has been released again: older packs still list the character.",
+    },
+    /** The team's donation page for its packs in the language, on the Release tab. */
+    donation: {
+      title: "Donation link",
+      lede: "Players see it beside your packs in Spoken's settings and in the Spoken Manager. It ships with each section's next release.",
+      save: "Save",
+      remove: "Remove",
+      saved: "Saved. It ships with each section's next release.",
+      invalid: "Use an https link to your page on one of: Buy Me a Coffee, Ko-fi, Patreon, PayPal, Liberapay, Open Collective, Boosty, GitHub Sponsors.",
+    },
+    icons: {
+      set: "Set the {section} pack icon",
+      title: "{section} pack icon",
+      lede: "Shown beside the pack in the game's AddOns list and in the Spoken Manager. A new icon ships with the section's next release.",
+      requirements: "PNG, JPEG or WebP, at least {min}×{min} pixels, up to {mb} MB. A picture that is not square is cropped to its centre.",
+      default: "Default",
+      upload: "Choose image",
+      reset: "Use default",
+      unreadable: "That file is not an image this browser can read.",
+      tooSmall: "That image is {width}×{height} pixels; it needs to be at least {min}×{min}.",
+      tooBig: "That file is over {mb} MB.",
+      /** A staged version's review: the team's own icon, which goes live with it. */
+      newIcon: "The team's pack icon",
+      /** A release card's unreleased changes: the icon is new since the last release. */
+      changed: "new pack icon",
+    },
     /** A count of audio lines, as its number asks. */
     lineOne: "{n} line",
     lineMany: "{n} lines",
@@ -2556,6 +2645,9 @@ export const EN = {
     versionAbout: "about {from} → {to}",
     versionFirstRelease: "set by the pack's first release",
     versionWorkflow: "chosen by the release workflow",
+    notesLabel: "Release notes",
+    notesPlaceholder: "What changed for players, in markdown. Optional.",
+    notesHint: "Players read them in the Spoken Manager, which also sends them to CurseForge with the pack.",
     versionBump: "Version bump",
     /** The three kinds of version bump the workflow offers. */
     bumps: {

@@ -1,4 +1,4 @@
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -42,10 +42,11 @@ export default async function Page({
   searchParams: Promise<{ view?: string; category?: string; q?: string; dir?: string; page?: string }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const t = (await uiText(await readingLang(lang))).reports;
   const { section } = await params;
   // Gossip was a tab of its own; its reports are quests reports.
-  if (section === "gossip") redirect(localeHref(lang, `/reports/quests?${queryOf(await searchParams)}`));
+  if (section === "gossip") redirect(localeHref(place, `/reports/quests?${queryOf(await searchParams)}`));
   if (!isSection(section)) notFound();
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -55,6 +56,7 @@ export default async function Page({
   const viewer = await viewerOf(session);
   const queues = queuesOf(viewer, lang);
   if (!session || !queues.length) notFound();
+  await requireSeenTeam(lang);
 
   const { view: rawView, category: rawCategory, q: rawQ, dir: rawDir, page: rawPage } = await searchParams;
   const view: StatusView = isStatusView(rawView) ? rawView : "open";

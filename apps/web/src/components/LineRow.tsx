@@ -6,7 +6,7 @@ import OverrideDrift from "@/components/OverrideDrift";
 import { RenameButton } from "@/components/RenameButton";
 import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { langName, localeHref } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
@@ -170,6 +170,7 @@ export function SpeakerHeader({
   npcHref: (line: ResultLine) => string;
 }) {
   const lang = useLang();
+  const place = usePlace();
   const t = useUiText().catalogue.row;
   return (
     <tr className="cat-group">
@@ -191,7 +192,7 @@ export function SpeakerHeader({
           {showNpcPage && (
             <>
               {" "}
-              <a href={localeHref(lang, npcPageHref(line.npcId))} title={t.openNpc} className="underline underline-offset-2">
+              <a href={localeHref(place, npcPageHref(line.npcId))} title={t.openNpc} className="underline underline-offset-2">
                 npc
               </a>
             </>
@@ -241,6 +242,7 @@ export default function LineRow({
   const missing = absence(line);
   const [expanded, setExpanded] = useState(false);
   const lang = useLang();
+  const place = usePlace();
   const subject = `${line.npcName}'s line`;
 
   /**
@@ -358,7 +360,7 @@ export default function LineRow({
               <a
                 // ?status=accepted: the review page opens on new contributions, which never holds
                 // the accepted one this line came from.
-                href={localeHref(lang, `/contributions/quests?status=accepted#contribution-${line.contributionId}`)}
+                href={localeHref(place, `/contributions/quests?status=accepted#contribution-${line.contributionId}`)}
                 title={t.contributedTitle}
                 className="underline underline-offset-2"
               >
@@ -421,7 +423,7 @@ export default function LineRow({
               {line.moment?.map((sibling) => (
                 <a
                   key={sibling}
-                  href={localeHref(lang, `/quests?line=${encodeURIComponent(sibling)}`)}
+                  href={localeHref(place, `/quests?line=${encodeURIComponent(sibling)}`)}
                   className="underline underline-offset-2"
                   title={fill(t.sameMomentTitle, { id: sibling })}
                 >
@@ -485,7 +487,7 @@ export default function LineRow({
             players' game clients and is accepted on the review page. Saying so beats an empty cell. */}
         {line.missing?.text && (
           <a
-            href={localeHref(lang, "/contributions/quests")}
+            href={localeHref(place, "/contributions/quests")}
             className="cat-hint"
             title={t.waitingForTextHint}
           >

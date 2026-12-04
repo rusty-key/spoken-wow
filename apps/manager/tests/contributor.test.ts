@@ -25,6 +25,10 @@ const PLACES = 'SpokenPlacesAudio_deDE'
 const READABLES = 'SpokenReadablesAudio_deDE'
 const BOSSES = 'SpokenBossesAudio_deDE'
 
+const dismissed = (): never => {
+  throw new Error('the keyring dialog was dismissed')
+}
+
 function fakeBox(available = true): SecretBox {
   return {
     available: () => available,
@@ -123,7 +127,14 @@ async function setup(o: Options = {}) {
     throw new Error('the job did not end')
   }
 
-  return { dir, game: game as GameInstall, svc, store, calls, events, site, install, jobs, finished }
+  /** A second Manager on the same data folder, as the next start sees it. */
+  const restart = (secretBox = fakeBox()): ManagerService => {
+    const next = new ManagerService({ dataPath: dir, appVersion: '1.0.0', send: () => undefined, fetchImpl, autoPaths: [], siteUrl: SITE, secretBox })
+    next.games = [game]
+    return next
+  }
+
+  return { dir, game: game as GameInstall, svc, store, calls, events, site, install, jobs, finished, restart }
 }
 
 type Harness = Awaited<ReturnType<typeof setup>>
@@ -227,10 +238,68 @@ describe('signing in', () => {
     expect(err.message).not.toContain(PASSWORD)
   })
 
-  it('a computer that cannot keep secrets refuses before the password leaves it', async () => {
-    const h = await setup({ box: fakeBox(false) })
-    await expect(h.svc.contributor.signIn('me@example.test', PASSWORD)).rejects.toThrow(/cannot keep secrets/)
-    expect(h.calls).toEqual([])
+  it('signs in without a keyring, holding the session until the Manager quits', async () => {
+    const box = fakeBox(false)
+    const seal = vi.spyOn(box, 'seal')
+    const h = await setup({ box })
+    const view = await h.svc.contributor.signIn('me@example.test', PASSWORD)
+    expect(view).toMatchObject({ account: { email: 'me@example.test', adminLangs: ['deDE'] }, forgetsOnQuit: true })
+    expect(seal).not.toHaveBeenCalled()
+    expect((await h.svc.contributor.view()).account).not.toBeNull()
+    expect(allText(h.dir)).not.toContain(COOKIE_VALUE)
+    expect(allText(h.dir)).not.toContain('me@example.test')
+    expect((await h.svc.contributor.startView()).account).not.toBeNull()
+  })
+
+  it('the start shows the saved account without asking the keyring; the Contributor page asks it once', async () => {
+    const h = await signedIn()
+    const box = fakeBox()
+    const touched = [vi.spyOn(box, 'available'), vi.spyOn(box, 'seal'), vi.spyOn(box, 'open')]
+    const svc = h.restart(box)
+    const start = await svc.contributor.startView()
+    expect(start.account).toEqual({ email: 'me@example.test', adminLangs: ['deDE'] })
+    expect(start.forgetsOnQuit).toBe(false)
+    for (const spy of touched) expect(spy).not.toHaveBeenCalled()
+    expect(h.calls.filter((c) => c.url.endsWith('/api/manager/contributor'))).toHaveLength(1)
+
+    await svc.contributor.view()
+    await svc.contributor.view()
+    expect(touched[2]).toHaveBeenCalledTimes(1)
+  })
+
+  it('the saved account is for display: with the site down, the admin check does not trust it', async () => {
+    const h = await signedIn()
+    const svc = h.restart()
+    expect((await svc.contributor.startView()).account).not.toBeNull()
+    h.site.down = true
+    await expect(svc.contributor.rows(h.game.id, 'deDE', 'curseforge')).rejects.toThrow(/reach the site/)
+  })
+
+  it('opening the page again asks a keyring that refused once', async () => {
+    const h = await signedIn()
+    const box = fakeBox()
+    const open = vi.spyOn(box, 'open').mockImplementationOnce(dismissed)
+    const svc = h.restart(box)
+    expect((await svc.contributor.view()).account).toBeNull()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect((await svc.contributor.view()).account).toEqual({ email: 'me@example.test', adminLangs: ['deDE'] })
+    expect(open).toHaveBeenCalledTimes(2)
+  })
+
+  it('a session that ended at the start says so', async () => {
+    const h = await signedIn()
+    const svc = h.restart()
+    await svc.contributor.startView()
+    h.site.accountStatus = 401
+    expect(await svc.contributor.view()).toMatchObject({ account: null, sessionExpired: true })
+  })
+
+  it('a session that ended forgets its saved account, so the next start does not show it', async () => {
+    const h = await signedIn()
+    h.site.accountStatus = 401
+    await h.svc.contributor.view()
+    const svc = h.restart()
+    expect((await svc.contributor.startView()).account).toBeNull()
   })
 
   it('never opens the secret store for someone signed out, even with tokens kept', async () => {
@@ -248,14 +317,15 @@ describe('signing in', () => {
     for (const spy of touched) expect(spy).not.toHaveBeenCalled()
   })
 
-  it('a sealing the system refuses reads as plain words, before the password leaves', async () => {
+  it('a keyring that refuses to seal still signs in, for this run only', async () => {
     const box = fakeBox()
     vi.spyOn(box, 'seal').mockImplementation(() => {
       throw new Error('Error while encrypting the text provided to encryptString.')
     })
     const h = await setup({ box })
-    await expect(h.svc.contributor.signIn('me@example.test', PASSWORD)).rejects.toThrow(/allow it and try again/)
-    expect(h.calls).toEqual([])
+    const view = await h.svc.contributor.signIn('me@example.test', PASSWORD)
+    expect(view).toMatchObject({ account: { email: 'me@example.test' }, forgetsOnQuit: true })
+    expect(allText(h.dir)).not.toContain(COOKIE_VALUE)
   })
 
   it('a 401 from the site clears the session, keeps tokens and ids, and view() returns account null', async () => {
@@ -583,14 +653,36 @@ describe('saveStore', () => {
     expect(h.store.config().repo).toBe('')
   })
 
-  it('a token cannot be saved on a computer that cannot keep secrets, and is never sent to be checked', async () => {
+  it('a token is held for this run on a computer without a keyring', async () => {
     const h = await setup({ box: fakeBox(false) })
-    await expect(h.svc.contributor.saveStore({ store: 'curseforge', token: CF_TOKEN })).rejects.toThrow(/cannot keep secrets/)
-    expect(h.calls.some((c) => c.url.includes('curseforge.com'))).toBe(false)
+    const view = await h.svc.contributor.saveStore({ store: 'curseforge', token: CF_TOKEN })
+    expect(view).toMatchObject({ config: { hasCfToken: true }, forgetsOnQuit: true })
+    expect(allText(h.dir)).not.toContain(CF_TOKEN)
   })
 })
 
 describe('publish', () => {
+  it("an upload carries its own release's notes, not those of a newer rev the channel moved to while the run went", async () => {
+    const changelogs: Record<string, string> = {}
+    let harness: Harness | null = null
+    const h = await signedIn({
+      route: cfUpload(async (project, call) => {
+        changelogs[project] = /"changelog":"([^"]*)"/.exec(await new Response(call.init.body as BodyInit).text())![1]!
+        // A refresh between the first upload and the second.
+        harness!.svc.channel!.packs[READABLES] = { ...harness!.svc.channel!.packs[READABLES]!, rev: 'r2', notes: 'Notes of r2' }
+        return json({ id: Number(project) + 1000 })
+      })
+    })
+    harness = h
+    h.install(PLACES)
+    h.install(READABLES)
+    h.svc.channel!.packs[PLACES]!.notes = 'Notes of r1'
+    h.svc.channel!.packs[READABLES]!.notes = 'Readables r1'
+    configureCf(h, { [PLACES]: '100', [READABLES]: '200' })
+    expect((await h.finished(await h.svc.contributor.publish(h.game.id, 'deDE', 'curseforge'))).phase).toBe('done')
+    expect(changelogs).toEqual({ '100': 'Notes of r1', '200': 'Readables r1' })
+  })
+
   it('publish uploads only Unreleased rows, records each upload as it finishes, and reports published, skipped and failed', async () => {
     let harness: Harness | null = null
     const seen: Array<{ project: string; recorded: string[]; changelog: string; zips: number }> = []
@@ -616,6 +708,7 @@ describe('publish', () => {
     h.install(quests)
     configureCf(h, { [PLACES]: '100', [READABLES]: '200', [quests]: '300' })
     h.store.recordUpload({ store: 'curseforge', folder: quests, version: '1.2.0', fileId: '1', at: 'now' }) // awaiting
+    h.svc.channel!.packs[READABLES]!.notes = 'Every book in Stormwind is read aloud now.'
 
     const jobId = await h.svc.contributor.publish(h.game.id, 'deDE', 'curseforge')
     const end = await h.finished(jobId)
@@ -623,7 +716,9 @@ describe('publish', () => {
 
     expect(seen.map((s) => s.project)).toEqual(['100', '200'])
     expect(seen.find((s) => s.project === '200')?.recorded).toContain(PLACES)
+    // Without notes from its release, the pack's title and version.
     expect(seen.find((s) => s.project === '100')?.changelog).toBe(`${PLACES} voices 1.2.0`)
+    expect(seen.find((s) => s.project === '200')?.changelog).toBe('Every book in Stormwind is read aloud now.')
     expect(seen.every((s) => s.zips === 1)).toBe(true)
 
     const lastRun = (await h.svc.contributor.view()).lastRuns.curseforge

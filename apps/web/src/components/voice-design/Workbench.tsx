@@ -4,7 +4,7 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } 
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -144,6 +144,7 @@ export default function Workbench({
 }) {
   const t = useUiText().voiceDesign;
   const lang = useLang();
+  const place = usePlace();
   const [groups, setGroups] = useState(initialGroups);
   const [live, setLive] = useState(initialLive);
   const [sampleSettings, setSampleSettings] = useState(initialSampleSettings);
@@ -320,8 +321,8 @@ export default function Workbench({
       const design = slot.designs[0];
       let draft: Draft | null = null;
       try {
-        draft = await requestRevision(lang, design, fill(t.geminiRevision, { v: `v${design.version}` }));
-        context.updateDesign(await designFrom(lang, slot.name, draft));
+        draft = await requestRevision(place, design, fill(t.geminiRevision, { v: `v${design.version}` }));
+        context.updateDesign(await designFrom(place, slot.name, draft));
         setDrafts(({ [slot.name]: _, ...rest }) => rest);
       } catch (err) {
         // A paid-for draft whose design failed waits in the slot's form.

@@ -4,8 +4,12 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
+  *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
   *([Nucabe](https://github.com/Nucabe))*
+- **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
+  after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
   voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
 

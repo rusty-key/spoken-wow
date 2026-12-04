@@ -66,7 +66,20 @@ describe("wavDurationSec", () => {
   });
 });
 
+/** `sentences()` as an Ogg Vorbis file with no extension, as an imported master is kept. */
+function oggSentences(): string {
+  const out = path.join(dir, "said-ogg");
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", sentences(), "-c:a", "libvorbis", "-f", "ogg", out]);
+  return out;
+}
+
 describe.skipIf(!tools)("cutPieces", () => {
+  it("cuts an Ogg master as it cuts an mp3 one", async () => {
+    const { method, oggs } = await cutPieces(oggSentences(), { shownText: SAID, wordTimes: SAID_TIMES });
+    expect(method).toBe("times");
+    expect(oggs).toHaveLength(3);
+  });
+
   it("cuts a take with word times at its sentences", async () => {
     const { method, oggs } = await cutPieces(sentences(), { shownText: SAID, wordTimes: SAID_TIMES });
     expect(method).toBe("times");

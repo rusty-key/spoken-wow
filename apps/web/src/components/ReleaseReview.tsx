@@ -1,9 +1,11 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
+import { usePlace } from "@/components/LangProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import Avatar from "@/components/Avatar";
+import { TEXTAREA } from "@/components/packs/common";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +14,7 @@ import { useLocalDates } from "@/components/useLocalDates";
 import { langName, withLang, type Lang } from "@/lib/lang";
 import {
   RELEASE_BUMPS,
+  RELEASE_NOTES_MAX,
   type PendingChange,
   type PendingView,
   type ReleaseBump,
@@ -89,7 +92,7 @@ export default function ReleaseReview({
    */
   version: string | null | undefined;
   bumpable: boolean;
-  onRelease: (bump: ReleaseBump) => void;
+  onRelease: (bump: ReleaseBump, notes: string) => void;
   reviewed?: AsReviewed;
 }) {
   return (
@@ -103,9 +106,9 @@ export default function ReleaseReview({
           bumpable={bumpable}
           reviewed={reviewed}
           onCancel={() => onOpenChange(false)}
-          onRelease={(bump) => {
+          onRelease={(bump, notes) => {
             onOpenChange(false);
-            onRelease(bump);
+            onRelease(bump, notes);
           }}
         />
       )}
@@ -130,8 +133,9 @@ function Review({
   bumpable: boolean;
   reviewed?: AsReviewed;
   onCancel: () => void;
-  onRelease: (bump: ReleaseBump) => void;
+  onRelease: (bump: ReleaseBump, notes: string) => void;
 }) {
+  const place = usePlace();
   const date = useLocalDates();
   const words = useUiText();
   const t = words.releases;
@@ -141,7 +145,7 @@ function Review({
   const runId = reviewed?.runId;
   useEffect(() => {
     let live = true;
-    const url = runId ? `/api/releases/${runId}/review` : `/api/releases?${new URLSearchParams({ lang, section })}`;
+    const url = runId ? `/api/releases/${runId}/review` : withLang(place, `/api/releases?${new URLSearchParams({ section })}`);
     fetch(url, { cache: "no-store" })
       .then((response) => (response.ok ? (response.json() as Promise<{ pending: PendingView }>) : null))
       .then((body) => live && (body ? setLoaded(body.pending) : setFailed(true)))
@@ -149,9 +153,10 @@ function Review({
     return () => {
       live = false;
     };
-  }, [lang, section, runId]);
+  }, [place, section, runId]);
   const pending = loaded ?? counted;
   const [bump, setBump] = useState<ReleaseBump>("patch");
+  const [notes, setNotes] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all", q: "" });
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -195,7 +200,7 @@ function Review({
     // another team only its live takes.
     element.src = reviewed
       ? stagedTakeUrl(reviewed.runId, change.file, change.version)
-      : withLang(lang, `/api/takes/audio?${new URLSearchParams({ source: section, file: change.file, version: String(change.version) })}`);
+      : withLang(place, `/api/takes/audio?${new URLSearchParams({ source: section, file: change.file, version: String(change.version) })}`);
     void element.play().catch(() => setPlaying(null));
     setPlaying(key);
   }
@@ -378,6 +383,21 @@ function Review({
         <footer className="bg-muted/30 border-t px-5 py-3">{reviewed.actions}</footer>
       ) : (
         <footer className="bg-muted/30 border-t">
+          {/* Only a release on the droplet carries notes to the channel; the workflow's does not. */}
+          {bumpable && (
+            <label className="block px-5 pt-3">
+              <span className="text-muted-foreground mb-1 block text-sm">{t.notesLabel}</span>
+              <textarea
+                className={TEXTAREA}
+                rows={3}
+                maxLength={RELEASE_NOTES_MAX}
+                placeholder={t.notesPlaceholder}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+              <span className="text-muted-foreground mt-1 block text-xs">{t.notesHint}</span>
+            </label>
+          )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
             <span
               className="text-muted-foreground flex-1 text-sm"
@@ -413,7 +433,7 @@ function Review({
             <Button variant="ghost" onClick={onCancel}>
               {words.common.cancel}
             </Button>
-            <Button onClick={() => onRelease(bump)}>
+            <Button onClick={() => onRelease(bump, notes)}>
               {pending.count + pending.textChanges > 0
                 ? fill(pending.count + pending.textChanges === 1 ? t.releaseOne : t.releaseMany, {
                     n: (pending.count + pending.textChanges).toLocaleString(),

@@ -172,6 +172,7 @@ L = {
     OPT_LINKS_TITLE = "Links",
     OPT_LINKS_WEBSITE = "Website",
     OPT_LINKS_TIP = "Click to select the address, then Ctrl+C to copy it.",
+    OPT_LINKS_DONATE = "Support %s",
     OPT_PARTS_TITLE = "What Spoken Reads",
     OPT_PART_QUESTS = "Quests",
     OPT_PART_GOSSIP = "Gossip",

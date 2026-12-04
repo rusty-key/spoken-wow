@@ -952,6 +952,21 @@ do
     end
 end
 
+-- A team's donation page, from a pack the player has, follows Spoken's own links.
+do
+    env.Languages:Declare("deDE", "SpokenPlacesAudio_deDE_stimmen", { team = "stimmen", teamName = "Stimmen",
+        donation = "https://ko-fi.com/stimmen", donationName = "Stimmen" })
+    local rows = {}
+    env.Options:AddLinks({
+        Section = function() end,
+        Link = function(_, link) table.insert(rows, link); return {} end,
+    })
+    local last = rows[#rows]
+    Expect("a team's donation page is a link after Buy Me a Coffee", #rows == 7 and rows[6].title, "Buy Me a Coffee")
+    Expect("...named for the team", last and last.title, "Support Stimmen")
+    Expect("...holding its address", last and last.url, "https://ko-fi.com/stimmen")
+end
+
 ---------------------------------------------------------------- Classic Era
 stub.SetClient("11509"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
 stub.settingsCategories = {}; stub.ldbObjects = {}; stub.dbIcons = {}

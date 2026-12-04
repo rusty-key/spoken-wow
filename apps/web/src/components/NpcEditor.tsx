@@ -11,7 +11,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import { LiteButton, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useHistoryMode } from "@/components/useHistoryMode";
 import { useRosterEdits } from "@/components/RosterEdits";
 import SortHeader from "@/components/SortHeader";
@@ -28,7 +28,7 @@ import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
 import type { Roster, RosterData } from "@/lib/voices/roster";
 import type { NpcSummary } from "@/lib/contributions/triage";
-import { langName, localeHref } from "@/lib/lang";
+import { langName, localeHref, withLang } from "@/lib/lang";
 import { isProvenance, PROVENANCES, sexOf, type NpcRowKind, type Provenance, type Sex } from "@/lib/npc/npc";
 import type { NpcResolution, NpcBodyAnswer } from "@/lib/npc/store";
 import type { UiText } from "@/lib/ui-text/en";
@@ -391,6 +391,7 @@ export default function NpcEditor({
   ownDirections: boolean;
 }) {
   const lang = useLang();
+  const place = usePlace();
   const t = useUiText();
   const words = t.npc;
   const language = langName(lang);
@@ -507,7 +508,7 @@ export default function NpcEditor({
     async (npc: NpcSummary, direction: string, inLanguage: boolean): Promise<string | null> => {
       const k = key(npc.npcKind, npc.npcId);
       setBusy(k);
-      const url = inLanguage ? `/api/npcs/language-direction?lang=${lang}` : "/api/npcs/direction";
+      const url = inLanguage ? withLang(place, `/api/npcs/language-direction`) : "/api/npcs/direction";
       const response = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -519,7 +520,7 @@ export default function NpcEditor({
       setSavedDirections((current) => ({ ...current, [directionKey(k, inLanguage)]: saved?.direction ?? null }));
       return null;
     },
-    [lang, words.failed],
+    [place, words.failed],
   );
 
   const postBody = useCallback(async (npc: NpcSummary, body: Record<string, unknown>) => {
@@ -814,7 +815,7 @@ export default function NpcEditor({
                     {lookups(npc.npcId, client, words).map(({ label, path, where }) => (
                       <a
                         key={label}
-                        href={localeHref(lang, path)}
+                        href={localeHref(place, path)}
                         title={fill(words.findLines, { where })}
                         aria-label={fill(words.findIn, { name: npc.npcName ?? npc.npcId, where })}
                         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 p-1 text-xs"

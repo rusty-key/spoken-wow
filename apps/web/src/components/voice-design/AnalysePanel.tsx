@@ -9,7 +9,7 @@ import { fill } from "@/lib/site-text/format";
 import { flavorOf } from "@/lib/voice-design/groups";
 import type { Analysis } from "@/lib/voice-design/types";
 
-import { send, useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
 
 const one = (value: number) => value.toFixed(1);
@@ -21,6 +21,7 @@ export type CompareBlind = { busy: boolean; error: string | null; missing: strin
 
 export function useCompareBlind(group: string): CompareBlind {
   const { lang, updateAnalysis } = useWorkbench();
+  const place = useWorkbenchPlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
@@ -28,7 +29,7 @@ export function useCompareBlind(group: string): CompareBlind {
     setBusy(true);
     setError(null);
     try {
-      const result = await send<{ analysis: Analysis; missing: string[] }>(withLang(lang, "/api/voices/design/analyse"), { body: { group } });
+      const result = await send<{ analysis: Analysis; missing: string[] }>(withLang(place, "/api/voices/design/analyse"), { body: { group } });
       updateAnalysis(result.analysis);
       setMissing(result.missing);
     } catch (err) {

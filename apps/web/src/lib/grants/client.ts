@@ -1,5 +1,6 @@
 import type { GrantRow } from "@/lib/grants/store";
 import type { InviteRow } from "@/lib/invites/store";
+import { withLang, type Place } from "@/lib/lang";
 
 /** What every /api/grants and /api/invites write answers; `invited` only to a PUT. */
 export type Listing = { grants: GrantRow[]; invites: InviteRow[]; invited?: boolean };
@@ -25,12 +26,15 @@ export async function sendGrants(
     : { error: data.error };
 }
 
-export const giveGrants = (email: string, lang: string, capabilities: readonly string[]) =>
-  sendGrants("PUT", "/api/grants", { email, lang, capabilities });
+/** `place` names the team a grant goes into, where its language has several. */
+export const giveGrants = (place: Place, email: string, capabilities: readonly string[]) =>
+  sendGrants("PUT", withLang(place, "/api/grants"), { email, lang: place.lang, capabilities });
 
-export const takeGrant = (userId: string, lang: string, capability: string) =>
-  sendGrants("DELETE", `/api/grants?${new URLSearchParams({ userId, lang, capability })}`);
+export const takeGrant = (place: Place, userId: string, capability: string) =>
+  sendGrants("DELETE", withLang(place, `/api/grants?${new URLSearchParams({ userId, lang: place.lang, capability })}`));
 
-export const resendInvite = (id: string) => sendGrants("POST", `/api/invites/${id}/resend`);
+export const listGrants = (place: Place) => sendGrants("GET", withLang(place, "/api/grants"));
 
-export const revokeInvite = (id: string) => sendGrants("DELETE", `/api/invites/${id}`);
+export const resendInvite = (place: Place, id: string) => sendGrants("POST", withLang(place, `/api/invites/${id}/resend`));
+
+export const revokeInvite = (place: Place, id: string) => sendGrants("DELETE", withLang(place, `/api/invites/${id}`));

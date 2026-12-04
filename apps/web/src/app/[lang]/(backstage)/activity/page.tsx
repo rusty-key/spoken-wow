@@ -5,7 +5,7 @@ import ActivityTable from "@/components/ActivityTable";
 import { isCategory } from "@/lib/activity/kinds";
 import { activityActors, isDay, listActivity, type Cursor } from "@/lib/activity/store";
 import { viewerOf } from "@/lib/grants/store";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { can, isAdmin } from "@/lib/permissions";
 import { isSource } from "@/lib/sections";
@@ -53,6 +53,7 @@ export default async function Page({
   // in a language are the ones who answer for what those grants were used to do.
   const viewer = await viewerOf(session);
   if (!session || !can(viewer, "admin", lang)) notFound();
+  await requireSeenTeam(lang);
 
   const raw = await searchParams;
   const filter = {

@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { PRODUCTS } from '../shared/products'
 import { LANG_CODE, QUESTS_SIDES, SECTIONS, TEAM_SLUG, type ChannelTeam, type QuestsSide, type Section } from '../shared/types'
+import { isHttps } from './community'
 import { PlainError } from './errors'
 import { PACKS_BASE_URL, PACKS_PUBLIC_KEY } from './packs-key'
 import { log } from './state'
@@ -57,6 +58,12 @@ export interface ChannelPackV2 extends ChannelPack {
   team: ChannelTeam | null
   /** Empty when the channel names nobody. */
   authors: string[]
+  /** What the release of this rev tells players, markdown; absent when it said nothing. */
+  notes?: string
+  /** The sha256 of the pack's icon in blobs/; absent when the channel names none. */
+  icon?: string
+  /** The team's donation page; absent when the channel names none. */
+  donation?: string
 }
 export interface ChannelIndexV2 {
   generatedAt: string
@@ -73,7 +80,7 @@ export interface ChannelOptions {
   signal?: AbortSignal
 }
 
-const SHA = /^[0-9a-f]{64}$/
+export const SHA = /^[0-9a-f]{64}$/
 const REV = /^\d{8}T\d{6}Z$/
 // A pack's folder: Spoken and its name, then a language code but for English's, then the slug of a team whose packs
 // in the language are not the plain ones.
@@ -186,6 +193,24 @@ function parseTeam(v: unknown): ChannelTeam | null | undefined {
 // Bounds what a bad index can make the Manager hold; the row shows only the first few.
 const AUTHORS_MAX = 50
 
+// Bounds what a bad index can make the Manager hold; the site sends no longer notes.
+const NOTES_MAX = 5000
+
+/** Bad notes are dropped, never the pack. */
+function parseNotes(v: unknown): { notes?: string } {
+  return typeof v === 'string' && v.trim() !== '' && v.length <= NOTES_MAX ? { notes: v } : {}
+}
+
+/** A bad icon is dropped, never the pack. */
+function parseIcon(v: unknown): { icon?: string } {
+  return typeof v === 'string' && SHA.test(v) ? { icon: v } : {}
+}
+
+/** A link that is no plain https address is dropped, never the pack. The site checks which services it may name. */
+function parseDonation(v: unknown): { donation?: string } {
+  return isHttps(v) ? { donation: v } : {}
+}
+
 /** A bad name is dropped, never the pack. */
 function parseAuthors(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
@@ -209,7 +234,7 @@ export function parseIndexV2(signed: string, report: (line: string) => void = (l
       report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
       continue
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors) }
+    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon), ...parseDonation(x.donation) }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {
@@ -258,15 +283,20 @@ export function parseManifest(signed: string, packId: string, pack: ChannelPack)
 // net.fetch has no time limit of its own, and a silent server would hold the job forever.
 const GET_TIMEOUT_MS = 60_000
 
+/** A GET from the channel, with the options' agent and signal, cut off after GET_TIMEOUT_MS. */
+export function channelGet(url: string, opts: ChannelOptions): Promise<Response> {
+  const timeout = AbortSignal.timeout(GET_TIMEOUT_MS)
+  return (opts.fetchImpl ?? fetch)(url, {
+    headers: opts.userAgent ? { 'User-Agent': opts.userAgent } : {},
+    signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
+  })
+}
+
 /** The body; with `missing`, null on a 404. */
 async function getText(url: string, opts: ChannelOptions): Promise<string>
 async function getText(url: string, opts: ChannelOptions, missing: 'may-be-missing'): Promise<string | null>
 async function getText(url: string, opts: ChannelOptions, missing?: 'may-be-missing'): Promise<string | null> {
-  const timeout = AbortSignal.timeout(GET_TIMEOUT_MS)
-  const res = await (opts.fetchImpl ?? fetch)(url, {
-    headers: opts.userAgent ? { 'User-Agent': opts.userAgent } : {},
-    signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout
-  })
+  const res = await channelGet(url, opts)
   if (missing && res.status === 404) return null
   if (!res.ok) throw new PlainError(t('packs.serverStatus', { status: res.status }))
   return res.text()

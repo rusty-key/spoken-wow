@@ -17,6 +17,8 @@ import { requireIn } from "@/lib/generation/authz";
 import { observedFishRate, observedRate } from "@/lib/generation/calibration";
 import { readPreference, speakingConfig, type Preference } from "@/lib/generation/preference";
 import { speakerFrom } from "@/lib/generation/speakers/for";
+import { voiceStudioRoster } from "@/lib/generation/speakers/voicestudio";
+import { VOICESTUDIO_DEFAULT_MODEL } from "@/lib/generation/voicestudio-connection";
 import { getWallet } from "@/lib/voices/fish";
 import { generationStatus } from "@/lib/generation/status";
 import type { Lang } from "@/lib/lang";
@@ -55,6 +57,23 @@ export async function GET(request: Request) {
       rate,
       provider: "fish",
       wallet: wallet ? { credit: wallet.credit } : null,
+    });
+  }
+
+  if (preference.provider === "voicestudio") {
+    const [roster, pinned] = await Promise.all([
+      apiKey ? voiceStudioRoster(apiKey, lang) : null,
+      pinnedStatus(session.user.id, lang, preference),
+    ]);
+    return Response.json({
+      pinned,
+      voices: [...(roster?.ids.keys() ?? [])].sort(),
+      subscription: null,
+      error: roster?.error ?? null,
+      noApiKey: !apiKey,
+      settings,
+      rate: { rate: 0, unknown: true, samples: 0, modelId: roster?.model ?? VOICESTUDIO_DEFAULT_MODEL },
+      provider: "voicestudio",
     });
   }
 

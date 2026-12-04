@@ -89,6 +89,20 @@ describe("pendingChanges", () => {
     expect(pending.restored).toBe(1);
   });
 
+  it("counts going back from an imported take that was live at the release", async () => {
+    await take("pending-test-imported", 1, "2026-11-01T09:00:00Z", { team: de.team });
+    await take("pending-test-imported", 2, before, { team: de.team, current: false });
+    for (const [kind, version, at] of [["take.generated", 1, "2026-11-01T09:00:00Z"], ["take.imported", 2, before]] as const) {
+      await asSystem.query(
+        `insert into "activity" ("at", "lang", "kind", "source", "subject", "detail", "teamId")
+         values ($1, 'deDE', $2, 'places', 'pending-test-imported', $3, $4)`,
+        [at, kind, JSON.stringify({ version }), de.team],
+      );
+    }
+    await restored("pending-test-imported", after);
+    expect((await pendingChanges("places", "deDE", CUTOFF)).restored).toBe(1);
+  });
+
   it("does not count going back to what was live at the release", async () => {
     // v2 released, v3 cut and disliked, v2 put back: players already have it.
     await take("pending-test-undo", 2, before, { team: de.team });

@@ -1,5 +1,8 @@
-import { useState, type ReactNode } from 'react'
-import { jobBusy, statusOf } from '../catalog'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { JobProgress } from '@shared/types'
+import { api } from '../api'
+import { inSequence, jobBusy } from '../catalog'
+import type { RowPlan } from '../pack-plan'
 import { jobKey, useStore } from '../store'
 import { S } from '../strings'
 import { IconAlert, IconCheck, IconLink, IconX } from './Icons'
@@ -7,14 +10,13 @@ import { JobBar } from './JobBar'
 
 interface Props {
   gameId: string
-  /** The product id: `quests-audio-deDE`, `community/elune-quests-deDE`. */
-  productId: string
   writable: boolean
   /** Why nothing may be installed or removed here, besides a read-only folder. */
   blockedReason?: string | null
-  /** False when there is nothing to install and nothing installed. */
-  released: boolean
+  plan: RowPlan
   title: ReactNode
+  /** The sha256 of the pack's icon on the channel; none shows no icon. */
+  icon?: string
   /** The first muted line under the title. */
   text: ReactNode
   /** More lines under it. */
@@ -22,16 +24,17 @@ interface Props {
 }
 
 /** One pack in a list: title, state badge, and Install / Update / Remove or the job's progress bar. */
-export function PackRow({ gameId, productId, writable, blockedReason, released, title, text, children }: Props): ReactNode {
+export function PackRow({ gameId, writable, blockedReason, plan, title, icon, text, children }: Props): ReactNode {
   const { state, actions } = useStore()
   const [confirm, setConfirm] = useState(false)
-  const status = statusOf(state, gameId, productId)
-  const job = state.jobs[jobKey(gameId, productId)]
-  const busy = jobBusy(job)
-  const s = status?.state ?? 'not-installed'
-  const present = s !== 'not-installed'
+  const jobOf = (id: string): JobProgress | undefined => state.jobs[jobKey(gameId, id)]
+  const job = plan.ids.map(jobOf).find(jobBusy)
+  const failedId = plan.ids.find((id) => jobOf(id)?.phase === 'error')
+  const failed = failedId ? jobOf(failedId) : undefined
   const reason = blockedReason ?? (writable ? null : S.common.readOnly)
 
+  const s = plan.state
+  const linked = s === 'linked'
   const badge =
     s === 'up-to-date' ? (
       <span className="badge badge-ok">
@@ -54,22 +57,19 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
       <span className="badge badge-muted">{S.voices.badge.unknown}</span>
     ) : null
 
-  const label = (base: string): string => (status?.needsSpoken ? S.voices.withSpoken(base) : base)
-  const install = (): void => void actions.install(gameId, productId)
-  const repair = (): void => void actions.repair(gameId, productId)
-  const retry = (): void => {
-    if (job?.action === 'uninstall') void actions.uninstall(gameId, productId)
-    else if (job?.action === 'repair') repair()
-    else install()
+  const label = (base: string): string => (plan.needsSpoken ? S.voices.withSpoken(base) : base)
+  const run = (targets: readonly string[], fn: (id: string) => Promise<unknown>): void => void inSequence(targets, fn)
+  const install = (targets: readonly string[]): void => run(targets, (id) => actions.install(gameId, id))
+  const retry = (id: string): void => {
+    if (failed?.action === 'uninstall') void actions.uninstall(gameId, id)
+    else if (failed?.action === 'repair') void actions.repair(gameId, id)
+    else void actions.install(gameId, id)
   }
-  // Installed by hand: a repair needs to know the version, an update puts the newest one over it. With no release
-  // there is nothing to repair from, only to remove.
-  const canRepair = released && present && (s !== 'unknown' || !!status?.installedVersion)
 
   let action: ReactNode
-  if (busy) {
+  if (job) {
     action = <JobBar job={job} size="sm" onCancel={() => actions.cancel(job.jobId)} />
-  } else if (!released && !present) {
+  } else if (!plan.released && !plan.present) {
     action = <span className="muted">{S.common.notReleased}</span>
   } else if (confirm) {
     action = (
@@ -80,7 +80,7 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
           className="btn btn-danger btn-sm"
           onClick={() => {
             setConfirm(false)
-            void actions.uninstall(gameId, productId)
+            run(plan.remove, (id) => actions.uninstall(gameId, id))
           }}
         >
           {S.common.remove}
@@ -90,27 +90,27 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
         </button>
       </span>
     )
-  } else if (s === 'linked') {
+  } else if (linked) {
     action = null
   } else {
     action = (
       <span className="row-buttons">
-        {s === 'not-installed' && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={install}>
+        {plan.install.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={() => install(plan.install)}>
             {label(S.voices.install)}
           </button>
         )}
-        {(s === 'update-available' || (s === 'unknown' && released)) && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={install}>
+        {plan.update.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!reason} onClick={() => install(plan.update)}>
             {label(S.voices.update)}
           </button>
         )}
-        {canRepair && (
-          <button type="button" className="btn btn-sm" disabled={!!reason} onClick={repair}>
+        {plan.repair.length > 0 && (
+          <button type="button" className="btn btn-sm" disabled={!!reason} onClick={() => run(plan.repair, (id) => actions.repair(gameId, id))}>
             {S.common.repair}
           </button>
         )}
-        {present && (
+        {plan.remove.length > 0 && (
           <button type="button" className="btn btn-sm" disabled={!!reason} onClick={() => setConfirm(true)}>
             {S.common.remove}
           </button>
@@ -121,31 +121,49 @@ export function PackRow({ gameId, productId, writable, blockedReason, released, 
 
   return (
     <li className="row pack-row">
+      {icon && <PackIcon sha256={icon} />}
       <div className="row-main">
         <span className="row-title">{title}</span>
         <span className="row-text">{text}</span>
         {children}
-        {reason && !busy && s !== 'linked' && (
+        {reason && !job && !linked && (
           <span className="row-note">
             <IconAlert size={14} />
             {reason}
           </span>
         )}
-        {job?.phase === 'error' && (
+        {failedId && (
           <span className="row-error" role="alert">
             <IconAlert size={14} />
-            {job.message ?? S.jobs.error}
-            <button type="button" className="link" onClick={retry}>
+            {failed?.message ?? S.jobs.error}
+            <button type="button" className="link" onClick={() => retry(failedId)}>
               {S.common.retry}
             </button>
-            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.common.dismiss} onClick={() => actions.dismissJob(jobKey(gameId, productId))}>
+            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.common.dismiss} onClick={() => actions.dismissJob(jobKey(gameId, failedId))}>
               <IconX size={13} />
             </button>
           </span>
         )}
       </div>
-      {!busy && badge}
+      {!job && badge}
       <div className="row-action">{action}</div>
     </li>
   )
+}
+
+/** The icon the game shows beside the pack in its AddOns list; nothing until it arrives, or if it never does. */
+function PackIcon({ sha256 }: { sha256: string }): ReactNode {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    let current = true
+    setSrc(null)
+    void api()
+      .packIcon(sha256)
+      .then((url) => current && setSrc(url))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [sha256])
+  return src ? <img className="pack-icon" src={src} alt="" width={32} height={32} /> : null
 }

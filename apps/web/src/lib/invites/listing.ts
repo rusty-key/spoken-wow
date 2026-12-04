@@ -4,10 +4,10 @@
  */
 import "server-only";
 
-import { listGrants, listTeamGrants, type GrantRow } from "@/lib/grants/store";
+import { listTeamGrants, type GrantRow } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { can, isAdmin, langsWhere, type Viewer } from "@/lib/permissions";
-import { memberTeams } from "@/lib/teams/acting";
+import { actingTeams, memberTeams } from "@/lib/teams/acting";
 import { groupByTeam, onlyTeamOf, type TeamId } from "@/lib/teams/store";
 
 import { listInvites, type InviteRow } from "./store";
@@ -16,33 +16,41 @@ export const notAllowed = () => Response.json({ error: "not allowed" }, { status
 
 type Teams = ReadonlyMap<string, TeamId>;
 
-/** The teams the viewer works in, by language, as memberTeams reads them; none read for a site owner. */
+/**
+ * The team the viewer's admin pages show in each language: for a site owner, the one the page's
+ * address names (actingTeams); for anyone else, the one they work in.
+ */
 export async function viewerTeams(viewer: Viewer, userId: string): Promise<Teams> {
-  return isAdmin(viewer.role) ? new Map() : memberTeams(userId);
+  return isAdmin(viewer.role) ? actingTeams() : memberTeams(userId);
 }
 
 /**
- * The grants in `langs` that the viewer sees: all of them for a site owner. Anyone else sees, in
- * each, their own team's rows, and the `text` rows where they are an admin of a team.
+ * A site owner's team in each of `langs`: the acting one, else a single-team language's team,
+ * which actingTeams leaves out. Nobody else gets the fallback: it is no team of theirs.
  */
-export async function visibleGrants(viewer: Viewer, teams: Teams, langs: readonly string[]): Promise<GrantRow[]> {
-  if (isAdmin(viewer.role)) return listGrants([...langs]);
+async function teamsIn(viewer: Viewer, teams: Teams, langs: readonly string[]): Promise<Map<string, TeamId>> {
   const own = new Map<string, TeamId>();
   for (const lang of langs) {
-    const team = teams.get(lang);
+    const team = teams.get(lang) ?? (isAdmin(viewer.role) ? await onlyTeamOf(lang as Lang) : undefined);
     if (team) own.set(lang, team);
   }
-  const textLangs = langs.filter((lang) => can(viewer, "admin", lang as Lang));
-  return listTeamGrants(own, textLangs);
+  return own;
 }
 
 /**
- * The open invites in `langs` that the viewer sees: all of them for a site owner, and for anyone
- * else, in each, the ones that join their own team there, or the language's one team when they
- * are in none.
+ * The grants in `langs` that the viewer sees: in each, their team's rows (for a site owner, the
+ * team the page's address names), and the `text` rows where they are an admin.
+ */
+export async function visibleGrants(viewer: Viewer, teams: Teams, langs: readonly string[]): Promise<GrantRow[]> {
+  const textLangs = langs.filter((lang) => can(viewer, "admin", lang as Lang));
+  return listTeamGrants(await teamsIn(viewer, teams, langs), textLangs);
+}
+
+/**
+ * The open invites in `langs` that the viewer sees: in each, the ones that join their team
+ * there (for a site owner, the address's), or the language's one team when they are in none.
  */
 export async function visibleInvites(viewer: Viewer, teams: Teams, langs: readonly string[]): Promise<InviteRow[]> {
-  if (isAdmin(viewer.role)) return listInvites([...langs]);
   const owners: [TeamId | undefined, string][] = [];
   for (const lang of langs) owners.push([teams.get(lang) ?? (await onlyTeamOf(lang as Lang)), lang]);
   const byTeam = groupByTeam(owners);

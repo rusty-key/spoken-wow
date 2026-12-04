@@ -1,6 +1,6 @@
 /**
- * A places take as another team's: `?team=<slug>` plays that team's live take of the file, and
- * nothing of a file it has no live take of. No session: an anonymous visitor.
+ * A places take across a language's teams: a request hears the team it acts in, and any other
+ * team, the core one included, is a 404, as it is for somebody in none of them. No session.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
  */
@@ -13,6 +13,7 @@ vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
 const { closeDb } = await import("@/lib/db");
 const { memoryBlobs, useArchiveForTests } = await import("@/lib/blobs/store");
 const { baseCatalogue } = await import("@/lib/places/catalogue");
+const { asTeam } = await import("@/lib/teams/acting");
 const { forgetTeams } = await import("@/lib/teams/store");
 const { asSystem, dropLang, dropTeam, newTeamIn, systemRows, uniqueLang } = await import("@/lib/teams/testing");
 const { forgetLanguages, loadLanguages } = await import("@/lib/languages/catalogue");
@@ -86,34 +87,27 @@ function get(line: { file: string }, team?: string): Promise<Response> {
   });
 }
 
-describe("GET /api/places/audio?team=", () => {
-  it("plays the named team's live take", async () => {
-    const response = await get(shared, slugs.get(b));
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe(`https://archive.test/takes/${SHA_B}`);
+describe("GET /api/places/audio across teams", () => {
+  it("plays the take of the team the request acts in, kept out of shared caches", async () => {
+    const theirs = await asTeam(lang, b, () => get(shared, slugs.get(b)));
+    expect(theirs.status).toBe(302);
+    expect(theirs.headers.get("location")).toBe(`https://archive.test/takes/${SHA_B}`);
+    expect(theirs.headers.get("cache-control")).toBe("private, no-cache");
+
+    const core = await asTeam(lang, a, () => get(shared));
+    expect(core.headers.get("location")).toBe(`https://archive.test/takes/${SHA_A}`);
   });
 
-  it("plays the acting team's without a team", async () => {
-    const response = await get(shared);
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe(`https://archive.test/takes/${SHA_A}`);
-  });
-
-  it("keeps the acting team's take out of shared caches and revalidates it, but not a named team's", async () => {
-    expect((await get(shared)).headers.get("cache-control")).toBe("private, no-cache");
-    expect((await get(shared, slugs.get(b))).headers.get("cache-control")).toBe("public, max-age=300, must-revalidate");
-  });
-
-  it("is a bare 404 for a file the named team has no live take of", async () => {
-    const response = await get(onlyA, slugs.get(b));
-    expect(response.status).toBe(404);
-    expect(response.headers.get("location")).toBeNull();
-    expect(await response.text()).toBe("no audio for this line");
+  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
+    expect((await asTeam(lang, b, () => get(shared))).status).toBe(404);
+    expect((await asTeam(lang, a, () => get(shared, slugs.get(b)))).status).toBe(404);
+    expect((await get(shared)).status).toBe(404);
+    expect((await get(shared, slugs.get(b))).status).toBe(404);
   });
 
   it("answers an unknown slug, or a team of another language, with 404", async () => {
     for (const slug of ["nope", slugs.get(c)!]) {
-      const response = await get(shared, slug);
+      const response = await asTeam(lang, a, () => get(shared, slug));
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ error: `no team ${slug} voices ${lang}` });
     }

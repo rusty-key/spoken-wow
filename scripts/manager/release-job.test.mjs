@@ -87,6 +87,30 @@ test("a staged release writes what it staged into the run's directory", async ()
   assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --team=stimmen --stage=${staged}$`, "m"));
 });
 
+test("a release with notes hands them to release.mjs in a file", async () => {
+  const tools = fakeTools(`console.log("args: " + process.argv.slice(2).join(" "));`);
+  const runDir = runDirectory();
+  const notes = "**Fixed** the Deadmines.\n\n- New lines";
+  assert.equal(await runJob({ runDir, job: { section: "places", lang: "deDE", notes }, env: { PATH: process.env.PATH }, tools }), 0);
+  const file = join(runDir, "notes.md");
+  assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --notes=${file}$`, "m"));
+  assert.equal(readFileSync(file, "utf8"), notes);
+});
+
+test("a release hands the icon the site recorded to release.mjs in a file, and an empty flag for the default", async () => {
+  const tools = fakeTools(`console.log("args: " + process.argv.slice(2).join(" "));`);
+  const runDir = runDirectory();
+  const job = { section: "places", lang: "deDE", icon: Buffer.from("team icon").toString("base64") };
+  assert.equal(await runJob({ runDir, job, env: { PATH: process.env.PATH }, tools }), 0);
+  const file = join(runDir, "icon.tga");
+  assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --icon=${file}$`, "m"));
+  assert.equal(readFileSync(file, "utf8"), "team icon");
+
+  const plain = runDirectory();
+  assert.equal(await runJob({ runDir: plain, job: { section: "places", lang: "deDE", icon: null }, env: { PATH: process.env.PATH }, tools }), 0);
+  assert.match(readFileSync(join(plain, "log"), "utf8"), /^args: places deDE --bump=patch --icon=$/m);
+});
+
 test("a promote runs cli.mjs promote on the input the site handed over, which it leaves in the run's directory", async () => {
   const tools = fakeTools(`process.exit(9);`);
   writeFileSync(join(tools, "scripts/manager/cli.mjs"), `console.log("cli: " + process.argv.slice(2).join(" "));`);

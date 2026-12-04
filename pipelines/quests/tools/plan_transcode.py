@@ -25,6 +25,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import mutagen.mp3  # noqa: E402
+import mutagen.oggvorbis  # noqa: E402
 
 from tts_cli.ignores import DEFAULT_IGNORED_PATH, ignored_files  # noqa: E402
 from tts_cli.corpus import DEFAULT_CORPUS_PATH, load_corpus  # noqa: E402
@@ -48,6 +49,20 @@ def plan_action(kbps: int, source_extension: str, target_extension: str,
     if source_extension != target_extension:
         return "encode"
     return "encode" if kbps > threshold else "copy"
+
+
+def plan_clip(path: str, target_extension: str, threshold: int = DEFAULT_THRESHOLD) -> tuple:
+    """`(kbps, action)` for one master in the store.
+
+    A team's imported clip is kept as the Ogg it came as, under the store's .mp3 name. It is
+    always encoded: a copy keeps the name, so it would ship as an Ogg called .mp3.
+    """
+    with open(path, "rb") as f:
+        ogg = f.read(4) == b"OggS"
+    if ogg:
+        return round(mutagen.oggvorbis.OggVorbis(path).info.bitrate / 1000), "encode"
+    kbps = round(mutagen.mp3.MP3(path).info.bitrate / 1000)
+    return kbps, plan_action(kbps, os.path.splitext(path)[1], target_extension, threshold)
 
 
 def main() -> None:
@@ -81,9 +96,7 @@ def main() -> None:
             path = os.path.join(directory, name)
             with open(path, "rb") as f:
                 digest = hashlib.md5(f.read()).hexdigest()
-            kbps = round(mutagen.mp3.MP3(path).info.bitrate / 1000)
-
-            action = plan_action(kbps, os.path.splitext(name)[1], target, args.threshold)
+            kbps, action = plan_clip(path, target, args.threshold)
             encode += action == "encode"
             copy += action == "copy"
             print(f"{digest}\t{kbps}\t{action}\t{rel}")

@@ -1,6 +1,6 @@
 /**
  * The team a person works as in each language, from team_member; for a site owner, the team
- * the acting cookie picks wins. Outside a request (worker, script, approval for someone else),
+ * the page's address names wins. Outside a request (worker, script, approval for someone else),
  * name the person with asActor or the team with asTeams: otherwise a language with several teams
  * has none to work as.
  */
@@ -52,7 +52,7 @@ export async function asActor<T>(userId: string, work: () => Promise<T>): Promis
 /**
  * The session's person's teams; for a site owner, siteOwnerTeams', the role read from the session on every request. Both loaded on first use, not
  * imported: the session reaches lib/auth, whose activity hook reaches lib/teams/store, which
- * imports this module, and the cookie's module imports lib/teams/store. A script or the worker
+ * imports this module, and the address's module imports lib/teams/store. A script or the worker
  * never loads them.
  */
 const sessionTeams = cache(async (): Promise<Teams> => {
@@ -61,12 +61,12 @@ const sessionTeams = cache(async (): Promise<Teams> => {
   if (!session) return NONE;
   const member = await memberTeams(session.user.id);
   if (!isAdmin(session.user.role)) return member;
-  const { siteOwnerTeams } = await import("./acting-cookie");
+  const { siteOwnerTeams } = await import("./address-team");
   return siteOwnerTeams(member);
 });
 
 /** Next's refusal of headers() where there is no request: the worker, a script, a test. */
-function outsideRequest(error: unknown): boolean {
+export function outsideRequest(error: unknown): boolean {
   return error instanceof Error && error.message.includes("was called outside a request scope");
 }
 

@@ -8,7 +8,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 
-import { send, useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 
 /** `<slot>-v<n>/` folders and the files of theirs the import keeps; the live takes are the site's own. */
 const VERSION_DIR = /(^|\/)([a-z]+(?:-[a-z0-9]+)+-v\d+)\/(meta\.json|preview\d+\.mp3|line\d+\.mp3)$/;
@@ -50,6 +50,7 @@ export async function pick(files: Iterable<File>): Promise<Picked> {
 export default function ImportForm() {
   const t = useUiText().voiceDesign;
   const { lang } = useWorkbench();
+  const place = useWorkbenchPlace();
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<string[]>([]);
 
@@ -76,7 +77,7 @@ export default function ImportForm() {
         for (const file of folder) form.append("files", file, `${name}/${file.name}`);
         form.append("reviews", JSON.stringify(reviews[name] ?? []));
         try {
-          const result = await send<{ imported: boolean }>(withLang(lang, "/api/voices/design/import"), { body: form });
+          const result = await send<{ imported: boolean }>(withLang(place, "/api/voices/design/import"), { body: form });
           setLog((lines) => [...lines, fill(result.imported ? t.imported : t.importSkipped, { name })]);
         } catch (err) {
           setLog((lines) => [...lines, `${name}: ${err instanceof Error ? err.message : String(err)}`]);

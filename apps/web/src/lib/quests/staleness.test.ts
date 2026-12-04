@@ -11,7 +11,7 @@ const { closeDb } = await import("@/lib/db");
 const { asSystem } = await import("@/lib/teams/testing");
 const { audioRelPath, fileIndex } = await import("@/lib/audio");
 const { lineIndex } = await import("@/lib/quests/catalogue");
-const { fileDefaults } = await import("@/lib/generation/files");
+const { fileDefaults, takeHash } = await import("@/lib/generation/files");
 const { spokenHash } = await import("@/lib/generation/spoken-hash");
 const { applyPronunciation } = await import("@/lib/generation/pronunciation");
 const { accentTagged } = await import("@/lib/generation/narration");
@@ -124,6 +124,19 @@ describe("staleFiles", () => {
 
     await writeOverride("enUS", file, LINE, "Something else entirely.", null);
     expect(await staleFiles([file])).toEqual(new Set([file]));
+  });
+
+  it("catches a fish.audio take of several voices made as one request, and clears with one made after", async () => {
+    const text = "Excellent.\n\n<He opens the note.>\n\nThere we are.";
+    await writeOverride("enUS", file, LINE, text, null);
+    const shaped = SHAPE.fish(applyPronunciation(text, fileDefaults().rules), undefined);
+
+    await liveTake(spokenHash(shaped), "fish");
+    expect(await staleFiles([file])).toEqual(new Set([file]));
+
+    await asSystem.query(`delete from "take" where "file" = $1 and "version" = 9999`, [file]);
+    await liveTake(takeHash(shaped, "fish", (await fileIndex()).get(file)!.voice, {}, undefined), "fish");
+    expect(await staleFiles([file])).toEqual(new Set());
   });
 
   it("catches a take made before its NPC had a direction, and clears with one made after", async () => {
