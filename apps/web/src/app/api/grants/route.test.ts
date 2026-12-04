@@ -98,7 +98,7 @@ describe("/api/grants", () => {
 
   it("lets a language admin give the team's edit", async () => {
     expect((await put(["edit"])).status).toBe(200);
-    expect(await grantsOf(target.id)).toEqual([{ lang: "deDE", capability: "edit" }]);
+    expect(await grantsOf(target.id)).toEqual([{ lang: "deDE", capability: "edit", teamKind: "ai" }]);
   });
 
   it("lets a site owner appoint, and a language admin not dismiss", async () => {
@@ -181,7 +181,7 @@ describe("/api/grants", () => {
       expect(response.status).toBe(200);
       expect((await response.json()).invited).toBe(false);
       expect(sent).toHaveLength(0);
-      expect(await grantsOf(target.id)).toContainEqual({ lang: "deDE", capability: "edit" });
+      expect(await grantsOf(target.id)).toContainEqual({ lang: "deDE", capability: "edit", teamKind: "ai" });
     });
 
     it("revokes an open invite for an address that has an account, as it grants", async () => {
