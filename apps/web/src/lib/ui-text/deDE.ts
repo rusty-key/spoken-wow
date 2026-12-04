@@ -1622,7 +1622,7 @@ const deDE: Dictionary = {
     moveVoiceActors: "Sprecher hierher verschieben",
     moveVoiceActorsFor: "Die Sprecher von {lang} nach {slug} verschieben",
     moveVoiceActorsTitle: "Die Sprecher von {lang} nach {team} verschieben?",
-    moveVoiceActorsBody: "Alle im Hauptteam von {lang}, deren einzige Rolle Sprecher ist, wechseln hierher, mit allen Aufnahmen in {lang}. Dieses Team bekommt eine Kopie der Textkorrekturen und Ignorierungen. Wer noch eine andere Rolle hat, bleibt.",
+    moveVoiceActorsBody: "Alle im Team von {lang} mit den einfachen Paketen, deren einzige Rolle Sprecher ist, wechseln hierher, mit den Aufnahmen dieses Teams. Dieses Team bekommt eine Kopie der Textkorrekturen und Ignorierungen. Wer noch eine andere Rolle hat, bleibt.",
     move: "Verschieben",
     movedSummary: "{moved} Personen und {recordings} Aufnahmen verschoben, {overrides} Textkorrekturen und {ignores} Ignorierungen kopiert.",
     keptHeading: "Diese Personen haben noch eine andere Rolle und sind geblieben. Verschiebe sie bei Bedarf von Hand:",

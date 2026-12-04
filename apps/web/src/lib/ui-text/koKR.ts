@@ -1617,7 +1617,7 @@ const koKR: Dictionary = {
     moveVoiceActors: "성우를 이 팀으로 옮기기",
     moveVoiceActorsFor: "{lang} 성우를 {slug}(으)로 옮기기",
     moveVoiceActorsTitle: "{lang} 성우를 {team}(으)로 옮길까요?",
-    moveVoiceActorsBody: "{lang} 기본 팀에서 역할이 성우뿐인 사람은 모두 {lang} 녹음 전부와 함께 이 팀으로 옮겨집니다. 이 팀은 텍스트 수정과 무시 목록의 사본을 받습니다. 다른 역할도 있는 사람은 그대로 남습니다.",
+    moveVoiceActorsBody: "{lang}에서 일반 팩을 가진 팀의 역할이 성우뿐인 사람은 모두 그 팀의 녹음과 함께 이 팀으로 옮겨집니다. 이 팀은 텍스트 수정과 무시 목록의 사본을 받습니다. 다른 역할도 있는 사람은 그대로 남습니다.",
     move: "옮기기",
     movedSummary: "{moved}명과 녹음 {recordings}개를 옮기고, 텍스트 수정 {overrides}개와 무시 {ignores}개를 복사했습니다.",
     keptHeading: "다음 사람들은 다른 역할도 있어서 남았습니다. 필요하면 직접 옮기세요:",
