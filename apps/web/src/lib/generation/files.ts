@@ -20,6 +20,7 @@ import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
 import { directionFor, segmentDirection, segments, slotOf, type Segment } from "./narration";
+import { endsPartWithColon } from "./fish-tts";
 import { applyPronunciation } from "./pronunciation";
 import type { Provider } from "./providers";
 import { SHAPE } from "./speakers/shape";
@@ -136,6 +137,13 @@ export function shapedText(
  */
 const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
 
+/**
+ * Added to the hash of a fish.audio line with a request ending in a colon, which is sent with a
+ * full stop instead. A take made from the colon may have words nobody wrote after it, and the
+ * text alone cannot tell it from one made since. Changing it marks every such take outdated.
+ */
+const FISH_CLOSING_COLON = "\u0000fish:closing-colon-sent-as-stop";
+
 export type DirectedTurn = Segment & { slot: string; instructions: string | undefined };
 
 /**
@@ -177,6 +185,11 @@ export function takeHash(
   }
   if (provider !== "fish") return spokenHash(shaped);
   // A line of one voice was always sent bare, so its takes never had the sound.
-  const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));
-  return spokenHash(slots.size > 1 ? shaped + FISH_LAYOUT : shaped);
+  const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
+  const several = new Set(parts.map((part) => part.speaker)).size > 1;
+  // The turns the line is sent as: the whole text for one voice, a turn per segment for more.
+  const turns = several ? parts : [{ text: shaped, speaker: voice }];
+  return spokenHash(
+    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(turns) ? FISH_CLOSING_COLON : ""),
+  );
 }
