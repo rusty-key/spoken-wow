@@ -599,8 +599,14 @@ English's voice actors into their own team is done on the site, once, after the 
    Decide for each whether they move by hand.
 4. **Run it once.** A second run copies overrides and ignores again, and refuses with a conflict
    when both teams hold the same recording version of a file.
-5. **Name the admin later**, from the team's members page. Until then a site owner runs the team.
-6. **Release** from the team's own page. `SPOKEN_TEAM_RELEASES=1` is already set in production.
+5. **Connect a bucket or switch off Own storage.** A team founded on `/back/teams` keeps its audio
+   in its own bucket (Own storage on). Until a bucket is connected and switched on, every voice
+   actor upload and every release encode is refused. Untick Own storage for the voice actor team
+   on `/back/teams`, or connect a bucket, before moving actors or releasing.
+6. **Name the admin later**, from the team's members page. Until then a site owner runs the team.
+7. **Release** from the team's own page. `SPOKEN_TEAM_RELEASES=1` is already set in production.
+   After the split, English's Acted overlays (`make <section>-acted LOCALE=enUS`) have no
+   recordings to read and are not released again.
 
 ### Several teams in a language
 
