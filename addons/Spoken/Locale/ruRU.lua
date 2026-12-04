@@ -279,5 +279,6 @@ L.REASON_MODULE_OFF_FMT = "Включите «%1$s» в разделе «Что 
 L.WAITING_TITLE = "Далее"
 L.DIALOGUE_REPORT_PROBLEM = "Сообщить о проблеме"
 L.FEEDBACK_INVITE_FMT = "Оцените будущие голоса: %s"
+L.CONTENT_NEEDS_UPDATE = "Для %s нужна более новая версия Spoken. Обновите Spoken, чтобы им пользоваться."
 L.FEEDBACK_HELP = "Отзыв о будущих голосах"
 L.OPT_HIDE_FEEDBACK = "Скрыть отзыв о голосах"
