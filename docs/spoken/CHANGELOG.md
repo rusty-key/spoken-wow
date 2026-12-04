@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Subtitles Only can highlight words as they appear at the pace of the voice.**
+  *([anon1231823](https://github.com/anon1231823))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**

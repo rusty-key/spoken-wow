@@ -105,7 +105,6 @@ L.REASON_VOICE_CHANNEL = "Las voces de Spoken suenan por este sonido, así que n
 L.REASON_DIALOG_CHANNEL = "Las voces de Spoken suenan por el mismo sonido que las de los PNJ, así que esto las silenciaría también. Cambia «Volumen controlado por» para usar esto."
 L.REASON_DIALOG_MUTED = "«Silenciar voces de PNJ» está activado, así que las voces de los PNJ ya están en silencio mientras Spoken lee."
 L.REASON_TYPEWRITER = "Activa «Ir escribiendo el texto» para usar esto."
-L.REASON_UNTYPED = "Desactiva «Ir escribiendo el texto» para usar esto con subtítulos."
 
 -- Display: narrator style
 L.OPT_PLAYER_STYLE = "Estilo del narrador"

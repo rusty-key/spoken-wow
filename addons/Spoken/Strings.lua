@@ -40,7 +40,6 @@ L = {
     TRANSCRIPT_BY_WORD = "Word",
     TRANSCRIPT_BY_LETTER = "Letter",
     REASON_TYPEWRITER = "Turn on Type Words Out to use this.",
-    REASON_UNTYPED = "Turn off Type Words Out to use this with subtitles.",
     OPT_SECTION_PROFILES = "Profiles",
     OPT_PROFILE = "Profile",
     OPT_PROFILE_NEW = "New Profile",

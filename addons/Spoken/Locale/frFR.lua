@@ -116,7 +116,6 @@ L.TRANSCRIPT_BY_LETTER = "Lettre"
 L.REASON_NARRATOR = "Activez l'option Afficher le narrateur pour utiliser ceci."
 L.REASON_SUBTITLE_NAME = "Activez l'option Afficher le nom et le titre pour utiliser ceci."
 L.REASON_TYPEWRITER = "Activez l'option Effet machine à écrire pour utiliser ceci."
-L.REASON_UNTYPED = "Désactivez l'option Effet machine à écrire pour utiliser ceci avec les sous-titres."
 
 -- Subtitles
 L.OPT_SUBTITLE_SIZE = "Taille des sous-titres"

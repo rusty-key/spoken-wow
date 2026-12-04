@@ -61,8 +61,8 @@ Expect("...and back down when subtitles return", typing.layoutY, subtitlesTop)
 local lit = Row(home, "Highlight Words")
 local words = env.Addon.db.profile.Transcript
 words.Typewriter = true; Options:UpdateRows()
-Expect("subtitles have Highlight Words, waiting while their words are typed out", tostring(Shown(lit)) .. " "
-    .. tostring(lit.layoutReason), "true " .. tostring(L.REASON_UNTYPED))
+Expect("subtitles keep Highlight Words while their words are typed out", tostring(Shown(lit)) .. " "
+    .. tostring(lit.layoutReason), "true nil")
 words.Typewriter = false; Options:UpdateRows()
 Expect("...and live with them shown whole", lit.layoutReason, nil)
 words.Typewriter = true; Options:UpdateRows()
