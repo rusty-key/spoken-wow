@@ -22,12 +22,14 @@ const SECTIONS = {
 
 // The .toc keys a release adds (scripts/manager/release-pack.mjs), which the addon reads: the
 // team of a pack carrying a slug, the names of a language Spoken does not build in
-// (addons/Spoken/Languages.lua), and the team's donation link and name, which publish.mjs also lists.
+// (addons/Spoken/Languages.lua), a voice actor team's actors, as an acted pack names them, and the
+// team's donation link and name, which publish.mjs also lists.
 const TOC_KEYS = {
   team: "X-Spoken-Team",
   teamName: "X-Spoken-TeamName",
   languageName: "X-Spoken-LanguageName",
   languageNative: "X-Spoken-LanguageNative",
+  actors: "X-Spoken-Actors",
   donation: "X-Spoken-Donation",
   donationName: "X-Spoken-DonationName",
 };

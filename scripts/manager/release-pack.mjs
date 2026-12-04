@@ -13,14 +13,14 @@ import { derivedFolders, findPack, loadPacks, managerFolders, packsFor, packSlug
 import { keepsCommittedFolder } from "./stage-pack.mjs";
 
 /**
- * `team` is releaseTeam's (release-team.mjs). The plan:
+ * `team` is releaseTeam's (release-team.mjs), with a voice actor team's `actors` (liveActors). The plan:
  *
  * - `folders`: `{ folder, section, lang, pack, title, version, team, authors }` each. `title` null keeps
  *   the build's own (English's quests packs); `version` null is English's, from its changelog
  *   (quests) or its .toc; `team` is the one index-v2.json lists the pack under (listedTeam), and
  *   `authors` the names it credits the pack to.
  * - `toc`: the .toc keys the release adds (stage-pack.mjs tocExtra): a derived pack's team and
- *   language, and any pack's donation link with its team's name.
+ *   language, a voice actor team's actors, and any pack's donation link with its team's name.
  * - `readmePage`: the store page whose body is the README, or null to keep the folder's own.
  * - `badgeOptional`: with no badge drawn for its language the pack wears English's mark, where a
  *   page pack's missing badge is an error.
@@ -28,8 +28,9 @@ import { keepsCommittedFolder } from "./stage-pack.mjs";
 export function releasePlan(section, lang, team, packs = loadPacks()) {
   const pages = managerFolders(packs).filter((p) => p.section === section && p.lang === lang);
   const plan = team.packName === "plain" && pages.length > 0 ? pagePlan(section, lang, team, pages, packs) : derivedPlan(section, lang, team, packs);
+  let toc = team.kind === "va" ? { ...plan.toc, actors: team.actors.join(", ") } : plan.toc;
   // An official team's plain packs name no team, so the link carries the name to thank.
-  const toc = team.donation ? { ...plan.toc, donation: team.donation, donationName: team.name } : plan.toc;
+  if (team.donation) toc = { ...toc, donation: team.donation, donationName: team.name };
   return { ...plan, toc, folders: plan.folders.map((f) => ({ ...f, authors: team.authors })) };
 }
 

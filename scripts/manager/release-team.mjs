@@ -25,7 +25,7 @@ export async function releaseTeam(db, lang, slug = null) {
   );
   if (languages.length === 0) throw new Error(`${lang} is not a language`);
   const { rows } = await db.query(
-    `select t."id", t."slug", t."name", t."official", tl."packName", d."url" as "donation"
+    `select t."id", t."slug", t."name", t."official", t."kind", tl."packName", d."url" as "donation"
        from "team" t join "team_language" tl on tl."teamId" = t."id"
        left join "pack_donation" d on d."teamId" = t."id" and d."lang" = tl."lang"
       where tl."lang" = $1 and ($2::text is null or t."slug" = $2)`,
@@ -41,6 +41,7 @@ export async function releaseTeam(db, lang, slug = null) {
     name: team.name,
     official: team.official,
     packName: team.packName,
+    kind: team.kind,
     donation: team.donation,
     authors: await teamAuthors(db, team.id, lang),
     language: { code: language.code, name: language.name, native: language.native, client: language.client },
@@ -69,6 +70,19 @@ export async function teamAuthors(db, teamId, lang) {
   );
   // JavaScript's trim, not btrim: a name of ideographic spaces is blank too.
   return rows.map(({ name }) => name.trim()).filter((name) => name && !TEST_NAME.test(name));
+}
+
+/**
+ * The actors a voice actor team's pack of `section` in `lang` credits: whoever made a recording it
+ * ships, once each, in the order they first recorded one of those, as an acted pack credits them
+ * (scripts/audio/acted.mjs creditsOf).
+ */
+export async function liveActors(db, section, lang, teamId) {
+  const { rows } = await db.query(
+    `select "credit" from live_clip($1, $2, $3::uuid) where "recorded" group by "credit" order by min("createdAt"), "credit"`,
+    [section, lang, teamId],
+  );
+  return rows.map(({ credit }) => credit);
 }
 
 /**
