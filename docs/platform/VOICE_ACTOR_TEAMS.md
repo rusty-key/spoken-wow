@@ -1,6 +1,6 @@
 # Voice actor teams
 
-Design, 2026-12-04. Not yet planned or built. Builds on [`TEAMS.md`](TEAMS.md).
+Design, 2026-12-04. Built. Builds on [`TEAMS.md`](TEAMS.md).
 
 ## Why
 
@@ -78,7 +78,7 @@ The first one splits the voice actors out of English's core team into an English
 ### Data
 
 - `team.kind text not null default 'ai' check (kind in ('ai','va'))`, frozen by a trigger.
-- The founding form for site owners (`teams/found.ts`, `/admin/teams`) and team requests take a
+- The founding form for site owners (`teams/found.ts`, `/back/teams`) and team requests take a
   kind, defaulting to `ai`.
 
 ### Gates
@@ -109,7 +109,7 @@ The first one splits the voice actors out of English's core team into an English
    owner runs it until a VA admin is named. Site owners act in any team without being members, so
    the one-team rule does not block them. *(User: the site owner runs it for now and reassigns it
    later.)*
-2. A site owner action on `/admin/teams` moves members from the core team to the VA team. It
+2. A site owner action on `/back/teams`, "Move voice actors here", moves members from the core team to the VA team. It
    moves only people whose only role there is `record`. Anyone who also holds another role stays,
    and the action lists them for the site owner to decide. *(User.)*
 3. The same action moves every `recording` row of the core team in the language, every version, to
@@ -119,10 +119,15 @@ The first one splits the voice actors out of English's core team into an English
 4. The VA team starts with a copy of the core team's text overrides and ignores in the language,
    so the text it shows matches what the actors read. *(My call.)*
 
-## Left to the builder
+## What the builder chose
 
-- How the builders choose between takes and recordings (one query per source, or a view).
-- Word times and shown text for recorded lines, which takes carry and recordings do not.
-- Whether the move action copies or moves the recordings' archive objects. Nothing deletes from
-  `recordings/`, so a move only changes rows.
-- Test coverage: a gate test per AI route for a VA team, and a release golden for a VA pack.
+- Builders read one SQL function, `live_clip` (migration 0155), which returns a team's live takes
+  or, for a VA team, its live recordings, one row per file. It also returns the upload's format,
+  which a recording needs for encoding.
+- A recorded line has no word times and no shown text. Both are null.
+- The split moves rows only. Audio is found by its hash in whichever bucket holds it, so nothing
+  in `recordings/` is copied or deleted.
+- The split is for one run. Run again, it copies overrides and ignores again, and it refuses
+  with a conflict when the VA team already has a version of a recording that the core team also
+  has.
+- Tests: a gate test per AI route for a VA team, and a release golden for a VA pack.
