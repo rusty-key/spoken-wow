@@ -34,14 +34,23 @@ async function stagedToc(section, plan) {
 test("a voice actor team's pack credits the actors whose recordings ship", async () => {
   const plan = releasePlan("places", "enUS", actors("va"));
   assert.equal(plan.toc.actors, "A, B");
-  assert.match(await stagedToc("places", plan), /^## X-Spoken-Actors: A, B$/m);
+  const toc = await stagedToc("places", plan);
+  assert.match(toc, /^## X-Spoken-Actors: A, B$/m);
+  // Author too, as an acted pack credits them.
+  assert.deepEqual(toc.match(/^## Author:.*$/gm), ["## Author: rusty, A, B"]);
   const quests = releasePlan("quests", "enUS", actors("va"));
-  assert.ok(buildArgs("enUS", quests, { changelogVersion: "9.9.9", localeText: "LOCALE_TEXT" })
-    .every(({ args }) => args.join("\n").includes("--toc-extra\nX-Spoken-Actors=A, B")));
+  for (const { args } of buildArgs("enUS", quests, { changelogVersion: "9.9.9", localeText: "LOCALE_TEXT" })) {
+    assert.ok(args.join("\n").includes("--toc-extra\nX-Spoken-Actors=A, B"), args.join(" "));
+    assert.ok(args.join("\n").includes("--author\nrusty, A, B"), args.join(" "));
+  }
 });
 
 test("an AI team's pack names no actors", async () => {
   const plan = releasePlan("places", "enUS", actors("ai"));
   assert.equal(plan.toc.actors, undefined);
-  assert.doesNotMatch(await stagedToc("places", plan), /X-Spoken-Actors/);
+  const toc = await stagedToc("places", plan);
+  assert.doesNotMatch(toc, /X-Spoken-Actors/);
+  assert.deepEqual(toc.match(/^## Author:.*$/gm), ["## Author: rusty"]);
+  const quests = releasePlan("quests", "enUS", actors("ai"));
+  for (const { args } of buildArgs("enUS", quests, { changelogVersion: "9.9.9" })) assert.ok(!args.includes("--author"));
 });
