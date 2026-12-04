@@ -381,13 +381,18 @@ local function GetVisibleQuestEvent()
     return lastQuestEvent
 end
 
+local DIALOGUEUI_PANELS = { QUEST_DETAIL = "QuestFrameDetailPanel", QUEST_PROGRESS = "QuestFrameProgressPanel", QUEST_COMPLETE = "QuestFrameRewardPanel" }
+
 --- Whether `questID`'s own dialog is still open in one of the given panels. QUEST_FINISHED also
 --- fires as one panel gives way to the next, so a window that is still up after the grace period
 --- only keeps a line if it shows the same quest; another quest's window means the player left.
 local function IsQuestDialogOpen(questID, ...)
+    -- DialogueUI leaves these panels hidden: the page its window shows stands in for the game's panel.
+    local shownByDialogueUI = _G[DIALOGUEUI_PANELS[Utils:DialogueUIPage()] or ""]
     local open = false
     for i = 1, select("#", ...) do
-        if IsFrameVisible(select(i, ...)) then
+        local panel = select(i, ...)
+        if IsFrameVisible(panel) or (shownByDialogueUI and panel == shownByDialogueUI) then
             open = true
             break
         end

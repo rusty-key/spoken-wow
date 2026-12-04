@@ -10,6 +10,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nucabe](https://github.com/Nucabe))*
 - **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
   after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
+- **With Stop When Window Closes on, progress text keeps reading on DialogueUI's reward page,**
+  and quest offers in DialogueUI read to the end. *([vlex26](https://github.com/vlex26))*
 
 ## 3.13.2 — 2026-11-27
 
