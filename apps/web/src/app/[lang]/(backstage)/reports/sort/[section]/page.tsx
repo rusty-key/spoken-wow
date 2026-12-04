@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { can, isAdmin } from "@/lib/permissions";
+import { canHere } from "@/lib/teams/kind";
 import { queuesOf } from "@/lib/reports/reports";
 import { sortQueue } from "@/lib/reports/sort";
 import { latestPackVersions } from "@/lib/releases/store";
@@ -37,7 +38,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string;
   ]);
   const groups = sortQueue(reports, skipped);
   const addressLines = section === "quests" ? await linesOfAddresses(groups, lang) : {};
-  const canRegenerate = can(viewer, "regenerate", lang);
+  const canRegenerate = await canHere(viewer, "regenerate", lang);
 
   return (
     <SortQueue

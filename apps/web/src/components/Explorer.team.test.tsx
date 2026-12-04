@@ -171,6 +171,8 @@ test("a voice actor team's explorer offers no regenerating and polls no queue", 
   await screen.findByRole("button", { name: "All 12" });
 
   expect(screen.queryByRole("button", { name: /Regenerate all 12/ })).toBeNull();
+  // Triage is not AI: a voice actor team keeps its reports.
+  expect(screen.getByRole("button", { name: /^Reported/ })).not.toBeNull();
   expect(urls().some((url) => url.includes("/api/regenerate/queue") || url.includes("/api/generation/status"))).toBe(false);
   await userEvent.setup().click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
   expect(named(/^Report /)).toHaveLength(1);

@@ -7,21 +7,31 @@ import type { Lang } from "@/lib/lang";
 import { asTeam } from "./acting";
 import { aiAllowedIn, aiLangs } from "./kind";
 import { forgetTeams } from "./store";
-import { dropTeam, newTeamIn, randomLang } from "./testing";
+import { dropLang, dropTeam, newTeamIn, randomLang, uniqueLang } from "./testing";
 
 let lang: Lang;
+let teams: string[];
 let ai: string;
 let va: string;
 
+// A real language row, dropped with its teams: a voice actor team left voicing a language makes
+// every later test's site owner read who is acting there.
 beforeEach(async () => {
-  lang = randomLang();
+  teams = [];
+  lang = await uniqueLang();
   ai = await newTeamIn(lang, true, "kind-ai");
+  teams.push(ai);
   va = await newTeamIn(lang, false, "kind-va", "va");
+  teams.push(va);
 });
 
 afterEach(async () => {
-  for (const team of [ai, va]) await dropTeam(team);
-  forgetTeams();
+  try {
+    for (const team of teams) await dropTeam(team);
+  } finally {
+    await dropLang(lang);
+    forgetTeams();
+  }
 });
 
 afterAll(closeDb);

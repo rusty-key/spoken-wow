@@ -21,7 +21,12 @@ vi.mock("@/lib/session", () => ({ currentSession: async () => mocks.session }));
 vi.mock("@/lib/generation/boot", () => ({ ensureQueueRunning: () => {} }));
 vi.mock("@/lib/teams/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/teams/store")>();
-  return { ...actual, sharedLangs: vi.fn(actual.sharedLangs), freshOwners: vi.fn(actual.freshOwners) };
+  return {
+    ...actual,
+    sharedLangs: vi.fn(actual.sharedLangs),
+    freshOwners: vi.fn(actual.freshOwners),
+    voiceActorLangs: vi.fn(actual.voiceActorLangs),
+  };
 });
 vi.mock("./queue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./queue")>();
@@ -31,7 +36,7 @@ vi.mock("./queue", async (importOriginal) => {
 import { GET } from "@/app/api/regenerate/queue/route";
 import { closeDb } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
-import { forgetTeams, freshOwners, sharedLangs, type TeamId } from "@/lib/teams/store";
+import { forgetTeams, freshOwners, sharedLangs, voiceActorLangs, type TeamId } from "@/lib/teams/store";
 import {
   addMember,
   asSystem,
@@ -216,7 +221,9 @@ describe("GET /api/regenerate/queue", () => {
   });
 
   it("passes no teams and reads no owners when no language has a second team", async () => {
+    // No language with a second team, and so none a voice actor team shares, whatever else the database holds.
     vi.mocked(sharedLangs).mockResolvedValueOnce(new Set());
+    vi.mocked(voiceActorLangs).mockResolvedValueOnce(new Set());
     const seen = (await (await get()).json()) as QueueSnapshot;
     expect(freshOwners).not.toHaveBeenCalled();
     expect(vi.mocked(snapshot).mock.calls[0][1]).not.toHaveProperty("teams");

@@ -865,7 +865,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
           onQuery={setQuery}
           onFilters={updateFilters}
           onClearAll={clearAll}
-          canTriage={showRegenerate}
+          canTriage={canTriage}
           madeBy={result?.madeBy}
           recordable={showRecordings}
           counts={result?.counts}
