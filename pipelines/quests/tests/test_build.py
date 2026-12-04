@@ -234,7 +234,7 @@ def test_toc_carries_extra_keys_after_its_header():
 
 
 def test_toc_credits_its_author_after_the_version():
-    # A voice actor team's pack credits its actors, as the acted packs do.
+    # A voice actor team's pack credits its actors.
     toc = module_toc("Mod", ["a.lua"], version="1.2.3", author="rusty, Ada")
 
     assert "## Version: 1.2.3\n## Author: rusty, Ada\n" in toc

@@ -66,8 +66,7 @@ export async function teamAuthors(db, teamId, lang) {
 
 /**
  * The actors a voice actor team's pack of `section` in `lang` credits: whoever made a recording it
- * ships, once each, in the order they first recorded one of those, as an acted pack credits them
- * (scripts/audio/acted.mjs creditsOf).
+ * ships, once each, in the order they first recorded one of those.
  */
 export async function liveActors(db, section, lang, teamId) {
   const { rows } = await db.query(

@@ -20,9 +20,9 @@ const SECTIONS = {
   },
 };
 
-// The .toc keys a pack adds (scripts/manager/release-pack.mjs), which the addon reads: the team of
+// The .toc keys a pack adds which the addon reads: the team of
 // a pack carrying a slug, the names of a language Spoken does not build in
-// (addons/Spoken/Languages.lua), and a voice actor team's actors, as an acted pack names them.
+// (addons/Spoken/Languages.lua), and a voice actor team's actors.
 const TOC_KEYS = {
   team: "X-Spoken-Team",
   teamName: "X-Spoken-TeamName",
@@ -71,7 +71,7 @@ export function rewriteToc(text, { folder, title, version, lang, tocPrefix, lang
 const notHidden = (path) => !basename(path).startsWith(".") && !path.endsWith(".part");
 
 /**
- * `plan` is releasePlan's (release-pack.mjs), of the section's one folder; `readme` the README's
+ * `plan` is releasePlan's, of the section's one folder; `readme` the README's
  * text, or null to keep English's.
  */
 export async function stagePack(section, lang, { root, plan, readme = null }) {
