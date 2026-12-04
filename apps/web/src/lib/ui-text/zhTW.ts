@@ -1631,7 +1631,7 @@ const zhTW: Dictionary = {
     moveVoiceActors: "把配音員移到這裡",
     moveVoiceActorsFor: "把{lang}的配音員移到{slug}",
     moveVoiceActorsTitle: "把{lang}的配音員移到{team}？",
-    moveVoiceActorsBody: "{lang}主團隊中唯一角色是配音員的人都會移到這裡，連同{lang}的全部錄音。本團隊會得到其文字修改和忽略的副本。還有其他角色的人留在原處。",
+    moveVoiceActorsBody: "{lang}中提供一般語音包的團隊裡，唯一角色是配音員的人都會移到這裡，連同該團隊的錄音。本團隊會得到其文字修改和忽略的副本。還有其他角色的人留在原處。",
     move: "移動",
     movedSummary: "已移動{moved}人和{recordings}筆錄音，複製了{overrides}筆文字修改和{ignores}筆忽略。",
     keptHeading: "這些人還有其他角色，所以留下了。如有需要請手動移動：",

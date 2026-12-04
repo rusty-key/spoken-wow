@@ -1641,7 +1641,7 @@ const esES: Dictionary = {
     moveVoiceActors: "Traer aquí a los actores de voz",
     moveVoiceActorsFor: "Pasar los actores de voz de {lang} a {slug}",
     moveVoiceActorsTitle: "¿Pasar los actores de voz de {lang} a {team}?",
-    moveVoiceActorsBody: "Todos los del equipo principal de {lang} cuyo único rol es actor de doblaje pasan aquí, con todas las grabaciones de {lang}. Este equipo recibe una copia de sus correcciones de texto y líneas ignoradas. Quien tenga otro rol se queda.",
+    moveVoiceActorsBody: "Todos los del equipo de {lang} con los packs simples cuyo único rol es actor de doblaje pasan aquí, con las grabaciones de ese equipo. Este equipo recibe una copia de sus correcciones de texto y líneas ignoradas. Quien tenga otro rol se queda.",
     move: "Pasar",
     movedSummary: "Se pasaron {moved} personas y {recordings} grabaciones, y se copiaron {overrides} correcciones de texto y {ignores} líneas ignoradas.",
     keptHeading: "Estas personas tienen otro rol, así que se quedaron. Pásalas a mano si hace falta:",

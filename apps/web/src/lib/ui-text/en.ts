@@ -1011,7 +1011,7 @@ export const EN = {
     moveVoiceActors: "Move voice actors here",
     moveVoiceActorsFor: "Move the {lang} voice actors into {slug}",
     moveVoiceActorsTitle: "Move the {lang} voice actors into {team}?",
-    moveVoiceActorsBody: "Everyone in the main {lang} team whose only role is voice actor moves here, with every {lang} recording. This team gets a copy of its text overrides and ignores. Anyone with another role too stays where they are.",
+    moveVoiceActorsBody: "Everyone in the {lang} team with plain packs whose only role is voice actor moves here, with that team's recordings. This team gets a copy of its text overrides and ignores. Anyone with another role too stays where they are.",
     move: "Move",
     movedSummary: "Moved {moved} people and {recordings} recordings, and copied {overrides} text overrides and {ignores} ignores.",
     keptHeading: "These people also hold another role, so they stayed. Move them by hand if they should:",

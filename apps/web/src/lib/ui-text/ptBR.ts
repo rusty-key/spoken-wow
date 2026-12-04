@@ -1641,7 +1641,7 @@ const ptBR: Dictionary = {
     moveVoiceActors: "Trazer os dubladores para cá",
     moveVoiceActorsFor: "Mover os dubladores de {lang} para {slug}",
     moveVoiceActorsTitle: "Mover os dubladores de {lang} para {team}?",
-    moveVoiceActorsBody: "Todos da equipe principal de {lang} cujo único papel é dublador vêm para cá, com todas as gravações de {lang}. Esta equipe recebe uma cópia das correções de texto e linhas ignoradas. Quem tem outro papel fica.",
+    moveVoiceActorsBody: "Todos da equipe de {lang} com os packs simples cujo único papel é dublador vêm para cá, com as gravações dessa equipe. Esta equipe recebe uma cópia das correções de texto e linhas ignoradas. Quem tem outro papel fica.",
     move: "Mover",
     movedSummary: "{moved} pessoas e {recordings} gravações movidas, {overrides} correções de texto e {ignores} linhas ignoradas copiadas.",
     keptHeading: "Estas pessoas também têm outro papel, então ficaram. Mova-as à mão se for o caso:",

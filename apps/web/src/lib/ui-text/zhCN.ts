@@ -1594,7 +1594,7 @@ const zhCN: Dictionary = {
     moveVoiceActors: "把配音演员移到这里",
     moveVoiceActorsFor: "把{lang}的配音演员移到{slug}",
     moveVoiceActorsTitle: "把{lang}的配音演员移到{team}？",
-    moveVoiceActorsBody: "{lang}主团队中唯一角色是配音员的人都会移到这里，连同{lang}的全部录音。本团队会得到其文本修改和忽略的副本。还有其他角色的人留在原处。",
+    moveVoiceActorsBody: "{lang}中提供普通语音包的团队里，唯一角色是配音员的人都会移到这里，连同该团队的录音。本团队会得到其文本修改和忽略的副本。还有其他角色的人留在原处。",
     move: "移动",
     movedSummary: "已移动{moved}人和{recordings}条录音，复制了{overrides}条文本修改和{ignores}条忽略。",
     keptHeading: "这些人还有其他角色，所以留下了。如有需要请手动移动：",

@@ -1643,7 +1643,7 @@ const frFR: Dictionary = {
     moveVoiceActors: "Déplacer les comédiens ici",
     moveVoiceActorsFor: "Déplacer les comédiens de {lang} vers {slug}",
     moveVoiceActorsTitle: "Déplacer les comédiens de {lang} vers {team} ?",
-    moveVoiceActorsBody: "Tous les membres de l'équipe principale de {lang} dont le seul rôle est comédien de doublage viennent ici, avec tous les enregistrements en {lang}. Cette équipe reçoit une copie de ses corrections de texte et lignes ignorées. Qui a un autre rôle reste.",
+    moveVoiceActorsBody: "Tous les membres de l'équipe de {lang} aux packs simples dont le seul rôle est comédien de doublage viennent ici, avec les enregistrements de cette équipe. Cette équipe reçoit une copie de ses corrections de texte et lignes ignorées. Qui a un autre rôle reste.",
     move: "Déplacer",
     movedSummary: "{moved} personnes et {recordings} enregistrements déplacés, {overrides} corrections de texte et {ignores} lignes ignorées copiées.",
     keptHeading: "Ces personnes ont aussi un autre rôle, elles sont donc restées. Déplacez-les à la main si besoin :",
