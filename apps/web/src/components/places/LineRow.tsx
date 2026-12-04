@@ -28,6 +28,7 @@ type Props<L extends ExplorerLine> = {
   line: L;
   current: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
+  showTakes: boolean;
   showMadeBy: boolean;
   /** Whether to draw the voice actor cell: the search sent recordings, so the viewer records here. */
   showRecordings: boolean;
@@ -97,6 +98,7 @@ export function LineRow<L extends ExplorerLine>({
   section,
   line,
   current,
+  showTakes,
   showMadeBy,
   showRecordings,
   onRecordingChanged,
@@ -238,39 +240,41 @@ export function LineRow<L extends ExplorerLine>({
           readables table has always had it: the point of a column is that it lines up down the
           page, and "which of these has no clip yet" is the question this screen is most
           often asked. It holds what the clip's state is, and which take that clip is. */}
-      <td className="whitespace-nowrap">
-        {/* The regeneration outcome replaces the state: once a line has just been made,
-            "no audio" is stale and confusing rather than merely redundant. */}
-        {state?.phase === "busy" ? (
-          <StateWord tone="skip">{t.catalogue.row.generating}</StateWord>
-        ) : state?.phase === "error" ? (
-          <StateWord tone="error">{state.message}</StateWord>
-        ) : state?.phase === "done" ? (
-          <StateWord tone="current">v{state.version}</StateWord>
-        ) : line.state !== "current" ? (
-          <StateWord tone={line.state}>
-            {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
-          </StateWord>
-        ) : unwritten ? null : (
-          // Which take is live, and the way to any other. The label IS the control, so
-          // there is no second icon for a history nobody knew was there.
-          <TakeSelector
-            source={section.source}
-            file={line.file}
-            version={line.take?.version ?? null}
-            canRestore={canRegenerate}
-            takes={line.take?.takes ?? 0}
-            onRestored={(version) => onRestored(line, version)}
-          />
-        )}
-        {/* Beneath the state rather than inside it: the text has not moved, so this line is
-            `current` and dirty at once, and one word cannot say both. */}
-        {line.dirty && !unwritten && (
-          <div className="text-amber-300" title={t.catalogue.row.pronunciationMovedWhy}>
-            {t.catalogue.row.pronunciationMoved}
-          </div>
-        )}
-      </td>
+      {showTakes && (
+        <td className="whitespace-nowrap">
+          {/* The regeneration outcome replaces the state: once a line has just been made,
+              "no audio" is stale and confusing rather than merely redundant. */}
+          {state?.phase === "busy" ? (
+            <StateWord tone="skip">{t.catalogue.row.generating}</StateWord>
+          ) : state?.phase === "error" ? (
+            <StateWord tone="error">{state.message}</StateWord>
+          ) : state?.phase === "done" ? (
+            <StateWord tone="current">v{state.version}</StateWord>
+          ) : line.state !== "current" ? (
+            <StateWord tone={line.state}>
+              {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            </StateWord>
+          ) : unwritten ? null : (
+            // Which take is live, and the way to any other. The label IS the control, so
+            // there is no second icon for a history nobody knew was there.
+            <TakeSelector
+              source={section.source}
+              file={line.file}
+              version={line.take?.version ?? null}
+              canRestore={canRegenerate}
+              takes={line.take?.takes ?? 0}
+              onRestored={(version) => onRestored(line, version)}
+            />
+          )}
+          {/* Beneath the state rather than inside it: the text has not moved, so this line is
+              `current` and dirty at once, and one word cannot say both. */}
+          {line.dirty && !unwritten && (
+            <div className="text-amber-300" title={t.catalogue.row.pronunciationMovedWhy}>
+              {t.catalogue.row.pronunciationMoved}
+            </div>
+          )}
+        </td>
+      )}
 
       {showMadeBy && <MadeByCell madeBy={line.madeBy} />}
       {showRecordings && (

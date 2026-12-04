@@ -178,3 +178,22 @@ test("a voice actor team's explorer offers no regenerating and polls no queue", 
   expect(named(/^Report /)).toHaveLength(1);
   expect(named(/^Regenerate/)).toHaveLength(0);
 });
+
+test("a voice actor team's explorer shows recordings, with no take or voice column", async () => {
+  const recordable = { ...result, recordable: true as const, madeBy: { models: [], authors: [] } };
+  fetchMock.mockImplementation(async (url: string) =>
+    url.startsWith("/api/quests/search") ? Response.json(recordable) : new Response("{}", { status: 404 }),
+  );
+  explorer("voice-actors", false);
+  await screen.findByRole("columnheader", { name: "Voice actor" });
+
+  expect(screen.queryByRole("columnheader", { name: "Audio" })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Made by" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Choose which of/ })).toBeNull();
+  expect(document.querySelectorAll("tbody tr:not(.cat-group) > td")).toHaveLength(document.querySelectorAll("thead th").length);
+});
+
+test("an AI team's explorer keeps the take column", async () => {
+  explorer("main-crew");
+  await screen.findByRole("columnheader", { name: "Audio" });
+});
