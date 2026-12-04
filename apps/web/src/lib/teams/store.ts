@@ -216,7 +216,7 @@ export async function actingTeamRow(
   return rows[0] ?? null;
 }
 
-/** The kind of `team`: ai when it is gone, as a team always was before kinds. */
+/** The kind of `team`: ai when it is gone, the kind that carries no restriction. */
 export async function teamKindOf(team: TeamId): Promise<TeamKind> {
   const rows = await query<{ kind: TeamKind }>(`select "kind" from "team" where "id" = $1`, [team]);
   return rows[0]?.kind ?? "ai";
