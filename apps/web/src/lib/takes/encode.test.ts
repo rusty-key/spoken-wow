@@ -420,30 +420,41 @@ describe("encoding a voice actor team's recordings", () => {
     return { lang, team, bucket, cleanup };
   }
 
-  const insertRecording = (team: string, lang: string, file: string, data: Buffer, sha256: string | null, archiveFile = "v1-rec.ogg") =>
+  const insertRecording = (
+    team: string,
+    lang: string,
+    file: string,
+    data: Buffer,
+    sha256: string | null,
+    archiveFile = "v1-rec.ogg",
+    source = "quests",
+  ) =>
     asSystem.query(
       `insert into "recording" ("teamId", "source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes", "durationSec", "credit", "sha256")
-       values ($1, 'quests', $2, $3, 'g:encode-va', 1, 'ogg', $4, $5, 1, 'Ada', $6)`,
-      [team, lang, file, archiveFile, data.byteLength, sha256],
+       values ($1, $7, $2, $3, 'g:encode-va', 1, 'ogg', $4, $5, 1, 'Ada', $6)`,
+      [team, lang, file, archiveFile, data.byteLength, sha256, source],
     );
-  const encodingOf = async (sha256: string) =>
-    (await db().query(`select "profile" from "take_encoding" where "source" = 'quests' and "sha256" = $1`, [sha256])).rows;
+  const encodingOf = async (sha256: string, source = "quests") =>
+    (await db().query(`select "profile" from "take_encoding" where "source" = $2 and "sha256" = $1`, [sha256, source])).rows;
 
-  it("encodes a live recording that has no encoding, before its team's release", async () => {
-    const { lang, team, bucket, cleanup } = await setup();
-    const data = Buffer.from(`OggS recorded ${random()}`);
-    const sha = sha256Of(data);
-    try {
-      await bucket.put(`recordings/${sha}`, data, "audio/ogg");
-      await insertRecording(team, lang, `gossip/${random()}encode-va.mp3`, data, sha);
+  it.each(["quests", "places", "readables", "bosses"] as const)(
+    "encodes a live %s recording that has no encoding, before its team's release",
+    async (source) => {
+      const { lang, team, bucket, cleanup } = await setup();
+      const data = Buffer.from(`OggS recorded ${random()}`);
+      const sha = sha256Of(data);
+      try {
+        await bucket.put(`recordings/${sha}`, data, "audio/ogg");
+        await insertRecording(team, lang, `gossip/${random()}encode-va.mp3`, data, sha, "v1-rec.ogg", source);
 
-      expect(await encodeMissingForPack("quests", lang, team)).toEqual({ encoded: 1, fresh: 1 });
-      expect(await encodingOf(sha)).toEqual([{ profile: PROFILE }]);
-    } finally {
-      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
-      await cleanup();
-    }
-  });
+        expect(await encodeMissingForPack(source, lang, team)).toEqual({ encoded: 1, fresh: 1 });
+        expect(await encodingOf(sha, source)).toEqual([{ profile: PROFILE }]);
+      } finally {
+        await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+        await cleanup();
+      }
+    },
+  );
 
   it("hashes a recording from before hashes, keeps it in the bucket and encodes it under that hash", async () => {
     const { lang, team, bucket, cleanup } = await setup();
