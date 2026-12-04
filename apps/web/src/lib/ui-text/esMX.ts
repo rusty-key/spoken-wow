@@ -53,7 +53,7 @@ const esMX: Dictionary = {
     },
     downloads: {
       lede: "Lo que los Spoken Manager descargaron de packs.spoken.quest, copiado de Cloudflare cada hora. Cloudflare toma muestras en las horas con más tráfico, así que cada cifra es una estimación.",
-      empty: "Todavía no hay cifras. El sitio las copia cuando CLOUDFLARE_ANALYTICS_TOKEN y CLOUDFLARE_ZONE_ID están configurados en el droplet.",
+      empty: "Todavía no hay cifras. Solo el droplet las copia, cada hora, cuando CLOUDFLARE_ANALYTICS_TOKEN y CLOUDFLARE_ZONE_ID están configurados ahí. Un servidor local nunca lo hace.",
       since: "Contado desde {date}.",
       addonsHeading: "Spoken",
       addonsLede: "Descargas del zip de cada versión.",

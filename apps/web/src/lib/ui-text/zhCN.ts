@@ -52,7 +52,7 @@ const zhCN: Dictionary = {
     },
     downloads: {
       lede: "Spoken Manager 从 packs.spoken.quest 获取的内容，每小时从 Cloudflare 复制一次。Cloudflare 在繁忙时段采用抽样，因此数字是估计值。",
-      empty: "还没有数据。在 droplet 上设置 CLOUDFLARE_ANALYTICS_TOKEN 和 CLOUDFLARE_ZONE_ID 后，网站就会开始复制。",
+      empty: "还没有数据。只有 droplet 会每小时复制一次，前提是在那里设置了 CLOUDFLARE_ANALYTICS_TOKEN 和 CLOUDFLARE_ZONE_ID。本地服务器不会复制。",
       since: "自 {date} 起统计。",
       addonsHeading: "Spoken",
       addonsLede: "每个版本 zip 的下载次数。",

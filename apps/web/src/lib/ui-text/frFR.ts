@@ -53,7 +53,7 @@ const frFR: Dictionary = {
     },
     downloads: {
       lede: "Ce que les Spoken Manager ont récupéré sur packs.spoken.quest, copié depuis Cloudflare toutes les heures. Cloudflare échantillonne les heures chargées : un chiffre est donc une estimation.",
-      empty: "Aucun chiffre pour l'instant. Le site les copie dès que CLOUDFLARE_ANALYTICS_TOKEN et CLOUDFLARE_ZONE_ID sont définis sur le droplet.",
+      empty: "Aucun chiffre pour l'instant. Seul le droplet les copie, toutes les heures, dès que CLOUDFLARE_ANALYTICS_TOKEN et CLOUDFLARE_ZONE_ID y sont définis. Un serveur local ne le fait jamais.",
       since: "Compté depuis le {date}.",
       addonsHeading: "Spoken",
       addonsLede: "Téléchargements du zip de chaque version.",

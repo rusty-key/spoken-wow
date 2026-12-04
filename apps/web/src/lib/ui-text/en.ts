@@ -84,7 +84,7 @@ export const EN = {
     },
     downloads: {
       lede: "What Spoken Managers fetched from packs.spoken.quest, copied from Cloudflare every hour. Cloudflare samples busy hours, so a count is an estimate.",
-      empty: "No counts yet. The site copies them once CLOUDFLARE_ANALYTICS_TOKEN and CLOUDFLARE_ZONE_ID are set on the droplet.",
+      empty: "No counts yet. Only the droplet copies them, every hour, once CLOUDFLARE_ANALYTICS_TOKEN and CLOUDFLARE_ZONE_ID are set there. A local server never does.",
       since: "Counted since {date}.",
       addonsHeading: "Spoken",
       addonsLede: "Downloads of each version's zip.",

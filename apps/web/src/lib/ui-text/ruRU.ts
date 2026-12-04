@@ -53,7 +53,7 @@ const ruRU: Dictionary = {
     },
     downloads: {
       lede: "Что Spoken Manager скачали с packs.spoken.quest, раз в час копируется из Cloudflare. В загруженные часы Cloudflare считает по выборке, так что число приблизительное.",
-      empty: "Чисел пока нет. Сайт начнёт их копировать, когда на дроплете будут заданы CLOUDFLARE_ANALYTICS_TOKEN и CLOUDFLARE_ZONE_ID.",
+      empty: "Чисел пока нет. Их копирует только дроплет, раз в час, когда на нём заданы CLOUDFLARE_ANALYTICS_TOKEN и CLOUDFLARE_ZONE_ID. Локальный сервер этого не делает.",
       since: "Считается с {date}.",
       addonsHeading: "Spoken",
       addonsLede: "Загрузки zip-архива каждой версии.",

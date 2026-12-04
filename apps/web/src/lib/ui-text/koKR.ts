@@ -53,7 +53,7 @@ const koKR: Dictionary = {
     },
     downloads: {
       lede: "Spoken Manager가 packs.spoken.quest에서 받은 내역으로, 매시간 Cloudflare에서 가져옵니다. 트래픽이 많은 시간에는 Cloudflare가 표본을 쓰므로 수치는 추정값입니다.",
-      empty: "아직 수치가 없습니다. 드롭릿에 CLOUDFLARE_ANALYTICS_TOKEN과 CLOUDFLARE_ZONE_ID가 설정되면 사이트가 가져옵니다.",
+      empty: "아직 수치가 없습니다. 드롭릿에 CLOUDFLARE_ANALYTICS_TOKEN과 CLOUDFLARE_ZONE_ID가 설정되면 드롭릿만 매시간 가져옵니다. 로컬 서버는 가져오지 않습니다.",
       since: "{date}부터 집계.",
       addonsHeading: "Spoken",
       addonsLede: "버전별 zip 다운로드 수.",

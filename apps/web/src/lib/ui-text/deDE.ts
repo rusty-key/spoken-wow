@@ -53,7 +53,7 @@ const deDE: Dictionary = {
     },
     downloads: {
       lede: "Was Spoken Manager von packs.spoken.quest geladen haben, stündlich von Cloudflare übernommen. Cloudflare zieht in vollen Stunden Stichproben, eine Zahl ist also eine Schätzung.",
-      empty: "Noch keine Zahlen. Die Seite übernimmt sie, sobald CLOUDFLARE_ANALYTICS_TOKEN und CLOUDFLARE_ZONE_ID auf dem Droplet gesetzt sind.",
+      empty: "Noch keine Zahlen. Nur das Droplet übernimmt sie, stündlich, sobald dort CLOUDFLARE_ANALYTICS_TOKEN und CLOUDFLARE_ZONE_ID gesetzt sind. Ein lokaler Server tut das nie.",
       since: "Gezählt seit {date}.",
       addonsHeading: "Spoken",
       addonsLede: "Downloads des Zips jeder Version.",

@@ -53,7 +53,7 @@ const ptBR: Dictionary = {
     },
     downloads: {
       lede: "O que os Spoken Manager baixaram de packs.spoken.quest, copiado do Cloudflare a cada hora. O Cloudflare usa amostragem nas horas movimentadas, então cada número é uma estimativa.",
-      empty: "Ainda não há números. O site os copia assim que CLOUDFLARE_ANALYTICS_TOKEN e CLOUDFLARE_ZONE_ID estiverem definidos no droplet.",
+      empty: "Ainda não há números. Só o droplet os copia, a cada hora, assim que CLOUDFLARE_ANALYTICS_TOKEN e CLOUDFLARE_ZONE_ID estiverem definidos lá. Um servidor local nunca copia.",
       since: "Contado desde {date}.",
       addonsHeading: "Spoken",
       addonsLede: "Downloads do zip de cada versão.",
