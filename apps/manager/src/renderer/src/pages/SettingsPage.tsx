@@ -8,7 +8,7 @@ import { useAddGame } from '../components/EmptyGames'
 import { RestartButton } from '../components/RestartButton'
 import { IconChevron, IconChevronRight, IconDownload, IconGames, IconGear, IconHeart, IconInfo, IconRefresh, IconUser } from '../components/Icons'
 import type { SendResult, Settings, UiLanguage } from '@shared/types'
-import { UI_LANGUAGES } from '@shared/types'
+import { CONTRIBUTION_NAME_MAX_LENGTH, UI_LANGUAGES } from '@shared/types'
 import { languageName } from '@shared/products'
 import { useStore } from '../store'
 import { ContributorSection } from './ContributorSection'
@@ -329,9 +329,26 @@ function SharingSection(): ReactNode {
   const { state, actions } = useStore()
   const { sharing } = state
   const on = state.settings.sharing === 'on'
+  const [name, setName] = useState(state.settings.contributionName)
+  const [savingName, setSavingName] = useState(false)
+  const [nameError, setNameError] = useState('')
   const [reset, setReset] = useState(false)
   const [result, setResult] = useState<SendResult | null>(null)
   const last = sharing.lastSent
+  const nameChanged = name.trim() !== state.settings.contributionName
+  const saveName = async (): Promise<void> => {
+    if (!nameChanged || savingName) return
+    setSavingName(true)
+    setNameError('')
+    try {
+      const settings = await actions.setSettings({ contributionName: name.trim() })
+      setName(settings.contributionName)
+    } catch (e) {
+      setNameError(errorText(e))
+    } finally {
+      setSavingName(false)
+    }
+  }
   const sendNow = async (): Promise<void> => {
     setResult(null)
     setResult(await actions.shareNow())
@@ -359,6 +376,29 @@ function SharingSection(): ReactNode {
           text={S.settings.sharingText}
         />
       </div>
+      <form className="sharing-name" onSubmit={(e) => {
+        e.preventDefault()
+        void saveName()
+      }}>
+        <label className="field-label" htmlFor="contribution-name">{S.sharingName.label}</label>
+        <div className="path-line">
+          <input
+            id="contribution-name"
+            className="input"
+            autoComplete="off"
+            aria-describedby="contribution-name-help"
+            maxLength={CONTRIBUTION_NAME_MAX_LENGTH}
+            value={name}
+            disabled={savingName}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="btn" disabled={!nameChanged || savingName}>
+            {S.contributor.save}
+          </button>
+        </div>
+        <p id="contribution-name-help" className="settings-text">{S.sharingName.text}</p>
+        {nameError && <p className="text-error" role="alert">{nameError}</p>}
+      </form>
       <p className="settings-text" role="status">
         {sharing.sending ? `${S.settings.sending}…` : last ? S.settings.lastSent(last.count, `${formatDate(last.at)} ${formatTime(last.at)}`) : S.settings.neverSent}
       </p>
@@ -368,7 +408,7 @@ function SharingSection(): ReactNode {
         </p>
       )}
       <div className="setting-actions">
-        <button type="button" className="btn" onClick={() => void sendNow()} disabled={!on || sharing.sending} aria-busy={sharing.sending}>
+        <button type="button" className="btn" onClick={() => void sendNow()} disabled={!on || sharing.sending || savingName} aria-busy={sharing.sending}>
           {S.settings.sendNow}
         </button>
         <button type="button" className="btn" onClick={() => void resetId()}>

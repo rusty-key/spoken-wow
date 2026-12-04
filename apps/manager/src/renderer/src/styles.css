@@ -2077,6 +2077,14 @@ svg.is-spinning {
   margin-top: 18px;
 }
 
+.sharing-name {
+  margin-top: 16px;
+}
+
+.sharing-name .path-line {
+  margin-block: 6px;
+}
+
 .about {
   display: grid;
   gap: 4px;

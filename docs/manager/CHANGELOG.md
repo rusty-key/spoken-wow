@@ -4,6 +4,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
+- **Add an optional name to future contributions** under Settings > Sharing.
+  *([anon1231823](https://github.com/anon1231823))*
 - **Voice packs link to their team's donation page:** click Donate beside a pack on the Voice Packs
   page. *([rusty-key](https://github.com/rusty-key))*
 - **Contributors can sign in without a system keyring.** Without one, you sign in again after
