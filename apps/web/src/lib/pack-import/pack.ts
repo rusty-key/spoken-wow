@@ -4,6 +4,8 @@
  */
 import { inflateSync } from "fflate";
 
+import { describeFolder } from "@/lib/pack-folders";
+
 export type PackEntry = {
   /** Relative to what was picked, `/`-separated. */
   path: string;
@@ -28,12 +30,9 @@ export type Pack = {
 
 const SUBFOLDERS = ["quests", "gossip", "followup"] as const;
 
-// As scripts/lib/packs.mjs names a pack's folder; no language means English.
-const QUESTS_FOLDER = /^SpokenQuestsAudio(Alliance|Horde|Shared|Gossip|All)(?:_([a-z]{2}[A-Z]{2})(?:_[a-z][a-z0-9-]{1,40})?)?$/;
-
 export function describePack(folder: string): { pack: string; lang: string } | null {
-  const m = QUESTS_FOLDER.exec(folder);
-  return m ? { pack: m[1].toLowerCase(), lang: m[2] ?? "enUS" } : null;
+  const parts = describeFolder(folder);
+  return parts?.section === "quests" ? { pack: parts.pack!, lang: parts.lang } : null;
 }
 
 /** The stems `sound_length_table.lua` lists, with their lengths. A clip not listed never plays. */

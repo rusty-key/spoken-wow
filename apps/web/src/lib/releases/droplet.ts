@@ -29,6 +29,15 @@ export function runsOnDroplet(): boolean {
 }
 
 /**
+ * Whether this process runs the site's timers: on the droplet (elsewhere GitHub runs the release
+ * jobs, and a release page's check is enough), in pm2's first worker, or in a process pm2 numbers
+ * not, so two workers never do a round twice.
+ */
+export function ticksHere(env: Partial<NodeJS.ProcessEnv> = process.env): boolean {
+  return runsOnDroplet() && (env.NODE_APP_INSTANCE ?? "0") === "0";
+}
+
+/**
  * Whether a team that is not official, or whose packs carry its slug, may release: only
  * where SPOKEN_TEAM_RELEASES=1. Staging sets it; production sets it once a Manager and a Spoken
  * that list a team's packs have shipped. On the droplet only: the workflow builds from a synced
