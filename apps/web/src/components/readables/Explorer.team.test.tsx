@@ -78,11 +78,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** The explorer at a team's address, or the core team's (null), which names no team. */
-function explorer(team: string | null) {
+function explorer(team: string | null, ai = true) {
   address.path = team ? `/${team}/deDE/readables` : "/deDE/readables";
   render(
     <LangProvider lang="deDE">
-      <Explorer books={[]} />
+      <Explorer books={[]} ai={ai} />
     </LangProvider>,
   );
 }
@@ -113,4 +113,13 @@ test("the core team's address keeps every control and sends no team", async () =
   expect(named(/^Override/)).toHaveLength(1);
   expect(named(/^Regenerate page/)).toHaveLength(1);
   expect(named(/^Report /)).toHaveLength(1);
+});
+
+test("a voice actor team's explorer offers no regenerating", async () => {
+  explorer("voice-actors", false);
+  await screen.findByRole("button", { name: "Play page 1 of Ein Brief" });
+
+  await userEvent.setup().click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
+  expect(named(/^Report /)).toHaveLength(1);
+  expect(named(/^Regenerate page/)).toHaveLength(0);
 });

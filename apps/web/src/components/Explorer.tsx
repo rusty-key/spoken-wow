@@ -112,7 +112,11 @@ function questNarrowing(line: ResultLine) {
   return { q: String(line.questId), filter: "quest", type: undefined };
 }
 
-export default function Explorer({ facets }: { facets: Facets }) {
+/**
+ * `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing and
+ * sets no speakers.
+ */
+export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }) {
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
@@ -124,7 +128,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
   // Read once here and drilled down, rather than a hook per row: a page renders fifty
   // LineRows and the answer is the same for all of them.
   const may = useCan();
-  const showRegenerate = may("regenerate");
+  const showRegenerate = ai && may("regenerate");
   const canName = may("text");
   const canTriage = triages(may);
   // Ignoring hides a line from everyone and takes it out of the module, which is the reach
@@ -132,7 +136,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
   const canConfigure = canConfigureGeneration(session?.user.role);
   const canIgnore = may("ignore");
   // Who speaks a line holds in every language, as an NPC's answer does: admins only, as the API.
-  const canSpeakers = isAdmin(session?.user.role);
+  const canSpeakers = ai && isAdmin(session?.user.role);
 
   // The URL is the source of truth for a search, so a result is linkable and survives a
   // reload; `query` is the uncommitted keystroke state in front of it.

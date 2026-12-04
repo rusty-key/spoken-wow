@@ -13,8 +13,9 @@ import { viewerOf } from "@/lib/grants/store";
 import { localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
-import { langsWhere, roleLabel, spendsCredits } from "@/lib/permissions";
+import { langsWhere, roleLabel } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
+import { aiLangs, spendsHere } from "@/lib/teams/kind";
 import { listTokens } from "@/lib/tokens/store";
 import { uiLangOf } from "@/lib/users/ui-language";
 import { Contained } from "@/components/Width";
@@ -40,18 +41,19 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   const role = session.user.role;
   const viewer = await viewerOf(session);
-  const spends = spendsCredits(viewer);
+  const spends = await spendsHere(viewer);
   const textLangs = langsWhere(viewer, "text");
   const regenerateLangs = langsWhere(viewer, "regenerate");
+  const generateLangs = await aiLangs(regenerateLangs);
   // Either grant backs text access.
   const tokenLangs: TokenLang[] = [...new Set([...textLangs, ...regenerateLangs])].map((code) => ({
     lang: code,
-    generate: regenerateLangs.includes(code),
+    generate: generateLangs.includes(code),
   }));
   // The status, never the key. Sent to a client component as props, so this is the shape
   // that decides what the browser can possibly learn.
   // Gemini and Claude judge voices on /voices/design, which is for whoever configures a language.
-  const designs = langsWhere(viewer, "configure").length > 0;
+  const designs = (await aiLangs(langsWhere(viewer, "configure"))).length > 0;
   const [tokens, status, fishStatus, voiceStudioStatus, geminiStatus, anthropicStatus, uiLang, teams] = await Promise.all([
     listTokens(session.user.id),
     spends ? apiKeyStatus(session.user.id) : null,

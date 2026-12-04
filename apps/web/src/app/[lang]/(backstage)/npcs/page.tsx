@@ -13,6 +13,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { uiText } from "@/lib/ui-text";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -36,7 +37,7 @@ export default async function Page({
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
   const session = await currentSession();
-  if (!session) notFound();
+  if (!session || !(await aiAllowedIn(lang))) notFound();
   const admin = isAdmin(session.user.role);
   // English's own direction is the global one, which only the admin sets.
   const ownDirections = lang !== BASE_LANG && can(await viewerOf(session), "configure", lang);

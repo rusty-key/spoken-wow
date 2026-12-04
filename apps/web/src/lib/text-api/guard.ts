@@ -9,8 +9,9 @@ import "server-only";
 import type { TeamId } from "@/lib/db";
 import { grantsInTeam, viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
-import { can, isAdmin, type Capability, type Viewer } from "@/lib/permissions";
+import { AI_CAPABILITIES, can, isAdmin, type Capability, type Viewer } from "@/lib/permissions";
 import { asTeams, memberTeams } from "@/lib/teams/acting";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { defaultTeamOf, sharedLangs } from "@/lib/teams/store";
 import { bearerToken } from "@/lib/tokens/store";
 import type { TokenAccess } from "@/lib/tokens/types";
@@ -83,6 +84,8 @@ export function writeLayer(context: TokenContext, requested: unknown): Layer | R
  * `need` is the scope the route works under: `read` and `write` need text access, `generate`
  * needs the generate flag, `any` takes either. Each is checked against the owner's grant now.
  * `also` is a grant a route needs on top: lexicon writes need `configure`, as on the site.
+ * `ai` marks a route of AI tooling, refused in a voice actor team even to a token that may read;
+ * generating and an AI `also` imply it.
  * `noQuery` refuses a query string with a 400, worded as given or a default.
  */
 export async function requireToken(
@@ -108,7 +111,7 @@ export async function withToken(
   return asTeams(teams ?? new Map(), () => work(context));
 }
 
-type TokenOptions = { need?: TokenNeed; also?: Capability; noQuery?: true | string };
+type TokenOptions = { need?: TokenNeed; also?: Capability; ai?: true; noQuery?: true | string };
 
 /**
  * The owner where the language has several teams, with only the grants of the team they act as.
@@ -173,6 +176,10 @@ async function checkToken(
   }
   if (options.also && !can(viewer, options.also, lang)) {
     return denied(403, `this token's owner does not hold ${options.also} in ${lang}`);
+  }
+  const ai = options.ai || need === "generate" || (options.also && AI_CAPABILITIES.includes(options.also));
+  if (ai && !(await asTeams(owner.teams ?? new Map(), () => aiAllowedIn(lang)))) {
+    return denied(403, `this token's owner works in a voice actor team in ${lang}, which has no AI tools`);
   }
   if (options.noQuery && new URL(request.url).search) {
     return denied(400, options.noQuery === true ? "this takes no query string" : options.noQuery);

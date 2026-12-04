@@ -81,11 +81,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** The explorer at a team's address, or the core team's (null), which names no team. */
-function explorer(team: string | null) {
+function explorer(team: string | null, ai = true) {
   address.path = team ? `/${team}/deDE/quests` : "/deDE/quests";
   render(
     <LangProvider lang="deDE">
-      <Explorer facets={facets} />
+      <Explorer facets={facets} ai={ai} />
     </LangProvider>,
   );
 }
@@ -164,4 +164,15 @@ test("a speaker added by hand to one line is marked on that row, not on the spea
   expect(screen.getAllByText("speaker added by hand")).toHaveLength(1);
   expect(mark.closest("tr")?.textContent).toContain("complete");
   expect(document.querySelector("tr.cat-group")?.textContent).not.toContain("added");
+});
+
+test("a voice actor team's explorer offers no regenerating and polls no queue", async () => {
+  explorer("voice-actors", false);
+  await screen.findByRole("button", { name: "All 12" });
+
+  expect(screen.queryByRole("button", { name: /Regenerate all 12/ })).toBeNull();
+  expect(urls().some((url) => url.includes("/api/regenerate/queue") || url.includes("/api/generation/status"))).toBe(false);
+  await userEvent.setup().click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
+  expect(named(/^Report /)).toHaveLength(1);
+  expect(named(/^Regenerate/)).toHaveLength(0);
 });

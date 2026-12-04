@@ -95,11 +95,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** The explorer at a team's address, or the core team's (null), which names no team. */
-function explorer(team: string | null) {
+function explorer(team: string | null, ai = true) {
   address.path = team ? `/${team}/deDE/places` : "/deDE/places";
   render(
     <LangProvider lang="deDE">
-      <Explorer section={placesSection([], EN.sectionLabels.places)} />
+      <Explorer section={placesSection([], EN.sectionLabels.places)} ai={ai} />
     </LangProvider>,
   );
 }
@@ -144,4 +144,13 @@ test("the core team's address keeps every control and sends no team", async () =
 
   await playGoldshire();
   expect(audioSrc()).not.toContain("team=");
+});
+
+test("a voice actor team's explorer offers no regenerating", async () => {
+  explorer("voice-actors", false);
+  await screen.findByText("A town at a crossroads.");
+
+  await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
+  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
+  expect(regenerate()).toHaveLength(0);
 });
