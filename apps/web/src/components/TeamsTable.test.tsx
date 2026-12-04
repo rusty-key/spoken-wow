@@ -60,6 +60,7 @@ const team = (langs: Lang[]) => ({
   name: "Spare",
   ownStorage: true,
   official: true,
+  kind: "ai" as const,
   langs,
   base: false,
   members: [],

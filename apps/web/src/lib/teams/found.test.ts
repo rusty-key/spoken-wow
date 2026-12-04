@@ -391,3 +391,28 @@ describe("foundTeam, a known language", () => {
     expect(langName(lang)).toBe("Xq Old");
   });
 });
+
+describe("foundTeam, voice actors", () => {
+  it("founds a voice actor team beside the plain one, with no voices, roster or settings", async () => {
+    const english = await plainTeam("enUS");
+    const founded = await found(input("enUS", { language: null, kind: "va", official: true, adminId: null }));
+    try {
+      const [team] = await systemRows<{ kind: string; official: boolean }>(`select "kind", "official" from "team" where "id" = $1`, [founded.teamId]);
+      expect(team).toEqual({ kind: "va", official: true });
+      const [placed] = await systemRows<{ packName: string }>(`select "packName" from "team_language" where "teamId" = $1`, [founded.teamId]);
+      expect(placed.packName).toBe("slug");
+      for (const table of ["voice", "voice_assignment", "generation_setting"]) {
+        expect(await systemRows(`select 1 from "${table}" where "teamId" = $1`, [founded.teamId])).toHaveLength(0);
+      }
+      expect(await systemRows(`select 1 from "voice" where "teamId" = $1`, [english])).not.toHaveLength(0);
+    } finally {
+      await dropTeam(founded.teamId);
+    }
+  });
+
+  it("founds an AI team by default", async () => {
+    const founded = await found(input("enUS", { language: null }));
+    const [team] = await systemRows<{ kind: string }>(`select "kind" from "team" where "id" = $1`, [founded.teamId]);
+    expect(team.kind).toBe("ai");
+  });
+});
