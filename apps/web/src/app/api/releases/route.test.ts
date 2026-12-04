@@ -331,4 +331,44 @@ describe("release route", () => {
       expect(await runsOf(team)).toEqual([]);
     });
   });
+
+  describe("a voice actor team", () => {
+    let team = "";
+    let actor: Awaited<ReturnType<typeof testUser>>;
+
+    beforeEach(async () => {
+      team = await newTeamIn("frFR", false, "release-va", "va");
+      actor = await testUser("test-release-va");
+      await makeAdminFor(actor.id, "frFR", team);
+      vi.stubEnv("SPOKEN_TEAM_RELEASES", "1");
+      vi.stubEnv("SPOKEN_RELEASE_ENV", "/srv/spoken/shared/release.env");
+    });
+
+    afterEach(async () => {
+      who.id = user.id;
+      vi.unstubAllEnvs();
+      await asSystem.query(`delete from "release_run" where "teamId" = $1`, [team]);
+      await dropTeam(team);
+      await actor.cleanup();
+      forgetTeams();
+    });
+
+    const pressAs = (section: string) => {
+      who.id = actor.id;
+      return asActor(actor.id, () => press("frFR", { section }));
+    };
+
+    it("is refused a section nobody records, with no run", async () => {
+      const refused = await pressAs("bosses");
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).error).toContain("no recordings");
+      expect((await asSystem.query(`select 1 from "release_run" where "teamId" = $1`, [team])).rowCount).toBe(0);
+      expect(encode.encodeMissingForPack).not.toHaveBeenCalled();
+    });
+
+    it("releases a section it records", async () => {
+      expect((await pressAs("readables")).status).toBe(202);
+      expect(encode.encodeMissingForPack).toHaveBeenCalledWith("readables", "frFR", team);
+    });
+  });
 });

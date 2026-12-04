@@ -4,10 +4,12 @@ import { langParam } from "@/lib/lang-server";
 import { releasesClosedFor, runsOnDroplet } from "@/lib/releases/droplet";
 import { LaunchError, launchNew } from "@/lib/releases/launch";
 import {
+  isRecordedSection,
   isReleaseBump,
   isReleaseSection,
   RELEASE_BUMPS,
   RELEASE_NOTES_MAX,
+  RECORDED_SECTIONS,
   RELEASE_SECTIONS,
   releaseNotes,
   TEAM_RELEASES_CLOSED,
@@ -52,6 +54,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { section?: unknown; bump?: unknown; notes?: unknown };
   const { section } = body;
   if (!isReleaseSection(section)) return fail(400, `section is one of ${RELEASE_SECTIONS.join(", ")}`);
+  if (team?.kind === "va" && !isRecordedSection(section)) {
+    return fail(400, `A voice actor team has no recordings for ${section}: it releases ${RECORDED_SECTIONS.join(", ")}.`);
+  }
   const bump = body.bump ?? "patch";
   if (!isReleaseBump(bump)) return fail(400, `bump is one of ${RELEASE_BUMPS.join(", ")}`);
   const notes = releaseNotes(body.notes);
