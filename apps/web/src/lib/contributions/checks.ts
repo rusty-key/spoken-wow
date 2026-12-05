@@ -188,7 +188,7 @@ export function checkLine({
   // Keep saves `fix.text`, so it may hold no change beyond the one word the page marks.
   const settled = verdict === "fix" && own === 0 && findings.every((finding) => finding.tone === "fix");
   if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text } };
-  return { verdict, findings, draft: text };
+  return { verdict, findings, draft: fix?.text ?? text };
 }
 
 /** A text hint as a sentence: capitalised, with its dash turned into a colon. */

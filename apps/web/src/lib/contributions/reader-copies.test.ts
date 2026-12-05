@@ -138,6 +138,20 @@ describe("judgeReaderWords", () => {
     expect(check.draft).toBe(orc.text);
   });
 
+  it("starts the edit with the line's own fix made too", () => {
+    const line = (reader: Reader) => `${reader.class}, ${CHILL(reader)}`;
+    const undead = row(line(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(line(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    const check = checkLine({
+      text: undead.text,
+      english: `$N, ${CHILL_ENGLISH}`,
+      locale: "koKR",
+      readers: judgeReaderWords(undead, [orc]),
+    });
+    expect(check.fix).toBeUndefined();
+    expect(check.draft).toBe(`$N, ${CHILL(UNDEAD_MAGE)}`);
+  });
+
   it("keeps every fixed phrase in a line: 1063's tauren, in Korean and English", () => {
     const tauren = row(CRONE_KO, TAUREN_DRUID, quest(1063, "accept"));
     expect(tauren.text).toContain("동맹인 $R에게");
