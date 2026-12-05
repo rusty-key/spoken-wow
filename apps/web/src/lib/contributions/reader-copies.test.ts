@@ -5,7 +5,7 @@ import type { Envelope } from "./envelope";
 import { judgeReaderWords } from "./reader-copies";
 import { submissionFrom } from "./submission";
 
-type Reader = { race: string; class: string; classID?: string };
+type Reader = { race: string; class: string; classID?: string; name?: string };
 
 const ORC_WARRIOR: Reader = { race: "오크", class: "전사", classID: "1" };
 const UNDEAD_MAGE: Reader = { race: "언데드", class: "마법사", classID: "8" };
@@ -30,6 +30,7 @@ function row(text: string, reader: Reader, where: Record<string, string>, locale
       shown: "1",
       readerRace: reader.race,
       readerClass: reader.class,
+      ...(reader.name ? { reader: reader.name } : {}),
       ...(reader.classID ? { readerClassID: reader.classID } : {}),
     },
     text,
@@ -81,6 +82,17 @@ describe("judgeReaderWords", () => {
     expect(judged?.findings).toEqual([
       { tone: "fix", message: '"언데드" is part of the line, not the player\'s race: 오크 saw the same word here.' },
     ]);
+  });
+
+  it("pairs copies from players of different names", () => {
+    const line = (reader: Reader) => `${reader.name}님, ${CHILL(reader)}`;
+    const sylv = { ...UNDEAD_MAGE, name: "Sylv" };
+    const thrall = { ...ORC_WARRIOR, name: "Thrall" };
+    const undead = row(line(sylv), sylv, quest(375, "accept"));
+    const orc = row(line(thrall), thrall, quest(375, "accept"));
+    expect(undead.raw).not.toContain("Sylv");
+
+    expect(judgeReaderWords(undead, [orc])?.text).toBe(`$N님, ${CHILL(thrall)}`);
   });
 
   it("offers the kept word as the fix on the review page", () => {
