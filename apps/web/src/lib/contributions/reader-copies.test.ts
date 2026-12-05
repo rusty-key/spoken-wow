@@ -108,6 +108,20 @@ describe("judgeReaderWords", () => {
     expect(check.fix).toEqual({ removed: "$R", added: "언데드", text: orc.text });
   });
 
+  it("starts an edit from the kept word where the page would mark another of its token", () => {
+    // The first 언데드 is the reader's race; the army's is the line's own.
+    const line = (reader: Reader) => `${reader.race}여, ${CHILL(reader)}`;
+    const undead = row(line(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(line(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    expect(undead.text).toMatch(/^\$R여, .*강력한 \$R 군대/);
+
+    const judged = judgeReaderWords(undead, [orc]);
+    expect(judged?.text).toBe(`$R여, ${CHILL(UNDEAD_MAGE)}`);
+    const check = checkLine({ text: undead.text, english: null, locale: "koKR", readers: judged });
+    expect(check.fix).toBeUndefined();
+    expect(check.draft).toBe(judged?.text);
+  });
+
   it("starts an edit from the kept word where another finding leaves no one-click fix", () => {
     const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
     const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
