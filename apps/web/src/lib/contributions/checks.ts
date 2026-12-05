@@ -169,7 +169,7 @@ export function checkLine({
 
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;
-  if (unread && findings.length === 0) {
+  if (unread && findings.length === readerFindings.length) {
     findings.push({ tone: "info", message: "No English line was found to compare it with." });
   }
 

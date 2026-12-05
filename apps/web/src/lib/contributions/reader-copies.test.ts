@@ -120,6 +120,7 @@ describe("judgeReaderWords", () => {
     const check = checkLine({ text: undead.text, english: null, locale: "koKR", readers: judged });
     expect(check.fix).toBeUndefined();
     expect(check.draft).toBe(judged?.text);
+    expect(check.findings.at(-1)).toEqual({ tone: "info", message: "No English line was found to compare it with." });
   });
 
   it("starts an edit from the kept word where another finding leaves no one-click fix", () => {
