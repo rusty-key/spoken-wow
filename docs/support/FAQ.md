@@ -30,7 +30,7 @@ Spoken is only the player: the voices are not included. Install the voice pack f
 
 ## Where is the Bosses voice pack?
 
-Boss stories have a pack of their own, **Bosses**, separate from **Places**. Install it like the other packs, from the Spoken Manager, CurseForge or https://github.com/rusty-key/spoken-wow/releases. Boss stories need Spoken 3.7.0 or later.
+Boss stories have a pack of their own, **Bosses**, separate from **Places**. Install it like the other packs, from the Spoken Manager, CurseForge or https://github.com/rusty-key/spoken-wow/releases. A boss's story plays in its dungeon after you defeat that boss for the first time. Boss stories need Spoken 3.7.0 or later.
 
 ## I downloaded "All" or "Spoken: English" by hand and got almost nothing
 
@@ -63,13 +63,17 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 
 ## The Spoken Manager will not start or my system blocks it
 
-- **Windows**: if SmartScreen asks, choose "More info", then "Run anyway".
+- **Windows**: if SmartScreen asks, choose "More info", then "Run anyway". Windows Smart App Control blocks the Manager and its updates, because the Manager is not certified for it; it runs once Smart App Control is off.
 - **macOS**: if macOS says it cannot verify the app, open System Settings → Privacy & Security and choose Open Anyway (once). Version 0.1.1 and older were not signed and show as damaged: download the newest version.
 - **Linux**: on Ubuntu 24.04 and later the AppImage window may not open; start it with `--no-sandbox`, or install the `.deb` or `.rpm` instead.
 
 ## How do I update Spoken and the voice packs?
 
 In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them. The CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
+
+## Can I go back to the old voices?
+
+The quest and gossip voices changed in a recent voice pack update, and there will be no official pack with the old voices. You can keep using an older version of the voice packs, since older versions are not removed. In the CurseForge app, open each **Quests** pack and the **Gossip** pack, choose an earlier version under Versions, and set them to ignore updates. Spoken itself and the **Places** and **Readables** packs can stay up to date. An older pack does not get the lines added since.
 
 ## Spoken says it switched off folders left by an older version
 
