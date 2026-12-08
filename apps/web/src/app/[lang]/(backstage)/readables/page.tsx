@@ -1,5 +1,6 @@
 import { pageLang, pageTeam } from "@/lib/lang-server";
 import { requireBackstage } from "@/lib/backstage";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -50,7 +51,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
       {/* Suspense is required: Explorer calls useSearchParams(). */}
       {/* Outside the column: the explorer places its own search (capped) and table (wide). */}
       <Suspense>
-        <Explorer key={team ?? ""} books={books} />
+        <Explorer key={team ?? ""} books={books} ai={await aiAllowedIn(lang)} />
       </Suspense>
     </AudioPage>
   );

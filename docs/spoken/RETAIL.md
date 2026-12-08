@@ -1,0 +1,70 @@
+# Retail: what is left
+
+Spoken on Retail (Midnight) as it stands, and what remains after the first three PRs: the player
+loading on Retail (#1478), content packs (#1532) and the testers' player fixes (#1533). Gathered from
+the `retail` Discord channel (2026-12-01 to 04) and Metalgie's fork report "Spoken: Midnight: how it
+differs from Spoken". Remove an item when it lands.
+
+## The add-on
+
+- **Modules on Retail.** The modules' .toc files leave Retail out, so a content pack reaches only
+  Spoken's dungeon list there. Decide whether the modules load on Retail as code, with Classic's
+  data still inside them, so a content pack fills their windows.
+- **Retail fixes the fork has, once the modules load there:**
+  - `IsDungeonOnClient` stops at map 533 and `IsRaid` knows only Classic's raids
+    (`Spoken/API.lua`); Midnight's instances read as absent.
+  - The Compendium's continents are Classic's map ids, 1414 and 1415, and open by those numbers
+    (`Spoken/UI/Compendium.lua`). Retail's are 13, 12 and Quel'Thalas 2537.
+  - Boss portraits: Retail's model scene takes the horizontal field of view, so models draw 1.25
+    times too large (`Spoken/UI/TextView.lua` `SetCameraFieldOfView`).
+  - Pause while the game's own voice acting plays: talking heads, cutscenes and movies.
+  - The quest buttons sit under Retail's warband "Completed" mark (`AccountCompletedNotice`).
+  - The map's Place Story side tab loses its picture: Retail's `SetChecked` sets the tab's atlas.
+  - Dungeon, raid and delve entrances are the game's own pins on Retail, so Leatrix draws none
+    and a click opens nothing.
+  - Play and Open in Compendium in the Adventure Guide; a Delves tab; a Dungeons/Raids filter.
+  - A quest chain the character did that the game reports as not done stays locked in the
+    Quests tab.
+  - The phased copies of a zone (Silvermoon 2443, Voidstorm 2479, Harandar 2480) take the zone's
+    stories.
+  - Speed packs do not bind their renamed module on Windows (`Spoken_Quests/DataModules.lua`).
+    Check whether master has this too.
+- **`$p` and `$t` in gossip and books** are not filled in before matching
+  (`Spoken_Quests/Utils.lua` `FillPlayerTokens`). Our corpus has neither; Retail's has both. Confirm
+  in game what each becomes (`$t` looks like `$T a : b;`) before filling them.
+- **Book pages with tokens.** A readables pack finds a page with `$n` or `$c` only through the
+  module's own corpus. A content pack's `readables` section now brings pages; check that its
+  tokens are found.
+- **One chat tag.** Content packs' "update Spoken" line has a tag of its own; once #1533 lands,
+  it uses `Chat:Line` as Feedback's and the voice notice's do.
+- **Other dots.** EllesmereUI's style draws the subtitle's "·" in its own font. Not reported, not
+  checked.
+
+## Ids
+
+- **Retail book pages.** New books have no pageTextID, so Metalgie minted `n{uuid}` ids and
+  SpeakStone made its own; 38 SpeakStone pages went silent, and one page under two ids breaks
+  found and read. Proposal: the site is the one source of page ids. Import Metalgie's minted ids as
+  the canonical `b:n{uuid}` and publish them, rather than matching pages by checksum in each pack.
+- **Gossip names for outside converters.** `pipelines/quests/tts_cli/naming.py` defines
+  `b{id}-{race}-{gender}-{flavor}` and `md5(text + race + gender)`. Publish it as the spec, so a
+  converter is not written from a Discord message again.
+
+## The site and Spoken Manager
+
+- An API, per team, for reports and missing lines, and a way to mark them done (SpeakStone asks).
+- Book reports for a page id the site does not know are refused.
+- A Retail database: import Metalgie's Midnight text (quests, gossip, books, places, bosses) and
+  SpeakStone's, then rely on contributions. Decide where Retail's own kinds go: delves, scenarios,
+  PvP and housing quests.
+- A Retail build of the platform, so the fork has somewhere to gather feedback.
+- Spoken Manager: a Retail tab, `_retail_` installs, and content packs.
+
+## Policy
+
+- **Cloned voices.** SpeakStone keeps voices cloned from the game and will host its pack itself if
+  spoken.quest will not list it. Decide whether the packs page lists, links or leaves out cloned
+  packs; CurseForge's copyright claim is why Spoken moved away from them.
+- **Unofficial builds.** The fork hands out "Spoken 3.13.2, updated", a different add-on under
+  master's number, so its bug reports look like master's. Ask that fork builds carry a suffix or
+  `X-Spoken-Fork`.

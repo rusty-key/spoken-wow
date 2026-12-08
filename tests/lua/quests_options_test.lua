@@ -333,10 +333,27 @@ do
     Expect("a client with the tracker has its section", heading and heading:IsShown(), true)
     local swept = 0
     VO.QuestOverlayUI.UpdateTrackerButtons = function() swept = swept + 1 end
+    local told = {}
+    local handle = _G.Spoken:RegisterCallback("PLAY_BUTTONS_SWITCHED", function(place, shown)
+        told[#told + 1] = place .. ":" .. tostring(shown)
+    end)
+    Expect("another addon's tracker shows Play before the player chooses", _G.Spoken:ShowsPlayButtons("tracker"), true)
     box:SetChecked(false)
     box:GetScript("OnClick")(box)
     Expect("unticking it turns the buttons off", VO.Addon.db.profile.TrackerPlayButton, false)
     Expect("...and takes away the ones drawn", swept, 1)
+    -- Questie draws its own tracker's Play buttons and can only follow what Spoken says.
+    Expect("...and tells other addons' trackers", _G.Spoken:ShowsPlayButtons("tracker"), false)
+    Expect("...once, as an event", table.concat(told, " "), "tracker:false")
+    VO.Addon.db.profile.TrackerPlayButton = nil
+    VO.Addon:RefreshConfig()
+    Expect("a profile that shows them tells other addons too", table.concat(told, " "), "tracker:false tracker:true")
+    VO.Addon.db:SetProfile("Hidden")
+    VO.Addon.db.profile.TrackerPlayButton = false
+    VO.Addon.db:SetProfile("Default")
+    VO.Addon.db:CopyProfile("Hidden")
+    Expect("a profile copied in tells them too", table.concat(told, " "), "tracker:false tracker:true tracker:false")
+    _G.Spoken:UnregisterCallback(handle)
     _G.CampaignQuestObjectiveTracker = nil
 end
 
@@ -351,6 +368,17 @@ do
     end
     Expect("Kaliel's Tracker alone shows the Tracker setting", box and box:IsShown(), true)
     _G.KT_QuestObjectiveTracker = nil
+end
+
+---------------------------------------------------------------- the choice another addon reads at login
+do
+    stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
+    local VO = stub.LoadQuests(QUESTS, SPOKEN)
+    _G.SpokenQuestsSettings = { profileKeys = {}, profiles = { Default = { TrackerPlayButton = false } } }
+    VO.Addon:OnInitialize()
+    Expect("a tracker switched off in a saved profile is off for other addons at login",
+        _G.Spoken:ShowsPlayButtons("tracker"), false)
+    _G.SpokenQuestsSettings = nil
 end
 
 ---------------------------------------------------------------- the classic quest log's Play button
@@ -373,6 +401,7 @@ do
     box:GetScript("OnClick")(box)
     Expect("unticking Quest Log turns its buttons off", VO.Addon.db.profile.QuestLogPlayButton, false)
     Expect("...and redraws Spoken's quest log buttons", updated, 1)
+    Expect("...and tells other addons' quest logs", _G.Spoken:ShowsPlayButtons("quest-log"), false)
     _G.QuestLog_Update, _G.QuestLogFrame = nil, nil
 end
 

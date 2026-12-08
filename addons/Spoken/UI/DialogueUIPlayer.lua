@@ -542,9 +542,12 @@ function Skin:Dress()
     local colors = Theme:Colors(look.palette)
     PaintHeader(self.head, look, fonts, colors, 1)
     local shadow = look.shadow and 1 or 0
-    PaintText(self.count, fonts.title, Round(fonts.titleSize * TITLE_SHARE), colors.disabled, shadow)
-    PaintText(self.stopped, fonts.title, Round(fonts.titleSize * TITLE_SHARE), colors.disabled, shadow)
-    PaintText(self.held, fonts.title, Round(fonts.titleSize * TITLE_SHARE), colors.disabled, shadow)
+    -- In the paragraph's face, not the title's: the book view's Trajan has no middle dot, and
+    -- each of these starts with one.
+    local size = Round(fonts.titleSize * TITLE_SHARE)
+    PaintText(self.count, fonts.paragraph, size, colors.disabled, shadow)
+    PaintText(self.stopped, fonts.paragraph, size, colors.disabled, shadow)
+    PaintText(self.held, fonts.paragraph, size, colors.disabled, shadow)
     -- A clip's own face goes back on over the theme's (Addon:ClipFont).
     Addon:ClipFont(self.name, self.clip)
     Addon:ClipFont(self.title.text, self.clip)

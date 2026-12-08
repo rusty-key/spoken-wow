@@ -6,11 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Refreshing } from "@/components/Loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { localeHref, stripLang, type Lang } from "@/lib/lang";
+import type { TeamKind } from "@/lib/permissions";
 
 import { useLang, usePlace } from "./LangProvider";
 import { usePendingPush } from "./usePendingPush";
 
-export type OfferedTeam = { slug: string; name: string; core: boolean };
+export type OfferedTeam = { slug: string; name: string; core: boolean; kind: TeamKind };
 
 /** `teams` only for a language with several teams: those the visitor may see, the core one marked. */
 export type Offered = { code: Lang; name: string; enabled: boolean; teams?: OfferedTeam[] };

@@ -422,7 +422,11 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     const disconnect = connect(api(), dispatch, {
       games: () => ref.current.games,
       route: parseHash,
-      ready: () => void actions.refreshContributor()
+      ready: () =>
+        void api()
+          .contributorStartView()
+          .then((view) => dispatch({ type: 'contributor', view }))
+          .catch((e: unknown) => dispatch({ type: 'contributorError', message: errorText(e) }))
     })
     const onHash = (): void => {
       const route = parseHash()

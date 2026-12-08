@@ -38,12 +38,13 @@ local PUBLIC = {
     "GetCaption", "GetCaptionOptions", "SplitCaption", "CaptionWords",
     "GetNowPlaying", "GetQueueSize", "IsPlaying", "IsPaused",
     "Pause", "Resume", "Skip", "StopAll",
-    "IsPartOn", "Supports",
+    "IsPartOn", "ShowsPlayButtons", "Supports",
     "RegisterCallback", "UnregisterCallback",
-    "RegisterText", "RegisterInterfaceStrings",
+    "RegisterText", "RegisterInterfaceStrings", "RegisterContent",
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
     "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
+    "GetQueue", "AddGate", "WordMarks",
 }
 do
     local marked, pending = {}, false
@@ -220,7 +221,7 @@ end
 do
     local seen = {}
     local handles = {}
-    for _, event in ipairs({ "CLIP_QUEUED", "CLIP_STARTED", "CLIP_STOPPED", "CLIP_DROPPED", "QUEUE_EMPTY", "PART_SWITCHED" }) do
+    for _, event in ipairs({ "CLIP_QUEUED", "CLIP_STARTED", "CLIP_STOPPED", "CLIP_DROPPED", "QUEUE_EMPTY", "PART_SWITCHED", "PLAY_BUTTONS_SWITCHED" }) do
         handles[#handles + 1] = Spoken:RegisterCallback(event, function(a, b)
             seen[#seen + 1] = event .. " " .. (type(a) == "table" and a.key or tostring(a)) .. " " .. tostring(b)
         end)
@@ -247,17 +248,54 @@ do
     Spoken:StopAll()
     Spoken:SetPartOn("payloads", false)
     Spoken:SetPartOn("payloads", true)
+    Spoken:SetPlayButtonsShown("tracker", true)
+    Spoken:SetPlayButtonsShown("tracker", false)
     for _, h in ipairs(handles) do Spoken:UnregisterCallback(h) end
     Expect("the Public events carry their documented payloads", table.concat(seen, ", "),
         "CLIP_QUEUED p1 nil, CLIP_STARTED p1 nil, CLIP_QUEUED p2 nil, CLIP_DROPPED p2 queue-limit, CLIP_QUEUED p3 nil, "
         .. "CLIP_STOPPED p1 false, CLIP_STARTED p3 nil, CLIP_STOPPED p3 false, QUEUE_EMPTY nil nil, "
-        .. "PART_SWITCHED payloads false, PART_SWITCHED payloads true")
+        .. "PART_SWITCHED payloads false, PART_SWITCHED payloads true, PLAY_BUTTONS_SWITCHED tracker false")
+end
+
+-- Gates from other addons: one that raises must not stop the queue, and `true` must still give words.
+do
+    local broken, vague = H.Clip(), H.Clip()
+    Spoken:AddGate(function(clip) if clip == broken then error("a broken gate") end end)
+    Spoken:AddGate(function(clip) return clip == vague end)
+    Expect("a gate that raises holds nothing", tostring(pcall(Spoken.GetHeldReason, Spoken, broken)) .. " "
+        .. tostring(Spoken:GetHeldReason(broken)), "true nil")
+    Expect("a gate answering true holds with a reason in words", Spoken:GetHeldReason(vague), "waiting")
+    local own = H.Clip()
+    own.source = src
+    src:AddGate(function(clip) if clip == own then error("a broken source gate") end end)
+    Expect("...and a source's gate that raises holds nothing either", Spoken:GetHeldReason(own), nil)
 end
 
 Spoken:AddGate(function() return "held by the player" end)
 local held = H.Clip()
 src:Enqueue(held)
 Expect("a player-wide gate holds every source", Spoken:GetHeldReason(held), "held by the player")
+
+---------------------------------------------------------------- WordMarks
+-- What WordMarks hands out is held to API.md's table both ways: a call missing breaks an addon
+-- written against the page, and an extra one is a promise nobody documented.
+do
+    local documented = {}
+    for line in io.lines(here .. "/../../docs/spoken/API.md") do
+        if line:match("^| `Marks%.") then
+            for name in line:match("^| ([^|]+)"):gmatch("`Marks%.([%w_]+)") do
+                documented[#documented + 1] = name
+            end
+        end
+    end
+    local marks, handed = Spoken:WordMarks(), {}
+    for name in pairs(marks) do handed[#handed + 1] = name end
+    table.sort(documented); table.sort(handed)
+    Expect("WordMarks hands out exactly the calls API.md documents", table.concat(handed, " "),
+        table.concat(documented, " "))
+    marks.Align = nil
+    Expect("...in a table of the caller's own", type(Spoken:WordMarks().Align), "function")
+end
 
 ---------------------------------------------------------------- registries
 Spoken:RegisterBullet("contract-bullet", "Interface\\X", 12)
@@ -397,6 +435,8 @@ do
     Expect("...and an event that is not a string", Raises(function() Spoken:RegisterCallback(nil, Handler) end), true)
     Expect("UnregisterCallback ignores what is no handle", tostring(pcall(Spoken.UnregisterCallback, Spoken, 5)) .. " "
         .. tostring(pcall(Spoken.UnregisterCallback, Spoken, nil)), "true true")
+    Expect("AddGate refuses a gate that is not a function, at the caller's line",
+        Raises(function() Spoken:AddGate("combat") end), true)
     Expect("AddDiagnostics refuses a fn that is not a function", Raises(function() Spoken:AddDiagnostics("x", nil) end), true)
     Expect("AddLogSource refuses a list that is not a function", Raises(function() Spoken:AddLogSource({}) end), true)
 

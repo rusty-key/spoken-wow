@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 120105, 120107
 ## Title: |cffb48cffSpoken|r
 ## Notes: Reads the game aloud: quests, gossip, places and readables. One queue, one narrator, one minimap button, and the settings for all of it.
 ## Notes-deDE: Liest das Spiel vor: Quests, Gespräche, Orte und Lesestoff. Eine Warteschlange, ein Erzähler, ein Minimap-Button und die Einstellungen für alles.

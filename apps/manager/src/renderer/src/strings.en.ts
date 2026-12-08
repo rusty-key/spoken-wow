@@ -300,6 +300,7 @@ export const S_EN = {
     openRelease: 'Open Release',
     releaseHint: 'Release appears next to Community once a store is set up: CurseForge needs a token and at least one project id, GitHub a token and a repository.',
     signedInAs: (email: string) => `Signed in as ${email}`,
+    forgetsOnQuit: 'Your system’s keyring is not available, so you will need to sign in again after you quit Spoken Manager.',
     curseforge: 'CurseForge',
     github: 'GitHub',
     token: 'Token',

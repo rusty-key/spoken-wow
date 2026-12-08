@@ -9,6 +9,7 @@ import { viewerTeams, visibleGrants, visibleInvites } from "@/lib/invites/listin
 import { langName } from "@/lib/lang";
 import { textByTeam } from "@/lib/languages/store";
 import { isAdmin, langsWhere } from "@/lib/permissions";
+import { actingTeamRow } from "@/lib/teams/store";
 import { currentSession } from "@/lib/session";
 import { pageTeam, readingLang } from "@/lib/lang-server";
 import { fill } from "@/lib/site-text/format";
@@ -69,6 +70,7 @@ export default async function Page({
           viewer={viewer}
           textByTeam={byTeam}
           currentUserId={session.user.id}
+          teamKind={(await actingTeamRow(team))?.kind ?? "ai"}
         />
       </Contained>
     </main>

@@ -12,8 +12,8 @@ import type { InstanceFacet } from "@/lib/bosses/catalogue";
  * The bosses explorer, configured on the client: a section carries functions, which a server
  * page cannot hand to a client component, so the page sends the facets and this builds it.
  */
-export function BossesExplorer({ instances }: { instances: InstanceFacet[] }) {
+export function BossesExplorer({ instances, ai }: { instances: InstanceFacet[]; ai: boolean }) {
   const words = useUiText().sectionLabels.bosses;
   const section = useMemo(() => bossesSection(instances, words), [instances, words]);
-  return <Explorer section={section} />;
+  return <Explorer section={section} ai={ai} />;
 }
