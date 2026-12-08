@@ -1,6 +1,5 @@
--- The chat line for a team's voice the player's list leaves out (Spoken's VoiceNotice.lua): a
--- community pack plays only from that list, so one installed and never added stays silent. Run
--- with `make test-player`.
+-- The chat line for a team's voice the player's list leaves out: a community pack plays only from
+-- that list, so one installed and never added stays silent. Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
 local stub = require("wow_client_stub")
