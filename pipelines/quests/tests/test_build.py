@@ -233,6 +233,18 @@ def test_toc_carries_extra_keys_after_its_header():
     assert toc.index("## X-Spoken-Team: stimmen") < toc.index("generated\\a.lua")
 
 
+def test_toc_credits_its_author_after_the_version():
+    # A voice actor team's pack credits its actors.
+    toc = module_toc("Mod", ["a.lua"], version="1.2.3", author="rusty, Ada")
+
+    assert "## Version: 1.2.3\n## Author: rusty, Ada\n" in toc
+    assert toc.count("## Author:") == 1
+
+
+def test_toc_without_an_author_names_none():
+    assert "## Author:" not in module_toc("Mod", ["a.lua"])
+
+
 def test_toc_without_extra_keys_is_unchanged():
     assert module_toc("Mod", ["a.lua"], extra=()) == module_toc("Mod", ["a.lua"])
 

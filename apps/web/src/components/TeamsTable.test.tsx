@@ -60,6 +60,7 @@ const team = (langs: Lang[]) => ({
   name: "Spare",
   ownStorage: true,
   official: true,
+  kind: "ai" as const,
   langs,
   base: false,
   members: [],
@@ -209,4 +210,41 @@ test("a team's languages are listed alike, with no way to move one", () => {
   expect(screen.getByText("frFR")).toBeTruthy();
   expect(screen.queryByText(/second team/)).toBeNull();
   expect(screen.queryByLabelText(/Move .* to/)).toBeNull();
+});
+
+test("moves a language's voice actors into a voice actor team, and lists who stayed", async () => {
+  const user = userEvent.setup();
+  const core = {
+    ...team(["deDE"]),
+    id: "00000000-0000-0000-0000-000000000002",
+    slug: "german",
+    members: [
+      { userId: "u-both", email: "both@example.invalid", name: null, lang: "deDE" as Lang, capability: "ignore" as const },
+      { userId: "u-both", email: "both@example.invalid", name: null, lang: "deDE" as Lang, capability: "record" as const },
+    ],
+  };
+  const va = { ...team(["deDE"]), slug: "actors", kind: "va" as const };
+  fetchMock.mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        moved: ["u-only"],
+        kept: [{ userId: "u-both", capabilities: ["ignore", "record"] }],
+        recordings: 4,
+        overrides: 2,
+        ignores: 1,
+      }),
+      { status: 200 },
+    ),
+  );
+  render(<TeamsTable initial={[core, va]} languages={languages} />);
+  expect(screen.getAllByRole("button", { name: /voice actors into/ })).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Move the deDE voice actors into actors" }));
+  await user.click(screen.getByRole("button", { name: "Move" }));
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  expect(fetchMock.mock.calls[0][0]).toBe(`/api/teams/${va.id}/split?lang=deDE`);
+  expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+  const status = await screen.findByRole("status");
+  expect(status.textContent).toContain("Moved 1 people and 4 recordings, and copied 2 text overrides and 1 ignores.");
+  expect(status.textContent).toContain("both@example.invalid");
 });

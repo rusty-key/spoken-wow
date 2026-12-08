@@ -24,6 +24,7 @@ local _, SpokenPlaces = ...
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
 local L = SpokenPlaces.L
+local SEPARATOR = Spoken.SEPARATOR
 
 local panel, list, page
 -- The zones' and cities' lines open, by mapID: a city's keeps its state while its zone is closed.
@@ -652,7 +653,7 @@ end
 -- discovered"; no count where there is nothing to count.
 local function InAndCount(where, found, total)
 	local line = string.format(L.IN_ZONE_FMT, ZoneName(where))
-	if total > 0 then line = line .. " · " .. string.format(L.DISCOVERED_FMT, found, total) end
+	if total > 0 then line = line .. " " .. SEPARATOR .. " " .. string.format(L.DISCOVERED_FMT, found, total) end
 	return line
 end
 

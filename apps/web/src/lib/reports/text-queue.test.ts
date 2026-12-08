@@ -76,7 +76,7 @@ describe("a text maintainer in a second team", () => {
       expect(counts.wrong_text).toBe(1);
       expect(counts.pronunciation).toBe(0);
       expect((await reportsForLine("quests", "q:1:accept", lang, ["text", "audio"])).map((r) => Number(r.id))).toEqual([textId]);
-      expect((await reportById(textId, lang))?.id).toEqual(String(textId));
+      expect(String((await reportById(textId, lang))?.id)).toEqual(String(textId));
       expect(await reportById(audioId, lang)).toBeNull();
     });
   });

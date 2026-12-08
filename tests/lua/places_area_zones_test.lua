@@ -347,10 +347,10 @@ WorldMapFrame:Show()
 Z.GetDisplayedMapID = function() return HILLSBRAD end
 Z:RefreshPanel()
 local mapPage = Z.panel.page
-Expect("Hillsbrad Foothills' map: its panel counts its own areas only", mapPage.sub.text.text, "In Eastern Kingdoms · 0 of 1 discovered")
+Expect("Hillsbrad Foothills' map: its panel counts its own areas only", mapPage.sub.text.text, "In Eastern Kingdoms • 0 of 1 discovered")
 Z.GetDisplayedMapID = function() return ALTERAC end
 Z:RefreshPanel()
-Expect("Alterac Mountains' map: its panel counts Strahnbrad", mapPage.sub.text.text, "In Eastern Kingdoms · 0 of 2 discovered")
+Expect("Alterac Mountains' map: its panel counts Strahnbrad", mapPage.sub.text.text, "In Eastern Kingdoms • 0 of 2 discovered")
 Z.selected = { mapID = ALTERAC, areaName = "Strahnbrad", entry = Z.Subzones[HILLSBRAD].strahnbrad }
 Z:RefreshPanel()
 Expect("Strahnbrad clicked on Alterac Mountains' map: its story, in Alterac Mountains",

@@ -1,4 +1,4 @@
-// The team whose live takes a build reads. A release names it in SPOKEN_RELEASE_TEAM
+// The team whose live clips a build reads. A release names it in SPOKEN_RELEASE_TEAM
 // (scripts/manager/release.mjs), so a team's pack is built from its own takes and never from
 // another's; a build outside a release reads the team with the language's plain packs, and a
 // language with none reads no team. Each builder's query is a string handed to psql or pg, so the
@@ -24,6 +24,14 @@ export function plainTeamSql(langExpr) {
 export function releaseTeamSql(langExpr, env = process.env) {
   const team = releaseTeamId(env);
   return team ? `'${team}'::uuid` : plainTeamSql(langExpr);
+}
+
+/**
+ * SQL for the clips a build of `langExpr`'s pack of `sourceExpr` reads, one row per file
+ * (live_clip, migration 0157): its team's current takes, or a voice actor team's live recordings.
+ */
+export function releaseClipsSql(sourceExpr, langExpr, env = process.env) {
+  return `live_clip(${sourceExpr}, ${langExpr}, ${releaseTeamSql(langExpr, env)})`;
 }
 
 /**

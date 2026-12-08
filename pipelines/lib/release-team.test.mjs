@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { plainTeamSql, releaseTeamId, releaseTeamSql, scriptTeamId } from "./release-team.mjs";
+import { plainTeamSql, releaseClipsSql, releaseTeamId, releaseTeamSql, scriptTeamId } from "./release-team.mjs";
 import { seedDatabase } from "./test-db.mjs";
 
 const TEAM = "0b7e6a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d";
@@ -15,6 +15,11 @@ test("outside a release, a build reads the team with the language's plain packs"
 test("in a release, it reads the release's team", () => {
   assert.equal(releaseTeamSql("$1", { SPOKEN_RELEASE_TEAM: TEAM }), `'${TEAM}'::uuid`);
   assert.equal(releaseTeamId({ SPOKEN_RELEASE_TEAM: TEAM.toUpperCase() }), TEAM);
+});
+
+test("a build reads the clips the team ships: a release's team's, else the plain packs' team's", () => {
+  assert.equal(releaseClipsSql("'quests'", "$1", { SPOKEN_RELEASE_TEAM: TEAM }), `live_clip('quests', $1, '${TEAM}'::uuid)`);
+  assert.equal(releaseClipsSql("'quests'", "$1", {}), `live_clip('quests', $1, ${plainTeamSql("$1")})`);
 });
 
 test("anything but a uuid is refused, so nothing else is inlined", () => {
