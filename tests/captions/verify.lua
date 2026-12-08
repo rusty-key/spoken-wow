@@ -6,6 +6,7 @@ strtrim = function(s) return (s:gsub('^%s+', ''):gsub('%s+$', '')) end
 GetTime = function() return clock end
 UnitName = function() return 'Test' end
 GetRealmName = function() return 'Realm' end
+UnitGUID = function() return nil end
 SlashCmdList = {}
 GameFontNormal = { GetFont = function() return 'font.ttf', 14 end }
 
@@ -29,7 +30,7 @@ LibStub=function(name)
         return { Embed=function(_,obj) for k,v in pairs(Timer) do obj[k]=v end; return obj end }
     end
     assert(name=='AceDB-3.0')
-    return { New=function(_,_,defaults) local db=Copy(defaults); db.global={}; return db end }
+    return { New=function(_,_,defaults) local db=Copy(defaults); db.global={}; db.keys={char='Test - Realm'}; db.sv={profileKeys={}}; return db end }
 end
 
 dofile(addons .. 'Spoken/Environment.lua')

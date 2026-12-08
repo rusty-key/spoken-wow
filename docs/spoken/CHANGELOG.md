@@ -30,6 +30,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   and places through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken starts folded in Settings, AddOns, like other addons.** With the controller UI on, its pages
   are still listed under it. *([anon1231823](https://github.com/anon1231823))*
+- **NPCs you have talked to stay quiet after a login without the realm's name,** and the greetings
+  heard and settings changed since are kept. *([ThoWie187](https://github.com/ThoWie187))*
+- For feature addons: `Spoken:NewSettingsDB` sets up AceDB settings that stay under the character's
+  realm. *([ThoWie187](https://github.com/ThoWie187))*
 
 ## 3.13.2 — 2026-11-27
 
