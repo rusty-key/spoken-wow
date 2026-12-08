@@ -33,21 +33,9 @@ local DIMMED = "|cff707070"
 
 --- The report action the line's module put beside it, or nil for one with no report page.
 local function ReportAction(clip)
-    local actions = clip and clip.present and clip.present.actions
-    for _, action in ipairs(actions or {}) do
+    for _, action in ipairs(clip.present and clip.present.actions or {}) do
         if action.id == "report" then return action end
     end
-end
-
--- Where a moment's own words live: the module registers them beside the line's bullet, which is
--- the one thing its clips already carry that says which moment they are. A quest is offered,
--- turned in and asked about in three different texts under one title, and a list of titles would
--- show the same line three times.
-local function MomentName(clip)
-    local present = clip and clip.present
-    local bullet = present and present.bullet
-    local entry = bullet and Spoken.GetBullet and Spoken:GetBullet(bullet)
-    return entry and entry.moment
 end
 
 --- What a row says, in one line of coloured words: who speaks, which moment it is, and what it is.
@@ -55,12 +43,12 @@ end
 --- no report page, greys every part rather than the line: an inner colour code resets an outer one.
 local function WordsFor(clip, dim)
     local speaker = Actions.Speaker(clip)
-    local moment = MomentName(clip)
-    local label = Actions.Label(clip) or ""
+    local moment = clip.present and clip.present.moment
+    local label = Actions.Label(clip)
     local parts = {}
-    if speaker ~= "" then parts[#parts + 1] = (dim or GOLD) .. speaker .. "|r" end
+    if speaker ~= "" then parts[#parts + 1] = (dim and DIMMED or GOLD) .. speaker .. "|r" end
     if moment then parts[#parts + 1] = GREY .. moment .. "|r" end
-    if label ~= "" then parts[#parts + 1] = (dim or INK) .. label .. "|r" end
+    if label ~= "" then parts[#parts + 1] = (dim and DIMMED or INK) .. label .. "|r" end
     if #parts == 0 then return GREY .. tostring(clip.key) .. "|r" end
     return table.concat(parts, "  ")
 end
@@ -68,7 +56,7 @@ end
 --- The badge a line is drawn with, where its module gave it one: the quest moment's own, a book's
 --- or a place's, and nothing for a line with no bullet.
 local function BadgeFor(clip)
-    local bullet = clip and clip.present and clip.present.bullet
+    local bullet = clip.present and clip.present.bullet
     return bullet and Face.BadgeFor(bullet) or nil
 end
 
@@ -77,6 +65,8 @@ local function Row(index)
     if row then return row end
     row = CreateFrame("Button", nil, scroller.child)
     row:SetHeight(ROW)
+    row:SetPoint("TOPLEFT", scroller.child, "TOPLEFT", 0, -(index - 1) * ROW)
+    row:SetPoint("TOPRIGHT", scroller.child, "TOPRIGHT", 0, -(index - 1) * ROW)
     -- The game's own row highlight, under the words as the quest log draws it.
     local glow = row:CreateTexture(nil, "BACKGROUND")
     glow:SetTexture([[Interface\QuestFrame\UI-QuestTitleHighlight]])
@@ -91,18 +81,14 @@ local function Row(index)
     row.badge:Hide()
 
     row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    row.label:SetPoint("LEFT", row, "LEFT", PAD + BADGE + 8, 0)
-    row.label:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
     row.label:SetJustifyH("LEFT")
     if row.label.SetWordWrap then row.label:SetWordWrap(false) end
 
     row:SetScript("OnClick", function(self)
-        local entry = self.entry
-        local action = self.canReport and entry and ReportAction(entry.clip)
-        if action and action.onClick then action.onClick(entry.clip) end
+        if self.report and self.report.onClick then self.report.onClick(self.clip) end
     end)
     row:SetScript("OnEnter", function(self)
-        if not self.canReport then return end
+        if not self.report then return end
         self.glow:Show()
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -120,30 +106,22 @@ end
 
 --- Draw the list: one row a line, newest first, the rest hidden.
 local function Fill()
-    if not frame then return end
     local entries = History.entries
-    local y = 0
-    for index, entry in ipairs(entries) do
-        local clip = entry.clip
+    for index, clip in ipairs(entries) do
         local row = Row(index)
-        row.entry = entry
-        row.canReport = ReportAction(clip) ~= nil
+        row.clip, row.report = clip, ReportAction(clip)
         local badge = BadgeFor(clip)
         row.badge:SetTexture(badge)
         row.badge:SetShown(badge ~= nil)
         row.label:ClearAllPoints()
         row.label:SetPoint("LEFT", row, "LEFT", PAD + (badge and BADGE + 8 or 0), 0)
         row.label:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
-        row.label:SetText(WordsFor(clip, row.canReport and nil or DIMMED))
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", scroller.child, "TOPLEFT", 0, -y)
-        row:SetPoint("TOPRIGHT", scroller.child, "TOPRIGHT", 0, -y)
+        row.label:SetText(WordsFor(clip, not row.report))
         row:Show()
-        y = y + ROW
     end
     for index = #entries + 1, #rows do rows[index]:Hide() end
     empty:SetShown(#entries == 0)
-    scroller:SetContentHeight(math.max(1, y))
+    scroller:SetContentHeight(math.max(1, #entries * ROW))
 end
 
 -- The game's portrait frame where the client has it -- the border, title bar and close button
@@ -243,17 +221,17 @@ Callbacks:Register("CLIP_STARTED", function(clip)
     local entries = History.entries
     local kept = 0
     for index = #entries, 1, -1 do
-        local other = entries[index].clip
+        local other = entries[index]
         if other == clip then
             table.remove(entries, index)
         elseif other.source == clip.source then
             kept = kept + 1
         end
     end
-    table.insert(entries, 1, { clip = clip })
+    table.insert(entries, 1, clip)
     for index = #entries, 2, -1 do
         if kept < History.LIMIT then break end
-        if entries[index].clip.source == clip.source then
+        if entries[index].source == clip.source then
             table.remove(entries, index)
             kept = kept - 1
         end

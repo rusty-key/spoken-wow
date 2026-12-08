@@ -146,6 +146,9 @@ end
 --                                             -- in seconds, one per Spoken:CaptionWords(transcript),
 --                                             -- or the same as one string, "0 .42 .61"
 --       bullet   = "quest-accept",            -- a RegisterBullet id
+--       moment   = "Progress",                -- optional; which part of its item the line is,
+--                                             -- where one title has several (a quest's offer,
+--                                             -- progress and hand-in)
 --       tint     = { r, g, b },               -- optional row tint
 --       portrait = { kind = "model", creatureID = 196 }
 --                | { kind = "texture", texture = [[...]], texCoord = { l, r, t, b } }
@@ -165,6 +168,7 @@ end
 ---@field font? string
 ---@field timings? number[]|string
 ---@field bullet? string
+---@field moment? string
 ---@field tint? number[]
 ---@field portrait? table
 ---@field actions? table[]
@@ -197,12 +201,10 @@ function Spoken:RegisterOptionalAction(id, label)
 end
 
 --- A row bullet, registered once by a feature addon so SpokenReadables needs no change to
---- the player to have one of its own. `moment`, optional, names the part of one thing a line is:
---- a quest is offered, asked after and turned in in three texts under one title, and a list of
---- its lines wants "Description" over the title to tell them apart.
-function Spoken:RegisterBullet(id, texture, size, moment)
+--- the player to have one of its own.
+function Spoken:RegisterBullet(id, texture, size)
     Require(type(id) == "string", "RegisterBullet needs a string id")
-    Put(Bullets, "bullet", id, { texture = texture, size = size, moment = moment })
+    Put(Bullets, "bullet", id, { texture = texture, size = size })
 end
 
 function Spoken:GetBullet(id)

@@ -40,8 +40,8 @@ source:Enqueue(first)
 stub.Advance(1.6)
 source:Enqueue(second)
 Expect("both lines are kept", #History.entries, 2)
-Expect("...newest first", History.entries[1].clip, second)
-Expect("...and the one before it after", History.entries[2].clip, first)
+Expect("...newest first", History.entries[1], second)
+Expect("...and the one before it after", History.entries[2], first)
 
 -- A pause and a resume announces the same clip twice; the list must not grow for it.
 env.Callbacks:Fire("CLIP_STARTED", second)
@@ -58,6 +58,7 @@ local function Plain(text)
 end
 
 Expect("...naming who says it and what it is", Plain(row.label:GetText()), "Guard  The Road North")
+Expect("...in full colour, not greyed as an unreportable line", row.label:GetText():find("|cff707070", 1, true), nil)
 row:GetScript("OnClick")(row)
 Expect("clicking a row runs the module's own Report", #reported, 1)
 Expect("...with the clip that was heard", reported[1], second)
@@ -70,7 +71,7 @@ env.Callbacks:Fire("CLIP_STARTED", plain)
 History:Show()
 row = History.rows[1]
 Expect("a line no module reports on still lists", row:IsShown(), true)
-Expect("...but says it cannot be reported", row.canReport, false)
+Expect("...but says it cannot be reported", row.report, nil)
 row:GetScript("OnClick")(row)
 Expect("...and clicking it copies nothing", #reported, 0)
 
@@ -79,7 +80,7 @@ Boot()
 env.Callbacks:Fire("CLIP_STARTED", Reported("Guard", "A Line"))
 env.Addon.db.profile.Frame.HiddenActions.report = true
 History:Show()
-Expect("hiding the Report button still leaves the history able to report", History.rows[1].canReport, true)
+Expect("hiding the Report button still leaves the history able to report", History.rows[1].report ~= nil, true)
 row = History.rows[1]
 row:GetScript("OnClick")(row)
 Expect("...and a click reports too", #reported, 1)
@@ -92,10 +93,10 @@ for i = 1, History.LIMIT + 5 do
     env.Callbacks:Fire("CLIP_STARTED", played[i])
 end
 Expect("the list holds no more than its limit", #History.entries, History.LIMIT)
-Expect("...the newest line on top", History.entries[1].clip, played[History.LIMIT + 5])
-Expect("...and the oldest five gone", History.entries[History.LIMIT].clip, played[6])
-for _, entry in ipairs(History.entries) do
-    if entry.clip == played[1] then Expect("the first line has been pushed out", true, false) end
+Expect("...the newest line on top", History.entries[1], played[History.LIMIT + 5])
+Expect("...and the oldest five gone", History.entries[History.LIMIT], played[6])
+for _, clip in ipairs(History.entries) do
+    if clip == played[1] then Expect("the first line has been pushed out", true, false) end
 end
 
 ---------------------------------------------------------------- a line heard again moves up
@@ -106,7 +107,7 @@ env.Callbacks:Fire("CLIP_STARTED", a)
 env.Callbacks:Fire("CLIP_STARTED", b)
 env.Callbacks:Fire("CLIP_STARTED", a)
 Expect("a line heard again is listed once", #History.entries, 2)
-Expect("...on top", History.entries[1].clip, a)
+Expect("...on top", History.entries[1], a)
 
 ---------------------------------------------------------------- each source keeps its own lines
 -- World Chatter in a city starts a line every few seconds; it must not push out the quest line.
@@ -120,8 +121,8 @@ for i = 1, History.LIMIT + 5 do
     env.Callbacks:Fire("CLIP_STARTED", chat)
 end
 local chats, kept = 0, false
-for _, entry in ipairs(History.entries) do
-    if entry.clip == quest then kept = true else chats = chats + 1 end
+for _, clip in ipairs(History.entries) do
+    if clip == quest then kept = true else chats = chats + 1 end
 end
 Expect("a busy source keeps no more than its limit", chats, History.LIMIT)
 Expect("...and leaves another source's line in the list", kept, true)
@@ -145,10 +146,13 @@ local VO = stub.LoadQuests(here .. "/../../addons/Spoken_Quests/", SPOKEN)
 VO.Addon:OnInitialize()
 VO.Player:Setup()
 local titles, seen, row = {}, {}, nil
+local Event = VO.Enums.SoundEvent
+local MOMENTS = { ["quest-accept"] = Event.QuestAccept, ["quest-progress"] = Event.QuestProgress,
+    ["quest-complete"] = Event.QuestComplete }
 for _, moment in ipairs({ "quest-accept", "quest-progress", "quest-complete" }) do
-    local clip = H.Clip()
-    clip.present.header, clip.present.label = "Marshal McBride", "Wolves Across the Border"
-    clip.present.bullet = moment
+    local clip = { event = MOMENTS[moment], name = "Marshal McBride", title = "Wolves Across the Border",
+        questID = 1, fileName = moment .. ".ogg", filePath = moment .. ".ogg", length = 1 }
+    VO.Player:Prepare(clip)
     env.Callbacks:Fire("CLIP_STARTED", clip)
     History:Show()
     row = History.rows[1]
