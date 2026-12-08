@@ -121,7 +121,7 @@ The first one splits the voice actors out of English's core team into an English
 
 ## What the builder chose
 
-- Builders read one SQL function, `live_clip` (migration 0155), which returns a team's live takes
+- Builders read one SQL function, `live_clip` (migration 0157), which returns a team's live takes
   or, for a VA team, its live recordings, one row per file. It also returns the upload's format,
   which a recording needs for encoding.
 - A recorded line has no word times and no shown text. Both are null.

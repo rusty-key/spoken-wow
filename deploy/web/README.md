@@ -587,7 +587,7 @@ psql "$PROD_DATABASE_URL" -c 'alter table line_override drop constraint line_ove
 
 ### Voice actor team for English
 
-Migration 0155 adds `team.kind` and the `live_clip` function. It needs no data step. Splitting
+Migration 0157 adds `team.kind` and the `live_clip` function. It needs no data step. Splitting
 English's voice actors into their own team is done on the site, once, after the deploy.
 
 1. **Found the team** on `/back/teams`: Voice actors, language enUS, official. Leave the admin

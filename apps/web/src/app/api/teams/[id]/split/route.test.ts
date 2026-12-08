@@ -1,4 +1,4 @@
-/** Needs DATABASE_URL and migrations through 0155; the session is mocked. */
+/** Needs DATABASE_URL and migrations through 0157; the session is mocked. */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";

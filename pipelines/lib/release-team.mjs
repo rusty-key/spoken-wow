@@ -28,7 +28,7 @@ export function releaseTeamSql(langExpr, env = process.env) {
 
 /**
  * SQL for the clips a build of `langExpr`'s pack of `sourceExpr` reads, one row per file
- * (live_clip, migration 0155): its team's current takes, or a voice actor team's live recordings.
+ * (live_clip, migration 0157): its team's current takes, or a voice actor team's live recordings.
  */
 export function releaseClipsSql(sourceExpr, langExpr, env = process.env) {
   return `live_clip(${sourceExpr}, ${langExpr}, ${releaseTeamSql(langExpr, env)})`;
