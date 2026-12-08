@@ -737,7 +737,8 @@ function Subtitle:Prepare(clip, text)
     end
     self.duration, self.totalWeight = duration, weight
     self.pages = {}
-    local walk, shift = { index = 1, used = 0 }, nil
+    local walk = { index = 1, used = 0 }
+    local shift
     for _, part in ipairs(Rolling() and { text } or self:Paginate(text)) do
         local page = { text = part, count = Characters(part), words = {}, start = 0 }
         -- Pagination preserves non-space characters, even where a page cuts through a word.
