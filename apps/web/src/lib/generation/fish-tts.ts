@@ -96,13 +96,12 @@ export type FishSpeechResult =
     }
   | { ok: false; failure: Failure };
 
-/**
- * Cut at every paragraph break and every change of speaker, so one turn may span several parts.
- * Each part carries only its own voice's reference, renumbered from 0, so it is sent bare.
- */
-export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
-  const parts: FishSpeechRequest["turns"][] = [[]];
-  for (const turn of request.turns) {
+type Turn<S> = { text: string; speaker: S };
+
+/** Cut at every paragraph break and every change of speaker, so one turn may span several parts. */
+function splitTurns<S>(turns: Turn<S>[]): Turn<S>[][] {
+  const parts: Turn<S>[][] = [[]];
+  for (const turn of turns) {
     turn.text.split(PARAGRAPH_BREAK).forEach((piece, i) => {
       const current = parts[parts.length - 1];
       const last = current[current.length - 1];
@@ -111,8 +110,29 @@ export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
       if (text) parts[parts.length - 1].push({ text, speaker: turn.speaker });
     });
   }
-  return parts
-    .filter((turns) => turns.length > 0)
+  return parts.filter((part) => part.length > 0);
+}
+
+/**
+ * A request that ends in a colon is read as more to come, and fish.audio speaks words nobody
+ * wrote after it ("¿Qué?").
+ */
+const CLOSING_COLON = /[:：]$/;
+
+export function endsPartWithColon<S>(turns: Turn<S>[]): boolean {
+  return splitTurns(turns).some((part) => CLOSING_COLON.test(part[part.length - 1].text));
+}
+
+function closed<S>(part: Turn<S>[]): Turn<S>[] {
+  const last = part[part.length - 1];
+  const text = last.text.replace(CLOSING_COLON, (colon) => (colon === ":" ? "." : "。"));
+  return [...part.slice(0, -1), { ...last, text }];
+}
+
+/** Each part carries only its own voice's reference, renumbered from 0, so it is sent bare. */
+export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
+  return splitTurns(request.turns)
+    .map(closed)
     .map((turns) => {
       const used = [...new Set(turns.map((turn) => turn.speaker))];
       return {

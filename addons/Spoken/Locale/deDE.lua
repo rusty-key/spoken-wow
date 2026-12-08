@@ -280,5 +280,7 @@ L.REASON_MODULE_OFF_FMT = "Schalte „%1$s“ unter „Was Spoken vorliest“ ei
 L.WAITING_TITLE = "Als Nächstes"
 L.DIALOGUE_REPORT_PROBLEM = "Problem melden"
 L.FEEDBACK_INVITE_FMT = "Gib uns Feedback zu kommenden Stimmen: %s"
+L.VOICE_NOT_LISTED_FMT = "%1$s ist installiert, aber nicht in deinen Stimmen und bleibt daher stumm. Füge sie in Spokens Einstellungen unter %2$s hinzu."
+L.CONTENT_NEEDS_UPDATE = "%s braucht eine neuere Version von Spoken. Aktualisiere Spoken, um es zu nutzen."
 L.FEEDBACK_HELP = "Feedback zu kommenden Stimmen"
 L.OPT_HIDE_FEEDBACK = "Stimmen-Feedback ausblenden"

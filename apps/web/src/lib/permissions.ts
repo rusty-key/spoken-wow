@@ -128,7 +128,17 @@ export function isCapability(value: unknown): value is Capability {
   return typeof value === "string" && (CAPABILITIES as readonly string[]).includes(value);
 }
 
-export type Grant = { lang: string; capability: Capability };
+export type TeamKind = "ai" | "va";
+
+export function isTeamKind(value: unknown): value is TeamKind {
+  return value === "ai" || value === "va";
+}
+
+/** What only an AI team does: it spends generation credits, which a voice actor team never does. */
+export const AI_CAPABILITIES: readonly Capability[] = ["regenerate", "configure"];
+
+/** `teamKind` is the kind of the team that holds the grant; a text grant is in no team and leaves it out, as an AI team's. */
+export type Grant = { lang: string; capability: Capability; teamKind?: TeamKind };
 
 /** Who is asking: their global role, and whatever they hold in particular languages. */
 export type Viewer = { role: string | null | undefined; grants: readonly Grant[] };
@@ -146,7 +156,10 @@ export function can(viewer: Viewer | null, capability: Capability, lang: Lang): 
   return viewer.grants.some(
     (grant) =>
       grant.lang === lang &&
-      (grant.capability === capability || (grant.capability === "admin" && capability !== "text")),
+      (grant.capability === capability ||
+        (grant.capability === "admin" &&
+          capability !== "text" &&
+          !(grant.teamKind === "va" && AI_CAPABILITIES.includes(capability)))),
   );
 }
 
@@ -188,10 +201,19 @@ export function canManageVoices(viewer: Viewer | null, lang: Lang): boolean {
 /**
  * Whether somebody may hand out or take away `capability` in `lang`.
  *
+ * `teamKind` is the kind of the team the capability would land in.
  * `textByTeam` is the language's flag that its teams' admins appoint text maintainers, as a site
  * admin does elsewhere. An admin of any team of the language may: the teams are equal.
  */
-export function canGrant(viewer: Viewer | null, capability: Capability, lang: Lang, textByTeam: boolean): boolean {
+export function canGrant(
+  viewer: Viewer | null,
+  capability: Capability,
+  lang: Lang,
+  textByTeam: boolean,
+  teamKind: TeamKind = "ai",
+): boolean {
+  // Even a site admin: a voice actor team holds nothing generated, and its table refuses the row.
+  if (teamKind === "va" && AI_CAPABILITIES.includes(capability)) return false;
   if (viewer?.role === "admin") return true;
   return can(viewer, "admin", lang) && (capability !== "text" || textByTeam);
 }

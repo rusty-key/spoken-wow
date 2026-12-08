@@ -331,4 +331,36 @@ describe("release route", () => {
       expect(await runsOf(team)).toEqual([]);
     });
   });
+
+  describe("a voice actor team", () => {
+    let team = "";
+    let actor: Awaited<ReturnType<typeof testUser>>;
+
+    beforeEach(async () => {
+      team = await newTeamIn("frFR", false, "release-va", "va");
+      actor = await testUser("test-release-va");
+      await makeAdminFor(actor.id, "frFR", team);
+      vi.stubEnv("SPOKEN_TEAM_RELEASES", "1");
+      vi.stubEnv("SPOKEN_RELEASE_ENV", "/srv/spoken/shared/release.env");
+    });
+
+    afterEach(async () => {
+      who.id = user.id;
+      vi.unstubAllEnvs();
+      await asSystem.query(`delete from "release_run" where "teamId" = $1`, [team]);
+      await dropTeam(team);
+      await actor.cleanup();
+      forgetTeams();
+    });
+
+    const pressAs = (section: string) => {
+      who.id = actor.id;
+      return asActor(actor.id, () => press("frFR", { section }));
+    };
+
+    it.each(["quests", "places", "readables", "bosses"])("releases %s, encoding its own recordings first", async (section) => {
+      expect((await pressAs(section)).status).toBe(202);
+      expect(encode.encodeMissingForPack).toHaveBeenCalledWith(section, "frFR", team);
+    });
+  });
 });
