@@ -877,7 +877,6 @@ local function Build()
         function(v) transcript().HighlightWord = v end, refreshTranscript)
     Only(highlight, MarksWords)
     Requires(highlight, Narrator, L.REASON_NARRATOR)
-    Requires(highlight, function() return not (Subtitles() and transcript().Typewriter) end, L.REASON_UNTYPED)
     local typewriter = layout:Checkbox(L.TRANSCRIPT_TYPEWRITER, nil,
         function() return transcript().Typewriter end,
         function(v) transcript().Typewriter = v end, refreshTranscript)
