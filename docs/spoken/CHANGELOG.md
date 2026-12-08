@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Subtitles keep three dots together within a sentence.**
+- **Subtitles no longer turn the page at three dots (...) mid-sentence.**
   *([Golden007-prog](https://github.com/Golden007-prog))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*

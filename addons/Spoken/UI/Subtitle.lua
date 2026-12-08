@@ -119,9 +119,10 @@ local function Sentences(text)
     local sentences = {}
     local start, search = 1, 1
     while true do
+        -- A closing quote or bracket after the stop belongs to the sentence it closes.
         local stop, finish = text:find("[%.!?]+[\"')%]]*%s*", search)
         if not stop then break end
-        -- Three dots work like the single-character ellipsis. A fourth dot still ends a sentence.
+        -- Three dots are a pause, not a sentence end. A fourth dot still ends the sentence.
         local afterEllipsis = text:match("^%.[ \t]*%.[ \t]*%.()", stop)
         if afterEllipsis and text:sub(afterEllipsis, afterEllipsis) ~= "." then
             search = afterEllipsis
