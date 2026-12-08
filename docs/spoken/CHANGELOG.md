@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Book pages with your name in them, such as page 1 of Trevan's Weapon Notes, are read aloud.**
+  *([AstroCat00](https://github.com/AstroCat00))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**

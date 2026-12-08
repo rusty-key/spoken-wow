@@ -70,6 +70,22 @@ local PLAYER_TOKEN = "%$[nNcCrR]"
 -- $gmale:female; -- the client keeps one side for the reader's sex.
 local GENDER_TOKEN = "%$[gG]([^:;]*):([^;]*);"
 
+--- `text` with every `words` in it put back as `token`, or nil where `words` is not in it.
+local function Tokened(text, words, token)
+	if type(words) ~= "string" or words == "" or not string.find(text, words, 1, true) then
+		return nil
+	end
+	local out, from = {}, 1
+	while true do
+		local at, finish = string.find(text, words, from, true)
+		if not at then break end
+		out[#out + 1] = string.sub(text, from, at - 1) .. token
+		from = finish + 1
+	end
+	out[#out + 1] = string.sub(text, from)
+	return table.concat(out)
+end
+
 --- A page in lower case, with $B, the client's line break, as a space.
 local function Unmarked(text)
 	return string.lower((string.gsub(text, "%$[Bb]", " ")))
@@ -329,6 +345,16 @@ function SpokenReadables:PageOnScreen()
 	end
 
 	local checksums = { self:ChecksumOf(text), self:MarkedChecksumOf(text) }
+	-- A pack keys a page on its words with the tokens left in, and a page only a pack has never
+	-- reaches TokenPageOf, so one the client wrote the reader's name into was never found.
+	for _, token in ipairs({ { UnitName, "$N" }, { UnitClass, "$C" }, { UnitRace, "$R" } }) do
+		local words = token[1] and NotSecret((token[1]("player")))
+		local tokened = Tokened(text, words, token[2])
+		if tokened then
+			checksums[#checksums + 1] = self:ChecksumOf(tokened)
+			checksums[#checksums + 1] = self:MarkedChecksumOf(tokened)
+		end
+	end
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
 	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
 	local function FindAny(index)
