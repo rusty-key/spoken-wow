@@ -22,7 +22,7 @@ local _, SpokenReadables = ...
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
 local L = SpokenReadables.L
-local SEPARATOR = (Spoken and Spoken.SEPARATOR) or "•"
+local SEPARATOR = Spoken.SEPARATOR
 
 local C = SpokenCompendium
 local CONTINENTS, CITY_IN = C.CONTINENTS, C.CITY_IN

@@ -325,6 +325,12 @@ function Languages:Client()
     return "enUS"
 end
 
+-- The dot between two names. The Russian client's font has no "·" and the Chinese clients' none
+-- has "•".
+local client = Languages:Client()
+SEPARATOR = (client == "zhCN" or client == "zhTW") and "·" or "•"
+Spoken.SEPARATOR = SEPARATOR
+
 --- Whether the client's own fonts draw `entry`'s language as they are: a Latin language, or one in
 --- the client's script.
 function Languages:DrawnLikeClient(entry)

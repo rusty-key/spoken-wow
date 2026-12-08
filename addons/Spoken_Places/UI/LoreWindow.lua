@@ -24,7 +24,7 @@ local _, SpokenPlaces = ...
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
 local L = SpokenPlaces.L
-local SEPARATOR = (Spoken and Spoken.SEPARATOR) or "•"
+local SEPARATOR = Spoken.SEPARATOR
 
 local panel, list, page
 -- The zones' and cities' lines open, by mapID: a city's keeps its state while its zone is closed.

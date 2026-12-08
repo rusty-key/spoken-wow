@@ -1,9 +1,5 @@
 setfenv(1, SpokenEnv)
 
-local client = GetLocale and GetLocale()
-SEPARATOR = (client == "zhCN" or client == "zhTW") and "·" or "•"
-if Spoken then Spoken.SEPARATOR = SEPARATOR end
-
 -- Interface strings, keyed for the locale overlays in Locale/.
 -- English is the fallback: a locale file assigns only the keys it translates.
 L = {
