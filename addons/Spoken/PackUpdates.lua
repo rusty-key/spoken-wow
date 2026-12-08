@@ -123,8 +123,8 @@ local function Observe(pack, version)
     pack.observed = version
     if pack.notified or noticePending then return end
     noticePending = true
-    -- Give replies from several players a chance to arrive before reporting a version.
-    C_Timer.After(3, function()
+    -- Outlast the replies' random wait, or a slower peer's newer version arrives after the notice.
+    C_Timer.After(2 + REPLY_SPREAD, function()
         noticePending = false
         for _, known in pairs(packs) do
             if known.observed and not known.notified then

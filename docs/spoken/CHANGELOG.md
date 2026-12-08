@@ -10,8 +10,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
 - **Places only the minimap names, such as Crusader's Outpost in Tirisfal Glades, play their story and count as found.**
   *([AstroCat00](https://github.com/AstroCat00))*
-- **Spoken tells you in chat when someone in your guild, party or raid has a newer voice pack.**
-  Turn it off under Contribute & Report in Spoken's settings.
+- **Spoken tells you in chat when a guildmate or groupmate has a newer voice pack.**
+  Hide it under Contribute & Report.
   *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.14.0 — 2026-12-08

@@ -109,17 +109,17 @@ Receive("Q Alliance_esMX=2.10.0 TeamPlaces=1.2.0 Bosses=2.9.9", "PARTY")
 Receive("V Alliance_esMX=2.11.0 TeamPlaces=1.1.10", "GUILD")
 Expect("notice waits for other peers' replies", #stub.chat, 0)
 stub.Advance(4)
+Expect("responses wait for the channel's send interval", #Messages("PARTY", "V"), 0)
+Receive("Q Bosses=2.9.9 Uninstalled=1.0.0", "PARTY")
+stub.Advance(4)
+Expect("coalesces requests and answers only with matching newer local packs",
+    table.concat(Messages("PARTY", "V")), "V Bosses=3.0.0")
 table.sort(stub.chat)
 Expect("only the two older matching packs get notices", #stub.chat, 2)
 Expect("the team pack gets its own notice", stub.chat[1],
     Line("Places: Team is out of date. Installed: 1.1.9. Newest version seen: 1.2.0."))
 Expect("the newest matching region and faction version wins", stub.chat[2],
     Line("Spanish (AL) Quests: Alliance is out of date. Installed: 2.9.3. Newest version seen: 2.11.0."))
-Expect("responses wait for the channel's send interval", #Messages("PARTY", "V"), 0)
-Receive("Q Bosses=2.9.9 Uninstalled=1.0.0", "PARTY")
-stub.Advance(4)
-Expect("coalesces requests and answers only with matching newer local packs",
-    table.concat(Messages("PARTY", "V")), "V Bosses=3.0.0")
 Expect("responses stay on the requesting channel", #Messages("GUILD", "V"), 0)
 Receive("V Alliance_esMX=3.0.0 Bosses=2.9.9", "PARTY")
 stub.Advance(4)
@@ -155,9 +155,16 @@ stub.Advance(12)
 Expect("an older answer does not", table.concat(Messages("RAID", "V")), "V Bosses=3.0.0")
 
 local notices = #stub.chat
+Receive("V Bosses=3.1.0", "RAID")
+stub.Advance(4.5)
+Receive("V Bosses=3.2.0", "RAID")
+stub.Advance(7)
+Expect("the notice waits for the slowest reply", stub.chat[#stub.chat],
+    Line("Bosses is out of date. Installed: 3.0.0. Newest version seen: 3.2.0."))
+notices = #stub.chat
 env.Addon.db.profile.Contribute.HidePackUpdates = true
 Receive("V Readables=2.2.0", "RAID")
-stub.Advance(4)
+stub.Advance(7)
 Expect("hidden notices print nothing", #stub.chat, notices)
 
 os.exit(Failures() == 0 and 0 or 1)
