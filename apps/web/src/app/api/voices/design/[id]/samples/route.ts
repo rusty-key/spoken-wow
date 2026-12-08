@@ -1,5 +1,6 @@
 /** Voice a version's sample lines, or one of them, on the holder's own ElevenLabs key. */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
+import { requestPlace } from "@/lib/lang-server";
 import { requireApiKey } from "@/lib/generation/authz";
 import { SettingsError, validateDirection } from "@/lib/generation/settings";
 import { lineIndex } from "@/lib/quests/catalogue";
@@ -29,7 +30,7 @@ export async function POST(request: Request, context: Context) {
     const direction = typed ? validateDirection(typed, "direction") : undefined;
     const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
     // The page knew live takes only for lines sampled before it loaded.
-    return Response.json({ design, live: liveTakes(lang, await lineIndex(lang), design.samples) });
+    return Response.json({ design, live: liveTakes(await requestPlace(lang), await lineIndex(lang), design.samples) });
   } catch (error) {
     if (error instanceof SettingsError) return Response.json({ error: error.message }, { status: 400 });
     return failed(error);

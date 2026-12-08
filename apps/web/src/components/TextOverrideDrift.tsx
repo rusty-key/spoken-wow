@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { LiteButton } from "@/components/LiteControls";
 import { useUiText } from "@/components/UiTextProvider";
 import { dropTextOverride, saveTextOverride } from "@/lib/text-overrides/client";
@@ -23,7 +23,7 @@ export default function TextOverrideDrift({
   text: string;
   onAnswered: () => void;
 }) {
-  const lang = useLang();
+  const place = usePlace();
   const t = useUiText().catalogue.drift;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,10 +48,10 @@ export default function TextOverrideDrift({
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-amber-300">
       {t.changedLine}
-      <LiteButton disabled={busy} onClick={() => void answer(() => saveTextOverride(lang, source, lineId, text))}>
+      <LiteButton disabled={busy} onClick={() => void answer(() => saveTextOverride(place, source, lineId, text))}>
         {t.keep}
       </LiteButton>
-      <LiteButton disabled={busy} onClick={() => void answer(() => dropTextOverride(lang, source, lineId))}>
+      <LiteButton disabled={busy} onClick={() => void answer(() => dropTextOverride(place, source, lineId))}>
         {t.drop}
       </LiteButton>
       {error ? (

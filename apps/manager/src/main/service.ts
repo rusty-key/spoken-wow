@@ -20,6 +20,7 @@ import { JobManager, type JobSpec } from './jobs'
 import { isChannelRelease } from '../shared/channel'
 import { channelRelease, withChannel } from './packs-catalog'
 import { PACKS_BASE_URL } from './packs-key'
+import { packIcon } from './pack-icon'
 import { estimatePack } from './packs-plan'
 import { fetchIndex, fetchManifest, loadCachedIndex, loadCachedManifest, type ChannelIndexV2, type ChannelOptions, type ChannelPack } from './packs-remote'
 import { dropPackState, loadPackState } from './packs-state'
@@ -648,6 +649,14 @@ export class ManagerService {
         if (target.kind === 'voices') for (const f of result.removed) dropPackState(game, f)
       }
     })
+  }
+
+  donationOf(productId: string): string | null {
+    return productsFor(this.channel).find((p) => p.id === productId)?.donation ?? null
+  }
+
+  packIcon(sha256: string): Promise<string | null> {
+    return packIcon(sha256, this.channelOptions())
   }
 
   /** Deletes the kept zips; not while a download or install runs. */

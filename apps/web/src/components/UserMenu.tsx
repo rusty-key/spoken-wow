@@ -2,7 +2,7 @@
 
 import Link from "@/components/LocaleLink";
 import { useGrants, usePendingPacks } from "@/components/GrantsProvider";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useCan } from "@/components/useCan";
 import { Menu, ShieldCheck } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ import { useUiText } from "@/components/UiTextProvider";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { signOut, useSession } from "@/lib/auth-client";
-import { BASE_LANG, stripLang } from "@/lib/lang";
+import { BASE_LANG, localeHref, stripLang, type Lang, type Place } from "@/lib/lang";
 import { isAdmin, langsWhere, roleLabel, seesBackstage } from "@/lib/permissions";
 import { triages } from "@/lib/reports/reports";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,8 @@ type MenuLink = {
   count?: { value: number; title: string };
   /** The path the link's section lives under, where that is not the link's own. */
   section?: string;
+  /** Opens the page at this language and team rather than the page's. */
+  place?: Place;
 };
 
 /** Must match site-nav.css's breakpoint (1200px, not the front page's 1020px: this bar carries more). */
@@ -47,7 +49,7 @@ const NARROW = "(width < 1200px)";
 
 /**
  * How a link relates to the page the reader is on: "page" when it opens that page, "section" when
- * the page is under it (Admin on /admin/packs), so assistive tech hears "current page" only once.
+ * the page is under it (Admin on /admin/release), so assistive tech hears "current page" only once.
  */
 function where(link: MenuLink, path: string): "page" | "section" | null {
   const target = link.href.split("?")[0];
@@ -72,7 +74,8 @@ function Links({
     return (
       <Link
         key={link.href}
-        href={link.href}
+        // An object, which LocaleLink passes through without the page's language.
+        href={link.place ? { pathname: localeHref(link.place, link.href) } : link.href}
         onClick={onPick}
         aria-current={here === "page" ? "page" : undefined}
         data-section={here === "section" ? "" : undefined}
@@ -109,13 +112,14 @@ export default function UserMenu() {
   const grants = useGrants();
   const [pendingPacks] = usePendingPacks();
   const lang = useLang();
+  const place = usePlace();
   const t = useUiText().menu;
   const staff = Boolean(session) && seesBackstage({ role: session?.user.role, grants });
   const sections = [...(staff ? EXPLORERS : []), CONTRIBUTE].map((each) => ({
     href: each.href,
     label: t.sectionsNav[each.key],
   }));
-  const { offered, retry: retryLanguages } = useOfferedLanguages(
+  const languages = useOfferedLanguages(
     !isPending,
     `${session?.user.id ?? ""}:${session?.user.role ?? ""}`,
   );
@@ -152,6 +156,12 @@ export default function UserMenu() {
   };
 
   const role = session?.user.role;
+  // The team worked in on this page: the address's, else a member's only one, else the core team.
+  // A voice actor team has no AI pages, whatever the person may do elsewhere in the language.
+  const teams = languages.offered.find((language) => language.code === lang)?.teams;
+  const acting =
+    teams?.find((team) => team.slug === place.team) ?? (teams?.length === 1 ? teams[0] : teams?.find((team) => team.core));
+  const ai = acting?.kind !== "va";
   // Everything only a signed-in person can reach, in one menu rather than a header row that
   // grew a button per role until it wrapped.
   const links: MenuLink[] = !session
@@ -159,20 +169,20 @@ export default function UserMenu() {
     : [
         // Anybody who spends in the page's language: it is where they choose their generator.
         // canViewVoices, in the page's language like the rest.
-        (may("regenerate") || may("configure")) && {
+        ai && (may("regenerate") || may("configure")) && {
           href: "/voices",
           label: t.voices,
         },
         // Each of these is the page's language's own, and gated on the same capability there as
         // the page it opens -- so a link is never offered to a page that would answer 404.
-        may("configure") && { href: "/lexicon", label: t.pronunciation },
+        ai && may("configure") && { href: "/lexicon", label: t.pronunciation },
         triages(may) && { href: "/reports", label: t.reports },
         may("text") && { href: "/contributions", label: t.contributions },
         may("text") && { href: "/player-words", label: t.playerWords },
         may("edit") && { href: "/missing-audio", label: t.missingAudio },
         // Who every NPC is holds in every language, so it is the global admin's alone; whoever
         // configures a language reads it there to set that language's NPC directions.
-        (isAdmin(role) || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
+        ai && (isAdmin(role) || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
         // Who did what in this language: for whoever answers for the grants in it.
         may("admin") && { href: "/activity", label: t.activity },
         // Not per language: a pack names its own.
@@ -182,30 +192,33 @@ export default function UserMenu() {
         { href: "/profile", label: t.profile },
       ].filter((link): link is MenuLink => Boolean(link));
 
-  // In the header row rather than the menu: it is where an admin works, not a setting. Any
-  // language the viewer looks after counts, as /admin's own gate does, and it opens that
-  // language's dashboard when the page is in one of them.
+  // In the header row rather than the menu: it is where an admin works, not a setting. A team's
+  // admin pages act on the page's language, so a team's admin on another language's page is taken
+  // to their own. The site's own administration is apart: it belongs to no language or team.
   const administered = session ? langsWhere({ role, grants }, "admin") : [];
-  const admin: MenuLink[] =
-    administered.length > 0
-      ? [
-          {
-            // A site admin administers every language, and their way in is the list of everyone; a
-            // team's admin lands on their team's dashboard.
-            href: isAdmin(role)
-              ? "/admin"
-              : administered.includes(lang)
-                ? `/admin/dashboard?lang=${lang}`
-                : "/admin/dashboard",
-            label: t.admin,
-            admin: true,
-            // A team's admin lands on the dashboard, but every admin page is this link's section.
-            section: "/admin",
-            // Always 0 for a team's admin: only a site admin decides packs.
-            count: packsWaiting(pendingPacks),
-          },
-        ]
-      : [];
+  // A member is offered only their own team of a language, so the one listed is theirs.
+  const ownTeamIn = (code: Lang): Place => {
+    const team = languages.offered.find((language) => language.code === code)?.teams?.[0];
+    return { lang: code, team: team && !team.core ? team.slug : null };
+  };
+  const admin = ([
+    administered.length > 0 && {
+      href: "/admin/dashboard",
+      place: isAdmin(role) ? undefined : ownTeamIn(administered.includes(lang) ? lang : administered[0]),
+      label: t.admin,
+      admin: true,
+      // The link opens the dashboard, but every admin page is this link's section.
+      section: "/admin",
+    },
+    isAdmin(role) && {
+      href: "/back",
+      place: { lang: BASE_LANG, team: null },
+      label: t.siteAdmin,
+      admin: true,
+      // Only a site admin decides packs.
+      count: packsWaiting(pendingPacks),
+    },
+  ] as (MenuLink | false)[]).filter((link): link is MenuLink => Boolean(link));
 
   function signOutAndRefresh() {
     setOpen(false);
@@ -233,7 +246,7 @@ export default function UserMenu() {
       </nav>
       <div className="bn-nav-end">
         <div className="sn-wide">
-          <LanguageSwitcher offered={offered} />
+          <LanguageSwitcher languages={languages} />
         </div>
         {/* Nothing until the session resolves, so a signed-in reader never sees "Sign in" flash. */}
         {isPending ? null : !session ? (
@@ -263,7 +276,7 @@ export default function UserMenu() {
           open={burger}
           onOpenChange={(next) => {
             setBurger(next);
-            if (next) retryLanguages();
+            if (next) languages.retry();
           }}
         >
           <PopoverTrigger asChild>
@@ -273,7 +286,7 @@ export default function UserMenu() {
           </PopoverTrigger>
           <PopoverContent align="end" className="bn-theme sn-pop" onCloseAutoFocus={keepFocus}>
             <div className="sn-pop-lang">
-              <LanguageSwitcher offered={offered} />
+              <LanguageSwitcher languages={languages} />
             </div>
             <Links
               links={sections}

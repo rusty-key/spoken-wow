@@ -1,6 +1,6 @@
 /**
- * The places search as another team: `?team=<slug>` lists that team's live takes and the
- * overrides they speak, and nothing else of its rows. Nobody who works in the language.
+ * The places search across a language's teams: a request sees the team it acts in, and any other team, the core one included, is a 404, as it is for somebody in none
+ * of them. No session.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
  */
@@ -12,8 +12,9 @@ vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
 // Past Backstage's door, as a maintainer of some other language: still not one who works in these.
 vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
 
-const { closeDb, db } = await import("@/lib/db");
+const { closeDb } = await import("@/lib/db");
 const { baseCatalogue } = await import("@/lib/places/catalogue");
+const { asTeam } = await import("@/lib/teams/acting");
 const { forgetTeams } = await import("@/lib/teams/store");
 const { asSystem, dropLang, dropTeam, newTeamIn, systemRows, uniqueLang } = await import("@/lib/teams/testing");
 const { forgetLanguages, loadLanguages } = await import("@/lib/languages/catalogue");
@@ -116,79 +117,27 @@ async function line(index: number, team?: string): Promise<{ line: Line; raw: st
   return { line: body.lines[0], raw };
 }
 
-describe("GET /api/places/search?team=", () => {
-  it("lists the named team's live takes and the overrides they speak", async () => {
+describe("GET /api/places/search across teams", () => {
+  it("lists the takes of the team the request acts in", async () => {
     const slug = slugs.get(b)!;
-    const two = await line(1, slug);
-    expect(two.line.state).toBe("current");
-    expect(two.line.override?.text).toBe("B's words for line 2");
-    expect(two.line.take).toMatchObject({ version: 1, credits: null, modelId: null, voiceId: null, takes: 1 });
-    expect(two.line.madeBy).toBeNull();
+    expect((await asTeam(lang, b, () => line(1, slug))).line.take).toMatchObject({ version: 1 });
+    expect((await asTeam(lang, b, () => line(0, slug))).line.take).toBeNull();
 
-    const one = await line(0, slug);
-    expect(one.line.state).toBe("missing");
-    expect(one.line.take).toBeNull();
-
-    const three = await line(2, slug);
-    expect(three.line.override).toBeNull();
-
-    for (const { raw } of [one, two, three]) {
-      for (const secret of ["archiveFile", "sha256", "secret-", "costUsd", "\"credits\":4"]) expect(raw).not.toContain(secret);
-    }
+    expect((await asTeam(lang, a, () => line(0))).line.take).toMatchObject({ version: 1 });
   });
 
-  it("drops the reports filter, since another team's reports are its own", async () => {
-    const response = await get(`&line=${encodeURIComponent(lines[1].id)}&fb=open&team=${slugs.get(b)}`);
-    expect(((await response.json()) as { lines: Line[] }).lines).toHaveLength(1);
-  });
-
-  it("shows a visitor outside the language only the overrides a live take speaks, without their author", async () => {
-    // Translated, since an override stands on a line's own text; the fixtures' cleanup removes these.
-    for (const [index, key] of [[1, "test-key"], [2, "test-key-2"]] as const) {
-      await asSystem.query(
-        `insert into "lore_line"
-           ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "key", "name", "full", "short")
-         values ($1, $2, 1, true, 'translated', $3, 'subzone', $4, 'Test', 'Translated lore.', 'Translated.')`,
-        [lines[index].id, lang, fx.map, key],
-      );
-    }
-    await override(a, lines[1], "A's words for line 2", "a-spoken");
-    await take(a, lines[1], "a-spoken");
-    await override(a, lines[2], "A's unfinished words for line 3", "a-unspoken");
-
-    const two = await line(1);
-    expect(two.line.override).toMatchObject({ text: "A's words for line 2", updatedBy: null, updatedAt: "" });
-    const three = await line(2);
-    expect(three.line.override).toBeNull();
-    expect(three.raw).not.toContain("unfinished");
-  });
-
-  it("lists the acting team's takes without a team, as it always has", async () => {
-    expect((await line(0)).line.take).not.toBeNull();
-    expect((await line(1)).line.take).toBeNull();
-    expect((await line(2)).line.override).toBeNull();
+  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
+    expect((await asTeam(lang, b, () => get(""))).status).toBe(404);
+    expect((await asTeam(lang, a, () => get(`&team=${slugs.get(b)}`))).status).toBe(404);
+    expect((await get("")).status).toBe(404);
+    expect((await get(`&team=${slugs.get(b)}`)).status).toBe(404);
   });
 
   it("answers an unknown slug, or a team of another language, with 404", async () => {
     for (const slug of ["nope", slugs.get(c)!]) {
-      const response = await get(`&team=${slug}`);
+      const response = await asTeam(lang, a, () => get(`&team=${slug}`));
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ error: `no team ${slug} voices ${lang}` });
     }
-  });
-
-  it("adds no query when the team named is the one acting", async () => {
-    await get(`&line=${encodeURIComponent(lines[0].id)}`);
-    const pool = db();
-    const queries = vi.spyOn(pool, "query");
-    const connects = vi.spyOn(pool, "connect");
-    const today = await get(`&line=${encodeURIComponent(lines[0].id)}`);
-    const counted = [queries.mock.calls.length, connects.mock.calls.length];
-    queries.mockClear();
-    connects.mockClear();
-    const named = await get(`&line=${encodeURIComponent(lines[0].id)}&team=${slugs.get(a)}`);
-    expect([queries.mock.calls.length, connects.mock.calls.length]).toEqual(counted);
-    expect(await named.text()).toBe(await today.text());
-    vi.restoreAllMocks();
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { localeHref } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 
 export default function ForgotPasswordForm() {
-  const lang = useLang();
+  const place = usePlace();
   const t = useUiText().auth;
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export default function ForgotPasswordForm() {
     try {
       const { error } = await requestPasswordReset({
         email,
-        redirectTo: localeHref(lang, "/reset-password"),
+        redirectTo: localeHref(place, "/reset-password"),
       });
       if (error) setError(error.message || t.failed);
       else setSent(true);

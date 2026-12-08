@@ -47,6 +47,10 @@ export type ActivityDetail = {
     batchId?: string;
   };
   "take.restored": { version: number; from?: number | null };
+  /** A clip from a pack the team built before joining, folded under its `import.quests`. */
+  "take.imported": { version: number; importId?: string };
+  /** One run of a team admin importing a quests pack: `clips` it set out to send. */
+  "import.quests": { importId: string; pack: string; clips: number };
   /** The site could not make the Ogg a quests pack ships for this take; `error` says why. */
   "take.encode_failed": { version: number; error: string };
   /** `groupId` when the take was one of several cleared in one click; the page folds it there. */
@@ -176,6 +180,18 @@ export type ActivityDetail = {
   "team.second_in_language": { slug: string; beside: string; settings: Settings };
   /** A team joined a language that had teams; `from` is the slug of the team it started from. Filed under the new team. */
   "team.joined_language": { slug: string; from: string | null };
+  /**
+   * A language's voice actors split out of its plain team, `from` by slug; filed under the voice
+   * actor team, the subject its slug. Counts: people moved and kept, rows moved or copied.
+   */
+  "team.voice_actors_moved": {
+    from: string;
+    moved: number;
+    kept: number;
+    recordings: number;
+    overrides: number;
+    ignores: number;
+  };
   "contribution.resolved": { status: string; key?: string; correction?: boolean };
   "contribution.edited": { field: string; value?: unknown };
   "report.resolved": { status: string; category?: string };
@@ -232,6 +248,7 @@ export const FOLDS = {
   batch: { parent: "batch.queued", child: "take.generated", key: "batchId", count: null },
   marks: { parent: "marks.cleared", child: "take.acked", key: "groupId", count: "count" },
   stops: { parent: "queue.stopped", child: "batch.stopped", key: "groupId", count: "batches" },
+  imports: { parent: "import.quests", child: "take.imported", key: "importId", count: "clips" },
 } as const satisfies Record<
   string,
   { parent: ActivityKind; child: ActivityKind; key: string; count: string | null }
@@ -255,6 +272,7 @@ export function isCategory(value: unknown): value is Category {
  */
 const CATEGORY_OF: Record<string, Category> = {
   take: "audio",
+  import: "audio",
   batch: "audio",
   marks: "audio",
   queue: "audio",

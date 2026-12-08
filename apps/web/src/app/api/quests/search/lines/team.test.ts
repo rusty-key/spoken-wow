@@ -1,6 +1,6 @@
 /**
- * "Regenerate everything matching" as another team: `?team=<slug>` counts that team's voiced
- * files as voiced. No session. The language is given its own text for one line, since an
+ * "Regenerate everything matching" across a language's teams: a request counts the files of the
+ * team it acts in, and any other team is a 404. No session. The language is given its own text for one line, since an
  * untranslated line is never a gap.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
@@ -73,22 +73,32 @@ afterEach(async () => {
 
 afterAll(closeDb);
 
-async function matched(team?: string): Promise<number> {
+function ask(team?: string): Promise<Response> {
   const url = `https://example.com/api/quests/search/lines?lang=${lang}&state=missing&line=${encodeURIComponent(line.lineId)}${team ? `&team=${team}` : ""}`;
-  const response = await GET(new NextRequest(url));
+  return GET(new NextRequest(url));
+}
+
+async function matched(team?: string): Promise<number> {
+  const response = await ask(team);
   expect(response.status).toBe(200);
   return ((await response.json()) as { matched: number }).matched;
 }
 
-describe("GET /api/quests/search/lines?team=", () => {
-  it("counts a file the named team has voiced as voiced", async () => {
-    expect(await matched(slug)).toBe(0);
-    expect(await matched()).toBe(1);
+describe("GET /api/quests/search/lines across teams", () => {
+  it("counts a file the team the request acts in has voiced as voiced", async () => {
+    expect(await asTeam(lang, b, () => matched(slug))).toBe(0);
+    expect(await asTeam(lang, a, () => matched())).toBe(1);
+  });
+
+  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
+    expect((await asTeam(lang, b, () => ask())).status).toBe(404);
+    expect((await asTeam(lang, a, () => ask(slug))).status).toBe(404);
+    expect((await ask()).status).toBe(404);
   });
 });
 
 describe("GET /api/quests/search/lines?nonarrator=1", () => {
-  it("leaves out the lines the named team's roster gives the narrator, and only those", async () => {
+  it("leaves out the lines the team's roster gives the narrator, and only those", async () => {
     // B reads gameobjects with the narrator and items with an NPC voice of its own.
     await asSystem.query(
       `insert into "voice" ("teamId", "name", "race", "gender")
@@ -103,7 +113,7 @@ describe("GET /api/quests/search/lines?nonarrator=1", () => {
     );
     const matching = async (extra: string) => {
       const url = `https://example.com/api/quests/search/lines?lang=${lang}&team=${slug}&source=accept,progress,complete${extra}`;
-      return ((await (await GET(new NextRequest(url))).json()) as { matched: number }).matched;
+      return ((await (await asTeam(lang, b, () => GET(new NextRequest(url)))).json()) as { matched: number }).matched;
     };
     const asB = (await asTeam(lang, b, () => corpus(lang))).lines.filter((each) => each.source !== "gossip");
     const narrator = asB.filter((each) => each.voice === "narrator-male");

@@ -243,6 +243,14 @@ describe("the review page's lists", () => {
     expect((await waitingReviews())[0].notes).toBe("Nouvelles voix à Elwynn");
   });
 
+  it("shows the icon a waiting version was built with, whatever the team has set since", async () => {
+    const id = await waiting();
+    expect((await waitingReviews())[0].icon).toBeNull();
+    const tga = Buffer.alloc(18 + 64 * 64 * 4, 7);
+    await asSystem.query(`update "release_run" set "icon" = $2 where "id" = $1`, [id, tga]);
+    expect((await waitingReviews())[0].icon).toBe(tga.toString("base64"));
+  });
+
   it("counts what the version was built from: the takes live when it was pressed, not those cut since", async () => {
     await take(second, "review-test-recut", { current: false });
     await take(second, "review-test-recut", { version: 2, ago: "10 minutes" });

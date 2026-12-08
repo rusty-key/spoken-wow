@@ -910,6 +910,7 @@ loader:SetScript("OnEvent", function(_, ev, name)
         -- Before the modules load, which read the words and strings as their own files run.
         Texts:Load()
         Interface:Load()
+        Content:Load()
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then
@@ -921,6 +922,7 @@ loader:SetScript("OnEvent", function(_, ev, name)
         Addon:Enable()
         Addon:RetireOldFolders()
         Gather:DropSent()
+        Content:Announce()
         WatchPausedQueue()
         -- A stop belongs to the line it stopped, which a reload drops, so a session never starts stopped.
         SoundQueue:SetPaused(false)

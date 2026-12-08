@@ -291,6 +291,8 @@ describe('what the window may open', () => {
       'https://github.com.evil.com/',
       'https://user:pw@github.com/',
       'https://github.com:8443/',
+      // A donation page opens only as its pack's, through openDonation.
+      'https://ko-fi.com/stimmen',
       'file:///C:/Windows/System32/calc.exe',
       'javascript:alert(1)',
       'ms-msdt:/x',

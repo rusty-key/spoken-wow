@@ -10,10 +10,12 @@
  */
 import "server-only";
 
+import type { TeamKind } from "@/lib/permissions";
+
 import type { ClientBase, PoolClient, QueryResult, QueryResultRow } from "pg";
 
 import { ALL_TEAMS, query, queryIn, type TeamId, withTeam } from "@/lib/db";
-import { BASE_LANG, type Lang } from "@/lib/lang";
+import { BASE_LANG, type Lang, type Place } from "@/lib/lang";
 
 import { actingTeams } from "./acting";
 import { listenInServer } from "./listen";
@@ -45,6 +47,7 @@ type Mapping = {
   /** The languages with more than one team, built once per read since the overlay asks on every call. */
   shared: Set<Lang>;
   teams: Map<TeamId, TeamRef>;
+  kinds: Map<TeamId, TeamKind>;
 };
 
 let cached: { at: number; mapping: Promise<Mapping> } | null = null;
@@ -57,21 +60,23 @@ export function forgetTeams(): void {
 function mapping(): Promise<Mapping> {
   listenInServer("spoken_team_language", forgetTeams);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.mapping;
-  const read = query<{ lang: Lang; teamId: TeamId; plain: boolean; slug: string; name: string }>(
-    `select tl."lang", tl."teamId", tl."packName" = 'plain' as "plain", t."slug", t."name"
+  const read = query<{ lang: Lang; teamId: TeamId; plain: boolean; slug: string; name: string; kind: TeamKind }>(
+    `select tl."lang", tl."teamId", tl."packName" = 'plain' as "plain", t."slug", t."name", t."kind"
        from "team_language" tl join "team" t on t."id" = tl."teamId"
       order by ${TEAM_ORDER}`,
   ).then((rows) => {
     const langs = new Map<Lang, TeamId[]>();
     const plain = new Map<Lang, TeamId>();
     const teams = new Map<TeamId, TeamRef>();
+    const kinds = new Map<TeamId, TeamKind>();
     for (const row of rows) {
       teams.set(row.teamId, { id: row.teamId, slug: row.slug, name: row.name });
+      kinds.set(row.teamId, row.kind);
       langs.set(row.lang, [...(langs.get(row.lang) ?? []), row.teamId]);
       if (row.plain) plain.set(row.lang, row.teamId);
     }
     const shared = new Set([...langs].filter(([, ids]) => ids.length > 1).map(([lang]) => lang));
-    return { langs, plain, shared, teams };
+    return { langs, plain, shared, teams, kinds };
   });
   cached = { at: Date.now(), mapping: read };
   // A failed read must not be served for the next minute.
@@ -98,6 +103,17 @@ export async function teamedLangs(): Promise<Lang[]> {
   return [...(await mapping()).langs.keys()];
 }
 
+/** Each voicing team's kind. Memoised with the rest, since a team's kind never changes. */
+export async function teamKinds(): Promise<ReadonlyMap<TeamId, TeamKind>> {
+  return (await mapping()).kinds;
+}
+
+/** The languages some voice actor team voices, the only ones where the team worked in can refuse AI. */
+export async function voiceActorLangs(): Promise<Set<Lang>> {
+  const { langs, kinds } = await mapping();
+  return new Set([...langs].filter(([, ids]) => ids.some((id) => kinds.get(id) === "va")).map(([lang]) => lang));
+}
+
 /** The languages with more than one team, where who is acting decides the team. */
 export async function sharedLangs(): Promise<Set<Lang>> {
   return (await mapping()).shared;
@@ -110,6 +126,25 @@ export async function sharedLangs(): Promise<Set<Lang>> {
 export async function teamsOf(lang: Lang): Promise<TeamRef[]> {
   const { langs, teams } = await mappingFor([lang]);
   return (langs.get(lang) ?? []).flatMap((id) => teams.get(id) ?? []);
+}
+
+/** The team of `lang` a slug names, or its core team (the first teamsOf lists) for null. */
+export async function teamBySlug(lang: Lang, slug: string | null): Promise<TeamRef | undefined> {
+  const teams = await teamsOf(lang);
+  return slug === null ? teams[0] : teams.find((team) => team.slug === slug);
+}
+
+/** Where `team` works on `lang`: its own address, or none for the language's core team. */
+export async function teamPlace(lang: Lang, team: TeamId): Promise<Place> {
+  const teams = await teamsOf(lang);
+  const index = teams.findIndex((each) => each.id === team);
+  return { lang, team: index > 0 ? teams[index].slug : null };
+}
+
+/** Null where the request acts in none of `lang`'s teams. */
+export async function ownPlace(lang: Lang): Promise<Place | null> {
+  const team = await ownerOf(lang);
+  return team ? teamPlace(lang, team) : null;
 }
 
 /** The team a site owner, or anybody with no choice made, acts in: the first as teamsOf lists them. */
@@ -177,16 +212,28 @@ async function overlay({ langs: teams, shared }: Mapping, langs: readonly (Lang 
  */
 export async function actingTeamRow(
   lang: Lang,
-): Promise<{ id: TeamId; slug: string; official: boolean; packName: "plain" | "slug" } | null> {
+): Promise<{ id: TeamId; slug: string; official: boolean; packName: "plain" | "slug"; kind: TeamKind } | null> {
   const team = await ownerOf(lang);
   if (!team) return null;
-  const rows = await query<{ id: TeamId; slug: string; official: boolean; packName: "plain" | "slug" }>(
-    `select t."id", t."slug", t."official", coalesce(tl."packName", 'slug') as "packName"
+  const rows = await query<{
+    id: TeamId;
+    slug: string;
+    official: boolean;
+    packName: "plain" | "slug";
+    kind: TeamKind;
+  }>(
+    `select t."id", t."slug", t."official", t."kind", coalesce(tl."packName", 'slug') as "packName"
        from "team" t left join "team_language" tl on tl."teamId" = t."id" and tl."lang" = $2
       where t."id" = $1`,
     [team, lang],
   );
   return rows[0] ?? null;
+}
+
+/** The kind of `team`: ai when it is gone, the kind that carries no restriction. */
+export async function teamKindOf(team: TeamId): Promise<TeamKind> {
+  const rows = await query<{ kind: TeamKind }>(`select "kind" from "team" where "id" = $1`, [team]);
+  return rows[0]?.kind ?? "ai";
 }
 
 /**

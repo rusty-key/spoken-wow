@@ -533,6 +533,29 @@ function Spoken:IsPartOn(key)
     return not Sources:IsTurnedOff(key)
 end
 
+-- Unreported reads as shown: an addon asking before Spoken Quests loads must not hide its buttons.
+local playButtonsOff = {}
+
+--- Spoken_Quests says whether the player wants Play buttons in `place`: at login, when a profile
+--- brings another choice and when the setting changes. Fires PLAY_BUTTONS_SWITCHED on a change.
+---@param place string
+---@param shown boolean
+function Spoken:SetPlayButtonsShown(place, shown)
+    if type(place) ~= "string" then return end
+    local was = not playButtonsOff[place]
+    playButtonsOff[place] = not shown or nil
+    if was ~= not not shown then Callbacks:Fire("PLAY_BUTTONS_SWITCHED", place, not not shown) end
+end
+
+--- Public. Whether the player wants Play buttons in `place`: "tracker" (any quest tracker) or
+--- "quest-log". True for a place the player never switched off, Spoken Quests installed or not.
+---@param place string
+---@return boolean
+function Spoken:ShowsPlayButtons(place)
+    if type(place) ~= "string" then return false end
+    return not playButtonsOff[place]
+end
+
 --- How a part stands, as a state ("ok", "warn", "off") and the words for it: not installed,
 --- switched off, or how many voice packs it found. For the line at the top of its own page.
 function Spoken:PartStatus(key)
@@ -976,6 +999,27 @@ function Spoken:RegisterText(code, section, data)
     return Texts:Register(code, section, data)
 end
 
+--- Public. Take a content pack's tables for `section` ("dungeons", "bosses", "readables" or
+--- "places"), merged by id over Spoken's own and every other pack's. Returns whether any of them
+--- was taken; never raises, so a pack never breaks a login (docs/contributors/CONTENT-PACKS.md).
+---@param section string
+---@param data table
+---@return boolean taken
+function Spoken:RegisterContent(section, data)
+    return Content:Register(section, data)
+end
+
+--- A content pack's `kind` of `section`, every pack's merged, or nil.
+function Spoken:ContentIn(section, kind)
+    return Content:Get(section, kind)
+end
+
+--- Lay every content pack's `section` over a module's own tables (`tables` keyed by kind), once its
+--- data files have run.
+function Spoken:ApplyContent(section, tables)
+    Content:Apply(section, tables)
+end
+
 --- A text pack's words in `code`, under `section`, `kind` and each key in turn, or nil:
 --- Spoken:TextIn("plPL", "readables", "pages", 1234).
 function Spoken:TextIn(code, section, kind, ...)
@@ -1121,7 +1165,8 @@ function Spoken:CanPrevious()
     return SoundQueue:CanPrevious()
 end
 
---- A shallow copy.
+--- Public. The lines queued, head first, in a new table: changing it changes nothing. Each clip
+--- is Spoken's own, the same table the callbacks pass: read it, never change it.
 function Spoken:GetQueue()
     return SoundQueue:GetQueue()
 end
@@ -1274,8 +1319,13 @@ function Spoken:IsMutingGameDialogueAhead()
     return SoundQueue:IsMutingGameDialogueAhead()
 end
 
---- A gate that applies to every source: fn(clip) -> reason | nil.
+--- Public. Holds a queued line while `fn(clip)` returns a reason, a string in the player's language
+--- that GetHeldReason gives; nil lets it play. Applies to every source. Asked about every queued
+--- line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not
+--- hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for
+--- the session. Any other true value reads as "waiting", and a gate that raises holds nothing.
 function Spoken:AddGate(fn)
+    Require(type(fn) == "function", "AddGate needs a function")
     SoundQueue:AddGate(fn)
 end
 
@@ -1384,7 +1434,7 @@ end
 -- Features a caller may ask Supports about. A name is added with the feature and never removed.
 local FEATURES = {
     stories = true, captions = true, callbacks = true, log = true, narrators = true,
-    ["text-packs"] = true, ["interface-packs"] = true,
+    ["text-packs"] = true, ["interface-packs"] = true, ["content-packs"] = true,
 }
 
 --- Public. Whether this Spoken has `feature`: a name from docs/spoken/API.md, or "story:<kind>"
@@ -1473,11 +1523,17 @@ function Spoken:GetCaptionOptions()
     return cfg.HighlightWord and true or false, cfg.Typewriter and true or false, by
 end
 
---- Finding the line being read in another window's text and marking it there, as the captions
---- do: Align a caption's words to the window's paragraphs, Pick the pair to light, Cut how far
---- to type, Want what a paragraph shows.
+--- Public. Finding the line being read in another window's text and marking it there, as the
+--- captions do: Align a caption's words to the window's paragraphs, Pick the pair to light, Cut
+--- how far to type, Want what a paragraph shows. A new table each call.
 function Spoken:WordMarks()
-    return WordMarks
+    -- Only these, copied: the rest of WordMarks (Key, Wrap, the thresholds) stays free to change, and
+    -- an addon that edits what it is handed cannot retune the marks in Spoken's own windows.
+    local M = WordMarks
+    return {
+        MarkLinks = M.MarkLinks, Align = M.Align, Pick = M.Pick, Cut = M.Cut, Spans = M.Spans,
+        Want = M.Want, ColorFor = M.ColorFor, ON_DARK = M.ON_DARK, ON_LIGHT = M.ON_LIGHT,
+    }
 end
 
 --- Public. Split text into words as the captions do (a Chinese character is a word), each with
@@ -1513,6 +1569,7 @@ end
 --   CLIP_DROPPED       (clip, reason)      Spoken took it out unheard: "queue-limit" | "outranked" | "missing" | "refused" | an admit reason
 --   QUEUE_EMPTY        ()
 --   PART_SWITCHED      (key, on)           a part was switched on or off in Spoken's settings
+--   PLAY_BUTTONS_SWITCHED (place, shown)   Play buttons in a place were switched on or off
 --   SPEAKER_CHANGED    (clip)              more is known of who speaks it (Spoken:GetSpeaker)
 --
 -- Module events, for Spoken's own modules:

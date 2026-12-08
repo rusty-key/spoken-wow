@@ -141,6 +141,8 @@ L = {
     SUBTITLE_STOPPED = "Stopped",
     SUBTITLE_PAUSED = "Paused",
     STOPPED_REMINDER = "Spoken is stopped, so new lines wait. Press Replay or Skip, or type /sp replay, to carry on.",
+    -- Why a line waits, after it in the player, when another addon's gate holds it without saying why.
+    HELD_BY_GATE = "waiting",
     BIND_SKIP_FORWARD = "Next Line",
     BIND_SKIP_BACKWARD = "Previous Line",
     BIND_EJECT = "Stop All",
@@ -172,6 +174,7 @@ L = {
     OPT_LINKS_TITLE = "Links",
     OPT_LINKS_WEBSITE = "Website",
     OPT_LINKS_TIP = "Click to select the address, then Ctrl+C to copy it.",
+    OPT_LINKS_DONATE = "Support %s",
     OPT_PARTS_TITLE = "What Spoken Reads",
     OPT_PART_QUESTS = "Quests",
     OPT_PART_GOSSIP = "Gossip",
@@ -257,6 +260,8 @@ L = {
     OPT_LINE_GAP = "Pause Between Lines",
     -- Over the "+N" count: the lines waiting.
     WAITING_TITLE = "Up Next",
+    VOICE_NOT_LISTED_FMT = "%1$s is installed but not in your voices, so it stays silent. Add it under %2$s in Spoken's settings.",
+    CONTENT_NEEDS_UPDATE = "%s needs a newer version of Spoken. Update Spoken to use it.",
     FEEDBACK_INVITE_FMT = "Share your feedback on upcoming voices: %s",
     FEEDBACK_HELP = "Feedback on Upcoming Voices",
     OPT_HIDE_FEEDBACK = "Hide Voice Feedback Invitation",

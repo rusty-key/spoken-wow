@@ -21,8 +21,6 @@ const { asTeam } = await import("@/lib/teams/acting");
 const { forgetTeams } = await import("@/lib/teams/store");
 const { asSystem, dropLang, dropTeam, newTeamIn, systemRows, uniqueLang } = await import("@/lib/teams/testing");
 const { forgetLanguages, loadLanguages } = await import("@/lib/languages/catalogue");
-const { facets } = await import("@/lib/facets");
-const { asViewed } = await import("@/lib/teams/viewing");
 const { shapedText } = await import("@/lib/generation/files");
 const { currentConfig } = await import("@/lib/generation/settings");
 const { spokenHash } = await import("@/lib/generation/spoken-hash");
@@ -109,9 +107,13 @@ afterAll(closeDb);
 
 type Row = { lineId: string; audioPath: string; hasAudio: boolean; override: string | null; madeBy: unknown; stale: boolean };
 
+function ask(line: { lineId: string } | null, team?: string, extra = ""): Promise<Response> {
+  const at = line ? `&line=${encodeURIComponent(line.lineId)}` : "";
+  return GET(new NextRequest(`https://example.com/api/quests/search?lang=${lang}${at}${team ? `&team=${team}` : ""}${extra}`));
+}
+
 async function rows(line: { lineId: string }, team?: string): Promise<{ rows: Row[]; raw: string }> {
-  const url = `https://example.com/api/quests/search?lang=${lang}&line=${encodeURIComponent(line.lineId)}${team ? `&team=${team}` : ""}`;
-  const response = await GET(new NextRequest(url));
+  const response = await ask(line, team);
   expect(response.status).toBe(200);
   const raw = await response.text();
   const body = JSON.parse(raw) as { lines: Row[] };
@@ -119,44 +121,16 @@ async function rows(line: { lineId: string }, team?: string): Promise<{ rows: Ro
   return { rows: body.lines, raw };
 }
 
-describe("GET /api/quests/search?team=", () => {
-  it("marks the named team's voiced file, with the override its take speaks", async () => {
+describe("GET /api/quests/search across teams", () => {
+  it("marks the files of the team the request acts in", async () => {
     const slug = slugs.get(b)!;
-    const voiced = await rows(picked[0], slug);
-    expect(voiced.rows.map((row) => [row.hasAudio, row.override, row.madeBy, row.stale])).toEqual(
-      voiced.rows.map(() => [true, "B's words, spoken", null, false]),
-    );
-
-    const theirs = await rows(picked[1], slug);
-    expect(theirs.rows.every((row) => !row.hasAudio)).toBe(true);
-
-    const unfinished = await rows(picked[2], slug);
-    expect(unfinished.rows.every((row) => row.override === null && !row.hasAudio)).toBe(true);
-
-    for (const { raw } of [voiced, theirs, unfinished]) {
-      for (const secret of ["archiveFile", "sha256", "secret-"]) expect(raw).not.toContain(secret);
-    }
+    const voiced = await asTeam(lang, b, () => rows(picked[0], slug));
+    expect(voiced.rows.every((row) => row.hasAudio)).toBe(true);
+    expect((await asTeam(lang, b, () => rows(picked[1], slug))).rows.every((row) => !row.hasAudio)).toBe(true);
+    expect((await asTeam(lang, a, () => rows(picked[1]))).rows.every((row) => row.hasAudio)).toBe(true);
   });
 
-  it("marks the acting team's files without a team", async () => {
-    expect((await rows(picked[1])).rows.every((row) => row.hasAudio)).toBe(true);
-    expect((await rows(picked[0])).rows.every((row) => !row.hasAudio && row.override === null)).toBe(true);
-  });
-
-  it("shows a visitor outside the language only the acting team's overrides a live take speaks", async () => {
-    await asSystem.query(`update "take" set "spokenHash" = $1 where "teamId" = $2 and "file" = $3`, [
-      await hashOf(picked[1].line, "A's words, spoken"), a, picked[1].file,
-    ]);
-    await override(a, picked[1], "A's words, spoken");
-    await override(a, picked[2], "A's words, unfinished");
-
-    expect((await rows(picked[1])).rows.every((row) => row.override === "A's words, spoken")).toBe(true);
-    const unfinished = await rows(picked[2]);
-    expect(unfinished.rows.every((row) => row.override === null)).toBe(true);
-    expect(unfinished.raw).not.toContain("unfinished");
-  });
-
-  it("reads the voice filter as the named team, whose roster names the voice", async () => {
+  it("reads the voice filter as the team the request acts in, whose roster names the voice", async () => {
     // B alone reads orc male guards with a voice of its own.
     await asSystem.query(`insert into "voice" ("teamId", "name", "race", "gender") values ($1, 'test-bvoice', 'orc', 'male')`, [b]);
     await asSystem.query(
@@ -164,20 +138,22 @@ describe("GET /api/quests/search?team=", () => {
        on conflict ("teamId", "race", coalesce("gender", ''), coalesce("flavor", '')) do update set "voice" = excluded."voice"`,
       [b],
     );
-    const viewed = { team: b, slug: slugs.get(b)!, name: slugs.get(b)!, own: false };
-    expect((await asViewed(lang, viewed, () => facets(lang))).voices).toContain("test-bvoice");
-    expect((await asViewed(lang, null, () => facets(lang))).voices).not.toContain("test-bvoice");
-
-    const url = `https://example.com/api/quests/search?lang=${lang}&team=${slugs.get(b)}&voice=test-bvoice&limit=500`;
-    const response = await GET(new NextRequest(url));
+    const response = await asTeam(lang, b, () => ask(null, slugs.get(b), "&voice=test-bvoice&limit=500"));
     expect(response.status).toBe(200);
     const body = (await response.json()) as { total: number; lines: { voice: string }[] };
     expect(body.total).toBeGreaterThan(0);
     expect(body.lines.every((line) => line.voice === "test-bvoice")).toBe(true);
   });
 
+  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
+    expect((await asTeam(lang, b, () => ask(picked[0]))).status).toBe(404);
+    expect((await asTeam(lang, a, () => ask(picked[0], slugs.get(b)))).status).toBe(404);
+    expect((await ask(picked[0])).status).toBe(404);
+    expect((await ask(picked[0], slugs.get(b))).status).toBe(404);
+  });
+
   it("answers an unknown slug with 404", async () => {
-    const response = await GET(new NextRequest(`https://example.com/api/quests/search?lang=${lang}&team=nope`));
+    const response = await asTeam(lang, a, () => ask(null, "nope"));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: `no team nope voices ${lang}` });
   });

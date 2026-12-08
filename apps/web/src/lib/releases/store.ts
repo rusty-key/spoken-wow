@@ -16,7 +16,7 @@ import { isUuid } from "@/lib/uuid";
 
 import type { PackRelease, PackVersions } from "@/lib/reports/context";
 
-import { isSettled, type ReleaseBump, type ReleaseKind, type ReleaseSection, type ReleaseState } from "./sections";
+import { isSettled, RELEASE_SECTIONS, type ReleaseBump, type ReleaseKind, type ReleaseSection, type ReleaseState } from "./sections";
 
 /**
  * What a staged release put on the channel without listing it, as publish.mjs returns it
@@ -302,6 +302,22 @@ type RunPatch = Partial<Pick<ReleaseRun, "state" | "githubRunId" | "githubUrl" |
   takes?: SelectedTakes | null;
 };
 
+/**
+ * Records the icon the team set for the run's section as the one its build uses, and returns it;
+ * null for the default. Taken here, not at the press: a queued run builds with what is set when it starts.
+ */
+export async function recordIcon(run: Pick<ReleaseRun, "id" | "teamId" | "lang" | "section">): Promise<Buffer | null> {
+  return withTeam(ALL_TEAMS, async (client) => {
+    const { rows } = await client.query<{ icon: Buffer | null }>(
+      `update "release_run" set "icon" = (
+         select "tga" from "pack_icon" where "teamId" = $2 and "lang" = $3 and "section" = $4
+       ) where "id" = $1 returning "icon"`,
+      [run.id, run.teamId, run.lang, run.section],
+    );
+    return rows[0]?.icon ?? null;
+  });
+}
+
 export async function updateRun(id: string, patch: RunPatch): Promise<ReleaseRun> {
   return (await applyUpdate(id, patch)).run;
 }
@@ -376,6 +392,24 @@ export async function lastReleasedAt(lang: Lang): Promise<Map<string, Date>> {
     [lang],
   );
   return new Map(rows.map((row) => [row.section, row.at]));
+}
+
+/**
+ * The sections whose icon the team has changed since the newest release that brought players up
+ * to date: a new icon is something to release even when no line changed.
+ */
+export async function iconChangedSections(lang: Lang): Promise<ReleaseSection[]> {
+  const rows = await readAs<{ section: ReleaseSection }>(
+    lang,
+    `select s."section" from unnest($2::text[]) s("section")
+      where (select md5("tga") from "pack_icon" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section")
+        is distinct from
+            (select md5("icon") from "release_run" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section"
+                and "kind" = 'release' and "state" in ('done', 'unchanged')
+              order by coalesce("startedAt", "createdAt") desc limit 1)`,
+    [lang, RELEASE_SECTIONS],
+  );
+  return rows.map((row) => row.section);
 }
 
 /**

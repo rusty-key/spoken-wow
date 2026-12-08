@@ -137,6 +137,8 @@ export type PendingView = {
    * a correction to a quest's title ships in the lookup, not in a take.
    */
   textChanges: number;
+  /** The team's pack icon differs from the one players have. */
+  icon: boolean;
   /** Who made the changes, most first; a null name has none, or is an account since deleted. */
   people: { id: string | null; name: string | null; count: number }[];
   /** The newest of them, up to a limit. */
@@ -163,6 +165,8 @@ export type WaitingVersion = {
   approving: boolean;
   /** Its notes go live with it, so the approval covers them too. */
   notes: string | null;
+  /** The team's own icon the version ships, base64 TGA; null for the default. */
+  icon: string | null;
   pending: PendingView;
 };
 

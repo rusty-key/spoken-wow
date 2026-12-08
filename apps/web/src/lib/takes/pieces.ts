@@ -32,7 +32,7 @@ import { asTeam } from "@/lib/teams/acting";
 
 import { withLocalCopy } from "./bytes";
 import { CUTS, NOISE_DB, SNAP_PAUSE, chooseCuts, chooseTimedCuts, parseSilences, snapToPauses } from "./cuts";
-import { filterArgs } from "../../../../../scripts/lib/encodings.mjs";
+import { filterArgs, inputFormat } from "../../../../../scripts/lib/encodings.mjs";
 import { ENCODERS, PROFILE, encodeOggFrom, oggDurationSec, profileOf, type Encoders } from "./encode";
 
 const run = promisify(execFile);
@@ -96,7 +96,7 @@ export async function cutPieces(
 ): Promise<{ method: Method; oggs: Buffer[] }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-pieces-"));
   try {
-    const input = ["-f", "mp3", "-i", master];
+    const input = ["-f", await inputFormat(master), "-i", master];
     const decode = (filter: string[], to: string) =>
       run(tools.ffmpeg, ["-nostdin", "-loglevel", "error", ...input, ...filter, "-ac", "1", "-f", "wav", to], {
         timeout: STEP_TIMEOUT_MS,

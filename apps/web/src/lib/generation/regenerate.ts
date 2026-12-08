@@ -28,10 +28,11 @@ import { INVALID_CHARS, isVoiceable } from "@/lib/text-gate";
 import { isModelVoice } from "@/lib/voices/voices";
 
 import { speakQuestTokens } from "@/lib/player-words";
-import { shapedText, takeHash } from "./files";
+import { directedTurns, shapedText, takeHash } from "./files";
+import { PROVIDER_NAME } from "./providers";
 import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
-import { NARRATOR_VOICE, segments, slotOf } from "./narration";
+import { NARRATOR_VOICE } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
@@ -163,7 +164,15 @@ export async function regenerateLine(
     //
     // The committed pronunciation rules are English's spellings of English words; another
     // language is spoken with its own lexicon, which the speaker applies, and nothing else.
-    const spokenText = shapedText(source, lang, line, speaker.provider, config.raceTags, npcDirectionOf(line));
+    const npc = npcDirectionOf(line);
+    const spokenText = shapedText(source, lang, line, speaker.provider, config.raceTags, npc);
+    // VoiceStudio is sent no sounds, so a line that is only one has nothing left to say.
+    if (spokenText.trim() === "") {
+      return {
+        ok: false,
+        failure: failure("bad-request", `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound`),
+      };
+    }
     // Lowest npcId in the group, so a file shared by many NPCs regenerates the same way
     // whichever row the button was pressed on. See canonicalNpcId.
     const seed = seedFor(canonicalNpcId(group), speaker.seedStrategy);
@@ -172,11 +181,11 @@ export async function regenerateLine(
     // _voice-marker_ hands a stretch to another slot, so the line may be spoken by several
     // voices and the speaker makes one file of the turns. Everything below - seed, dictionary,
     // credit accounting - is identical either way.
-    const parts = segments(spokenText);
+    const parts = directedTurns(spokenText, line.voice, config.raceTags, npc);
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
-    for (const slot of new Set(parts.map((part) => slotOf(part, line.voice)))) {
+    for (const slot of new Set(parts.map((part) => part.slot))) {
       if (voices.ids.has(slot)) continue;
       const why =
         slot === NARRATOR_VOICE && narrated
@@ -193,15 +202,19 @@ export async function regenerateLine(
 
     const speech = await speaker.speak({
       turns: multi
-        ? parts.map((part) => ({ text: part.text, voiceId: voices.ids.get(slotOf(part, line.voice))! }))
-        : [{ text: spokenText, voiceId }],
+        ? parts.map((part) => ({
+            text: part.text,
+            voiceId: voices.ids.get(part.slot)!,
+            instructions: part.instructions,
+          }))
+        : [{ text: spokenText, voiceId, instructions: parts[0]?.instructions }],
       lang,
       seed,
       dialogue: multi,
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
 
-    const hash = takeHash(spokenText, speaker.provider, line.voice);
+    const hash = takeHash(spokenText, speaker.provider, line.voice, config.raceTags, npc);
     // Already trimmed of its lead-in by tts.ts, so the archived file and `bytes` both
     // describe the audio the addon will play.
     const committed = await commitTake(

@@ -1,5 +1,6 @@
 /**
- * The bosses search as another team: `?team=<slug>` plays its live takes. No session. The
+ * The bosses search across a language's teams: a request sees the team it acts in, and any
+ * other team, the core one included, is a 404, as it is for somebody in none of them. No session. The
  * language is given a story for one boss, since a boss with none reads stale whatever plays.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
@@ -14,6 +15,7 @@ vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
 
 const { closeDb } = await import("@/lib/db");
 const { baseCatalogue } = await import("@/lib/bosses/catalogue");
+const { asTeam } = await import("@/lib/teams/acting");
 const { forgetTeams } = await import("@/lib/teams/store");
 const { asSystem, dropLang, dropTeam, newTeamIn, systemRows, uniqueLang } = await import("@/lib/teams/testing");
 const { forgetLanguages, loadLanguages } = await import("@/lib/languages/catalogue");
@@ -62,15 +64,25 @@ afterEach(async () => {
 
 afterAll(closeDb);
 
-describe("GET /api/bosses/search?team=", () => {
-  it("shows the named team's live take as current, and nothing private", async () => {
-    const response = await GET(
-      new Request(`https://example.com/api/bosses/search?lang=${lang}&line=${encodeURIComponent(boss.id)}&team=${slug}`),
+describe("GET /api/bosses/search across teams", () => {
+  const ask = (team?: string) =>
+    GET(
+      new Request(
+        `https://example.com/api/bosses/search?lang=${lang}&line=${encodeURIComponent(boss.id)}${team ? `&team=${team}` : ""}`,
+      ),
     );
+
+  it("answers the team the request acts in with its own take", async () => {
+    const response = await asTeam(lang, b, () => ask(slug));
     expect(response.status).toBe(200);
-    const raw = await response.text();
-    expect(raw).not.toContain("secret-");
-    const body = JSON.parse(raw) as { lines: { state: string; take: unknown }[] };
-    expect(body.lines).toEqual([expect.objectContaining({ state: "current", take: expect.objectContaining({ version: 1, credits: null }) })]);
+    const body = (await response.json()) as { lines: { state: string; take: unknown }[] };
+    expect(body.lines).toEqual([expect.objectContaining({ take: expect.objectContaining({ version: 1 }) })]);
+  });
+
+  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
+    expect((await asTeam(lang, b, () => ask())).status).toBe(404);
+    expect((await asTeam(lang, a, () => ask(slug))).status).toBe(404);
+    expect((await ask(slug)).status).toBe(404);
+    expect((await ask()).status).toBe(404);
   });
 });

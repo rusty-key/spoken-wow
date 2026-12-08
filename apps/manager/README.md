@@ -61,14 +61,22 @@ other language the channel carries, named in its own words (日本語). Its pack
 channel's signed `index-v2.json`, which also names the team that made each pack and its people,
 the team's admins first. Every row credits its people ("by Ada, Bo"); a pack by a team that is not
 official names the team first ("by Stimmen (Ada, Bo)"). Past three names, the row counts the rest ("by Ada, Bo, Cy, +2"). A pack released before the channel named
-anyone shows only a team that is not official. A manager
+anyone shows only a team that is not official. A row shows the icon the game shows beside the pack,
+which the index names by hash and the Manager fetches from the channel's `blobs/`. A pack whose
+team named a donation page shows Donate, which opens it in the browser; the Manager opens only the
+page the signed index lists for that pack. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then
-each team, official teams first. The choice is kept per language. Inside each section every team's
-packs are their own group, headed by the team's name when there is more than one. Packs of one
-section from several teams install side by side, each in its own folder, and removing one leaves
-the others alone.
+each team, official teams first. The choice is kept per language. All packs sit in one list, each
+team's together in the order Quests, Places, Readables, Bosses, headed by the team's name when
+there is more than one. Packs of one section from several teams install side by side, each in its
+own folder, and removing one leaves the others alone.
+
+A team's quests are one row, Quests. Its cog lists the parts (Alliance, Horde, Shared, Gossip) to
+tick. The ticks start on the parts installed, or on all of them, and last until the window closes.
+With every part ticked and none installed, Install downloads the whole quests pack; otherwise it
+installs the ticked parts missing, and Update, Repair and Remove act on the ticked parts. A whole quests pack is removed only with every part ticked.
 
 A pack installed earlier that the channel no longer lists stays on the page, under its team's slug,
 with Remove only.

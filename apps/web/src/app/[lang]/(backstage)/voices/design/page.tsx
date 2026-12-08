@@ -8,10 +8,11 @@ import type { CorpusLine } from "@/lib/corpus";
 import { readPreference } from "@/lib/generation/preference";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { can, canViewVoices, isAdmin } from "@/lib/permissions";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
 import { currentSession } from "@/lib/session";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
 import { groupOf } from "@/lib/voice-design/groups";
@@ -38,12 +39,13 @@ export default async function Page({
   searchParams: Promise<{ status?: string; q?: string; players?: string }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const { status, q, players } = await searchParams;
   const t = (await uiText(await readingLang(lang))).voiceDesign;
   const session = await currentSession();
   // 404 rather than a redirect, as /voices: a member has no business learning this page exists.
   const viewer = session ? await viewerOf(session) : null;
-  if (!session || !canViewVoices(viewer, lang)) notFound();
+  if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
   const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
@@ -80,9 +82,9 @@ export default async function Page({
     ),
   );
   const referenceUrl = (slot: string): string | null => {
-    if (references.has(slot)) return withLang(lang, `/api/voices/${slot}/reference/audio`);
+    if (references.has(slot)) return withLang(place, `/api/voices/${slot}/reference/audio`);
     const file = firstClips.get(slot);
-    return file ? withLang(lang, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
+    return file ? withLang(place, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
   };
 
   // Players' votes are for the people who design the language's voices, not every viewer of /voices.
@@ -93,7 +95,7 @@ export default async function Page({
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
-  const live = liveTakes(lang, index, designs.flatMap((design) => design.samples));
+  const live = liveTakes(place, index, designs.flatMap((design) => design.samples));
 
   const views: SlotView[] = all
     .filter((slot) => slot.name.split("-").length >= 2)
@@ -106,7 +108,7 @@ export default async function Page({
       const previewLines: SlotView["previewLines"] = {};
       for (const line of own) {
         const text = line.text.trim();
-        if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(lang, line) };
+        if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
       }
       return {
         name: slot.name,
