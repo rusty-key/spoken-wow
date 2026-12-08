@@ -980,6 +980,11 @@ do
     Q:RemoveAllSoundsFromQueue(); Play(.6)
     source:Enqueue(Clip('sub-short','No. '..string.rep('word ',40),20))
     Check(#S.pages>=2 and S.pages[2].start>=1,'an estimated line shows its first page for at least a second')
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    source:Enqueue(Clip('sub-shorts','Hi. No. Yes. '..string.rep('word ',40),10))
+    local ordered=#S.pages>=4
+    for i=2,#S.pages do ordered=ordered and S.pages[i].start>S.pages[i-1].start end
+    Check(ordered,'...and every later page still turns after the one before it')
     cfg.Typewriter,cfg.TypewriterBy=typewriter,by
     cfg.SubtitleSentences=3
     Q:RemoveAllSoundsFromQueue(); Play(.6)

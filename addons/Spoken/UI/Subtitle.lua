@@ -737,7 +737,7 @@ function Subtitle:Prepare(clip, text)
     end
     self.duration, self.totalWeight = duration, weight
     self.pages = {}
-    local walk = { index = 1, used = 0 }
+    local walk, shift = { index = 1, used = 0 }, nil
     for _, part in ipairs(Rolling() and { text } or self:Paginate(text)) do
         local page = { text = part, count = Characters(part), words = {}, start = 0 }
         -- Pagination preserves non-space characters, even where a page cuts through a word.
@@ -748,8 +748,12 @@ function Subtitle:Prepare(clip, text)
         if #self.pages > 0 then
             page.start = page.words[1].start / weight * duration
             -- An estimate can turn a short first page while the line is still fading in; a real
-            -- time turns with the voice.
-            if not timed then page.start = math.max(1, page.start) end
+            -- time turns with the voice. Every later page moves too, or two short ones land on
+            -- the same second and the first is skipped.
+            if not timed then
+                shift = shift or math.max(0, 1 - page.start)
+                page.start = page.start + shift
+            end
         end
         self.pages[#self.pages + 1] = page
     end
