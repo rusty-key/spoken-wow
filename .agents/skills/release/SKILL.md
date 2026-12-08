@@ -29,8 +29,7 @@ so the release PR puts them in order of importance to players.
 
 Find the `.toc` files by searching those six folders for the current version rather than from a
 list: a new client's `.toc` must move too. Never bump a `.toc` outside them: the sound packs and
-`Spoken_Developer` version on their own. Data files that happen to contain the version string are
-not versions; leave them.
+`Spoken_Developer` version on their own.
 
 A product whose changelog has no `## Unreleased`, or one with no bullets under it, has nothing to
 release: skip it and say so. If both are skipped, stop.
@@ -43,8 +42,6 @@ Without a bump argument, choose one per product and give the reason in the PR bo
   authors.
 - `patch` when they only fix things or polish what is already there.
 - `major` only when asked.
-
-Spoken and its modules share one version. Spoken Manager versions on its own.
 
 ## 3. Order the notes
 
@@ -96,11 +93,10 @@ Run, for each product released:
 ## 7. Wait for the merge
 
 Wait for the PR to merge; check its state now and then rather than asking. Never merge it.
-If it closes without merging, stop and say so. If its versions or changelog headings changed
-during review, publish what merged.
+If it closes without merging, stop and say so.
 
 Then fetch `origin` and check out the merge commit, detached, in a clean tree. Everything below
-runs there, so what ships is exactly what merged.
+runs there, so what ships is what merged, including any change made in review.
 
 ## 8. Publish
 
