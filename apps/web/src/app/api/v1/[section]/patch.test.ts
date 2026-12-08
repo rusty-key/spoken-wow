@@ -424,4 +424,22 @@ describe("the override layer", () => {
     expect(await story(single.lang)).toBe("Der Boss spricht.");
     expect(await overrides(single.lang)).toEqual([{ teamId: single.a, text: "Unser Boss." }]);
   });
+
+  it("writes a record-only owner's override in a voice actor team, and refuses one in an AI team", async () => {
+    const va = await newTeamIn(lang, false, "patch-va", "va");
+    teams.push(va);
+    const actor = await person();
+    const aiActor = await person();
+    await addMember(va, actor, lang, "record");
+    await addMember(teams[0], aiActor, lang, "record");
+    forgetTeams();
+
+    const response = await one("bosses", f.boss.lineId, { layer: "override", text: "Gesprochen." }, await tokenOf(actor, lang));
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { text: unknown }).text).toMatchObject({ status: "updated", layer: "override" });
+    expect(await overrides(lang)).toContainEqual({ teamId: va, text: "Gesprochen." });
+
+    const refused = await one("bosses", f.boss.lineId, { layer: "override", text: "Nein." }, await tokenOf(aiActor, lang));
+    expect(refused.status).toBe(403);
+  });
 });

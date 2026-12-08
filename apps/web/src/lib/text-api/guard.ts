@@ -11,12 +11,12 @@ import { grantsInTeam, viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { AI_CAPABILITIES, can, isAdmin, type Capability, type Viewer } from "@/lib/permissions";
 import { asTeams, memberTeams } from "@/lib/teams/acting";
-import { aiAllowedIn } from "@/lib/teams/kind";
+import { overrideCapability } from "@/lib/teams/kind";
 import { defaultTeamOf, sharedLangs } from "@/lib/teams/store";
 import { bearerToken } from "@/lib/tokens/store";
 import type { TokenAccess } from "@/lib/tokens/types";
 
-/** The original text, written under `text`, or the owner's team's overrides, under `regenerate`. */
+/** The original text, written under `text`, or the owner's team's overrides, under overrideCapability's grant. */
 export type Layer = "original" | "override";
 
 export type TokenContext = {
@@ -33,21 +33,22 @@ export type TokenContext = {
 export type TokenNeed = "read" | "write" | "generate" | "any";
 
 /**
- * Which of a token's scopes its owner's grants back: text access needs `text` or `regenerate`,
+ * Which of a token's scopes its owner's grants back: text access needs `text` or `override`,
  * generate needs `regenerate`. A scope the token does not carry is false. `layers` says which
- * text its owner may write: the original under `text`, their team's overrides under
- * `regenerate`.
+ * text its owner may write: the original under `text`, their team's overrides under `override`,
+ * overrideCapability in the team they work `lang` in.
  */
 export function backedScopes(
   viewer: Viewer | null,
   lang: Lang,
   access: TokenAccess,
   generate: boolean,
+  override: Capability,
 ): { text: boolean; generate: boolean; layers: Record<Layer, boolean> } {
-  const layers = { original: can(viewer, "text", lang), override: can(viewer, "regenerate", lang) };
+  const layers = { original: can(viewer, "text", lang), override: can(viewer, override, lang) };
   return {
     text: access !== "none" && (layers.original || layers.override),
-    generate: generate && layers.override,
+    generate: generate && can(viewer, "regenerate", lang),
     layers,
   };
 }
@@ -154,12 +155,13 @@ async function checkToken(
     : { viewer: await viewerOf({ user: { id: token.userId, role: token.role } }), teams: undefined };
   const { viewer } = owner;
   const hasText = token.access !== "none";
-  const backed = backedScopes(viewer, lang, token.access, token.generate);
+  const override = await asTeams(owner.teams ?? new Map(), () => overrideCapability(lang));
+  const backed = backedScopes(viewer, lang, token.access, token.generate, override);
   const { text: textOk, generate: generateOk } = backed;
 
   const noText = () =>
     hasText
-      ? denied(403, `this token's owner holds neither text nor regenerate in ${lang}`)
+      ? denied(403, `this token's owner holds neither text nor ${override} in ${lang}`)
       : denied(403, "this token has no text access");
   const noGenerate = () =>
     token.generate
@@ -178,7 +180,8 @@ async function checkToken(
     return denied(403, `this token's owner does not hold ${options.also} in ${lang}`);
   }
   const ai = options.ai || need === "generate" || (options.also && AI_CAPABILITIES.includes(options.also));
-  if (ai && !(await asTeams(owner.teams ?? new Map(), () => aiAllowedIn(lang)))) {
+  // Overrides take `record` exactly where the team worked in has no AI tools.
+  if (ai && override !== "regenerate") {
     return denied(403, `this token's owner works in a voice actor team in ${lang}, which has no AI tools`);
   }
   if (options.noQuery && new URL(request.url).search) {

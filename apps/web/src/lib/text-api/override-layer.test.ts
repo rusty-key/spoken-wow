@@ -79,7 +79,7 @@ async function contextOf(userId: string): Promise<TokenContext> {
     label: "agent",
     expiresAt: new Date(Date.now() + 86_400_000),
   });
-  const backed = backedScopes(await viewerOf({ user: { id: userId, role: null } }), lang, "write", false);
+  const backed = backedScopes(await viewerOf({ user: { id: userId, role: null } }), lang, "write", false, "regenerate");
   return { tokenId: row.id, userId, role: null, lang, access: "write", generate: false, layers: backed.layers };
 }
 

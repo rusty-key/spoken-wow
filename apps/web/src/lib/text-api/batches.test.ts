@@ -276,7 +276,7 @@ describe("restoreBatch on overrides", () => {
   const people: Record<"u" | "owner" | "p", { id: string; cleanup: () => Promise<void> }> = {} as never;
 
   const layersOf = async (userId: string) =>
-    backedScopes(await viewerOf({ user: { id: userId, role: null } }), lang, "write", false).layers;
+    backedScopes(await viewerOf({ user: { id: userId, role: null } }), lang, "write", false, "regenerate").layers;
 
   async function contextOf(userId: string): Promise<TokenContext> {
     const { row } = await createToken({
