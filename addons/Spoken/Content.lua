@@ -1,17 +1,7 @@
 setfenv(1, SpokenEnv)
 
--- Content packs: a client's dungeons, bosses, books and places as an addon of their own beside
--- Spoken, so Retail's expansions ship and update apart from the player, which carries only code:
---
---   ## X-Spoken-Content: midnight
---   ## X-Spoken-ContentFormat: 1
---   ## X-Spoken-Needs: content-packs
---   ## LoadOnDemand: 1
---   ## Dependencies: Spoken
---
--- and calls Spoken:RegisterContent(section, data) as it loads. Spoken loads every content pack
--- while it loads, before its modules, as it loads text packs. The sections and their tables are in
--- docs/contributors/CONTENT-PACKS.md.
+-- Content packs: a client's dungeons, bosses, books and places as addons of their own, so Retail's
+-- expansions ship and update apart from the player. Their format is docs/contributors/CONTENT-PACKS.md.
 Content = {}
 
 local FORMAT = "1"
@@ -71,12 +61,10 @@ function Content:Register(section, data)
     return took
 end
 
---- A section's kind as every pack registered it, merged, or nil.
 function Content:Get(section, kind)
     return registered[section] and registered[section][kind]
 end
 
---- Lay every pack's `section` over a module's own tables, `tables` keyed by kind.
 function Content:Apply(section, tables)
     for kind, into in pairs(tables) do
         local from = self:Get(section, kind)
@@ -110,7 +98,6 @@ function Content:Load()
             local format = Metadata(i, "X-Spoken-ContentFormat")
             -- Switched off, it is the player's choice, not a pack to tell them to update Spoken for.
             if not loadable and reason == "DISABLED" then
-                -- nothing to load or say
             elseif format ~= FORMAT then
                 Developer:Log("content", "content pack %s skipped: format %s", folder, tostring(format))
             elseif not HasNeeds(Metadata(i, "X-Spoken-Needs")) then

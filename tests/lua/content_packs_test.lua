@@ -1,4 +1,4 @@
--- Content packs (Spoken's Content.lua): an addon of a client's dungeons, bosses, books and places,
+-- Content packs: an addon of a client's dungeons, bosses, books and places,
 -- declared in its .toc, loaded with Spoken before its modules, and merged by id into the tables the
 -- modules read. Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
