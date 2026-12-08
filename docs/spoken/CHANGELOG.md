@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Visible separators render across clients.** Spoken uses a client-safe bullet: `•` generally and `·` on Chinese clients.
+- **The dots between names in Spoken's windows show on Russian clients again.**
   *([anon1231823](https://github.com/anon1231823))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*

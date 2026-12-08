@@ -1,10 +1,5 @@
 setfenv(1, SpokenEnv)
 
-if SEPARATOR ~= "•" then
-    L.OPT_VOICE_TEAM_FMT = L.OPT_VOICE_TEAM_FMT:gsub("•", SEPARATOR)
-    L.NARRATOR_CARD_FMT = L.NARRATOR_CARD_FMT:gsub("•", SEPARATOR)
-end
-
 -- The player's settings: player-wide things only. Each feature addon keeps its own panel
 -- and nests it under this one.
 --
@@ -243,7 +238,7 @@ function Options:VoiceName(code, menu)
     local name = menu and self:MenuLanguageName(lang) or self:LanguageName(lang)
     if not team then return name end
     local voice = Languages:Voice(code)
-    return format(L.OPT_VOICE_TEAM_FMT, name, voice and voice.teamName or team)
+    return name .. " " .. SEPARATOR .. " " .. (voice and voice.teamName or team)
 end
 
 --- The name a menu entry shows, for a menu that draws it in `LanguageFace`: its own where only the
@@ -433,7 +428,7 @@ function Options:StyleCard(style)
     local narrator = Narrators.byId[style]
     if narrator then
         local picture = narrator.picture
-        return { value = style, title = format(L.NARRATOR_CARD_FMT, narrator.title, Narrators:Source(style)),
+        return { value = style, title = narrator.title .. " |cff8a8a8a" .. SEPARATOR .. " " .. Narrators:Source(style) .. "|r",
             text = narrator.description,
             art = picture and function(art, w, h)
                 local texture = art:CreateTexture(nil, "ARTWORK")
