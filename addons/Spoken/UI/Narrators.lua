@@ -13,7 +13,7 @@ function Narrators:Register(id, info)
     if Addon.enabled then Options:UpdateRows() end
 end
 
---- The addon that registered the narrator `id`, as `Addon:Title` names it.
+--- The title of the addon that registered the narrator `id`.
 function Narrators:Source(id)
     return Addon:Title(self.byId[id].addon)
 end

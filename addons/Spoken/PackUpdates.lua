@@ -114,8 +114,7 @@ local function Rejoin()
     Request(GroupChannel())
 end
 
--- A notice waits until newer versions stop arriving for this long, so it names the newest one any
--- peer sent rather than the first: replies wait up to 1 + REPLY_SPREAD and come a packet a second.
+-- Quiet this long before the notice, so it names the newest version any peer sent, not the first.
 local NOTICE_QUIET = 1 + REPLY_SPREAD
 local noticeDue
 local function Observe(pack, version)
