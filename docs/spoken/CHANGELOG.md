@@ -13,6 +13,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Spoken tells you in chat when a guildmate or groupmate has a newer voice pack.**
   Hide it under Contribute & Report.
   *([anon1231823](https://github.com/anon1231823))*
+- **Other addons can pause a line after a sentence and play it from one,** with
+  `Spoken:GetSentences`, `Spoken:HoldAfter` and `Spoken:PlayFromSentence`.
+  *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 
