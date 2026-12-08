@@ -276,6 +276,9 @@ export async function joinLanguage(
     [lang],
   );
   if (teams.some((row) => row.teamId === team)) throw new TeamError(`That team already voices ${lang}.`, 409);
+  // Joining first switches the language on, and players would get packs holding only the lines
+  // somebody recorded.
+  if (!voiced && teams.length === 0) throw new TeamError("A voice actor team joins a language that already has a team.");
   // A voice actor team has no voices or settings to start from; without an AI team the roster is English's.
   const copyable = teams.filter((row) => row.kind !== "va");
   const from = settings === "copy" && voiced ? ((source ? copyable.find((row) => row.teamId === source) : copyable[0]) ?? null) : null;
