@@ -534,7 +534,7 @@ function Spoken:IsPartOn(key)
 end
 
 -- Unreported reads as shown: an addon asking before Spoken Quests loads must not hide its buttons.
-local playButtonsShown = {}
+local playButtonsOff = {}
 
 --- Spoken_Quests says whether the player wants Play buttons in `place`: at login, when a profile
 --- brings another choice and when the setting changes. Fires PLAY_BUTTONS_SWITCHED on a change.
@@ -542,10 +542,9 @@ local playButtonsShown = {}
 ---@param shown boolean
 function Spoken:SetPlayButtonsShown(place, shown)
     if type(place) ~= "string" then return end
-    shown = shown and true or false
-    local was = playButtonsShown[place] ~= false
-    playButtonsShown[place] = shown
-    if was ~= shown then Callbacks:Fire("PLAY_BUTTONS_SWITCHED", place, shown) end
+    local was = not playButtonsOff[place]
+    playButtonsOff[place] = not shown or nil
+    if was ~= not not shown then Callbacks:Fire("PLAY_BUTTONS_SWITCHED", place, not not shown) end
 end
 
 --- Public. Whether the player wants Play buttons in `place`: "tracker" (any quest tracker) or
@@ -554,7 +553,7 @@ end
 ---@return boolean
 function Spoken:ShowsPlayButtons(place)
     if type(place) ~= "string" then return false end
-    return playButtonsShown[place] ~= false
+    return not playButtonsOff[place]
 end
 
 --- How a part stands, as a state ("ok", "warn", "off") and the words for it: not installed,
