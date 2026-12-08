@@ -298,6 +298,14 @@ describe("pendingChanges for a voice actor team", () => {
     expect(view.restored).toBe(1);
   });
 
+  it("counts a file whose only recording was deleted since the release", async () => {
+    await recording("only", 1, before, after);
+    const view = await pending(CUTOFF);
+    expect(view.changes).toEqual([expect.objectContaining({ file: "only", lineId: "q:only:accept", version: 1, kind: "restored" })]);
+    expect(view.changes[0].at).toBe(new Date(after).toISOString());
+    expect([view.count, view.restored]).toEqual([1, 1]);
+  });
+
   it("up to a moment, counts the recording live then", async () => {
     await recording("late", 1, after);
     await recording("late", 2, "2026-11-04T00:00:00Z");
@@ -356,5 +364,26 @@ describe("pendingChanges for a voice actor team", () => {
       expect.objectContaining({ file: "changed", lineId: "q:changed:accept", version: 2, kind: "new" }),
     ]);
     expect((await view(restoredRun)).changes).toEqual([]);
+  });
+
+  it("lists a file players have that a staged version leaves out, its only recording deleted", async () => {
+    await recording("only", 1, before, after);
+    const run = async (takes: Record<string, { version: number; sha256: null }>, startedAt: string) =>
+      (
+        await systemRows<{ id: string }>(
+          `insert into "release_run" ("teamId", "section", "lang", "state", "stage", "staged", "takes", "version", "startedAt")
+           values ($1, 'quests', $2, 'awaiting_review', true, '{"packs":{},"languages":{}}', $3, '1.0.0', $4) returning "id"`,
+          [va, lang, JSON.stringify(takes), startedAt],
+        )
+      )[0].id;
+    const had = await run({ only: { version: 1, sha256: null } }, before);
+    const staged = await run({}, "2026-11-03T00:00:00Z");
+    const view = await asTeam(lang, va, () =>
+      stagedChanges("quests", lang, staged, had, { since: CUTOFF, until: new Date("2026-11-05T00:00:00Z") }),
+    );
+    expect(view.changes).toEqual([
+      expect.objectContaining({ file: "only", lineId: "q:only:accept", version: 1, kind: "restored", at: new Date(after).toISOString() }),
+    ]);
+    expect(view.count).toBe(1);
   });
 });

@@ -140,9 +140,19 @@ function recordingAt(at: string): string {
 }
 
 /**
+ * The last deletion of file `t."file"`'s recordings after `$3` and up to `$4` (or now), as
+ * `"deletedAt", "deletedBy"`, with `newer` narrowing which versions count.
+ */
+const lastDeleted = (newer: string) => `select d."deletedAt", d."deletedBy" from "recording" d
+    where d."source" = $1 and d."lang" = $2 and d."file" = t."file" and d."teamId" = spoken_team() ${newer}
+      and d."deletedAt" > $3 and ($4::timestamptz is null or d."deletedAt" <= $4)
+    order by d."deletedAt" desc limit 1`;
+
+/**
  * changed for a voice actor team: every file whose live recording at `$4` (or now) is not the one
  * live at `$3`. One made since is new; an older one is back because a newer one was deleted, by
- * whoever deleted it last.
+ * whoever deleted it last. A file with none live any more leaves the pack, which players hear as
+ * the clip they had going away, so it counts as put back, at the version they had.
  */
 function recordingsChanged(section: ReleaseSection): string {
   const made = `($3::timestamptz is null or t."createdAt" > $3)`;
@@ -155,12 +165,14 @@ function recordingsChanged(section: ReleaseSection): string {
          case when ${made} then 'new' else 'restored' end as "kind"
     from until_live t
     left join since_live s on $3::timestamptz is not null and s."file" = t."file"
-    left join lateral (select d."deletedAt", d."deletedBy" from "recording" d
-                        where d."source" = $1 and d."lang" = $2 and d."file" = t."file" and d."teamId" = spoken_team()
-                          and d."version" > t."version" and d."deletedAt" > $3
-                          and ($4::timestamptz is null or d."deletedAt" <= $4)
-                        order by d."deletedAt" desc limit 1) gone on true
-   where t."version" is distinct from s."version" ${SHIPPED[section]}`;
+    left join lateral (${lastDeleted(`and d."version" > t."version"`)}) gone on true
+   where t."version" is distinct from s."version" ${SHIPPED[section]}
+  union all
+  select t."file", t."lineId", t."version", gone."deletedAt", gone."deletedBy", 'restored'
+    from since_live t
+    left join until_live u on u."file" = t."file"
+    cross join lateral (${lastDeleted("")}) gone
+   where $3::timestamptz is not null and u."file" is null ${SHIPPED[section]}`;
 }
 
 /** Whether the acting team in `lang` ships recordings rather than takes. */
@@ -211,8 +223,11 @@ export async function pendingChanges(
  * the one players have: none of `$4`'s, the release they have, or another version or hash of it.
  * As `file, lineId, version, at, by, kind`: an older version than one cut before the build counts
  * as put back. `clips` is the table the pack was built from, "take" or "recording".
+ *
+ * From recordings, a file players have that the pack leaves out counts too, as put back like in
+ * recordingsChanged: its recordings were all deleted before the build.
  */
-const staged = (clips: string) => `
+const staged = (clips: "take" | "recording") => `
   with picked as (select p.key as "file", (p.value->>'version')::int as "version", p.value->>'sha256' as "sha256",
                          coalesce(r."startedAt", r."createdAt") as "built"
                     from "release_run" r, jsonb_each(r."takes") p where r."id" = $3),
@@ -228,7 +243,21 @@ const staged = (clips: string) => `
     left join had h on h."file" = p."file"
     left join "${clips}" t on t."source" = $1 and t."lang" = $2 and t."file" = p."file" and t."version" = p."version"
                       and t."teamId" = spoken_team()
-   where h."file" is null or h."version" is distinct from p."version" or h."sha256" is distinct from p."sha256"`;
+   where h."file" is null or h."version" is distinct from p."version" or h."sha256" is distinct from p."sha256"
+  ${clips === "recording" ? STAGED_REMOVED : ""}`;
+
+const STAGED_REMOVED = `
+  union all
+  select h."file", t."lineId", h."version", coalesce(gone."deletedAt", b."built"), gone."deletedBy", 'restored'
+    from had h
+    cross join (select coalesce(r."startedAt", r."createdAt") as "built" from "release_run" r where r."id" = $3) b
+    left join "recording" t on t."source" = $1 and t."lang" = $2 and t."file" = h."file" and t."version" = h."version"
+                           and t."teamId" = spoken_team()
+    left join lateral (select d."deletedAt", d."deletedBy" from "recording" d
+                        where d."source" = $1 and d."lang" = $2 and d."file" = h."file" and d."teamId" = spoken_team()
+                          and d."deletedAt" <= b."built"
+                        order by d."deletedAt" desc limit 1) gone on true
+   where not exists (select 1 from picked p where p."file" = h."file")`;
 
 /**
  * What staged run `runId` changes for players, from the takes its pack was built from rather than
