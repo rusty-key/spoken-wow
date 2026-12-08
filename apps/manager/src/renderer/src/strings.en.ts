@@ -282,6 +282,7 @@ export const S_EN = {
     repository: 'GitHub Repository',
     site: 'Project Site'
   },
+  sharingName: { label: 'Name (optional)', text: 'Save a name to include it with future contributions. Leave it blank to send anonymously.' },
   contributor: {
     signInText: 'Sign in with your Spoken web account to publish the voice packs of a language you administer.',
     email: 'Email',

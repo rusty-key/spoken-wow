@@ -146,6 +146,9 @@ end
 --                                             -- in seconds, one per Spoken:CaptionWords(transcript),
 --                                             -- or the same as one string, "0 .42 .61"
 --       bullet   = "quest-accept",            -- a RegisterBullet id
+--       moment   = "Progress",                -- optional; which part of its item the line is,
+--                                             -- where one title has several (a quest's offer,
+--                                             -- progress and hand-in)
 --       tint     = { r, g, b },               -- optional row tint
 --       portrait = { kind = "model", creatureID = 196 }
 --                | { kind = "texture", texture = [[...]], texCoord = { l, r, t, b } }
@@ -165,6 +168,7 @@ end
 ---@field font? string
 ---@field timings? number[]|string
 ---@field bullet? string
+---@field moment? string
 ---@field tint? number[]
 ---@field portrait? table
 ---@field actions? table[]
