@@ -109,15 +109,17 @@ if not Subtitle.frame then Subtitle:Build() end
 -- Heights the stub's text cannot measure.
 Subtitle.measure.GetStringHeight = function() return 16 end
 Subtitle.title.GetStringHeight = function() return 18 end
-Subtitle:Layout(short)
+Subtitle:Prepare({ key = "short", present = { header = "Speaker" } }, short)
+local shortPage = Subtitle.pages[1]
+Subtitle:Layout(shortPage)
 local named = Subtitle.lines[1].anchor.y
 cfg.SubtitleName = false
-Subtitle:Layout(short)
+Subtitle:Layout(shortPage)
 Expect("with Show Name and Title off the row over the words is hidden", Subtitle.nameRow and Subtitle.nameRow:IsShown(), false)
 Expect("...and the words start at the top, where the row was", Subtitle.lines[1].anchor.y .. " " .. tostring(named < -12),
     "-12 true")
 cfg.SubtitleName = true
-Subtitle:Layout(short)
+Subtitle:Layout(shortPage)
 Expect("...on again, the row is back over them", tostring(Subtitle.nameRow and Subtitle.nameRow:IsShown()) .. " " .. Subtitle.lines[1].anchor.y,
     "true " .. named)
 

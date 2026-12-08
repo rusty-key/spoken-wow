@@ -337,16 +337,6 @@ Q:ResumeQueue()
 T:Started(line)
 Expect("resumed in a piece cut at a colon, the word lit is the clause's first", T.words[T:WordAt(T:GetProgress())].text, "the")
 
-Fresh()
-local S = env.Subtitle
-line = Said({ pieces = "2 2 2" })
-S.clip = line
-S.pages = { { text = "One two three. Four five six.", start = 0 }, { text = "Seven eight nine.", start = 3.9 } }
-Expect("a resume time is moved into the page that holds its word", S:PageTimeFor(line, 7, 3.5), 3.9)
-Expect("...and kept where it already is", S:PageTimeFor(line, 4, 2.0), 2.0)
-Expect("...and pulled back from the next page", S:PageTimeFor(line, 4, 4.2) < 3.9, true)
-S.clip, S.pages = nil, nil
-
 ---------------------------------------------------------------- captions released into a window still turning
 Fresh()
 T = env.Transcript

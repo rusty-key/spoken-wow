@@ -10,9 +10,9 @@ red on parchment. They move, resize and scale with their window.
 
 The **Subtitles Only** narrator style shows the words without a window instead, low in the middle
 of the screen, under the speaker's face, name and the line's title: a page of whole sentences at a
-time (Sentences at Once, 1 to 4, and never more than four rows), or row by row, typed in a little
-ahead of the voice. It lights the word being read only with Type Words Out off: with the timing an
-estimate, a word lit as it is typed in front of the reader shows every miss. `/sp style subtitles`
+time (Sentences at Once, 1 to 4, and never more than four rows), or row by row, typed in step with
+the voice on the same word timing as the windows. It lights the word being read, typed out or not:
+typed, only the letters already on screen are lit. `/sp style subtitles`
 switches to it; see [`PLAYER-STYLES.md`](PLAYER-STYLES.md) for each style and the rows of its
 settings.
 

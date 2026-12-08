@@ -203,6 +203,21 @@ describe("Voice Packs: a release's notes", () => {
     expect(section(draw(withNotes('')), 'Places')).not.toContain('link-version')
   })
 
+  it("opens an update's changed lines even when its release has no notes", () => {
+    const state = withNotes('')
+    const id = state.products.find((p) => p.lang === 'frFR' && p.section === 'places')!.id
+    const update: ProductStatus = { gameId: GAME.id, productId: id, state: 'update-available', installedVersion: '1.0.0', installedFolders: [], lines: { added: 12, updated: 0, removed: 1 } }
+    expect(section(draw({ ...state, statuses: { [GAME.id]: [update] } }), 'Places')).toContain('aria-label="What&#x27;s New: Oct 18, 2026"')
+  })
+
+  it("lists an update's changed lines above its notes, leaving out the kinds it has none of", () => {
+    const html = renderToStaticMarkup(createElement(NotesModal, { title: 'Places', version: 'Oct 18, 2026', notes: '- Fixes', lines: { added: 12, updated: 0, removed: 1 }, onClose: () => {} }))
+    expect(html).toContain('<li>12 new voiced lines</li>')
+    expect(html).toContain('<li>1 line removed</li>')
+    expect(html).not.toContain('re-voiced')
+    expect(html.indexOf('new voiced')).toBeLessThan(html.indexOf('Fixes'))
+  })
+
   it('shows the notes as Markdown under the pack and its version', () => {
     const html = renderToStaticMarkup(createElement(NotesModal, { title: 'Places', version: 'Oct 18, 2026', notes: '- **New** lines', onClose: () => {} }))
     expect(html).toContain('role="dialog"')

@@ -877,7 +877,6 @@ local function Build()
         function(v) transcript().HighlightWord = v end, refreshTranscript)
     Only(highlight, MarksWords)
     Requires(highlight, Narrator, L.REASON_NARRATOR)
-    Requires(highlight, function() return not (Subtitles() and transcript().Typewriter) end, L.REASON_UNTYPED)
     local typewriter = layout:Checkbox(L.TRANSCRIPT_TYPEWRITER, nil,
         function() return transcript().Typewriter end,
         function(v) transcript().Typewriter = v end, refreshTranscript)
@@ -974,6 +973,9 @@ local function Build()
         rows:Checkbox(L.OPT_HIDE_FEEDBACK, nil,
             function() return Addon.db.profile.Contribute.HideFeedback end,
             function(v) Addon.db.profile.Contribute.HideFeedback = v end)
+        rows:Checkbox(L.OPT_HIDE_PACK_UPDATES, nil,
+            function() return Addon.db.profile.Contribute.HidePackUpdates end,
+            function(v) Addon.db.profile.Contribute.HidePackUpdates = v end)
     end
     BuildContributePage(function(rows)
         ContributeRows(rows)

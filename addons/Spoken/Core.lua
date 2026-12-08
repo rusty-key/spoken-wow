@@ -88,6 +88,8 @@ Defaults = {
             HideButtons = false,
             -- The chat line inviting English-voice players to rate upcoming voices (Feedback.lua).
             HideFeedback = false,
+            -- The chat line naming a voice pack that a guild, party or raid member has newer.
+            HidePackUpdates = false,
         },
         Transcript = {
             Enabled = true,
@@ -134,6 +136,13 @@ Defaults = {
 
 --- `name` where Spoken has a saved profile of that name, else nil. Reads the saved table, since
 --- InitDB asks before AceDB loads it.
+--- An addon by the title the AddOns list shows, its markup taken out; by its folder where it has none.
+function Addon:Title(folder)
+    local _, title = GetAddOnInfo(folder)
+    title = type(title) == "string" and Transcript:CleanText(title) or ""
+    return title ~= "" and title or folder
+end
+
 function Addon:SavedProfile(name)
     local sv = rawget(_G, "SpokenSettings")
     local profiles = type(sv) == "table" and sv.profiles

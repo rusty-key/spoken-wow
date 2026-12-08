@@ -19,9 +19,6 @@
 
 local ADDON_NAME, SpokenPlaces = ...
 
--- A value the game hands over as a secret, in an instance or in combat, reads as nil.
-local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
-
 -- Points asked about across each overlay's rectangle, this many a side: an overlay's rectangle
 -- can hold a smaller area of its own, which only some points land in.
 local SAMPLES = 4
@@ -215,7 +212,7 @@ local function RecordVisit()
 		return
 	end
 	SpokenPlaces:RememberHistory("visited", VisitKey(mapID), true)
-	local subZone = GetSubZoneText and NotSecret(GetSubZoneText())
+	local subZone = SpokenPlaces:CurrentSubZone()
 	if subZone and subZone ~= "" then
 		local _, key = SpokenPlaces:GetSubzoneLore(mapID, subZone)
 		if key then SpokenPlaces:RememberHistory("visited", VisitKey(mapID, key), true) end

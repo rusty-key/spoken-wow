@@ -109,7 +109,6 @@ L.REASON_VOICE_CHANNEL = "Las voces de Spoken suenan por este sonido, así que n
 L.REASON_DIALOG_CHANNEL = "Las voces de Spoken suenan por el mismo sonido que las de los PNJ, así que esto las silenciaría también. Cambia «Volumen controlado por» para usar esto."
 L.REASON_DIALOG_MUTED = "«Silenciar voces de PNJ» está activado, así que las voces de los PNJ ya están en silencio mientras Spoken lee."
 L.REASON_TYPEWRITER = "Activa «Ir escribiendo el texto» para usar esto."
-L.REASON_UNTYPED = "Desactiva «Ir escribiendo el texto» para usar esto con subtítulos."
 
 -- Display: narrator style
 L.OPT_PLAYER_STYLE = "Estilo del narrador"
@@ -306,5 +305,7 @@ L.DIALOGUE_REPORT_PROBLEM = "Informar de un problema"
 L.FEEDBACK_INVITE_FMT = "Danos tu opinión sobre las próximas voces: %s"
 L.VOICE_NOT_LISTED_FMT = "%1$s está instalada, pero no está en tus voces, así que no suena. Añádela en %2$s, en los ajustes de Spoken."
 L.CONTENT_NEEDS_UPDATE = "%s necesita una versión más reciente de Spoken. Actualiza Spoken para usarlo."
+L.VOICE_PACK_UPDATE_FMT = "%s está desactualizado. Versión instalada: %s. Versión más reciente detectada: %s."
 L.FEEDBACK_HELP = "Opinión sobre las próximas voces"
 L.OPT_HIDE_FEEDBACK = "Ocultar opinión sobre voces"
+L.OPT_HIDE_PACK_UPDATES = "Ocultar avisos de versiones"
