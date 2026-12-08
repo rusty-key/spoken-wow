@@ -3,7 +3,7 @@
 -- mute the game's clips without two voices meeting in one conversation.
 --
 -- A bark belongs to an NPC type, not to an NPC: every NPC of a type plays the same clips, so a
--- per-NPC row (quest_line_speaker) would repeat each bark for thousands of NPCs. It is keyed by
+-- per-NPC row would repeat each bark for thousands of NPCs. It is keyed by
 -- the game clip it stands for, so the same file in a shopkeeper's set and the plain set of one
 -- type is one bark.
 
@@ -45,6 +45,7 @@ create table "npc_bark" (
 create unique index "npc_bark_version_idx"
   on "npc_bark" ("gameFile", "race", "gender", coalesce("flavor", ''), "lang", "version");
 
--- One live version per bark per language, for the reason quest_line_current_idx gives.
+-- One live version per bark per language: two rows claiming to be current make the export
+-- ambiguous, and the export is what the pack ships.
 create unique index "npc_bark_current_idx"
   on "npc_bark" ("gameFile", "race", "gender", coalesce("flavor", ''), "lang") where "isCurrent";
