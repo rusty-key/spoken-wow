@@ -23,11 +23,8 @@ import { t } from './i18n'
 app.setName('Spoken Manager')
 if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manager')
 
-// Electron otherwise chooses whichever password-store backend happens to be detected. On the
-// Linux AppImage, lightweight Wayland sessions such as Hyprland can make that KWallet (or the
-// plaintext fallback), even when the Secret Service keyring is available. Keep the AppImage's
-// backend stable so safeStorage works when it is launched from a desktop file or restarted by
-// electron-updater, both of which bypass any wrapper script that may have supplied this switch.
+// Chromium knows no keyring for desktops such as Hyprland and falls back to plain text, so nothing could be
+// kept across restarts. Set here because the updater relaunches the AppImage past any wrapper script.
 if (shouldUseAppImageLibsecret(process.platform, process.env, process.argv)) {
   app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
 }
