@@ -38,10 +38,7 @@ local function ScanPacks()
         for _, folder in ipairs(language.folders) do
             if not packs[folder] and #folder <= 120 and folder:match("^[%w_%-]+$") then
                 local installed = ParseVersion(GetAddOnMetadata(folder, "Version"))
-                if installed then
-                    local _, title = GetAddOnInfo(folder)
-                    packs[folder] = { installed = installed, title = title and title ~= "" and title or folder }
-                end
+                if installed then packs[folder] = { installed = installed, title = Addon:Title(folder) } end
             end
         end
     end
@@ -92,9 +89,9 @@ local function QueueSend(channel, spread)
         state.request, state.replies = nil, {}
         if not CanSend(channel) or #packets == 0 then return end
         state.nextSend = GetTime() + math.max(SEND_INTERVAL, #packets)
-        for i, packet in ipairs(packets) do
-            if i == 1 then Send(channel, packet)
-            else C_Timer.After(i - 1, function() Send(channel, packet) end) end
+        Send(channel, packets[1])
+        for i = 2, #packets do
+            C_Timer.After(i - 1, function() Send(channel, packets[i]) end)
         end
     end)
 end
@@ -117,15 +114,19 @@ local function Rejoin()
     Request(GroupChannel())
 end
 
-local noticePending
+-- A notice waits until newer versions stop arriving for this long, so it names the newest one any
+-- peer sent rather than the first: replies wait up to 1 + REPLY_SPREAD and come a packet a second.
+local NOTICE_QUIET = 1 + REPLY_SPREAD
+local noticeDue
 local function Observe(pack, version)
     if not IsNewer(version, pack.observed or pack.installed) then return end
     pack.observed = version
-    if pack.notified or noticePending then return end
-    noticePending = true
-    -- Outlast the replies' random wait, or a slower peer's newer version arrives after the notice.
-    C_Timer.After(2 + REPLY_SPREAD, function()
-        noticePending = false
+    if pack.notified then return end
+    local due = GetTime() + NOTICE_QUIET
+    noticeDue = due
+    C_Timer.After(NOTICE_QUIET, function()
+        if noticeDue ~= due then return end
+        noticeDue = nil
         for _, known in pairs(packs) do
             if known.observed and not known.notified then
                 known.notified = true
@@ -168,7 +169,7 @@ events:SetScript("OnEvent", function(self, event, ...)
     if not requestPackets then
         ScanPacks()
         local result = next(packs) and chat.RegisterAddonMessagePrefix(PREFIX)
-        if result == nil or result == false or (type(result) == "number" and result > 1) then
+        if not result or (type(result) == "number" and result > 1) then
             self:UnregisterAllEvents()
             return
         end

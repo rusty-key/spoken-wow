@@ -154,14 +154,13 @@ Receive("V Bosses=2.9.9", "RAID")
 stub.Advance(12)
 Expect("an older answer does not", table.concat(Messages("RAID", "V")), "V Bosses=3.0.0")
 
-local notices = #stub.chat
 Receive("V Bosses=3.1.0", "RAID")
 stub.Advance(4.5)
 Receive("V Bosses=3.2.0", "RAID")
 stub.Advance(7)
 Expect("the notice waits for the slowest reply", stub.chat[#stub.chat],
     Line("Bosses is out of date. Installed: 3.0.0. Newest version seen: 3.2.0."))
-notices = #stub.chat
+local notices = #stub.chat
 env.Addon.db.profile.Contribute.HidePackUpdates = true
 Receive("V Readables=2.2.0", "RAID")
 stub.Advance(7)
