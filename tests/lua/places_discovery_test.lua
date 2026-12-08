@@ -52,6 +52,7 @@ function Z:IsPlayerDead() return stub.world.playerDead end
 function Z:GetMapName(mapID) return names[mapID] end
 function Z:ResolveAreaKey(name) return name and string.lower(name) end
 function Z:GetPlayerMapID() return where.map end
+function Z:CurrentSubZone() return where.subzone end
 function Z:GetLoreWithFallback(mapID) return {}, mapID end
 function Z:GetSubzoneLore(mapID, name)
     local key = string.lower(name)
