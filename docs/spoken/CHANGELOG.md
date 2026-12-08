@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Book pages with your name in them, such as page 1 of Trevan's Weapon Notes, are read aloud.**
   *([AstroCat00](https://github.com/AstroCat00))*
+- **Other addons' quest trackers and quest logs can follow Show Play Button,** through
+  `Spoken:ShowsPlayButtons(place)` and `PLAY_BUTTONS_SWITCHED`. *([rusty-key](https://github.com/rusty-key))*
 - For feature addons: `Spoken:GetQueue`, `Spoken:AddGate` and `Spoken:WordMarks` are now Public.
   *([Nearyn](https://github.com/Nearyn))*
 - **A team's voice pack you haven't added is named once in chat,** with a link to Language in Spoken's

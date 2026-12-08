@@ -38,7 +38,7 @@ local PUBLIC = {
     "GetCaption", "GetCaptionOptions", "SplitCaption", "CaptionWords",
     "GetNowPlaying", "GetQueueSize", "IsPlaying", "IsPaused",
     "Pause", "Resume", "Skip", "StopAll",
-    "IsPartOn", "Supports",
+    "IsPartOn", "ShowsPlayButtons", "Supports",
     "RegisterCallback", "UnregisterCallback",
     "RegisterText", "RegisterInterfaceStrings", "RegisterContent",
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
@@ -221,7 +221,7 @@ end
 do
     local seen = {}
     local handles = {}
-    for _, event in ipairs({ "CLIP_QUEUED", "CLIP_STARTED", "CLIP_STOPPED", "CLIP_DROPPED", "QUEUE_EMPTY", "PART_SWITCHED" }) do
+    for _, event in ipairs({ "CLIP_QUEUED", "CLIP_STARTED", "CLIP_STOPPED", "CLIP_DROPPED", "QUEUE_EMPTY", "PART_SWITCHED", "PLAY_BUTTONS_SWITCHED" }) do
         handles[#handles + 1] = Spoken:RegisterCallback(event, function(a, b)
             seen[#seen + 1] = event .. " " .. (type(a) == "table" and a.key or tostring(a)) .. " " .. tostring(b)
         end)
@@ -248,11 +248,13 @@ do
     Spoken:StopAll()
     Spoken:SetPartOn("payloads", false)
     Spoken:SetPartOn("payloads", true)
+    Spoken:SetPlayButtonsShown("tracker", true)
+    Spoken:SetPlayButtonsShown("tracker", false)
     for _, h in ipairs(handles) do Spoken:UnregisterCallback(h) end
     Expect("the Public events carry their documented payloads", table.concat(seen, ", "),
         "CLIP_QUEUED p1 nil, CLIP_STARTED p1 nil, CLIP_QUEUED p2 nil, CLIP_DROPPED p2 queue-limit, CLIP_QUEUED p3 nil, "
         .. "CLIP_STOPPED p1 false, CLIP_STARTED p3 nil, CLIP_STOPPED p3 false, QUEUE_EMPTY nil nil, "
-        .. "PART_SWITCHED payloads false, PART_SWITCHED payloads true")
+        .. "PART_SWITCHED payloads false, PART_SWITCHED payloads true, PLAY_BUTTONS_SWITCHED tracker false")
 end
 
 -- Gates from other addons: one that raises must not stop the queue, and `true` must still give words.

@@ -1431,7 +1431,21 @@ libs["AceDB-3.0"] = {
         sv.global = sv.global or {}
         local db = { profile = sv.profiles[startName], char = sv.char[charKey], global = sv.global, sv = sv,
             keys = { char = charKey }, defaults = defaults }
-        db.RegisterCallback = function() end
+        -- Fired as AceDB's CallbackHandler fires them: a method name is called on its target.
+        local handlers = {}
+        db.RegisterCallback = function(target, event, method)
+            handlers[event] = handlers[event] or {}
+            table.insert(handlers[event], { target = target, method = method })
+        end
+        local function Fire(event, ...)
+            for _, handler in ipairs(handlers[event] or {}) do
+                if type(handler.method) == "string" then
+                    handler.target[handler.method](handler.target, event, ...)
+                else
+                    handler.method(event, ...)
+                end
+            end
+        end
         function db:Shutdown()
             StripDefaults(self.profile, defaults.profile)
             StripDefaults(self.global, defaults.global)
@@ -1450,9 +1464,16 @@ libs["AceDB-3.0"] = {
             sv.profiles[name] = sv.profiles[name] or Merge(defaults.profile, nil)
             current = name
             self.profile = sv.profiles[name]
+            Fire("OnProfileChanged", self, name)
         end
-        function db:ResetProfile() sv.profiles[current] = Merge(defaults.profile, nil); self.profile = sv.profiles[current] end
-        function db:CopyProfile(name) sv.profiles[current] = Merge(sv.profiles[name], nil); self.profile = sv.profiles[current] end
+        function db:ResetProfile()
+            sv.profiles[current] = Merge(defaults.profile, nil); self.profile = sv.profiles[current]
+            Fire("OnProfileReset", self)
+        end
+        function db:CopyProfile(name)
+            sv.profiles[current] = Merge(sv.profiles[name], nil); self.profile = sv.profiles[current]
+            Fire("OnProfileCopied", self, name)
+        end
         function db:DeleteProfile(name) sv.profiles[name] = nil end
         return db
     end,
