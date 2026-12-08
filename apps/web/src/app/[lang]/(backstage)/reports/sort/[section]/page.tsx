@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { can, isAdmin } from "@/lib/permissions";
+import { canHere, canOverride } from "@/lib/teams/kind";
 import { queuesOf } from "@/lib/reports/reports";
 import { sortQueue } from "@/lib/reports/sort";
 import { latestPackVersions } from "@/lib/releases/store";
@@ -37,14 +38,14 @@ export default async function Page({ params }: { params: Promise<{ lang: string;
   ]);
   const groups = sortQueue(reports, skipped);
   const addressLines = section === "quests" ? await linesOfAddresses(groups, lang) : {};
-  const canRegenerate = can(viewer, "regenerate", lang);
+  const canRegenerate = await canHere(viewer, "regenerate", lang);
 
   return (
     <SortQueue
       source={section}
       groups={groups}
       canRegenerate={canRegenerate}
-      canEditText={can(viewer, section === "quests" ? "regenerate" : "text", lang)}
+      canEditText={section === "quests" ? await canOverride(viewer, lang) : can(viewer, "text", lang)}
       canContribute={can(viewer, "text", lang)}
       showNpcPage={isAdmin(session.user.role)}
       latestPacks={latestPacks}

@@ -98,7 +98,7 @@ describe("a team being deleted", () => {
     expect(await grantsOf(user.id)).toEqual([{ lang: "deDE", capability: "text" }]);
     await asSystem.query(`update "team" set "deletingAt" = null where "id" = $1`, [team]);
     expect(await grantsOf(user.id)).toEqual([
-      { lang: "deDE", capability: "admin" },
+      { lang: "deDE", capability: "admin", teamKind: "ai" },
       { lang: "deDE", capability: "text" },
     ]);
   });
