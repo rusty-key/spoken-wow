@@ -222,6 +222,13 @@ Every other field belongs to the module that queued the clip.
 whether its module is installed or not, so check `HasStory` before offering a story. Anything
 but a string answers false.
 
+`Spoken:ShowsPlayButtons(place)` is whether the player wants Play buttons in `place`:
+`"tracker"` (any quest tracker) or `"quest-log"`, as chosen under Show Play Button on the
+Quests page. A tracker or quest log that draws its own Play button for Spoken's quest lines
+checks it as well as `IsPartOn("quests")`, and redraws on `PLAY_BUTTONS_SWITCHED`. A place the
+player never switched off is shown, Spoken Quests installed or not. Anything but a string
+answers false.
+
 ## Events
 
 ```lua
@@ -243,6 +250,7 @@ not a handle.
 | `CLIP_DROPPED` | `clip, reason` | Spoken took a queued line out itself, unheard. `reason` is `"queue-limit"`, `"outranked"`, `"missing"` (the client could not play the file), `"refused"`, or a module's own word. |
 | `QUEUE_EMPTY` | none | The last line left the queue. |
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
+| `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |
 | `SPEAKER_CHANGED` | `clip` | Spoken knows more of who speaks a queued line (`GetSpeaker`). |
 
 Spoken fires other events for its modules (`SOURCE_REGISTERED`, `CONTRIBUTE_SETTINGS_CHANGED`,
