@@ -69,7 +69,7 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 
 ## How do I update Spoken and the voice packs?
 
-In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. The CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
+In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. Otherwise, the CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
 
 ## Can I go back to the old voices?
 
