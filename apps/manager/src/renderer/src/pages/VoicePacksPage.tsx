@@ -363,13 +363,14 @@ function Release({ gameId, product, title }: { gameId: string; product: Product;
   const [notesOpen, setNotesOpen] = useState(false)
   const closeNotes = useCallback(() => setNotesOpen(false), [])
   const latest = latestOf(state, gameId, product.id)
-  const s = statusOf(state, gameId, product.id)?.state ?? 'not-installed'
+  const status = statusOf(state, gameId, product.id)
+  const s = status?.state ?? 'not-installed'
   const dated = formatDate(latest?.publishedAt)
   const latestLabel = isChannelRelease(latest) ? dated : (latest?.version ?? '')
   // Every state shows some release, so its notes stay reachable.
   const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
   const notes = latest?.notes ?? ''
-  const lines = s === 'update-available' ? statusOf(state, gameId, product.id)?.lines : undefined
+  const lines = status?.lines
   const hasNews = !!notes || !!lines
   return (
     <>

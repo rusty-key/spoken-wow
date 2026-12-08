@@ -91,8 +91,13 @@ function linesOf(files: [path: string, sha256: string][]): Map<string, string> {
   return new Map([...clips].map(([line, c]) => [line, c.sort().join('\n')]))
 }
 
+// Statuses are asked for often and the manifest and state are memoized, so a large pack is compared once per pair.
+const compared = new WeakMap<ChannelManifest, WeakMap<PackState, LineChanges>>()
+
 /** The voiced lines an update adds, changes and removes, judged from the state alone. */
 export function lineChanges(manifest: ChannelManifest, state: PackState): LineChanges {
+  const known = compared.get(manifest)?.get(state)
+  if (known) return known
   const next = linesOf(manifest.files.map((f) => [f.path, f.sha256]))
   const had = linesOf(Object.entries(state.files).map(([p, f]) => [p, f.sha256]))
   const out = { added: 0, updated: 0, removed: 0 }
@@ -102,5 +107,7 @@ export function lineChanges(manifest: ChannelManifest, state: PackState): LineCh
     else if (old !== clips) out.updated++
   }
   for (const line of had.keys()) if (!next.has(line)) out.removed++
+  if (!compared.has(manifest)) compared.set(manifest, new WeakMap())
+  compared.get(manifest)!.set(state, out)
   return out
 }

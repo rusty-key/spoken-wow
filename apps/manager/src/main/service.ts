@@ -476,20 +476,23 @@ export class ManagerService {
    * count every line as new.
    */
   private deltaOf(game: GameInstall, product: Product, packs: ChannelPack[]): { files: number; bytes: number; lines: LineChanges | null } | null {
+    const folders = product.folders!.map((f, i) => ({ manifest: loadCachedManifest(this.opts.dataPath, f, packs[i]!, this.opts.packsPublicKey), state: loadPackState(game, f) }))
     let files = 0
     let bytes = 0
-    let lines: LineChanges | null = { added: 0, updated: 0, removed: 0 }
-    for (const [i, f] of product.folders!.entries()) {
-      const manifest = loadCachedManifest(this.opts.dataPath, f, packs[i]!, this.opts.packsPublicKey)
+    const lines = { added: 0, updated: 0, removed: 0 }
+    for (const { manifest, state } of folders) {
       if (!manifest) return null
-      const state = loadPackState(game, f)
       const d = estimatePack(manifest, state)
       files += d.files
       bytes += d.bytes
-      const l = state && lineChanges(manifest, state)
-      lines = l && lines && { added: lines.added + l.added, updated: lines.updated + l.updated, removed: lines.removed + l.removed }
+      if (!state) continue
+      const l = lineChanges(manifest, state)
+      lines.added += l.added
+      lines.updated += l.updated
+      lines.removed += l.removed
     }
-    return { files, bytes, lines }
+    const changed = folders.every((f) => f.state) && lines.added + lines.updated + lines.removed > 0
+    return { files, bytes, lines: changed ? lines : null }
   }
 
   /** Installs the newest Spoken release when the installed one is older than the pack needs; refuses when none is new enough. */
@@ -547,7 +550,7 @@ export class ManagerService {
       const delta = packs && this.deltaOf(game, product, packs)
       if (!delta) continue
       if (delta.files > 0) status.delta = { files: delta.files, bytes: delta.bytes }
-      if (delta.lines && delta.lines.added + delta.lines.updated + delta.lines.removed > 0) status.lines = delta.lines
+      if (delta.lines) status.lines = delta.lines
     }
     return out
   }
