@@ -57,7 +57,6 @@ local function PaintTheme(texture, dark, size)
     end
 end
 
---- Whether the player has the controls on, whatever the style.
 function PlaybackControl:IsOn()
     return Settings().Enabled ~= false
 end
@@ -75,12 +74,9 @@ end
 function PlaybackControl:SetProgress(share)
     local on = Addon:Profile("Transcript").SubtitleProgress ~= false and self.frame:IsShown()
     local count = on and math.ceil(math.max(0, math.min(1, tonumber(share) or 0)) * PROGRESS_SEGMENTS) or 0
-    local previous = self.progressCount or 0
-    if count == previous then return end
+    if count == (self.progressCount or 0) then return end
     self.progressCount = count
-    for index = math.min(count, previous) + 1, math.max(count, previous) do
-        self.progressSegments[index]:SetShown(index <= count)
-    end
+    for index, segment in ipairs(self.progressSegments) do segment:SetShown(index <= count) end
 end
 
 function PlaybackControl:UpdateProgress()
@@ -126,7 +122,7 @@ end
 -- stopped, change without that callback (a line's next piece, a handle that ends).
 function PlaybackControl:UpdateControls()
     Actions.SetPlayGlyph(self.stop, Actions.HeadState())
-    Actions.SetPausable({ self.previous, self.stop, self.skip, self.stopall })
+    Actions.SetPausable(self.buttons)
 end
 
 function PlaybackControl:StartDrag()
@@ -138,7 +134,6 @@ function PlaybackControl:StopDrag()
     if not Locked() then Addon:SaveLayout("PlaybackControl", self.frame) end
 end
 
---- Back to its first place, for Reset Positions.
 function PlaybackControl:Reset()
     Addon:Layout().PlaybackControl = nil
     if not self.frame then return end
@@ -194,11 +189,13 @@ function PlaybackControl:Initialize()
     self.stop = Actions.StopButton(frame, function() return SoundQueue:GetCurrentSound() ~= nil end)
     self.skip = Actions.SkipButton(frame)
     self.stopall = Actions.EjectButton(frame)
+    self.buttons = {}
     for _, entry in ipairs(self.BUTTONS) do
         Place(self[entry.key], entry.offset, entry.key == "stop" and CENTRE_SIZE or BUTTON_SIZE)
+        table.insert(self.buttons, self[entry.key])
     end
 
-    local report = Actions.RoundButton(frame)
+    local report = Actions.NewRound(frame, "report")
     report:SetScript("OnClick", function()
         if report.action and report.action.onClick then report.action.onClick(report.clip) end
     end)
@@ -210,7 +207,6 @@ function PlaybackControl:Initialize()
             GameTooltip:Show()
         end
     end)
-    Actions.OfferLogMenu(report)
     Place(report, REPORT_OFFSET, BUTTON_SIZE)
     self.report = report
 
@@ -234,7 +230,7 @@ end
 
 function PlaybackControl:RefreshConfig()
     if not self.frame then return end
-    self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata or "HIGH")
+    self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
     self:RefreshBackground()
     self:RefreshTint()
     self:Update()

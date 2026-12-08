@@ -486,7 +486,6 @@ local function Build()
         return style == "minimal" or style == "classic" or style == "dialogueui"
     end
     local function Small() return Style() == "minimal" end
-    -- Voice Only's round controls, while the player has them.
     local function Controls() return Style() == "none" and PlaybackControl:IsOn() end
     -- The controls keep their theme under EllesmereUI's look, which skins only the windows.
     local function ThemeBackground() return (Small() and not Ellesmere:On()) or Controls() end
@@ -517,7 +516,7 @@ local function Build()
     -- instead, saying which switch -- seeing it there is how a player learns it exists.
     local function Requires(row, applies, reason) return layout:Requires(row, applies, reason) end
     local function Only(row, applies) return layout:ShowWhen(row, applies) end
-    local function Shown() return Style() ~= "none" or Controls() end
+    local function Shown() return Style() ~= "none" or PlaybackControl:IsOn() end
     -- DialogueUI's own quest text follows Show Narrator, Highlight Words and Type Words Out, so with
     -- DialogueUI installed they matter under Voice Only too.
     local function MarksWords() return DialogueUIOptions:WordRowsShown(Style()) end

@@ -94,7 +94,7 @@ Addon.db.profile.Transcript.SubtitleProgress = false
 Controls:UpdateProgress()
 Expect("Show Progress Bar off clears the ring", Controls.progressCount, 0)
 
--- Moving it: by dragging, as the narrator windows move, and Lock Position holds it.
+-- Dragging it, and Lock Position holding it.
 local control = Controls.frame
 function control:GetLeft() return 600 end
 function control:GetTop() return 400 end
