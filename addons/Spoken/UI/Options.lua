@@ -973,6 +973,9 @@ local function Build()
         rows:Checkbox(L.OPT_HIDE_FEEDBACK, nil,
             function() return Addon.db.profile.Contribute.HideFeedback end,
             function(v) Addon.db.profile.Contribute.HideFeedback = v end)
+        rows:Checkbox(L.OPT_HIDE_PACK_UPDATES, nil,
+            function() return Addon.db.profile.Contribute.HidePackUpdates end,
+            function(v) Addon.db.profile.Contribute.HidePackUpdates = v end)
     end
     BuildContributePage(function(rows)
         ContributeRows(rows)
