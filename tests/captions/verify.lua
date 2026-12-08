@@ -6,6 +6,7 @@ strtrim = function(s) return (s:gsub('^%s+', ''):gsub('%s+$', '')) end
 GetTime = function() return clock end
 UnitName = function() return 'Test' end
 GetRealmName = function() return 'Realm' end
+UnitGUID = function() return nil end
 SlashCmdList = {}
 GameFontNormal = { GetFont = function() return 'font.ttf', 14 end }
 
@@ -29,7 +30,7 @@ LibStub=function(name)
         return { Embed=function(_,obj) for k,v in pairs(Timer) do obj[k]=v end; return obj end }
     end
     assert(name=='AceDB-3.0')
-    return { New=function(_,_,defaults) local db=Copy(defaults); db.global={}; return db end }
+    return { New=function(_,_,defaults) local db=Copy(defaults); db.global={}; db.keys={char='Test - Realm'}; db.sv={profileKeys={}}; return db end }
 end
 
 dofile(addons .. 'Spoken/Environment.lua')
@@ -40,6 +41,7 @@ dofile(addons .. 'Spoken/Callbacks.lua')
 dofile(addons .. 'Spoken/SoundQueue.lua')
 dofile(addons .. 'Spoken/Sources.lua')
 dofile(addons .. 'Spoken/Developer.lua')
+dofile(addons .. 'Spoken/Languages.lua')
 dofile(addons .. 'Spoken/Strings.lua')
 dofile(addons .. 'Spoken/UI/Layout.lua')
 dofile(addons .. 'Spoken/UI/DialogueUITheme.lua')
@@ -312,7 +314,7 @@ local playerTop=M.frame:GetTop()
 local extra={}
 for i=1,6 do extra[i]=Clip('extra'..i,'Later dialogue',10); source:Enqueue(extra[i]) end
 M:UpdateControls()
-Check(M.count:IsShown() and M.count:GetText()=='· +6' and M.drawer==nil,'the title counts the lines waiting, with no list of them')
+Check(M.count:IsShown() and M.count:GetText()=='• +6' and M.drawer==nil,'the title counts the lines waiting, with no list of them')
 T.expand:Fire('OnClick')
 Check(T.frame:GetBottom()>M.panel:GetBottom() and M.progress.track:GetBottom()>M.panel:GetBottom(),
     'the panel encloses expanded captions and the progress line under them')
@@ -512,7 +514,7 @@ do
     local _,_,_,nameX=S.title:GetPoint(1)
     Check(pictureX<nameX,'...before the name')
 end
-Check(S.dot:GetText()=='·' and select(2,S.dot:GetPoint(1))==S.title,'a dot follows the name')
+Check(S.dot:GetText()=='•' and select(2,S.dot:GetPoint(1))==S.title,'a dot follows the name')
 Check(S.label:GetText()=='Quest sub' and select(2,S.label:GetPoint(1))==S.dot,"...and the quest's title the dot")
 Check(S.frame:GetAlpha()==0 and Typed()=='H','a new line fades in at the first letter')
 Check(math.abs(S.frame:GetCenter()-UIParent:GetWidth()/2)<.001,'the subtitle is centred until moved')

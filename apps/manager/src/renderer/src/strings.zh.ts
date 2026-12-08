@@ -274,6 +274,7 @@ export const S_ZH: Dict = {
     repository: 'GitHub 仓库',
     site: '项目主页'
   },
+  sharingName: { label: '名称（可选）', text: '保存名称后，今后提交的内容都会附上此名称。留空则匿名提交。' },
   contributor: {
     signInText: '用你的 Spoken 网站账号登录，即可发布你管理的语言的语音包。',
     email: '邮箱',
@@ -292,6 +293,7 @@ export const S_ZH: Dict = {
     openRelease: '打开发布页',
     releaseHint: '配置商店后，“发布”会出现在“社区”旁边：CurseForge 需要令牌和至少一个项目 id，GitHub 需要令牌和一个仓库。',
     signedInAs: (email: string) => `已登录：${email}`,
+    forgetsOnQuit: '系统密钥环不可用，因此退出 Spoken Manager 后需要重新登录。',
     curseforge: 'CurseForge',
     github: 'GitHub',
     token: '令牌',

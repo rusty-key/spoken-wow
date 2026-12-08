@@ -20,6 +20,7 @@ import { speakQuestTokens } from "@/lib/player-words";
 
 import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
 import { directionFor, segmentDirection, segments, slotOf, type Segment } from "./narration";
+import { endsPartWithColon } from "./fish-tts";
 import { applyPronunciation } from "./pronunciation";
 import type { Provider } from "./providers";
 import { SHAPE } from "./speakers/shape";
@@ -136,6 +137,13 @@ export function shapedText(
  */
 const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
 
+/**
+ * Added to the hash of a fish.audio line with a request ending in a colon. A take made while the
+ * colon was still sent may have words nobody wrote, and its text matches one made since.
+ * Changing it marks every such take outdated.
+ */
+const FISH_CLOSING_COLON = "\u0000fish:closing-colon-sent-as-stop";
+
 export type DirectedTurn = Segment & { slot: string; instructions: string | undefined };
 
 /**
@@ -177,6 +185,11 @@ export function takeHash(
   }
   if (provider !== "fish") return spokenHash(shaped);
   // A line of one voice was always sent bare, so its takes never had the sound.
-  const slots = new Set(segments(shaped).map((part) => slotOf(part, voice)));
-  return spokenHash(slots.size > 1 ? shaped + FISH_LAYOUT : shaped);
+  const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
+  const several = new Set(parts.map((part) => part.speaker)).size > 1;
+  // Segments, not the shaped text: a line that is only a stage direction is sent without its
+  // brackets, so its request can end in a colon the shaped text hides.
+  return spokenHash(
+    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(parts) ? FISH_CLOSING_COLON : ""),
+  );
 }

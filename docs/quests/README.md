@@ -1228,7 +1228,11 @@ line from two characters is kept once. Class and race are swapped wherever they 
 whole words, so a warrior's "a warrior's discipline" arrives as "a `$c`'s discipline"; that
 false positive is accepted over voicing one player's class at everyone, except on a quest only
 that class can take (`questClasses` is that one class), where the class is left as
-written. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
+written. The review page reads such a word against the other rows of the same key and language,
+whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
+class saw the same word in the same place, the word is the line's own, and the row is offered
+with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
+row counts as a copy only where its text matches with the reader words as gaps. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
 game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
 whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
 names a class as a word of its own ("There's a priest out in the
@@ -2169,7 +2173,9 @@ own, which is what `SetPlayButtonState` calls instead of swapping the icon.
 
 Play is also on each quest in the objective tracker. The Quests page's Show Play Button section
 switches the two places apart: Quest Log (`QuestLogPlayButton`, which also takes away the log's
-Contribute buttons) and Tracker (`TrackerPlayButton`). Trackers come in two shapes, so
+Contribute buttons) and Tracker (`TrackerPlayButton`). Spoken passes both on as the Public
+`Spoken:ShowsPlayButtons("quest-log" | "tracker")`, for addons that draw their own Play button,
+such as Questie's tracker. Trackers come in two shapes, so
 `Compatibility.lua` has an adapter for each, registered with `RegisterTrackerUpdater`.
 `QuestOverlayUI.UpdateTrackerButtons` sweeps them all at login, when a pack loads, when Quests is
 switched and when the setting changes, and a profile change redraws the quest log and the trackers.

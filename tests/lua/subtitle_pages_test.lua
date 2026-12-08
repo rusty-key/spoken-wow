@@ -74,6 +74,22 @@ Expect("one at a time, a page for each sentence", #pages, 3)
 Expect("...the long one whole, on the lines it needs", #Subtitle:Wrap(pages[2]), 2)
 Expect("...losing no words", Words(table.concat(pages, " ")), Words(mixed))
 
+for _, ellipsis in ipairs({ "...", ". . .", "…" }) do
+    local line = "Wait " .. ellipsis .. " and listen."
+    pages = Subtitle:Paginate(line .. " Keep going.")
+    Expect("an ellipsis stays inside its sentence: " .. ellipsis, #pages, 2)
+    Expect("its punctuation stays as written: " .. ellipsis, pages[1], line)
+    Expect("the full stop still ends the page: " .. ellipsis, pages[2], "Keep going.")
+end
+
+pages = Subtitle:Paginate([["Wait...?" Keep going.]])
+Expect("a question mark still ends an ellipsis sentence", pages[1], [["Wait...?"]])
+Expect("the next sentence starts on its own page", pages[2], "Keep going.")
+
+pages = Subtitle:Paginate("Wait.... Keep going.")
+Expect("a full stop after three dots still ends the sentence", pages[1], "Wait....")
+Expect("the next sentence keeps its own page", pages[2], "Keep going.")
+
 -- A sentence longer than four lines turns at its phrases, never mid-phrase.
 local phrases = {}
 for i = 1, 12 do phrases[i] = string.format("and then phrase number %02d went by", i) end

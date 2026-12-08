@@ -1,14 +1,14 @@
 /**
  * What a place, readable or boss line should say instead of its text, in the acting team.
  *
- * `regenerate` in the language (`?lang=`): an override changes what one file says, and the
- * person who listens to the result is the one regenerating it.
+ * `regenerate` in the language (`?lang=`), `record` in a voice actor team: an override changes what
+ * one file says, and the person who listens to the result is the one voicing it.
  *
  * The line is looked up in the base catalogue, whose original text is what the catalogue judges
  * the override's drift against, so the hash saved here is the one it compares.
  */
 import { baseCatalogue as bossCatalogue } from "@/lib/bosses/catalogue";
-import { requireIn } from "@/lib/generation/authz";
+import { requireOverride } from "@/lib/generation/authz";
 import type { Lang } from "@/lib/lang";
 import { baseCatalogue as placeCatalogue } from "@/lib/places/catalogue";
 import { hasBrackets, toSpokenText } from "@/lib/places/tools";
@@ -47,7 +47,7 @@ const BAD_SOURCE = () => Response.json({ error: `source must be one of ${SOURCES
 const UNKNOWN_LINE = () => Response.json({ error: "unknown line" }, { status: 404 });
 
 export async function PUT(request: Request) {
-  const { session, lang, denied } = await requireIn(request, "regenerate");
+  const { session, lang, denied } = await requireOverride(request);
   if (denied) return denied;
   const source = sourceOf(request);
   if (!source) return BAD_SOURCE();
@@ -97,7 +97,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const { session, lang, denied } = await requireIn(request, "regenerate");
+  const { session, lang, denied } = await requireOverride(request);
   if (denied) return denied;
   const source = sourceOf(request);
   if (!source) return BAD_SOURCE();

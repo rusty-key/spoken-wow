@@ -115,7 +115,7 @@ Expect("starting marks the area heard in the per-character record", Z:HasHeard(1
 
 local F = env.PlayerFrame
 Expect("the player frame shows where the zone is, then its name", F.frame.container.name:GetText() .. " "
-    .. tostring(F.frame.container.label:GetText()), "Kalimdor · Durotar")
+    .. tostring(F.frame.container.label:GetText()), "Kalimdor • Durotar")
 Z.GetMapName = GetMapName
 -- Report only, as an icon among the header's controls. Reading the text is reached from the map,
 -- the minimap menu and /spz; a button on the player that opened a window over the thing being
@@ -284,7 +284,7 @@ env, Z = Boot()
 local labels = {}
 for _, entry in ipairs(env.Minimap:BuildMenu()) do table.insert(labels, entry.text) end
 Expect("the Places addon adds its settings entry to the one button, and not the Compendium's",
-    table.concat(labels, "|"), "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Places Settings")
+    table.concat(labels, "|"), "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Playback History|Places Settings")
 -- The Compendium is Spoken's own entry, there once a part has a tab in it, and opens the window.
 dofile(here .. "/../../addons/Spoken/UI/Compendium.lua")
 local opened = 0
@@ -293,14 +293,14 @@ SpokenCompendium:Register("places", { label = "Places", order = 1, build = funct
 labels = {}
 for _, entry in ipairs(env.Minimap:BuildMenu()) do table.insert(labels, entry.text) end
 Expect("...which is Spoken's, before Settings, once a part has a tab", table.concat(labels, "|"),
-    "Stop or Replay|Previous Line|Next Line|Stop All|Open Azeroth's Compendium|Settings|Places Settings")
+    "Stop or Replay|Previous Line|Next Line|Stop All|Open Azeroth's Compendium|Settings|Playback History|Places Settings")
 env.Minimap:FindEntry("Compendium").onClick()
 Expect("...and opens the window through the tab", opened, 1)
 SpokenCompendium.tabs.places.enabled = function() return false end
 labels = {}
 for _, entry in ipairs(env.Minimap:BuildMenu()) do table.insert(labels, entry.text) end
 Expect("...and is gone while no tab's part is on", table.concat(labels, "|"),
-    "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Places Settings")
+    "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Playback History|Places Settings")
 SpokenCompendium = nil
 Expect("...and registers no button of its own", stub.ldbObjects.SpokenPlaces, nil)
 

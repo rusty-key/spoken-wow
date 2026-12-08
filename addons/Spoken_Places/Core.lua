@@ -239,7 +239,15 @@ function SpokenPlaces:Picture(mapID, key)
 	local picture = pictures and pictures[key or ""]
 	if not picture or self:Get("showPictures") == false then return nil end
 	local folder = [[Interface\AddOns\Spoken_Places\Textures\Pictures\]]
-	return folder .. picture[1], folder .. "Mask" .. picture[2]
+	-- A content pack's picture is in its own folder; the masks are always Places' own.
+	return (picture.folder or folder) .. picture[1], folder .. "Mask" .. picture[2]
+end
+
+--- A content pack's pictures, laid over Places' own once its data files have run.
+function SpokenPlaces:TakeContentPictures()
+	if not (Spoken and Spoken.ApplyContent) then return end
+	self.pictures = self.pictures or {}
+	Spoken:ApplyContent("places", { pictures = self.pictures })
 end
 
 function SpokenPlaces:GetLore(mapID)
@@ -697,6 +705,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON_NAME then
 			InitConfig()
+			SpokenPlaces:TakeContentPictures()
 			self:UnregisterEvent("ADDON_LOADED")
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
