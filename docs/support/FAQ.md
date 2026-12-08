@@ -101,7 +101,7 @@ Spoken's queue is stopped, so nothing new plays until you carry on. Press **Repl
 
 ## How do I open Azeroth's Compendium?
 
-Type `/sp compendium`, or open it from Spoken's minimap button. You can also set a key for it in Spoken's settings.
+Type `/sp compendium`, or right-click Spoken's minimap button and choose it from the menu. You can also set a key for it in Spoken's settings.
 
 ## An NPC or quest is silent
 
