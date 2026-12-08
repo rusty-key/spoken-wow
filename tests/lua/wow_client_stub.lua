@@ -1473,7 +1473,7 @@ function M.LoadSpoken(addonDirectory)
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Feedback", "VoiceNotice" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).
