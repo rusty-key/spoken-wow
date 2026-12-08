@@ -52,7 +52,8 @@ local VO = stub.LoadQuests(QUESTS, SPOKEN)
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
     SoundLengthLookupByFileName = { ["101-accept"] = 3, ["102-accept"] = 3, ["103-accept"] = 3,
-        ["104-accept"] = 3, ["105-accept"] = 3, ["106-accept"] = 3, ["gossip-hash"] = 3 },
+        ["104-accept"] = 3, ["105-accept"] = 3, ["106-accept"] = 3, ["107-accept"] = 3,
+        ["108-accept"] = 3, ["109-accept"] = 3, ["gossip-hash"] = 3 },
     GossipLookupByNPCID = { [3052] = { ["Hail."] = "gossip-hash" } },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
 })
@@ -138,6 +139,26 @@ stub.FireEvent("GOSSIP_CLOSED")
 OpenQuest(nil)
 stub.Advance(0.6)
 Expect("a quest picked from the gossip does not wait again", Played(), true)
+Close()
+
+-- Two quests handed in to one NPC: the next window opens as the NPC speaks its turn-in line.
+OpenQuest(0.3)
+stub.Advance(1)
+Expect("the first quest of the visit is read", Played(), true)
+stub.HidePanels()
+stub.FireEvent("QUEST_FINISHED")
+Spoken:StopAll()
+OpenQuest(1.5)
+stub.Advance(0.8)
+Expect("the next window waits for the NPC's turn-in line", Played(), false)
+stub.Advance(1)
+Expect("...and starts once the NPC is done", Played(), true)
+stub.HidePanels()
+stub.FireEvent("QUEST_FINISHED")
+Spoken:StopAll()
+OpenQuest(nil)
+stub.Advance(0.6)
+Expect("a later window with no voice to wait for is read at once", Played(), true)
 Close()
 
 -- An NPC that says nothing: a short look for a voice, then the fixed wait.

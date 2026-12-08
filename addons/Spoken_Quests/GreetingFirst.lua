@@ -122,6 +122,12 @@ local function Wait(seconds)
 end
 
 local function Fallback(state, now)
+    -- On a later window only a voice actually heard may hold the line; a fixed wait there just
+    -- delays the next quest.
+    if state.later then
+        watch = nil
+        return Retry()
+    end
     return Wait(math.max(0, state.started + FALLBACK - now))
 end
 
@@ -188,31 +194,32 @@ local function Poll(state)
 end
 
 --- An NPC's window opened. The first window of a visit is where the NPC greets: Spoken's lines
---- wait for that greeting. The windows after it, a quest picked from the gossip, do not.
+--- wait for that greeting. The windows after it, the next quest to hand in or the greeting again
+--- after a turn-in, wait only for a voice still speaking: the NPC's turn-in line talked over them.
 function GreetingFirst:Open()
     opened = opened + 1
     local npc = Utils:GetNPCGUID() or Utils:GetNPCName()
-    if visit and visit == npc then
-        return
-    end
+    local later = visit ~= nil and visit == npc
     visit = npc
     -- An object or an item says nothing; and while Spoken speaks the NPC is silenced anyway, or
     -- talks over a line the new one queues behind.
     if Utils:IsNPCObjectOrItem() or Spoken:IsPlaying() then
         return
     end
-    self:SetDialogApart()
+    if not later then self:SetDialogApart() end
     local expected = VoiceVolume()
     if expected == 0 then
         return
     end
     local marker = expected and CanListen() and Marker()
     if not marker then
+        if later then return end
         return Wait(FALLBACK)
     end
     local state = {
         started = GetTime(), voices = {}, marker = marker,
         first = math.max(0, marker - RADIUS), last = marker + RADIUS,
+        later = later,
     }
     state.next = state.first
     watch = state

@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **With NPC Voice Before Reading on, Spoken waits for the NPC's turn-in line** before reading the next
+  quest you hand in to them. *([AstroCat00](https://github.com/AstroCat00))*
+  
 ## 3.14.0 — 2026-12-08
 
 - **NPCs you have talked to stay quiet after a login without the realm's name,** and the greetings
