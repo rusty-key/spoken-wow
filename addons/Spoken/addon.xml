@@ -38,6 +38,7 @@
     <Include file="UI\DialogueUIPlayer.lua"/>
     <Include file="UI\DialogueUITransitions.lua"/>
     <Include file="UI\MinimapButton.lua"/>
+    <Include file="UI\History.lua"/>
     <Include file="UI\Options.lua"/>
     <Include file="UI\DialogueUIOptions.lua"/>
     <Include file="UI\Welcome.lua"/>

@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Playback History lists every line this session played, and a click copies its report link.**
+  Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
+
 ## 3.14.0 — 2026-12-08
 
 - **NPCs you have talked to stay quiet after a login without the realm's name,** and the greetings

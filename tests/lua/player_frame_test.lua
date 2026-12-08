@@ -503,16 +503,16 @@ local menu = env.Minimap:BuildMenu()
 local labels = {}
 for _, entry in ipairs(menu) do table.insert(labels, entry.text) end
 Expect("the menu is the player's entries then each source's in order", table.concat(labels, "|"),
-    "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Quest settings|Open lore window")
+    "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Playback History|Quest settings|Open lore window")
 local ids = {}
 for _, entry in ipairs(menu) do table.insert(ids, entry.id) end
 Expect("the player's menu IDs use standard media terms", table.concat(ids, "|"),
-    "PlayPause|SkipBackward|SkipForward|Eject|Settings|opts|lore")
+    "PlayPause|SkipBackward|SkipForward|Eject|Settings|History|opts|lore")
 Expect("old Previous IDs still resolve for saved minimap assignments",
     env.Minimap:FindEntry("Previous").id .. "|" .. env.Minimap:FindEntry("Skip").id
         .. "|" .. env.Minimap:FindEntry("Stop").id, "SkipBackward|SkipForward|Eject")
 env.Minimap:RemoveEntry("places", "lore")
-Expect("RemoveEntry", getn(env.Minimap:BuildMenu()), 6)
+Expect("RemoveEntry", getn(env.Minimap:BuildMenu()), 7)
 
 -- A click on the icon opens the settings at once; the menu is a right-click away.
 local openSettings, settingsOpened = env.Options.Open, false
@@ -537,7 +537,7 @@ end
 -- A rule before each addon's heading. Without one the headings are the only thing
 -- separating the groups, and a heading reads as a row of the group above it.
 Expect("...listing the player's entries, then each source's under its name, ruled apart",
-    table.concat(shown, "|"), "Stop or Replay|Previous Line|Next Line|Stop All|Settings|---|[Quests]|Quest settings")
+    table.concat(shown, "|"), "Stop or Replay|Previous Line|Next Line|Stop All|Settings|Playback History|---|[Quests]|Quest settings")
 Expect("...anchored to the button", stub.openDropDown.dropdownAnchor, mmButton)
 
 -- The menu opens under the cursor, which is still on the button, so the button's tooltip
