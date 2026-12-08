@@ -11,7 +11,7 @@ Version.Interface               = INTERFACE_VERSION
 --   "era"          Classic Era, Hardcore included
 --   "sod"          Season of Discovery: the Era client, with the season's own maps and quests
 --   "anniversary"  TBC Anniversary
---   "retail"       Retail (Midnight and later), where only the player and its UI are made to work
+--   "retail"       Retail, Midnight and later
 -- Told apart by the interface number, never by WOW_PROJECT_ID: Forever build 69913 answered
 -- WOW_PROJECT_MAINLINE, 70170 answers a project of its own (18), and Forever can report the
 -- Classic project too. Era stays at 115xx and Anniversary at 205xx, so any 1.6x and later 1.x
