@@ -67,7 +67,7 @@ Expect("...beside the ones Spoken ships", SpokenDungeons.dungeons[33] ~= nil, tr
 
 ---------------------------------------------------------------- a module's tables, once it has loaded
 Expect("a module's tables wait for the module", _G.SpokenBosses, nil)
--- The module's own data file runs and assigns its global afresh, as Data/Bosses.lua does.
+-- The module's own data file runs and assigns its global afresh.
 _G.SpokenBosses = { version = 1, maps = { [33] = { { key = "archmage arugal", ids = { 1 } } } } }
 _G.SpokenBossStories = { [33] = { ["archmage arugal"] = "A mage." } }
 loaded.Spoken_Bosses = true
@@ -107,9 +107,23 @@ Expect("a pack's picture is drawn from its own folder", picture, [[Interface\Add
 Expect("...with Places' mask", mask, [[Interface\AddOns\Spoken_Places\Textures\Pictures\Mask4]])
 Expect("Places' own pictures stay where they are", (Z:Picture(947, "")), [[Interface\AddOns\Spoken_Places\Textures\Pictures\947-azeroth]])
 
+-- A text pack's own table, registered as a language with only a text pack's places is.
+local translated = { [EVERSONG] = { name = "Immersangwald", full = "Goldene Wälder." } }
+local textSection = Spoken.TextSection
+Spoken.TextSection = function() return { zones = translated } end
+Z:RegisterLoreData("enUS", "zones", translated)
+Spoken.TextSection = textSection
+Expect("a text pack's translation is kept over a pack's place", translated[EVERSONG].full, "Goldene Wälder.")
+
 ---------------------------------------------------------------- a pack this Spoken cannot read
 env, Spoken = Boot({ Pack({ ["X-Spoken-ContentFormat"] = "2" }, MIDNIGHT) })
 Expect("a pack in another format is not loaded", loads, 0)
+
+local off = Pack({ ["X-Spoken-Needs"] = "delves" }, MIDNIGHT)
+off.loadable, off.reason = false, "DISABLED"
+env, Spoken = Boot({ off })
+env.Content:Announce()
+Expect("a pack the player switched off is never named as needing an update", #stub.chat, 0)
 
 env, Spoken = Boot({ Pack({ ["X-Spoken-Needs"] = "content-packs, delves" }, MIDNIGHT) })
 Expect("a pack needing a feature Spoken lacks is not loaded", loads, 0)

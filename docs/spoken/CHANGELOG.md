@@ -12,8 +12,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
   voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
-- For content-pack authors: an addon marked `X-Spoken-Content` brings dungeons, bosses, books and places
-  through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
+- **Addon authors can ship content packs:** an addon marked `X-Spoken-Content` brings dungeons, bosses, books
+  and places through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.13.2 — 2026-11-27
 

@@ -31,9 +31,10 @@ Places.lua
 | `X-Spoken-ContentFormat` | `1`. Spoken skips a pack whose format it cannot read. |
 | `X-Spoken-Needs` | Optional. Features of Spoken the pack needs, comma-separated, each a name `Spoken:Supports` knows (`docs/spoken/API.md`). A Spoken without one of them does not load the pack and tells the player at login to update Spoken. `story:<kind>` names are not accepted here: the modules register them after content packs load. |
 
-`LoadOnDemand` and `Dependencies: Spoken` are needed. Spoken loads every installed content pack
+`LoadOnDemand` and `Dependencies: Spoken` are required. Spoken loads every installed content pack
 while it loads, after its own files and before its modules, so a module finds the pack's tables as
-its own files run. A pack that loads on its own is accepted too, but `X-Spoken-Needs` cannot stop it.
+its own files run. A pack that loads on its own skips the format and `X-Spoken-Needs` checks, and if
+the game loads it after Spoken Places, its places arrive too late to be read.
 
 List the client's interface number in `## Interface:`. A pack for Retail lists only Retail's.
 
@@ -70,7 +71,9 @@ the game lists the addons; a later pack wins where two give the same id.
 
 A module's tables are merged when the module has finished loading, since its own data file assigns
 them afresh. A module not installed takes nothing. Places reads its kinds through
-`Spoken:ContentIn("places", kind)` as its lore and pictures load.
+`Spoken:ContentIn("places", kind)` as its lore and pictures load. Places' lore is taken only in a language
+Places already has lore in, built in or from a text pack: a pack's zones in a language of its own
+are not read. A text pack's translation of a place wins over a content pack's.
 
 ## Ids
 

@@ -160,8 +160,10 @@ end
 function Content:Load()
     if not (GetNumAddOns and GetAddOnInfo and LoadAddOn) then return end
     for i = 1, GetNumAddOns() do
-        local folder, title = GetAddOnInfo(i)
-        if folder and Metadata(folder, "X-Spoken-Content") then
+        local folder, title, _, loadable, reason = GetAddOnInfo(i)
+        -- Switched off, it is the player's choice, not a pack to tell them to update Spoken for.
+        local off = not loadable and reason == "DISABLED"
+        if folder and not off and Metadata(folder, "X-Spoken-Content") then
             if Metadata(folder, "X-Spoken-ContentFormat") ~= FORMAT then
                 Developer:Log("content", "content pack %s skipped: format %s", folder,
                     tostring(Metadata(folder, "X-Spoken-ContentFormat")))

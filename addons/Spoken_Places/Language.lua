@@ -95,7 +95,7 @@ local function TextPackLore(code)
 	return Spoken and Spoken.TextSection and Spoken:TextSection(code, "places") or nil
 end
 
--- The places a content pack (Spoken's Content.lua) brings in this language, by kind, or nil.
+-- The places a content pack brings in this language, by kind, or nil.
 local function ContentLore(code, kind)
 	local byCode = Spoken and Spoken.ContentIn and Spoken:ContentIn("places", kind)
 	return byCode and byCode[code] or nil
@@ -108,6 +108,20 @@ local function LayOver(data, kind, entries)
 		if kind == "subzones" and type(data[mapID]) == "table" then
 			for key, area in pairs(entry) do data[mapID][key] = area end
 		else
+			data[mapID] = entry
+		end
+	end
+end
+
+-- `entries` laid under `data`: only the places and areas it has not got, so a text pack's
+-- translation is never overwritten by the content it translates.
+local function LayUnder(data, kind, entries)
+	for mapID, entry in pairs(entries) do
+		if kind == "subzones" and type(data[mapID]) == "table" then
+			for key, area in pairs(entry) do
+				if data[mapID][key] == nil then data[mapID][key] = area end
+			end
+		elseif data[mapID] == nil then
 			data[mapID] = entry
 		end
 	end
@@ -428,10 +442,13 @@ function SpokenPlaces:RegisterLoreData(code, kind, data)
 	-- Content and text packs are registered before the data files run, so the language's own file
 	-- comes after them: their entries are laid over its, place by place, and win. A text pack's
 	-- translation goes last, over a content pack's places too.
-	local content = ContentLore(code, kind)
-	if content and content ~= data then LayOver(data, kind, content) end
 	local packed = TextPackLore(code)
 	packed = packed and packed[kind]
+	local content = ContentLore(code, kind)
+	if content and content ~= data then
+		-- Given the text pack's own table, as when a language has only a text pack's places.
+		if data == packed then LayUnder(data, kind, content) else LayOver(data, kind, content) end
+	end
 	if packed and packed ~= data then LayOver(data, kind, packed) end
 	self.CaptionLore = self.CaptionLore or {}
 	self.CaptionLore[code] = self.CaptionLore[code] or {}
