@@ -187,9 +187,9 @@ export function takeHash(
   // A line of one voice was always sent bare, so its takes never had the sound.
   const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
   const several = new Set(parts.map((part) => part.speaker)).size > 1;
-  // The turns the line is sent as: the whole text for one voice, a turn per segment for more.
-  const turns = several ? parts : [{ text: shaped, speaker: voice }];
+  // Segments, not the shaped text: a line that is only a stage direction is sent without its
+  // brackets, so its request can end in a colon the shaped text hides.
   return spokenHash(
-    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(turns) ? FISH_CLOSING_COLON : ""),
+    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(parts) ? FISH_CLOSING_COLON : ""),
   );
 }

@@ -115,7 +115,7 @@ function splitTurns<S>(turns: Turn<S>[]): Turn<S>[][] {
 
 /**
  * A request that ends in a colon is read as more to come, and fish.audio speaks words nobody
- * wrote after it ("¿Qué?"): 7 of 16 esMX takes, against none of 56 ending otherwise.
+ * wrote after it ("¿Qué?").
  */
 const CLOSING_COLON = /[:：]$/;
 

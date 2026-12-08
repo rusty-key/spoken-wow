@@ -36,6 +36,11 @@ describe("the hash a quests take records", () => {
     expect(takeHash(paragraph, "elevenlabs", VOICE, {}, undefined)).toBe(spokenHash(paragraph));
   });
 
+  it("moves for a stage direction ending in a colon, sent without its brackets", () => {
+    const direction = "<Lee la nota en voz alta:>";
+    expect(takeHash(direction, "fish", VOICE, {}, undefined)).not.toBe(spokenHash(direction));
+  });
+
   it("stays for a colon with words after it in the same request", () => {
     const inside = "Dice así: hay que esperar.";
     expect(takeHash(inside, "fish", VOICE, {}, undefined)).toBe(spokenHash(inside));
