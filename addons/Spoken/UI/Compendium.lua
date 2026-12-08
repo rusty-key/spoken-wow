@@ -1016,7 +1016,7 @@ local function Numbers(item, total, ratio, ticked)
 	if total <= 0 then return "" end
 	local numbers = Number(item.count) .. "/" .. Number(total)
 	if not ticked then
-		numbers = numbers .. string.format(" %s %d%%", SpokenEnv.SEPARATOR or "•", math.floor(100 * ratio + 1e-6))
+		numbers = numbers .. string.format(" %s %d%%", SpokenEnv.SEPARATOR, math.floor(100 * ratio + 1e-6))
 	end
 	local going = item.goingCount or 0
 	if going > 0 then numbers = "|T" .. ACTIVE .. ":12:12:0:0|t" .. Number(going) .. "   " .. numbers end
