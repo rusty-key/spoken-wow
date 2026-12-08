@@ -785,7 +785,7 @@ function _G.GetRealZoneText() return world.zone or "" end
 function _G.GetZoneText() return world.zoneText or world.zone or "" end
 -- The client's minimap names the area, else the zone.
 function _G.GetMinimapZoneText()
-    return world.minimap or (world.subZone ~= nil and world.subZone ~= "" and world.subZone) or world.zone or ""
+    return world.minimap or (world.subZone ~= "" and world.subZone) or world.zone or ""
 end
 function _G.IsInInstance() return world.inInstance == true end
 -- Defaults to 1: the login greeting's one exception is a brand-new character, so a test

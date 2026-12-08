@@ -12,11 +12,9 @@ _G.SpokenPlaces = SpokenPlaces
 -- A value the game hands over as a secret, in an instance or in combat, reads as nil.
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
---- The area the player stands in, or "". Forever leaves GetSubZoneText() blank in a few places
---- its minimap names (Crusader's Outpost in Tirisfal Glades), and those are then neither narrated
---- nor found. There GetZoneText() and GetRealZoneText() name the place too, so only the map's own
---- name tells it from the zone, which the minimap names where there is no area. Outside an
---- instance only: inside one the minimap names the instance. With no map, nothing is guessed.
+--- The area the player stands in, or "". Forever leaves GetSubZoneText() blank in places only
+--- its minimap names (Crusader's Outpost). Elsewhere the minimap names the zone, the neighbouring
+--- zone at its edge, or the instance, so only a name this map's lore lists counts.
 function SpokenPlaces:CurrentSubZone()
 	local sub = NotSecret(GetSubZoneText())
 	if (sub and sub ~= "") or not GetMinimapZoneText then return sub end
@@ -24,8 +22,7 @@ function SpokenPlaces:CurrentSubZone()
 	if inside ~= false then return sub end
 	local mini = NotSecret(GetMinimapZoneText())
 	local mapID = self:GetPlayerMapID()
-	local mapName = mapID and self:GetMapName(mapID)
-	if not mini or mini == "" or not mapName or mini == mapName then return sub end
+	if not mini or mini == "" or not mapID or not self:GetSubzoneLore(mapID, mini) then return sub end
 	return mini
 end
 

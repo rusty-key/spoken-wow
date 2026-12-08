@@ -219,7 +219,7 @@ end
 _G.UISpecialFrames = _G.UISpecialFrames or {}
 _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
 _G.GetSubZoneText = function() return "" end
--- The minimap reads the stub's world, which the playback tests above left standing in Southshore.
+-- A world left standing in an area would hand the minimap fallback a stale name.
 stub.SetZone({})
 _G.tinsert = _G.tinsert or table.insert
 _G.GameFontHighlight = _G.GameFontHighlight or { GetFont = function() return "font.ttf", 12 end }
@@ -305,6 +305,8 @@ Expect("standing where only the minimap names Strahnbrad the tab opens on its ro
 Z:ToggleLoreWindow()
 stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "" })
 Expect("...but the minimap naming the zone itself is no area", Z:CurrentSubZone(), "")
+stub.SetZone({ map = ALTERAC, zone = "Hillsbrad Foothills", subzone = "" })
+Expect("...nor is the neighbouring zone the minimap names at the map's edge", Z:CurrentSubZone(), "")
 stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
 stub.world.inInstance = true
 Expect("...nor is its name inside an instance, where it names the instance", Z:CurrentSubZone(), "")
