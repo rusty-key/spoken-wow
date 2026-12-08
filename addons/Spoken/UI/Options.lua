@@ -1699,8 +1699,14 @@ function Options:Setup()
     FitScroller()
     self.category = Settings.RegisterCanvasLayoutCategory(panel, "Spoken")
     ForController(panel, panel.layout)
-    if _G.SettingsPanel and _G.SettingsPanel.FocusContainer then
-        hooksecurefunc(_G.SettingsPanel, "FocusContainer", SelectFirstRow)
+    local settings = _G.SettingsPanel
+    if settings then
+        if settings.FocusContainer then hooksecurefunc(settings, "FocusContainer", SelectFirstRow) end
+        -- The controller cannot press the game's + that unfolds an entry, so under its UI Spoken's
+        -- pages start listed. Checked as the window opens: the controller UI can be turned on in play.
+        settings:HookScript("OnShow", function()
+            if Layout.IsGamepadUI() then self.category:SetExpanded(true) end
+        end)
     end
     Settings.RegisterAddOnCategory(self.category)
     if not pagesHeld then self:ReleasePages() end
