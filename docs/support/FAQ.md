@@ -184,10 +184,6 @@ No game client runs in languages such as Italian or Polish, so Spoken never pick
 
 Yes, where a language has packs from more than one team. Install them from the Spoken Manager's **Voice Packs** page, where each team's packs say who made them. Each team's pack is a voice of its own under **Voices, in Order**, named "Deutsch · {team}", beside the language's own "Deutsch". Put the one you want first; the voices after it fill in the lines it has not recorded.
 
-## Can I keep the old voices?
-
-Voice packs are being re-voiced with voices designed from scratch, starting with the English **Quests** and **Gossip** packs 3.0.0. Spoken has no option to play the old voices, and new lines are only voiced in the new ones. To keep the old voices, install an older version of the packs from their versions on CurseForge and turn off updates for them; keep a copy, since older versions may not stay available. Feedback on the new voices goes to https://spoken.quest/listen.
-
 ## A line has the wrong voice, a mispronounced name or wrong text
 
 Press the **Report** (bug) button on the subtitles or the window while the line plays, or on its page in Azeroth's Compendium. It gives you a short link to that exact line on spoken.quest, with the text, the audio and a form. Copy the link and open it in your browser.
