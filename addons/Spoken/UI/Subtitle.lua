@@ -723,7 +723,11 @@ function Subtitle:Prepare(clip, text)
     local duration = tonumber(clip.length)
     if not duration or duration <= 0 then duration = math.max(3, Characters(text) * .072) end
     local words, weight = Transcript.words, Transcript.totalWeight
-    if Transcript.clip ~= clip or Transcript.text ~= text then words, weight = Transcript:Split(text) end
+    local timed = Transcript.timed
+    if Transcript.clip ~= clip or Transcript.text ~= text then
+        words, weight = Transcript:Split(text)
+        timed = false
+    end
     self.duration, self.totalWeight = duration, weight
     self.pages = {}
     local index, used = 1, 0
@@ -744,6 +748,8 @@ function Subtitle:Prepare(clip, text)
             if used == word.count then index, used = index + 1, 0 end
         end
         page.start = #self.pages > 0 and page.words[1].start / weight * duration or 0
+        -- An estimate can turn a short first page while the line is still fading in.
+        if #self.pages > 0 and not timed then page.start = math.max(1, page.start) end
         self.pages[#self.pages + 1] = page
     end
 end

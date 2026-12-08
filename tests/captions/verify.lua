@@ -977,6 +977,9 @@ do
     Q:PauseQueue(); Q:ResumeQueue(); Play(.3)
     Check(S.page==2 and Typed():find('^F') and SubtitleLit(),
         'resuming an estimated clip types and highlights from the start of the page being read')
+    Q:RemoveAllSoundsFromQueue(); Play(.6)
+    source:Enqueue(Clip('sub-short','No. '..string.rep('word ',40),20))
+    Check(#S.pages>=2 and S.pages[2].start>=1,'an estimated line shows its first page for at least a second')
     cfg.Typewriter,cfg.TypewriterBy=typewriter,by
     cfg.SubtitleSentences=3
     Q:RemoveAllSoundsFromQueue(); Play(.6)
