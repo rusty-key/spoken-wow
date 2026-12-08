@@ -290,23 +290,38 @@ function SoundQueue:AddGate(fn)
     table.insert(gates, fn)
 end
 
---- Why the clip is not playing, or nil. Player gates first, then its source's.
-function SoundQueue:GetHeldReason(clip)
-    for _, gate in ipairs(gates) do
-        local reason = gate(clip)
+-- Gates that have raised, so each is reported once rather than on every tick that asks it.
+local raisedGates = {}
+
+-- Other addons' gates run here: unguarded, one that raises stops every source each second for the
+-- session, and a `true` breaks the windows, which print the reason after the line.
+local function Ask(gate, clip)
+    local ok, reason = pcall(gate, clip)
+    if not ok then
+        if not raisedGates[gate] then
+            raisedGates[gate] = true
+            table.insert(Callbacks.errors, "gate: " .. tostring(reason))
+        end
+        return nil
+    end
+    if reason and type(reason) ~= "string" then
+        return L.HELD_BY_GATE
+    end
+    return reason
+end
+
+local function FirstReason(list, clip)
+    for _, gate in ipairs(list) do
+        local reason = Ask(gate, clip)
         if reason then
             return reason
         end
     end
-    if clip.source then
-        for _, gate in ipairs(clip.source.gates) do
-            local reason = gate(clip)
-            if reason then
-                return reason
-            end
-        end
-    end
-    return nil
+end
+
+--- Why the clip is not playing, or nil. Player gates first, then its source's.
+function SoundQueue:GetHeldReason(clip)
+    return FirstReason(gates, clip) or (clip.source and FirstReason(clip.source.gates, clip)) or nil
 end
 
 local function StopRetryTicker()

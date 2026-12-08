@@ -22,7 +22,7 @@ import { ALL_TEAMS, actAs, db } from "@/lib/db";
 import { grantOn, oneTeamPerLanguage } from "@/lib/grants/store";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 import { addLanguage, describeNew, giveTextToTeam, LanguageExistsError, setEnabledOn } from "@/lib/languages/store";
-import type { Capability } from "@/lib/permissions";
+import type { Capability, TeamKind } from "@/lib/permissions";
 
 import { teamIn } from "./acting";
 import { checkAddressable, checkSlug, joinEvents, joinLanguage, TeamError } from "./admin";
@@ -46,6 +46,8 @@ export type FoundInput = {
   source?: TeamId;
   /** A site owner's team is official; a request's is not (docs/platform/TEAMS.md, *Releases*). */
   official: boolean;
+  /** Voice actors record their own lines: no voices, roster or settings are copied. Ai when absent. */
+  kind?: TeamKind;
 };
 
 export type Founded = {
@@ -135,6 +137,7 @@ export async function foundTeam(client: PoolClient, input: FoundInput, actorId: 
 
 /** A new code: the language, switched on, and the team addLanguage made for it, renamed as asked. */
 async function foundLanguage(client: PoolClient, input: FoundInput, actorId: string): Promise<Founded> {
+  if (input.kind === "va") throw new TeamError("A voice actor team joins a language that already has a team.");
   if (!input.language) throw new TeamError(`${input.lang} is a new language: it needs an English and a native name.`);
   try {
     await addLanguage(client, describeNew(input.lang, input.language.name, input.language.native), actorId);
@@ -206,7 +209,12 @@ async function newTeam(client: PoolClient, input: FoundInput): Promise<{ id: Tea
     input.team.slug ??
     (await client.query<{ slug: string }>(`select free_team_slug($1) as "slug"`, [slugFor(input.team.name, input.lang)]))
       .rows[0].slug;
-  const [team] = await named(client, slug, `select new_team($1, $2) as "id", $1::text as "slug"`, [slug, input.team.name]);
+  const [team] = await named(
+    client,
+    slug,
+    `insert into "team" ("slug", "name", "kind") values ($1, $2, $3) returning "id", "slug"`,
+    [slug, input.team.name, input.kind ?? "ai"],
+  );
   return team;
 }
 

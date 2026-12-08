@@ -46,10 +46,12 @@ function row(line: ResultLine, may: { canRegenerate: boolean; canEdit: boolean }
           <PageRow
             line={line}
             current={false}
+            showTakes
             showMadeBy={false}
             showRecordings={false}
             onRecordingChanged={noop}
             {...may}
+            canOverride={may.canRegenerate}
             canTriage={false}
             onPlay={noop}
             onRegenerate={noop}

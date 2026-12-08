@@ -1,9 +1,9 @@
 /**
  * What one line should say instead of what the corpus says it says.
  *
- * `regenerate` in the language (`?lang=`), matching regeneration rather than the lexicon: an
- * override changes one file, and the person who would have to listen to the result is the person
- * regenerating it. A lexicon rule, by contrast, applies to everything anyone generates afterwards.
+ * `regenerate` in the language (`?lang=`), `record` in a voice actor team, matching voicing rather
+ * than the lexicon: an override changes one file, and the person who would have to listen to the
+ * result is the person voicing it. A lexicon rule, by contrast, applies to everything anyone generates afterwards.
  *
  * Keyed on the file, so the same whitelist that makes the audio routes traversal-proof decides
  * what may be written: a path either names a file some corpus line owns, or it does not exist.
@@ -13,7 +13,7 @@
  * so it also takes `text`.
  */
 import { fileIndex } from "@/lib/audio";
-import { requireIn } from "@/lib/generation/authz";
+import { requireOverride } from "@/lib/generation/authz";
 import { viewerOf } from "@/lib/grants/store";
 import { can } from "@/lib/permissions";
 import { branchesOnPlayerGender } from "@/lib/player-words";
@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 const SPLIT_NEEDS_TEXT = "Splitting a line by the reader's gender changes its original text, which takes the text grant.";
 
 export async function PUT(request: Request) {
-  const { session, lang, denied } = await requireIn(request, "regenerate");
+  const { session, lang, denied } = await requireOverride(request);
   if (denied) return denied;
 
   let draft;
@@ -73,7 +73,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const { session, lang, denied } = await requireIn(request, "regenerate");
+  const { session, lang, denied } = await requireOverride(request);
   if (denied) return denied;
 
   const file = new URL(request.url).searchParams.get("file");

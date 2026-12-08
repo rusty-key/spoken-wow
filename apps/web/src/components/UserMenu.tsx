@@ -2,7 +2,7 @@
 
 import Link from "@/components/LocaleLink";
 import { useGrants, usePendingPacks } from "@/components/GrantsProvider";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useCan } from "@/components/useCan";
 import { Menu, ShieldCheck } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -112,6 +112,7 @@ export default function UserMenu() {
   const grants = useGrants();
   const [pendingPacks] = usePendingPacks();
   const lang = useLang();
+  const place = usePlace();
   const t = useUiText().menu;
   const staff = Boolean(session) && seesBackstage({ role: session?.user.role, grants });
   const sections = [...(staff ? EXPLORERS : []), CONTRIBUTE].map((each) => ({
@@ -155,6 +156,12 @@ export default function UserMenu() {
   };
 
   const role = session?.user.role;
+  // The team worked in on this page: the address's, else a member's only one, else the core team.
+  // A voice actor team has no AI pages, whatever the person may do elsewhere in the language.
+  const teams = languages.offered.find((language) => language.code === lang)?.teams;
+  const acting =
+    teams?.find((team) => team.slug === place.team) ?? (teams?.length === 1 ? teams[0] : teams?.find((team) => team.core));
+  const ai = acting?.kind !== "va";
   // Everything only a signed-in person can reach, in one menu rather than a header row that
   // grew a button per role until it wrapped.
   const links: MenuLink[] = !session
@@ -162,20 +169,20 @@ export default function UserMenu() {
     : [
         // Anybody who spends in the page's language: it is where they choose their generator.
         // canViewVoices, in the page's language like the rest.
-        (may("regenerate") || may("configure")) && {
+        ai && (may("regenerate") || may("configure")) && {
           href: "/voices",
           label: t.voices,
         },
         // Each of these is the page's language's own, and gated on the same capability there as
         // the page it opens -- so a link is never offered to a page that would answer 404.
-        may("configure") && { href: "/lexicon", label: t.pronunciation },
+        ai && may("configure") && { href: "/lexicon", label: t.pronunciation },
         triages(may) && { href: "/reports", label: t.reports },
         may("text") && { href: "/contributions", label: t.contributions },
         may("text") && { href: "/player-words", label: t.playerWords },
         may("edit") && { href: "/missing-audio", label: t.missingAudio },
         // Who every NPC is holds in every language, so it is the global admin's alone; whoever
         // configures a language reads it there to set that language's NPC directions.
-        (isAdmin(role) || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
+        ai && (isAdmin(role) || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
         // Who did what in this language: for whoever answers for the grants in it.
         may("admin") && { href: "/activity", label: t.activity },
         // Not per language: a pack names its own.

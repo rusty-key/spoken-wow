@@ -208,3 +208,57 @@ describe("/api/text-overrides", () => {
     expect(await rows(fx.zone)).toEqual([{ teamId: a, text: "The privileged team's." }]);
   });
 });
+
+describe("/api/text-overrides in each kind of team", () => {
+  let kindLang: Lang;
+  let team: string;
+  let member: { id: string; cleanup: () => Promise<void> };
+
+  async function setup(kind: "ai" | "va", capability: string) {
+    kindLang = await uniqueLang();
+    team = await newTeamIn(kindLang, true, "overrides-kind", kind);
+    member = await testUser("test-overrides-kind");
+    await addMember(team, member.id, kindLang, capability);
+    await asSystem.query(
+      `insert into "lore_line"
+         ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "key", "name", "full", "short")
+       values ($1, $2, 1, true, 'edited', $3, 'zone', null, 'Testland', 'Translated lore.', 'Translated.')`,
+      [fx.zone, kindLang, fx.map],
+    );
+    viewer.id = member.id;
+    viewer.grants = [{ lang: kindLang, capability: capability as Grant["capability"] }];
+  }
+
+  const putIn = () =>
+    asActor(member.id, () =>
+      PUT(
+        new Request(`http://test/api/text-overrides?lang=${kindLang}&source=places`, {
+          method: "PUT",
+          body: JSON.stringify({ lineId: fx.zone, text: OVERRIDE }),
+        }),
+      ),
+    );
+
+  afterEach(async () => {
+    await asSystem.query(`delete from "activity" where "lang" = $1`, [kindLang]);
+    await dropTeam(team);
+    await member.cleanup();
+    await dropLang(kindLang);
+    forgetTeams();
+  });
+
+  it("lets a voice actor with record write an override", async () => {
+    await setup("va", "record");
+    expect((await putIn()).status).toBe(200);
+  });
+
+  it("refuses a voice actor with only ignore", async () => {
+    await setup("va", "ignore");
+    expect((await putIn()).status).toBe(403);
+  });
+
+  it("refuses an AI team's member with only record", async () => {
+    await setup("ai", "record");
+    expect((await putIn()).status).toBe(403);
+  });
+});

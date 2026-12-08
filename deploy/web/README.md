@@ -585,6 +585,29 @@ spare first. Before deploying again:
 psql "$PROD_DATABASE_URL" -c 'alter table line_override drop constraint line_override_team_file'
 ```
 
+### Voice actor team for English
+
+Migration 0157 adds `team.kind` and the `live_clip` function. It needs no data step. Splitting
+English's voice actors into their own team is done on the site, once, after the deploy.
+
+1. **Found the team** on `/back/teams`: Voice actors, language enUS, official. Leave the admin
+   empty. Site owners act in any team, so the one-team-per-language rule does not stop you.
+2. **Press "Move voice actors here"** on the new team. It moves members whose only role is
+   `record`, every recording of English's plain team, and copies its text overrides and ignores.
+   Audio is found by hash, so nothing is copied or deleted in a bucket.
+3. **Read the kept list** the result shows. Members who hold another role stay in the plain team.
+   Decide for each whether they move by hand.
+4. **Run it once.** A second run copies overrides and ignores again, and refuses with a conflict
+   when both teams hold the same recording version of a file.
+5. **Connect a bucket or switch off Own storage.** A team founded on `/back/teams` keeps its audio
+   in its own bucket (Own storage on). Until a bucket is connected and switched on, every voice
+   actor upload and every release encode is refused. Untick Own storage for the voice actor team
+   on `/back/teams`, or connect a bucket, before moving actors or releasing.
+6. **Name the admin later**, from the team's members page. Until then a site owner runs the team.
+7. **Release** from the team's own page. `SPOKEN_TEAM_RELEASES=1` is already set in production.
+   After the split, English's Acted overlays (`make <section>-acted LOCALE=enUS`) have no
+   recordings to read and are not released again.
+
 ### Several teams in a language
 
 Migration 0113 enforces one team per person per language with a deferred trigger, and ships with

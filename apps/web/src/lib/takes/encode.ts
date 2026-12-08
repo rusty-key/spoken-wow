@@ -22,8 +22,10 @@ import { ALL_TEAMS, query, queryIn, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
+import { teamKindOf } from "@/lib/teams/store";
 
 import { filterArgs, inputFormat, isProfile, PLAIN } from "../../../../../scripts/lib/encodings.mjs";
+import { recordedDirOf } from "./adapters";
 import { withLocalCopy } from "./bytes";
 
 /** The profile a team that picked none ships. */
@@ -257,14 +259,30 @@ export async function encodeForPack(
   }
 }
 
+/** Where a clip's master is kept: a take's, or a voice actor's upload in the format it came as. */
+type Master = { prefix: "takes" | "recordings"; ext: string };
+
+const TAKE: Master = { prefix: "takes", ext: "mp3" };
+
+const recordingMaster = (format: string | null): Master => ({ prefix: "recordings", ext: format === "ogg" ? "ogg" : "mp3" });
+
 /** The master from the archive, encoded. Never throws; false when it could not be. */
-async function encodeFromArchive(source: Source, sha256: string, profile: string, take?: EncodedTake): Promise<boolean> {
+async function encodeFromArchive(
+  source: Source,
+  sha256: string,
+  profile: string,
+  take?: EncodedTake,
+  kept: Master = TAKE,
+): Promise<boolean> {
+  const redo = kept.prefix === "takes" ? "regenerate the line" : "upload the recording again";
   try {
-    const master = await blobBytes(blobKey("takes", sha256), take?.lang);
-    if (!master) throw new Error("its audio is not in the archive's bucket: regenerate the line");
+    const master = await blobBytes(blobKey(kept.prefix, sha256), take?.lang);
+    if (!master) throw new Error(`its audio is not in the archive's bucket: ${redo}`);
     // A team's bucket answers for what it holds: the encoding is kept under the master's hash.
-    if (sha256Of(master) !== sha256) throw new Error("the archive's copy does not match its hash: regenerate the line");
-    return (await withLocalCopy(master, "mp3", (file) => encodeForPack(source, sha256, file, profile, take))) !== null;
+    if (sha256Of(master) !== sha256) throw new Error(`the archive's copy does not match its hash: ${redo}`);
+    // An uploaded Ogg is encoded too: an actor's export is in no pack profile, and the team's
+    // packs must all sound alike.
+    return (await withLocalCopy(master, kept.ext, (file) => encodeForPack(source, sha256, file, profile, take))) !== null;
   } catch (error) {
     await failed(source, sha256, take, error);
     return false;
@@ -272,9 +290,32 @@ async function encodeFromArchive(source: Source, sha256: string, profile: string
 }
 
 /**
- * Every live take of `team`'s in a language with no usable encoding, encoded before that team's
- * release, which stops on any such take. Encoding at commit is best effort, and only a release
- * would otherwise find a failure. The releasing team's: each team's pack sends its own takes.
+ * The hash of a recording uploaded before recordings had one, which its encoding is keyed by.
+ * The bytes go in the bucket before the row names them, since a row with a hash is read from there.
+ */
+async function hashRecording(
+  source: Source,
+  lang: Lang,
+  team: TeamId,
+  clip: { file: string; version: number; archiveFile: string; format: string | null },
+): Promise<string> {
+  const data = await fs.readFile(path.join(recordedDirOf(source, clip.file, lang), clip.archiveFile));
+  const sha256 = sha256Of(data);
+  await putArchived("recordings", sha256, data, clip.format === "ogg" ? "audio/ogg" : "audio/mpeg", lang);
+  await queryIn(
+    team,
+    `update "recording" set "sha256" = $5
+      where "source" = $1 and "lang" = $2 and "file" = $3 and "version" = $4 and "sha256" is null`,
+    [source, lang, clip.file, clip.version, sha256],
+  );
+  return sha256;
+}
+
+/**
+ * Every live clip of `team`'s in a language with no usable encoding, encoded before that team's
+ * release, which stops on any such clip: its takes, or a voice actor team's live recordings. Encoding
+ * at commit is best effort, and only a release would otherwise find a failure. The releasing team's:
+ * each team's pack sends its own clips.
  *
  * This runs inside the request that starts the release, and nginx gives that request 60 seconds
  * before the page reports a failure for a release that is in fact starting. So it waits at most
@@ -296,17 +337,26 @@ export async function encodeMissingForPack(
 ): Promise<{ encoded: number; fresh: number }> {
   const until = Date.now() + budgetMs;
   profile ??= await profileOf(team);
-  const missing = await queryIn<{ sha256: string; file: string; version: number; lineId: string | null; failedBefore: boolean }>(
+  const missing = await queryIn<{
+    sha256: string | null;
+    file: string;
+    version: number;
+    lineId: string | null;
+    recorded: boolean;
+    format: string | null;
+    archiveFile: string;
+    failedBefore: boolean;
+  }>(
     ALL_TEAMS,
-    `select "sha256", "file", "version", "lineId", "failedBefore" from (
-       select distinct on (t."sha256") t."sha256", t."file", t."version", t."lineId", t."createdAt"
-         from "take" t
+    `select "sha256", "file", "version", "lineId", "recorded", "format", "archiveFile", "failedBefore" from (
+       select distinct on (coalesce(c."sha256", c."file")) c."sha256", c."file", c."version", c."lineId",
+              c."recorded", c."format", c."archiveFile", c."createdAt"
+         from live_clip($1, $2, $5) c
          left join "take_encoding" e
-           on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = $3
-        where t."source" = $1 and t."lang" = $2 and t."isCurrent" and t."sha256" is not null
-          and t."teamId" = $5
+           on e."source" = $1 and e."sha256" = c."sha256" and e."profile" = $3
+        where (c."sha256" is not null or c."recorded")
           and coalesce(e."durationSec", 0) <= 0
-        order by t."sha256", t."createdAt" desc
+        order by coalesce(c."sha256", c."file"), c."createdAt" desc
      ) live
      cross join lateral (select exists (select 1 from "activity" a
                        where a."lang" = $2 and a."at" > now() - interval '1 day' and a."kind" = $4
@@ -316,13 +366,26 @@ export async function encodeMissingForPack(
     [source, lang, profile, FAILED, team],
   );
   const counts = { encoded: 0, fresh: 0 };
-  for (const { sha256, failedBefore, ...take } of missing) {
+  for (const { sha256, failedBefore, recorded, format, archiveFile, ...take } of missing) {
     const left = until - Date.now();
     if (left <= 0) break;
     let timer: NodeJS.Timeout | undefined;
     const outOfTime = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), left)));
     // As the team: where the language has several, nobody else finds where its take is kept.
-    const encoded = asTeam(lang, team, () => encodeFromArchive(source, sha256, profile, { lang, ...take }));
+    const encoded = asTeam(lang, team, async () => {
+      const clip = { lang, ...take };
+      if (!recorded) return encodeFromArchive(source, sha256!, profile, clip);
+      let hash = sha256;
+      if (!hash) {
+        try {
+          hash = await hashRecording(source, lang, team, { ...take, archiveFile, format });
+        } catch (error) {
+          await failed(source, take.file, clip, error);
+          return false;
+        }
+      }
+      return encodeFromArchive(source, hash, profile, clip, recordingMaster(format));
+    });
     const result = await Promise.race([encoded, outOfTime]);
     clearTimeout(timer);
     if (result === "late") break;
@@ -341,4 +404,30 @@ export async function encodeArchivedForPack(source: Source, sha256: string, prof
     return;
   }
   await encodeFromArchive(source, sha256, profile, take);
+}
+
+/**
+ * An upload, encoded as a take is at commit, so its team's release finds the encoding. Never
+ * throws. Only a voice actor team's packs ship recordings, so no other team's is encoded. One
+ * outside the bucket has no hash and waits for the release to hash it.
+ */
+export async function encodeRecordingForPack(
+  recording: { source: Source; lang: Lang; sha256: string | null; format: string; file: string; version: number; lineId: string | null },
+  team: TeamId,
+): Promise<void> {
+  const { source, lang, sha256, format, ...take } = recording;
+  if (!sha256) return;
+  const clip = { lang, ...take };
+  await asTeam(lang, team, async () => {
+    let profile;
+    try {
+      if ((await teamKindOf(team)) !== "va") return;
+      profile = await profileOf(team);
+      if (await recorded(source, sha256, profile)) return;
+    } catch (error) {
+      await failed(source, sha256, clip, error);
+      return;
+    }
+    await encodeFromArchive(source, sha256, profile, clip, recordingMaster(format));
+  });
 }

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 
 import { seedDatabase } from "../../pipelines/lib/test-db.mjs";
-import { languageNames, releaseTeam, teamPackFolders } from "./release-team.mjs";
+import { languageNames, liveActors, releaseTeam, teamPackFolders } from "./release-team.mjs";
 
 const seed = seedDatabase();
 const skip = seed ? false : "DATABASE_URL is not set";
@@ -37,7 +37,7 @@ after(async () => {
 test("a team with plain packs builds them", { skip }, async () => {
   const team = await releaseTeam(db, lang, first.slug);
   assert.deepEqual(team, {
-    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", donation: null, authors: [],
+    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", kind: "ai", donation: null, authors: [],
     language: { code: lang, name: "Xq German", native: "Xq Deutsch", client: false },
   });
 });
@@ -111,4 +111,21 @@ test("a delisting takes every folder the team's pack can have: plain or with its
   assert.deepEqual(await teamPackFolders(db, "quests", lang, second.slug), sides.map((side) => `SpokenQuestsAudio${side}_${lang}_${second.slug}`));
   assert.deepEqual(await teamPackFolders(db, "places", lang, first.slug), [`SpokenPlacesAudio_${lang}`]);
   await assert.rejects(teamPackFolders(db, "places", lang, elsewhere.slug), { message: `no team ${elsewhere.slug} voices ${lang}` });
+});
+
+test("a voice actor team's actors are those whose live recordings it ships, in the order they first recorded", { skip }, async () => {
+  const actors = await seed.team(lang, { packName: "slug", kind: "va" });
+  const record = (file, credit, createdAt, extra = {}) =>
+    seed.recording({ team: actors.id, source: "places", lang, file, lineId: `z:${file}`, sha256: null, credit, createdAt, ...extra });
+  record("1", "Bo", "2026-03-01");
+  record("2", "Ada", "2026-02-01");
+  record("3", "Bo", "2026-01-01");
+  // Replaced, removed, or in another section: not shipped, so not credited.
+  record("4", "Old", "2025-01-01");
+  record("4", "Cy", "2026-04-01", { version: 2 });
+  record("5", "Gone", "2025-01-01", { deleted: true });
+  seed.recording({ team: actors.id, source: "readables", lang, file: "6", lineId: "b:6", sha256: null, credit: "Elsewhere", createdAt: "2025-01-01" });
+
+  assert.equal((await releaseTeam(db, lang, actors.slug)).kind, "va");
+  assert.deepEqual(await liveActors(db, "places", lang, actors.id), ["Bo", "Ada", "Cy"]);
 });

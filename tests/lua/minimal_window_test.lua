@@ -58,7 +58,7 @@ Expect("no fold and no list of the lines waiting", tostring(M.fold) .. " " .. to
 Expect("...nor a queue entry in its menu", M.menuQueue, nil)
 Expect("the line's title is a name, nothing to click", M.title:GetObjectType(), "Frame")
 Expect("the title counts the lines waiting, after it", Try(function() return M.title.text:GetText() .. "|"
-    .. tostring(M.count:IsShown()) .. "|" .. M.count:GetText() end), "One|true|· +1")
+    .. tostring(M.count:IsShown()) .. "|" .. M.count:GetText() end), "One|true|• +1")
 Expect("...fading in as the line is added", Try(function() return M.count:GetAlpha() < 1 end), true)
 Expect("...with no swell while lines play", Try(function() return M.tail.pulse:Active() end), false)
 M:Tick(0.3)
@@ -78,13 +78,13 @@ pcall(function() M.play.scripts.OnClick(M.play) end)
 Expect("Stop stops the line, its glyph turning to Replay", Try(function() return tostring(env.SoundQueue:IsPaused())
     .. " " .. tostring(M.play.state) end), "true replay")
 Expect("...and the title says it is stopped, after the line's name", Try(function()
-    return tostring(M.stopped:IsShown()) .. "|" .. M.stopped:GetText() end), "true|· (" .. L.SUBTITLE_STOPPED .. ")")
+    return tostring(M.stopped:IsShown()) .. "|" .. M.stopped:GetText() end), "true|• (" .. L.SUBTITLE_STOPPED .. ")")
 Expect("...fading in", Try(function() return M.stopped:GetAlpha() < 1 end), true)
 M:Tick(0.3)
 Expect("...all the way", Try(function() return M.stopped:GetAlpha() end), 1)
 quests:Enqueue(Line("Three"))
 Expect("a line added while stopped waits, the queue still stopped", Try(function()
-    return tostring(env.SoundQueue:IsPaused()) .. "|" .. M.count:GetText() end), "true|· +2")
+    return tostring(env.SoundQueue:IsPaused()) .. "|" .. M.count:GetText() end), "true|• +2")
 local burst = M.tail.pulse.burst
 local SetText = burst.SetText
 -- The client rejects SetText until a newly created FontString has a font.
@@ -98,7 +98,7 @@ Expect("...the count swelling, lit, over the count itself", Try(function()
     local size = pulse.burst.fontSize
     return tostring(pulse.burst:IsShown()) .. " " .. tostring(pulse.glow:IsShown()) .. " " .. pulse.burst:GetText()
         .. " " .. tostring(size > 12) .. " " .. M.count:GetAlpha()
-end), "true true · +2 true 0")
+end), "true true • +2 true 0")
 M:Tick(0.6)
 Expect("...and settling back", Try(function()
     return tostring(M.tail.pulse.burst:IsShown()) .. " " .. tostring(M.tail.pulse.glow:IsShown()) .. " " .. M.count:GetAlpha()
@@ -204,7 +204,7 @@ quests:AddGate(function() return "in combat" end)
 quests:Enqueue(Line("One"))
 Expect("a held line says why after its title", Try(function()
     return tostring(M.held:IsShown()) .. " " .. M.held:GetText()
-end), "true · (in combat)")
+end), "true • (in combat)")
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
 ---------------------------------------------------------------- bronze
