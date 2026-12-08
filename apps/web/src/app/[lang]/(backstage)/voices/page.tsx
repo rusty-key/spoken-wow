@@ -15,6 +15,7 @@ import { voiceStudioRoster } from "@/lib/generation/speakers/voicestudio";
 import { viewerOf } from "@/lib/grants/store";
 import { can, canManageVoices, canViewVoices } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { FISH_MODELS } from "@/lib/voices/fish";
 import { seedClips } from "@/lib/voices/seedClips";
 import { listReferences } from "@/lib/voices/references";
@@ -46,7 +47,7 @@ export default async function Page({
   // this page exists. Open to whoever spends in the language, because this is where they
   // choose what they spend with; what the voices are made from stays the language admin's, inside.
   const viewer = session ? await viewerOf(session) : null;
-  if (!session || !canViewVoices(viewer, lang)) notFound();
+  if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   await requireSeenTeam(lang);
   const userId = session.user.id;
 

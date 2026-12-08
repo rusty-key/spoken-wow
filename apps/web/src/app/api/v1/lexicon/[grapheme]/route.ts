@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ grapheme: string }> };
 
 export async function GET(request: Request, { params }: Params) {
-  return withToken(request, {}, async (context) => {
+  return withToken(request, { ai: true }, async (context) => {
     const grapheme = decodeId((await params).grapheme);
     const lexicon = await readLexicon(context.lang);
     const entry = findEntry(lexicon.entries, grapheme);

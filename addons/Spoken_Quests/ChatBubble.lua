@@ -19,8 +19,11 @@ local halted
 -- The chat line that has started, and until when the captions may still show another: { clip, untilTime }.
 local started
 
+-- Kept: Tick runs every frame, and WordMarks hands out a new table each call.
+local wordMarks
 local function Marks()
-    return Spoken and Spoken.WordMarks and Spoken:WordMarks()
+    wordMarks = wordMarks or (Spoken and Spoken.WordMarks and Spoken:WordMarks())
+    return wordMarks
 end
 
 -- The bubble's text and FontString, or nil when the frame is forbidden or its text is a secret.

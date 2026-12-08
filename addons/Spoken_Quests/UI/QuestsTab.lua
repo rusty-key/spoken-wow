@@ -38,6 +38,7 @@ local QuestsTab = {}
 VO.QuestsTab = QuestsTab
 
 local L = VO.L
+local SEPARATOR = Spoken.SEPARATOR
 local C
 local VERSION = _G.SpokenEnv and _G.SpokenEnv.Version
 -- The shared Compendium data contains Forever's added quests, whose IDs start above the vanilla
@@ -1294,7 +1295,7 @@ local function SectionName(key)
 end
 
 -- Where a quest is, on its page's line: in its zones (the first two, and how many more), else
--- its section and its sort ("Classes · Warrior"), else Other and Place Unknown.
+-- its section and its sort ("Classes • Warrior"), else Other and Place Unknown.
 local function Where(id)
     local quest = Quests()[id] or {}
     local zones = KnownZones(quest)
@@ -1305,8 +1306,8 @@ local function Where(id)
         if #zones > 2 then line = line .. L.QUESTS_MORE_FMT:format(#zones - 2) end
         return line
     end
-    if Named(quest.sort) then return SectionName(SectionOf(quest.sort)) .. " · " .. SortName(quest.sort) end
-    return SectionName("other") .. " · " .. L.QUESTS_ELSEWHERE
+    if Named(quest.sort) then return SectionName(SectionOf(quest.sort)) .. " " .. SEPARATOR .. " " .. SortName(quest.sort) end
+    return SectionName("other") .. " " .. SEPARATOR .. " " .. L.QUESTS_ELSEWHERE
 end
 
 local function Count(set)
@@ -1376,16 +1377,16 @@ local function HolderName(where)
     if sort then return SortName(tonumber(sort) or sort), false end
 end
 
--- A page's line, one line: the count after what holds it, "In" a place ("In Elwynn Forest · …")
--- and the name alone for what is no place ("Classes · …"); the count alone with nothing to name.
+-- A page's line, one line: the count after what holds it, "In" a place ("In Elwynn Forest • …")
+-- and the name alone for what is no place ("Classes • …"); the count alone with nothing to name.
 local function Line(set, holder, place)
     if not holder then return Count(set) end
-    return (place and L.QUESTS_IN_FMT:format(holder) or holder) .. " · " .. Count(set)
+    return (place and L.QUESTS_IN_FMT:format(holder) or holder) .. " " .. SEPARATOR .. " " .. Count(set)
 end
 
 -- Where a quest is, and after it the quest mark and In progress while it is.
 local function Subtitle(id)
-    if InProgress(id) then return Where(id) .. " · " .. IN_PROGRESS_MARK .. L.QUEST_IN_PROGRESS end
+    if InProgress(id) then return Where(id) .. " " .. SEPARATOR .. " " .. IN_PROGRESS_MARK .. L.QUEST_IN_PROGRESS end
     return Where(id)
 end
 

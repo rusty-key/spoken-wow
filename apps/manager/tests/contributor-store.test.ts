@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PlainError } from '../src/main/errors'
 import { ContributorStore, type SecretBox } from '../src/main/contributor-store'
 import { storeConfigured } from '../src/shared/types'
@@ -36,14 +36,50 @@ describe('ContributorStore', () => {
     expect(new ContributorStore(dir, fakeBox()).token('curseforge')).toBe('abc')
   })
 
-  it('an unavailable box refuses a token and a cookie with a PlainError and writes nothing', () => {
+  it('without a keyring a token and a cookie are held for this run only, and never written', () => {
     const dir = tmpDir()
     const s = new ContributorStore(dir, fakeBox(false))
-    expect(() => s.setToken('github', 'secret')).toThrow(PlainError)
-    expect(() => s.setCookie('session=secret')).toThrow(PlainError)
-    expect(fs.readdirSync(dir)).toEqual([])
-    expect(s.token('github')).toBeNull()
-    expect(s.cookie()).toBeNull()
+    expect(s.forgetsOnQuit()).toBe(false)
+    s.setToken('github', 'secret')
+    s.setCookie('session=zzz')
+    expect(s.token('github')).toBe('secret')
+    expect(s.cookie()).toBe('session=zzz')
+    expect(s.config().hasGhToken).toBe(true)
+    expect(s.forgetsOnQuit()).toBe(true)
+    expect(allText(dir)).not.toMatch(/secret|zzz/)
+    const next = new ContributorStore(dir, fakeBox(false))
+    expect(next.token('github')).toBeNull()
+    expect(next.cookie()).toBeNull()
+    s.setToken('github', '')
+    s.setCookie(null)
+    expect(s.forgetsOnQuit()).toBe(false)
+  })
+
+  it('a token held for this run replaces a sealed one, so the old one does not return at the next start', () => {
+    const dir = tmpDir()
+    new ContributorStore(dir, fakeBox()).setToken('curseforge', 'old')
+    new ContributorStore(dir, fakeBox(false)).setToken('curseforge', 'new')
+    expect(new ContributorStore(dir, fakeBox()).token('curseforge')).toBeNull()
+  })
+
+  it('opens each sealed secret once a run, a refused opening included', () => {
+    const dir = tmpDir()
+    new ContributorStore(dir, fakeBox()).setCookie('session=zzz')
+    const box = fakeBox()
+    const open = vi.spyOn(box, 'open')
+    const s = new ContributorStore(dir, box)
+    expect(s.cookie()).toBe('session=zzz')
+    expect(s.cookie()).toBe('session=zzz')
+    expect(open).toHaveBeenCalledTimes(1)
+
+    const refused = fakeBox()
+    const refuse = vi.spyOn(refused, 'open').mockImplementation(() => {
+      throw new Error('the keyring dialog was dismissed')
+    })
+    const r = new ContributorStore(dir, refused)
+    expect(r.cookie()).toBeNull()
+    expect(r.cookie()).toBeNull()
+    expect(refuse).toHaveBeenCalledTimes(1)
   })
 
   it('stores and clears the cookie sealed', () => {

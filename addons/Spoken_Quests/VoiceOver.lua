@@ -738,7 +738,8 @@ function Addon:OnInitialize()
     -- A character Spoken put on the profile chosen for new characters starts on it here too, so the
     -- two stay one profile. AceDB uses it only where these settings have not seen the character.
     local profile = Spoken and Spoken.NewCharacterStartProfile and Spoken:NewCharacterStartProfile()
-    self.db = LibStub("AceDB-3.0"):New("SpokenQuestsSettings", defaults, profile)
+    self.db = Spoken and Spoken.NewSettingsDB and Spoken:NewSettingsDB("SpokenQuestsSettings", defaults, profile)
+        or LibStub("AceDB-3.0"):New("SpokenQuestsSettings", defaults, profile)
     -- A Started Only saved off before it was on by default would read as the player's choice:
     -- cleared once behind this marker, as unset reads as on. An off set after that is kept.
     local global = self.db.global
@@ -759,7 +760,9 @@ function Addon:OnInitialize()
         end
     end
     self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
     self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+    self:ReportPlayButtons()
 
     StaticPopupDialogs["VOICEOVER_ERROR"] =
     {
@@ -1403,8 +1406,17 @@ function Addon:OnInitialize()
     end
 end
 
+--- Tells Spoken the player's choice, so another addon's tracker or quest log can follow it.
+function Addon:ReportPlayButtons()
+    if not (Spoken and Spoken.SetPlayButtonsShown) then return end
+    local profile = self.db.profile
+    Spoken:SetPlayButtonsShown("quest-log", profile.QuestLogPlayButton ~= false)
+    Spoken:SetPlayButtonsShown("tracker", profile.TrackerPlayButton ~= false)
+end
+
 function Addon:RefreshConfig()
     Player:RefreshConfig()
+    self:ReportPlayButtons()
     QuestOverlayUI:RefreshQuestLog()
     QuestOverlayUI.UpdateTrackerButtons()
 end

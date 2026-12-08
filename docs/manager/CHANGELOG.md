@@ -2,8 +2,11 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.3.0 — 2026-12-08
 
+- **Contributors can sign in without a system keyring.** Without one, you sign in again after
+  quitting. The Manager no longer asks for your keyring when it starts.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs link to their team's donation page:** click Donate beside a pack on the Voice Packs
   page. *([rusty-key](https://github.com/rusty-key))*
 

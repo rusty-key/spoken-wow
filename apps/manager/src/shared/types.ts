@@ -423,6 +423,8 @@ export interface ContributorView {
   siteUnreachable: boolean
   /** The site ended a session the user had not asked to end. */
   sessionExpired: boolean
+  /** The system's keyring could not keep the session or a token, so it is held only until the Manager quits. */
+  forgetsOnQuit: boolean
   /** Each store's own last run, so a run to one does not take away the links of the other. */
   lastRuns: Partial<Record<StoreId, PublishResult>>
 }

@@ -48,11 +48,11 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
       }
     },
 
-    /** A team voicing `lang`, its packs plain (`_<lang>`) or carrying its slug. */
-    team(lang, { packName = "plain", official = true, name = null } = {}) {
+    /** A team of `kind` voicing `lang`, its packs plain (`_<lang>`) or carrying its slug. */
+    team(lang, { packName = "plain", official = true, name = null, kind = "ai" } = {}) {
       const slug = `test-${randomUUID().slice(0, 8)}`;
-      const [[id]] = sql(`insert into "team" ("slug", "name", "official")
-                          values (${lit(slug)}, ${lit(name ?? slug)}, ${official}) returning "id"`);
+      const [[id]] = sql(`insert into "team" ("slug", "name", "official", "kind")
+                          values (${lit(slug)}, ${lit(name ?? slug)}, ${official}, ${lit(kind)}) returning "id"`);
       teams.push(id);
       sql(`insert into "team_language" ("teamId", "lang", "packName") values (${lit(id)}, ${lit(lang)}, ${lit(packName)})`);
       return { id, slug, name: name ?? slug };
@@ -79,11 +79,19 @@ export function seedDatabase(url = process.env.DATABASE_URL) {
                    ${lit(sha256)}, ${lit(archiveFile)}, ${lit(shownText)}, 1.5)`);
     },
 
+    /** A recording of `team`, kept at `createdAt` (now by default), removed when `deleted`. */
+    recording({ team, source, lang, file, lineId, sha256, credit, version = 1, archiveFile = "1.mp3", format = "mp3", createdAt = null, deleted = false }) {
+      sql(`insert into "recording" ("teamId", "source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes",
+                                    "durationSec", "credit", "sha256", "createdAt", "deletedAt")
+           values (${lit(team)}, ${lit(source)}, ${lit(lang)}, ${lit(file)}, ${lit(lineId)}, ${version}, ${lit(format)}, ${lit(archiveFile)}, 1,
+                   2.5, ${lit(credit)}, ${lit(sha256)}, coalesce(${lit(createdAt)}::timestamptz, now()), ${deleted ? "now()" : "null"})`);
+    },
+
     cleanup() {
       for (const text of undo.reverse()) sql(text);
       const ids = `array[${teams.map(lit).join(", ") || "null"}]::uuid[]`;
       const codes = `array[${langs.map(lit).join(", ") || "null"}]::text[]`;
-      for (const table of ["take", "team_member", "voice_assignment", "voice", "generation_setting", "queue_dismissal", "activity"]) {
+      for (const table of ["take", "recording", "team_member", "voice_assignment", "voice", "generation_setting", "queue_dismissal", "activity"]) {
         sql(`delete from "${table}" where "teamId" = any(${ids})`);
       }
       sql(`delete from "team_language" where "teamId" = any(${ids}) or "lang" = any(${codes})`);

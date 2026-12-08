@@ -433,7 +433,7 @@ function SpokenPlaces:GetAudioPackLabel(pack)
 	if self:CanRenderLanguage(language) then
 		label = self:GetLanguageName(language)
 	end
-	-- A team's pack says whose it is: "Deutsch · Stimmen".
+	-- A team's pack says whose it is: "Deutsch • Stimmen".
 	local Spoken = _G.Spoken
 	if pack.voice and pack.voice ~= language and Spoken and Spoken.VoiceName then
 		label = Spoken:VoiceName(pack.voice)

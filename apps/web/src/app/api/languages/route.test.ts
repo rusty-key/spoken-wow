@@ -65,10 +65,10 @@ function post(body: unknown): Promise<Response> {
 }
 
 describe("GET /api/languages", () => {
-  it("offers a site owner every team of a language with several, a member theirs, anybody else none", async () => {
+  it("offers a site owner every team of a language with several, with its kind, a member theirs, anybody else none", async () => {
     const lang = await uniqueLang();
     const a = await newTeamIn(lang, true, "test-languages-a");
-    const b = await newTeamIn(lang, false, "test-languages-b");
+    const b = await newTeamIn(lang, false, "test-languages-b", "va");
     const member = await testUser("test-languages-member");
     try {
       await addMember(b, member.id, lang, "edit");
@@ -83,13 +83,13 @@ describe("GET /api/languages", () => {
           (language) => language.code === lang,
         );
       expect((await entry())?.teams).toEqual([
-        { ...coreSlug, core: true },
-        { ...otherSlug, core: false },
+        { ...coreSlug, core: true, kind: "ai" },
+        { ...otherSlug, core: false, kind: "va" },
       ]);
 
       who.role = "member";
       who.id = member.id;
-      expect((await entry())?.teams).toEqual([{ ...otherSlug, core: false }]);
+      expect((await entry())?.teams).toEqual([{ ...otherSlug, core: false, kind: "va" }]);
 
       who.id = admin.id;
       expect((await entry())?.teams).toEqual([]);

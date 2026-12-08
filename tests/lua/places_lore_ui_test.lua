@@ -297,7 +297,7 @@ Expect("a continent is a banner across the list, its name as it is", RowFor("Kal
     and RowFor("Kalimdor").label.text, "Kalimdor")
 Expect("a zone is a line under it, with no picture or bar", RowFor("Durotar").row.style == "group" and RowFor("Durotar").row.nest, 0)
 Expect("...the places found in it out of all and the share, beside its name", RowFor("Durotar").count.text,
-    "0/3 · 0%")
+    "0/3 • 0%")
 Expect("...greyed with none found", RowFor("Durotar").row.none, true)
 Expect("...its areas rows inside it", RowFor("Valley of Trials").row.leaf and RowFor("Valley of Trials").row.nest, 1)
 
@@ -357,7 +357,7 @@ Z:RefreshLoreWindow(); Shown()
 Expect("a zone's line counts its city and the city's areas", RowFor("Durotar").count.text:match("/(%d+)"), "4")
 Expect("...the city's line its own areas", RowFor("Orgrimmar").count.text:match("/(%d+)"), "1")
 Expect("...the continent's banner what its zones' lines count", RowFor("Kalimdor").count.text:match("/(%d+)"), "4")
-Expect("...and the zone's page what its line counts", (Z:PlaceLine(1411)), "In Kalimdor · 0 of 4 discovered")
+Expect("...and the zone's page what its line counts", (Z:PlaceLine(1411)), "In Kalimdor • 0 of 4 discovered")
 Z.Subzones[1454] = nil
 Z:RefreshLoreWindow(); Shown()
 
@@ -366,8 +366,8 @@ Expect("choosing an area shows its story", page.title.text .. ": " .. page.body.
 Expect("...its page with the zone badge by the title, as a zone's", page.headFace.speaker.bullet == "zone" and page.shift > 0, true)
 Expect("...says which zone it is in, in plain words", page.sub.text.text .. "|" .. tostring(page.sub.onClick), "In Durotar|nil")
 Expect("a zone says which continent it is on, and its places discovered out of all, its city one of them, as its line counts",
-    Z:PlaceLine(1411) .. "|" .. RowFor("Durotar").count.text:match("/(%d+)"), "In Kalimdor · 0 of 3 discovered|3")
-Expect("a continent says it is in Azeroth, and what its banner counts", Z:PlaceLine(1414), "In Azeroth · 0 of 3 discovered")
+    Z:PlaceLine(1411) .. "|" .. RowFor("Durotar").count.text:match("/(%d+)"), "In Kalimdor • 0 of 3 discovered|3")
+Expect("a continent says it is in Azeroth, and what its banner counts", Z:PlaceLine(1414), "In Azeroth • 0 of 3 discovered")
 Expect("...not counting a map this client has not got", RowFor("Somewhere Else"), nil)
 Expect("an area only Forever has is not listed on another client", RowFor("Camp Forever"), nil)
 
@@ -851,7 +851,7 @@ Expect("...a place found marked with the quest log's gold tick, as a completed q
     RowFor("Valley of Trials").status.shown ~= false and RowFor("Sen'jin Village").status.shown == false, true)
 RowFor("Sen'jin Village").scripts.OnEnter(RowFor("Sen'jin Village"))
 Expect("...not lit under the pointer", RowFor("Sen'jin Village").over, false)
-Expect("...a zone's line its areas found out of all, and the share of them", RowFor("Durotar").count.text, "1/3 · 33%")
+Expect("...a zone's line its areas found out of all, and the share of them", RowFor("Durotar").count.text, "1/3 • 33%")
 Expect("...not greyed with some found", RowFor("Durotar").row.none, false)
 Expect("...a continent's banner the places its zones' cards count, found out of all", RowFor("Kalimdor").count.text, "1/3")
 RowFor("Eastern Kingdoms").scripts.OnClick(RowFor("Eastern Kingdoms"))
@@ -871,7 +871,7 @@ Expect("a zone not discovered opens, its areas listed, those not found locked", 
 Expect("...its page says it is not discovered", page.title.text .. ": " .. page.body.text.text,
     "Dun Morogh: " .. Z.L.NOT_DISCOVERED)
 Expect("...under where it sits and what is found in it, as any card's page", page.sub.text.text,
-    Z.L.IN_ZONE_FMT:format("Eastern Kingdoms") .. " · " .. Z.L.DISCOVERED_FMT:format(0, 1))
+    Z.L.IN_ZONE_FMT:format("Eastern Kingdoms") .. " • " .. Z.L.DISCOVERED_FMT:format(0, 1))
 RowFor("Sen'jin Village").scripts.OnClick(RowFor("Sen'jin Village"))
 Expect("a locked area cannot be chosen", RowFor("Sen'jin Village").row and RowFor("Dun Morogh").selected, true)
 RowFor("Dun Morogh").scripts.OnClick(RowFor("Dun Morogh"))
@@ -887,7 +887,7 @@ Expect("a place not discovered, opened from elsewhere, says so and to go there t
     "Sen'jin Village: You have not discovered this place yet. Go there to read its story.")
 Expect("...with nothing to play", page.target, nil)
 Shown()
-Expect("...and is not counted found for being chosen", RowFor("Durotar").count.text, "1/3 · 33%")
+Expect("...and is not counted found for being chosen", RowFor("Durotar").count.text, "1/3 • 33%")
 Expect("...still locked in the list", RowFor("Sen'jin Village").row.locked, true)
 Z.selected = { mapID = 1411, areaName = "Sen'jin Village", entry = Z.Subzones[1411]["sen'jin village"] }
 Z:RefreshPanel()
@@ -925,7 +925,7 @@ showAll = true
 Z:RefreshLoreWindow()
 Expect("Unlock Undiscovered Places opens every area", Locked(), "")
 Expect("...the places not found still greyed", Greyed(), "Dun Morogh|Orgrimmar")
-Expect("...the counts still what this character has found", RowFor("Durotar").count.text, "1/3 · 33%")
+Expect("...the counts still what this character has found", RowFor("Durotar").count.text, "1/3 • 33%")
 Z:Set("loreDiscoveredOnly", true)
 Z:RefreshLoreWindow()
 Expect("Unlock Undiscovered Places shows every zone despite Discovered Only", Shown(),
@@ -933,7 +933,7 @@ Expect("Unlock Undiscovered Places shows every zone despite Discovered Only", Sh
 Z:Set("loreDiscoveredOnly", false)
 Z:RefreshLoreWindow()
 RowFor("Sen'jin Village").scripts.OnClick(RowFor("Sen'jin Village"))
-Expect("...and when a place not found is chosen", RowFor("Durotar").count.text, "1/3 · 33%")
+Expect("...and when a place not found is chosen", RowFor("Durotar").count.text, "1/3 • 33%")
 Expect("...its story told", page.body.text.text, _G.SpokenCompendium.NotWritten())
 RowFor("Dun Morogh").scripts.OnClick(RowFor("Dun Morogh"))
 Expect("...a zone not found tells its story", page.body.text.text, _G.SpokenCompendium.NotWritten())
