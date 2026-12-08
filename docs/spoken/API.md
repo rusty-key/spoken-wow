@@ -155,11 +155,30 @@ To mark the same words in your own copy of the line, split it with `SplitCaption
 ([DIALOGUEUI-BRIDGE.md](../quests/DIALOGUEUI-BRIDGE.md)), and [CAPTIONS.md](CAPTIONS.md) says how
 the captions time the words.
 
+### Marking the line in your own window
+
+`Spoken:WordMarks()` returns the matching the captions use, for a window that shows the line in
+its own words, with a name in front or a hint after. You hand it the window's paragraphs, draw
+what it returns, and put your text back when the line ends. A paragraph is `{ text, words }`:
+its text as your window shows it, and its words from `SplitCaption(text)` passed through
+`MarkLinks`.
+
+| Call | Returns |
+|---|---|
+| `Marks.MarkLinks(text, words)` | `words`, those inside a link flagged so they are never lit or cut. |
+| `Marks.Align(words, paragraphs)` | `map, span`: the caption's `words` matched to the paragraphs, and the paragraphs matched, `{ first, last }`. `nil` where too few words match: the window shows something else. Keep `map` as it is, for the calls below. |
+| `Marks.Pick(map, index)` | `lit, neighbor`: the pair to light for caption word `index`. `nil` where the window has no word for it. |
+| `Marks.Cut(caption, map, span, paragraphs)` | `p, byte`: how far the line is typed out, paragraph and last byte shown. `nil` for all of it. |
+| `Marks.Spans(map, paragraphs, lit, neighbor)` | The lit words, by paragraph, for `Want`. |
+| `Marks.Want(para, p, span, cutP, cutByte, spans, color)` | The text paragraph `p` should show: typed out to `cutByte` of `cutP`, its lit words in `color`. `cutP` nil shows it whole. |
+| `Marks.ColorFor(r, g, b)` | The mark's colour on text drawn in `r, g, b`: gold on pale text, deep red on dark. |
+
 ## The queue
 
 | Call | Returns |
 |---|---|
 | `Spoken:GetNowPlaying()` | The clip speaking or paused, or `nil`. A line held at the head, waiting on a gate such as combat, makes no sound and is not returned. |
+| `Spoken:GetQueue()` | The lines queued, head first, in a new table: changing it changes nothing. The clips are Spoken's own. |
 | `Spoken:GetQueueSize()` | `integer`: lines queued, the head included. |
 | `Spoken:IsPlaying(clip?)` | `boolean`: whether a line is speaking; with `clip`, whether that one is. |
 | `Spoken:IsPaused()` | `boolean`: whether the player paused. It stays paused across a reload. |
@@ -171,6 +190,7 @@ the captions time the words.
 | `Spoken:GetWaitingCount()` | `integer`: lines waiting behind the head. |
 | `Spoken:GetHeldReason(clip)` | Why `clip` waits at the head without speaking, such as combat, in the player's language; nil where nothing holds it. |
 | `Spoken:StopAll()` | Stops and clears every line of every source, and unpauses. A line speaking that the client gave no handle to stop stays and plays to its end. |
+| `Spoken:AddGate(fn)` | Holds the line at the head while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. |
 
 ### Clips
 

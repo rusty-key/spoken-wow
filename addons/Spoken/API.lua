@@ -1115,7 +1115,8 @@ function Spoken:CanPrevious()
     return SoundQueue:CanPrevious()
 end
 
---- A shallow copy.
+--- Public. The lines queued, head first, in a new table: changing it changes nothing. Each clip
+--- is Spoken's own, the same table the callbacks pass: read it, never change it.
 function Spoken:GetQueue()
     return SoundQueue:GetQueue()
 end
@@ -1268,7 +1269,8 @@ function Spoken:IsMutingGameDialogueAhead()
     return SoundQueue:IsMutingGameDialogueAhead()
 end
 
---- A gate that applies to every source: fn(clip) -> reason | nil.
+--- Public. Holds the line at the head while `fn(clip)` returns a reason, a string in the player's
+--- language that GetHeldReason gives; nil lets it play. Applies to every source.
 function Spoken:AddGate(fn)
     SoundQueue:AddGate(fn)
 end
@@ -1467,9 +1469,9 @@ function Spoken:GetCaptionOptions()
     return cfg.HighlightWord and true or false, cfg.Typewriter and true or false, by
 end
 
---- Finding the line being read in another window's text and marking it there, as the captions
---- do: Align a caption's words to the window's paragraphs, Pick the pair to light, Cut how far
---- to type, Want what a paragraph shows.
+--- Public. Finding the line being read in another window's text and marking it there, as the
+--- captions do: Align a caption's words to the window's paragraphs, Pick the pair to light, Cut
+--- how far to type, Want what a paragraph shows.
 function Spoken:WordMarks()
     return WordMarks
 end

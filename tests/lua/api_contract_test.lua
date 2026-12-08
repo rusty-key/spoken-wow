@@ -44,6 +44,7 @@ local PUBLIC = {
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
     "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
+    "GetQueue", "AddGate", "WordMarks",
 }
 do
     local marked, pending = {}, false
