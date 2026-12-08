@@ -216,6 +216,29 @@ describe("a line of several paragraphs or voices", () => {
     expect(requestParts(SOLO)).toEqual([SOLO]);
   });
 
+  it("ends no request in a colon, which fish.audio follows with words nobody wrote", () => {
+    const line: FishSpeechRequest = {
+      ...DIALOGUE,
+      turns: [
+        { text: "Hay unas líneas garabateadas en la nota:\n\"Sí, díganles: esperamos.\"", speaker: 0 },
+        { text: "Dice así:", speaker: 1 },
+        { text: "这是什么：", speaker: 0 },
+      ],
+    };
+    expect(requestParts(line).map(fishText)).toEqual([
+      "Hay unas líneas garabateadas en la nota.",
+      "\"Sí, díganles: esperamos.\"",
+      "Dice así.",
+      "这是什么。",
+    ]);
+    expect(line.turns[0].text).toContain("nota:\n");
+  });
+
+  it("ends a line of one paragraph with a full stop rather than a colon", () => {
+    const line = { ...SOLO, turns: [{ text: "Listen well:", speaker: 0 }] };
+    expect(requestParts(line).map(fishText)).toEqual(["Listen well."]);
+  });
+
   it("is spoken in turn and joined with the pause, billed for every part", async () => {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {

@@ -6,10 +6,14 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Other addons' quest trackers and quest logs can follow Show Play Button,** through
   `Spoken:ShowsPlayButtons(place)` and `PLAY_BUTTONS_SWITCHED`. *([rusty-key](https://github.com/rusty-key))*
+- For feature addons: `Spoken:GetQueue`, `Spoken:AddGate` and `Spoken:WordMarks` are now Public.
+  *([Nearyn](https://github.com/Nearyn))*
 - **A team's voice pack you haven't added is named once in chat,** with a link to Language in Spoken's
   settings, where adding it makes it play. *([rusty-key](https://github.com/rusty-key))*
 - **In DialogueUI's book view, the dots before Stopped and the waiting count show again.**
   *([rusty-key](https://github.com/rusty-key))*
+- **Subtitles no longer turn the page at three dots (...) mid-sentence.**
+  *([Golden007-prog](https://github.com/Golden007-prog))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
