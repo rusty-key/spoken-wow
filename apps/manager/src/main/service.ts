@@ -2,7 +2,7 @@
 // the settings and the catalog, and runs jobs.
 import path from 'node:path'
 import { CHANNELS, type AddGameResult, type ClearDownloadsResult, type InstallOptions } from '../shared/api'
-import { isSupportedFlavor, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
+import { isSupportedFlavor, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
 import { installedVoiceProduct, languagesFor, productById, productsFor } from '../shared/products'
 import { compareVersions } from '../shared/version'
 import { buildCatalog, latestFor, loadCatalog, saveCatalog } from './catalog'
@@ -21,7 +21,7 @@ import { isChannelRelease } from '../shared/channel'
 import { channelRelease, withChannel } from './packs-catalog'
 import { PACKS_BASE_URL } from './packs-key'
 import { packIcon } from './pack-icon'
-import { estimatePack } from './packs-plan'
+import { estimatePack, lineChanges } from './packs-plan'
 import { fetchIndex, fetchManifest, loadCachedIndex, loadCachedManifest, type ChannelIndexV2, type ChannelOptions, type ChannelPack } from './packs-remote'
 import { dropPackState, loadPackState } from './packs-state'
 import { normalizeProxy } from './proxy'
@@ -470,18 +470,26 @@ export class ManagerService {
     return versions.sort((a, b) => compareVersions(a, b) ?? 0).at(-1) ?? null
   }
 
-  /** What an update of a channel product would download, judged from the cached manifests; null when one is missing. */
-  private deltaOf(game: GameInstall, product: Product, packs: ChannelPack[]): { files: number; bytes: number } | null {
+  /**
+   * What an update of a channel product would download and which voiced lines it changes, judged from the cached
+   * manifests; null when one is missing. No lines when a folder has no state: one installed by another client would
+   * count every line as new.
+   */
+  private deltaOf(game: GameInstall, product: Product, packs: ChannelPack[]): { files: number; bytes: number; lines: LineChanges | null } | null {
     let files = 0
     let bytes = 0
+    let lines: LineChanges | null = { added: 0, updated: 0, removed: 0 }
     for (const [i, f] of product.folders!.entries()) {
       const manifest = loadCachedManifest(this.opts.dataPath, f, packs[i]!, this.opts.packsPublicKey)
       if (!manifest) return null
-      const d = estimatePack(manifest, loadPackState(game, f))
+      const state = loadPackState(game, f)
+      const d = estimatePack(manifest, state)
       files += d.files
       bytes += d.bytes
+      const l = state && lineChanges(manifest, state)
+      lines = l && lines && { added: lines.added + l.added, updated: lines.updated + l.updated, removed: lines.removed + l.removed }
     }
-    return { files, bytes }
+    return { files, bytes, lines }
   }
 
   /** Installs the newest Spoken release when the installed one is older than the pack needs; refuses when none is new enough. */
@@ -537,7 +545,9 @@ export class ManagerService {
       if (status.state !== 'update-available') continue
       const packs = this.channelPacks(product)
       const delta = packs && this.deltaOf(game, product, packs)
-      if (delta && delta.files > 0) status.delta = delta
+      if (!delta) continue
+      if (delta.files > 0) status.delta = { files: delta.files, bytes: delta.bytes }
+      if (delta.lines && delta.lines.added + delta.lines.updated + delta.lines.removed > 0) status.lines = delta.lines
     }
     return out
   }

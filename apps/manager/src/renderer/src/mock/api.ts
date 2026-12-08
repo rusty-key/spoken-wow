@@ -375,7 +375,8 @@ export function createMockApi(): ManagerApi {
     }
     const c = latest ? compareVersions(inst.version, latest.version) : null
     const state = c === null ? 'unknown' : c < 0 ? 'update-available' : c === 0 ? 'up-to-date' : 'ahead'
-    return { gameId: g.id, productId: p.id, state, installedVersion: inst.version, installedFolders: inst.folders, latest }
+    const lines = state === 'update-available' && p.kind === 'voices' ? { lines: { added: 12, updated: 4, removed: 1 } } : {}
+    return { gameId: g.id, productId: p.id, state, installedVersion: inst.version, installedFolders: inst.folders, latest, ...lines }
   }
 
   const find = (gameId: string): GameInstall => {

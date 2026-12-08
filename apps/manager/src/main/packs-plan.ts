@@ -1,6 +1,7 @@
 // Which of a manifest's files an installed folder already holds, and so which to download.
 import fs from 'node:fs'
 import path from 'node:path'
+import type { LineChanges } from '../shared/types'
 import type { ChannelFile, ChannelManifest } from './packs-remote'
 import type { PackState } from './packs-state'
 
@@ -68,4 +69,31 @@ export async function planPack(
 /** What an update would download, judged from the state alone, for the Update button's label. */
 export function estimatePack(manifest: ChannelManifest, state: PackState | null): { bytes: number; files: number } {
   return sizeOf(manifest.files.filter((f) => state?.files[f.path]?.sha256 !== f.sha256))
+}
+
+const AUDIO = /\.(mp3|ogg)$/i
+
+/** Each voiced line's clips as one text: whole or cut into sentence pieces (<line>/01.ogg), a line is one entry. */
+function linesOf(files: Iterable<[path: string, sha256: string]>): Map<string, string> {
+  const clips = new Map<string, string[]>()
+  for (const [p, sha] of files) {
+    if (!AUDIO.test(p)) continue
+    const line = p.replace(AUDIO, '').replace(/\/\d{2}$/, '')
+    clips.set(line, [...(clips.get(line) ?? []), `${p}:${sha}`])
+  }
+  return new Map([...clips].map(([line, c]) => [line, c.sort().join('\n')]))
+}
+
+/** The voiced lines an update adds, changes and removes, judged from the state alone. */
+export function lineChanges(manifest: ChannelManifest, state: PackState): LineChanges {
+  const next = linesOf(manifest.files.map((f) => [f.path, f.sha256]))
+  const had = linesOf(Object.entries(state.files).map(([p, f]) => [p, f.sha256]))
+  const out = { added: 0, updated: 0, removed: 0 }
+  for (const [line, clips] of next) {
+    const old = had.get(line)
+    if (old === undefined) out.added++
+    else if (old !== clips) out.updated++
+  }
+  for (const line of had.keys()) if (!next.has(line)) out.removed++
+  return out
 }
