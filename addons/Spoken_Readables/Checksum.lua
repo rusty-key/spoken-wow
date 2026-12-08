@@ -120,3 +120,22 @@ function SpokenReadables:Normalise(text, keepMarkup)
 	end
 	return text
 end
+
+--- Whether the Spoken folder beside this addon has what contributing calls. An older one does not,
+--- and a player on it has no contribute button rather than an error.
+function SpokenReadables:CoreIsCurrent()
+	local contribute = _G.Spoken and Spoken.Contribute
+	return contribute and contribute.NameWords and contribute.ReplaceWord and contribute.ReaderFields
+		and contribute.Detemplate and true or false
+end
+
+--- The page with this reader's name, class and race put back as tokens, as the site keys it, so
+--- every character's copy of a page is one page. Nil where the Spoken folder is too old to do it.
+function SpokenReadables:TokenedText(text)
+	if not self:CoreIsCurrent() then
+		return nil
+	end
+	-- An older Spoken folder has no StrictClass and keeps the loose boundary.
+	local strict = Spoken.Contribute.StrictClass and Spoken.Contribute:StrictClass() or nil
+	return Spoken.Contribute:Detemplate(text, strict)
+end

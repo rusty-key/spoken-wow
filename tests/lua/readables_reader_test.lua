@@ -204,7 +204,7 @@ SpokenReadablesAudioPacks.SpokenReadablesAudio.extraIndex["Orders"] = { [1] = { 
 world.playerClass = "Warrior"
 stub.ShowPage({ title = "Orders", number = 1, text = string.format(ORDERS, "Torno", "warrior") })
 Expect("...and one with the name and the class in lower case", B:PageOnScreen(), ORDERS_PAGE)
-_G.SpokenReadablesAudioPacks, world.playerName, world.playerClass = nil, nil, nil
+_G.SpokenReadablesAudioPacks = nil
 
 world.playerName, world.playerClass, world.playerRace, world.unitSex = "Torno", "Warrior", "Orc", 3
 Expect("a caption filled in for this character, as the page shows it",

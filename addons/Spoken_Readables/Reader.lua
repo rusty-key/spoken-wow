@@ -329,17 +329,12 @@ function SpokenReadables:PageOnScreen()
 	end
 
 	local checksums = { self:ChecksumOf(text), self:MarkedChecksumOf(text) }
-	-- A pack keys a page on its words with the reader's name, class and race as tokens, and a page
-	-- only a pack has does not reach TokenPageOf, so its checksum is also taken with them put back.
-	-- An older Spoken folder lacks what Detemplate calls, and there only the page's own checksums count.
-	local contribute = Spoken and Spoken.Contribute
-	if contribute and contribute.Detemplate and contribute.NameWords and contribute.ReplaceWord then
-		local strict = contribute.StrictClass and contribute:StrictClass() or nil
-		local tokened = contribute:Detemplate(text, strict)
-		if tokened ~= text then
-			checksums[#checksums + 1] = self:ChecksumOf(tokened)
-			checksums[#checksums + 1] = self:MarkedChecksumOf(tokened)
-		end
+	-- Without this, a pack's own page with the reader's name, class or race in it is never found:
+	-- the pack keys it with the tokens in.
+	local tokened = self:TokenedText(text)
+	if tokened and tokened ~= text then
+		checksums[#checksums + 1] = self:ChecksumOf(tokened)
+		checksums[#checksums + 1] = self:MarkedChecksumOf(tokened)
 	end
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
 	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
