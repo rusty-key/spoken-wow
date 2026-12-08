@@ -9,6 +9,8 @@ setfenv(1, SpokenEnv)
 -- Kept in memory only. A clip carries its portrait, its timings and its path, so saving them
 -- would grow the saved variables file by kilobytes a session to answer a question about a line
 -- the player heard minutes ago.
+-- LIMIT is per source: in a city World Chatter starts a line every few seconds, and one shared
+-- limit would push out the quest line the player opened this to report.
 History = { LIMIT = 20, entries = {} }
 Spoken.History = History
 
@@ -18,6 +20,9 @@ local TOP = 62
 local FALLBACK_TOP = 50
 local BADGE = 16
 local PAD = 10
+-- Where the list starts across: clear of the portrait the portrait frame draws top left.
+local PORTRAIT_CLEAR = 62
+local ICON = [[Interface\AddOns\Spoken\Textures\MinimapButton]]
 
 local frame, scroller, empty
 local rows = {}
@@ -148,6 +153,7 @@ local function NewWindow()
     local templated = made and frame_ and frame_.SetTitle
     if templated then
         frame_.SetTitle(frame_, L.OPT_HISTORY)
+        if frame_.SetPortraitToAsset then frame_:SetPortraitToAsset(ICON) end
         return frame_, true
     end
     frame_ = CreateFrame("Frame", "SpokenHistoryFrame", UIParent, "BackdropTemplate")
@@ -195,19 +201,24 @@ local function Build()
 
     -- Under the title bar the portrait frame brings, or under the dialog box's own title.
     local top = templated and TOP or FALLBACK_TOP
+    local left = templated and PORTRAIT_CLEAR or 20
     local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, -(top - 18))
+    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -(top - 18))
     hint:SetText(L.HISTORY_HINT)
 
     -- The rule between the hint and the lines, as a page's title has one.
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetTexture([[Interface\Common\UI-TooltipDivider-Transparent]])
     divider:SetHeight(8)
-    divider:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -(top - 8))
+    divider:SetPoint("TOPLEFT", frame, "TOPLEFT", left - 6, -(top - 8))
     divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -18, -(top - 8))
 
-    scroller = SpokenLayout.Scroll(frame)
-    scroller:SetTop(top)
+    -- The scroller fills its parent to the edge, so on the window itself its rows and bar draw
+    -- over the border.
+    local body = CreateFrame("Frame", nil, frame)
+    body:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -top)
+    body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
+    scroller = SpokenLayout.Scroll(body)
 
     empty = frame:CreateFontString(nil, "ARTWORK", "GameFontDisable")
     empty:SetPoint("TOP", scroller.frame, "TOP", 0, -24)
@@ -215,7 +226,7 @@ local function Build()
     empty:Hide()
 
     frame:Hide()
-    History.frame, History.rows, History.empty = frame, rows, empty
+    History.frame, History.rows, History.empty, History.scroller = frame, rows, empty, scroller
 end
 
 --- Open the list, drawn as it stands now.
@@ -225,13 +236,27 @@ function History:Show()
     frame:Show()
 end
 
---- A line started speaking: kept as the newest, unless it is the line already at the top, which
---- a pause and resume announces again.
+--- A line started speaking: kept as the newest. A line heard again, by a resume, Previous Line or
+--- Replay, moves to the top rather than being listed twice.
 Callbacks:Register("CLIP_STARTED", function(clip)
     if type(clip) ~= "table" then return end
     local entries = History.entries
-    if entries[1] and entries[1].clip == clip then return end
-    table.insert(entries, 1, { clip = clip, at = GetTime() })
-    while #entries > History.LIMIT do table.remove(entries) end
+    local kept = 0
+    for index = #entries, 1, -1 do
+        local other = entries[index].clip
+        if other == clip then
+            table.remove(entries, index)
+        elseif other.source == clip.source then
+            kept = kept + 1
+        end
+    end
+    table.insert(entries, 1, { clip = clip })
+    for index = #entries, 2, -1 do
+        if kept < History.LIMIT then break end
+        if entries[index].clip.source == clip.source then
+            table.remove(entries, index)
+            kept = kept - 1
+        end
+    end
     if frame and frame:IsShown() then Fill() end
 end)

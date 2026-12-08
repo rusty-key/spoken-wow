@@ -98,6 +98,39 @@ for _, entry in ipairs(History.entries) do
     if entry.clip == played[1] then Expect("the first line has been pushed out", true, false) end
 end
 
+---------------------------------------------------------------- a line heard again moves up
+-- Previous Line and Replay start a line already listed; it is one line, not two.
+Boot()
+local a, b = Reported("Guard", "A"), Reported("Guard", "B")
+env.Callbacks:Fire("CLIP_STARTED", a)
+env.Callbacks:Fire("CLIP_STARTED", b)
+env.Callbacks:Fire("CLIP_STARTED", a)
+Expect("a line heard again is listed once", #History.entries, 2)
+Expect("...on top", History.entries[1].clip, a)
+
+---------------------------------------------------------------- each source keeps its own lines
+-- World Chatter in a city starts a line every few seconds; it must not push out the quest line.
+Boot()
+local quest = Reported("Marshal", "Wolves")
+quest.source = "quests"
+env.Callbacks:Fire("CLIP_STARTED", quest)
+for i = 1, History.LIMIT + 5 do
+    local chat = Reported("Guard", "Chat " .. i)
+    chat.source = "chatter"
+    env.Callbacks:Fire("CLIP_STARTED", chat)
+end
+local chats, kept = 0, false
+for _, entry in ipairs(History.entries) do
+    if entry.clip == quest then kept = true else chats = chats + 1 end
+end
+Expect("a busy source keeps no more than its limit", chats, History.LIMIT)
+Expect("...and leaves another source's line in the list", kept, true)
+
+---------------------------------------------------------------- the list stays inside the border
+Boot()
+History:Show()
+Expect("the list is not drawn on the window itself", History.scroller.outer ~= History.frame, true)
+
 ---------------------------------------------------------------- reaching it
 Boot()
 Expect("the minimap menu offers it", env.Minimap:FindEntry("History") ~= nil, true)
