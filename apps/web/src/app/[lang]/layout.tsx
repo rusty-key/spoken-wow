@@ -6,14 +6,12 @@ import "@/components/backstage/backstage.css";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { Suspense } from "react";
-import { actingIn } from "@/components/ActingBanner";
 import { GrantsProvider } from "@/components/GrantsProvider";
 import { LangProvider } from "@/components/LangProvider";
 import { LanguagesProvider } from "@/components/LanguagesProvider";
 import NavigationProgress from "@/components/NavigationProgress";
-import { BannerShown } from "@/components/TeamPicker";
 import { langTag, registeredForBrowser } from "@/lib/lang";
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, pageTeam } from "@/lib/lang-server";
 import { cn } from "@/lib/utils";
 import { body, display } from "@/components/landing/fonts";
 
@@ -32,8 +30,6 @@ export const metadata: Metadata = {
  * pageLang answers an English page without a query or a session read, and the language list for
  * the browser comes from the in-memory registry; only another language
  * asks whether it is switched on, and whether the visitor is an admin who may see it early.
- * The acting check reads the acting cookie and nothing more unless it names a team for this
- * language.
  *
  * NO HEADER AND NO READER'S SETTING HERE. The front page reads in its address's language even
  * for a signed-in reader, and a layout cannot tell which page it wraps: a lookup here would run
@@ -59,7 +55,8 @@ export default async function RootLayout({
   // database down. Only the languages beyond the built-in ones, and a built-in's row words, travel
   // to the browser.
   const extras = registeredForBrowser();
-  const acting = await actingIn(lang);
+  // A 404 for a team that does not voice the language, a redirect for its core team's slug.
+  await pageTeam(lang);
   return (
     // Dark-only for now: this is a tool for listening to game dialog, and the light
     // palette is untested. The shadcn tokens make flipping it a one-line change.
@@ -73,7 +70,7 @@ export default async function RootLayout({
         <LanguagesProvider languages={extras}>
           <LangProvider lang={lang}>
             <GrantsProvider>
-              <BannerShown shown={acting !== null}>{children}</BannerShown>
+              {children}
             </GrantsProvider>
           </LangProvider>
         </LanguagesProvider>

@@ -1,8 +1,8 @@
 /**
  * Talking to ElevenLabs about voices.
  *
- * listVoices resolves the roster by name, and the name filter is the whole contract: a
- * voice this app creates is only usable if it passes.
+ * listVoices resolves the roster by name, and the name filter is the whole contract for a
+ * voice this app creates; a slot pointed at a voice by its id needs no name.
  *
  * `fetch` and the base URL are both injectable: no test should need an ElevenLabs account,
  * and none should ever spend money.
@@ -19,6 +19,8 @@ export type ElevenLabsOptions = {
   fetchImpl?: Fetch;
   /** For tests: how long an account read may take (ACCOUNT_READ_TIMEOUT_MS otherwise). */
   timeoutMs?: number;
+  /** The key's owner, whose slot pointers the roster follows; without one, voices go by name. */
+  userId?: string;
 };
 
 function config(options: ElevenLabsOptions = {}) {
@@ -40,7 +42,7 @@ function config(options: ElevenLabsOptions = {}) {
  * to what went wrong — a plan without cloning, a duplicate name, an unusable sample. Losing
  * it behind a generic message would make every failure a support ticket.
  */
-async function failure(response: Response, what: string): Promise<Error> {
+export async function failure(response: Response, what: string): Promise<Error> {
   const body = await response.text().catch(() => "");
   return new Error(`${what} failed (${response.status}): ${body.slice(0, 300)}`);
 }
@@ -86,17 +88,17 @@ async function readAccount(
  * generationStatus picks one language's out.
  */
 export async function listVoices(options: ElevenLabsOptions = {}): Promise<Map<string, string>> {
-  const body = (await readAccount(options, "/v1/voices", "listing ElevenLabs voices")) as {
-    voices?: { name?: string; voice_id?: string }[];
-  };
+  return slotNamed(await listAccountVoices(options));
+}
 
-  const named = (body.voices ?? []).flatMap((voice) =>
-    voice.name && voice.voice_id ? [{ name: voice.name, id: voice.voice_id }] : [],
-  );
-  // Stock voices are skipped rather than reported: their names ("Roger - Laid-Back,
-  // Casual, Resonant") cannot express a race-gender mapping, so they are not candidates.
-  const slotted = await slotClones(named.map((voice) => voice.name));
-  return new Map(named.filter((voice) => slotted.has(voice.name)).map((voice) => [voice.name, voice.id]));
+/**
+ * The account's voices named for a slot, as clone name -> voice id. Stock voices are skipped
+ * rather than reported: their names ("Roger - Laid-Back, Casual, Resonant") cannot express a
+ * race-gender mapping, so they are not candidates.
+ */
+export async function slotNamed(account: readonly AccountVoice[]): Promise<Map<string, string>> {
+  const slotted = await slotClones(account.map((voice) => voice.name));
+  return new Map(account.filter((voice) => slotted.has(voice.name)).map((voice) => [voice.name, voice.voiceId]));
 }
 
 /** A voice in the account, whatever it is called: what the picker offers to fill a slot with. */
@@ -111,7 +113,7 @@ export type AccountVoice = {
  * Every voice in the account, slot-named or not, by name.
  *
  * listVoices is the roster; this is the account as the ElevenLabs dashboard shows it, so a
- * voice designed or added from the library there can be adopted into a slot (renameVoice).
+ * voice designed or added from the library there can be made a slot's voice.
  */
 export async function listAccountVoices(options: ElevenLabsOptions = {}): Promise<AccountVoice[]> {
   const body = (await readAccount(options, "/v1/voices", "listing ElevenLabs voices")) as {
@@ -124,33 +126,6 @@ export async function listAccountVoices(options: ElevenLabsOptions = {}): Promis
         : [],
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/**
- * Premade voices are ElevenLabs' own and cannot be edited, so they cannot take a slot's name.
- * Their ids are shared by every account, which is what binding one would need instead.
- */
-export function isRenamable(voice: AccountVoice): boolean {
-  return voice.category !== "premade";
-}
-
-/** Rename a voice in the account. Only the name changes: samples and settings stay. */
-export async function renameVoice(
-  voiceId: string,
-  name: string,
-  options: ElevenLabsOptions = {},
-): Promise<void> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
-
-  // The edit endpoint takes multipart only, even with no files in it.
-  const form = new FormData();
-  form.append("name", name);
-  const response = await fetchImpl(`${baseUrl}/v1/voices/${voiceId}/edit`, {
-    method: "POST",
-    headers: { "xi-api-key": apiKey },
-    body: form,
-  });
-  if (!response.ok) throw await failure(response, `renaming voice ${voiceId} to "${name}"`);
 }
 
 /**
@@ -442,4 +417,83 @@ export async function deleteVoice(
     headers: { "xi-api-key": apiKey },
   });
   if (!response.ok) throw await failure(response, `deleting voice ${voiceId}`);
+}
+
+export type DesignedPreview = { generatedVoiceId: string; audio: Buffer };
+
+/**
+ * Voice Design: previews of a voice made from a description alone. Nothing is created in the
+ * account until one is saved (createDesignedVoice), and no audio is ever sent.
+ */
+export async function designPreviews(
+  input: { prompt: string; text: string },
+  options: ElevenLabsOptions = {},
+): Promise<DesignedPreview[]> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const response = await fetchImpl(`${baseUrl}/v1/text-to-voice/design`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ voice_description: input.prompt, text: input.text, model_id: "eleven_ttv_v3" }),
+  });
+  return previewsOf(response, "designing a voice");
+}
+
+/** The previews Voice Design and Voice Remix answer with, their audio decoded. */
+async function previewsOf(response: Response, what: string): Promise<DesignedPreview[]> {
+  if (!response.ok) throw await failure(response, what);
+  const body = (await response.json()) as { previews?: { generated_voice_id?: string; audio_base_64?: string }[] };
+  const previews = (body.previews ?? []).flatMap((preview) =>
+    preview.generated_voice_id && preview.audio_base_64
+      ? [{ generatedVoiceId: preview.generated_voice_id, audio: Buffer.from(preview.audio_base_64, "base64") }]
+      : [],
+  );
+  if (previews.length === 0) throw new Error(`ElevenLabs returned no previews ${what}`);
+  return previews;
+}
+
+/** Voice Remix's settings, as ElevenLabs names them; unset ones take its defaults. */
+export type RemixOptions = {
+  promptStrength?: number | null;
+  guidanceScale?: number | null;
+  loudness?: number | null;
+  seed?: number | null;
+};
+
+/** Variants of one of the account's own voices, changed as the description says. */
+export async function remixPreviews(
+  input: { voiceId: string; changes: string; text: string } & RemixOptions,
+  options: ElevenLabsOptions = {},
+): Promise<DesignedPreview[]> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const body: Record<string, unknown> = { voice_description: input.changes, text: input.text };
+  if (input.promptStrength != null) body.prompt_strength = input.promptStrength;
+  if (input.guidanceScale != null) body.guidance_scale = input.guidanceScale;
+  if (input.loudness != null) body.loudness = input.loudness;
+  if (input.seed != null) body.seed = input.seed;
+  const response = await fetchImpl(`${baseUrl}/v1/text-to-voice/${encodeURIComponent(input.voiceId)}/remix`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return previewsOf(response, "remixing a voice");
+}
+
+export async function createDesignedVoice(
+  input: { name: string; prompt: string; generatedVoiceId: string },
+  options: ElevenLabsOptions = {},
+): Promise<string> {
+  const { apiKey, baseUrl, fetchImpl } = config(options);
+  const response = await fetchImpl(`${baseUrl}/v1/text-to-voice`, {
+    method: "POST",
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      voice_name: input.name,
+      voice_description: input.prompt,
+      generated_voice_id: input.generatedVoiceId,
+    }),
+  });
+  if (!response.ok) throw await failure(response, `saving the voice "${input.name}"`);
+  const body = (await response.json()) as { voice_id?: string };
+  if (!body.voice_id) throw new Error(`ElevenLabs saved "${input.name}" but returned no voice_id`);
+  return body.voice_id;
 }

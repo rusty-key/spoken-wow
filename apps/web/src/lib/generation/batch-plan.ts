@@ -27,7 +27,7 @@ import { pinnedVoices } from "@/lib/voices/references";
 
 import { requireApiKey } from "./authz";
 import { observedFishRate, observedRate } from "./calibration";
-import { estimate, type Estimate } from "./billing";
+import { estimate, type Estimate, type Rate } from "./billing";
 import { queueWorker } from "./boot";
 import type { Preference } from "./preference";
 import { createBatch, enqueue, type QueueEntry } from "./queue";
@@ -94,12 +94,12 @@ function questPlan(lines: CorpusLine[], overrides: Parameters<typeof batchPlan>[
 /** Every key `filtersFromParams` reads. */
 export const FILTER_KEYS = new Set([
   "q", "filter", "state", "missing", "outdated", "race", "gender", "flavor", "voice", "source", "type",
-  "narration", "client", "line", "overridden", "ignored", "dirty", "fb", "before", "after",
+  "narration", "nonarrator", "client", "line", "overridden", "ignored", "dirty", "fb", "before", "after",
   "model", "author", "rec", "bt", "minLevel", "maxLevel", "playerGender", "zone",
 ]);
 /** Keys an Explorer URL carries that mean nothing to a batch. */
 const EXPLORER_ONLY = new Set(["page"]);
-const FLAGS = ["narration", "overridden", "ignored", "dirty", "missing", "outdated"];
+const FLAGS = ["narration", "nonarrator", "overridden", "ignored", "dirty", "missing", "outdated"];
 
 /**
  * For the API only: the button's derivation drops what it does not understand, which for a typed
@@ -345,6 +345,9 @@ export async function queuePlan(args: {
   return { batchId, queued, alreadyQueued: skipped };
 }
 
+// The collaborator's own machine bills nobody.
+const VOICESTUDIO_RATE: Rate = { rate: 0, unit: "usd", samples: 0, modelId: null };
+
 /** The quote for a plan, priced like the Regenerate dialog, one entry per provider it uses. */
 export async function estimatePlan(
   plan: Plan,
@@ -361,10 +364,12 @@ export async function estimatePlan(
   }
   const priced = await Promise.all(
     [...byProvider].map(async ([key, jobs]) => {
-      const rate =
-        key === "fish"
-          ? await observedFishRate(preference.fish.model, lang)
-          : await observedRate(preference.elevenlabs.modelId);
+      const rate: Rate =
+        key === "voicestudio"
+          ? VOICESTUDIO_RATE
+          : key === "fish"
+            ? await observedFishRate(preference.fish.model, lang)
+            : await observedRate(preference.elevenlabs.modelId);
       return [key, estimate(jobs, rate)] as const;
     }),
   );

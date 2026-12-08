@@ -57,7 +57,7 @@ describe('publisher to manager', () => {
       store,
       packs: [
         { folder: PACK, section: 'places', lang: 'deDE' },
-        { folder: TEAM, section: 'places', lang: 'deDE', team: stimmen },
+        { folder: TEAM, section: 'places', lang: 'deDE', team: stimmen, authors: ['Ada', 'Bo'] },
         { folder: SIDE, section: 'quests', lang: 'jaJP', pack: 'horde', team: { slug: 'nihongo', name: 'Nihongo', official: true } }
       ],
       languages: [{ code: 'jaJP', name: 'Japanese', native: '日本語' }],
@@ -73,7 +73,7 @@ describe('publisher to manager', () => {
     const v2 = parseIndexV2(openEnvelope(store.objects.get('index-v2.json')!.body.toString('utf8'), keys.publicKey))
     expect(Object.keys(v2.packs).sort()).toEqual([PACK, SIDE, TEAM].sort())
     expect(v2.packs[PACK]).toMatchObject({ lang: 'deDE', section: 'places', pack: null, team: null })
-    expect(v2.packs[TEAM]).toMatchObject({ lang: 'deDE', section: 'places', pack: null, team: stimmen })
+    expect(v2.packs[TEAM]).toMatchObject({ lang: 'deDE', section: 'places', pack: null, team: stimmen, authors: ['Ada', 'Bo'] })
     expect(v2.packs[SIDE]).toMatchObject({ lang: 'jaJP', section: 'quests', pack: 'horde', team: { slug: 'nihongo', official: true } })
     expect(v2.languages.jaJP).toEqual({ name: 'Japanese', native: '日本語' })
     const team = v2.packs[TEAM]!

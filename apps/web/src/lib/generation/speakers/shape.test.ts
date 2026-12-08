@@ -40,3 +40,23 @@ describe("how ElevenLabs is sent a line", () => {
     expect(SHAPE.elevenlabs("One.\n\nTwo.", undefined)).toBe("One.\n\nTwo.");
   });
 });
+
+describe("a span in a script with no lowercase letter, on either provider", () => {
+  // It must survive shaping as a direction, so segments() can hand it to the narrator.
+  it("is left whole for the narrator", () => {
+    const line = "唉。<他打开纸条。>好了。";
+    expect(SHAPE.elevenlabs(line, undefined)).toBe(line);
+    expect(SHAPE.fish(line, undefined)).toBe(line);
+  });
+});
+
+describe("how VoiceStudio is sent a line", () => {
+  it("keeps text plain because directions use the instructions field", () => {
+    expect(SHAPE.voicestudio("Hello.\n\nGoodbye.", "[Scottish accent]")).toBe("Hello.\nGoodbye.");
+  });
+
+  // It would read the sound's name aloud: "sigh, I suppose so".
+  it("drops the NPC's sounds", () => {
+    expect(SHAPE.voicestudio("<sigh> I suppose <hic> so.", undefined)).toBe("I suppose so.");
+  });
+});

@@ -4,10 +4,28 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
+  *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium's list shows the professions window's background on Forever.**
+  *([Nucabe](https://github.com/Nucabe))*
+- **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
+  after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
+  voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
+- **Addon authors can ship content packs:** an addon marked `X-Spoken-Content` brings dungeons, bosses, books
+  and places through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken starts folded in Settings, AddOns, like other addons.** With the controller UI on, its pages
   are still listed under it. *([anon1231823](https://github.com/anon1231823))*
+
+## 3.13.2 — 2026-11-27
+
+- **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.
+  Turn it off with Hide Voice Feedback Invitation under Contribute & Report. *([rusty-key](https://github.com/rusty-key))*
+- **The game no longer stutters as a line starts or a moment after the last one ends.**
+  *([svengabr](https://github.com/svengabr))*
 - **With Stop When Window Closes on, a quest's progress text keeps reading on its reward page,**
   and gossip and greetings keep reading when the NPC opens its trainer, vendor or quest window. *([anon1231823](https://github.com/anon1231823))*
+- **One more character now shows “Spoken Developer” in its tooltip.** *([anon1231823](https://github.com/anon1231823))*
 - For feature addons: `Spoken:Supports(feature)` says what this Spoken can do, such as
   `"story:boss"`, and a registration with the wrong arguments now raises at your line.
   *([rusty-key](https://github.com/rusty-key))*

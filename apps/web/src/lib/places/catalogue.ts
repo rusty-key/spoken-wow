@@ -14,14 +14,14 @@ import "server-only";
 
 import { query } from "@/lib/db";
 import type { LiveRecording } from "@/lib/recordings/live";
-import { memoByLang, memoByTeamLang } from "@/lib/memo";
+import { memoByLang, memoByTeamLang, memoOn } from "@/lib/memo";
 import { nameStamp, versionStamp } from "@/lib/stamp";
 import { loadDirtyContext, NO_DIRT, type DirtyContext } from "@/lib/generation/dirty";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { corpusRows, currentLore } from "./lore";
 import { madeByOf, type MadeBy } from "@/lib/takes/made-by";
-import { liveTakes, teamLiveTakes, type PublicTake } from "@/lib/takes/store";
+import { liveTakes } from "@/lib/takes/store";
 import { readAs, type TeamId } from "@/lib/teams/store";
 import { readTextOverrides, stampsWithOverrides, viewOf } from "@/lib/text-overrides/store";
 import type { OverrideView } from "@/lib/text-overrides/types";
@@ -192,7 +192,7 @@ export function isCorpusEmpty(error: unknown): boolean {
  */
 const baseKey = Symbol.for("spoken.places-base.by-lang");
 const catalogueKey = Symbol.for("spoken.places-catalogue.by-lang");
-const byPathKey = Symbol.for("spoken.places-by-path.by-lang");
+const byPathKey = Symbol.for("spoken.places-by-path");
 
 /** What one language's lore rows are, as one comparable value. See the note above. */
 async function stampOf(lang: Lang = BASE_LANG): Promise<string> {
@@ -377,7 +377,7 @@ export async function linesByPath(lang: Lang = BASE_LANG): Promise<Map<string, C
   // Keyed on the catalogue it was built from, so it rebuilds exactly when that does and
   // asks the database nothing of its own.
   const entries = await baseCatalogue(lang);
-  return memoByLang(byPathKey, lang, entries, () => new Map(entries.map((e) => [e.file, e])));
+  return memoOn(byPathKey, entries, () => new Map(entries.map((e) => [e.file, e])));
 }
 
 export async function lineByPath(
@@ -454,33 +454,6 @@ export async function sectionContext(
     dirt,
     ...(seesMadeBy && { madeBy: new Map(takeRows.map((row) => [row.lineId, madeByOf(row)])) }),
   };
-}
-
-/** Another team's live take as a row shows it: what plays and when, nothing of its making. */
-function publicTake(row: PublicTake): Take {
-  return {
-    version: row.version,
-    file: row.file,
-    textHash: row.spokenHash ?? "",
-    chars: row.characters ?? 0,
-    credits: null,
-    durationSec: row.durationSec,
-    bytes: row.bytes,
-    modelId: null,
-    voiceId: null,
-    generatedAt: row.createdAt.toISOString(),
-    takes: 1,
-  };
-}
-
-/** `team`'s live takes, and none of its other rows: no reports, dirt, made-by or recordings. */
-export async function publicContext(
-  source: "places" | "bosses" | "readables",
-  lang: Lang,
-  team: TeamId,
-): Promise<SearchContext> {
-  const rows = await teamLiveTakes(team, source, lang);
-  return { ...EMPTY_CONTEXT, takes: new Map(rows.map((row) => [row.lineId, publicTake(row)])) };
 }
 
 /**

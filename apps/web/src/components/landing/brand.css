@@ -33,7 +33,7 @@
 }
 
 .bn-theme {
-  font-family: var(--bn-body), "Segoe UI", sans-serif;
+  font-family: var(--bn-body), var(--cjk-face, "Segoe UI"), sans-serif;
 }
 
 .bn-display {
@@ -67,7 +67,7 @@
   border-radius: 4px;
   background: var(--btn);
   color: var(--text);
-  font: 700 14px/16px var(--bn-body), sans-serif;
+  font: 700 14px/16px var(--bn-body), var(--cjk-face, "Segoe UI"), sans-serif;
   letter-spacing: 0.04em;
   text-decoration: none;
   text-transform: uppercase;
@@ -203,4 +203,47 @@
 .bn-lang-menu [data-slot^="select-scroll"] {
   background: var(--panel);
   color: var(--text-2);
+}
+
+.listen-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  padding: 8px 44px;
+  background: #f0c25a;
+  color: #16171d;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+}
+.listen-bar a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.listen-bar[hidden] {
+  display: none;
+}
+.listen-bar-close {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.listen-bar-close:hover {
+  background: rgba(22, 23, 29, 0.12);
 }

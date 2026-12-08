@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { BASE_LOCALE } from "../../pipelines/lib/locales.mjs";
-import { englishFolder } from "../lib/packs.mjs";
+import { DEVELOPER_LIST, englishFolder, PACK_DEVELOPER_LIST } from "../lib/packs.mjs";
 
 // Whatever a section does differently: its English folder, its languages' badged icons, and the
 // .toc lines naming a pack's tier and language, which its Data/Sounds.lua reads back. Readables
@@ -20,17 +20,20 @@ const SECTIONS = {
   },
 };
 
-// The .toc keys a derived pack adds (scripts/manager/release-pack.mjs), which the addon reads: the
-// team of a pack carrying a slug, and the names of a language Spoken does not build in
-// (addons/Spoken/Languages.lua).
+// The .toc keys a release adds which the addon reads: the team of a pack carrying a slug, the
+// names of a language Spoken does not build in (addons/Spoken/Languages.lua), a voice actor team's
+// actors, and the team's donation link and name, which publish.mjs also lists.
 const TOC_KEYS = {
   team: "X-Spoken-Team",
   teamName: "X-Spoken-TeamName",
   languageName: "X-Spoken-LanguageName",
   languageNative: "X-Spoken-LanguageNative",
+  actors: "X-Spoken-Actors",
+  donation: "X-Spoken-Donation",
+  donationName: "X-Spoken-DonationName",
 };
 
-/** A plan's `toc` as [key, value] lines, in a fixed order; none for a page pack's. */
+/** A plan's `toc` as [key, value] lines, in a fixed order. */
 export function tocExtra(toc = {}) {
   return Object.entries(TOC_KEYS).flatMap(([field, key]) => {
     const value = toc[field];
@@ -44,11 +47,12 @@ export function tocExtra(toc = {}) {
 // English readables are their folder as committed, .toc and README: nothing is rewritten.
 export const keepsCommittedFolder = (section, folder) => section === "readables" && folder === englishFolder(section);
 
-export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [] }) {
+export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [], author = null }) {
   const rewrites = [
     ["IconTexture", `Interface\\AddOns\\${folder}\\Textures\\AddonIcon.tga`],
     ["Title", title.replace(/^Spoken/, "|cffb48cffSpoken|r")],
     ["Version", version],
+    ...(author ? [["Author", author]] : []),
     ...(tocPrefix ? [[`${tocPrefix}-Quality`, "high"], [`${tocPrefix}-Bitrate`, "128"], [`${tocPrefix}-Language`, lang]] : []),
     ...(languageKey ? [[languageKey, lang]] : []),
   ];
@@ -69,7 +73,7 @@ export function rewriteToc(text, { folder, title, version, lang, tocPrefix, lang
 const notHidden = (path) => !basename(path).startsWith(".") && !path.endsWith(".part");
 
 /**
- * `plan` is releasePlan's (release-pack.mjs), of the section's one folder; `readme` the README's
+ * `plan` is releasePlan's, of the section's one folder; `readme` the README's
  * text, or null to keep English's.
  */
 export async function stagePack(section, lang, { root, plan, readme = null }) {
@@ -95,6 +99,8 @@ export async function stagePack(section, lang, { root, plan, readme = null }) {
   await cp(source, target, { recursive: true, filter: fromSource });
   await cp(lookup, join(target, "Data/Sounds.lua"));
   await cp(sounds, join(target, "Sounds"), { recursive: true, filter: notHidden });
+  // A release writes the team's own list; a build by hand ships the repo's.
+  await cp(process.env.SPOKEN_DEVELOPER_LIST || join(root, DEVELOPER_LIST), join(target, PACK_DEVELOPER_LIST));
   const badge = shape.icon && join(root, shape.icon(lang));
   // A page pack's missing badge stays an error: it would look like English's in the AddOns list.
   // A derived pack's title names its language.
@@ -110,7 +116,7 @@ export async function stagePack(section, lang, { root, plan, readme = null }) {
   if (!keepsCommittedFolder(section, folder)) {
     await writeFile(toc, rewriteToc(text, {
       folder, title, version, lang, tocPrefix: shape.tocPrefix,
-      languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc),
+      languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc), author: plan.toc.author ?? null,
     }));
   }
   return { folder, version };

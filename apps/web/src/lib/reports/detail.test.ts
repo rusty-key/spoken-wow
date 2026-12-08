@@ -9,10 +9,13 @@
 import { describe, expect, it } from "vitest";
 
 import { detailOf, regeneratePath, reportTargetOf, searchPath } from "./detail";
+
 import type { ResultLine as BookLine } from "@/lib/readables/search";
 import type { ResultLine as QuestLine } from "@/lib/search";
 import type { ResultLine as ZoneLine } from "@/lib/places/search";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
+
+const EN = { lang: "enUS", team: null } as const;
 
 const questLine = {
   lineId: "q:374:accept",
@@ -55,7 +58,7 @@ const bookLine = {
 
 describe("detailOf", () => {
   it("names a quest line by its NPC, and says which voice it was cut with", () => {
-    const detail = detailOf("quests", questLine);
+    const detail = detailOf(EN, "quests", questLine);
     expect(detail.heading).toBe("Kobold Camp Cleanup");
     expect(detail.aside).toBe("human male · human-male");
     expect(detail.text).toBe("Those kobolds are a menace.");
@@ -64,7 +67,7 @@ describe("detailOf", () => {
   });
 
   it("links the quest and its speaker into the explorer", () => {
-    const detail = detailOf("quests", questLine);
+    const detail = detailOf(EN, "quests", questLine);
     expect(detail.headingHref).toBe("/quests?q=374&filter=quest");
     expect(detail.speaker).toEqual({
       name: "Marshal Dughan",
@@ -77,7 +80,7 @@ describe("detailOf", () => {
 
   it("heads a quest-less line with its speaker, and names them once", () => {
     const gossip = { ...questLine, source: "gossip", questId: null, questTitle: null } as QuestLine;
-    const detail = detailOf("quests", gossip);
+    const detail = detailOf(EN, "quests", gossip);
     expect(detail.heading).toBe("Marshal Dughan");
     expect(detail.headingHref).toBeNull();
     expect(detail.speakerIsHeading).toBe(true);
@@ -85,19 +88,19 @@ describe("detailOf", () => {
   });
 
   it("says when the audio was made from text that has since changed", () => {
-    expect(detailOf("quests", questLine).stale).toBe(false);
-    expect(detailOf("quests", { ...questLine, stale: true } as QuestLine).stale).toBe(true);
-    expect(detailOf("places", { ...zoneLine, state: "stale" } as ZoneLine).stale).toBe(true);
-    expect(detailOf("readables", bookLine).stale).toBe(false);
+    expect(detailOf(EN, "quests", questLine).stale).toBe(false);
+    expect(detailOf(EN, "quests", { ...questLine, stale: true } as QuestLine).stale).toBe(true);
+    expect(detailOf(EN, "places", { ...zoneLine, state: "stale" } as ZoneLine).stale).toBe(true);
+    expect(detailOf(EN, "readables", bookLine).stale).toBe(false);
   });
 
   it("carries a quest line's flavor, which is what picks one of that race's voices", () => {
     const shaman = { ...questLine, flavor: "shaman" } as QuestLine;
-    expect(detailOf("quests", shaman).aside).toBe("human male shaman · human-male");
+    expect(detailOf(EN, "quests", shaman).aside).toBe("human male shaman · human-male");
   });
 
   it("places a zone line by zone and subzone", () => {
-    const detail = detailOf("places", zoneLine);
+    const detail = detailOf(EN, "places", zoneLine);
     expect(detail.heading).toBe("Razor Hill");
     expect(detail.aside).toBe("Durotar");
     expect(detail.lineId).toBe("s:1411:razor hill");
@@ -105,20 +108,20 @@ describe("detailOf", () => {
   });
 
   it("places a book page in its book", () => {
-    const detail = detailOf("readables", bookLine);
+    const detail = detailOf(EN, "readables", bookLine);
     expect(detail.heading).toBe("The Dusty Tome");
     expect(detail.aside).toBe("page 2 of 4");
     expect(detail.lineId).toBe("b:261");
   });
 
   it("offers no audio for a line that has none, rather than a src that 404s", () => {
-    expect(detailOf("readables", bookLine).audioSrc).toBeNull();
-    expect(detailOf("quests", { ...questLine, hasAudio: false } as QuestLine).audioSrc).toBeNull();
+    expect(detailOf(EN, "readables", bookLine).audioSrc).toBeNull();
+    expect(detailOf(EN, "quests", { ...questLine, hasAudio: false } as QuestLine).audioSrc).toBeNull();
   });
 
   it("reads a rewritten quest line as what it now says, not what the corpus says", () => {
     const rewritten = { ...questLine, override: "Those kobolds are a nuisance." } as QuestLine;
-    expect(detailOf("quests", rewritten).text).toBe("Those kobolds are a nuisance.");
+    expect(detailOf(EN, "quests", rewritten).text).toBe("Those kobolds are a nuisance.");
   });
 
   it("gives an unwritten boss no text and no audio, even with a take from a withdrawn story", () => {
@@ -130,30 +133,30 @@ describe("detailOf", () => {
       file: "36/edwin-vancleef",
       state: "stale",
     } as unknown as BossLine;
-    const detail = detailOf("bosses", unwritten);
+    const detail = detailOf(EN, "bosses", unwritten);
     expect(detail.text).toBeNull();
     expect(detail.audioSrc).toBeNull();
-    expect(detailOf("bosses", { ...unwritten, text: "A story.", state: "current" } as BossLine).audioSrc).toBe(
+    expect(detailOf(EN, "bosses", { ...unwritten, text: "A story.", state: "current" } as BossLine).audioSrc).toBe(
       "/api/bosses/audio/36/edwin-vancleef.mp3",
     );
   });
 
   it("busts the cache with the take a regeneration just wrote", () => {
-    expect(detailOf("places", zoneLine, 7).audioSrc).toBe("/api/places/audio/1411/razor-hill.mp3?v=7");
+    expect(detailOf(EN, "places", zoneLine, 7).audioSrc).toBe("/api/places/audio/1411/razor-hill.mp3?v=7");
   });
 });
 
 describe("searchPath and regeneratePath", () => {
   it("asks each section's own search for exactly the reported line", () => {
-    expect(searchPath("quests", "q:374:accept")).toBe(
+    expect(searchPath(EN, "quests", "q:374:accept")).toBe(
       "/api/quests/search?line=q%3A374%3Aaccept&limit=1",
     );
-    expect(searchPath("places", "z:1411")).toBe("/api/places/search?line=z%3A1411&limit=1");
+    expect(searchPath(EN, "places", "z:1411")).toBe("/api/places/search?line=z%3A1411&limit=1");
   });
 
   it("posts a regeneration to the section that owns the line", () => {
-    expect(regeneratePath("readables")).toBe("/api/readables/regenerate");
-    expect(regeneratePath("quests")).toBe("/api/quests/regenerate");
+    expect(regeneratePath(EN, "readables")).toBe("/api/readables/regenerate");
+    expect(regeneratePath(EN, "quests")).toBe("/api/quests/regenerate");
   });
 });
 

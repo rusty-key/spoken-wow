@@ -23,11 +23,12 @@ import { tellPresser } from "./notify";
 import { pendingChanges, stagedChanges } from "./pending";
 import { isReleaseSection, type LiveTeamPack, type PendingView, type ReleaseSection, type WaitingVersion } from "./sections";
 import { COLUMNS, insertRun, type ReleaseRun } from "./store";
+import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export class ReviewError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 404 | 409 | 502,
+    readonly status: 400 | 404 | 409 | typeof UPSTREAM_FAILED,
   ) {
     super(message);
     this.name = "ReviewError";
@@ -74,12 +75,12 @@ export async function approve(runId: string, actorId: string): Promise<ReleaseRu
   }));
 }
 
-/** launchNew, with a job that could not start as a 502. */
+/** launchNew, with a job that could not start as UPSTREAM_FAILED. */
 async function launched(insert: () => Promise<ReleaseRun>): Promise<ReleaseRun> {
   try {
     return await launchNew(insert);
   } catch (error) {
-    if (error instanceof LaunchError) throw new ReviewError(`It could not start: ${error.message}`, 502);
+    if (error instanceof LaunchError) throw new ReviewError(`It could not start: ${error.message}`, UPSTREAM_FAILED);
     throw error;
   }
 }
@@ -174,6 +175,8 @@ const SELECTED = `(r."takes" is not null and (had."id" is null or had."recorded"
 type WaitingRow = {
   id: string; teamId: string; slug: string; name: string; lang: Lang; section: ReleaseSection; version: string | null;
   requestedBy: string | null; createdAt: Date; error: string | null; approving: boolean; since: Date | null;
+  notes: string | null;
+  icon: Buffer | null;
   /** When its build started, which a queued press does after it was pressed. */
   startedAt: Date;
   selected: boolean;
@@ -207,8 +210,8 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
   const rows = await withTeam(ALL_TEAMS, async (client) => {
     const { rows } = await client.query<WaitingRow>(
       `select r."id", r."teamId", t."slug", t."name", r."lang", r."section", r."version", r."requestedBy",
-              r."createdAt", r."error", r."state" = 'approved' as "approving", ${SINCE} as "since",
-              ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId"
+              r."createdAt", r."error", r."notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
+              ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId", r."icon"
          ${waitingFrom(HAD)} order by r."createdAt"`,
     );
     return rows;
@@ -227,6 +230,8 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
       pressedAt: row.createdAt.toISOString(),
       error: row.error,
       approving: row.approving,
+      notes: row.notes,
+      icon: row.icon ? row.icon.toString("base64") : null,
       pending: await changesOf(row, false),
     });
   }

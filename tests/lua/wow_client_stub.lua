@@ -305,6 +305,8 @@ local function Widget(kind, name)
     function w:SetTexture(t) self.texture = t; self.atlas = nil; return true end
     function w:GetTexture() return self.texture end
     function w:SetAtlas(name) self.atlas = name; self.texture = nil end
+    function w:SetHorizTile(on) self.horizTile = on end
+    function w:SetVertTile(on) self.vertTile = on end
     -- A gradient stays on a texture until another replaces it, as the client keeps it.
     function w:SetGradient(orientation, from, to) self.gradient = { orientation = orientation, from = from, to = to } end
     function w:GetAtlas() return self.atlas end
@@ -455,6 +457,8 @@ local CLIENTS = {
     -- client whose quest log is the modern map-attached one rather than the named QuestLogFrame.
     ["16001"] = { "1.60.1", "70338", 16001, 18 },
     ["11509"] = { "1.15.9", "69109", 11509, 2 },
+    -- Retail on Midnight: the player and its UI only, with content from content packs.
+    ["120105"] = { "12.1.5", "70783", 120105, 1 },
 }
 function M.SetClient(label)
     local c = assert(CLIENTS[label], "unknown client " .. tostring(label))
@@ -508,6 +512,15 @@ function _G.SetCVar(key, value)
     world.cvars[key] = tostring(value)
     table.insert(world.cvarLog, { key, tostring(value) })
 end
+-- The Toggle Sound key binding (Ctrl+S), as every client's FrameXML has it: effects, ambience
+-- and dialog together, keyed on effects, and Master left alone.
+function _G.Sound_ToggleSound()
+    if _G.GetCVar("Sound_EnableAllSound") == "0" then return end
+    local on = _G.GetCVar("Sound_EnableSFX") == "0" and 1 or 0
+    _G.SetCVar("Sound_EnableSFX", on)
+    _G.SetCVar("Sound_EnableAmbience", on)
+    _G.SetCVar("Sound_EnableDialog", on)
+end
 function _G.PlaySoundFile(path, channel)
     if world.missing[path] then return false end
     table.insert(world.played, path)
@@ -531,8 +544,10 @@ function _G.CreateFrame(kind, name, parent, template)
     local f = name and Frame(name) or MakeFrame(nil)
     f.frameType = kind
     f.parent = parent
-    -- The game's inset has its background as a texture of its own.
-    if template == "InsetFrameTemplate" then f.Bg = f:CreateTexture(nil, "BACKGROUND") end
+    -- The game's inset has its background as a texture of its own, tiled.
+    if template == "InsetFrameTemplate" then
+        f.Bg = f:CreateTexture(nil, "BACKGROUND"); f.Bg.horizTile = true; f.Bg.vertTile = true
+    end
     if name then _G[name] = f end
     -- Recorded so a test can ask what a panel built, the way a player reads it: a row is
     -- a control with a label, and a panel that lost one is a setting nobody can reach.
@@ -731,6 +746,34 @@ M.SetClient("16001")
 -- What the Places addon's playback and autoplay files reach for.
 M.chat = {}
 _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) table.insert(M.chat, text) end }
+
+-- EventRegistry as CallbackRegistryMixin keeps it: one callback per owner and event, called with
+-- the owner first.
+local registry = {}
+_G.EventRegistry = {
+    RegisterCallback = function(_, event, func, owner)
+        assert(type(event) == "string", "RegisterCallback 'event' requires string type")
+        assert(type(func) == "function", "RegisterCallback 'func' requires function type")
+        registry[event] = registry[event] or {}
+        owner = owner or {}
+        registry[event][owner] = func
+        return owner
+    end,
+    TriggerEvent = function(_, event, ...)
+        for owner, func in pairs(registry[event] or {}) do func(owner, ...) end
+    end,
+}
+-- SetItemRef as Forever, Classic Era and TBC Anniversary have it: only the "addon" type reaches
+-- an addon, through EventRegistry; any other goes to the item tooltip (M.itemRefShown).
+M.itemRefShown = {}
+function _G.SetItemRef(link, text, button, frame)
+    local linkType = link:match("^([^:]*)")
+    if linkType == "addon" then
+        _G.EventRegistry:TriggerEvent("SetItemRef", link, text, button, frame)
+        return
+    end
+    table.insert(M.itemRefShown, link)
+end
 world.inCombat = false
 function _G.UnitAffectingCombat() return world.inCombat end
 function _G.GetSubZoneText() return world.subZone or "" end
@@ -1424,13 +1467,13 @@ end
 --- Loads exactly what its addon.xml and then Contribute.xml list, in order (a Blizzard-client
 --- .toc's order), then initialises the saved variables the way ADDON_LOADED would.
 function M.LoadSpoken(addonDirectory)
-    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
+    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "Content", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
         "BackgroundSound", "Strings", "Locale/deDE", "Locale/esES", "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN",
         "Locale/zhTW", "Data/DeveloperList", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Feedback" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).
@@ -1441,6 +1484,7 @@ function M.LoadSpoken(addonDirectory)
     env.Addon:InitDB()
     env.Texts:Load()
     env.Interface:Load()
+    env.Content:Load()
     -- The suites time the queue by each module's own gap; the player's pause between lines has
     -- a test of its own (queue_test).
     env.Addon.db.profile.Audio.LineGap = 0

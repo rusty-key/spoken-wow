@@ -3,7 +3,7 @@
 //
 //   node scripts/audio/fetch-encodings.mjs [--lang=deDE] [--team=<slug>] <section>     (LOCAL_DB, SPOKEN_ARCHIVE_URL)
 //
-// --team names the team whose takes it reads; without it, the team with the language's plain packs.
+// --team names the team whose live clips it reads; without it, the team with the language's plain packs.
 //
 // The build encodes only what is missing from its cache, so this turns an hour of oggenc into a
 // download, and the pack ships the same Ogg the site does. Quests' cache (package-audio.sh) is
@@ -16,8 +16,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scriptTeamId } from "../../pipelines/lib/release-team.mjs";
-import { archiveOf, encodesOf, ENCODING_PROFILE as PROFILE } from "../lib/archives.mjs";
+import { packProfile, scriptTeamId } from "../../pipelines/lib/release-team.mjs";
+import { archiveOf, encodesOf } from "../lib/archives.mjs";
 import { archiveBase, downloadVerified, eachParallel } from "../lib/download.mjs";
 
 /** The cache file's name for a take, from its row and its master's path. */
@@ -29,7 +29,7 @@ export function keyOf(section) {
 export async function fillCache(rows, { archive, cache, base, key = keyOf("quests"), fetchImpl = fetch }) {
   const tally = { fetched: 0, cached: 0, noMaster: 0, failed: [] };
   await eachParallel(rows, async (row) => {
-    const master = join(archive, "blobs/takes", row.sha256);
+    const master = join(archive, "blobs", row.prefix ?? "takes", row.sha256);
     if (!existsSync(master)) {
       tally.noMaster++;
       return;
@@ -49,23 +49,27 @@ export async function fillCache(rows, { archive, cache, base, key = keyOf("quest
   return tally;
 }
 
-/** A section's live takes of team `slug` in the language, else of its plain packs' team, with their encodings. */
-export function liveEncodings(database, section, lang, slug = null) {
+/** The team `slug` names in the language, else its plain packs' team, and the profile its packs ship. */
+export function teamEncoding(database, lang, slug = null) {
   const team = scriptTeamId(database, lang, slug);
-  return execFileSync("psql", [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${PROFILE}`, "-v", `team=${team}`, "-f", "-"], {
+  return { team, profile: packProfile(database, lang, team) };
+}
+
+/** A section's live clips of teamEncoding's team, with their encodings in its profile and the archive prefix of their masters. */
+export function liveEncodings(database, section, lang, slug = null) {
+  const { team, profile } = teamEncoding(database, lang, slug);
+  return execFileSync("psql", [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-v", `team=${team}`, "-f", "-"], {
     // The owner connection bypasses row-level security, so the team is named.
-    input: `select t."sha256", e."encodedSha256" from "take" t
-              join "take_encoding" e on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = :'profile'
-             where t."source" = :'source' and t."lang" = :'lang' and t."isCurrent"
-               and t."teamId" = :'team'::uuid`,
+    input: `select t."sha256", e."encodedSha256", t."recorded" from live_clip(:'source', :'lang', :'team'::uuid) t
+              join "take_encoding" e on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = :'profile'`,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   })
     .split("\n")
     .filter(Boolean)
     .map((line) => {
-      const [sha256, encodedSha256] = line.split("\t");
-      return { sha256, encodedSha256 };
+      const [sha256, encodedSha256, recorded] = line.split("\t");
+      return { sha256, encodedSha256, prefix: recorded === "t" ? "recordings" : "takes" };
     });
 }
 
@@ -86,7 +90,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const rows = liveEncodings(database, section, lang, team);
   const tally = await fillCache(rows, {
     archive: archiveOf(section),
-    cache: encodesOf(section, lang),
+    cache: encodesOf(section, lang, teamEncoding(database, lang, team).profile),
     base: archiveBase(base),
     key: keyOf(section),
   });

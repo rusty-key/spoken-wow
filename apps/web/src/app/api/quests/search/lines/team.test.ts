@@ -1,6 +1,6 @@
 /**
- * "Regenerate everything matching" as another team: `?team=<slug>` counts that team's voiced
- * files as voiced. No session. The language is given its own text for one line, since an
+ * "Regenerate everything matching" across a language's teams: a request counts the files of the
+ * team it acts in, and any other team is a 404. No session. The language is given its own text for one line, since an
  * untranslated line is never a gap.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
@@ -11,6 +11,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
+// Past Backstage's door, as a maintainer of some other language: still not one who works in these.
+vi.mock("@/lib/backstage", () => ({ backstageDenied: async () => null }));
 
 const { closeDb } = await import("@/lib/db");
 const { audioRelPath } = await import("@/lib/audio");
@@ -71,16 +73,57 @@ afterEach(async () => {
 
 afterAll(closeDb);
 
-async function matched(team?: string): Promise<number> {
+function ask(team?: string): Promise<Response> {
   const url = `https://example.com/api/quests/search/lines?lang=${lang}&state=missing&line=${encodeURIComponent(line.lineId)}${team ? `&team=${team}` : ""}`;
-  const response = await GET(new NextRequest(url));
+  return GET(new NextRequest(url));
+}
+
+async function matched(team?: string): Promise<number> {
+  const response = await ask(team);
   expect(response.status).toBe(200);
   return ((await response.json()) as { matched: number }).matched;
 }
 
-describe("GET /api/quests/search/lines?team=", () => {
-  it("counts a file the named team has voiced as voiced", async () => {
-    expect(await matched(slug)).toBe(0);
-    expect(await matched()).toBe(1);
+describe("GET /api/quests/search/lines across teams", () => {
+  it("counts a file the team the request acts in has voiced as voiced", async () => {
+    expect(await asTeam(lang, b, () => matched(slug))).toBe(0);
+    expect(await asTeam(lang, a, () => matched())).toBe(1);
+  });
+
+  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
+    expect((await asTeam(lang, b, () => ask())).status).toBe(404);
+    expect((await asTeam(lang, a, () => ask(slug))).status).toBe(404);
+    expect((await ask()).status).toBe(404);
+  });
+});
+
+describe("GET /api/quests/search/lines?nonarrator=1", () => {
+  it("leaves out the lines the team's roster gives the narrator, and only those", async () => {
+    // B reads gameobjects with the narrator and items with an NPC voice of its own.
+    await asSystem.query(
+      `insert into "voice" ("teamId", "name", "race", "gender")
+       values ($1, 'narrator-male', 'narrator', 'male'), ($1, 'test-bitem', 'item', 'male')
+       on conflict do nothing`,
+      [b],
+    );
+    await asSystem.query(
+      `insert into "voice_assignment" ("teamId", "race", "voice") values ($1, 'gameobject', 'narrator-male'), ($1, 'item', 'test-bitem')
+       on conflict ("teamId", "race", coalesce("gender", ''), coalesce("flavor", '')) do update set "voice" = excluded."voice"`,
+      [b],
+    );
+    const matching = async (extra: string) => {
+      const url = `https://example.com/api/quests/search/lines?lang=${lang}&team=${slug}&source=accept,progress,complete${extra}`;
+      return ((await (await asTeam(lang, b, () => GET(new NextRequest(url)))).json()) as { matched: number }).matched;
+    };
+    const asB = (await asTeam(lang, b, () => corpus(lang))).lines.filter((each) => each.source !== "gossip");
+    const narrator = asB.filter((each) => each.voice === "narrator-male");
+    const directionOnly = asB.filter(
+      (each) => each.voice !== "narrator-male" && each.text.replace(/<[A-Z][^<>]*>/g, "").trim() === "",
+    );
+
+    expect(narrator.length).toBeGreaterThan(0);
+    expect(narrator.every((each) => each.npcType === "gameobject")).toBe(true);
+    expect(asB.some((each) => each.voice === "test-bitem")).toBe(true);
+    expect(await matching("&nonarrator=1")).toBe((await matching("")) - narrator.length - directionOnly.length);
   });
 });

@@ -232,8 +232,23 @@ describe("the review page's lists", () => {
     expect(await waitingCount()).toBe(1);
     expect(waits[0]).toMatchObject({ id, team: { id: second, slug }, lang: "frFR", section: "places", version: "1.0.0", approving: false });
     expect(waits[0].pending).toMatchObject({ count: 2, changes: [], people: [{ id: null, count: 2 }] });
+    expect(waits[0].notes).toBeNull();
     // The lines come when the dialog opens.
     expect((await waitingLines(id))?.changes.map((c) => c.file).sort()).toEqual(["review-test-ours-1", "review-test-ours-2"]);
+  });
+
+  it("shows a waiting version's notes, which go live with it", async () => {
+    const id = await waiting();
+    await asSystem.query(`update "release_run" set "notes" = 'Nouvelles voix à Elwynn' where "id" = $1`, [id]);
+    expect((await waitingReviews())[0].notes).toBe("Nouvelles voix à Elwynn");
+  });
+
+  it("shows the icon a waiting version was built with, whatever the team has set since", async () => {
+    const id = await waiting();
+    expect((await waitingReviews())[0].icon).toBeNull();
+    const tga = Buffer.alloc(18 + 64 * 64 * 4, 7);
+    await asSystem.query(`update "release_run" set "icon" = $2 where "id" = $1`, [id, tga]);
+    expect((await waitingReviews())[0].icon).toBe(tga.toString("base64"));
   });
 
   it("counts what the version was built from: the takes live when it was pressed, not those cut since", async () => {

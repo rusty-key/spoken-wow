@@ -68,6 +68,7 @@ export default function RegenerateDialog({ pending, status, onConfirm, onCancel 
 
   const { estimate, label } = pending;
   const pinned = pending.pinnedEstimate ?? null;
+  const local = status?.provider === "voicestudio";
   const total = (count: "lines" | "files" | "characters") => estimate[count] + (pinned?.[count] ?? 0);
   const skips = SKIP_REASONS.flatMap((why) => {
     const count = pending.skipped?.[why] ?? 0;
@@ -83,7 +84,7 @@ export default function RegenerateDialog({ pending, status, onConfirm, onCancel 
     : subscription
       ? subscription.characterLimit - subscription.characterCount
       : null;
-  const cost = dollars ? estimate.usd : estimate.credits;
+  const cost = local ? null : dollars ? estimate.usd : estimate.credits;
   const overBudget = remaining !== null && cost !== null && cost > remaining;
   const amount = (value: number) => (dollars ? usd(value) : fill(t.credits, { n: n(value) }));
 
@@ -171,7 +172,12 @@ export default function RegenerateDialog({ pending, status, onConfirm, onCancel 
           </div>
         )}
 
-        {dollars ? (
+        {local ? (
+          <p className="text-muted-foreground text-xs">
+            VoiceStudio runs on your own service, so Spoken cannot provide a provider cost
+            estimate. Each completed take is recorded in history.
+          </p>
+        ) : dollars ? (
           <p className="text-muted-foreground text-xs">
             {estimate.rate.unknown
               ? fill(t.unknownPrice, { model: estimate.rate.modelId ?? t.thisModel })

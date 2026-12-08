@@ -1,0 +1,230 @@
+import type { ReviewStatus } from "./groups";
+import type { Weight } from "./judging";
+import type { PreviewMetrics } from "./limits";
+
+/**
+ * A clip's measurements (scripts/voice_measure.py): openSMILE's eGeMAPS functionals, and the
+ * s-level, room tail and speech level a preview is chosen by. Any part the helper could not
+ * measure is absent; imported previews may carry only the last three.
+ */
+export type Measures = PreviewMetrics & {
+  f0Hz?: number;
+  f0RangeSt?: number;
+  hnrDb?: number;
+  jitter?: number;
+  shimmerDb?: number;
+  alphaRatioDb?: number;
+  hammarbergDb?: number;
+  h1h2Db?: number;
+  f1Hz?: number;
+  f2Hz?: number;
+  f3Hz?: number;
+  loudness?: number;
+  voicedPerSec?: number;
+  durationSec?: number;
+  pauseRate?: number;
+  pauseMeanSec?: number;
+  f0SdSt?: number;
+  phraseEndSt?: number;
+  loudnessSdDb?: number;
+};
+
+export type DesignPreview = { generatedVoiceId: string; sha256: string; measures: Measures | null };
+
+export type DesignSample = {
+  position: number;
+  sha256: string;
+  lineId: string;
+  text: string;
+  npcName: string | null;
+  characters: number | null;
+  credits: number | null;
+  /** When this line was voiced; absent on a line not stored yet. */
+  voicedAt?: string;
+};
+
+export type ClipMark = "good" | "off";
+
+/**
+ * A verdict's marks on the sample lines as it heard them. A line voiced after the verdict is
+ * another take, and a position the version no longer has names a line that is gone.
+ */
+export function heldSampleMarks(
+  review: { createdAt: string; clips: Record<string, ClipMark> } | undefined,
+  design: { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null },
+): Record<string, ClipMark> {
+  if (!review) return {};
+  const held = new Set(
+    design.samples
+      .filter((sample) => {
+        const voiced = sample.voicedAt ?? design.sampledAt;
+        return !voiced || review.createdAt >= voiced;
+      })
+      .map((sample) => `sample:${sample.position}`),
+  );
+  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
+}
+
+/** A player's answer to "Does this fit the character?" on /listen. */
+export type Verdict = "fits" | "close" | "off" | "skip";
+
+export const VERDICTS: readonly Verdict[] = ["fits", "close", "off", "skip"];
+
+/** The player's answer as a model reads it: prompt text, so English whatever the page's language. */
+export const VERDICT_PROMPT: Record<Verdict, string> = { fits: "Fits", close: "Close", off: "Doesn't fit", skip: "Skipped" };
+
+/** What a note is named by across the page, the stored summary and the verdict's picks. */
+export const noteKey = (showingId: number, voter: string) => `${showingId}|${voter}`;
+
+export type FeedbackNote = {
+  /** `u:<userId>` or `a:<uuid>`: what Hide names the note by. */
+  voter: string;
+  /** The account's name; null for an anonymous voter. */
+  who: string | null;
+  verdict: Verdict;
+  note: string;
+  at: string;
+};
+
+/** One press of Show to players and the votes players gave in it. */
+export type Showing = {
+  id: number;
+  createdAt: string;
+  createdByName: string | null;
+  counts: Record<Verdict, number>;
+  /** Newest first; hidden notes are left out, their verdicts still counted. */
+  notes: FeedbackNote[];
+  /** The lines players heard and voted on; null for a round from before they were kept. */
+  samples: ShownLine[] | null;
+  /** The version has been voiced again since: its votes are about `samples`, not its lines now. */
+  linesChanged: boolean;
+};
+
+/** Every visible note of a version's rounds, newest first, with its key. */
+export function notesOf(showings: readonly Pick<Showing, "id" | "notes">[]): { key: string; note: FeedbackNote }[] {
+  return showings
+    .flatMap((showing) => showing.notes.map((note) => ({ key: noteKey(showing.id, note.voter), note })))
+    .sort((a, b) => b.note.at.localeCompare(a.note.at));
+}
+
+export type ShownLine = { sha256: string; text: string | null; npcName: string | null };
+
+/** One theme of players' notes, rated by how much it can direct the next version. */
+export type FeedbackCategory = {
+  name: string;
+  /** What these players want, in one or two sentences. */
+  summary: string;
+  usefulness: Weight;
+  why: string;
+  /** Its notes, as `<showingId>|<voter>`. */
+  notes: string[];
+};
+
+/** Claude's summary of a version's players' notes. */
+export type FeedbackSummary = {
+  /** Most useful first. */
+  categories: FeedbackCategory[];
+  /** Every note Claude read, by `<showingId>|<voter>`, as it read then: one in no category was left out. */
+  read: Record<string, string>;
+  createdByName: string | null;
+  createdAt: string;
+};
+
+/** A player's note a reviewer picked to act on, as it read when picked. */
+export type PlayerNote = { verdict: Verdict; note: string };
+
+/** Who compared the takes in What's different: Gemini listens, Claude reads a picture and numbers. */
+export type Judge = "gemini" | "claude";
+
+export const JUDGES: readonly Judge[] = ["gemini", "claude"];
+
+export const JUDGE_NAME: Record<Judge, string> = { gemini: "Gemini", claude: "Claude" };
+
+export const JUDGE_KEY: Record<Judge, "gemini" | "anthropic"> = { gemini: "gemini", claude: "anthropic" };
+
+/**
+ * A What's different finding added to a verdict: how the version's take sounds next to the live
+ * take. A description of the version, never a wish: "slower" here means the reviewer may want faster.
+ */
+export type Observation = {
+  by: Judge;
+  note: string;
+  /** Claude's suggested prompt changes, if it was Claude. */
+  fixes?: string[];
+};
+
+export type Review = {
+  id: number;
+  status: ReviewStatus;
+  note: string;
+  bestPreview: number | null;
+  /** `sample:<n>` or `preview:<n>`. */
+  clips: Record<string, ClipMark>;
+  players: PlayerNote[];
+  observations: Observation[];
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+};
+
+export type Design = {
+  id: string;
+  lang: string;
+  slot: string;
+  version: number;
+  prompt: string;
+  previewText: string;
+  previews: DesignPreview[];
+  chosenPreview: number | null;
+  voiceId: string | null;
+  voiceName: string | null;
+  holderId: string | null;
+  holderName: string | null;
+  voiceDeletedAt: string | null;
+  sampleModel: string | null;
+  analysisId: string | null;
+  /** The designer's note on the version, such as which preview was saved and why. */
+  note: string | null;
+  /** Gemini's description of the voice: its archetype and, for a revision, what it heard. */
+  analysis: Record<string, unknown> | null;
+  samples: DesignSample[];
+  sampledAt: string | null;
+  /** Oldest first: the last is the version's verdict. */
+  reviews: Review[];
+  /** Whether players hear this version on /listen now: its slot's newest showing is of it. */
+  isPublic: boolean;
+  /** Shown, then voiced again: players still hear the lines it had when shown, until it is shown again. */
+  playersHearOlderLines: boolean;
+  /** Newest first. */
+  showings: Showing[];
+  feedbackSummary: FeedbackSummary | null;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+};
+
+/** What Gemini said about one recording. Free-form strings beyond the ones the page shows. */
+export type GeminiVoice = {
+  archetype?: string;
+  voice_design_prompt: string;
+  preview_text: string;
+  [field: string]: string | undefined;
+};
+
+export type GeminiResult = {
+  voices: Record<string, GeminiVoice>;
+  rankings?: Record<string, string[]>;
+  same_actor_guess?: string;
+};
+
+export type Analysis = {
+  id: string;
+  group: string;
+  /** Letter Gemini heard to the slot it was. */
+  labels: Record<string, string>;
+  result: GeminiResult;
+  measurements: Record<string, Measures> | null;
+  model: string;
+  createdByName: string | null;
+  createdAt: string;
+};

@@ -30,6 +30,7 @@ const encode = vi.hoisted(() => ({ encodeMissingForPack: vi.fn() }));
 vi.mock("@/lib/takes/encode", () => encode);
 
 import { GET, POST } from "./route";
+import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 let user: Awaited<ReturnType<typeof testUser>>;
 let fr: Awaited<ReturnType<typeof ownTeam>>;
@@ -131,12 +132,12 @@ describe("release route", () => {
     }
   });
 
-  it("answers 502 with the reason when the job cannot start, and frees the lock", async () => {
+  it("answers an upstream failure with the reason when the job cannot start, and frees the lock", async () => {
     vi.stubEnv("SPOKEN_RELEASE_ENV", "/srv/spoken/shared/release.env");
     try {
       droplet.startDropletRun.mockRejectedValueOnce(new Error("spawn setsid ENOENT"));
       const failed = await press("frFR", { section: "bosses" });
-      expect(failed.status).toBe(502);
+      expect(failed.status).toBe(UPSTREAM_FAILED);
       expect((await failed.json()).error).toBe("spawn setsid ENOENT");
       expect((await press("frFR", { section: "bosses" })).status).toBe(202);
     } finally {
@@ -144,10 +145,10 @@ describe("release route", () => {
     }
   });
 
-  it("answers 502 without dispatching when encoding the missing takes throws, and frees the lock", async () => {
+  it("answers an upstream failure without dispatching when encoding the missing takes throws, and frees the lock", async () => {
     encode.encodeMissingForPack.mockRejectedValueOnce(new Error("connection terminated"));
     const failed = await press("frFR", { section: "quests" });
-    expect(failed.status).toBe(502);
+    expect(failed.status).toBe(UPSTREAM_FAILED);
     expect((await failed.json()).error).toBe("connection terminated");
     expect(github.dispatchRelease).not.toHaveBeenCalled();
     const { recent } = await (await read("frFR")).json();
@@ -179,10 +180,10 @@ describe("release route", () => {
     }
   });
 
-  it("answers 502 with the reason when dispatch throws, and the next press works", async () => {
+  it("answers an upstream failure with the reason when dispatch throws, and the next press works", async () => {
     github.dispatchRelease.mockRejectedValueOnce(new Error("GitHub answered 403: nope"));
     const failed = await press("frFR", { section: "quests" });
-    expect(failed.status).toBe(502);
+    expect(failed.status).toBe(UPSTREAM_FAILED);
     expect((await failed.json()).error).toBe("GitHub answered 403: nope");
     const { recent } = await (await read("frFR")).json();
     expect(recent[0]).toMatchObject({ state: "failed", error: "GitHub answered 403: nope" });
@@ -328,6 +329,38 @@ describe("release route", () => {
       expect(refused.status).toBe(409);
       expect((await refused.json()).error).toBe(CLOSED);
       expect(await runsOf(team)).toEqual([]);
+    });
+  });
+
+  describe("a voice actor team", () => {
+    let team = "";
+    let actor: Awaited<ReturnType<typeof testUser>>;
+
+    beforeEach(async () => {
+      team = await newTeamIn("frFR", false, "release-va", "va");
+      actor = await testUser("test-release-va");
+      await makeAdminFor(actor.id, "frFR", team);
+      vi.stubEnv("SPOKEN_TEAM_RELEASES", "1");
+      vi.stubEnv("SPOKEN_RELEASE_ENV", "/srv/spoken/shared/release.env");
+    });
+
+    afterEach(async () => {
+      who.id = user.id;
+      vi.unstubAllEnvs();
+      await asSystem.query(`delete from "release_run" where "teamId" = $1`, [team]);
+      await dropTeam(team);
+      await actor.cleanup();
+      forgetTeams();
+    });
+
+    const pressAs = (section: string) => {
+      who.id = actor.id;
+      return asActor(actor.id, () => press("frFR", { section }));
+    };
+
+    it.each(["quests", "places", "readables", "bosses"])("releases %s, encoding its own recordings first", async (section) => {
+      expect((await pressAs(section)).status).toBe(202);
+      expect(encode.encodeMissingForPack).toHaveBeenCalledWith(section, "frFR", team);
     });
   });
 });

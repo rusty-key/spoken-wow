@@ -142,6 +142,7 @@ L.STYLE_PREVIEW_HIDE = "Ocultar"
 L.OPT_LINKS_TITLE = "Enlaces"
 L.OPT_LINKS_WEBSITE = "Sitio web"
 L.OPT_LINKS_TIP = "Haz clic para seleccionar la dirección y luego Ctrl+C para copiarla."
+L.OPT_LINKS_DONATE = "Apoyar a %s"
 
 -- Modules
 L.OPT_PARTS_TITLE = "Qué lee Spoken"
@@ -300,3 +301,7 @@ L.REASON_COMPENDIUM_OFF = "Activa «Misiones», «Lugares» o «Lecturas» en «
 L.REASON_MODULE_OFF_FMT = "Activa «%1$s» en «Qué lee Spoken» para usar esto."
 L.WAITING_TITLE = "A continuación"
 L.DIALOGUE_REPORT_PROBLEM = "Informar de un problema"
+L.FEEDBACK_INVITE_FMT = "Danos tu opinión sobre las próximas voces: %s"
+L.CONTENT_NEEDS_UPDATE = "%s necesita una versión más reciente de Spoken. Actualiza Spoken para usarlo."
+L.FEEDBACK_HELP = "Opinión sobre las próximas voces"
+L.OPT_HIDE_FEEDBACK = "Ocultar opinión sobre voces"

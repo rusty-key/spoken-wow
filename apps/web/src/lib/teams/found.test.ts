@@ -11,7 +11,7 @@ import { addLanguage, describeNew } from "@/lib/languages/store";
 import { TeamError } from "./admin";
 import { afterFounded, foundTeam, languageBranch, slugFor, type FoundInput, type Founded } from "./found";
 import { forgetTeams } from "./store";
-import { asSystem, dropTeam, plainTeam, systemRows, testUser } from "./testing";
+import { asSystem, dropTeam, newTeamIn, plainTeam, systemRows, testUser } from "./testing";
 
 let actor: Awaited<ReturnType<typeof testUser>>;
 let requester: Awaited<ReturnType<typeof testUser>>;
@@ -103,6 +103,9 @@ describe("slugFor", () => {
     expect(slugFor("  Équipe 2!! ", "frFR")).toBe("quipe-2");
     expect(slugFor("2 Fast", "frFR")).toBe("frfr");
     expect(slugFor("a".repeat(60), "frFR")).toHaveLength(37);
+    // Its address reads a page's name as that page.
+    expect(slugFor("Quests", "deDE")).toBe("quests-team");
+    expect(slugFor("Crew", "deDE")).toBe("crew");
   });
 });
 
@@ -181,8 +184,16 @@ describe("foundTeam, new language", () => {
     expect(await systemRows(`select 1 from "language" where "code" = $1`, [lang])).toHaveLength(0);
   });
 
-  it("refuses English", async () => {
-    await expect(found(input("enUS", { language: null }))).rejects.toSatisfy(refused(400));
+  it("adds a team to English beside its first, which keeps the plain packs", async () => {
+    const english = await plainTeam("enUS");
+    const founded = await found(input("enUS", { language: null }));
+    expect(founded).toMatchObject({ branch: "add-team", granted: ["admin"] });
+    expect(
+      await systemRows(`select "teamId", "packName" from "team_language" where "lang" = 'enUS' order by "packName"`),
+    ).toEqual([
+      { teamId: english, packName: "plain" },
+      { teamId: founded.teamId, packName: "slug" },
+    ]);
   });
 });
 
@@ -263,6 +274,19 @@ describe("foundTeam, a known language", () => {
       ]),
     ).toEqual([{ modelId: "eleven_v3" }]);
     expect(await voices(founded.teamId)).toEqual(await voices(a));
+  });
+
+  it("starts a team joining English from its first team's model settings and lexicon when asked to copy", async () => {
+    const english = await plainTeam("enUS");
+    const founded = await found(input("enUS", { language: null, settings: "copy" }));
+    const settings = (team: string) =>
+      systemRows(`select "modelId", "voiceSettings" from "generation_setting" where "teamId" = $1`, [team]);
+    const lexicon = (team: string) =>
+      systemRows(`select "entries", "dictionaryId" from "pronunciation_lexicon" where "teamId" = $1`, [team]);
+    expect(await settings(founded.teamId)).toEqual(await settings(english));
+    const [copied] = await lexicon(founded.teamId);
+    const [first] = await lexicon(english);
+    expect(copied).toEqual({ entries: first.entries, dictionaryId: null });
   });
 
   it.each(["fresh", "copy"] as const)("gives a %s team none of the other team's audio", async (settings) => {
@@ -365,5 +389,45 @@ describe("foundTeam, a known language", () => {
     const founded = await found(input(lang, { language: { name: "Renamed", native: "Renamed" } }));
     expect(founded.branch).toBe("add-team");
     expect(langName(lang)).toBe("Xq Old");
+  });
+});
+
+describe("foundTeam, voice actors", () => {
+  it("founds a voice actor team beside the plain one, with no voices, roster or settings", async () => {
+    const english = await plainTeam("enUS");
+    const founded = await found(input("enUS", { language: null, kind: "va", official: true, adminId: null }));
+    try {
+      const [team] = await systemRows<{ kind: string; official: boolean }>(`select "kind", "official" from "team" where "id" = $1`, [founded.teamId]);
+      expect(team).toEqual({ kind: "va", official: true });
+      const [placed] = await systemRows<{ packName: string }>(`select "packName" from "team_language" where "teamId" = $1`, [founded.teamId]);
+      expect(placed.packName).toBe("slug");
+      for (const table of ["voice", "voice_assignment", "generation_setting"]) {
+        expect(await systemRows(`select 1 from "${table}" where "teamId" = $1`, [founded.teamId])).toHaveLength(0);
+      }
+      expect(await systemRows(`select 1 from "voice" where "teamId" = $1`, [english])).not.toHaveLength(0);
+    } finally {
+      await dropTeam(founded.teamId);
+    }
+  });
+
+  it("gives an AI team joining a voice-actor-only language English's roster when it asks to copy", async () => {
+    const lang = code();
+    await inTransaction((client) => addLanguage(client, describeNew(lang, "Xq Va", "Xq Va"), actor.id));
+    forgetLanguages();
+    await loadLanguages();
+    const adopted = await plainTeam(lang);
+    teams.add(adopted);
+    await asSystem.query(`delete from "team_language" where "teamId" = $1 and "lang" = $2`, [adopted, lang]);
+    const va = await newTeamIn(lang, true, "xq-va", "va");
+    teams.add(va);
+    const founded = await found(input(lang, { settings: "copy" }));
+    expect(await systemRows(`select 1 from "voice" where "teamId" = $1`, [founded.teamId])).not.toHaveLength(0);
+    expect(founded.from).toBeNull();
+  });
+
+  it("founds an AI team by default", async () => {
+    const founded = await found(input("enUS", { language: null }));
+    const [team] = await systemRows<{ kind: string }>(`select "kind" from "team" where "id" = $1`, [founded.teamId]);
+    expect(team.kind).toBe("ai");
   });
 });

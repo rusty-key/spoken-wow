@@ -5,11 +5,12 @@ import {
   buildFishPayload,
   fishSpeech,
   fishText,
-  paragraphs,
-  PARAGRAPH_PAUSE_SEC,
+  JOIN_PAUSE_SEC,
+  requestParts,
   readTimedStream,
   type FishSpeechRequest,
 } from "./fish-tts";
+import { sse, stream } from "./fish-testing";
 
 const NPC = { audio: Buffer.from("npc-clip"), text: "Well met, traveller." };
 const NARRATOR = { audio: Buffer.from("narrator-clip"), text: "The dwarf nods." };
@@ -40,34 +41,6 @@ function stub(response: Response) {
   }) as unknown as typeof globalThis.fetch;
   return { calls, fetchImpl };
 }
-
-type Segment = { text: string; start: number; end: number };
-type StreamEvent = {
-  audio: string;
-  seq?: number;
-  offset?: number;
-  segments?: Segment[] | null;
-  duration?: number;
-};
-
-/** fish.audio's with-timestamp answer: one SSE `message` per audio chunk. */
-function sse(events: StreamEvent[]): string {
-  return events
-    .map(({ audio, seq = 0, offset = 0, segments = null, duration = 1 }) => {
-      const payload = {
-        audio_base64: Buffer.from(audio).toString("base64"),
-        content: "",
-        alignment: segments ? { segments, audio_duration: duration } : null,
-        chunk_seq: seq,
-        chunk_audio_offset_sec: offset,
-      };
-      return `event: message\ndata: ${JSON.stringify(payload)}\n\n`;
-    })
-    .join("");
-}
-
-const stream = (events: StreamEvent[]) =>
-  new Response(sse(events), { status: 200, headers: { "content-type": "text/event-stream" } });
 
 const audio = () =>
   stream([{ audio: "ID3fish-mp3", segments: [{ text: "Hiccup", start: 0.1, end: 0.4 }] }]);
@@ -128,14 +101,11 @@ describe("a request", () => {
     expect(Buffer.from(body.references[0].audio).toString()).toBe("npc-clip");
   });
 
-  it("reports the bytes it is billed for, tags included and counted as UTF-8", async () => {
+  it("reports the bytes it is billed for, counted as UTF-8", async () => {
     const { fetchImpl } = stub(audio());
     const russian = { ...SOLO, turns: [{ text: "Привет", speaker: 0 }] };
     const result = await fishSpeech(russian, { ...OPTIONS, fetchImpl });
     expect(result.ok && result.bytes).toBe(12);
-
-    const dialogue = await fishSpeech(DIALOGUE, { ...OPTIONS, fetchImpl: stub(audio()).fetchImpl });
-    expect(dialogue.ok && dialogue.bytes).toBe(Buffer.byteLength(fishText(DIALOGUE)));
   });
 
   it("is refused without a key, before anything is sent", async () => {
@@ -188,7 +158,7 @@ describe("a failure", () => {
   });
 });
 
-describe("a line of several paragraphs", () => {
+describe("a line of several paragraphs or voices", () => {
   const BROKEN: FishSpeechRequest = {
     turns: [
       { text: "Take this to Ironforge.\nMind the road.", speaker: 0 },
@@ -199,36 +169,54 @@ describe("a line of several paragraphs", () => {
     settings: SETTINGS,
   };
 
-  it("is one request per paragraph, each with only the voices it uses", () => {
-    const parts = paragraphs(BROKEN);
+  it("is one request per paragraph and per voice, each with only the voice it uses", () => {
+    const parts = requestParts(BROKEN);
     expect(parts.map((part) => part.turns)).toEqual([
       [{ text: "Take this to Ironforge.", speaker: 0 }],
-      [
-        { text: "Mind the road.", speaker: 0 },
-        { text: "He hands you a letter.", speaker: 1 },
-        { text: "Go.", speaker: 0 },
-      ],
+      [{ text: "Mind the road.", speaker: 0 }],
+      [{ text: "He hands you a letter.", speaker: 0 }],
+      [{ text: "Go.", speaker: 0 }],
     ]);
-    expect(parts.map((part) => part.references)).toEqual([[NPC], [NPC, NARRATOR]]);
+    expect(parts.map((part) => part.references)).toEqual([[NPC], [NPC], [NARRATOR], [NPC]]);
   });
 
-  it("renumbers a paragraph's voices from 0, so one spoken by the narrator alone is bare", () => {
-    const parts = paragraphs({
+  it("sends no request with a speaker tag in it, so no voice change is left to fish.audio", () => {
+    const line: FishSpeechRequest = {
+      ...DIALOGUE,
+      turns: [
+        { text: "빛이시여... 아드님과 꼭 닮았군요...", speaker: 0 },
+        { text: "잠시 말을 멈추는 그레이슨 섀도브레이커 경", speaker: 1 },
+        { text: "이 조각상은 분명 축복받았습니다.", speaker: 0 },
+      ],
+    };
+    expect(requestParts(line).map(fishText)).toEqual([
+      "빛이시여... 아드님과 꼭 닮았군요...",
+      "잠시 말을 멈추는 그레이슨 섀도브레이커 경",
+      "이 조각상은 분명 축복받았습니다.",
+    ]);
+  });
+
+  it("keeps one voice's turns together when nothing breaks them", () => {
+    const parts = requestParts({
       ...DIALOGUE,
       turns: [
         { text: "Take this.", speaker: 0 },
-        { text: "\nHe hands you a letter.", speaker: 1 },
+        { text: "Go.", speaker: 0 },
       ],
     });
-    expect(parts[1]).toMatchObject({ turns: [{ text: "He hands you a letter.", speaker: 0 }], references: [NARRATOR] });
-    expect(fishText(parts[1])).toBe("He hands you a letter.");
+    expect(parts.map((part) => part.turns)).toEqual([
+      [
+        { text: "Take this.", speaker: 0 },
+        { text: "Go.", speaker: 0 },
+      ],
+    ]);
   });
 
-  it("is left whole when there is no break", () => {
-    expect(paragraphs(DIALOGUE)).toEqual([DIALOGUE]);
+  it("is left whole for one voice with no break", () => {
+    expect(requestParts(SOLO)).toEqual([SOLO]);
   });
 
-  it("is spoken in turn and joined with the paragraph pause, billed for every part", async () => {
+  it("is spoken in turn and joined with the pause, billed for every part", async () => {
     const calls: string[] = [];
     const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
       const body = decode(init.body as Uint8Array) as { text: string };
@@ -241,12 +229,9 @@ describe("a line of several paragraphs", () => {
 
     const result = await fishSpeech(BROKEN, { ...OPTIONS, fetchImpl, stitch });
 
-    expect(calls).toEqual([
-      "Take this to Ironforge.",
-      "<|speaker:0|>Mind the road.<|speaker:1|>He hands you a letter.<|speaker:0|>Go.",
-    ]);
+    expect(calls).toEqual(["Take this to Ironforge.", "Mind the road.", "He hands you a letter.", "Go."]);
     expect(result.ok && String(result.audio)).toBe(
-      `mp3:${calls[0]}|mp3:${calls[1]}@${PARAGRAPH_PAUSE_SEC}`,
+      `${calls.map((text) => `mp3:${text}`).join("|")}@${JOIN_PAUSE_SEC}`,
     );
     expect(result.ok && result.bytes).toBe(calls.reduce((n, text) => n + Buffer.byteLength(text), 0));
   });
@@ -461,7 +446,7 @@ describe("the times fish.audio streams", () => {
     expect(result.ok && result.timing?.words).toEqual([
       { word: "Take", start: 0.06 },
       { word: "this.", start: 0.3 },
-      { word: "Go.", start: expect.closeTo(1.5 + PARAGRAPH_PAUSE_SEC + 0.06) },
+      { word: "Go.", start: expect.closeTo(1.5 + JOIN_PAUSE_SEC + 0.06) },
     ]);
   });
 

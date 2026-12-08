@@ -2,10 +2,16 @@
 // One section and language onto the Manager channel, with no clips on this machine and no zip:
 // pointers for the clips, the pack's generated files from the database, then the publish.
 //
-//   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
+//   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
+//
+// --notes names a markdown file of what the release tells players, which every pack it changes
+// carries on the channel for the Manager to show.
+//
+// --icon names the team's icon file the release writes over the packs' own, as the site recorded
+// it for the run; an empty --icon= ships the default. Without it, the icon the team has set now.
 //
 // --team names the team the release builds for, which the site passes; without it, the
-// language's only team, and a language with several is refused. Every step reads that team's live takes (SPOKEN_RELEASE_TEAM,
+// language's only team, and a language with several is refused. Every step reads that team's live clips (SPOKEN_RELEASE_TEAM,
 // pipelines/lib/release-team.mjs).
 //
 // --stage publishes without listing: blobs and manifests go up, no index changes, and what a
@@ -28,12 +34,15 @@ import { loadEnv } from "../../pipelines/lib/env.mjs";
 import { parseFrontmatter, forStore } from "../lib/frontmatter.mjs";
 import { PUBLISHERS_DIR } from "../lib/packs.mjs";
 import { errorText, publishFromEnv } from "./channel.mjs";
+import { shippedGuids, writeDeveloperList } from "./developers.mjs";
+import { applyIcon, teamIcon } from "./pack-icon.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
-import { languageNames, releaseTeam } from "./release-team.mjs";
+import { languageNames, liveActors, releaseTeam } from "./release-team.mjs";
 import { stagePack, stagedWithTakes } from "./stage-pack.mjs";
 
+const NOTES_MAX = 5000;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const LOOKUPS = {
@@ -53,22 +62,34 @@ const [section, lang, ...flags] = process.argv.slice(2);
 const quests = section === "quests";
 const bump = flags.find((flag) => flag.startsWith("--bump="))?.slice("--bump=".length) ?? "patch";
 if ((!quests && !LOOKUPS[section]) || !/^[a-z]{2}[A-Z]{2}$/.test(lang ?? "") || !BUMPS.includes(bump)) {
-  console.error("usage: release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
+  console.error("usage: release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]");
   process.exit(2);
 }
 const stageOnly = flags.includes("--stage-only");
 const stageFlag = flags.find((flag) => flag === "--stage" || flag.startsWith("--stage="));
 const stagedFile = stageFlag ? stageFlag.slice("--stage=".length) || join(ROOT, "dist", "staged.json") : null;
 const teamSlug = flags.find((flag) => flag.startsWith("--team="))?.slice("--team=".length) || null;
+const notesFile = flags.find((flag) => flag.startsWith("--notes="))?.slice("--notes=".length) || null;
+const iconFlag = flags.find((flag) => flag.startsWith("--icon="))?.slice("--icon=".length);
 // What the clip pointers were made from, for a staged release's review.
 const selectionFile = join(ROOT, "dist", "selected-takes.json");
 
-/** The team and language the release builds for, and every language's names, read before any step runs. */
+/**
+ * The team and language the release builds for (a voice actor team with the actors its pack
+ * credits), every language's names, and the characters and icon the team ships, read before any
+ * step runs.
+ */
 async function readTeam() {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
-    return { team: await releaseTeam(db, lang, teamSlug), languages: await languageNames(db) };
+    const team = await releaseTeam(db, lang, teamSlug);
+    return {
+      team: team.kind === "va" ? { ...team, actors: await liveActors(db, section, lang, team.id) } : team,
+      languages: await languageNames(db),
+      developers: await shippedGuids(db, team),
+      icon: iconFlag === undefined ? await teamIcon(db, team.id, lang, section) : iconFlag ? await readFile(iconFlag) : null,
+    };
   } finally {
     await db.end();
   }
@@ -108,30 +129,40 @@ try {
   // Some steps read LOCAL_DB and some DATABASE_URL: each names the one database, which every step
   // inherits, so the team read here is the one whose takes they look up.
   process.env.LOCAL_DB = process.env.DATABASE_URL = process.env.LOCAL_DB || process.env.DATABASE_URL;
-  const { team, languages } = await readTeam();
+  // Read before any step, so a missing file fails the release before it builds anything.
+  const notes = notesFile ? (await readFile(notesFile, "utf8")).trim() || null : null;
+  // The Manager drops longer notes, so no player would see them.
+  if (notes && notes.length > NOTES_MAX) throw new Error(`the notes run to ${notes.length} characters; the most is ${NOTES_MAX}`);
+  const { team, languages, developers, icon } = await readTeam();
   const plan = releasePlan(section, lang, team);
   // Only where the site has opened team releases (docs/platform/TEAMS.md, *Releases*) does a
   // release build a pack the Manager labels with its team.
   if (needsTeamReleases(plan) && process.env.SPOKEN_TEAM_RELEASES !== "1") {
     throw new Error("team releases are not open here: set SPOKEN_TEAM_RELEASES=1 in app.env to open them");
   }
-  // Every step this runs inherits it, so each reads this team's live takes.
+  // Every step this runs inherits it, so each reads this team's live clips.
   process.env.SPOKEN_RELEASE_TEAM = team.id;
   const build = quests ? await questsSteps(lang, { root: ROOT, plan, run }) : soundSteps(plan);
 
   const dryRun = flags.includes("--dry-run");
   let published = null;
   const steps = [
+    ["developer list", async () => {
+      // Every build step after this copies it into the pack it builds.
+      process.env.SPOKEN_DEVELOPER_LIST = await writeDeveloperList({ root: ROOT, guids: developers, out: join(ROOT, "build", "Developers.lua") });
+    }],
     ["clip pointers", async () => {
       await rm(selectionFile, { force: true });
       await mkdir(dirname(selectionFile), { recursive: true });
       runNode("scripts/audio/sounds.mjs", [`--lang=${lang}`, section], { SPOKEN_SELECTED_TAKES: selectionFile });
     }],
     ...build,
+    ...(icon ? [["the team's icon", () => applyIcon(join(ROOT, "dist"), plan.folders.map((f) => f.folder), icon)]] : []),
     ...(stageOnly ? [] : [["publish", async () => {
       published = await publishFromEnv({
         packs: plan.folders,
         languages,
+        notes,
         distDir: join(ROOT, "dist"),
         cache: new Map(),
         bump,

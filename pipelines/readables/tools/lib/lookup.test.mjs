@@ -174,6 +174,35 @@ test("a release's lookup lists its own team's live take of a page, and a build o
   }
 });
 
+test("a voice actor team's lookup lists its recording of a page, with the page's words today", {
+  skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set",
+}, async () => {
+  const seed = seedDatabase();
+  try {
+    const { sql, lit } = seed;
+    const lang = seed.language();
+    const actors = seed.team(lang, { packName: "slug", kind: "va" });
+    const page = 900_000_000 + randomInt(1e8);
+    const lineId = `b:${page}`;
+    seed.onCleanup(`delete from "entity_name" where "lang" = ${lit(lang)}`);
+    seed.onCleanup(`delete from "book_line" where "lineId" = ${lit(lineId)}`);
+    seed.onCleanup(`delete from "book_page" where "lineId" = ${lit(lineId)}`);
+    sql(`insert into "book_page" ("lineId", "pageTextId", "bookId", "pageNumber") values (${lit(lineId)}, ${page}, ${lit(String(page))}, 1)`);
+    sql(`insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+         values (${lit(lineId)}, ${lit(lang)}, 1, true, 'extracted', 'Xq Ledger', 'Words today.')`);
+    seed.recording({ team: actors.id, source: "readables", lang, file: String(page), lineId, sha256: "9".repeat(64), credit: "Ada" });
+
+    const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
+    process.env.SPOKEN_RELEASE_TEAM = actors.id;
+    await buildLookup({ lang, out });
+    const lua = readFileSync(out, "utf8");
+    assert.match(lua, new RegExp(`\\[${page}\\] = \\{ file = "${page}", len = 2\\.5, text = "Words today\\." \\}`));
+  } finally {
+    delete process.env.SPOKEN_RELEASE_TEAM;
+    seed?.cleanup();
+  }
+});
+
 test("the pack says its clips are Ogg, which Spoken_Readables plays by that extension", () => {
   assert.match(packLua("enUS", [{ pageId: 15, file: "15", durationSec: 2.5 }]), /^\tformat = "ogg",$/m);
 });

@@ -552,6 +552,13 @@ it lists them.
 that side's `:m` or `:f` lines and every line that does not branch on the player, and a batch started
 from the page uses it too.
 
+**The narrator filter is for re-voicing the NPCs without paying for the narrator.** `?nonarrator=1`
+(Hide narrator-only lines) leaves out every line `narrator-male` reads every word of, by the voice
+the viewed team's roster gives its speaker, and a batch started from the page uses it too. That
+includes an NPC's line that is nothing but a stage direction. A narrator line that a rewrite hands
+partly to an NPC's voice (`_goblin-male-zany_`) stays, and so does an NPC's line with words beside
+its stage direction.
+
 **Only Era and Forever lines are shown by default.** Other clients send lines too: TBC
 Anniversary, the 1.12, 2.4.3 and 3.3.5a legacy clients, retail, and Wowhead's TBC pages. Those
 lines are accepted and kept, but the explorer, a queued batch and the Missing audio ranking
@@ -648,13 +655,13 @@ Registration at `/register` is open and needs no email confirmation. Everyone st
 | Role | Can |
 |---|---|
 | `member` | browse and play, like a signed-out visitor, plus whatever their language grants say |
-| `admin` | everything in every language, plus `/admin` to change anyone's role and grants, `/voices` to manage voices and the global generation settings, and `/issues` to work through what the corpus scan found |
+| `admin` | everything in every language, plus `/back` to change anyone's role and grants, `/voices` to manage voices and the global generation settings, and `/issues` to work through what the corpus scan found |
 
 Everything between the two is granted one language at a time, English included, on the
-same `/admin` page (“Users”): `edit` a language's text, `regenerate` its takes, `configure`
+site's `/back` page (“Users”), or a team's own `/admin` page: `edit` a language's text, `regenerate` its takes, `configure`
 its lexicon, `ignore` lines in it, or `admin` there, which is all of those plus letting
-others edit and regenerate in it. A language admin sees `/admin` too, narrowed to the
-people working in their languages. What used to be the `collaborator` role is English
+others edit and regenerate in it. A language admin sees `/admin`, the Team page of the language
+and team in its address. What used to be the `collaborator` role is English
 `edit` and `regenerate`; migration 0045 converted every holder.
 
 **A grant is only half of it.** Everything that reaches ElevenLabs — regenerating, cloning a
@@ -665,7 +672,7 @@ route asked to spend without one answers `428 no_api_key` rather than reaching f
 somebody else's plan. So "who paid for this line" always has an answer, and granting
 `regenerate` does not quietly grant the deployer's bill along with it.
 
-An admin can see which accounts hold a key on `/admin`, and clear one — the counterpart of
+An admin can see which accounts hold a key on `/back`, and clear one — the counterpart of
 handing out `regenerate`. Neither they nor anyone else can read one back: what any surface ever
 shows is the last four characters.
 
@@ -906,7 +913,7 @@ inherited voices it could not reproduce, so `make pull-voices` them somewhere sa
 Merging needs `ffmpeg` on the server. Uploading and cloning do not.
 
 There is no way to create the first admin through the UI, by design. Promote yourself once,
-directly against the database, and hand out every later role from `/admin`:
+directly against the database, and hand out every later role from `/back`:
 
 ```sql
 UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
@@ -1221,7 +1228,10 @@ line from two characters is kept once. Class and race are swapped wherever they 
 whole words, so a warrior's "a warrior's discipline" arrives as "a `$c`'s discipline"; that
 false positive is accepted over voicing one player's class at everyone, except on a quest only
 that class can take (`questClasses` is that one class), where the class is left as
-written. A quest whose text names a class as a word of its own ("There's a priest out in the
+written. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
+game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
+whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
+names a class as a word of its own ("There's a priest out in the
 mountains") is marked from its row on the corrections tab, per language (`quest_class_word`,
 migration 0105). From then on that language's intake puts the word back wherever a `$c` (frFR's
 `$cs` too) lines up with one to three plain words in the corpus line, before the row is
@@ -2176,8 +2186,9 @@ the Forever one.
 The web suite runs against a **real Postgres**, because the invariants it protects — archive
 the current take before anything overwrites it, never hand the same file to two jobs — live in
 schema constraints rather than in code. It reads `DATABASE_URL` from the environment or from
-`apps/web/.env.local`, and runs one file at a time, since claiming from a shared queue is global by
-definition. `audio.test.ts` is the one that stops a naming change going unnoticed: it asserts
+`apps/web/.env.local`. Claiming from a shared queue is global by definition, so when the role may
+create databases each worker runs on its own clone of that one, and otherwise the suite runs one
+file at a time. `audio.test.ts` is the one that stops a naming change going unnoticed: it asserts
 every file in the store is addressed by some corpus line.
 
 ## Contributing

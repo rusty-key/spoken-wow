@@ -1,23 +1,21 @@
 /**
  * Whose mark the X moves. Needs DATABASE_URL and migrations applied; only the session, the
- * cookie jar and a site owner's languages are mocked. The marks written are job id 1, below any
+ * page address and a site owner's languages are mocked. The marks written are job id 1, below any
  * real job, so no panel loses anything while this runs.
  */
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  cookie: undefined as string | undefined,
+  /** The address of the page the call is made from. */
+  page: undefined as string | undefined,
   /** The site owner's languages, cut to the fixtures' so no other team's mark is written. */
   ownerLangs: [] as string[],
   session: null as { user: { id: string; name: string; role: string | null } } | null,
 }));
 
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-  cookies: async () => ({
-    get: (name: string) => (name === "spoken_team" && mocks.cookie !== undefined ? { name, value: mocks.cookie } : undefined),
-  }),
+  headers: async () => new Headers(mocks.page === undefined ? {} : { "x-spoken-page": mocks.page }),
 }));
 vi.mock("@/lib/session", () => ({ currentSession: async () => mocks.session }));
 vi.mock("@/lib/generation/authz", async (importOriginal) => {
@@ -82,7 +80,7 @@ beforeEach(async () => {
   await addMember(a, member.id, lang, "regenerate");
   await asSystem.query(`insert into "queue_dismissal" ("teamId", "throughJobId") values ($1, 0)`, [b]);
   const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [b]);
-  mocks.cookie = encodeURIComponent(JSON.stringify({ [lang]: slug }));
+  mocks.page = `/${slug}/${lang}/quests`;
 });
 
 afterEach(async () => {
@@ -104,7 +102,7 @@ describe("POST /api/regenerate/queue/dismiss", () => {
     expect(await marks()).toEqual({ b: "1", c: "1" });
   });
 
-  it("moves only a member's own team's mark, whatever the cookie names", async () => {
+  it("moves only a member's own team's mark, whatever the address names", async () => {
     mocks.session = { user: { id: member.id, name: "Member", role: null } };
     expect((await dismiss()).status).toBe(200);
     expect(await marks()).toEqual({ a: "1", b: "0" });

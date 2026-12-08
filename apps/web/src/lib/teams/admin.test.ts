@@ -114,9 +114,10 @@ describe("addToLanguage", () => {
     expect(log).toEqual([{ teamId: team, detail: { slug: `t-${tag}`, from: null } }]);
   });
 
-  it("refuses English, and a language the team already voices", async () => {
+  it("adds a team to English, and refuses a language the team already voices", async () => {
     const team = await newTeam();
-    await expect(addToLanguage("enUS", team, actor)).rejects.toSatisfy(refused(400));
+    await addToLanguage("enUS", team, actor);
+    await expect(addToLanguage("enUS", team, actor)).rejects.toSatisfy(refused(409));
     await addToLanguage("deDE", team, actor);
     await expect(addToLanguage("deDE", team, actor)).rejects.toSatisfy(refused(409));
   });
@@ -135,6 +136,46 @@ describe("addToLanguage", () => {
       await asSystem.query(`delete from "team_language" where "lang" = $1`, [lang]);
       await dropLang(lang);
     }
+  });
+});
+
+describe("a voice actor team joining a language", () => {
+  async function vaTeam(): Promise<string> {
+    const { id } = await createTeam({ slug: `va-${tag}`, name: `Team ${tag}`, adminEmail: null, kind: "va" }, actor);
+    made.push(id);
+    return id;
+  }
+
+  it("refuses a language with no team", async () => {
+    const lang = await uniqueLang();
+    try {
+      const team = await vaTeam();
+      await expect(addToLanguage(lang, team, actor)).rejects.toSatisfy(refused(400));
+      expect(await systemRows(`select 1 from "team_language" where "lang" = $1`, [lang])).toHaveLength(0);
+      expect(await systemRows(`select "enabled" from "language" where "code" = $1`, [lang])).toEqual([{ enabled: false }]);
+    } finally {
+      await dropLang(lang);
+    }
+  });
+
+  it("refuses it when the team is created with that language too", async () => {
+    const lang = await uniqueLang();
+    try {
+      await expect(
+        createTeamWithLangs({ slug: `va-${tag}`, name: `Team ${tag}`, adminEmail: null, langs: [lang], kind: "va" }, actor),
+      ).rejects.toSatisfy(refused(400));
+      expect(await systemRows(`select 1 from "team_language" where "lang" = $1`, [lang])).toHaveLength(0);
+    } finally {
+      const [team] = await systemRows<{ id: string }>(`select "id" from "team" where "slug" = $1`, [`va-${tag}`]);
+      if (team) made.push(team.id);
+      await dropLang(lang);
+    }
+  });
+
+  it("joins a language that has a team", async () => {
+    const team = await vaTeam();
+    await addToLanguage("deDE", team, actor);
+    expect((await teamsOf("deDE")).map((each) => each.id)).toContain(team);
   });
 });
 

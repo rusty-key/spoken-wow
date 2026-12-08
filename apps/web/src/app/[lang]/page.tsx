@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Suspense } from "react";
 
-import ActingBanner, { actingIn } from "@/components/ActingBanner";
 import Link from "@/components/LocaleLink";
-import { BACKSTAGE_HREF } from "@/components/landing/backstage";
 import { body, display } from "@/components/landing/fonts";
 import BrandIcon from "@/components/landing/BrandIcon";
 import Gallery from "@/components/landing/Gallery";
 import HeroLine from "@/components/landing/HeroLine";
 import InstallTabs, { type InstallLanguage, type InstallLink, type InstallRow } from "@/components/landing/InstallTabs";
-import { GITHUB, MANAGER_URL, RELEASES, WAGO, githubReleases } from "@/components/landing/links";
+import { MANAGER_URL, WAGO, githubReleases } from "@/components/landing/links";
 import LoginPanel from "@/components/landing/LoginPanel";
+import ManagerSteps from "@/components/landing/ManagerSteps";
 import ManagerWindow from "@/components/landing/ManagerWindow";
-import NavMenu from "@/components/landing/NavMenu";
-import { NAV } from "@/components/landing/nav";
-import LanguageSelect from "@/components/landing/LanguageSelect";
-import NavSession from "@/components/landing/NavSession";
+import LandingFooter from "@/components/landing/LandingFooter";
+import LandingHeader from "@/components/landing/LandingHeader";
+import ListenBar from "@/components/ListenBar";
 import Showcase from "@/components/landing/Showcase";
 import { heroFor } from "@/components/landing/heroFor";
 import { voicesFor } from "@/components/landing/voicesFor";
@@ -36,14 +33,6 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { meta } = await siteText(await pageLang(params));
   return { title: meta.title, description: meta.description };
 }
-
-const MANAGER_FILES = `${RELEASES}/download/manager-latest/Spoken-Manager`;
-const MANAGER_DOWNLOADS = {
-  windows: `${MANAGER_FILES}-Setup.exe`,
-  mac: `${MANAGER_FILES}-mac-arm64.dmg`,
-  macIntel: `${MANAGER_FILES}-mac-x64.dmg`,
-  linux: `${MANAGER_FILES}-linux.AppImage`,
-};
 
 /** CurseForge's one meta addon per language: Spoken, plus every voice pack in it. */
 const META: Partial<Record<BuiltinLang, string>> = {
@@ -83,7 +72,7 @@ function installRows(lang: Lang, t: SiteText["install"]): InstallRow[] {
 
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
-  const [t, acting, voices, heroLines] = await Promise.all([siteText(lang), actingIn(lang), voicesFor(lang), heroFor(lang)]);
+  const [t, voices, heroLines] = await Promise.all([siteText(lang), voicesFor(lang), heroFor(lang)]);
   const newTab = <span className="sr-only">{t.newTab}</span>;
   const languages: InstallLanguage[] = BUILTIN.map(({ code, native }) => ({
     code,
@@ -94,36 +83,12 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   return (
     <SiteTextProvider text={t}>
-      {/* Suspense because the banner's picker reads the search params. */}
-      {acting && (
-        <Suspense>
-          <ActingBanner {...acting} />
-        </Suspense>
-      )}
       <div className={`bn ${display.variable} ${body.variable}`}>
         <a className="bn-skip" href="#main">
           {t.skip}
         </a>
-        <header className="bn-nav">
-          <div className="bn-wrap">
-            <Link href="/" className="bn-brand" aria-label="Spoken">
-              <Image src="/landing/icons/spoken-192.png" alt="" width={96} height={96} priority unoptimized />
-              <span className="bn-brand-name bn-display">Spoken</span>
-            </Link>
-            <nav className="bn-links" aria-label={t.nav.sections}>
-              {NAV.map((link) => (
-                <a key={link.href} href={link.href}>
-                  {t.nav[link.key]}
-                </a>
-              ))}
-            </nav>
-            <div className="bn-nav-end">
-              <LanguageSelect />
-              <NavSession />
-              <NavMenu />
-            </div>
-          </div>
-        </header>
+        <ListenBar text={t.listenBar.text} cta={t.listenBar.cta} close={t.listenBar.close} />
+        <LandingHeader t={t} home />
 
         <main id="main" tabIndex={-1}>
           <section className="bn-hero">
@@ -234,20 +199,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                   </div>
                   <p className="bn-note">{t.manager.files}</p>
                 </div>
-                <ol className="bn-steps">
-                  <li>
-                    <strong>{t.manager.step1}</strong>
-                    <span>{t.manager.step1Text}</span>
-                  </li>
-                  <li>
-                    <strong>{t.manager.step2}</strong>
-                    <span>{t.manager.step2Text}</span>
-                  </li>
-                  <li>
-                    <strong>{t.manager.step3}</strong>
-                    <span>{t.manager.step3Text}</span>
-                  </li>
-                </ol>
+                <ManagerSteps t={t.manager} />
               </div>
 
               <div className="bn-stage">
@@ -262,7 +214,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
                 <h2 className="bn-display">{t.install.title}</h2>
                 <p>{t.install.intro}</p>
               </div>
-              <InstallTabs languages={languages} initial={lang} managerUrl={MANAGER_URL} downloads={MANAGER_DOWNLOADS} />
+              <InstallTabs languages={languages} initial={lang} />
             </div>
           </section>
 
@@ -391,32 +343,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
           </section>
         </main>
 
-        <footer className="bn-footer">
-          <div className="bn-wrap">
-            <Link href="/" className="bn-brand" aria-label="Spoken">
-              <Image src="/landing/icons/spoken-192.png" alt="" width={64} height={64} unoptimized />
-              <span className="bn-brand-name bn-display">Spoken</span>
-            </Link>
-            <nav aria-label={t.footer.label}>
-              <a href={RELEASES} target="_blank" rel="noreferrer">
-                <BrandIcon name="github" size={16} />
-                {t.footer.releases}
-                {newTab}
-              </a>
-              <a href={GITHUB} target="_blank" rel="noreferrer">
-                <BrandIcon name="github" size={16} />
-                GitHub{newTab}
-              </a>
-              <a href={DISCORD} target="_blank" rel="noreferrer">
-                <BrandIcon name="discord" size={16} />
-                Discord{newTab}
-              </a>
-              <Link href={BACKSTAGE_HREF}>{t.footer.browse}</Link>
-              <Link href="/contribute">{t.footer.contribute}</Link>
-            </nav>
-            <p>{t.footer.disclaimer}</p>
-          </div>
-        </footer>
+        <LandingFooter t={t} />
       </div>
     </SiteTextProvider>
   );

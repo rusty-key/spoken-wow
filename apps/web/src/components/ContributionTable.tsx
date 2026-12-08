@@ -19,14 +19,15 @@
  * regardless of what this file goes on to render. `ip`, `name`, `email` and `raw` have no
  * reason to make that crossing at all.
  */
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { langName, localeHref, type Lang } from "@/lib/lang";
+import { langName, localeHref, type Lang, type Place, withLang } from "@/lib/lang";
 import { CheckIcon, ChevronDownIcon, CircleAlertIcon, ClockIcon, SearchIcon, WrenchIcon, XIcon, EyeIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
+import BulkKeepDialog from "@/components/BulkKeepDialog";
 import ClientSelect from "@/components/ClientSelect";
 import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS, STAGE_LABELS } from "@/components/contribution-chips";
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
@@ -39,6 +40,7 @@ import DropReasons from "@/components/backstage/DropReasons";
 import Panel, { type PanelTone } from "@/components/backstage/Panel";
 import { Chips, Tabs } from "@/components/backstage/Tabs";
 import TokenText from "@/components/backstage/TokenText";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePendingPush } from "@/components/usePendingPush";
 import { useLocalDates } from "@/components/useLocalDates";
 import { useSearchBox } from "@/components/useSearchBox";
@@ -201,7 +203,7 @@ export default function ContributionTable({
   /** This page's rows. */
   initial: ContributionRow[];
   /** Every row the filters match, on any page, with its group -- what "Keep all" and "Drop all" act on. */
-  matching: { id: number; status: ContributionStatus; bulk: boolean; verdict: Verdict }[];
+  matching: { id: number; status: ContributionStatus; bulk: boolean; verdict: Verdict; count: number }[];
   page: number;
   pages: number;
   status: ContributionStatus;
@@ -240,6 +242,7 @@ export default function ContributionTable({
   const router = useRouter();
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const roster = useMemo(() => new Roster(rosterData), [rosterData]);
   const labels = useMemo(
     () => bookLabels(books, t.contributions.newBookChoice),
@@ -286,7 +289,7 @@ export default function ContributionTable({
       answer: SpeakerAnswer,
     ) => {
       setNpcBusy(contributionId);
-      const response = await fetch(`/api/contributions/npc?lang=${lang}`, {
+      const response = await fetch(withLang(place, `/api/contributions/npc`), {
         method: "POST",
         headers: { "content-type": "application/json" },
         // A kind-less row's moderator-chosen kind wins over the row's own null. `??` rather than
@@ -303,7 +306,7 @@ export default function ContributionTable({
       // too, so a later answer for the other kind under the same id can never turn this row
       // into a conflict.
       if (npc.npcKind === null && answer.npcKind) {
-        await recordKind(contributionId, answer.npcKind);
+        await recordKind(place, contributionId, answer.npcKind);
       }
       // A saved answer is always "settled" (provenance "moderator" is always confirmed --
       // migration 0031), so nothing here ever renders the flavor select again to need
@@ -328,7 +331,7 @@ export default function ContributionTable({
     async (contributionId: number, npc: NpcSummary, option: NpcConflictOption) => {
       setNpcBusy(contributionId);
       // Conflicts are between a creature and a gameobject: getResolutionsById reads no items.
-      const ok = await recordKind(contributionId, option.npcKind as NpcKind);
+      const ok = await recordKind(place, contributionId, option.npcKind as NpcKind);
       setNpcBusy(null);
       if (!ok) {
         setRefusals(withRefusal(contributionId, t.contributions.failed));
@@ -363,7 +366,7 @@ export default function ContributionTable({
   const nameNpc = useCallback(
     async (contributionId: number, answer: { npcKind: NpcRowKind; npcId: number; npcName: string }) => {
       setNpcBusy(contributionId);
-      const response = await fetch("/api/contributions/npc-identity", {
+      const response = await fetch(withLang(place, "/api/contributions/npc-identity"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: contributionId, ...answer }),
@@ -395,7 +398,7 @@ export default function ContributionTable({
   const matchPage = useCallback(
     async (contributionId: number, answer: MatchAnswer) => {
       setNpcBusy(contributionId);
-      const response = await fetch("/api/contributions/page", {
+      const response = await fetch(withLang(place, "/api/contributions/page"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: contributionId, ...(answer ?? { clear: true }) }),
@@ -426,7 +429,7 @@ export default function ContributionTable({
   const send = useCallback(async (id: number, next: ContributionStatus, extra: ResolveExtra = {}): Promise<boolean> => {
     // What the row was shown to match, so the accept refuses it if that has changed since.
     const bookMatch = next === "accepted" ? initial.find((row) => row.id === id)?.book?.match : undefined;
-    const response = await fetch("/api/contributions/resolve", {
+    const response = await fetch(withLang(place, "/api/contributions/resolve"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id, status: next, bookMatch, ...extra }),
@@ -488,7 +491,7 @@ export default function ContributionTable({
       const refused: { id: number; message: string }[] = [];
       for (let start = 0; start < ids.length; start += RESOLVE_MANY_MAX) {
         const chunk = ids.slice(start, start + RESOLVE_MANY_MAX);
-        const response = await fetch("/api/contributions/resolve-many", {
+        const response = await fetch(withLang(place, "/api/contributions/resolve-many"), {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ids: chunk, status: next, reason }),
@@ -553,7 +556,11 @@ export default function ContributionTable({
   // round. A row reopened since is waiting again and stays.
   const undecided = (ids: number[] | null) =>
     ids?.filter((id) => (resolved[id] ?? "new") === "new" && !busy.has(id)) ?? null;
+  const [keepConfident, setKeepConfident] = useState(false);
+  const [keepMenu, setKeepMenu] = useState(false);
+  const bulkKeepable = matching.filter((row) => row.bulk && stillNew(row) && !busy.has(row.id));
   const keepConfirmed = undecided(confirmAll);
+  const keepAllShown = cleanToKeep.length > 1 && rows.some((row) => row.check.verdict === "clean");
   const dropConfirmed = undecided(confirmDrop);
   const [showFilters, setShowFilters] = useState(Boolean(build || stage.length > 0 || searchIn !== "any"));
 
@@ -566,7 +573,7 @@ export default function ContributionTable({
   const filters = { status, bucket, client, build, source, stage, sort, q, searchIn, show };
   const waitingTab = status === "new" && bucket === "blocked";
   function go(next: FilterChange, toPage = 1) {
-    push(localeHref(lang, contributionsHref(filters, next, toPage)));
+    push(localeHref(place, contributionsHref(filters, next, toPage)));
   }
 
   const [query, setQuery] = useSearchBox(q, (next) => go({ q: next }));
@@ -582,7 +589,7 @@ export default function ContributionTable({
             {
               value: "review",
               label: t.contributions.toReview,
-              href: localeHref(lang, contributionsHref(filters, { status: "new", bucket: "ready" })),
+              href: localeHref(place, contributionsHref(filters, { status: "new", bucket: "ready" })),
               count: status === "new" ? bucketCounts.ready : undefined,
             },
             // Readables and places name no speaker, so nothing of theirs waits on an admin; nor
@@ -592,13 +599,13 @@ export default function ContributionTable({
                   {
                     value: "waiting",
                     label: t.contributions.waitingOnAdmin,
-                    href: localeHref(lang, contributionsHref(filters, { status: "new", bucket: "blocked" })),
+                    href: localeHref(place, contributionsHref(filters, { status: "new", bucket: "blocked" })),
                     count: status === "new" ? bucketCounts.blocked : undefined,
                   },
                 ]
               : []),
-            { value: "accepted", label: t.contributions.accepted, href: localeHref(lang, contributionsHref(filters, { status: "accepted" })) },
-            { value: "rejected", label: t.contributions.rejected, href: localeHref(lang, contributionsHref(filters, { status: "rejected" })) },
+            { value: "accepted", label: t.contributions.accepted, href: localeHref(place, contributionsHref(filters, { status: "accepted" })) },
+            { value: "rejected", label: t.contributions.rejected, href: localeHref(place, contributionsHref(filters, { status: "rejected" })) },
           ]}
         />
       </div>
@@ -619,17 +626,17 @@ export default function ContributionTable({
             onGo={push}
             active={show}
             tabs={[
-              { value: "all", label: t.contributions.showAll, href: localeHref(lang, contributionsHref(filters, { show: "all" })) },
+              { value: "all", label: t.contributions.showAll, href: localeHref(place, contributionsHref(filters, { show: "all" })) },
               {
                 value: "lines",
                 label: t.contributions.newLines,
-                href: localeHref(lang, contributionsHref(filters, { show: "lines" })),
+                href: localeHref(place, contributionsHref(filters, { show: "lines" })),
                 count: shownCounts.lines,
               },
               {
                 value: "corrections",
                 label: t.contributions.corrections,
-                href: localeHref(lang, contributionsHref(filters, { show: "corrections" })),
+                href: localeHref(place, contributionsHref(filters, { show: "corrections" })),
                 count: shownCounts.corrections,
               },
             ]}
@@ -764,82 +771,118 @@ export default function ContributionTable({
             description={status === "new" ? t.contributions.newLinesArrive : t.contributions.linesYouDecide}
           />
         ) : status === "new" && bucket === "ready" ? (
-          GROUPS.map((group) => {
-            const members = rows.filter((row) => row.check.verdict === group.verdict);
-            if (members.length === 0) return null;
-            const action =
-              group.verdict === "clean" && cleanToKeep.length > 1 ? (
-                keepConfirmed ? (
-                  <>
-                    <span className="text-sm">
-                      {fill(t.contributions.keepAllCount, { n: keepConfirmed.length })}
-                      {pages > 1 ? t.contributions.keepAllEvery : ""}
-                      {t.contributions.keepAllWarning}
+          <>
+            {/* Keep confident reaches past Looks right, so it can't depend on Keep all being shown. */}
+            {!keepAllShown && bulkKeepable.length > 0 ? (
+              <div className="flex justify-end">
+                <button type="button" className="bs-btn" disabled={bulk !== null} onClick={() => setKeepConfident(true)}>
+                  {t.contributions.bulkKeep.confident}
+                </button>
+              </div>
+            ) : null}
+            {GROUPS.map((group) => {
+              const members = rows.filter((row) => row.check.verdict === group.verdict);
+              if (members.length === 0) return null;
+              const action =
+                group.verdict === "clean" && cleanToKeep.length > 1 ? (
+                  keepConfirmed ? (
+                    <>
+                      <span className="text-sm">
+                        {fill(t.contributions.keepAllCount, { n: keepConfirmed.length })}
+                        {pages > 1 ? t.contributions.keepAllEvery : ""}
+                        {t.contributions.keepAllWarning}
+                      </span>
+                      <button
+                        type="button"
+                        className="bs-btn bs-btn-primary"
+                        disabled={bulk !== null || keepConfirmed.length === 0}
+                        onClick={() => {
+                          setConfirmAll(null);
+                          void resolveMany(keepConfirmed, "accepted");
+                        }}
+                      >
+                        {fill(t.contributions.keepCount, { n: keepConfirmed.length })}
+                      </button>
+                      <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmAll(null)}>
+                        {t.contributions.cancel}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="bs-split">
+                      <button type="button" className="bs-btn bs-btn-primary" disabled={bulk !== null} onClick={() => setConfirmAll(cleanToKeep)}>
+                        {fill(t.contributions.keepAllCount, { n: cleanToKeep.length })}
+                      </button>
+                      <Popover open={keepMenu} onOpenChange={setKeepMenu}>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            className="bs-btn bs-btn-primary"
+                            disabled={bulk !== null}
+                            aria-label={t.contributions.bulkKeep.more}
+                          >
+                            <ChevronDownIcon className="size-4" aria-hidden />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="bs-menu flex w-auto flex-col p-1">
+                          <button
+                            type="button"
+                            className="bs-btn bs-btn-text"
+                            onClick={() => {
+                              setKeepMenu(false);
+                              setKeepConfident(true);
+                            }}
+                          >
+                            {t.contributions.bulkKeep.confident}
+                          </button>
+                        </PopoverContent>
+                      </Popover>
                     </span>
-                    <button
-                      type="button"
-                      className="bs-btn bs-btn-primary"
-                      disabled={bulk !== null || keepConfirmed.length === 0}
-                      onClick={() => {
-                        setConfirmAll(null);
-                        void resolveMany(keepConfirmed, "accepted");
-                      }}
-                    >
-                      {fill(t.contributions.keepCount, { n: keepConfirmed.length })}
+                  )
+                ) : group.verdict === "drop" && dropToReject.length > 1 ? (
+                  dropConfirmed ? (
+                    <>
+                      <span className="text-sm">
+                        {fill(t.contributions.dropAllCount, { n: dropConfirmed.length })}
+                        {pages > 1 ? t.contributions.keepAllEvery : ""}
+                        {t.contributions.dropAllWarning}
+                      </span>
+                      <button
+                        type="button"
+                        className="bs-btn bs-btn-danger"
+                        disabled={bulk !== null || dropConfirmed.length === 0}
+                        onClick={() => {
+                          setConfirmDrop(null);
+                          void resolveMany(dropConfirmed, "rejected", t.contributions.failedChecks);
+                        }}
+                      >
+                        {fill(t.contributions.dropCount, { n: dropConfirmed.length })}
+                      </button>
+                      <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmDrop(null)}>
+                        {t.contributions.cancel}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="bs-btn bs-btn-danger" disabled={bulk !== null} onClick={() => setConfirmDrop(dropToReject)}>
+                      {fill(t.contributions.dropAllCount, { n: dropToReject.length })}
                     </button>
-                    <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmAll(null)}>
-                      {t.contributions.cancel}
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" className="bs-btn bs-btn-primary" disabled={bulk !== null} onClick={() => setConfirmAll(cleanToKeep)}>
-                    {fill(t.contributions.keepAllCount, { n: cleanToKeep.length })}
-                  </button>
-                )
-              ) : group.verdict === "drop" && dropToReject.length > 1 ? (
-                dropConfirmed ? (
-                  <>
-                    <span className="text-sm">
-                      {fill(t.contributions.dropAllCount, { n: dropConfirmed.length })}
-                      {pages > 1 ? t.contributions.keepAllEvery : ""}
-                      {t.contributions.dropAllWarning}
-                    </span>
-                    <button
-                      type="button"
-                      className="bs-btn bs-btn-danger"
-                      disabled={bulk !== null || dropConfirmed.length === 0}
-                      onClick={() => {
-                        setConfirmDrop(null);
-                        void resolveMany(dropConfirmed, "rejected", t.contributions.failedChecks);
-                      }}
-                    >
-                      {fill(t.contributions.dropCount, { n: dropConfirmed.length })}
-                    </button>
-                    <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmDrop(null)}>
-                      {t.contributions.cancel}
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" className="bs-btn bs-btn-danger" disabled={bulk !== null} onClick={() => setConfirmDrop(dropToReject)}>
-                    {fill(t.contributions.dropAllCount, { n: dropToReject.length })}
-                  </button>
-                )
-              ) : null;
-            return (
-              <Panel
-                key={group.verdict}
-                id={`group-${group.verdict}`}
-                tone={group.tone}
-                icon={GROUP_ICONS[group.verdict]}
-                title={t.contributions.groups[group.verdict].title}
-                count={members.length}
-                description={t.contributions.groups[group.verdict].description}
-                action={action}
-              >
-                {members.map((row) => renderRow(row))}
-              </Panel>
-            );
-          })
+                  )
+                ) : null;
+              return (
+                <Panel
+                  key={group.verdict}
+                  id={`group-${group.verdict}`}
+                  tone={group.tone}
+                  icon={GROUP_ICONS[group.verdict]}
+                  title={t.contributions.groups[group.verdict].title}
+                  count={members.length}
+                  description={t.contributions.groups[group.verdict].description}
+                  action={action}
+                >
+                  {members.map((row) => renderRow(row))}
+                </Panel>
+              );
+            })}
+          </>
         ) : (
           <Panel
             tone={status === "rejected" ? "drop" : status === "accepted" ? "good" : "neutral"}
@@ -858,6 +901,17 @@ export default function ContributionTable({
         )}
       </div>
 
+      {keepConfident ? (
+        <BulkKeepDialog
+          rows={bulkKeepable}
+          everyPage={pages > 1}
+          onClose={() => setKeepConfident(false)}
+          onConfirm={(ids) => {
+            setKeepConfident(false);
+            void resolveMany(ids, "accepted");
+          }}
+        />
+      ) : null}
       <datalist id={READABLES_LIST}>
         {[...labels].map(([label, choice]) => (
           <option key={label} value={label}>
@@ -971,6 +1025,7 @@ const ReviewRow = memo(function ReviewRow({
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
 }) {
   const when = useLocalDates();
+  const place = usePlace();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
   const t = useUiText();
   const pageWritten = current === "accepted" && (row.hasLine || lineCreated);
@@ -1093,14 +1148,14 @@ const ReviewRow = memo(function ReviewRow({
             <div className="flex flex-col gap-1">
               <div className="flex min-w-0 items-baseline gap-1">
                 <a
-                  href={localeHref(lang, `/quests?q=${npc.npcId}&filter=npc&client=all`)}
+                  href={localeHref(place, `/quests?q=${npc.npcId}&filter=npc&client=all`)}
                   className="bs-who-name truncate hover:underline"
                   title={npc.npcName ?? undefined}
                 >
                   {npc.npcName ?? "unnamed"}
                 </a>
                 <a
-                  href={wowheadEntityUrl(npc.npcKind ?? "creature", npc.npcId)}
+                  href={wowheadEntityUrl(lang, npc.npcKind ?? "creature", npc.npcId)}
                   target="_blank"
                   rel="noreferrer"
                   className="bs-who-sub shrink-0 text-xs hover:underline"
@@ -1263,12 +1318,14 @@ const ReviewRow = memo(function ReviewRow({
 
 /** Which quest and panel a quests row was read off, or that it is gossip. */
 function QuestLine({ row }: { row: ContributionRow }) {
+  const lang = useLang();
+  const place = usePlace();
   if (row.quest === null) return null;
   if (row.quest === "gossip") return <span className="bs-who-sub">{STAGE_LABELS.gossip}</span>;
   return (
     <span className="bs-who-sub">
       {row.quest.title}{" "}
-      <a href={wowheadQuestUrl(row.quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
+      <a href={wowheadQuestUrl(lang, row.quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
         #{row.quest.questId}
       </a>
       {row.quest.stage ? ` · ${STAGE_LABELS[row.quest.stage]}` : null}
@@ -1325,8 +1382,8 @@ function withoutRefusal(id: number): (current: Refusals) => Refusals {
 }
 
 /** Record a kind-less contribution's NPC kind (api/contributions/kind). True when it landed. */
-async function recordKind(contributionId: number, npcKind: NpcKind): Promise<boolean> {
-  const response = await fetch("/api/contributions/kind", {
+async function recordKind(place: Place, contributionId: number, npcKind: NpcKind): Promise<boolean> {
+  const response = await fetch(withLang(place, "/api/contributions/kind"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ id: contributionId, npcKind }),
@@ -1412,6 +1469,8 @@ function MatchCell({
   onSave: (answer: MatchAnswer) => void;
 }) {
   const t = useUiText();
+  const lang = useLang();
+  const place = usePlace();
   const [choice, setChoice] = useState("");
   const [pageNumber, setPageNumber] = useState(String(book.number ?? 1));
   const picked = books.get(choice.trim());
@@ -1451,7 +1510,7 @@ function MatchCell({
                 <span className="text-muted-foreground">#{candidate.bookId}</span>
                 {candidate.owner ? (
                   <a
-                    href={wowheadEntityUrl(candidate.owner.kind === "object" ? "gameobject" : "item", candidate.owner.id)}
+                    href={wowheadEntityUrl(lang, candidate.owner.kind === "object" ? "gameobject" : "item", candidate.owner.id)}
                     target="_blank"
                     rel="noreferrer"
                     className="text-muted-foreground hover:underline"

@@ -91,6 +91,9 @@ no longer lives in is one somebody sets on the wrong box.
 | `SPOKEN_QUESTS_AUDIO_HISTORY` | `shared/audio-history/quests` | shared; **must be set**, or the archive of every take — including audio nothing can reproduce — lands in a release |
 | `SPOKEN_QUESTS_VOICE_SAMPLES` | `shared/voices` | shared; **must be set**, or clone clips land where nothing backs them up |
 | `SPOKEN_QUESTS_VOICE_REFERENCES` | `shared/voice-references` | shared; **must be set**, or fish.audio references are cut into a release and lost on the next deploy |
+| `SPOKEN_QUESTS_VOICE_DESIGNS` | `shared/voice-designs` | shared; **must be set**, or the previews and samples of designed voices land in a release and are lost on the next deploy |
+| `VOICE_ANALYSIS_SCRIPT` | `current/apps/web/scripts/voice_measure.py` | per release |
+| `VOICE_ANALYSIS_PYTHON` | a Python with `opensmile`, `librosa` and `matplotlib` installed, set in `shared/app.env` | the droplet's; unset, `/voices/design` shows no measurements and Claude has nothing to read (docs/platform/VOICE-DESIGN.md) |
 | `SPOKEN_QUESTS_SEED_CLIPS` | `shared/seed-clips` | shared; unset, it points inside a release, which has none, and **Seed from clips** finds nothing |
 | `SPOKEN_QUESTS_PREVIEWS` | `shared/audio-previews` | shared; **must be set**, or previews land inside `releases/`, where `prune.sh` counts them as a release and eventually deletes them |
 | `SPOKEN_PLACES_ROOT` | `current` | per release; the places pipeline resolves its own paths from it |
@@ -192,14 +195,16 @@ ssh -L 3002:127.0.0.1:3002 "$SPOKEN_DROPLET"     # then http://127.0.0.1:3002
 ### Checking it
 
 ```bash
-curl -fsS 'https://spoken.quest/api/quests/search?q=thrall&filter=npc' | grep Thrall
-curl -fsS 'https://spoken.quest/api/places/search' | head -c 200
+# the explorers' search routes need a maintainer's session, so the corpora are checked through
+# the report pages the addon links to
+curl -fsS 'https://spoken.quest/quests/r/quest/5/accept' | grep -o 'Growling Gut'
+curl -fsS 'https://spoken.quest/places/r/1411/razor-hill' | grep -o 'Razor Hill'
 curl -sI -H 'Range: bytes=0-1' 'https://spoken.quest/api/quests/audio/quests/5-accept.mp3' | head -1   # 206
 curl -sI 'https://spoken.quest/api/places/audio/1411/zone.mp3' | head -1
 
 # every address shape the two addons have ever emitted
 curl -sI 'https://spoken.rusty.one/quests' | grep -i location                 # https://spoken.quest/quests
-curl -s -o /dev/null -w '%{http_code}\n' 'https://spoken.rusty.one/api/places/search'  # 200, no redirect
+curl -s -o /dev/null -w '%{http_code}\n' 'https://spoken.rusty.one/api/places/search'  # 401, no redirect
 curl -sI 'https://voiceover.rusty.one/r/quest/5/accept'      | grep -i location  # /quests/r/quest/5/accept
 curl -sI 'https://lore.rusty.one/enUS/r/1411/razor-hill'     | grep -i location  # /places/r/1411/razor-hill
 curl -sI 'https://lore.rusty.one/r/1411/razor-hill'          | grep -i location  # the same
@@ -579,6 +584,29 @@ spare first. Before deploying again:
 ```bash
 psql "$PROD_DATABASE_URL" -c 'alter table line_override drop constraint line_override_team_file'
 ```
+
+### Voice actor team for English
+
+Migration 0157 adds `team.kind` and the `live_clip` function. It needs no data step. Splitting
+English's voice actors into their own team is done on the site, once, after the deploy.
+
+1. **Found the team** on `/back/teams`: Voice actors, language enUS, official. Leave the admin
+   empty. Site owners act in any team, so the one-team-per-language rule does not stop you.
+2. **Press "Move voice actors here"** on the new team. It moves members whose only role is
+   `record`, every recording of English's plain team, and copies its text overrides and ignores.
+   Audio is found by hash, so nothing is copied or deleted in a bucket.
+3. **Read the kept list** the result shows. Members who hold another role stay in the plain team.
+   Decide for each whether they move by hand.
+4. **Run it once.** A second run copies overrides and ignores again, and refuses with a conflict
+   when both teams hold the same recording version of a file.
+5. **Connect a bucket or switch off Own storage.** A team founded on `/back/teams` keeps its audio
+   in its own bucket (Own storage on). Until a bucket is connected and switched on, every voice
+   actor upload and every release encode is refused. Untick Own storage for the voice actor team
+   on `/back/teams`, or connect a bucket, before moving actors or releasing.
+6. **Name the admin later**, from the team's members page. Until then a site owner runs the team.
+7. **Release** from the team's own page. `SPOKEN_TEAM_RELEASES=1` is already set in production.
+   After the split, English's Acted overlays (`make <section>-acted LOCALE=enUS`) have no
+   recordings to read and are not released again.
 
 ### Several teams in a language
 
