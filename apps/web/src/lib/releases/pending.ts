@@ -140,13 +140,17 @@ function recordingAt(at: string): string {
 }
 
 /**
- * The last deletion of file `t."file"`'s recordings after `$3` and up to `$4` (or now), as
- * `"deletedAt", "deletedBy"`, with `newer` narrowing which versions count.
+ * The last deletion of the recordings of file `file` (a column reference), as
+ * `"deletedAt", "deletedBy"`, within the `bounds` condition on `d`. `newer` narrows which versions
+ * count.
  */
-const lastDeleted = (newer: string) => `select d."deletedAt", d."deletedBy" from "recording" d
-    where d."source" = $1 and d."lang" = $2 and d."file" = t."file" and d."teamId" = spoken_team() ${newer}
-      and d."deletedAt" > $3 and ($4::timestamptz is null or d."deletedAt" <= $4)
+const lastDeleted = (file: string, bounds: string, newer = "") => `select d."deletedAt", d."deletedBy" from "recording" d
+    where d."source" = $1 and d."lang" = $2 and d."file" = ${file} and d."teamId" = spoken_team() ${newer}
+      and ${bounds}
     order by d."deletedAt" desc limit 1`;
+
+/** The deletions a changed-since comparison counts: after `$3` and up to `$4`, or now. */
+const SINCE_BOUNDS = `d."deletedAt" > $3 and ($4::timestamptz is null or d."deletedAt" <= $4)`;
 
 /**
  * changed for a voice actor team: every file whose live recording at `$4` (or now) is not the one
@@ -165,13 +169,13 @@ function recordingsChanged(section: ReleaseSection): string {
          case when ${made} then 'new' else 'restored' end as "kind"
     from until_live t
     left join since_live s on $3::timestamptz is not null and s."file" = t."file"
-    left join lateral (${lastDeleted(`and d."version" > t."version"`)}) gone on true
+    left join lateral (${lastDeleted('t."file"', SINCE_BOUNDS, `and d."version" > t."version"`)}) gone on true
    where t."version" is distinct from s."version" ${SHIPPED[section]}
   union all
   select t."file", t."lineId", t."version", gone."deletedAt", gone."deletedBy", 'restored'
     from since_live t
     left join until_live u on u."file" = t."file"
-    cross join lateral (${lastDeleted("")}) gone
+    cross join lateral (${lastDeleted('t."file"', SINCE_BOUNDS)}) gone
    where $3::timestamptz is not null and u."file" is null ${SHIPPED[section]}`;
 }
 
@@ -244,19 +248,20 @@ const staged = (clips: "take" | "recording") => `
     left join "${clips}" t on t."source" = $1 and t."lang" = $2 and t."file" = p."file" and t."version" = p."version"
                       and t."teamId" = spoken_team()
    where h."file" is null or h."version" is distinct from p."version" or h."sha256" is distinct from p."sha256"
-  ${clips === "recording" ? STAGED_REMOVED : ""}`;
+  ${clips === "recording" ? removed() : ""}`;
 
-const STAGED_REMOVED = `
+/**
+ * The files players have that the staged pack leaves out, as `staged`'s rows: all their recordings
+ * were deleted before the build started. Reads `staged`'s `picked` and `had`.
+ */
+const removed = () => `
   union all
   select h."file", t."lineId", h."version", coalesce(gone."deletedAt", b."built"), gone."deletedBy", 'restored'
     from had h
     cross join (select coalesce(r."startedAt", r."createdAt") as "built" from "release_run" r where r."id" = $3) b
     left join "recording" t on t."source" = $1 and t."lang" = $2 and t."file" = h."file" and t."version" = h."version"
                            and t."teamId" = spoken_team()
-    left join lateral (select d."deletedAt", d."deletedBy" from "recording" d
-                        where d."source" = $1 and d."lang" = $2 and d."file" = h."file" and d."teamId" = spoken_team()
-                          and d."deletedAt" <= b."built"
-                        order by d."deletedAt" desc limit 1) gone on true
+    left join lateral (${lastDeleted('h."file"', 'd."deletedAt" <= b."built"')}) gone on true
    where not exists (select 1 from picked p where p."file" = h."file")`;
 
 /**
