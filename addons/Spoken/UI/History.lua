@@ -1,16 +1,8 @@
 setfenv(1, SpokenEnv)
 
--- The lines this session has played, newest first, each one ready to report. A player who hears
--- a bad line opens this and clicks it, and the module that queued the line copies its own report
--- address -- the same address its Report button copies, with the same context. Nothing here knows
--- what a quest, a place, a book or a boss is: the clip's own report action does the work, so a
--- module added later needs no change here.
---
--- Kept in memory only. A clip carries its portrait, its timings and its path, so saving them
--- would grow the saved variables file by kilobytes a session to answer a question about a line
--- the player heard minutes ago.
--- LIMIT is per source: in a city World Chatter starts a line every few seconds, and one shared
--- limit would push out the quest line the player opened this to report.
+-- A row runs the clip's own report action, so a module added later needs no change here.
+-- Kept in memory only: saved clips would grow the saved variables by kilobytes a session.
+-- LIMIT is per source: World Chatter in a city would otherwise push out the quest line.
 History = { LIMIT = 20, entries = {} }
 Spoken.History = History
 
@@ -27,20 +19,16 @@ local ICON = [[Interface\AddOns\Spoken\Textures\MinimapButton]]
 local frame, scroller, empty
 local rows = {}
 
--- The game's gold for a name, the grey a moment is said in, and the ink a title is.
 local GOLD, GREY, INK = "|cffffd100", "|cff8c8c8c", "|cffffffff"
 local DIMMED = "|cff707070"
 
---- The report action the line's module put beside it, or nil for one with no report page.
 local function ReportAction(clip)
     for _, action in ipairs(clip.present and clip.present.actions or {}) do
         if action.id == "report" then return action end
     end
 end
 
---- What a row says, in one line of coloured words: who speaks, which moment it is, and what it is.
---- A line with none of the three says its key rather than nothing at all. `dim`, for a line with
---- no report page, greys every part rather than the line: an inner colour code resets an outer one.
+-- `dim` greys each part on its own: an inner colour code resets an outer one.
 local function WordsFor(clip, dim)
     local speaker = Actions.Speaker(clip)
     local moment = clip.present and clip.present.moment
@@ -53,8 +41,6 @@ local function WordsFor(clip, dim)
     return table.concat(parts, "  ")
 end
 
---- The badge a line is drawn with, where its module gave it one: the quest moment's own, a book's
---- or a place's, and nothing for a line with no bullet.
 local function BadgeFor(clip)
     local bullet = clip.present and clip.present.bullet
     return bullet and Face.BadgeFor(bullet) or nil
@@ -67,7 +53,6 @@ local function Row(index)
     row:SetHeight(ROW)
     row:SetPoint("TOPLEFT", scroller.child, "TOPLEFT", 0, -(index - 1) * ROW)
     row:SetPoint("TOPRIGHT", scroller.child, "TOPRIGHT", 0, -(index - 1) * ROW)
-    -- The game's own row highlight, under the words as the quest log draws it.
     local glow = row:CreateTexture(nil, "BACKGROUND")
     glow:SetTexture([[Interface\QuestFrame\UI-QuestTitleHighlight]])
     glow:SetBlendMode("ADD")
@@ -104,7 +89,6 @@ local function Row(index)
     return row
 end
 
---- Draw the list: one row a line, newest first, the rest hidden.
 local function Fill()
     local entries = History.entries
     for index, clip in ipairs(entries) do
@@ -124,8 +108,7 @@ local function Fill()
     scroller:SetContentHeight(math.max(1, #entries * ROW))
 end
 
--- The game's portrait frame where the client has it -- the border, title bar and close button
--- Azeroth's Compendium and the Small Window wear -- and a plain dialog box where it has not.
+-- A plain dialog box on clients without PortraitFrameTemplate.
 local function NewWindow()
     local made, frame_ = pcall(CreateFrame, "Frame", "SpokenHistoryFrame", UIParent, "PortraitFrameTemplate")
     local templated = made and frame_ and frame_.SetTitle
@@ -177,14 +160,12 @@ local function Build()
         skin.CloseButton(close)
     end)
 
-    -- Under the title bar the portrait frame brings, or under the dialog box's own title.
     local top = templated and TOP or FALLBACK_TOP
     local left = templated and PORTRAIT_CLEAR or 20
     local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -(top - 18))
     hint:SetText(L.HISTORY_HINT)
 
-    -- The rule between the hint and the lines, as a page's title has one.
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetTexture([[Interface\Common\UI-TooltipDivider-Transparent]])
     divider:SetHeight(8)
@@ -207,15 +188,13 @@ local function Build()
     History.frame, History.rows, History.empty, History.scroller = frame, rows, empty, scroller
 end
 
---- Open the list, drawn as it stands now.
 function History:Show()
     if not frame then Build() end
     Fill()
     frame:Show()
 end
 
---- A line started speaking: kept as the newest. A line heard again, by a resume, Previous Line or
---- Replay, moves to the top rather than being listed twice.
+-- Resume, Previous Line and Replay start a listed line again; it moves up rather than repeating.
 Callbacks:Register("CLIP_STARTED", function(clip)
     if type(clip) ~= "table" then return end
     local entries = History.entries
