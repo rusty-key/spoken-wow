@@ -6,7 +6,9 @@ describe('Linux AppImage password-store selection', () => {
     { XDG_CURRENT_DESKTOP: 'KDE' },
     { XDG_SESSION_DESKTOP: 'plasma' },
     { DESKTOP_SESSION: 'plasmawayland' },
-    { KDE_FULL_SESSION: 'true' }
+    { KDE_FULL_SESSION: 'true' },
+    { KDE_SESSION_VERSION: '6' },
+    { DESKTOP_SESSION: '/usr/share/xsessions/plasma' }
   ])('recognizes KDE session %j', (env) => {
     expect(isKdeSession(env)).toBe(true)
     expect(shouldUseAppImageLibsecret('linux', { ...env, APPIMAGE: '/tmp/Spoken.AppImage' }, [])).toBe(false)
