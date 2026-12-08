@@ -232,31 +232,30 @@ function SoundQueue:PieceOffset(clip)
     return pieces and PieceStart(pieces, clip.piece) or 0
 end
 
---- `clip`'s sentences as shares of the line, { start, finish } each on GetCaption's progress
---- scale, or nil where the line is not kept as pieces.
 function SoundQueue:Sentences(clip)
     if not self:Resumes(clip) then return nil end
-    local pieces = PieceLengths(clip)
-    local list = {}
-    for i = 1, #pieces do
-        list[i] = { start = self:Share(clip, PieceStart(pieces, i)), finish = self:Share(clip, PieceStart(pieces, i + 1)) }
+    local list, at = {}, 0
+    for i, length in ipairs(PieceLengths(clip)) do
+        list[i] = { start = self:Share(clip, at), finish = self:Share(clip, at + length) }
+        at = at + length
     end
     return list
 end
 
---- Pause `clip` once its sentence `index` has been spoken, so Resume plays on from the next.
---- False where the line is not kept as pieces, `index` is its last sentence or not a sentence of
---- it, or the voice is already past it. nil `index` takes the hold off.
+local function SentencePieces(clip, index)
+    local pieces = SoundQueue:Resumes(clip) and PieceLengths(clip)
+    if pieces and type(index) == "number" and index >= 1 and index <= #pieces and index % 1 == 0 then
+        return pieces
+    end
+end
+
 function SoundQueue:HoldAfter(clip, index)
     if index == nil then
-        if clip then clip.holdAfter = nil end
+        clip.holdAfter = nil
         return true
     end
-    local pieces = self:Resumes(clip) and PieceLengths(clip)
-    if not pieces or type(index) ~= "number" or index < 1 or index >= #pieces or index % 1 ~= 0 then
-        return false
-    end
-    if (clip.piece or 1) > index then return false end
+    local pieces = SentencePieces(clip, index)
+    if not pieces or index == #pieces or (clip.piece or 1) > index then return false end
     clip.holdAfter = index
     return true
 end
@@ -742,9 +741,7 @@ local function ScheduleNextPiece(clip, channel, lineStartedAt)
         -- Another addon's page ends here: the next sentence waits for the player to turn it.
         if clip.holdAfter == index then
             clip.holdAfter = nil
-            CancelSpeakTimer(clip)
             SoundQueue:PauseQueue()
-            clip.piece = index + 1
             return
         end
         local late = math.max(0, GetTime() - nextAt)
@@ -1189,14 +1186,8 @@ function SoundQueue:ResumeQueue()
     return true
 end
 
---- Play `clip`, the line at the head, from its sentence `index`, speaking or paused: another
---- addon's reader turned to the page that sentence starts. False where the line is not kept as
---- pieces, `index` is not one of its sentences, or another line is at the head or a gate holds it.
 function SoundQueue:PlayFrom(clip, index)
-    local pieces = self:Resumes(clip) and PieceLengths(clip)
-    if not pieces or type(index) ~= "number" or index < 1 or index > #pieces or index % 1 ~= 0 then
-        return false
-    end
+    if not SentencePieces(clip, index) then return false end
     -- A gated head would let Advance play the next line in its place.
     if self:GetCurrentSound() ~= clip or self:GetHeldReason(clip) then return false end
     if clip.nextSoundTimer then
@@ -1206,8 +1197,11 @@ function SoundQueue:PlayFrom(clip, index)
     end
     clip.piece = index
     if clip.holdAfter and clip.holdAfter < index then clip.holdAfter = nil end
-    if self:IsPaused() then self:SetPaused(false) end
-    self:Advance()
+    if self:IsPaused() then
+        self:ResumeQueue()
+    else
+        self:Advance()
+    end
     return true
 end
 

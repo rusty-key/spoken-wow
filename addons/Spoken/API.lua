@@ -1228,8 +1228,7 @@ function Spoken:Pause()
 end
 
 --- Public. A queued `clip`'s sentences, in order, as { start, finish } shares of the line on the
---- scale of GetCaption's progress; nil where its pack does not keep it as sentences, so it can only
---- replay from its start.
+--- scale of GetCaption's progress; nil where its pack does not keep it as sentences.
 ---@param clip SpokenClip
 ---@return table[]?
 function Spoken:GetSentences(clip)
@@ -1238,9 +1237,8 @@ function Spoken:GetSentences(clip)
 end
 
 --- Public. Pause `clip` once its sentence `index` has been spoken, so Resume plays on from the
---- next: a page of another addon's window that ends there. One hold at a time; nil takes it off.
---- False where the line has no sentences, `index` is its last or not one of them, or the voice is
---- already past it.
+--- next. One hold per line, used once; nil takes it off. False where the line has no sentences,
+--- `index` is its last or not one of them, or the voice is already past it.
 ---@param clip SpokenClip
 ---@param index integer?
 ---@return boolean
@@ -1249,10 +1247,9 @@ function Spoken:HoldAfter(clip, index)
     return SoundQueue:HoldAfter(clip, index)
 end
 
---- Public. Play `clip`, the line speaking or paused, from its sentence `index`: a page of another
---- addon's window that starts there, turned to before the voice reached it or back to. False
---- where the line has no sentences, `index` is not one of them, or `clip` is not the line at the
---- head or a gate holds it.
+--- Public. Play `clip`, the line speaking or paused, from its sentence `index`. False where the
+--- line has no sentences, `index` is not one of them, or `clip` is not the line at the head or a
+--- gate holds it.
 ---@param clip SpokenClip
 ---@param index integer
 ---@return boolean
