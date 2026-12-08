@@ -334,7 +334,7 @@ do
     local swept = 0
     VO.QuestOverlayUI.UpdateTrackerButtons = function() swept = swept + 1 end
     local told = {}
-    _G.Spoken:RegisterCallback("PLAY_BUTTONS_SWITCHED", function(place, shown)
+    local handle = _G.Spoken:RegisterCallback("PLAY_BUTTONS_SWITCHED", function(place, shown)
         told[#told + 1] = place .. ":" .. tostring(shown)
     end)
     Expect("another addon's tracker shows Play before the player chooses", _G.Spoken:ShowsPlayButtons("tracker"), true)
@@ -348,6 +348,12 @@ do
     VO.Addon.db.profile.TrackerPlayButton = nil
     VO.Addon:RefreshConfig()
     Expect("a profile that shows them tells other addons too", table.concat(told, " "), "tracker:false tracker:true")
+    VO.Addon.db:SetProfile("Hidden")
+    VO.Addon.db.profile.TrackerPlayButton = false
+    VO.Addon.db:SetProfile("Default")
+    VO.Addon.db:CopyProfile("Hidden")
+    Expect("a profile copied in tells them too", table.concat(told, " "), "tracker:false tracker:true tracker:false")
+    _G.Spoken:UnregisterCallback(handle)
     _G.CampaignQuestObjectiveTracker = nil
 end
 

@@ -759,6 +759,7 @@ function Addon:OnInitialize()
         end
     end
     self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
     self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
     self:ReportPlayButtons()
 

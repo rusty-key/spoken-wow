@@ -533,7 +533,7 @@ function Spoken:IsPartOn(key)
     return not Sources:IsTurnedOff(key)
 end
 
--- The player's choice per place, as Spoken_Quests last reported it. Unreported is shown.
+-- Unreported reads as shown: an addon asking before Spoken Quests loads must not hide its buttons.
 local playButtonsShown = {}
 
 --- Spoken_Quests says whether the player wants Play buttons in `place`: at login, when a profile

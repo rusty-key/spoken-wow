@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- For quest trackers and quest logs that draw their own Play button: `Spoken:ShowsPlayButtons(place)` and
-  `PLAY_BUTTONS_SWITCHED` say whether the player wants one there. *([rusty-key](https://github.com/rusty-key))*
+- **Other addons' quest trackers and quest logs can follow Show Play Button,** through
+  `Spoken:ShowsPlayButtons(place)` and `PLAY_BUTTONS_SWITCHED`. *([rusty-key](https://github.com/rusty-key))*
 - **A team's voice pack you haven't added is named once in chat,** with a link to Language in Spoken's
   settings, where adding it makes it play. *([rusty-key](https://github.com/rusty-key))*
 - **In DialogueUI's book view, the dots before Stopped and the waiting count show again.**
