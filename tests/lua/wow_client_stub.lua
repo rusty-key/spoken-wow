@@ -255,7 +255,6 @@ local function Widget(kind, name)
         self.fontFile, self.fontSize, self.fontFlags = path, size, flags
         return true
     end
-    function w:GetFont() return self.fontFile, self.fontSize, self.fontFlags end
     -- As on a client, a font object hands its face to the text, which GetFont then reports.
     function w:SetFontObject(font)
         self.font = type(font) == "table" and (font.name or font) or font
@@ -350,7 +349,11 @@ local function Widget(kind, name)
     end
     function w:SetChecked(v) self.checked = v end
     function w:GetChecked() return self.checked end
-    function w:GetFont() return "Fonts\\FRIZQT__.TTF", 12 end
+    -- The face SetFont gave, as the client reports it; the game's font until one is set.
+    function w:GetFont()
+        if self.fontFile then return self.fontFile, self.fontSize, self.fontFlags end
+        return "Fonts\\FRIZQT__.TTF", 12
+    end
     -- Real objects rather than the catch-all's no-op: with hooks running, the player's
     -- fade-in builds an animation group and then drives it, and a nil there is an error.
     function w:CreateAnimationGroup(n)
@@ -729,6 +732,7 @@ _G.UIDropDownMenu_Initialize = nil
 M.settingsCategories = {}
 -- A category folds its subcategories until something expands it (Blizzard_Category.lua).
 local function SettingsCategory(c)
+    c.expanded = false
     function c:SetExpanded(expanded) self.expanded = expanded end
     function c:IsExpanded() return self.expanded end
     return c
@@ -1472,7 +1476,7 @@ function M.LoadSpoken(addonDirectory)
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Feedback" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).

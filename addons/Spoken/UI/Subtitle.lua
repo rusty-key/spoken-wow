@@ -116,16 +116,24 @@ local function SplitWide(piece, into)
     into[#into + 1] = piece
 end
 local function Sentences(text)
-    local found, rest = {}, 1
-    -- A closing quote or bracket after the stop belongs to the sentence it closes.
-    for sentence, finish in text:gmatch("([^%.!?]*[%.!?]+[\"')%]]*%s*)()") do
-        found[#found + 1] = sentence
-        rest = finish
-    end
-    local tail = text:sub(rest)
-    if tail:find("%S") then found[#found + 1] = tail end
     local sentences = {}
-    for _, piece in ipairs(found) do SplitWide(piece, sentences) end
+    local start, search = 1, 1
+    while true do
+        -- A closing quote or bracket after the stop belongs to the sentence it closes.
+        local stop, finish = text:find("[%.!?]+[\"')%]]*%s*", search)
+        if not stop then break end
+        -- Three dots are a pause, not a sentence end. A fourth dot still ends the sentence.
+        local afterEllipsis = text:match("^%.[ \t]*%.[ \t]*%.()", stop)
+        if afterEllipsis and text:sub(afterEllipsis, afterEllipsis) ~= "." then
+            search = afterEllipsis
+        else
+            SplitWide(text:sub(start, finish), sentences)
+            start = finish + 1
+            search = start
+        end
+    end
+    local tail = text:sub(start)
+    if tail:find("%S") then SplitWide(tail, sentences) end
     return sentences
 end
 
