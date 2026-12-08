@@ -115,7 +115,7 @@ function splitTurns<S>(turns: Turn<S>[]): Turn<S>[][] {
 
 /**
  * A request that ends in a colon is read as more to come, and fish.audio speaks words nobody
- * wrote after it ("¿Qué?"): 7 of 16 esMX takes, against none of 56 ending otherwise.
+ * wrote after it ("¿Qué?").
  */
 const CLOSING_COLON = /[:：]$/;
 
@@ -129,10 +129,7 @@ function closed<S>(part: Turn<S>[]): Turn<S>[] {
   return [...part.slice(0, -1), { ...last, text }];
 }
 
-/**
- * The requests a line is spoken as. Each part carries only its own voice's reference,
- * renumbered from 0, so it is sent bare.
- */
+/** Each part carries only its own voice's reference, renumbered from 0, so it is sent bare. */
 export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
   return splitTurns(request.turns)
     .map(closed)

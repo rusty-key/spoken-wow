@@ -138,9 +138,9 @@ export function shapedText(
 const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
 
 /**
- * Added to the hash of a fish.audio line with a request ending in a colon, which is sent with a
- * full stop instead. A take made from the colon may have words nobody wrote after it, and the
- * text alone cannot tell it from one made since. Changing it marks every such take outdated.
+ * Added to the hash of a fish.audio line with a request ending in a colon. A take made while the
+ * colon was still sent may have words nobody wrote, and its text matches one made since.
+ * Changing it marks every such take outdated.
  */
 const FISH_CLOSING_COLON = "\u0000fish:closing-colon-sent-as-stop";
 
@@ -187,9 +187,9 @@ export function takeHash(
   // A line of one voice was always sent bare, so its takes never had the sound.
   const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
   const several = new Set(parts.map((part) => part.speaker)).size > 1;
-  // The turns the line is sent as: the whole text for one voice, a turn per segment for more.
-  const turns = several ? parts : [{ text: shaped, speaker: voice }];
+  // Segments, not the shaped text: a line that is only a stage direction is sent without its
+  // brackets, so its request can end in a colon the shaped text hides.
   return spokenHash(
-    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(turns) ? FISH_CLOSING_COLON : ""),
+    shaped + (several ? FISH_LAYOUT : "") + (endsPartWithColon(parts) ? FISH_CLOSING_COLON : ""),
   );
 }
