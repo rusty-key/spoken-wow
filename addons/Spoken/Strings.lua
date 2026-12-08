@@ -141,6 +141,8 @@ L = {
     SUBTITLE_STOPPED = "Stopped",
     SUBTITLE_PAUSED = "Paused",
     STOPPED_REMINDER = "Spoken is stopped, so new lines wait. Press Replay or Skip, or type /sp replay, to carry on.",
+    -- Why a line waits, after it in the player, when another addon's gate holds it without saying why.
+    HELD_BY_GATE = "waiting",
     BIND_SKIP_FORWARD = "Next Line",
     BIND_SKIP_BACKWARD = "Previous Line",
     BIND_EJECT = "Stop All",
