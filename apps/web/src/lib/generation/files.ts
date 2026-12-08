@@ -138,9 +138,9 @@ export function shapedText(
 const FISH_LAYOUT = "\u0000fish:one-voice-per-request";
 
 /**
- * Added to the hash of a fish.audio line with a request ending in a colon, which is sent with a
- * full stop instead. A take made from the colon may have words nobody wrote after it, and the
- * text alone cannot tell it from one made since. Changing it marks every such take outdated.
+ * Added to the hash of a fish.audio line with a request ending in a colon. A take made while the
+ * colon was still sent may have words nobody wrote, and its text matches one made since.
+ * Changing it marks every such take outdated.
  */
 const FISH_CLOSING_COLON = "\u0000fish:closing-colon-sent-as-stop";
 
