@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { recordActivity } from "@/lib/activity/store";
+import { withTeam } from "@/lib/db";
 import { keep } from "@/lib/blobs/keep";
 import { blobOrFile } from "@/lib/blobs/store";
 import { fileIndex } from "@/lib/audio";
@@ -173,7 +174,8 @@ export async function commitRecording(
   const { source, lang, file } = upload;
   const { lineId } = upload;
   let kept: string | null = null;
-  const committed = await asTeamOf(lang, async (client) => {
+  const team = await teamOf(lang);
+  const committed = await withTeam(team, async (client) => {
     await client.query(`select pg_advisory_xact_lock(hashtext($1))`, [`recording:${source}:${lang}:${file}`]);
     const {
       rows: [{ next }],
@@ -231,11 +233,13 @@ export async function commitRecording(
     );
     return { recording };
   });
-  // After the commit, so the recording is live even when its pack encoding fails.
-  await encodeRecordingForPack(
+  // After the commit, so the recording is live even when its pack encoding fails, and not awaited:
+  // the actor waits on their upload, not on a whole pack encode, and a release encodes what this
+  // missed.
+  void encodeRecordingForPack(
     { source, lang, sha256: kept, format: probed.format, file, version: committed.recording.version, lineId },
-    await teamOf(lang),
-  );
+    team,
+  ).catch((error) => console.error(`recordings: could not encode ${source} ${lang} ${file} for its pack:`, error));
   return committed;
 }
 
