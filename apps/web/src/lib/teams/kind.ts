@@ -49,7 +49,6 @@ export async function overrideCapability(lang: Lang): Promise<"regenerate" | "re
   return (await aiAllowedIn(lang)) ? "regenerate" : "record";
 }
 
-/** Whether `viewer` may write text overrides in `lang`, under the capability the team worked in grants. */
 export async function canOverride(viewer: Viewer | null, lang: Lang): Promise<boolean> {
   return can(viewer, await overrideCapability(lang), lang);
 }

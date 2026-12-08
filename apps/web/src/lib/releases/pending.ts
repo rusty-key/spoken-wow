@@ -179,7 +179,6 @@ function recordingsChanged(section: ReleaseSection): string {
    where $3::timestamptz is not null and u."file" is null ${SHIPPED[section]}`;
 }
 
-/** Whether the acting team in `lang` ships recordings rather than takes. */
 async function shipsRecordings(lang: Lang): Promise<boolean> {
   const team = await ownerOf(lang);
   return team ? (await teamKindOf(team)) === "va" : false;

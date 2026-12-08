@@ -17,7 +17,6 @@ import { TeamError } from "./admin";
 import type { TeamId } from "./store";
 
 export type SplitResult = {
-  /** User ids. */
   moved: string[];
   /** Members who record and hold another role too, left for the site owner to decide. */
   kept: { userId: string; capabilities: Capability[] }[];
