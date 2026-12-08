@@ -197,7 +197,14 @@ _G.SpokenReadablesAudioPacks = { SpokenReadablesAudio = { version = 1, addon = "
 world.playerName = "Torno"
 stub.ShowPage({ title = "Trevan's Weapon Notes", number = 1, text = string.format(NOTES, "Torno") })
 Expect("a pack's own page with the reader's name in it is found", B:PageOnScreen(), NOTES_PAGE)
-_G.SpokenReadablesAudioPacks, world.playerName = nil, nil
+local ORDERS = "Greetings, %s. The Shattered Hand wants you, as a %s, to watch the road."
+local ORDERS_PAGE = "n0b6c1f9e-3a52-4c1d-9e07-6f2a8d4b7c11"
+SpokenReadablesAudioPacks.SpokenReadablesAudio.pages[ORDERS_PAGE] = { file = ORDERS_PAGE, len = 2 }
+SpokenReadablesAudioPacks.SpokenReadablesAudio.extraIndex["Orders"] = { [1] = { [B:ChecksumOf(string.format(ORDERS, "$N", "$c"))] = ORDERS_PAGE } }
+world.playerClass = "Warrior"
+stub.ShowPage({ title = "Orders", number = 1, text = string.format(ORDERS, "Torno", "warrior") })
+Expect("...and one with the name and the class in lower case", B:PageOnScreen(), ORDERS_PAGE)
+_G.SpokenReadablesAudioPacks, world.playerName, world.playerClass = nil, nil, nil
 
 world.playerName, world.playerClass, world.playerRace, world.unitSex = "Torno", "Warrior", "Orc", 3
 Expect("a caption filled in for this character, as the page shows it",
