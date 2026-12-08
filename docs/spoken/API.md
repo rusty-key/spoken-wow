@@ -158,7 +158,8 @@ the captions time the words.
 
 ### Marking the line in your own window
 
-`Spoken:WordMarks()` returns the matching the captions use, in a new table of the calls below, for a window that shows the line in
+`Spoken:WordMarks()` returns the matching the captions use, in a new table of the calls below
+(call it once and keep the table), for a window that shows the line in
 its own words, with a name in front or a hint after. You hand it the window's paragraphs, draw
 what it returns, and put your text back when the line ends. A paragraph is `{ text, words }`:
 its text as your window shows it, and its words from `SplitCaption(text)` passed through

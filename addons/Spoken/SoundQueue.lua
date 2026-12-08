@@ -291,7 +291,7 @@ function SoundQueue:AddGate(fn)
 end
 
 -- Gates that have raised, so each is reported once rather than on every tick that asks it.
-local raisedGates = setmetatable({}, { __mode = "k" })
+local raisedGates = {}
 
 -- Other addons' gates run here: unguarded, one that raises stops every source each second for the
 -- session, and a `true` breaks the windows, which print the reason after the line.
@@ -310,23 +310,18 @@ local function Ask(gate, clip)
     return reason
 end
 
---- Why the clip is not playing, or nil. Player gates first, then its source's.
-function SoundQueue:GetHeldReason(clip)
-    for _, gate in ipairs(gates) do
+local function FirstReason(list, clip)
+    for _, gate in ipairs(list) do
         local reason = Ask(gate, clip)
         if reason then
             return reason
         end
     end
-    if clip.source then
-        for _, gate in ipairs(clip.source.gates) do
-            local reason = Ask(gate, clip)
-            if reason then
-                return reason
-            end
-        end
-    end
-    return nil
+end
+
+--- Why the clip is not playing, or nil. Player gates first, then its source's.
+function SoundQueue:GetHeldReason(clip)
+    return FirstReason(gates, clip) or (clip.source and FirstReason(clip.source.gates, clip)) or nil
 end
 
 local function StopRetryTicker()
