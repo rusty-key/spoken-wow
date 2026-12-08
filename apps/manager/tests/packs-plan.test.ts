@@ -84,6 +84,16 @@ describe('lineChanges', () => {
     expect(lineChanges(manifest([f('s/1/01.ogg', 'a'), f('s/1/02.ogg', 'b')]), stateOf([f('s/1.ogg', 'ab')]))).toEqual({ added: 0, updated: 1, removed: 0 })
   })
 
+  it('keeps whole clips named by two-digit ids apart', () => {
+    const had = stateOf([f('s/12.ogg', 'a'), f('s/34.ogg', 'b')])
+    expect(lineChanges(manifest([f('s/12.ogg', 'a'), f('s/34.ogg', 'b2'), f('s/56.ogg', 'c'), f('s/78.ogg', 'd')]), had)).toEqual({ added: 2, updated: 1, removed: 0 })
+  })
+
+  it('counts a line of 100 pieces as one', () => {
+    const pieces = Array.from({ length: 100 }, (_, i) => f(`s/9/${String(i + 1).padStart(2, '0')}.ogg`, `p${i}`))
+    expect(lineChanges(manifest(pieces), stateOf([]))).toEqual({ added: 1, updated: 0, removed: 0 })
+  })
+
   it('finds nothing in an update that changes no line', () => {
     expect(lineChanges(manifest([f('a.toc', 'v2'), f('s/1.ogg', 'one')]), stateOf([f('a.toc', 'v1'), f('s/1.ogg', 'one')]))).toEqual({ added: 0, updated: 0, removed: 0 })
   })

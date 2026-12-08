@@ -72,14 +72,21 @@ export function estimatePack(manifest: ChannelManifest, state: PackState | null)
 }
 
 const AUDIO = /\.(mp3|ogg)$/i
+const PIECE = /^(.+)\/\d{2,}\.(mp3|ogg)$/i
+const FIRST_PIECE = /^(.+)\/01\.(mp3|ogg)$/i
 
 /** Each voiced line's clips as one text: whole or cut into sentence pieces (<line>/01.ogg), a line is one entry. */
-function linesOf(files: Iterable<[path: string, sha256: string]>): Map<string, string> {
+function linesOf(files: [path: string, sha256: string][]): Map<string, string> {
+  const audio = files.filter(([p]) => AUDIO.test(p))
+  // Ids are never zero-padded, so only a folder holding 01 is cut into pieces; Sounds/14.ogg is a whole line.
+  const cut = new Set(audio.map(([p]) => FIRST_PIECE.exec(p)?.[1]))
   const clips = new Map<string, string[]>()
-  for (const [p, sha] of files) {
-    if (!AUDIO.test(p)) continue
-    const line = p.replace(AUDIO, '').replace(/\/\d{2}$/, '')
-    clips.set(line, [...(clips.get(line) ?? []), `${p}:${sha}`])
+  for (const [p, sha] of audio) {
+    const piece = PIECE.exec(p)
+    const line = piece && cut.has(piece[1]) ? piece[1]! : p.replace(AUDIO, '')
+    const list = clips.get(line)
+    if (list) list.push(`${p}:${sha}`)
+    else clips.set(line, [`${p}:${sha}`])
   }
   return new Map([...clips].map(([line, c]) => [line, c.sort().join('\n')]))
 }
