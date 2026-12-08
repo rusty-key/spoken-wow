@@ -533,6 +533,30 @@ function Spoken:IsPartOn(key)
     return not Sources:IsTurnedOff(key)
 end
 
+-- The player's choice per place, as Spoken_Quests last reported it. Unreported is shown.
+local playButtonsShown = {}
+
+--- Spoken_Quests says whether the player wants Play buttons in `place`: at login, when a profile
+--- brings another choice and when the setting changes. Fires PLAY_BUTTONS_SWITCHED on a change.
+---@param place string
+---@param shown boolean
+function Spoken:SetPlayButtonsShown(place, shown)
+    if type(place) ~= "string" then return end
+    shown = shown and true or false
+    local was = playButtonsShown[place] ~= false
+    playButtonsShown[place] = shown
+    if was ~= shown then Callbacks:Fire("PLAY_BUTTONS_SWITCHED", place, shown) end
+end
+
+--- Public. Whether the player wants Play buttons in `place`: "tracker" (any quest tracker) or
+--- "quest-log". True for a place the player never switched off, Spoken Quests installed or not.
+---@param place string
+---@return boolean
+function Spoken:ShowsPlayButtons(place)
+    if type(place) ~= "string" then return false end
+    return playButtonsShown[place] ~= false
+end
+
 --- How a part stands, as a state ("ok", "warn", "off") and the words for it: not installed,
 --- switched off, or how many voice packs it found. For the line at the top of its own page.
 function Spoken:PartStatus(key)
@@ -1528,6 +1552,7 @@ end
 --   CLIP_DROPPED       (clip, reason)      Spoken took it out unheard: "queue-limit" | "outranked" | "missing" | "refused" | an admit reason
 --   QUEUE_EMPTY        ()
 --   PART_SWITCHED      (key, on)           a part was switched on or off in Spoken's settings
+--   PLAY_BUTTONS_SWITCHED (place, shown)   Play buttons in a place were switched on or off
 --   SPEAKER_CHANGED    (clip)              more is known of who speaks it (Spoken:GetSpeaker)
 --
 -- Module events, for Spoken's own modules:

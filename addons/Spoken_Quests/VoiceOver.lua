@@ -760,6 +760,7 @@ function Addon:OnInitialize()
     end
     self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
     self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+    self:ReportPlayButtons()
 
     StaticPopupDialogs["VOICEOVER_ERROR"] =
     {
@@ -1403,8 +1404,17 @@ function Addon:OnInitialize()
     end
 end
 
+--- Tells Spoken the player's choice, so another addon's tracker or quest log can follow it.
+function Addon:ReportPlayButtons()
+    if not (Spoken and Spoken.SetPlayButtonsShown) then return end
+    local profile = self.db.profile
+    Spoken:SetPlayButtonsShown("quest-log", profile.QuestLogPlayButton ~= false)
+    Spoken:SetPlayButtonsShown("tracker", profile.TrackerPlayButton ~= false)
+end
+
 function Addon:RefreshConfig()
     Player:RefreshConfig()
+    self:ReportPlayButtons()
     QuestOverlayUI:RefreshQuestLog()
     QuestOverlayUI.UpdateTrackerButtons()
 end
