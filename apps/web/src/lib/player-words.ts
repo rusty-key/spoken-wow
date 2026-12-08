@@ -44,3 +44,6 @@ export const isBuiltinPlayerWords = words.isBuiltinPlayerWords as (lang: string,
 export const builtinPlayerWordsOf = words.builtinPlayerWordsOf as (lang: string) => PlayerWords | null;
 
 export const playerWordsOf = words.playerWordsOf as (lang: string) => PlayerWords | null;
+
+/** koKR's particles that take one form after a consonant and another after a vowel, as [after a consonant, after a vowel]. */
+export const PARTICLE_PAIRS = words.PARTICLE_PAIRS as readonly (readonly string[])[];

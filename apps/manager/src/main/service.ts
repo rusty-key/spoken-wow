@@ -731,6 +731,7 @@ export class ManagerService {
         ledger: this.ledger,
         games: this.games.filter((g) => isSupportedFlavor(g.flavor)),
         appVersion: this.opts.appVersion,
+        contributionName: this.settings.contributionName,
         signal,
         all,
         ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}),

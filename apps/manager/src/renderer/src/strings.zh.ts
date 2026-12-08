@@ -274,6 +274,7 @@ export const S_ZH: Dict = {
     repository: 'GitHub 仓库',
     site: '项目主页'
   },
+  sharingName: { label: '名称（可选）', text: '保存名称后，今后提交的内容都会附上此名称。留空则匿名提交。' },
   contributor: {
     signInText: '用你的 Spoken 网站账号登录，即可发布你管理的语言的语音包。',
     email: '邮箱',
