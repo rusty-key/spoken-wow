@@ -82,8 +82,7 @@ end
 
 local Prefix = Transcript.Prefix
 
---- Visits the pieces of `words` that the next `n` characters cover, one per word, picking up
---- where `walk` stopped: pages and wrapped rows can both cut through a word.
+--- Pages and wrapped rows can both cut through a word, so `walk` carries the cut to the next call.
 local function Walk(words, walk, n, visit)
     while n > 0 do
         local word = words[walk.index]

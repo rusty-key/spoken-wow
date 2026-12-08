@@ -86,8 +86,7 @@ function Transcript.TypedChars(progress, totalWeight, word, chars)
     local share = (progress * totalWeight - word.start) / math.max(1e-6, word.finish - word.start)
     return math.max(1, math.ceil(Clamp(share, 0, 1) * chars))
 end
---- The time of `count` of `word`'s characters after its first `before`, shared by its characters
---- evenly.
+--- A word's time is shared evenly by its characters.
 function Transcript.SliceTime(word, before, count)
     local span = word.finish - word.start
     return word.start + span * before / word.count, word.start + span * (before + count) / word.count
