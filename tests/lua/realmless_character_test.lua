@@ -1,9 +1,5 @@
--- A character AceDB keyed without its realm. AceDB reads the realm once, as its file loads, and
--- since Spoken loads its saved variables first the Forever client may have none yet: the
--- character is then "Black - ", with settings and greetings heard of its own, and greetings it had
--- heard read again. Spoken and its quests module keep the character under "Black - Realm", and a
--- "Black - " saved before is folded into it once: the greetings heard and NPCs muted under both,
--- and the settings last played on. Runs the real AceDB, as new_character_profile_test does. Run with
+-- A character AceDB keyed "Black - " or "Unknown - " because the Forever client did not know its
+-- realm or name as AceDB loaded, or reported no realm all session. Runs the real AceDB. Run with
 -- `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
@@ -24,9 +20,12 @@ _G.securecallfunction = _G.securecallfunction or function(f, ...) return f(...) 
 
 local realm = "Realm"
 _G.GetRealmName = function() return realm end
+local guid
+local UnitGUID = _G.UnitGUID
+_G.UnitGUID = function(unit) if unit == "player" then return guid end return UnitGUID(unit) end
 
-local function RealLibraries()
-    stub.world.playerName = "Black"
+local function RealLibraries(name)
+    stub.world.playerName = name
     for _, lib in ipairs({ "CallbackHandler-1.0", "AceDB-3.0" }) do
         local made = _G.LibStub:NewLibrary(lib, 1)
         for key in pairs(made) do made[key] = nil end
@@ -77,14 +76,25 @@ local function SeedBoth()
     }
 end
 
+-- The stub keeps every frame, so a login's addons would still answer the next login's events.
+local madeFrames = {}
+local CreateFrame = _G.CreateFrame
+_G.CreateFrame = function(...)
+    local frame = CreateFrame(...)
+    madeFrames[#madeFrames + 1] = frame
+    return frame
+end
+
 local env, VO
 --- A login of Black: `atLoad` is the realm as AceDB's file loads, `atInit` as the addons set up
 --- their settings, `atLogin` at PLAYER_LOGIN. `during` plays the session. Then a logout.
-local function Play(atLoad, atInit, atLogin, during)
+--- `nameAtLoad` is the name the client gives as AceDB's file loads.
+local function Play(atLoad, atInit, atLogin, during, nameAtLoad)
     stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
     stub.ldbObjects = {}; stub.dbIcons = {}
     realm = atLoad
-    RealLibraries()
+    RealLibraries(nameAtLoad or "Black")
+    stub.world.playerName = "Black"
     realm = atInit
     VO, env = stub.LoadQuests(QUESTS, SPOKEN)
     VO.Addon:OnInitialize()
@@ -97,6 +107,8 @@ local function Play(atLoad, atInit, atLogin, during)
     }
     local AceDB = _G.LibStub("AceDB-3.0")
     AceDB.frame.scripts.OnEvent(AceDB.frame, "PLAYER_LOGOUT")
+    for _, frame in ipairs(madeFrames) do frame:UnregisterAllEvents() end
+    madeFrames = {}
     return seen
 end
 
@@ -107,6 +119,12 @@ local function NoRealmless(label)
     Expect("...nor in the quests module", SpokenQuestsSettings.char and SpokenQuestsSettings.char["Black - "], nil)
     Expect("...nor its profile key there", SpokenQuestsSettings.profileKeys["Black - "], nil)
     Expect("...nor its profile there", SpokenQuestsSettings.profiles and SpokenQuestsSettings.profiles["Black - "], nil)
+end
+
+local function HeardAt(key, npc, line)
+    local char = SpokenQuestsSettings.char[key]
+    local heard = char and char.hasSeenGossipForNPC and char.hasSeenGossipForNPC[npc]
+    return heard and heard[line]
 end
 
 local function Heard()
@@ -173,8 +191,80 @@ NoRealmless("another profile chosen")
 ---------------------------------------------------------------- the realm never known
 SeedWithRealm()
 seen = Play("", "", "")
-Expect("with no realm all session, Black plays without it, as before", seen.spoken, "Black - ")
+Expect("with no realm and no GUID all session, Black plays without it, as before", seen.spoken, "Black - ")
 Expect("...and his profile under the realm is as it was", Same(SpokenSettings.profiles["Black - Realm"], Profile(20)), true)
+
+guid = "Player-4321-0000ABCD"
+SeedWithRealm()
+for _, saved in ipairs({ SpokenSettings, SpokenQuestsSettings }) do
+    for _, section in ipairs({ "profileKeys", "profiles", "char" }) do
+        saved[section]["Black - "], saved[section]["Black - Realm"] = saved[section]["Black - Realm"], nil
+    end
+end
+SpokenSettings.profileKeys["Black - "] = "Black - "
+SpokenQuestsSettings.profileKeys["Black - "] = "Black - "
+seen = Play("", "", "", function() VO.Addon.db.char.hasSeenGossipForNPC[600] = { eeeeeeee = true } end)
+Expect("with no realm all session, Black plays under his server's ID", seen.spoken, "Black - 4321")
+Expect("...in the quests module too", seen.quests, "Black - 4321")
+Expect("...with the settings he had without it", seen.fontSize, 20)
+Expect("...and keeps what he heard before",
+    HeardAt("Black - 4321", 100, "aaaaaaaa"), true)
+Expect("...and now", HeardAt("Black - 4321", 600, "eeeeeeee"), true)
+NoRealmless("no realm all session")
+seen = Play("", "", "")
+Expect("...and plays under it again at the next login", seen.spoken, "Black - 4321")
+Expect("...still with what he heard",
+    HeardAt("Black - 4321", 600, "eeeeeeee"), true)
+
+SeedWithRealm()
+Play("Realm", "Realm", "Realm")
+seen = Play("", "", "", function() VO.Addon.db.char.hasSeenGossipForNPC[600] = { eeeeeeee = true } end)
+Expect("no realm after a login that had it: Black plays under the realm's name", seen.spoken, "Black - Realm")
+Expect("...with its settings", seen.fontSize, 20)
+Expect("...with what he heard before", Heard()[100] and Heard()[100].aaaaaaaa, true)
+Expect("...and now", Heard()[600] and Heard()[600].eeeeeeee, true)
+NoRealmless("no realm after a login that had it")
+guid = nil
+
+---------------------------------------------------------------- his own profile, its key gone
+SeedWithRealm()
+SpokenSettings.profileKeys["Black - Realm"] = nil
+seen = Play("", "", "Realm")
+Expect("a character whose profile was deleted keeps his own profile", seen.spoken, "Black - Realm")
+Expect("...with its settings", seen.fontSize, 20)
+Expect("...as saved", (SpokenSettings.profiles["Black - Realm"].Transcript or {}).FontSize, 20)
+
+---------------------------------------------------------------- the name unknown as AceDB loads
+SeedWithRealm()
+seen = Play("Realm", "Realm", "Realm", function()
+    VO.Addon.db.char.hasSeenGossipForNPC[600] = { eeeeeeee = true }
+end, "Unknown")
+Expect("named Unknown as AceDB loads, Black plays on his profile", seen.spoken, "Black - Realm")
+Expect("...with its settings", seen.fontSize, 20)
+Expect("...a greeting heard before is still heard", Heard()[100] and Heard()[100].aaaaaaaa, true)
+Expect("...and one heard now is kept with it", Heard()[600] and Heard()[600].eeeeeeee, true)
+
+SeedBoth()
+seen = Play("Realm", "Realm", "Realm", nil, "Unknown")
+Expect("named Unknown as AceDB loads, saved twice: on the settings last played", seen.fontSize, 14)
+Expect("...greetings heard under both", Heard()[100] and Heard()[100].cccccccc and Heard()[100].aaaaaaaa, true)
+NoRealmless("named Unknown as AceDB loads, saved twice")
+
+---------------------------------------------------------------- another Black on another realm
+SeedBoth()
+SpokenSettings.profileKeys["Black - Other"] = "Black - Other"
+SpokenQuestsSettings.profileKeys["Black - Other"] = "Black - Other"
+seen = Play("", "", "Realm")
+Expect("with another Black, \"Black - \" could be either's: he keeps his profile", seen.spoken, "Black - Realm")
+Expect("...with its settings", seen.fontSize, 20)
+Expect("...in the quests module too", seen.autoplay, false)
+Expect("...greetings heard under both count", Heard()[100] and Heard()[100].aaaaaaaa and Heard()[100].cccccccc, true)
+Expect("...from every NPC", Heard()[400] and Heard()[400].dddddddd, true)
+muted = SpokenQuestsSettings.char["Black - Realm"].ignoredGossipNPCs or {}
+Expect("...an NPC he muted keeps his name for it", muted[300], "Guard")
+Expect("...and one muted without the realm is muted", muted[500], "Innkeeper")
+Expect("...\"Black - \" stays for the other Black", SpokenQuestsSettings.char["Black - "] ~= nil, true)
+Expect("...as does its profile", type(SpokenSettings.profiles["Black - "]), "table")
 
 stub.world.playerName = nil
 if Failures() > 0 then print(Failures() .. " failure(s)"); os.exit(1) end

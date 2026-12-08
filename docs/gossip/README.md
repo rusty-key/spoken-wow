@@ -94,9 +94,12 @@ Spoken's own page. Gossip adds no saved variable.
   shares what was heard.
   Entries kept under a creature's or object's GUID, as they were before, move to that key as the
   addon loads. A key marked `true` dates from when only the NPC was kept, and counts as unheard.
-  The character is AceDB's `Name - Realm`. Where the client had no realm yet as AceDB loaded, the
-  character is put back under it, and one also saved as `Name - ` is folded in once, both lists
-  kept (`KeepRealm` in `addons/Spoken/Core.lua`).
+  The character is AceDB's `Name - Realm`. Where the client had no name or realm yet as AceDB
+  loaded, the character is put back under it, and one also saved as `Name - ` is folded in once,
+  both lists kept. A Forever client can report no realm all session: the character is then
+  `Name - <server ID>` from its GUID, or the realm's name once a login has seen both. Where another
+  character has the same name, `Name - ` stays, and only fills what each lacks (`KeepRealm` in
+  `addons/Spoken/Core.lua`).
 - Muted NPCs: a speaker button on a gossip or greeting window, shown only for an NPC a pack
   voices, mutes or restores that NPC's automatic greetings for this character. They are kept in
   `ignoredGossipNPCs` under the same key as `hasSeenGossipForNPC`, with the NPC's name. This page
