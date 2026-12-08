@@ -28,6 +28,18 @@ describe("the hash a quests take records", () => {
     expect(takeHash(NARRATED, "fish", VOICE, {}, undefined)).not.toBe(spokenHash(NARRATED));
     expect(takeHash(MARKED, "fish", VOICE, {}, undefined)).not.toBe(spokenHash(MARKED));
   });
+
+  it("moves for a fish.audio request ending in a colon, so a take made from it reads as outdated", () => {
+    const paragraph = "Dice la nota:\nSí, díganles.";
+    expect(takeHash(paragraph, "fish", VOICE, {}, undefined)).not.toBe(spokenHash(paragraph));
+    expect(takeHash("Escucha:", "fish", VOICE, {}, undefined)).not.toBe(spokenHash("Escucha:"));
+    expect(takeHash(paragraph, "elevenlabs", VOICE, {}, undefined)).toBe(spokenHash(paragraph));
+  });
+
+  it("stays for a colon with words after it in the same request", () => {
+    const inside = "Dice así: hay que esperar.";
+    expect(takeHash(inside, "fish", VOICE, {}, undefined)).toBe(spokenHash(inside));
+  });
 });
 
 describe("the hash a VoiceStudio take records", () => {
