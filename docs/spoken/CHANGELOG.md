@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **NPCs greet you, say goodbye and grumble in the same voice that reads their quests,** with a Gossip pack that carries those lines. Turn it off with NPC Greetings in Spoken's Voices under Gossip. *([rusty-key](https://github.com/rusty-key))*
+- **NPCs greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Turn it off under Gossip. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.13.2 — 2026-11-27
 

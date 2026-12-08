@@ -35,6 +35,7 @@ local REVISIT_GRACE = 0.5
 local POLL, POLL_LIMIT = 0.1, 5
 
 local muted = {}         -- the game's files this addon muted, to give back
+local applied            -- the pack whose mutes are in place
 local visit              -- the NPC whose windows are open
 local closing            -- the close being waited out, until a window opens or it ends the visit
 local pending            -- a visit waiting for its NPC's model before it can greet
@@ -66,10 +67,20 @@ end
 --- Mutes the game's clips the pack voices, or gives them back when barks are off.
 function Barks:Apply()
     local module = self:IsOn() and self:Module()
+    applied = module or nil
     if module then
+        local wanted = {}
         for _, file in ipairs(module.BarkMuteFiles) do
+            wanted[file] = true
             if not muted[file] and pcall(MuteSoundFile, file) then
                 muted[file] = true
+            end
+        end
+        -- Another pack's mutes, from before the voice language changed.
+        for file in pairs(muted) do
+            if not wanted[file] then
+                pcall(UnmuteSoundFile, file)
+                muted[file] = nil
             end
         end
     elseif UnmuteSoundFile then
@@ -155,8 +166,6 @@ local function Retry()
     end
 end
 
---- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length, or
---- false while the NPC's model is still loading.
 local function Within(unit, check)
     local ok, inside = pcall(CheckInteractDistance or error, unit, check)
     return not ok or inside
@@ -175,10 +184,13 @@ local function LevelOf(module, unit)
     end
 end
 
---- `unit` is where the NPC stands, for its distance; nil plays at full volume.
+--- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length, or
+--- false while the NPC's model is still loading. `unit` is where the NPC stands, for its
+--- distance; nil plays at full volume.
 local function Say(guid, kinds, unit)
     local module = GetTime() >= busyUntil and Barks:IsOn() and Barks:Module()
-    if not module then
+    -- Played at no volume it would still hold Spoken's lines for its length.
+    if not module or (tonumber(GetCVar("Sound_DialogVolume")) or 1) <= 0 then
         return nil
     end
     local pools = PoolsOf(module, guid)
@@ -218,24 +230,30 @@ local function Greet(guid, kinds, unit)
     local length = Say(guid, kinds, unit)
     if length == false then
         pending = { guid = guid, kinds = kinds, unit = unit }
-        NPCModel:Prime(guid, "npc")
+        NPCModel:Prime(guid, unit or "npc")
     elseif length and kinds[1] ~= "pissed" then
         greetingUntil = GetTime() + length
         Addon:ScheduleTimer(Retry, length)
     end
 end
 
---- A visit or a selection of the NPC: greets, or grumbles on the third in a short while.
-local function Approach(guid, shop, unit)
+--- Counts a visit or a selection of the NPC, and returns how many in a short while.
+local function Count(guid)
     local now, recent = GetTime(), {}
     for _, at in ipairs(visits[guid] or {}) do
         if now - at < PISSED_WINDOW then recent[#recent + 1] = at end
     end
     recent[#recent + 1] = now
     visits[guid] = recent
+    return #recent
+end
+
+--- A visit or a selection of the NPC: greets, or grumbles on the third in a short while.
+local function Approach(guid, shop, unit)
+    local count = Count(guid)
     pending = nil
     -- The shopkeeper's lines are in a shopkeeper's set already; `shop` is for one known by type.
-    Greet(guid, #recent >= PISSED_VISITS and { "pissed" } or shop and { "greeting", "shop" } or { "greeting" }, unit)
+    Greet(guid, count >= PISSED_VISITS and { "pissed" } or shop and { "greeting", "shop" } or { "greeting" }, unit)
 end
 
 local function Opened(event)
@@ -257,8 +275,12 @@ local function Opened(event)
     -- player asked to hear the NPC first; ours is that greeting, so it stays unsaid too. Asked a
     -- frame later: Spoken decides in its own handler for the same event, which may run after this.
     Addon:ScheduleTimer(function()
-        if visit ~= guid or not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead
-            and Spoken:IsMutingGameDialogueAhead() then
+        if visit ~= guid then
+            return
+        end
+        -- Unheard, it is still a visit: the game counts it towards the NPC's annoyance.
+        if not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead and Spoken:IsMutingGameDialogueAhead() then
+            Count(guid)
             return
         end
         Approach(guid, event == "MERCHANT_SHOW", "npc")
@@ -267,7 +289,13 @@ end
 
 local function Selected()
     local guid = NotSecret(UnitGUID("target"))
-    if not (guid and Utils:GetCreatureIDFromGUID(guid)) or UnitIsPlayer("target") or UnitCanAttack("player", "target") then
+    if not (guid and Utils:GetCreatureIDFromGUID(guid)) or UnitIsPlayer("target") or UnitCanAttack("player", "target")
+        or UnitIsDead("target") or UnitPlayerControlled("target") then
+        return
+    end
+    -- The game's greeting fades out by about 45 yards, and the client tells an addon nothing past
+    -- 28: one selected from farther stays unsaid rather than heard across a city.
+    if not Within("target", MID_CHECK) then
         return
     end
     if visit == guid then
@@ -304,7 +332,8 @@ local function Closed()
             closing, pending = nil, nil
             local guid = visit
             visit = nil
-            if guid then Say(guid, { "farewell" }) end
+            -- A window mostly closes as the player walks off; the NPC is still their target then.
+            if guid then Say(guid, { "farewell" }, NotSecret(UnitGUID("target")) == guid and "target" or nil) end
         end, REVISIT_GRACE)
     end
     Addon:ScheduleTimer(Settle, POLL)
@@ -335,6 +364,10 @@ function Barks:Setup()
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
     frame:SetScript("OnEvent", function(_, event)
+        -- No event tells of a change of voice language; the next NPC brings the mutes in line.
+        if (Barks:IsOn() and Barks:Module() or nil) ~= applied then
+            Barks:Apply()
+        end
         if event == "PLAYER_TARGET_CHANGED" then
             Selected()
         elseif IS_CLOSE[event] then
@@ -345,5 +378,12 @@ function Barks:Setup()
     end)
     -- Packs load after login; the mutes follow them.
     Spoken:RegisterCallback("VOICE_PACKS_LOADED", function() Barks:Apply() end)
+    -- A line that switches Dialog off cuts the bark; what waited on its length need not.
+    Spoken:RegisterCallback("CLIP_STARTED", function()
+        if GetTime() < busyUntil and SpokenEnv.SoundUtils:IsMutedByPlayer("Dialog") then
+            busyUntil, greetingUntil = 0, 0
+            Retry()
+        end
+    end)
     self:Apply()
 end

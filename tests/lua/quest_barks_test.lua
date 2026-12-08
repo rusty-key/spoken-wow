@@ -277,7 +277,21 @@ Reset()
 yards = 40
 stub.FireEvent("PLAYER_TARGET_CHANGED")
 stub.Advance(0.1)
-Expect("...and from 40 yards the quietest", table.concat(world.played, " "):find("barks-far/", 1, true) ~= nil, true)
+Expect("...and from 40 yards none, where the game's would have faded out", Played("barks"), false)
+stub.Advance(15)
+-- A window closed by walking off says goodbye from where the NPC stands.
+VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.Always
+VO.Addon.db.profile.Audio.GreetingFirst = false
+yards = 5
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.1)
+Spoken:StopAll()
+Reset()
+yards = 30
+CloseAll()
+Expect("a goodbye to an NPC left 30 yards behind is the quietest copy",
+    table.concat(world.played, " "):find("barks-far/n2", 1, true) ~= nil, true)
 stub.Advance(15)
 _G.CheckInteractDistance = function() return inRange end
 inRange = true
@@ -287,7 +301,85 @@ stub.Advance(0.1)
 Expect("an NPC the player can fight does not greet on being selected", Bark("n"), false)
 stub.Advance(15)
 
+world.npcFriendly = true
+for _, case in ipairs({ { "npcDead", "a dead NPC" }, { "npcControlled", "the player's own summon" } }) do
+    Reset()
+    world[case[1]] = true
+    stub.FireEvent("PLAYER_TARGET_CHANGED")
+    stub.Advance(0.1)
+    Expect(case[2] .. " does not greet on being selected", Bark("n"), false)
+    world[case[1]] = nil
+    stub.Advance(15)
+end
+
+-- A selected NPC the pack knows only by its body loads its model from the target, not a window.
+local primedWith
+local prime = VO.NPCModel.Prime
+VO.NPCModel.Prime = function(self, guid, unit) primedWith = unit; return prime(self, guid, unit) end
+world.npcName, world.npcGUID = "Vendor", "Creature-0-0-0-0-4300-0"
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("a selected NPC's model is loaded from the target", primedWith, "target")
+VO.NPCModel.Prime = prime
+world.npcName, world.npcGUID = "Innkeeper Jayka", "Creature-0-0-0-0-3052-0"
+stub.Advance(15)
+
+-- Visits Spoken reads over count towards the NPC's annoyance, as the game's do.
+world.npcFriendly = false
+for _ = 1, 2 do
+    stub.ShowGossip("Hail.")
+    stub.FireEvent("GOSSIP_SHOW")
+    stub.Advance(0.4)
+    Spoken:StopAll()
+    CloseAll()
+    stub.Advance(2)
+end
+Reset()
+world.npcFriendly = true
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("a selection after two visits Spoken read over is the third: the NPC is annoyed", Bark("n3-orc-v1"), true)
+stub.Advance(15)
+
+-- A greeting Spoken cuts no longer holds the next bark back.
+Reset()
+world.npcName, world.npcGUID = "Innkeeper Jayka", "Creature-0-0-0-0-3052-1"
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.4)
+Spoken:StopAll()
+CloseAll()
+Expect("a goodbye right after a greeting Spoken cut is heard", Bark("n2-orc-v1"), true)
+stub.Advance(15)
+
+-- NPC voices turned all the way down: nothing to wait for.
+VO.Addon.db.profile.Audio.GreetingFirst = true
+world.cvars.Sound_DialogVolume = "0"
+world.npcFriendly = false
+Reset()
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.05)
+Expect("with NPC voices at no volume, no greeting plays for Spoken's line to wait on",
+    Bark("n") or VO.Barks:IsWaiting(), false)
+world.cvars.Sound_DialogVolume = nil
+VO.Addon.db.profile.Audio.GreetingFirst = false
+Spoken:StopAll()
+CloseAll()
+stub.Advance(15)
+
 local pack = VO.DataModules:GetModule("TestPack")
+-- A change of voice language gives the old pack's clips back by the next NPC.
+pack.METADATA.Language = "deDE"
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+Expect("a voice language the pack is not in gives the game's clips back", muted[557764], nil)
+pack.METADATA.Language = nil
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+Expect("...and back in its language, they are muted again", muted[557764], true)
+stub.Advance(15)
+
 pack.METADATA.Language = "deDE"
 Expect("a pack in another language than the voice does not replace the game's greetings",
     VO.Barks:IsAvailable(), false)

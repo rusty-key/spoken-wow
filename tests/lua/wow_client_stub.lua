@@ -495,7 +495,8 @@ function _G.UnitExists() return true end
 function _G.UnitIsPlayer() return false end
 function _G.UnitCanAttack() return not world.npcFriendly end
 function _G.UnitSex(unit) return unit == "player" and world.playerSex or world.unitSex end
-function _G.UnitIsDead() return false end
+function _G.UnitIsDead() return world.npcDead or false end
+function _G.UnitPlayerControlled() return world.npcControlled or false end
 function _G.UnitIsDeadOrGhost() return world.playerDead end
 function _G.UnitIsUnit(a, b) return a == b end
 function _G.UnitCreatureType() return world.creatureType end
