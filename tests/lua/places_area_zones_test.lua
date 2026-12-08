@@ -141,7 +141,7 @@ Expect("...the visit recorded in Alterac Mountains, where it is found",
 Expect("...which finds Alterac Mountains too", Z:IsFound(ALTERAC), true)
 
 -- Where Forever names the place on the minimap only.
-Z = Boot({ map = ALTERAC, zone = "Alterac Mountains", subzone = "", minimap = "Strahnbrad" })
+Z = Boot({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
 Z:Set("autoplayExplored", true)
 stub.Advance(2)
 stub.FireEvent("ZONE_CHANGED")
@@ -296,8 +296,8 @@ end
 local function Click(label) local row = RowFor(label); row.scripts.OnClick(row); return Shown() end
 local function Total(label) return RowFor(label).count.text:match("/(%d+)") end
 
--- Forever names some places on the minimap only: the subzone is blank there.
-stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "", minimap = "Strahnbrad" })
+-- Forever names some places on the minimap and in the zone text only: the subzone is blank there.
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
 Z.GetPlayerMapID = function() return ALTERAC end
 Z:ToggleLoreWindow(); Shown()
 Expect("standing where only the minimap names Strahnbrad the tab opens on its row",
@@ -305,10 +305,14 @@ Expect("standing where only the minimap names Strahnbrad the tab opens on its ro
 Z:ToggleLoreWindow()
 stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "" })
 Expect("...but the minimap naming the zone itself is no area", Z:CurrentSubZone(), "")
-stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "", minimap = "Strahnbrad" })
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
 stub.world.inInstance = true
 Expect("...nor is its name inside an instance, where it names the instance", Z:CurrentSubZone(), "")
 stub.world.inInstance = nil
+local mapID = Z.GetPlayerMapID
+Z.GetPlayerMapID = function() return nil end
+Expect("...nor is it guessed with no map, as in combat", Z:CurrentSubZone(), "")
+Z.GetPlayerMapID = mapID
 stub.SetZone({})
 
 -- Standing in Strahnbrad, the tab opens on its row.

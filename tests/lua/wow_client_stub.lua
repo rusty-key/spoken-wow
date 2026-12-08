@@ -781,7 +781,8 @@ world.inCombat = false
 function _G.UnitAffectingCombat() return world.inCombat end
 function _G.GetSubZoneText() return world.subZone or "" end
 function _G.GetRealZoneText() return world.zone or "" end
-function _G.GetZoneText() return world.zone or "" end
+-- Forever names a few areas in the zone text too, where the subzone is blank.
+function _G.GetZoneText() return world.zoneText or world.zone or "" end
 -- The client's minimap names the area, else the zone.
 function _G.GetMinimapZoneText()
     return world.minimap or (world.subZone ~= nil and world.subZone ~= "" and world.subZone) or world.zone or ""
@@ -814,6 +815,7 @@ function M.SetZone(t)
     world.zone = t.zone
     world.subZone = t.subzone
     world.minimap = t.minimap
+    world.zoneText = t.zoneText
     world.posX = t.x
     world.posY = t.y
 end
