@@ -266,6 +266,7 @@ L = {
     FEEDBACK_HELP = "Feedback on Upcoming Voices",
     VOICE_PACK_UPDATE_FMT = "%s is out of date. Installed: %s. Newest version seen: %s.",
     OPT_HIDE_FEEDBACK = "Hide Voice Feedback Invitation",
+    OPT_HIDE_PACK_UPDATES = "Hide Voice Pack Update Notices",
     DIALOGUE_REPORT_PROBLEM = "Report a Problem",
     OPT_CUE_BETWEEN = "Chime Between Lines",
     OPT_BACKGROUND_SOUND = "Keep Reading in Background",

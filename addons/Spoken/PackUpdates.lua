@@ -7,6 +7,9 @@ local PREFIX = "SpokenPacks1"
 -- Leave room for the prefix on clients that count it against the message limit.
 local MAX_MESSAGE_BYTES = 240
 local SEND_INTERVAL = 10
+-- Every newer client hears the same request; a random wait lets one answer first and the rest
+-- drop their copy, instead of the whole guild replying at once.
+local REPLY_SPREAD = 4
 local channels = {
     GUILD = { replies = {} },
     PARTY = { replies = {} },
@@ -77,16 +80,17 @@ local function Send(channel, packet)
     if CanSend(channel) then chat.SendAddonMessage(PREFIX, packet, channel) end
 end
 
-local function QueueSend(channel)
+local function QueueSend(channel, spread)
     local state = channels[channel]
     if state.waiting then return end
     state.waiting = true
-    C_Timer.After(math.max(1, (state.nextSend or 0) - GetTime()), function()
+    local wait = 1 + (spread and math.random() * spread or 0)
+    C_Timer.After(math.max(wait, (state.nextSend or 0) - GetTime()), function()
         state.waiting = false
         -- A request already carries every version we'd send in a reply.
         local packets = state.request and requestPackets or MakePackets("V", state.replies)
         state.request, state.replies = nil, {}
-        if not CanSend(channel) then return end
+        if not CanSend(channel) or #packets == 0 then return end
         state.nextSend = GetTime() + math.max(SEND_INTERVAL, #packets)
         for i, packet in ipairs(packets) do
             if i == 1 then Send(channel, packet)
@@ -95,11 +99,22 @@ local function QueueSend(channel)
     end)
 end
 
+-- Once per guild or group joined: a peer who arrives later sends its own request, and its versions
+-- reach us with it. Asking again on every loading screen or roster change floods a raid.
 local function Request(channel)
-    if channel and CanSend(channel) then
-        channels[channel].request = true
+    local state = channel and channels[channel]
+    if state and not state.asked and CanSend(channel) then
+        state.asked, state.request = true, true
         QueueSend(channel)
     end
+end
+
+local function Rejoin()
+    for channel, state in pairs(channels) do
+        if not CanSend(channel) then state.asked = nil end
+    end
+    Request("GUILD")
+    Request(GroupChannel())
 end
 
 local noticePending
@@ -114,8 +129,10 @@ local function Observe(pack, version)
         for _, known in pairs(packs) do
             if known.observed and not known.notified then
                 known.notified = true
-                DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[Spoken]|r "
-                    .. format(L.VOICE_PACK_UPDATE_FMT, known.title, known.installed.text, known.observed.text))
+                if not Addon.db.profile.Contribute.HidePackUpdates then
+                    DEFAULT_CHAT_FRAME:AddMessage(Chat:Line(
+                        format(L.VOICE_PACK_UPDATE_FMT, known.title, known.installed.text, known.observed.text)))
+                end
             end
         end
     end)
@@ -134,9 +151,12 @@ local function Receive(prefix, message, channel)
         local remote = pack and ParseVersion(version)
         if remote then
             Observe(pack, remote)
-            if kind == "Q" and IsNewer(pack.installed, remote) then
+            if not IsNewer(pack.installed, remote) then
+                -- Someone here already said this version or a newer one, so our reply adds nothing.
+                state.replies[folder] = nil
+            elseif kind == "Q" then
                 state.replies[folder] = pack
-                QueueSend(channel)
+                QueueSend(channel, REPLY_SPREAD)
             end
         end
     end
@@ -159,12 +179,7 @@ events:SetScript("OnEvent", function(self, event, ...)
     end
     if event == "CHAT_MSG_ADDON" then
         Receive(...)
-    elseif event == "GROUP_ROSTER_UPDATE" then
-        Request(GroupChannel())
-    elseif event == "PLAYER_GUILD_UPDATE" then
-        Request("GUILD")
     else
-        Request("GUILD")
-        Request(GroupChannel())
+        Rejoin()
     end
 end)

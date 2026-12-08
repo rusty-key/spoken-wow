@@ -285,3 +285,4 @@ L.CONTENT_NEEDS_UPDATE = "%s에는 더 새로운 버전의 Spoken이 필요합�
 L.VOICE_PACK_UPDATE_FMT = "%s 음성 팩을 업데이트할 수 있습니다. 설치된 버전: %s. 확인된 최신 버전: %s."
 L.FEEDBACK_HELP = "곧 나올 목소리 의견"
 L.OPT_HIDE_FEEDBACK = "목소리 의견 초대 숨기기"
+L.OPT_HIDE_PACK_UPDATES = "음성 팩 업데이트 알림 숨기기"

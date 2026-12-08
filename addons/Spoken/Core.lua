@@ -88,6 +88,8 @@ Defaults = {
             HideButtons = false,
             -- The chat line inviting English-voice players to rate upcoming voices (Feedback.lua).
             HideFeedback = false,
+            -- The chat line naming a voice pack that a guild, party or raid member has newer (PackUpdates.lua).
+            HidePackUpdates = false,
         },
         Transcript = {
             Enabled = true,

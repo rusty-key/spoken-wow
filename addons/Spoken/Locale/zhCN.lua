@@ -285,3 +285,4 @@ L.CONTENT_NEEDS_UPDATE = "%s 需要更新版本的 Spoken。请更新 Spoken 后
 L.VOICE_PACK_UPDATE_FMT = "%s 有可用更新。已安装版本：%s。检测到的最新版本：%s。"
 L.FEEDBACK_HELP = "对即将推出的语音的反馈"
 L.OPT_HIDE_FEEDBACK = "隐藏语音反馈邀请"
+L.OPT_HIDE_PACK_UPDATES = "隐藏语音包更新提示"

@@ -285,3 +285,4 @@ L.CONTENT_NEEDS_UPDATE = "Для %s нужна более новая верси�
 L.VOICE_PACK_UPDATE_FMT = "%s: доступно обновление. Установленная версия: %s. Последняя обнаруженная версия: %s."
 L.FEEDBACK_HELP = "Отзыв о будущих голосах"
 L.OPT_HIDE_FEEDBACK = "Скрыть отзыв о голосах"
+L.OPT_HIDE_PACK_UPDATES = "Скрыть оповещения о версиях"

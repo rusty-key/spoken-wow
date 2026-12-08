@@ -55,6 +55,11 @@ _G.C_ChatInfo = {
 local env = stub.LoadSpoken(here .. "/../../addons/Spoken/")
 env.Addon.db.global.Welcomed = true
 env.Addon.db.profile.Contribute.HideFeedback = true
+-- The team pack would also get the unlisted-voice notice, which is not what these tests count.
+env.Addon.db.global.ToldVoices = setmetatable({}, { __index = function() return true end })
+-- Replies wait a random part of REPLY_SPREAD; the shortest wait keeps the timings below exact.
+math.random = function() return 0 end
+local function Line(text) return env.Chat:Line(text) end
 
 local function Receive(message, channel, name)
     stub.FireEvent("CHAT_MSG_ADDON", name or prefix, message, channel, "Peer-Realm")
@@ -107,9 +112,9 @@ stub.Advance(4)
 table.sort(stub.chat)
 Expect("only the two older matching packs get notices", #stub.chat, 2)
 Expect("the team pack gets its own notice", stub.chat[1],
-    "|cffffd100[Spoken]|r Places: Team is out of date. Installed: 1.1.9. Newest version seen: 1.2.0.")
+    Line("Places: Team is out of date. Installed: 1.1.9. Newest version seen: 1.2.0."))
 Expect("the newest matching region and faction version wins", stub.chat[2],
-    "|cffffd100[Spoken]|r Spanish (AL) Quests: Alliance is out of date. Installed: 2.9.3. Newest version seen: 2.11.0.")
+    Line("Spanish (AL) Quests: Alliance is out of date. Installed: 2.9.3. Newest version seen: 2.11.0."))
 Expect("responses wait for the channel's send interval", #Messages("PARTY", "V"), 0)
 Receive("Q Bosses=2.9.9 Uninstalled=1.0.0", "PARTY")
 stub.Advance(4)
@@ -126,5 +131,33 @@ stub.FireEvent("GROUP_ROSTER_UPDATE")
 stub.Advance(12)
 Expect("queued reply expires on leaving a party", #Messages("PARTY", "V"), 1)
 Expect("joining a raid starts discovery there", #Messages("RAID", "Q"), 3)
+
+stub.FireEvent("GROUP_ROSTER_UPDATE")
+stub.FireEvent("PLAYER_GUILD_UPDATE", "player")
+stub.FireEvent("PLAYER_ENTERING_WORLD", false, false)
+stub.Advance(12)
+Expect("roster changes and loading screens do not ask the raid again", #Messages("RAID", "Q"), 3)
+Expect("...nor the guild", #Messages("GUILD", "Q"), 3)
+group = nil
+stub.FireEvent("GROUP_ROSTER_UPDATE")
+group = "RAID"
+stub.FireEvent("GROUP_ROSTER_UPDATE")
+stub.Advance(12)
+Expect("leaving and joining a raid asks it again", #Messages("RAID", "Q"), 6)
+
+Receive("Q Bosses=2.9.9", "RAID")
+Receive("V Bosses=3.0.0", "RAID")
+stub.Advance(12)
+Expect("a peer's answer with our version cancels ours", #Messages("RAID", "V"), 0)
+Receive("Q Bosses=2.9.9", "RAID")
+Receive("V Bosses=2.9.9", "RAID")
+stub.Advance(12)
+Expect("an older answer does not", table.concat(Messages("RAID", "V")), "V Bosses=3.0.0")
+
+local notices = #stub.chat
+env.Addon.db.profile.Contribute.HidePackUpdates = true
+Receive("V Readables=2.2.0", "RAID")
+stub.Advance(4)
+Expect("hidden notices print nothing", #stub.chat, notices)
 
 os.exit(Failures() == 0 and 0 or 1)

@@ -285,3 +285,4 @@ L.CONTENT_NEEDS_UPDATE = "%s precisa de uma versão mais recente do Spoken. Atua
 L.VOICE_PACK_UPDATE_FMT = "%s está desatualizado. Versão instalada: %s. Versão mais recente detectada: %s."
 L.FEEDBACK_HELP = "Opinião sobre as próximas vozes"
 L.OPT_HIDE_FEEDBACK = "Ocultar opinião sobre vozes"
+L.OPT_HIDE_PACK_UPDATES = "Ocultar avisos de atualização"

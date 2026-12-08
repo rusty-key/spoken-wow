@@ -305,3 +305,4 @@ L.CONTENT_NEEDS_UPDATE = "%s nécessite une version plus récente de Spoken. Met
 L.VOICE_PACK_UPDATE_FMT = "%s est obsolète. Version installée : %s. Version la plus récente détectée : %s."
 L.FEEDBACK_HELP = "Avis sur les prochaines voix"
 L.OPT_HIDE_FEEDBACK = "Masquer l’avis sur les voix"
+L.OPT_HIDE_PACK_UPDATES = "Masquer les avis de mise à jour"
