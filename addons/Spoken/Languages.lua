@@ -325,8 +325,7 @@ function Languages:Client()
     return "enUS"
 end
 
--- The dot between two names. The Russian client's font has no "·" and the Chinese clients' none
--- has "•".
+-- The Russian client's font has no "·", and the Chinese clients' fonts have no "•".
 local client = Languages:Client()
 SEPARATOR = (client == "zhCN" or client == "zhTW") and "·" or "•"
 Spoken.SEPARATOR = SEPARATOR
