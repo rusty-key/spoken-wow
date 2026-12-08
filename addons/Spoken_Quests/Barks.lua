@@ -41,7 +41,6 @@ local pending            -- a visit waiting for its NPC's model before it can gr
 local visits = {}        -- recent visit start times per NPC, for the pissed count
 local greetedAt = {}     -- when each NPC last greeted on being selected
 local busyUntil = 0      -- a bark plays until then
-local playing            -- the playing bark's sound handle
 local greetingUntil = 0  -- Spoken's lines wait until then
 
 --- The pack whose bark tables are used: the first that carries them, in the voice language. A
@@ -206,13 +205,11 @@ local function Say(guid, kinds, unit)
     if level then
         path = path:gsub("([\\/])barks([\\/])", "%1barks-" .. level .. "%2", 1)
     end
-    -- Not on Dialog: Spoken silences that channel as an NPC's window opens, which would take ours too.
-    local channel = Player.source and Player.source:GetChannel() or "Master"
-    local willPlay, handle = PlaySoundFile(path, channel)
-    if not willPlay then
+    -- On Dialog, as the game's own: Spoken switches that channel off while it reads, so a bark
+    -- is cut or never starts there, just as the clip it replaces would be.
+    if not PlaySoundFile(path, "Dialog") then
         return nil
     end
-    playing = handle
     busyUntil = GetTime() + length
     return length
 end
@@ -348,17 +345,5 @@ function Barks:Setup()
     end)
     -- Packs load after login; the mutes follow them.
     Spoken:RegisterCallback("VOICE_PACKS_LOADED", function() Barks:Apply() end)
-    -- A quest or gossip line silences the game's NPC voice as it starts, where Spoken mutes game
-    -- dialogue and the player did not ask to hear the NPC first; a bark playing then goes with it.
-    Spoken:RegisterCallback("CLIP_STARTED", function(clip)
-        local event = clip and clip.event
-        local line = event and (Enums.SoundEvent:IsQuestEvent(event) or Enums.SoundEvent:IsGossipEvent(event))
-        local muting = SpokenEnv and SpokenEnv.Addon and SpokenEnv.Addon.db
-            and SpokenEnv.Addon.db.profile.Audio.AutoToggleDialog
-        if line and muting and not GreetingFirst:IsOn() and playing and GetTime() < busyUntil then
-            pcall(StopSound, playing, 300)
-            playing, busyUntil, greetingUntil = nil, 0, 0
-        end
-    end)
     self:Apply()
 end

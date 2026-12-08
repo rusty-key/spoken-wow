@@ -10,6 +10,15 @@ local QUESTS = here .. "/../../addons/Spoken_Quests/"
 local SPOKEN = here .. "/../../addons/Spoken/"
 local world = stub.world
 
+-- The client plays nothing on a channel switched off; Spoken switches Dialog off while it reads.
+local playSoundFile = _G.PlaySoundFile
+_G.PlaySoundFile = function(path, channel)
+    if channel == "Dialog" and GetCVar("Sound_EnableDialog") == "0" then
+        return false
+    end
+    return playSoundFile(path, channel)
+end
+
 local muted = {}
 _G.MuteSoundFile = function(file) muted[file] = true end
 _G.UnmuteSoundFile = function(file) muted[file] = nil end
@@ -72,8 +81,16 @@ local function Played(file)
     return false
 end
 Expect("...and Spoken's line does not wait", Played("gossip-hash"), true)
-Spoken:StopAll()
+-- The game's NPC voices are silent while Spoken reads, and ours are among them.
 CloseAll()
+Expect("a goodbye while Spoken still reads is not heard", Bark("n2-orc-v1"), false)
+world.npcFriendly = true
+_G.CheckInteractDistance = function() return true end
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("...nor a greeting from selecting the NPC", Bark("n"), false)
+world.npcFriendly = false
+Spoken:StopAll()
 stub.Advance(15)
 
 Reset()
@@ -89,9 +106,8 @@ end
 stub.ShowGossip("Hail.")
 stub.FireEvent("GOSSIP_SHOW")
 stub.Advance(0.4)
-local cut = false
-for _, handle in ipairs(world.stopped) do cut = cut or handle == barkHandle end
-Expect("a greeting begun on selecting the NPC stops as Spoken starts reading", barkHandle ~= nil and cut, true)
+Expect("a greeting begun on selecting the NPC is cut as Spoken starts reading",
+    barkHandle and world.playedChannels[barkHandle] == "Dialog" and GetCVar("Sound_EnableDialog") == "0", true)
 Spoken:StopAll()
 CloseAll()
 world.npcFriendly = false
@@ -182,6 +198,7 @@ _G.ImmersionFrame = { IsVisible = function() return true end }
 stub.ShowGossip("Hail.")
 stub.FireEvent("GOSSIP_SHOW")
 stub.Advance(2)
+Spoken:StopAll()
 stub.HidePanels()
 stub.FireEvent("GOSSIP_CLOSED")
 stub.Advance(0.5)
