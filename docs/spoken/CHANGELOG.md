@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **With NPC Voice Before Reading on, Spoken waits for the NPC's turn-in line** before reading the next
+  quest you hand in to them. *([AstroCat00](https://github.com/AstroCat00))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
