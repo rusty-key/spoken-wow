@@ -6,7 +6,7 @@ setfenv(1, SpokenEnv)
 -- only pointed at, never changed.
 
 VoiceNotice = {
-    -- Seconds after entering the world, as Feedback's: the login burst would bury it.
+    -- Seconds after entering the world: the login burst of addon messages would bury it.
     DELAY = 12,
 }
 
