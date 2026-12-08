@@ -4,7 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Visible separators render across clients.** Spoken uses a client-safe bullet: `•` generally and `·` on Chinese clients.
+- **The dots between names in Spoken's windows show on Russian clients again.**
   *([anon1231823](https://github.com/anon1231823))*
 - **Book pages with your name in them, such as page 1 of Trevan's Weapon Notes, are read aloud.**
   *([AstroCat00](https://github.com/AstroCat00))*

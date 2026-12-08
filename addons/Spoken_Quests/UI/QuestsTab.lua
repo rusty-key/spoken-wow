@@ -38,7 +38,7 @@ local QuestsTab = {}
 VO.QuestsTab = QuestsTab
 
 local L = VO.L
-local SEPARATOR = (Spoken and Spoken.SEPARATOR) or "•"
+local SEPARATOR = Spoken.SEPARATOR
 local C
 local VERSION = _G.SpokenEnv and _G.SpokenEnv.Version
 -- The shared Compendium data contains Forever's added quests, whose IDs start above the vanilla

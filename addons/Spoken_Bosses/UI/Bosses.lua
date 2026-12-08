@@ -13,7 +13,7 @@
 local _, Bosses = ...
 
 local L = Bosses.L
-local SEPARATOR = (Spoken and Spoken.SEPARATOR) or "•"
+local SEPARATOR = Spoken.SEPARATOR
 
 local C = SpokenCompendium
 local CONTINENTS, CITY_IN = C.CONTINENTS, C.CITY_IN

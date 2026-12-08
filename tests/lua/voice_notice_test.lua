@@ -28,7 +28,7 @@ local function Said() return table.concat(stub.chat, "\n") end
 local env, Spoken = Boot({ PLAIN, TEAM })
 env.VoiceNotice:Announce()
 Expect("a team's voice the player never added is named in chat", #stub.chat, 1)
-Expect("...by its name", Said():find("English · SpeakStone", 1, true) ~= nil, true)
+Expect("...by its name", Said():find("English • SpeakStone", 1, true) ~= nil, true)
 Expect("...saying where to add it", Said():find("Add it under", 1, true) ~= nil, true)
 Expect("...the plain voice is not", Said():find("English is installed", 1, true), nil)
 stub.chat = {}
