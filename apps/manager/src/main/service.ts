@@ -20,6 +20,7 @@ import { JobManager, type JobSpec } from './jobs'
 import { isChannelRelease } from '../shared/channel'
 import { channelRelease, withChannel } from './packs-catalog'
 import { PACKS_BASE_URL } from './packs-key'
+import { packIcon } from './pack-icon'
 import { estimatePack } from './packs-plan'
 import { fetchIndex, fetchManifest, loadCachedIndex, loadCachedManifest, type ChannelIndexV2, type ChannelOptions, type ChannelPack } from './packs-remote'
 import { dropPackState, loadPackState } from './packs-state'
@@ -650,6 +651,14 @@ export class ManagerService {
     })
   }
 
+  donationOf(productId: string): string | null {
+    return productsFor(this.channel).find((p) => p.id === productId)?.donation ?? null
+  }
+
+  packIcon(sha256: string): Promise<string | null> {
+    return packIcon(sha256, this.channelOptions())
+  }
+
   /** Deletes the kept zips; not while a download or install runs. */
   async clearDownloads(): Promise<ClearDownloadsResult> {
     if (this.jobs.active().length > 0) throw new PlainError(t('service.waitForJobs'))
@@ -722,6 +731,7 @@ export class ManagerService {
         ledger: this.ledger,
         games: this.games.filter((g) => isSupportedFlavor(g.flavor)),
         appVersion: this.opts.appVersion,
+        contributionName: this.settings.contributionName,
         signal,
         all,
         ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}),

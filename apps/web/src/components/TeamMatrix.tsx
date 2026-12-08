@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Lock, Plus } from "lucide-react";
+import { usePlace } from "@/components/LangProvider";
 import { useRef, useState } from "react";
 
 import { CAPABILITY_COLOURS } from "@/components/GrantCell";
@@ -8,15 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
-import { giveGrants, resendInvite, revokeInvite, sendGrants, takeGrant } from "@/lib/grants/client";
+import { giveGrants, listGrants, resendInvite, revokeInvite, takeGrant } from "@/lib/grants/client";
 import type { GrantRow } from "@/lib/grants/store";
 import type { InviteRow } from "@/lib/invites/store";
 import { langName, type Lang } from "@/lib/lang";
 import {
+  AI_CAPABILITIES,
   canGrant,
   isAdmin,
   removesOwnAdmin,
   type Capability,
+  type TeamKind,
   type Viewer,
 } from "@/lib/permissions";
 import { fill } from "@/lib/site-text/format";
@@ -37,6 +40,8 @@ type Props = {
   /** Whether this language's team admins appoint its text maintainers. */
   textByTeam: boolean;
   currentUserId: string;
+  /** The kind of the team whose members these are. */
+  teamKind?: TeamKind;
 };
 
 // A shell, because useToast has to find a provider above the component that calls it.
@@ -64,7 +69,16 @@ function peopleOf(known: readonly Person[], grants: readonly GrantRow[]): Person
  * Somebody whose last grant was just removed keeps their row until the page reloads, so an
  * undo has a row to land on and the rows below do not jump under the pointer.
  */
-function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textByTeam, currentUserId }: Props) {
+function Matrix({
+  lang,
+  grants: initial,
+  invites: initialInvites,
+  viewer,
+  textByTeam,
+  currentUserId,
+  teamKind = "ai",
+}: Props) {
+  const place = usePlace();
   const t = useUiText();
   const words = t.teams;
   const label = (capability: Capability) => t.dashboard.capabilities[capability];
@@ -76,7 +90,9 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
   const [error, setError] = useState<string | null>(null);
   const [invites, setInvites] = useState(initialInvites);
   const [email, setEmail] = useState("");
-  const offered = COLUMNS.filter((capability) => canGrant(viewer, capability, lang, textByTeam));
+  // A voice actor team has nothing generated, so its matrix has no column for it.
+  const columns = COLUMNS.filter((capability) => teamKind === "ai" || !AI_CAPABILITIES.includes(capability));
+  const offered = columns.filter((capability) => canGrant(viewer, capability, lang, textByTeam, teamKind));
   const [chosen, setChosen] = useState<Capability[]>(["edit"]);
   const global = isAdmin(viewer.role);
   // Which team each person works in here, shown to a site owner when the language has more than one.
@@ -104,7 +120,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
 
   /** Why a cell cannot be changed here, or null when it can. The server holds the same rules. */
   function lockOf(person: Person, capability: Capability): string | null {
-    if (!canGrant(viewer, capability, lang, textByTeam)) return words.lockTextByAdmin;
+    if (!canGrant(viewer, capability, lang, textByTeam, teamKind)) return words.lockTextByAdmin;
     if (implied(person.id, capability)) return words.lockImplied;
     if (removesOwnAdmin(viewer, currentUserId, person.id, capability)) {
       return words.lockOwnAdmin;
@@ -124,9 +140,9 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
   }
 
   const give = async (person: Person, capabilities: Capability[]) =>
-    adopt(await giveGrants(person.email, lang, capabilities));
+    adopt(await giveGrants(place, person.email, capabilities));
 
-  const take = async (person: Person, capability: Capability) => adopt(await takeGrant(person.id, lang, capability));
+  const take = async (person: Person, capability: Capability) => adopt(await takeGrant(place, person.id, capability));
 
   // Says which way rather than flipping, because the undo runs from a toast that outlives this
   // render and would flip whatever the grants were when it was raised.
@@ -167,7 +183,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
   async function submit(address: string, capabilities: Capability[]) {
     setBusy("new");
     setError(null);
-    const answer = await giveGrants(address, lang, capabilities);
+    const answer = await giveGrants(place, address, capabilities);
     const failed = adopt(answer);
     setBusy(null);
     if (failed) {
@@ -191,9 +207,9 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
 
   async function change(invite: InviteRow, send: typeof resendInvite, done: string) {
     setBusy(`invite:${invite.id}`);
-    const failed = adopt(await send(invite.id));
+    const failed = adopt(await send(place, invite.id));
     // Somebody else may have resent, revoked or accepted it: show what is there now.
-    if (failed) adopt(await sendGrants("GET", "/api/grants"));
+    if (failed) adopt(await listGrants(place));
     setBusy(null);
     toast(
       failed
@@ -264,7 +280,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
           </h2>
           <ul className="bg-card divide-y rounded-lg border text-sm">
             {invites.map((invite) => {
-              const allowed = invite.capabilities.every((capability) => canGrant(viewer, capability, lang, textByTeam));
+              const allowed = invite.capabilities.every((capability) => canGrant(viewer, capability, lang, textByTeam, teamKind));
               return (
                 <li key={invite.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                   <span className="font-semibold">{invite.email}</span>
@@ -312,7 +328,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
               <th scope="col" className="py-3 pl-4 text-left text-xs font-medium">
                 {words.person}
               </th>
-              {COLUMNS.map((capability) => (
+              {columns.map((capability) => (
                 <th key={capability} scope="col" className="w-24 px-1 pt-3 pb-2.5 align-bottom text-xs font-medium">
                   <ColumnHeading capability={capability} />
                 </th>
@@ -322,7 +338,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
           <tbody>
             {people.length === 0 && (
               <tr>
-                <td colSpan={COLUMNS.length + 1} className="text-muted-foreground px-4 py-6">
+                <td colSpan={columns.length + 1} className="text-muted-foreground px-4 py-6">
                   {fill(words.nobodyWorks, { lang: langName(lang) })}
                 </td>
               </tr>
@@ -341,7 +357,7 @@ function Matrix({ lang, grants: initial, invites: initialInvites, viewer, textBy
                     {showTeams && teamOfPerson.has(person.id) && <> · {teamOfPerson.get(person.id)}</>}
                   </span>
                 </th>
-                {COLUMNS.map((capability) => (
+                {columns.map((capability) => (
                   <td key={capability} className={cn("text-center", capability === "admin" && "bg-rose-500/[0.03]")}>
                     <Tick
                       id={`${person.id}-${capability}`}

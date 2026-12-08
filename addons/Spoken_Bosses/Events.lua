@@ -16,6 +16,13 @@ frame:SetScript("OnEvent", function(self, event, arg1, _, _, _, arg5)
 	if event == "ADDON_LOADED" then
 		-- Every addon's load fires this; the saved variables are read when this one's does.
 		if arg1 == "Spoken_Bosses" then
+			if Spoken.ApplyContent then
+				Spoken:ApplyContent("bosses", {
+					maps = _G.SpokenBosses and SpokenBosses.maps, creatures = _G.SpokenBossCreatures,
+					stories = _G.SpokenBossStories, cameraGroups = _G.SpokenBossCameraGroups,
+					cameraNudges = _G.SpokenBossCameraNudges,
+				})
+			end
 			Bosses:InitDB()
 			Bosses:SetupStories()
 			self:UnregisterEvent("ADDON_LOADED")

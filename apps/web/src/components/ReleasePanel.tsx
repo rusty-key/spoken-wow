@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePlace } from "@/components/LangProvider";
 
 import { Button } from "@/components/ui/button";
 import ReleaseLog from "@/components/ReleaseLog";
@@ -8,7 +9,7 @@ import ReleaseReview from "@/components/ReleaseReview";
 import { Toaster, useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { useLocalDates } from "@/components/useLocalDates";
-import { langName, type Lang } from "@/lib/lang";
+import { langName, type Lang, withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 import {
   isSettled,
@@ -19,6 +20,8 @@ import {
   type ReleaseView,
   type RunView,
 } from "@/lib/releases/sections";
+import PackIcon from "@/components/PackIcon";
+import type { PackIcons as PackIconFiles } from "@/lib/pack-icons/store";
 import { SOURCE_LABELS } from "@/lib/reports/reports";
 
 const POLL_MS = 15_000;
@@ -79,7 +82,7 @@ export const queuedRun = (view: ReleaseView, lang: Lang, section: ReleaseSection
   null;
 
 // A shell, because useToast has to find a provider above the component that calls it.
-export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }) {
+export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
   return (
     <Toaster>
       <Panel {...props} />
@@ -87,7 +90,8 @@ export default function ReleasePanel(props: { lang: Lang; initial: ReleaseView }
   );
 }
 
-function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
+function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; icons: PackIconFiles }) {
+  const place = usePlace();
   const toast = useToast();
   const [view, setView] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +110,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
   const refresh = useCallback(async (): Promise<boolean> => {
     asked.current = Date.now();
     const ask = ++asks.current;
-    const response = await fetch(`/api/releases?lang=${lang}`, { cache: "no-store" }).catch(() => null);
+    const response = await fetch(withLang(place, `/api/releases`), { cache: "no-store" }).catch(() => null);
     const next = response?.ok ? ((await response.json().catch(() => null)) as ReleaseView | null) : null;
     if (ask !== asks.current) return true;
     if (!next) {
@@ -129,7 +133,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
       }
     }
     return true;
-  }, [lang, toast]);
+  }, [place, toast]);
 
   useEffect(() => {
     if (!watched) return;
@@ -157,15 +161,16 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
     };
   }, [refresh]);
 
+
   const ours = ownRun(view, lang);
 
-  async function release(section: ReleaseSection, bump: ReleaseBump) {
+  async function release(section: ReleaseSection, bump: ReleaseBump, notes: string) {
     setPressing(true);
     setError(null);
-    const response = await fetch(`/api/releases?lang=${lang}`, {
+    const response = await fetch(withLang(place, `/api/releases`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ section, bump }),
+      body: JSON.stringify({ section, bump, notes }),
     }).catch(() => null);
     let refused: string | null = null;
     if (!response) refused = "Could not reach the server.";
@@ -243,6 +248,9 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
             section={section}
             lang={lang}
             pending={view.pending[section]}
+            icon={icons[section] ?? null}
+            // A new icon is something to release, so the cards ask again once one is set.
+            onIconChange={() => void refresh()}
             last={lastSettled(view, section)}
             released={view.released[section]}
             current={ours?.section === section ? ours : null}
@@ -253,7 +261,7 @@ function Panel({ lang, initial }: { lang: Lang; initial: ReleaseView }) {
             }
             waitingFor={running && ours?.section !== section ? holdUp : null}
             bumpable={view.onDroplet}
-            onRelease={(bump) => void release(section, bump)}
+            onRelease={(bump, notes) => void release(section, bump, notes)}
           />
         ))}
       </div>
@@ -266,6 +274,8 @@ function SectionCard({
   section,
   lang,
   pending,
+  icon,
+  onIconChange,
   last,
   released,
   current,
@@ -279,6 +289,9 @@ function SectionCard({
   section: ReleaseSection;
   lang: Lang;
   pending: PendingView;
+  /** The team's icon file for the section, base64; null for the default. */
+  icon: string | null;
+  onIconChange: () => void;
   /** Its newest settled run. */
   last: RunView | undefined;
   /** Its newest run that released, however far back. */
@@ -292,14 +305,14 @@ function SectionCard({
   waitingFor: string | null;
   /** Whether the review may offer patch, minor and major (ReleaseView.onDroplet). */
   bumpable: boolean;
-  onRelease: (bump: ReleaseBump) => void;
+  onRelease: (bump: ReleaseBump, notes: string) => void;
 }) {
   const t = useUiText();
   const date = useLocalDates();
   const logRun = current ?? last;
   const [reviewing, setReviewing] = useState(false);
   const total = pending.count + pending.textChanges;
-  const nothing = total === 0;
+  const nothing = total === 0 && !pending.icon;
   const tag = current
     ? { text: "Releasing", tone: "border-primary/35 text-primary-ink" }
     : nothing && pending.since
@@ -312,10 +325,13 @@ function SectionCard({
   return (
     <article className={cn("bg-card flex flex-col gap-3 rounded-lg border p-4", (current || total > 0) && "border-primary/30")}>
       <header className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2.5 font-semibold capitalize">
-          {section}
-          {tag && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium normal-case", tag.tone)}>{tag.text}</span>}
-        </h2>
+        <div className="flex items-center gap-2.5">
+          <PackIcon section={section} initial={icon} onChange={onIconChange} />
+          <h2 className="flex items-center gap-2.5 font-semibold capitalize">
+            {section}
+            {tag && <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium normal-case", tag.tone)}>{tag.text}</span>}
+          </h2>
+        </div>
         <span className="text-muted-foreground font-mono text-sm">
           {released?.version ? `v${released.version}` : "no version yet"}
         </span>
@@ -358,6 +374,12 @@ function SectionCard({
                 <span className={pending.count > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
                   {pending.count > 0 ? " · " : ""}
                   {pending.textChanges.toLocaleString()} {pending.textChanges === 1 ? "text change" : "text changes"}
+                </span>
+              )}
+              {pending.icon && (
+                <span className={total > 0 ? "text-muted-foreground" : "text-primary-ink font-semibold"}>
+                  {total > 0 ? " · " : ""}
+                  {t.releases.icons.changed}
                 </span>
               )}
             </>
@@ -439,7 +461,9 @@ function SectionCard({
               ? "Waiting its turn"
               : nothing
               ? "Nothing to release"
-              : `Review release · ${total.toLocaleString()}`}
+              : total > 0
+                ? `Review release · ${total.toLocaleString()}`
+                : "Review release"}
         </Button>
       </div>
       <ReleaseReview

@@ -49,6 +49,10 @@ class CopyEncoder:
 
 def quests_pack(tmp_path, folder, **options):
     store = _store(tmp_path, "quests/5-accept.ogg", "gossip/abc123.ogg")
+    # Both start as the same tone, and the cache encodes equal bytes once: which worker found the
+    # other's copy first would decide how many clips a test sees encoded.
+    with open(os.path.join(store, "quests", "5-accept.ogg"), "ab") as f:
+        f.write(b"q")
     (tmp_path / "store" / "word-times.json").write_text(json.dumps(TIMES))
     report = build_module(CORPUS, store, str(tmp_path / "dist"), folder, version="2.5.0", **options)
     return report["moduleDir"]

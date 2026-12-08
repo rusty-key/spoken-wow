@@ -8,6 +8,7 @@ import { fill } from "@/lib/site-text/format";
 import { onPage, type Doneness } from "@/lib/voice-design/groups";
 
 import DesignForm from "./DesignForm";
+import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
@@ -56,10 +57,14 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
               {t.firstVersion}
             </button>
           ) : null}
+          {viewer.designs ? <PickVoice slot={slot.name} /> : null}
         </div>
-        <p className="vd-npcs">
-          {slot.npcs.length > 0 ? fill(t.usedBy, { npcs: slot.npcs.join(", "), lines: slot.lineCount }) : t.usedByNobody}
-        </p>
+        {/* Folded, a slot is just its name: the header is for finding it. */}
+        {shown ? (
+          <p className="vd-npcs">
+            {slot.npcs.length > 0 ? fill(t.usedBy, { npcs: slot.npcs.join(", "), lines: slot.lineCount }) : t.usedByNobody}
+          </p>
+        ) : null}
       </header>
 
       {shown && newest ? <VersionCard key={newest.id} design={newest} slot={slot} newest /> : null}

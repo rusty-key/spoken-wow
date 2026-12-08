@@ -57,7 +57,7 @@ test("a refusal for a lost token offers the same accept without it, naming the t
   fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: row.after } }));
   await user.click(await screen.findByRole("button", { name: "Accept without $N" }));
 
-  expect(fetchMock.mock.calls[1][0]).toBe("/api/contributions/correction");
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/contributions/correction?lang=esMX");
   expect(sent(1)).toMatchObject({ id: 7, lineId: "q:197:progress", variant: 0, drops: ["$N"] });
   expect(await screen.findByRole("button", { name: "Reopen" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Accept without/ })).toBeNull();

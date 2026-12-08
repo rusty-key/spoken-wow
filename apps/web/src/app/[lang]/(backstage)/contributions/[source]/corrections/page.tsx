@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { localeHref } from "@/lib/lang";
-import { pageLang } from "@/lib/lang-server";
+import { pageLang, pagePlace } from "@/lib/lang-server";
 
 /**
  * Corrections were a page of their own; they are now a group on the contributions page, in every
@@ -16,6 +16,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const source = (await params).source;
   if (source !== "quests" && source !== "readables") notFound();
   const query = new URLSearchParams();
@@ -23,5 +24,5 @@ export default async function Page({
     if (typeof value === "string") query.set(key, value);
   }
   query.set("show", "corrections");
-  redirect(localeHref(lang, `/contributions/${source}?${query}`));
+  redirect(localeHref(place, `/contributions/${source}?${query}`));
 }

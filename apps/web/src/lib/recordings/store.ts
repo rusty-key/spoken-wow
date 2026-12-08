@@ -19,12 +19,14 @@ import path from "node:path";
 import { recordActivity } from "@/lib/activity/store";
 import { keep } from "@/lib/blobs/keep";
 import { blobOrFile } from "@/lib/blobs/store";
+import { withTeam } from "@/lib/db";
 import { fileIndex } from "@/lib/audio";
 import { baseCatalogue as readablesCatalogue } from "@/lib/readables/catalogue";
 import type { Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
 import { recordedDirOf } from "@/lib/takes/adapters";
 import { archiveName } from "@/lib/takes/bytes";
+import { encodeRecordingForPack } from "@/lib/takes/encode";
 import type { TakeBytes } from "@/lib/takes/store";
 import { baseCatalogue as placesCatalogue } from "@/lib/places/catalogue";
 import { baseCatalogue as bossesCatalogue } from "@/lib/bosses/catalogue";
@@ -32,7 +34,7 @@ import { baseCatalogue as bossesCatalogue } from "@/lib/bosses/catalogue";
 import { can } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
-import { asTeamOf, readAs } from "@/lib/teams/store";
+import { asTeamOf, readAs, teamOf } from "@/lib/teams/store";
 
 import type { LiveRecording } from "./live";
 import type { RecordingFormat } from "./match";
@@ -171,7 +173,9 @@ export async function commitRecording(
 
   const { source, lang, file } = upload;
   const { lineId } = upload;
-  return asTeamOf(lang, async (client) => {
+  let kept: string | null = null;
+  const team = await teamOf(lang);
+  const committed = await withTeam(team, async (client) => {
     await client.query(`select pg_advisory_xact_lock(hashtext($1))`, [`recording:${source}:${lang}:${file}`]);
     const {
       rows: [{ next }],
@@ -188,6 +192,7 @@ export async function commitRecording(
       path.join(recordedDirOf(source, file, lang), name),
       lang,
     );
+    kept = sha256;
     const {
       rows: [recording],
     } = await client.query<Recording>(
@@ -228,6 +233,14 @@ export async function commitRecording(
     );
     return { recording };
   });
+  // After the commit, so the recording is live even when its pack encoding fails, and not awaited:
+  // the actor waits on their upload, not on a whole pack encode, and a release encodes what this
+  // missed.
+  void encodeRecordingForPack(
+    { source, lang, sha256: kept, format: probed.format, file, version: committed.recording.version, lineId },
+    team,
+  ).catch((error) => console.error(`recordings: could not encode ${source} ${lang} ${file} for its pack:`, error));
+  return committed;
 }
 
 /**

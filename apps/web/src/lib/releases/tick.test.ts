@@ -6,7 +6,8 @@ vi.mock("./sync", () => sync);
 const shutdown = vi.hoisted(() => ({ stops: [] as (() => Promise<unknown>)[] }));
 vi.mock("@/lib/shutdown", () => ({ onShutdown: (stop: () => Promise<unknown>) => shutdown.stops.push(stop) }));
 
-import { ensureReleaseTick, startReleaseTick, ticksHere, TICK_MS } from "./tick";
+import { ticksHere } from "./droplet";
+import { ensureReleaseTick, startReleaseTick, TICK_MS } from "./tick";
 
 describe("the release tick", () => {
   beforeEach(() => {

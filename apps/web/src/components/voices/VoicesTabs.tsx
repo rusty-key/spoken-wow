@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, Pencil, SlidersHorizontal, Sparkles } from "lucide-react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import Link from "@/components/LocaleLink";
@@ -18,6 +18,7 @@ import type { VoiceSlot } from "@/lib/voices/slots";
 import {
   ElevenLabsSettingsForm,
   FishSettingsForm,
+  VoiceStudioSettings,
   saveSettings,
   type ElevenLabsModelOption,
   type FishModelOption,
@@ -30,7 +31,11 @@ import { useSettled } from "@/components/useSettled";
 const KEY_ANCHOR: Record<Provider, string> = {
   elevenlabs: "/profile#elevenlabs-key",
   fish: "/profile#fish-key",
+  voicestudio: "/profile#voicestudio-key",
 };
+
+/** The viewer's VoiceStudio profiles that match a slot, or why the service did not answer. */
+type VoiceStudioView = { existing: string[]; error: string | null; model: string | null };
 
 /** The viewer's ElevenLabs account as the page needs it, once ElevenLabs has answered. */
 type AccountView = {
@@ -60,6 +65,7 @@ type Props = {
   seedSlots: string[];
   initialReferences: Record<string, ReferenceView>;
   raceTags: Record<string, string>;
+  voiceStudio: Promise<VoiceStudioView | null>;
   manager: boolean;
   /** May change this language's directions. */
   directs: boolean;
@@ -90,6 +96,7 @@ export default function VoicesTabs(props: Props) {
   const text = useUiText();
   const t = text.voices;
   const lang = useLang();
+  const place = usePlace();
   const [tab, setTab] = useState(props.initialTab);
   const [active, setActive] = useState(props.active);
   const [activating, setActivating] = useState(false);
@@ -114,6 +121,13 @@ export default function VoicesTabs(props: Props) {
   useEffect(() => {
     if (existing) setPresent((current) => new Set([...existing, ...(current ?? [])]));
   }, [existing]);
+  const voiceStudioSettled = useSettled(props.voiceStudio);
+  const voiceStudio: VoiceStudioView | null | undefined =
+    voiceStudioSettled &&
+    ("value" in voiceStudioSettled
+      ? voiceStudioSettled.value
+      : { existing: [], error: voiceStudioSettled.error, model: null });
+  const voiceStudioPresent = voiceStudio ? new Set(voiceStudio.existing) : null;
   // Counted up as the dialog fills slots, so its "free" never promises room already spent.
   // Null until /api/voices/subscription answers: ElevenLabs takes a second or more to say,
   // and nothing else on the page should wait for it.
@@ -124,7 +138,7 @@ export default function VoicesTabs(props: Props) {
   useEffect(() => {
     if (!hasElevenLabsKey) return;
     let cancelled = false;
-    fetch(withLang(lang, "/api/voices/subscription"))
+    fetch(withLang(place, "/api/voices/subscription"))
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { slotsUsed: number | null; slotLimit: number | null } | null) => {
         if (cancelled || !body) return;
@@ -136,7 +150,7 @@ export default function VoicesTabs(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lang, hasElevenLabsKey]);
+  }, [place, hasElevenLabsKey]);
 
   function cloned(voice: string) {
     if (!present?.has(voice)) setSlotsUsed((used) => (used === null ? null : used + 1));
@@ -155,7 +169,7 @@ export default function VoicesTabs(props: Props) {
     setActivating(true);
     setActivateError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/voices/generator"), {
+      const response = await fetch(withLang(place, "/api/voices/generator"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider: tab }),
@@ -176,16 +190,26 @@ export default function VoicesTabs(props: Props) {
 
   const total = props.slots.length;
   const cloneable = props.slots.filter((slot) => (samples[slot.name] ?? []).length > 0);
-  const created = present ? props.slots.filter((slot) => present.has(slot.name)).length : null;
+  const countIn = (names: Set<string> | null) =>
+    names && props.slots.filter((slot) => names.has(slot.name)).length;
+  const created = countIn(present);
+  const voiceStudioCreated = countIn(voiceStudioPresent);
   const referenced = props.slots.filter((slot) => slot.name in references).length;
+  // Null while it is not known yet.
+  const ready: Record<Provider, number | null> = {
+    elevenlabs: created,
+    fish: referenced,
+    voicestudio: voiceStudioCreated,
+  };
   const hasKey = props.keys[tab];
 
-  const model =
-    tab === "elevenlabs"
-      ? (account?.models?.find((each) => each.id === settings.elevenlabs.modelId)?.name ??
-        settings.elevenlabs.modelId)
-      : (props.fishModels.find((each) => each.id === settings.fish.model)?.label ??
-        settings.fish.model);
+  const models: Record<Provider, string> = {
+    elevenlabs:
+      account?.models?.find((each) => each.id === settings.elevenlabs.modelId)?.name ?? settings.elevenlabs.modelId,
+    fish: props.fishModels.find((each) => each.id === settings.fish.model)?.label ?? settings.fish.model,
+    voicestudio: voiceStudio?.model ?? "VoiceStudio",
+  };
+  const model = models[tab];
   const voice = settings.elevenlabs.voiceSettings;
 
   return (
@@ -207,11 +231,7 @@ export default function VoicesTabs(props: Props) {
                 <Check className="vo-active-mark" aria-label={fill(t.activeIn, { n: langName(lang) })} />
               )}
               <span className="bs-count">
-                {provider === "elevenlabs"
-                  ? created === null
-                    ? total
-                    : `${created} / ${total}`
-                  : `${referenced} / ${total}`}
+                {ready[provider] === null ? total : `${ready[provider]} / ${total}`}
               </span>
             </button>
           ))}
@@ -272,7 +292,7 @@ export default function VoicesTabs(props: Props) {
                 <i>·</i>
                 {settings.elevenlabs.seedStrategy === "npc" ? t.seedPerNpc : t.noSeed}
               </>
-            ) : (
+            ) : tab === "voicestudio" ? null : (
               <>
                 <i>·</i>{t.settings.temperature} {decimal(settings.fish.temperature)}
                 <i>·</i>{t.settings.topPLabel} {decimal(settings.fish.topP)}
@@ -317,6 +337,14 @@ export default function VoicesTabs(props: Props) {
             {fill(t.settings.couldNotReadAccount, { error: account.error })}
           </p>
         )}
+        {tab === "voicestudio" && voiceStudio?.error && (
+          <div
+            role="alert"
+            className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm"
+          >
+            Could not read VoiceStudio profiles: {voiceStudio.error}
+          </div>
+        )}
 
         {/* Hidden rather than unmounted, so closing it keeps an unsaved edit. */}
         <div id="voice-settings" className="vo-settings" hidden={!showSettings}>
@@ -328,6 +356,8 @@ export default function VoicesTabs(props: Props) {
               modelsNote={modelsNote(t, props.keys.elevenlabs, reading, account)}
               onSave={(elevenlabs) => save({ elevenlabs })}
             />
+          ) : tab === "voicestudio" ? (
+            <VoiceStudioSettings model={voiceStudio?.model ?? null} />
           ) : (
             <FishSettingsForm
               key={JSON.stringify(settings.fish)}
@@ -364,6 +394,7 @@ export default function VoicesTabs(props: Props) {
           directs={props.directs}
           editing={editing}
           canClone={props.keys.elevenlabs}
+          voiceStudioPresent={voiceStudioPresent}
         />
       </section>
     </>

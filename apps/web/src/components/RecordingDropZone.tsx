@@ -3,7 +3,7 @@
 import { Loader2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ type Progress = { done: number; total: number; failed: { name: string; error: st
  */
 export default function RecordingDropZone({ source, onUploaded }: { source: Source; onUploaded: () => void }) {
   const t = useUiText().catalogue.recording;
-  const lang = useLang();
+  const place = usePlace();
   const input = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -52,7 +52,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
     setProgress(null);
     const files = new Map(dropped.map((file) => [file.name, file]));
     try {
-      const response = await fetch(withLang(lang, "/api/recordings/match"), {
+      const response = await fetch(withLang(place, "/api/recordings/match"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ source, names: [...files.keys()] }),
@@ -78,7 +78,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
     const queue = [...current.matched];
     async function worker() {
       for (let match = queue.shift(); match; match = queue.shift()) {
-        const result = await uploadRecording(lang, { source, file: match.file }, current.files.get(match.name)!);
+        const result = await uploadRecording(place, { source, file: match.file }, current.files.get(match.name)!);
         state.done++;
         if (!result.ok) state.failed.push({ name: match.name, error: result.error });
         setProgress({ ...state, failed: [...state.failed] });

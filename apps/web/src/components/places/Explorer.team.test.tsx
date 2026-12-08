@@ -6,9 +6,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LangProvider } from "@/components/LangProvider";
 import { EN } from "@/lib/ui-text/en";
 import type { ResultLine, SearchResult } from "@/lib/places/search";
-import type { TeamChoice, ViewedTeam } from "@/lib/teams/viewing";
-
-import { BannerShown } from "@/components/TeamPicker";
 
 import { Explorer } from "./Explorer";
 import { placesSection } from "./sections";
@@ -18,9 +15,12 @@ const navigation = vi.hoisted(() => ({
   params: new URLSearchParams(),
 }));
 
+// The page's address, which names its team.
+const address = vi.hoisted(() => ({ path: "/deDE/places" }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigation.push, replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/deDE/places",
+  usePathname: () => address.path,
   useSearchParams: () => navigation.params,
 }));
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
@@ -94,20 +94,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const main: TeamChoice = { id: "t-main", slug: "main-crew", name: "Main Crew" };
-const second: TeamChoice = { id: "t-second", slug: "second-crew", name: "Second Crew" };
-const mainView: ViewedTeam = { team: main.id, slug: main.slug, name: main.name, own: false };
-const ownView: ViewedTeam = { team: second.id, slug: second.slug, name: second.name, own: true };
-
-function explorer(viewed: ViewedTeam | null, teams = [main, second]) {
+/** The explorer at a team's address, or the core team's (null), which names no team. */
+function explorer(team: string | null, ai = true) {
+  address.path = team ? `/${team}/deDE/places` : "/deDE/places";
   render(
     <LangProvider lang="deDE">
-      <Explorer
-        section={placesSection([], EN.sectionLabels.places)}
-        teams={viewed ? teams : []}
-        viewed={viewed}
-        home={viewed ? second.slug : null}
-      />
+      <Explorer section={placesSection([], EN.sectionLabels.places)} ai={ai} />
     </LangProvider>,
   );
 }
@@ -123,80 +115,56 @@ async function playGoldshire() {
   await waitFor(() => expect(audioSrc()).not.toBeNull());
 }
 
-test("another team's view asks for its takes, and offers no write but the original's pencil", async () => {
-  explorer(mainView);
+test("a team's address names its team in every call and every take, with every control", async () => {
+  explorer("main-crew");
   await screen.findByText("A town at a crossroads.");
 
   expect(searches()).not.toHaveLength(0);
   for (const url of searches()) expect(new URL(url, "http://x").searchParams.get("team")).toBe("main-crew");
-  expect(regenerate()).toHaveLength(0);
-  expect(overrideButton()).toBeNull();
-  expect(pencil()).not.toBeNull();
-  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).toBeNull();
-  expect(screen.getByText("You are listening to Main Crew. Their takes play; their work is theirs.")).not.toBeNull();
-  // No queue or generation status is read for a team the visitor cannot act on.
-  expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/regenerate/queue"))).toBe(false);
+  await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
+  expect(regenerate()).not.toHaveLength(0);
 
   await playGoldshire();
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
 });
 
-for (const [name, viewed] of [
-  ["the visitor's own team", ownView],
-  ["a language with one team, or none", null],
-] as const) {
-  test(`${name} keeps today's controls and sends no team`, async () => {
-    explorer(viewed);
-    await screen.findByText("A town at a crossroads.");
-
-    for (const url of searches()) expect(url).not.toContain("team=");
-    expect(pencil()).not.toBeNull();
-    // Regenerate, Override and Report sit behind the row's More menu once the row has Edit.
-    expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).toBeNull();
-    expect(overrideButton()).toBeNull();
-    await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
-    expect(regenerate()).not.toHaveLength(0);
-    expect(overrideButton()).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
-    expect(screen.queryByText(/You are listening to/)).toBeNull();
-
-    await playGoldshire();
-    expect(audioSrc()).not.toContain("team=");
-  });
-}
-
-test("no picker shows without a second team", async () => {
+test("the core team's address keeps every control and sends no team", async () => {
   explorer(null);
   await screen.findByText("A town at a crossroads.");
-  expect(screen.queryByLabelText("Team")).toBeNull();
+
+  for (const url of searches()) expect(url).not.toContain("team=");
+  expect(pencil()).not.toBeNull();
+  // Regenerate, Override and Report sit behind the row's More menu once the row has Edit.
+  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).toBeNull();
+  expect(overrideButton()).toBeNull();
+  await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
+  expect(regenerate()).not.toHaveLength(0);
+  expect(overrideButton()).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
+
+  await playGoldshire();
+  expect(audioSrc()).not.toContain("team=");
 });
 
-test("picking a team names it in the URL, and picking the default drops it, keeping the rest", async () => {
-  const user = userEvent.setup();
-  explorer(ownView);
-  await user.selectOptions(await screen.findByLabelText("Team"), "main-crew");
-  expect(navigation.push).toHaveBeenLastCalledWith("/deDE/places?q=town&team=main-crew", { scroll: false });
-
-  cleanup();
-  navigation.params = new URLSearchParams("q=town&team=main-crew");
-  explorer(mainView);
-  await user.selectOptions(await screen.findByLabelText("Team"), "second-crew");
-  expect(navigation.push).toHaveBeenLastCalledWith("/deDE/places?q=town", { scroll: false });
-});
-
-test("below a site owner's acting banner the explorer shows no picker of its own", async () => {
-  render(
-    <LangProvider lang="deDE">
-      <BannerShown shown>
-        <Explorer
-          section={placesSection([], EN.sectionLabels.places)}
-          teams={[main, second]}
-          viewed={ownView}
-          home={second.slug}
-        />
-      </BannerShown>
-    </LangProvider>,
-  );
+test("a voice actor team's explorer offers no regenerating", async () => {
+  explorer("voice-actors", false);
   await screen.findByText("A town at a crossroads.");
-  expect(screen.queryByLabelText("Team")).toBeNull();
+
+  await userEvent.setup().click(screen.getByRole("button", { name: "More actions for Goldshire" }));
+  expect(screen.queryByRole("button", { name: "Report a problem with Goldshire" })).not.toBeNull();
+  expect(regenerate()).toHaveLength(0);
+});
+
+test("a voice actor team's explorer shows recordings, with no take or voice column", async () => {
+  const recordable = { ...result, recordable: true as const, madeBy: { models: [], authors: [] } };
+  fetchMock.mockImplementation(async (url: string) =>
+    url.startsWith("/api/places/search") ? Response.json(recordable) : new Response("{}", { status: 404 }),
+  );
+  explorer("voice-actors", false);
+  await screen.findByRole("columnheader", { name: "Voice actor" });
+
+  expect(screen.queryByRole("columnheader", { name: "Audio" })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Made by" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Choose which of/ })).toBeNull();
+  expect(document.querySelectorAll("tbody tr:not(.cat-group) > td")).toHaveLength(document.querySelectorAll("thead th").length);
 });

@@ -43,6 +43,18 @@ async function logged(kind: string) {
   return rows;
 }
 
+describe("grantsOf team kind", () => {
+  it("carries the team's kind on its rows", async () => {
+    const lang = await uniqueLang();
+    const team = await newTeamIn(lang, false, "kind", "va");
+    await addMember(team, GRANTEE, lang, "admin");
+    const row = (await grantsOf(GRANTEE)).find((g) => g.lang === lang);
+    expect(row).toMatchObject({ capability: "admin", teamKind: "va" });
+    await dropTeam(team);
+    await dropLang(lang);
+  });
+});
+
 describe("addGrants", () => {
   it("grants several at once and logs only the ones that are new", async () => {
     await addGrants(GRANTEE, "frFR", ["edit"], GRANTER);
@@ -78,7 +90,7 @@ describe("two tables", () => {
     expect(await rows("language_grant")).toEqual([{ capability: "edit" }]);
     expect(await rows("team_member")).toEqual([{ capability: "edit" }]);
     expect(await here()).toEqual([
-      { lang: "deDE", capability: "edit" },
+      { lang: "deDE", capability: "edit", teamKind: "ai" },
       { lang: "deDE", capability: "text" },
     ]);
     expect((await listGrants(["deDE"])).filter((g) => g.userId === GRANTEE).map((g) => g.capability)).toEqual([
@@ -89,7 +101,7 @@ describe("two tables", () => {
 
   it("takes text away without touching the team's edit, and the other way round", async () => {
     await removeGrant(GRANTEE, "deDE", "text", GRANTER);
-    expect(await here()).toEqual([{ lang: "deDE", capability: "edit" }]);
+    expect(await here()).toEqual([{ lang: "deDE", capability: "edit", teamKind: "ai" }]);
     await addGrants(GRANTEE, "deDE", ["text"], GRANTER);
     await removeGrant(GRANTEE, "deDE", "edit", GRANTER);
     expect(await here()).toEqual([{ lang: "deDE", capability: "text" }]);
@@ -108,7 +120,7 @@ describe("removeGrant", () => {
       [rows[0].id, GRANTEE],
     );
     expect((await grantsOf(GRANTEE)).filter((g) => g.lang === "esMX")).toEqual([
-      { lang: "esMX", capability: "configure" },
+      { lang: "esMX", capability: "configure", teamKind: "ai" },
     ]);
 
     await removeGrant(GRANTEE, "esMX", "configure", GRANTER);
@@ -228,8 +240,8 @@ describe("a language with two teams", () => {
   });
 
   it("reads a grant in either team alike", async () => {
-    expect((await grantsOf(w.id)).filter((grant) => grant.lang === lang)).toEqual([{ lang, capability: "admin" }]);
-    expect((await grantsOf(v.id)).filter((grant) => grant.lang === lang)).toEqual([{ lang, capability: "regenerate" }]);
+    expect((await grantsOf(w.id)).filter((grant) => grant.lang === lang)).toEqual([{ lang, capability: "admin", teamKind: "ai" }]);
+    expect((await grantsOf(v.id)).filter((grant) => grant.lang === lang)).toEqual([{ lang, capability: "regenerate", teamKind: "ai" }]);
   });
 });
 

@@ -5,13 +5,15 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
 import type { ResultLine, SearchResult } from "@/lib/readables/search";
-import type { ViewedTeam } from "@/lib/teams/viewing";
 
 import { Explorer } from "./Explorer";
 
+// The page's address, which names its team.
+const address = vi.hoisted(() => ({ path: "/deDE/readables" }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => "/deDE/readables",
+  usePathname: () => address.path,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
@@ -75,15 +77,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const teams = [
-  { id: "t-main", slug: "main-crew", name: "Main Crew" },
-  { id: "t-second", slug: "second-crew", name: "Second Crew" },
-];
-
-function explorer(viewed: ViewedTeam | null) {
+/** The explorer at a team's address, or the core team's (null), which names no team. */
+function explorer(team: string | null, ai = true) {
+  address.path = team ? `/${team}/deDE/readables` : "/deDE/readables";
   render(
     <LangProvider lang="deDE">
-      <Explorer books={[]} teams={viewed ? teams : []} viewed={viewed} home="second-crew" />
+      <Explorer books={[]} ai={ai} />
     </LangProvider>,
   );
 }
@@ -91,8 +90,8 @@ function explorer(viewed: ViewedTeam | null) {
 const named = (name: RegExp) => screen.queryAllByRole("button", { name });
 const audioSrc = () => document.querySelector("audio")?.getAttribute("src") ?? null;
 
-test("another team's view asks for its pages and plays its takes, with no write or report", async () => {
-  explorer({ team: "t-main", slug: "main-crew", name: "Main Crew", own: false });
+test("a team's address names its team in every call and every take", async () => {
+  explorer("main-crew");
   await userEvent.setup().click(await screen.findByRole("button", { name: "Play page 1 of Ein Brief" }));
   await waitFor(() => expect(audioSrc()).not.toBeNull());
 
@@ -100,13 +99,9 @@ test("another team's view asks for its pages and plays its takes, with no write 
   expect(searches).not.toHaveLength(0);
   for (const url of searches) expect(new URL(url, "http://x").searchParams.get("team")).toBe("main-crew");
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
-  expect(named(/^Override/)).toHaveLength(0);
-  expect(named(/regenerate/i)).toHaveLength(0);
-  expect(named(/^Report /)).toHaveLength(0);
-  expect(named(/^Edit the text/)).toHaveLength(1);
 });
 
-test("the visitor's own view keeps every control and sends no team", async () => {
+test("the core team's address keeps every control and sends no team", async () => {
   explorer(null);
   await screen.findByRole("button", { name: "Play page 1 of Ein Brief" });
 
@@ -118,4 +113,27 @@ test("the visitor's own view keeps every control and sends no team", async () =>
   expect(named(/^Override/)).toHaveLength(1);
   expect(named(/^Regenerate page/)).toHaveLength(1);
   expect(named(/^Report /)).toHaveLength(1);
+});
+
+test("a voice actor team's explorer offers no regenerating", async () => {
+  explorer("voice-actors", false);
+  await screen.findByRole("button", { name: "Play page 1 of Ein Brief" });
+
+  await userEvent.setup().click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
+  expect(named(/^Report /)).toHaveLength(1);
+  expect(named(/^Regenerate page/)).toHaveLength(0);
+});
+
+test("a voice actor team's explorer shows recordings, with no take or voice column", async () => {
+  const recordable = { ...result, recordable: true as const, madeBy: { models: [], authors: [] } };
+  fetchMock.mockImplementation(async (url: string) =>
+    url.startsWith("/api/readables/search") ? Response.json(recordable) : new Response("{}", { status: 404 }),
+  );
+  explorer("voice-actors", false);
+  await screen.findByRole("columnheader", { name: "Voice actor" });
+
+  expect(screen.queryByRole("columnheader", { name: "Audio" })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Made by" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Choose which of/ })).toBeNull();
+  expect(document.querySelectorAll("tbody tr:not(.cat-group) > td")).toHaveLength(document.querySelectorAll("thead th").length);
 });

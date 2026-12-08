@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { signIn, signOut } from "@/lib/auth-client";
 import { localeHref } from "@/lib/lang";
@@ -20,7 +20,7 @@ import { useLandingSession } from "./useLandingSession";
 export default function LoginPanel() {
   const t = useSiteText().login;
   const router = useRouter();
-  const lang = useLang();
+  const place = usePlace();
   const { session, pending: loading } = useLandingSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,7 +38,7 @@ export default function LoginPanel() {
         setPending(false);
         return;
       }
-      router.push(localeHref(lang, BACKSTAGE_HREF));
+      router.push(localeHref(place, BACKSTAGE_HREF));
       router.refresh();
     } catch {
       // A dropped connection throws instead of returning an error.

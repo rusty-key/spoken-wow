@@ -30,6 +30,16 @@ export function formatTime(iso: string | null | undefined): string {
   return d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
 }
 
+const listFormats = new Map<string, Intl.ListFormat>()
+
+/** No "and": a pack credits people, it does not count them. Past `max` the rest are counted, keeping the row short. */
+export function formatNames(names: readonly string[], max = Infinity): string {
+  const tag = localeTag()
+  let format = listFormats.get(tag)
+  if (!format) listFormats.set(tag, (format = new Intl.ListFormat(tag, { type: 'unit' })))
+  return format.format(names.length > max ? [...names.slice(0, max), `+${names.length - max}`] : names)
+}
+
 /** The dictionary supplies a word per plural category; `Intl` picks the one the language's rule wants. */
 export function pluralForm(n: number, forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }): string {
   const rule = new Intl.PluralRules(localeTag()).select(n)

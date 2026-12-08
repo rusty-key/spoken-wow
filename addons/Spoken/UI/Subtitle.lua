@@ -116,16 +116,24 @@ local function SplitWide(piece, into)
     into[#into + 1] = piece
 end
 local function Sentences(text)
-    local found, rest = {}, 1
-    -- A closing quote or bracket after the stop belongs to the sentence it closes.
-    for sentence, finish in text:gmatch("([^%.!?]*[%.!?]+[\"')%]]*%s*)()") do
-        found[#found + 1] = sentence
-        rest = finish
-    end
-    local tail = text:sub(rest)
-    if tail:find("%S") then found[#found + 1] = tail end
     local sentences = {}
-    for _, piece in ipairs(found) do SplitWide(piece, sentences) end
+    local start, search = 1, 1
+    while true do
+        -- A closing quote or bracket after the stop belongs to the sentence it closes.
+        local stop, finish = text:find("[%.!?]+[\"')%]]*%s*", search)
+        if not stop then break end
+        -- Three dots are a pause, not a sentence end. A fourth dot still ends the sentence.
+        local afterEllipsis = text:match("^%.[ \t]*%.[ \t]*%.()", stop)
+        if afterEllipsis and text:sub(afterEllipsis, afterEllipsis) ~= "." then
+            search = afterEllipsis
+        else
+            SplitWide(text:sub(start, finish), sentences)
+            start = finish + 1
+            search = start
+        end
+    end
+    local tail = text:sub(start)
+    if tail:find("%S") then SplitWide(tail, sentences) end
     return sentences
 end
 
@@ -294,7 +302,7 @@ function Subtitle:Build()
     self.dot:SetTextColor(.62, .62, .62)
     self.dot:SetShadowColor(0, 0, 0, 1)
     self.dot:SetShadowOffset(1, -1)
-    self.dot:SetText("·")
+    self.dot:SetText(SEPARATOR)
     -- Cut short with an ellipsis where the row would run too wide.
     self.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     self.label:SetJustifyH("LEFT")
@@ -324,7 +332,7 @@ function Subtitle:Build()
         self.fillRoom, self.progressHeight, self.progressBroken = 0, 0, true
     end
 
-    -- Why the line has not started, "· (Waiting for combat to end.)", and the lines waiting, "· +2".
+    -- Why the line has not started, "• (Waiting for combat to end.)", and the lines waiting, "• +2".
     self.heldDot = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     self.held = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     self.moreDot = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -339,8 +347,8 @@ function Subtitle:Build()
     for _, part in ipairs({ self.dot, self.label, self.pausedLabel, self.heldDot, self.held, self.moreDot, self.more }) do
         Ellesmere:Refont(part)
     end
-    self.heldDot:SetText("·")
-    self.moreDot:SetText("·")
+    self.heldDot:SetText(SEPARATOR)
+    self.moreDot:SetText(SEPARATOR)
     self.moreHover = Actions.WaitingHover(self.more)
     self.morePulse = Actions.Pulse(self.more)
     self.waiting = 0

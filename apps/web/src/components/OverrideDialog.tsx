@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +45,7 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
   const words = useUiText().catalogue.dialogs;
   const t = words.override;
   const lang = useLang();
+  const place = usePlace();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,8 +83,8 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
       }
 
       const response = await (method === "PUT"
-        ? saveOverride(lang, line.audioPath, line.lineId, draft)
-        : dropOverride(lang, line.audioPath));
+        ? saveOverride(place, line.audioPath, line.lineId, draft)
+        : dropOverride(place, line.audioPath));
 
       const body = (await response.json().catch(() => ({}))) as { error?: string; files?: string[] };
       if (!response.ok) {

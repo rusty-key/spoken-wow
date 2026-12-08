@@ -121,6 +121,8 @@ bld.add_argument("--icon-language", default=None,
 bld.add_argument("--toc-extra", action="append", default=[], metavar="KEY=VALUE",
                  help="A TOC line to add, repeatable: a team's pack names its team (X-Spoken-Team) "
                       "and a language Spoken does not build in its names.")
+bld.add_argument("--author", default=None,
+                 help="The TOC's Author line: a voice actor team's pack credits its actors.")
 bld.add_argument("--locale-text", default=None,
                  help="A file export-locale-text wrote for --language; adds that language's "
                       "gossip and name tables, loaded only on a client in it. Gossip pack only.")
@@ -240,7 +242,7 @@ elif args.mode == "build":
                           language=args.language, locale_text=locale_text,
                           icon_language=args.icon_language,
                           toc_extra=[toc_extra(pair) for pair in args.toc_extra],
-                          locale_names=locale_names)
+                          locale_names=locale_names, author=args.author)
     print(f"\nbuilt {report['moduleDir']}")
     print(f"  audio files {report['audioFiles']} ({report['audioFormat']}, pack: {args.pack})")
     for name, rows in sorted(report["tableRows"].items()):

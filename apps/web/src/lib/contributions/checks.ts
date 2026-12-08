@@ -13,6 +13,7 @@
  */
 import { BASE_LANG, clientLang } from "@/lib/lang";
 
+import type { ReaderJudgement } from "./reader-copies";
 import { textHints } from "./text-hints";
 
 /** Where the review page puts a line. */
@@ -29,6 +30,8 @@ export type LineCheck = {
   findings: Finding[];
   /** The one change that settles the findings, where there is exactly one. */
   fix?: { removed: string; added: string; text: string };
+  /** Where editing starts when there is no `fix`: the words other copies show to be the line's own already put back. */
+  draft?: string;
 };
 
 /** The placeholders compared: name, class, race. */
@@ -93,17 +96,22 @@ function genderSides(english: string): [string, string] {
 }
 
 export function checkLine({
-  text,
+  text: sent,
   english,
   locale,
+  readers,
 }: {
   text: string | null;
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
+  readers?: ReaderJudgement | null;
 }): LineCheck {
-  if (!text?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
-  const findings: Finding[] = [];
+  if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
+  // Checked as it would be kept: with the words the copies show to be the line's own put back.
+  const text = readers?.text ?? sent;
+  const readerFindings = readers?.findings ?? [];
+  const findings: Finding[] = [...readerFindings];
   const translated = (clientLang(locale) ?? BASE_LANG) !== BASE_LANG;
 
   if (translated && readsAsEnglish(text, english)) {
@@ -161,9 +169,11 @@ export function checkLine({
 
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;
-  if (unread && findings.length === 0) {
-    findings.push({ tone: "info", message: "No English line was found to compare it with." });
-  }
+  // Counted before the no-English note, which leaves nothing for a fix to settle.
+  const own = findings.length - readerFindings.length;
+  const unreadNote: Finding | undefined =
+    unread && own === 0 ? { tone: "info", message: "No English line was found to compare it with." } : undefined;
+  if (unreadNote) findings.push(unreadNote);
 
   const verdict: Verdict = findings.some((finding) => finding.tone === "drop")
     ? "drop"
@@ -173,7 +183,13 @@ export function checkLine({
         ? "look"
         : "clean";
   // Offered only when it is the whole story: a fix beside another problem would not settle the line.
-  return { verdict, findings, fix: verdict === "fix" && findings.length === 1 ? fix : undefined };
+  if (!readers || readers.text === sent) {
+    return { verdict, findings, fix: verdict === "fix" && own === 1 ? fix : undefined };
+  }
+  // Keep saves `fix.text`, so it may hold no change beyond the one word the page marks.
+  const settled = verdict === "fix" && own === 0 && findings.every((finding) => finding.tone === "fix" || finding === unreadNote);
+  if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text } };
+  return { verdict, findings, draft: fix?.text ?? text };
 }
 
 /** A text hint as a sentence: capitalised, with its dash turned into a colon. */

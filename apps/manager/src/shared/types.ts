@@ -94,6 +94,12 @@ export interface Product {
    * its name.
    */
   team?: ChannelTeam | null
+  /** The people a voice pack is credited to, as the channel names them, its team's admins first. */
+  authors?: readonly string[]
+  /** The sha256 of a voice pack's icon on the channel, which the window asks for with `packIcon`. */
+  icon?: string
+  /** The donation page of the team that released a voice pack, as the channel names it. */
+  donation?: string
 }
 
 /**
@@ -261,6 +267,7 @@ export interface Settings {
   lastGameId: string
   /** Sending what Spoken collects to the site: 'unset' until the player answers the first-start question. */
   sharing: SharingChoice
+  contributionName: string
   /**
    * `scheme://host:port`, or '' for the system proxy. Empty leaves publishing and the site going direct: Node
    * cannot read the system setting.
@@ -271,6 +278,7 @@ export interface Settings {
 }
 
 export const SHARING_CHOICES = ['unset', 'on', 'off'] as const
+export const CONTRIBUTION_NAME_MAX_LENGTH = 200
 
 export type SharingChoice = (typeof SHARING_CHOICES)[number]
 
@@ -309,6 +317,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceAuthors: {},
   lastGameId: '',
   sharing: 'unset',
+  contributionName: '',
   proxy: '',
   dismissedAnnouncement: ''
 }
@@ -417,6 +426,8 @@ export interface ContributorView {
   siteUnreachable: boolean
   /** The site ended a session the user had not asked to end. */
   sessionExpired: boolean
+  /** The system's keyring could not keep the session or a token, so it is held only until the Manager quits. */
+  forgetsOnQuit: boolean
   /** Each store's own last run, so a run to one does not take away the links of the other. */
   lastRuns: Partial<Record<StoreId, PublishResult>>
 }

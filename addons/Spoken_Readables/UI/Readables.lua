@@ -22,6 +22,7 @@ local _, SpokenReadables = ...
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
 local L = SpokenReadables.L
+local SEPARATOR = Spoken.SEPARATOR
 
 local C = SpokenCompendium
 local CONTINENTS, CITY_IN = C.CONTINENTS, C.CITY_IN
@@ -813,7 +814,7 @@ end
 
 -- A place's page line: the place that holds it and what it counts, one line.
 local function InAndCount(where, found, total)
-	return L.READABLES_IN_FMT:format(where) .. " · " .. Count(found, total)
+	return L.READABLES_IN_FMT:format(where) .. " " .. SEPARATOR .. " " .. Count(found, total)
 end
 
 -- The place one level up from a zone, as the Places tab nests them: a city's zone, a zone's
@@ -912,7 +913,7 @@ local function ShowEntry()
 			if Index().typeOf[id] == selection.type then set[id] = true end
 		end
 		page:Show({ title = TypeLabel(selection.type), icon = TypeIcon(selection.type),
-			subtitle = L[GROUP_LABEL[selection.group]] .. " · " .. Count(Tally(set)) })
+			subtitle = L[GROUP_LABEL[selection.group]] .. " " .. SEPARATOR .. " " .. Count(Tally(set)) })
 		return
 	end
 	if selection.event then
@@ -921,7 +922,7 @@ local function ShowEntry()
 			if Index().eventOf[id] == selection.event then set[id] = true end
 		end
 		page:Show({ title = EventLabel(selection.event),
-			subtitle = L.GROUP_EVENTS .. " · " .. Count(Tally(set)) })
+			subtitle = L.GROUP_EVENTS .. " " .. SEPARATOR .. " " .. Count(Tally(set)) })
 		return
 	end
 	if selection.zones then

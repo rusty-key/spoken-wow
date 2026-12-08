@@ -17,16 +17,15 @@ import { BASE_LANG, type Lang } from "../lang";
 import { fileIndex } from "../audio";
 import type { CorpusLine } from "../corpus";
 import { readAs } from "../teams/store";
-import { shapedText } from "../generation/files";
-import { spokenHash } from "../generation/spoken-hash";
+import { shapedText, takeHash } from "../generation/files";
 import { npcDirections } from "../generation/npc-direction";
 import { currentConfig } from "../generation/settings";
 import { overrideOf } from "./override";
 import type { LineOverride } from "./override";
 import { readOverrides } from "./overrides";
-import type { Provider } from "../generation/providers";
+import type { TakeProvider } from "../generation/providers";
 
-type Row = { file: string; spokenHash: string | null; provider: Provider };
+type Row = { file: string; spokenHash: string | null; provider: TakeProvider };
 
 /**
  * Of these files, the ones whose live take was made from different text.
@@ -80,7 +79,8 @@ export async function staleAmong(
 
   const stale = new Set<string>();
   for (const row of rows) {
-    if (!row.spokenHash) continue;
+    // An imported take has no hash: nothing recorded what text it was voiced from.
+    if (!row.spokenHash || row.provider === "import") continue;
     const line = lines.get(row.file);
     if (!line) continue;
     const text = overrideOf(overrides, row.file)?.text ?? line.text;
@@ -88,8 +88,9 @@ export async function staleAmong(
     // "<hic>", and a dwarf take against its accent direction and its NPC's - otherwise every
     // dwarf line reads as stale forever rather than once. By the provider that made the take:
     // what it would be sent now is its question.
-    const shaped = shapedText(text, lang, line, row.provider, raceTags, npcDirectionOf(line));
-    if (spokenHash(shaped) !== row.spokenHash) {
+    const npc = npcDirectionOf(line);
+    const shaped = shapedText(text, lang, line, row.provider, raceTags, npc);
+    if (takeHash(shaped, row.provider, line.voice, raceTags, npc) !== row.spokenHash) {
       stale.add(row.file);
     }
   }

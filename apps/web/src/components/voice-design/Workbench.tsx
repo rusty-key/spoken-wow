@@ -4,7 +4,7 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } 
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -12,10 +12,12 @@ import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, 
 import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSettings } from "@/lib/voice-design/limits";
 import type { Analysis, Design } from "@/lib/voice-design/types";
 
-import AnalysePanel from "./AnalysePanel";
+import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePanel";
 import DeleteOlder from "./DeleteOlder";
 import ImportForm from "./ImportForm";
 import SlotRow from "./SlotRow";
+import type { PricedSettings } from "@/lib/voice-design/sample-settings";
+
 import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
 
 
@@ -33,6 +35,8 @@ export type SlotView = {
   sampleChars: number;
   /** Newest version first. */
   designs: Design[];
+  /** The viewer's own: another member's pointer does not voice their lines. */
+  pointedVoiceId: string | null;
 };
 
 export type GroupView = { group: string; analysis: Analysis | null; slots: SlotView[] };
@@ -76,13 +80,53 @@ function matches(slot: SlotView, { filter, players, needle }: Narrowing): boolea
 const picked = (groups: GroupView[], narrowing: Narrowing) =>
   new Set(groups.flatMap((group) => group.slots).filter((slot) => matches(slot, narrowing)).map((slot) => slot.name));
 
+function GroupBlock({
+  group,
+  open,
+  doneness,
+  folded,
+  toggleSlot,
+}: {
+  group: GroupView;
+  open: boolean;
+  doneness: (slot: SlotView) => Doneness;
+  folded: ReadonlySet<string>;
+  toggleSlot: (name: string) => void;
+}) {
+  const t = useUiText().voiceDesign;
+  const compare = useCompareBlind(group.group);
+  const states = group.slots.map(doneness);
+  return (
+    <details className="vd-group" open={open || undefined}>
+      <summary className="vd-group-head">
+        <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
+        <span className="vd-group-title">{capital(group.group.split("-")[1] ?? group.group)}</span>
+        <span className="vd-group-counts">
+          {fill(t.groupCounts, {
+            slots: group.slots.length,
+            good: states.filter((s) => s === "good").length,
+            work: states.filter((s) => s === "needs-work").length,
+          })}
+        </span>
+        <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} />
+      </summary>
+      <div className="vd-group-body">
+        <AnalysePanel analysis={group.analysis} compare={compare} />
+        {group.slots.map((slot) => (
+          <SlotRow key={slot.name} slot={slot} doneness={doneness(slot)} open={!folded.has(slot.name)} onToggle={() => toggleSlot(slot.name)} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export default function Workbench({
   groups: initialGroups,
   live: initialLive,
   viewer,
   keys,
-  rate,
-  model,
+  own,
+  sampleSettings: initialSampleSettings,
   initialFilter,
   initialQuery,
   initialPlayers,
@@ -90,9 +134,9 @@ export default function Workbench({
   groups: GroupView[];
   live: Record<string, string>;
   viewer: WorkbenchState["viewer"];
-  keys: { elevenlabs: boolean; gemini: boolean };
-  rate: number;
-  model: string;
+  keys: WorkbenchState["keys"];
+  own: WorkbenchState["own"];
+  sampleSettings: WorkbenchState["sampleSettings"];
   /** From the URL, so a reload or a shared link keeps what was being looked at. */
   initialFilter?: string;
   initialQuery?: string;
@@ -100,8 +144,10 @@ export default function Workbench({
 }) {
   const t = useUiText().voiceDesign;
   const lang = useLang();
+  const place = usePlace();
   const [groups, setGroups] = useState(initialGroups);
   const [live, setLive] = useState(initialLive);
+  const [sampleSettings, setSampleSettings] = useState(initialSampleSettings);
   const [filter, setFilter] = useState<Filter>(isFilter(initialFilter) ? initialFilter : "all");
   const [query, setQuery] = useState(initialQuery ?? "");
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
@@ -201,8 +247,15 @@ export default function Workbench({
     lang,
     viewer,
     keys,
-    rate,
-    model,
+    own,
+    sampleSettings,
+    setSampleSettings: (slot: string, settings: PricedSettings | null) =>
+      setSampleSettings((current) => {
+        const next = { ...current };
+        if (settings) next[slot] = settings;
+        else delete next[slot];
+        return next;
+      }),
     live,
     play: (clip: Playing) => {
       const el = audio.current;
@@ -249,6 +302,10 @@ export default function Workbench({
       ),
     updateAnalysis: (analysis: Analysis) =>
       setGroups((current) => current.map((group) => (group.group === analysis.group ? { ...group, analysis } : group))),
+    pointSlot: (name: string, voiceId: string) =>
+      setGroups((current) =>
+        current.map((group) => ({ ...group, slots: group.slots.map((slot) => (slot.name === name ? { ...slot, pointedVoiceId: voiceId } : slot)) })),
+      ),
   };
 
   const toGenerate =
@@ -264,8 +321,8 @@ export default function Workbench({
       const design = slot.designs[0];
       let draft: Draft | null = null;
       try {
-        draft = await requestRevision(lang, design, fill(t.geminiRevision, { v: `v${design.version}` }));
-        context.updateDesign(await designFrom(lang, slot.name, draft));
+        draft = await requestRevision(place, design, fill(t.geminiRevision, { v: `v${design.version}` }));
+        context.updateDesign(await designFrom(place, slot.name, draft));
         setDrafts(({ [slot.name]: _, ...rest }) => rest);
       } catch (err) {
         // A paid-for draft whose design failed waits in the slot's form.
@@ -400,34 +457,16 @@ export default function Workbench({
           </h2>
           {shown
             .filter((group) => group.group.split("-")[0] === race)
-            .map((group) => {
-              const states = group.slots.map(doneness);
-              return (
-                <details
-                  key={`${group.group}:${narrowed}`}
-                  className="vd-group"
-                  open={narrowed || group.slots.some((slot) => slot.designs.length > 0) || undefined}
-                >
-                  <summary className="vd-group-head">
-                    <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
-                    <span className="vd-group-title">{capital(group.group.split("-")[1] ?? group.group)}</span>
-                    <span className="vd-group-counts">
-                      {fill(t.groupCounts, {
-                        slots: group.slots.length,
-                        good: states.filter((s) => s === "good").length,
-                        work: states.filter((s) => s === "needs-work").length,
-                      })}
-                    </span>
-                  </summary>
-                  <div className="vd-group-body">
-                    <AnalysePanel group={group.group} analysis={group.analysis} slots={group.slots} />
-                    {group.slots.map((slot) => (
-                      <SlotRow key={slot.name} slot={slot} doneness={doneness(slot)} open={!folded.has(slot.name)} onToggle={() => toggleSlot(slot.name)} />
-                    ))}
-                  </div>
-                </details>
-              );
-            })}
+            .map((group) => (
+              <GroupBlock
+                key={`${group.group}:${narrowed}`}
+                group={group}
+                open={narrowed || group.slots.some((slot) => slot.designs.length > 0)}
+                doneness={doneness}
+                folded={folded}
+                toggleSlot={toggleSlot}
+              />
+            ))}
         </section>
       ))}
 

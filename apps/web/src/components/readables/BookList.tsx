@@ -18,11 +18,13 @@ type Props = {
   lines: ResultLine[];
   current: ResultLine | null;
   /** Whether to draw "Made by": the search sent it, so the viewer works in the language. */
+  showTakes: boolean;
   showMadeBy: boolean;
   /** Whether to draw the voice actor column: the search sent recordings. */
   showRecordings: boolean;
   onRecordingChanged: (line: ResultLine) => void;
   canRegenerate: boolean;
+  canOverride: boolean;
   canEdit: boolean;
   canTriage: boolean;
   rowStates: Record<string, RowState>;
@@ -71,10 +73,12 @@ export function bookRuns(lines: ResultLine[]): Map<string, number> {
 export function BookList({
   lines,
   current,
+  showTakes,
   showMadeBy,
   showRecordings,
   onRecordingChanged,
   canRegenerate,
+  canOverride,
   canEdit,
   canTriage,
   rowStates,
@@ -102,7 +106,7 @@ export function BookList({
           <col className="w-12" />
           <col />
           <col className="w-40" />
-          <col className="w-36" />
+          {showTakes && <col className="w-36" />}
           {showMadeBy && <col className="w-36" />}
           {showRecordings && <col className="w-28" />}
           <col className="w-48" />
@@ -114,7 +118,7 @@ export function BookList({
             </th>
             <th>{t.catalogue.columns.pageText}</th>
             <th>{t.catalogue.columns.page}</th>
-            <th>{t.catalogue.columns.audio}</th>
+            {showTakes && <th>{t.catalogue.columns.audio}</th>}
             {showMadeBy && <th>{t.catalogue.columns.madeBy}</th>}
             {showRecordings && <th>{t.catalogue.columns.voiceActor}</th>}
             <th>
@@ -128,7 +132,7 @@ export function BookList({
               {(groupRows.get(line.id) ?? 0) > 0 && (
                 <BookHeader
                   line={line}
-                  columns={5 + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
+                  columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                   onSelectBook={onSelectBook}
                   bookHref={bookHref}
                   onRename={onRename}
@@ -137,10 +141,12 @@ export function BookList({
               <PageRow
                 line={line}
                 current={current?.id === line.id}
+                showTakes={showTakes}
                 showMadeBy={showMadeBy}
                 showRecordings={showRecordings}
                 onRecordingChanged={onRecordingChanged}
                 canRegenerate={canRegenerate}
+                canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
                 state={rowStates[line.id]}

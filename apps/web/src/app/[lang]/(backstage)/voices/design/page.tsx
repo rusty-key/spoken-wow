@@ -5,22 +5,24 @@ import BackstagePage from "@/components/backstage/BackstagePage";
 import Workbench, { type GroupView, type SlotView } from "@/components/voice-design/Workbench";
 import { apiKeyStatus } from "@/lib/api-key";
 import type { CorpusLine } from "@/lib/corpus";
-import { observedRate } from "@/lib/generation/calibration";
 import { readPreference } from "@/lib/generation/preference";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { can, canViewVoices, isAdmin } from "@/lib/permissions";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
 import { currentSession } from "@/lib/session";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
 import { groupOf } from "@/lib/voice-design/groups";
-import { defaultSampleLines, previewTextCandidates, slotNpcs } from "@/lib/voice-design/lines";
+import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
+import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
+import { pointersOf } from "@/lib/voices/pointers";
 import { listReferences } from "@/lib/voices/references";
 import { listSamples } from "@/lib/voices/samples";
 import { slots } from "@/lib/voices/slots";
@@ -37,15 +39,16 @@ export default async function Page({
   searchParams: Promise<{ status?: string; q?: string; players?: string }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const { status, q, players } = await searchParams;
   const t = (await uiText(await readingLang(lang))).voiceDesign;
   const session = await currentSession();
   // 404 rather than a redirect, as /voices: a member has no business learning this page exists.
   const viewer = session ? await viewerOf(session) : null;
-  if (!session || !canViewVoices(viewer, lang)) notFound();
+  if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, rate] = await Promise.all([
+  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
     slots(lang),
     listDesigns(lang),
     latestAnalyses(lang),
@@ -54,11 +57,16 @@ export default async function Page({
     lineIndex(lang),
     apiKeyStatus(userId),
     apiKeyStatus(userId, "gemini"),
-    readPreference(userId, lang).then(async (preference) => ({
-      model: preference.elevenlabs.modelId,
-      perCharacter: (await observedRate(preference.elevenlabs.modelId)).rate,
-    })),
+    apiKeyStatus(userId, "anthropic"),
+    readPreference(userId, lang),
+    listSampleSettings(lang),
+    pointersOf(lang, userId),
   ]);
+  const [own, ...slotSettings] = await priced([
+    { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
+    ...Object.entries(overrides).map(([slot, settings]) => ({ ...settings, slot })),
+  ]);
+  const sampleSettings = Object.fromEntries(slotSettings.map(({ slot, ...settings }) => [slot, settings]));
   // One pass over the corpus: each slot's helpers then read only its own lines.
   const byVoice = new Map<string, CorpusLine[]>();
   for (const line of lines) {
@@ -74,20 +82,20 @@ export default async function Page({
     ),
   );
   const referenceUrl = (slot: string): string | null => {
-    if (references.has(slot)) return withLang(lang, `/api/voices/${slot}/reference/audio`);
+    if (references.has(slot)) return withLang(place, `/api/voices/${slot}/reference/audio`);
     const file = firstClips.get(slot);
-    return file ? withLang(lang, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
+    return file ? withLang(place, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
   };
 
   // Players' votes are for the people who design the language's voices, not every viewer of /voices.
   const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
-    const design = designer ? found : { ...found, showings: [] };
+    const design = designer ? found : { ...found, showings: [], feedbackSummary: null };
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
-  const live = liveTakes(lang, index, designs.flatMap((design) => design.samples));
+  const live = liveTakes(place, index, designs.flatMap((design) => design.samples));
 
   const views: SlotView[] = all
     .filter((slot) => slot.name.split("-").length >= 2)
@@ -100,7 +108,7 @@ export default async function Page({
       const previewLines: SlotView["previewLines"] = {};
       for (const line of own) {
         const text = line.text.trim();
-        if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(lang, line) };
+        if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
       }
       return {
         name: slot.name,
@@ -109,9 +117,10 @@ export default async function Page({
         npcs: slotNpcs(own, slot.name),
         reference: referenceUrl(slot.name),
         candidates,
-        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + line.text.length, 0),
+        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
         previewLines,
         designs: designed,
+        pointedVoiceId: pointers.get(slot.name) ?? null,
       };
     });
   const groups: GroupView[] = [...new Set(views.map((slot) => slot.group))].map((group) => ({
@@ -126,9 +135,9 @@ export default async function Page({
         groups={groups}
         live={live}
         viewer={{ id: userId, designs: designer, admin: isAdmin(session.user.role) }}
-        keys={{ elevenlabs: eleven !== null, gemini: gemini !== null }}
-        rate={rate.perCharacter}
-        model={rate.model}
+        keys={{ elevenlabs: eleven !== null, gemini: gemini !== null, anthropic: anthropic !== null }}
+        own={{ modelId: own.modelId, voiceSettings: own.voiceSettings, rate: own.rate }}
+        sampleSettings={sampleSettings}
         initialFilter={status}
         initialQuery={q}
         initialPlayers={players}

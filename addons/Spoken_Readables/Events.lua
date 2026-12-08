@@ -165,6 +165,11 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 	elseif name == "ADDON_LOADED" then
 		-- Every addon's load fires this; only this addon's own restores SpokenReadablesSettings.
 		if payload == ADDON_NAME then
+			local data, places = _G.SpokenReadablesData or {}, _G.SpokenReadablesPlaces or {}
+			if Spoken and Spoken.ApplyContent then
+				Spoken:ApplyContent("readables", { index = data.index, loose = data.loose, pages = data.pages,
+					books = data.books, owners = data.owners, places = places.books })
+			end
 			SpokenReadables:InitDB()
 			frame:UnregisterEvent("ADDON_LOADED")
 		end

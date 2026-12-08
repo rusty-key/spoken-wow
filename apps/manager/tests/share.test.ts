@@ -23,7 +23,7 @@ function contributionsFile(game: GameInstall, account: string, folder = 'SavedVa
   return path.join(game.root, 'WTF', 'Account', account, folder, name)
 }
 
-type Posted = { envelopes: string[]; installId: string }
+type Posted = { envelopes: string[]; installId: string; name?: string }
 
 /** A fetch that records each request and answers with the next status (200 once they run out). */
 function fakeSite(statuses: number[] = []) {
@@ -307,6 +307,34 @@ describe('ManagerService sharing', () => {
     expect(await svc.sendNow()).toEqual({ outcome: 'sent', count: 2 })
     expect(await svc.sendNow()).toEqual({ outcome: 'nothing' })
     expect(site.posted).toHaveLength(1)
+    expect(site.posted[0]).not.toHaveProperty('name')
+  })
+
+  it('saves an optional name and includes it in manual and automatic sends until cleared', async () => {
+    const { svc, game, dataPath, site } = await service()
+    const file = contributionsFile(game, 'A')
+
+    svc.setSettings({ contributionName: '  Lorekeeper  ' })
+    expect(loadSettings(dataPath).contributionName).toBe('Lorekeeper')
+    expect(await svc.shareTick(true)).toBeNull()
+
+    svc.setSettings({ sharing: 'on' })
+    await svc.sendNow()
+    write(file, savedVariables([envelope(1)]))
+    expect(await svc.sendNow()).toEqual({ outcome: 'sent', count: 1 })
+    write(file, savedVariables([envelope(1), envelope(2)]))
+    expect(await svc.shareTick(false)).toEqual({ outcome: 'sent', count: 1 })
+
+    svc.setSettings({ contributionName: '   ' })
+    expect(loadSettings(dataPath).contributionName).toBe('')
+    write(file, savedVariables([envelope(1), envelope(2), envelope(3)]))
+    expect(await svc.sendNow()).toEqual({ outcome: 'sent', count: 1 })
+    expect(site.posted.map(({ envelopes, name }) => [envelopes, name])).toEqual([
+      [[envelope(1)], 'Lorekeeper'],
+      [[envelope(2)], 'Lorekeeper'],
+      [[envelope(3)], undefined]
+    ])
+    expect(site.posted[2]).not.toHaveProperty('name')
   })
 
   it('Send Now waits for the send that turning Sharing on started, then reports its own', async () => {

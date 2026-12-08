@@ -30,12 +30,15 @@ type Props = {
   line: ResultLine;
   current: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
+  showTakes: boolean;
   showMadeBy: boolean;
   /** Whether to draw the voice actor cell: the search sent recordings, so the viewer records here. */
   showRecordings: boolean;
   onRecordingChanged: (line: ResultLine) => void;
   /** Editor and up: the regenerate control, and reading and resolving the row's reports. */
   canRegenerate: boolean;
+  /** Writing an override: regenerate in an AI team, record in a voice actor team. */
+  canOverride: boolean;
   /** May write this page's text in the page's language, apart from regenerating it. */
   canEdit: boolean;
   canTriage: boolean;
@@ -98,10 +101,12 @@ export function BookHeader({
 export function PageRow({
   line,
   current,
+  showTakes,
   showMadeBy,
   showRecordings,
   onRecordingChanged,
   canRegenerate,
+  canOverride,
   canEdit,
   canTriage,
   state,
@@ -184,7 +189,7 @@ export function PageRow({
                 {line.override.text}
               </span>
             )}
-            {line.override?.drifted && canRegenerate && (
+            {line.override?.drifted && canOverride && (
               <TextOverrideDrift
                 source="readables"
                 lineId={line.id}
@@ -221,42 +226,44 @@ export function PageRow({
       {/* Audio, in a column of its own rather than floated into the prose: the point of a
           column is that it lines up down the page, and "which of these has no clip yet" is
           the question this screen is most often asked. */}
-      <td className="whitespace-nowrap">
-        {state?.phase === "busy" ? (
-          <StateWord tone="skip">{t.catalogue.row.generating}</StateWord>
-        ) : state?.phase === "error" ? (
-          <StateWord tone="error">{state.message}</StateWord>
-        ) : state?.phase === "done" ? (
-          <StateWord tone="current">v{state.version}</StateWord>
-        ) : !line.generatable ? (
-          // Why this page is silent, rather than leaving it looking merely un-narrated. It
-          // is in the corpus because the game has it.
-          <span className="text-muted-foreground italic">{line.skipReason}</span>
-        ) : line.state !== "current" ? (
-          <StateWord tone={line.state}>
-            {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
-          </StateWord>
-        ) : (
-          // Which take is live, and the way to any other. The label IS the control: the
-          // number is the question, and "which other numbers are there" is what a click
-          // asks. Only where there is audio to have takes of.
-          <TakeSelector
-            source="readables"
-            file={line.file}
-            version={line.take?.version ?? null}
-            canRestore={canRegenerate}
-            takes={line.take?.takes ?? 0}
-            onRestored={(version) => onRestored(line, version)}
-          />
-        )}
-        {/* Beneath the state rather than inside it: the text has not moved, so this page is
-            `current` and dirty at once, and one word cannot say both. */}
-        {line.dirty && (
-          <div className="text-amber-300" title={t.catalogue.row.pronunciationMovedWhy}>
-            {t.catalogue.row.pronunciationMoved}
-          </div>
-        )}
-      </td>
+      {showTakes && (
+        <td className="whitespace-nowrap">
+          {state?.phase === "busy" ? (
+            <StateWord tone="skip">{t.catalogue.row.generating}</StateWord>
+          ) : state?.phase === "error" ? (
+            <StateWord tone="error">{state.message}</StateWord>
+          ) : state?.phase === "done" ? (
+            <StateWord tone="current">v{state.version}</StateWord>
+          ) : !line.generatable ? (
+            // Why this page is silent, rather than leaving it looking merely un-narrated. It
+            // is in the corpus because the game has it.
+            <span className="text-muted-foreground italic">{line.skipReason}</span>
+          ) : line.state !== "current" ? (
+            <StateWord tone={line.state}>
+              {line.state === "missing" ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            </StateWord>
+          ) : (
+            // Which take is live, and the way to any other. The label IS the control: the
+            // number is the question, and "which other numbers are there" is what a click
+            // asks. Only where there is audio to have takes of.
+            <TakeSelector
+              source="readables"
+              file={line.file}
+              version={line.take?.version ?? null}
+              canRestore={canRegenerate}
+              takes={line.take?.takes ?? 0}
+              onRestored={(version) => onRestored(line, version)}
+            />
+          )}
+          {/* Beneath the state rather than inside it: the text has not moved, so this page is
+              `current` and dirty at once, and one word cannot say both. */}
+          {line.dirty && (
+            <div className="text-amber-300" title={t.catalogue.row.pronunciationMovedWhy}>
+              {t.catalogue.row.pronunciationMoved}
+            </div>
+          )}
+        </td>
+      )}
 
       {showMadeBy && <MadeByCell madeBy={line.madeBy} />}
       {showRecordings && (
@@ -283,9 +290,8 @@ export function PageRow({
           ]}
           more={[
             ...(canRegenerate && !needsTake ? [generate] : []),
-            // An override changes only what the team's take says, so it needs what regenerating
-            // needs. English standing in for the language is not this language's text to override.
-            ...(canRegenerate && !line.missing?.text
+            // English standing in for the language is not this language's text to override.
+            ...(canOverride && !line.missing?.text
               ? [
                   {
                     label: t.catalogue.row.override,

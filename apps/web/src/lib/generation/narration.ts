@@ -125,7 +125,7 @@ export function bareDirection(tag: string): string {
 }
 
 /** A sound the NPC makes, not the game narrating: what SOUND_INNER claims. */
-const SOUND = new RegExp(String.raw`<(${SOUND_INNER})>`, "gu");
+export const SOUND = new RegExp(String.raw`<(${SOUND_INNER})>`, "gu");
 
 /** Every direction in a string: SOUND_INNER's leftovers, for the one caller that strips them all. */
 const DIRECTIONS = new RegExp(String.raw`<(?!(?:${SOUND_INNER})>)[^<>]+>`, "gu");
@@ -154,8 +154,14 @@ export function audioTags(text: string): string {
  */
 const SENTENCE_END = /((?<!\b(?:Mr|Mrs|Ms|Dr|Lt|Sgt|Capt|Prof)|\.\s?)[.!?]["'\u201d\u2019)\]]*)(\s+)(?=[^\s.])/g;
 
-/** Whether `text` is one sentence, by the same sentence ends the NPC's direction is repeated at. */
-export const isOneSentence = (text: string): boolean => text.trim().search(SENTENCE_END) === -1;
+/** `text` up to its first sentence end, by the same ends the NPC's direction is repeated at. */
+export function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  const end = trimmed.search(SENTENCE_END);
+  if (end === -1) return trimmed;
+  const closing = /^[.!?]["'\u201d\u2019)\]]*/.exec(trimmed.slice(end))!;
+  return trimmed.slice(0, end + closing[0].length);
+}
 
 /**
  * `raceTags` is the whole map, for a stretch a voice marker hands to another slot; `voice` is
@@ -257,6 +263,23 @@ export function narratorOnly(voice: string, text: string): boolean {
  */
 export function slotOf(segment: Segment, voice: string): string {
   return segment.speaker === "narrator" ? NARRATOR_VOICE : (segment.voice ?? voice);
+}
+
+/**
+ * The direction a segment is spoken with, for a provider that takes it beside the text. It must
+ * match what the text carries for the others: a marked stretch takes only its own slot's, and
+ * the line's own voice takes its slot's and then the NPC's.
+ */
+export function segmentDirection(
+  segment: Segment,
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): string | undefined {
+  if (segment.speaker === "narrator") return undefined;
+  const own = directionFor(slotOf(segment, voice), raceTags);
+  if (segment.voice) return own;
+  return [own, npc].filter(Boolean).join(" ") || undefined;
 }
 
 /**

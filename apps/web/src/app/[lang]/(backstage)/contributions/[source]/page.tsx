@@ -1,4 +1,4 @@
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { viewerOf } from "@/lib/grants/store";
 import type { Metadata } from "next";
@@ -53,7 +53,8 @@ import {
   type Show,
 } from "@/lib/contributions/query";
 import { listedWithPending } from "@/lib/contributions/pending";
-import { observationMeta, type Contribution } from "@/lib/contributions/store";
+import { judgeReaderWords } from "@/lib/contributions/reader-copies";
+import { observationMeta, readerCopiesOf, type Contribution } from "@/lib/contributions/store";
 import {
   bookFor,
   npcSummaryFrom,
@@ -269,12 +270,13 @@ export default async function Page({
   }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const { source } = await params;
   // Gossip was a section of its own; an old link opens quests narrowed to it.
   if (source === "gossip") {
     const query = queryOf(await searchParams);
     query.set("stage", "gossip");
-    redirect(localeHref(lang, `/contributions/quests?${query}`));
+    redirect(localeHref(place, `/contributions/quests?${query}`));
   }
   if (!isSection(source)) notFound();
   const session = await auth.api.getSession({ headers: await headers() });
@@ -382,9 +384,10 @@ export default async function Page({
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
-    const [questEnglish, placeEnglish] = await Promise.all([
+    const [questEnglish, placeEnglish, copies] = await Promise.all([
       englishFor(rows),
       places ?? (source === "places" ? existingTextFor(rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
+      readerCopiesOf(rows),
     ]);
     const englishOf = (row: Contribution): string | null =>
       row.source === "quests"
@@ -392,7 +395,12 @@ export default async function Page({
         : row.source === "readables"
           ? bookEnglish(bookMatches.get(row.id))
           : (placeEnglish[row.id] ?? null);
-    return new Map(rows.map((row) => [row.id, { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale }), english: englishOf(row) }]));
+    return new Map(
+      rows.map((row) => {
+        const readers = judgeReaderWords(row, copies.get(row.id) ?? []);
+        return [row.id, { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale, readers }), english: englishOf(row) }];
+      }),
+    );
   }
 
   // To review groups and sorts the whole queue, so its first page is what keeps in one click and
@@ -451,7 +459,7 @@ export default async function Page({
             row,
             bookMatches.get(row.id)!,
             describe(row.locale),
-            (lineId) => localeHref(lang, `/readables/r/${pageKeyOf(lineId)}`),
+            (lineId) => localeHref(place, `/readables/r/${pageKeyOf(lineId)}`),
             candidatesOf(row, bookMatches.get(row.id)!),
           )
         : null,
@@ -481,7 +489,13 @@ export default async function Page({
           // accept may take it, and its group: what "Keep all" and "Drop all" act on.
           matching={(show === "corrections" ? [] : matching).map((row) => {
             const match = bookMatches.get(row.id);
-            return { id: row.id, status: row.status, bulk: !match || bulkAcceptable(match), verdict: checks.get(row.id)?.verdict ?? "look" };
+            return {
+              id: row.id,
+              status: row.status,
+              bulk: !match || bulkAcceptable(match),
+              verdict: checks.get(row.id)?.verdict ?? "look",
+              count: row.count,
+            };
           })}
           page={page}
           pages={show === "corrections" ? 1 : pages}

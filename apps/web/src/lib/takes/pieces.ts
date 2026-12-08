@@ -7,8 +7,9 @@
  * The master is decoded once. A take with word times that fit its words is cut at its sentences'
  * first words; any other at its measured pauses (./cuts). Each piece is encoded from the decoded
  * audio with the whole clip's recipe, so a cut lands on the sample asked for and the audio is
- * encoded once, as the whole clip is. A take neither way finds a cut in is recorded "whole": its
- * line ships as one file.
+ * encoded once, as the whole clip is. A profile's filters run on the whole clip before the cut,
+ * so its pieces share one gain; pauses are measured on the unfiltered audio. A take neither way
+ * finds a cut in is recorded "whole": its line ships as one file.
  *
  * Best effort, as the encoding is: a line with no pieces ships whole, which plays as it always has.
  */
@@ -31,7 +32,8 @@ import { asTeam } from "@/lib/teams/acting";
 
 import { withLocalCopy } from "./bytes";
 import { CUTS, NOISE_DB, SNAP_PAUSE, chooseCuts, chooseTimedCuts, parseSilences, snapToPauses } from "./cuts";
-import { ENCODERS, PROFILE, encodeOggFrom, oggDurationSec, type Encoders } from "./encode";
+import { filterArgs, inputFormat } from "../../../../../scripts/lib/encodings.mjs";
+import { ENCODERS, PROFILE, encodeOggFrom, oggDurationSec, profileOf, type Encoders } from "./encode";
 
 const run = promisify(execFile);
 
@@ -89,14 +91,21 @@ async function measurePauses(wav: string, tools: Encoders, shortest: number): Pr
 export async function cutPieces(
   master: string,
   words: Words,
+  profile: string = PROFILE,
   tools: Encoders = ENCODERS,
 ): Promise<{ method: Method; oggs: Buffer[] }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-pieces-"));
   try {
+    const input = ["-f", await inputFormat(master), "-i", master];
+    const decode = (filter: string[], to: string) =>
+      run(tools.ffmpeg, ["-nostdin", "-loglevel", "error", ...input, ...filter, "-ac", "1", "-f", "wav", to], {
+        timeout: STEP_TIMEOUT_MS,
+      });
     const wav = path.join(dir, "clip.wav");
-    await run(tools.ffmpeg, ["-nostdin", "-loglevel", "error", "-f", "mp3", "-i", master, "-ac", "1", "-f", "wav", wav], {
-      timeout: STEP_TIMEOUT_MS,
-    });
+    await decode([], wav);
+    const filter = await filterArgs(profile, input, tools.ffmpeg);
+    const shipped = filter.length ? path.join(dir, "shipped.wav") : wav;
+    if (filter.length) await decode(filter, shipped);
     const duration = wavDurationSec(await fs.readFile(wav));
     let method: Method = "times";
     let cuts = words.shownText && words.wordTimes ? chooseTimedCuts(words.shownText, words.wordTimes, duration) : null;
@@ -113,7 +122,7 @@ export async function cutPieces(
     for (let i = 0; i + 1 < bounds.length; i++) {
       // After -i, so the seek decodes up to it and lands on the sample; the last runs to the end.
       const span = ["-ss", bounds[i].toFixed(3), ...(i + 2 < bounds.length ? ["-to", bounds[i + 1].toFixed(3)] : [])];
-      oggs.push(await encodeOggFrom(["-i", wav, ...span], tools));
+      oggs.push(await encodeOggFrom(["-i", shipped, ...span], tools));
     }
     return { method, oggs };
   } finally {
@@ -121,11 +130,11 @@ export async function cutPieces(
   }
 }
 
-async function recorded(source: Source, sha256: string): Promise<Pieces | undefined> {
+async function recorded(source: Source, sha256: string, profile: string): Promise<Pieces | undefined> {
   const [row] = await query<{ method: Method; encodedSha256s: string[]; bytes: number[]; lengthsSec: string[] }>(
     `select "method", "encodedSha256s", "bytes", "lengthsSec"::float8[] as "lengthsSec" from "take_pieces"
       where "source" = $1 and "sha256" = $2 and "profile" = $3`,
-    [source, sha256, PROFILE],
+    [source, sha256, profile],
   );
   if (!row) return undefined;
   return {
@@ -139,8 +148,14 @@ async function recorded(source: Source, sha256: string): Promise<Pieces | undefi
 }
 
 /** Cuts, keeps the pieces and records them. Another caller's row wins, as for the encoding. */
-async function cutAndRecord(source: Source, sha256: string, master: string, take: CutTake | undefined): Promise<Pieces> {
-  const { method, oggs } = await cutPieces(master, take ?? {});
+async function cutAndRecord(
+  source: Source,
+  sha256: string,
+  master: string,
+  profile: string,
+  take: CutTake | undefined,
+): Promise<Pieces> {
+  const { method, oggs } = await cutPieces(master, take ?? {}, profile);
   const pieces = oggs.map((ogg) => {
     const lengthSec = oggDurationSec(ogg);
     if (!(lengthSec > 0)) throw new Error("a piece's Ogg has no length");
@@ -157,14 +172,14 @@ async function cutAndRecord(source: Source, sha256: string, master: string, take
     [
       source,
       sha256,
-      PROFILE,
+      profile,
       method,
       pieces.map((p) => p.encodedSha256),
       pieces.map((p) => p.bytes),
       pieces.map((p) => p.lengthSec),
     ],
   );
-  const done = await recorded(source, sha256);
+  const done = await recorded(source, sha256, profile);
   if (!done) throw new Error("its pieces were neither recorded nor found");
   return done;
 }
@@ -173,9 +188,15 @@ async function cutAndRecord(source: Source, sha256: string, master: string, take
  * The take's pieces, cut now if they are not recorded yet. Never throws: a line without pieces ships
  * whole, so a failure is only logged, and the backfill tries the take again.
  */
-export async function cutForPack(source: Source, sha256: string, master: string, take?: CutTake): Promise<Pieces | null> {
+export async function cutForPack(
+  source: Source,
+  sha256: string,
+  master: string,
+  profile: string,
+  take?: CutTake,
+): Promise<Pieces | null> {
   try {
-    return (await recorded(source, sha256)) ?? (await cutAndRecord(source, sha256, master, take));
+    return (await recorded(source, sha256, profile)) ?? (await cutAndRecord(source, sha256, master, profile, take));
   } catch (error) {
     const name = take ? `${take.file} v${take.version}` : sha256.slice(0, 12);
     console.warn(`cutting ${source} take ${name} into pieces failed:`, error);
@@ -184,12 +205,12 @@ export async function cutForPack(source: Source, sha256: string, master: string,
 }
 
 /** The master from the archive, cut. Never throws; false when it could not be. */
-async function cutFromArchive(source: Source, sha256: string, take: CutTake): Promise<boolean> {
+async function cutFromArchive(source: Source, sha256: string, profile: string, take: CutTake): Promise<boolean> {
   try {
     const master = await blobBytes(blobKey("takes", sha256), take.lang);
     if (!master) throw new Error("its audio is not in the archive's bucket");
     if (sha256Of(master) !== sha256) throw new Error("the archive's copy does not match its hash");
-    return (await withLocalCopy(master, "mp3", (file) => cutForPack(source, sha256, file, take))) !== null;
+    return (await withLocalCopy(master, "mp3", (file) => cutForPack(source, sha256, file, profile, take))) !== null;
   } catch (error) {
     console.warn(`cutting ${source} take ${take.file} v${take.version} into pieces failed:`, error);
     return false;
@@ -197,14 +218,14 @@ async function cutFromArchive(source: Source, sha256: string, take: CutTake): Pr
 }
 
 /** For a take put back live, which may be older than cutting at commit. Never throws. */
-export async function cutArchivedForPack(source: Source, sha256: string, take: CutTake): Promise<void> {
+export async function cutArchivedForPack(source: Source, sha256: string, profile: string, take: CutTake): Promise<void> {
   try {
-    if (await recorded(source, sha256)) return;
+    if (await recorded(source, sha256, profile)) return;
   } catch (error) {
     console.warn(`cutting ${source} take ${take.file} v${take.version} into pieces failed:`, error);
     return;
   }
-  await cutFromArchive(source, sha256, take);
+  await cutFromArchive(source, sha256, profile, take);
 }
 
 /**
@@ -235,7 +256,7 @@ async function currentQuestText(lang: Lang, files: string[]): Promise<Map<string
  * Every live take of `team`'s in a language with no pieces recorded, cut, newest first, at most
  * 500 and for at most `budgetMs`. A take whose cut fails stays without a row, so its hash is added
  * to `failed` and a call given the same set passes over it: a caller that goes on while a call cut
- * some reaches every take once.
+ * some reaches every take once. In the team's profile, or in `profile`, as encodeMissingForPack.
  */
 export async function cutMissingForPack(
   source: Source,
@@ -243,8 +264,10 @@ export async function cutMissingForPack(
   team: TeamId,
   budgetMs: number,
   failed: Set<string> = new Set(),
+  profile?: string,
 ): Promise<{ cut: number; tried: number }> {
   const until = Date.now() + budgetMs;
+  profile ??= await profileOf(team);
   const missing = await queryIn<{
     sha256: string;
     file: string;
@@ -261,7 +284,7 @@ export async function cutMissingForPack(
         and t."teamId" = $4 and p."id" is null and not (t."sha256" = any($5::text[]))
       order by t."sha256", t."createdAt" desc
       limit 500`,
-    [source, lang, PROFILE, team, [...failed]],
+    [source, lang, profile, team, [...failed]],
   );
   if (source === "quests") {
     const texts = await currentQuestText(lang, missing.filter((take) => !take.shownText).map((take) => take.file));
@@ -272,7 +295,7 @@ export async function cutMissingForPack(
     if (Date.now() >= until) break;
     counts.tried++;
     // As the team: where the language has several, nobody else finds where its take is kept.
-    if (await asTeam(lang, team, () => cutFromArchive(source, sha256, { lang, ...take }))) counts.cut++;
+    if (await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }))) counts.cut++;
     else failed.add(sha256);
   }
   return counts;

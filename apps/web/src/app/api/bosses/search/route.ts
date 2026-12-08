@@ -5,14 +5,14 @@
  * with null text and `written: false`, never another language's story.
  */
 import type { Lang } from "@/lib/lang";
+import { backstageDenied } from "@/lib/backstage";
 import { langParam, worksHere } from "@/lib/lang-server";
 import { recordingsFor } from "@/lib/recordings/store";
-import { baseCatalogue, catalogue, loadContext, publicContext } from "@/lib/bosses/catalogue";
+import { baseCatalogue, catalogue, loadContext } from "@/lib/bosses/catalogue";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { filtersFromParams, type LineFilters } from "@/lib/bosses/filters";
 import { search } from "@/lib/bosses/search";
-import type { TeamId } from "@/lib/teams/store";
-import { asHeard, asPublished, teamLiveOverrides, viewedOther, viewOnly } from "@/lib/teams/viewing";
+import { asPublished, refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
 
@@ -53,28 +53,17 @@ async function own(lang: Lang, filters: LineFilters) {
   };
 }
 
-/** The bosses as another team is heard: the original stories, its live takes and the overrides they speak. */
-async function heard(lang: Lang, team: TeamId, filters: LineFilters) {
-  const [base, context, overrides] = await Promise.all([
-    baseCatalogue(lang),
-    publicContext("bosses", lang, team),
-    teamLiveOverrides(team, "bosses", lang),
-  ]);
-  return { ...asHeard(base, context, overrides), filters: viewOnly(filters) };
-}
-
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
+  const closed = await backstageDenied();
+  if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const page = Math.max(1, Number(params.get("page")) || 1);
-  // Whose takes play: the acting team's unless `team` names another of the language.
-  const other = await viewedOther(params, lang);
-  if (other instanceof Response) return other;
+  const refused = await refuseUnseenTeam(params, lang);
+  if (refused) return refused;
 
-  const { entries, context: withRecordings, filters } = await (other
-    ? heard(lang, other, filtersFromParams(params))
-    : own(lang, filtersFromParams(params)));
+  const { entries, context: withRecordings, filters } = await own(lang, filtersFromParams(params));
   if (entries.length === 0) return corpusEmpty();
 
   // Every matching id, for "regenerate everything this filter matches". Only written bosses:

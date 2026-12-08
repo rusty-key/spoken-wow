@@ -9,14 +9,14 @@
  * It never touches pending or running work. Stopping a queue is /stop's job: the same X asks
  * for it on a live queue, but only after a confirmation, and never through this route.
  *
- * Anybody who regenerates in any language may press it, since everybody watches the one
- * panel: it hides news, it never stops or undoes work, so there is nothing to scope.
+ * Anybody who regenerates in any language may press it: it hides news, it never stops or
+ * undoes work. It marks only the teams the caller works as, the ones their panel shows.
  */
 import { NextRequest, NextResponse } from "next/server";
 
 import { requireAnyRegenerate } from "@/lib/generation/authz";
 import { dismissThrough } from "@/lib/generation/queue";
-import { groupByTeam, ownersOf } from "@/lib/teams/store";
+import { byTeam } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +34,7 @@ export async function POST(request: NextRequest) {
 
   // Every team the caller works in across their languages: a language with several teams cuts
   // its finished lines at its own team's mark.
-  const owners = await ownersOf(langs);
-  for (const own of groupByTeam(langs.map((lang) => [owners.get(lang), lang] as const)).values()) {
+  for (const own of (await byTeam(langs)).values()) {
     await dismissThrough(through, session.user.id, own[0]);
   }
   return NextResponse.json({ ok: true });

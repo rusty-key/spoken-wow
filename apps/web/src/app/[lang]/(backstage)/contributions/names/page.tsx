@@ -11,7 +11,7 @@ import { pendingCounts } from "@/lib/contributions/pending";
 import { viewerOf } from "@/lib/grants/store";
 import { isStatus, type ContributionStatus } from "@/lib/contributions/contributions";
 import { localeHref } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { countObservedNames, hasObservedNames, listObservedNames } from "@/lib/names/observed";
 import { can } from "@/lib/permissions";
 import { uiText } from "@/lib/ui-text";
@@ -28,6 +28,7 @@ export default async function Page({
   searchParams: Promise<{ status?: string }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const session = await auth.api.getSession({ headers: await headers() });
   // 404, so a member does not learn the page exists: keeping a name writes the language's names.
   if (!session || !can(await viewerOf(session), "text", lang)) notFound();
@@ -65,7 +66,7 @@ export default async function Page({
           tabs={statusTabs.map((tab) => ({
             value: tab.value,
             label: tab.label,
-            href: localeHref(lang, `/contributions/names?status=${tab.value}`),
+            href: localeHref(place, `/contributions/names?status=${tab.value}`),
             count: tab.value === "new" ? waiting : undefined,
           }))}
         />

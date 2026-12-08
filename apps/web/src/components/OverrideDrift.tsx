@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { LiteButton } from "@/components/LiteControls";
 import { dropOverride, saveOverride } from "@/lib/quests/override-client";
@@ -24,7 +24,7 @@ export default function OverrideDrift({
   onAnswered: () => void;
 }) {
   const t = useUiText().catalogue.drift;
-  const lang = useLang();
+  const place = usePlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,10 +44,10 @@ export default function OverrideDrift({
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-amber-300">
       {t.changed}
-      <LiteButton disabled={busy} onClick={() => void answer(() => saveOverride(lang, file, lineId, text))}>
+      <LiteButton disabled={busy} onClick={() => void answer(() => saveOverride(place, file, lineId, text))}>
         {t.keep}
       </LiteButton>
-      <LiteButton disabled={busy} onClick={() => void answer(() => dropOverride(lang, file))}>
+      <LiteButton disabled={busy} onClick={() => void answer(() => dropOverride(place, file))}>
         {t.drop}
       </LiteButton>
       {error ? <span className="text-destructive">{error}</span> : null}
