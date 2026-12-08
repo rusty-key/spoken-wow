@@ -1269,13 +1269,26 @@ function Spoken:IsMutingGameDialogueAhead()
     return SoundQueue:IsMutingGameDialogueAhead()
 end
 
---- Public. Holds the line at the head while `fn(clip)` returns a reason, a string in the player's
---- language that GetHeldReason gives; nil lets it play. Applies to every source. Asked before a
---- line starts and each second while it holds one; a line already speaking plays on. A gate stays
---- for the session.
+--- Public. Holds a queued line while `fn(clip)` returns a reason, a string in the player's language
+--- that GetHeldReason gives; nil lets it play. Applies to every source. Asked about every queued
+--- line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not
+--- hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for
+--- the session. Any other true value reads as "waiting", and a gate that raises holds nothing.
 function Spoken:AddGate(fn)
     Require(type(fn) == "function", "AddGate needs a function")
-    SoundQueue:AddGate(fn)
+    local raised = false
+    SoundQueue:AddGate(function(clip)
+        local ok, reason = pcall(fn, clip)
+        -- Unguarded, one addon's broken gate stops every source, every second, for the session.
+        if not ok then
+            if not raised then Developer:Log("api", "a gate raised, so it holds nothing: %s", tostring(reason)) end
+            raised = true
+            return nil
+        end
+        if not reason then return nil end
+        -- The windows print the reason after the line, and concatenating `true` raises there.
+        return type(reason) == "string" and reason or L.HELD_BY_GATE
+    end)
 end
 
 --------------------------------------------------------------------------------
