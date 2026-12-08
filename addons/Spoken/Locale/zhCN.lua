@@ -279,6 +279,7 @@ L.REASON_MODULE_OFF_FMT = "在“朗读内容”中开启“%1$s”后才能使�
 L.WAITING_TITLE = "接下来"
 L.DIALOGUE_REPORT_PROBLEM = "报告问题"
 L.FEEDBACK_INVITE_FMT = "欢迎对即将推出的语音提出反馈：%s"
+L.VOICE_NOT_LISTED_FMT = "%1$s 已安装，但不在你的语音列表中，因此不会播放。请在 Spoken 设置的%2$s中添加。"
 L.CONTENT_NEEDS_UPDATE = "%s 需要更新版本的 Spoken。请更新 Spoken 后使用。"
 L.FEEDBACK_HELP = "对即将推出的语音的反馈"
 L.OPT_HIDE_FEEDBACK = "隐藏语音反馈邀请"

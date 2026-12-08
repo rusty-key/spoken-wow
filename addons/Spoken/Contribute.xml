@@ -3,5 +3,7 @@
     <Include file="UI\ContributeBox.lua"/>
     <Include file="Contribute.lua"/>
     <Include file="Gather.lua"/>
+    <Include file="Chat.lua"/>
     <Include file="Feedback.lua"/>
+    <Include file="VoiceNotice.lua"/>
 </Ui>

@@ -4,6 +4,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **A team's voice pack you haven't added is named once in chat,** with a link to Language in Spoken's
+  settings, where adding it makes it play. *([rusty-key](https://github.com/rusty-key))*
+- **In DialogueUI's book view, the dots before Stopped and the waiting count show again.**
+  *([rusty-key](https://github.com/rusty-key))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
