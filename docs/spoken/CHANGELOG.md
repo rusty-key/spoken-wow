@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Book pages with your name in them, such as page 1 of Trevan's Weapon Notes, are read aloud.**
+  *([AstroCat00](https://github.com/AstroCat00))*
 - **Other addons' quest trackers and quest logs can follow Show Play Button,** through
   `Spoken:ShowsPlayButtons(place)` and `PLAY_BUTTONS_SWITCHED`. *([rusty-key](https://github.com/rusty-key))*
 - For feature addons: `Spoken:GetQueue`, `Spoken:AddGate` and `Spoken:WordMarks` are now Public.
