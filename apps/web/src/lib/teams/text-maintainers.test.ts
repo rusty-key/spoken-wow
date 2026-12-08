@@ -38,11 +38,11 @@ describe("grant_text_maintainers", () => {
     await asSystem.query(`select grant_text_maintainers()`);
 
     expect(await grantsOf(maintainer.id)).toEqual([
-      { lang: "deDE", capability: "edit" },
+      { lang: "deDE", capability: "edit", teamKind: "ai" },
       { lang: "deDE", capability: "text" },
     ]);
     expect(await grantsOf(lead.id)).toEqual([
-      { lang: "deDE", capability: "admin" },
+      { lang: "deDE", capability: "admin", teamKind: "ai" },
       { lang: "deDE", capability: "text" },
     ]);
   });

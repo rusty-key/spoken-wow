@@ -2169,7 +2169,9 @@ own, which is what `SetPlayButtonState` calls instead of swapping the icon.
 
 Play is also on each quest in the objective tracker. The Quests page's Show Play Button section
 switches the two places apart: Quest Log (`QuestLogPlayButton`, which also takes away the log's
-Contribute buttons) and Tracker (`TrackerPlayButton`). Trackers come in two shapes, so
+Contribute buttons) and Tracker (`TrackerPlayButton`). Spoken passes both on as the Public
+`Spoken:ShowsPlayButtons("quest-log" | "tracker")`, for addons that draw their own Play button,
+such as Questie's tracker. Trackers come in two shapes, so
 `Compatibility.lua` has an adapter for each, registered with `RegisterTrackerUpdater`.
 `QuestOverlayUI.UpdateTrackerButtons` sweeps them all at login, when a pack loads, when Quests is
 switched and when the setting changes, and a profile change redraws the quest log and the trackers.

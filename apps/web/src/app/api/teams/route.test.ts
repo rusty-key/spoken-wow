@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { closeDb } from "@/lib/db";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 import { forgetTeams, teamsOf } from "@/lib/teams/store";
-import { addMember, asSystem, dropTeam, plainTeam, systemRows, testUser } from "@/lib/teams/testing";
+import { addMember, asSystem, dropLang, dropTeam, plainTeam, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 
 const who = vi.hoisted(() => ({ role: "admin" as string | null, signedOut: false, id: "" }));
 
@@ -123,6 +123,51 @@ describe("new language", () => {
     expect(await systemRows(`select 1 from "language" where "code" = $1`, [lang])).toHaveLength(0);
     who.role = "member";
     expect((await POST(json("POST", body({ slug: `mem-${tag}` }, lang)))).status).toBe(403);
+  });
+});
+
+describe("team kinds", () => {
+  it("founds a voice actor team for a site owner", async () => {
+    const response = await post({ slug: `va-${tag}`, name: "Actors", langs: ["deDE"], kind: "va" });
+    expect(response.status).toBe(200);
+    const [row] = await systemRows<{ kind: string }>(`select "kind" from "team" where "slug" = $1`, [`va-${tag}`]);
+    expect(row.kind).toBe("va");
+    const [placed] = await systemRows<{ packName: string }>(
+      `select tl."packName" from "team_language" tl join "team" t on t."id" = tl."teamId" where t."slug" = $1`,
+      [`va-${tag}`],
+    );
+    expect(placed.packName).toBe("slug");
+  });
+
+  it("answers 403 to a member asking for a voice actor team", async () => {
+    who.role = "member";
+    expect((await POST(json("POST", { slug: `vm-${tag}`, name: "M", langs: [], kind: "va" }))).status).toBe(403);
+    expect(await systemRows(`select 1 from "team" where "slug" = $1`, [`vm-${tag}`])).toHaveLength(0);
+  });
+
+  it("answers 400 to an unknown kind", async () => {
+    expect((await POST(json("POST", { slug: `vx-${tag}`, name: "X", langs: [], kind: "robot" }))).status).toBe(400);
+    expect(await systemRows(`select 1 from "team" where "slug" = $1`, [`vx-${tag}`])).toHaveLength(0);
+  });
+
+  it("answers 400 to a voice actor team in a known language with no team", async () => {
+    const lang = await uniqueLang();
+    try {
+      const response = await POST(json("POST", { slug: `ve-${tag}`, name: "E", langs: [lang], kind: "va" }));
+      expect(response.status).toBe(400);
+      expect(await systemRows(`select 1 from "team_language" where "lang" = $1`, [lang])).toHaveLength(0);
+    } finally {
+      const [team] = await systemRows<{ id: string }>(`select "id" from "team" where "slug" = $1`, [`ve-${tag}`]);
+      if (team) made.push(team.id);
+      await dropLang(lang);
+    }
+  });
+
+  it("answers 400 to a voice actor team in a new language", async () => {
+    const response = await POST(
+      json("POST", { slug: `vn-${tag}`, name: "N", kind: "va", newLanguage: { code: "xqVA", name: "Xq", native: "Xq" } }),
+    );
+    expect(response.status).toBe(400);
   });
 });
 

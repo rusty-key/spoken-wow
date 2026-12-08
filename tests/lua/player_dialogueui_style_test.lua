@@ -1186,6 +1186,11 @@ Expect("...the middle running on under the foot, which fades in over it",
 Expect("...the face in the book's ring, the title over the book's line",
     Rows(Skin.headerSocket) .. " " .. Rows(Skin.headerDivider), "1616-1712 1520-1552")
 Expect("...in the book view's title font", Skin.fonts.title, "Interface/AddOns/DialogueUI/Fonts/TrajanPro3SemiBold.ttf")
+-- The book view's Trajan has no middle dot, so the one before Stopped and the count drew as a box.
+local PARAGRAPH = "Interface/AddOns/DialogueUI/Fonts/frizqt__.ttf"
+Expect("...but the count, Stopped and why a line waits in the paragraph font, which draws their dot",
+    Skin.count:GetFont() .. " " .. Skin.stopped:GetFont() .. " " .. Skin.held:GetFont(),
+    PARAGRAPH .. " " .. PARAGRAPH .. " " .. PARAGRAPH)
 Expect("...in dark ink", table.concat(Skin.colors.title, ","), "0.19,0.17,0.13")
 Spoken:StopAll()
 local shadowAlpha

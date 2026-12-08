@@ -10,7 +10,7 @@ import "server-only";
 import { every } from "@/lib/every";
 import { onShutdown } from "@/lib/shutdown";
 
-import { runsOnDroplet } from "./droplet";
+import { ticksHere } from "./droplet";
 import { syncActive } from "./sync";
 
 export const TICK_MS = 15_000;
@@ -20,14 +20,6 @@ export function startReleaseTick(
   everyMs = TICK_MS,
 ): { stop: (waitMs?: number) => Promise<void> } {
   return every(everyMs, "releases: could not move the queue on:", sync);
-}
-
-/**
- * Whether this process ticks: on the machine that runs the jobs (elsewhere GitHub runs them, and
- * a release page's check is enough), in pm2's first worker, or in a process pm2 numbers not.
- */
-export function ticksHere(env: Partial<NodeJS.ProcessEnv> = process.env): boolean {
-  return runsOnDroplet() && (env.NODE_APP_INSTANCE ?? "0") === "0";
 }
 
 const key = Symbol.for("spoken.releases.tick");

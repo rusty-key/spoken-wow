@@ -30,6 +30,7 @@ const api: ManagerApi = {
   clearDownloads: () => ipcRenderer.invoke(CHANNELS.clearDownloads),
   shareNow: () => ipcRenderer.invoke(CHANNELS.shareNow),
   resetShareId: () => ipcRenderer.invoke(CHANNELS.resetShareId),
+  contributorStartView: () => ipcRenderer.invoke(CHANNELS.contributorStartView),
   contributorView: () => ipcRenderer.invoke(CHANNELS.contributorView),
   contributorSignIn: (email, password) => ipcRenderer.invoke(CHANNELS.contributorSignIn, email, password),
   contributorSignOut: () => ipcRenderer.invoke(CHANNELS.contributorSignOut),

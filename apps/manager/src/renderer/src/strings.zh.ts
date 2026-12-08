@@ -292,6 +292,7 @@ export const S_ZH: Dict = {
     openRelease: '打开发布页',
     releaseHint: '配置商店后，“发布”会出现在“社区”旁边：CurseForge 需要令牌和至少一个项目 id，GitHub 需要令牌和一个仓库。',
     signedInAs: (email: string) => `已登录：${email}`,
+    forgetsOnQuit: '系统密钥环不可用，因此退出 Spoken Manager 后需要重新登录。',
     curseforge: 'CurseForge',
     github: 'GitHub',
     token: '令牌',

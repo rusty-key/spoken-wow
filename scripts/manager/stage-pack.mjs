@@ -20,14 +20,15 @@ const SECTIONS = {
   },
 };
 
-// The .toc keys a release adds (scripts/manager/release-pack.mjs), which the addon reads: the
-// team of a pack carrying a slug, the names of a language Spoken does not build in
-// (addons/Spoken/Languages.lua), and the team's donation link and name, which publish.mjs also lists.
+// The .toc keys a release adds which the addon reads: the team of a pack carrying a slug, the
+// names of a language Spoken does not build in (addons/Spoken/Languages.lua), a voice actor team's
+// actors, and the team's donation link and name, which publish.mjs also lists.
 const TOC_KEYS = {
   team: "X-Spoken-Team",
   teamName: "X-Spoken-TeamName",
   languageName: "X-Spoken-LanguageName",
   languageNative: "X-Spoken-LanguageNative",
+  actors: "X-Spoken-Actors",
   donation: "X-Spoken-Donation",
   donationName: "X-Spoken-DonationName",
 };
@@ -46,11 +47,12 @@ export function tocExtra(toc = {}) {
 // English readables are their folder as committed, .toc and README: nothing is rewritten.
 export const keepsCommittedFolder = (section, folder) => section === "readables" && folder === englishFolder(section);
 
-export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [] }) {
+export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [], author = null }) {
   const rewrites = [
     ["IconTexture", `Interface\\AddOns\\${folder}\\Textures\\AddonIcon.tga`],
     ["Title", title.replace(/^Spoken/, "|cffb48cffSpoken|r")],
     ["Version", version],
+    ...(author ? [["Author", author]] : []),
     ...(tocPrefix ? [[`${tocPrefix}-Quality`, "high"], [`${tocPrefix}-Bitrate`, "128"], [`${tocPrefix}-Language`, lang]] : []),
     ...(languageKey ? [[languageKey, lang]] : []),
   ];
@@ -71,7 +73,7 @@ export function rewriteToc(text, { folder, title, version, lang, tocPrefix, lang
 const notHidden = (path) => !basename(path).startsWith(".") && !path.endsWith(".part");
 
 /**
- * `plan` is releasePlan's (release-pack.mjs), of the section's one folder; `readme` the README's
+ * `plan` is releasePlan's, of the section's one folder; `readme` the README's
  * text, or null to keep English's.
  */
 export async function stagePack(section, lang, { root, plan, readme = null }) {
@@ -114,7 +116,7 @@ export async function stagePack(section, lang, { root, plan, readme = null }) {
   if (!keepsCommittedFolder(section, folder)) {
     await writeFile(toc, rewriteToc(text, {
       folder, title, version, lang, tocPrefix: shape.tocPrefix,
-      languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc),
+      languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc), author: plan.toc.author ?? null,
     }));
   }
   return { folder, version };

@@ -11,7 +11,7 @@
 // it for the run; an empty --icon= ships the default. Without it, the icon the team has set now.
 //
 // --team names the team the release builds for, which the site passes; without it, the
-// language's only team, and a language with several is refused. Every step reads that team's live takes (SPOKEN_RELEASE_TEAM,
+// language's only team, and a language with several is refused. Every step reads that team's live clips (SPOKEN_RELEASE_TEAM,
 // pipelines/lib/release-team.mjs).
 //
 // --stage publishes without listing: blobs and manifests go up, no index changes, and what a
@@ -39,7 +39,7 @@ import { applyIcon, teamIcon } from "./pack-icon.mjs";
 import { BUMPS } from "./pack-version.mjs";
 import { questsSteps } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
-import { languageNames, releaseTeam } from "./release-team.mjs";
+import { languageNames, liveActors, releaseTeam } from "./release-team.mjs";
 import { stagePack, stagedWithTakes } from "./stage-pack.mjs";
 
 const NOTES_MAX = 5000;
@@ -75,8 +75,9 @@ const iconFlag = flags.find((flag) => flag.startsWith("--icon="))?.slice("--icon
 const selectionFile = join(ROOT, "dist", "selected-takes.json");
 
 /**
- * The team and language the release builds for, every language's names, and the characters and
- * icon the team ships, read before any step runs.
+ * The team and language the release builds for (a voice actor team with the actors its pack
+ * credits), every language's names, and the characters and icon the team ships, read before any
+ * step runs.
  */
 async function readTeam() {
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -84,7 +85,7 @@ async function readTeam() {
   try {
     const team = await releaseTeam(db, lang, teamSlug);
     return {
-      team,
+      team: team.kind === "va" ? { ...team, actors: await liveActors(db, section, lang, team.id) } : team,
       languages: await languageNames(db),
       developers: await shippedGuids(db, team),
       icon: iconFlag === undefined ? await teamIcon(db, team.id, lang, section) : iconFlag ? await readFile(iconFlag) : null,
@@ -139,7 +140,7 @@ try {
   if (needsTeamReleases(plan) && process.env.SPOKEN_TEAM_RELEASES !== "1") {
     throw new Error("team releases are not open here: set SPOKEN_TEAM_RELEASES=1 in app.env to open them");
   }
-  // Every step this runs inherits it, so each reads this team's live takes.
+  // Every step this runs inherits it, so each reads this team's live clips.
   process.env.SPOKEN_RELEASE_TEAM = team.id;
   const build = quests ? await questsSteps(lang, { root: ROOT, plan, run }) : soundSteps(plan);
 
