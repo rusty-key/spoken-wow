@@ -180,6 +180,18 @@ export type ActivityDetail = {
   "team.second_in_language": { slug: string; beside: string; settings: Settings };
   /** A team joined a language that had teams; `from` is the slug of the team it started from. Filed under the new team. */
   "team.joined_language": { slug: string; from: string | null };
+  /**
+   * A language's voice actors split out of its plain team, `from` by slug; filed under the voice
+   * actor team, the subject its slug. Counts: people moved and kept, rows moved or copied.
+   */
+  "team.voice_actors_moved": {
+    from: string;
+    moved: number;
+    kept: number;
+    recordings: number;
+    overrides: number;
+    ignores: number;
+  };
   "contribution.resolved": { status: string; key?: string; correction?: boolean };
   "contribution.edited": { field: string; value?: unknown };
   "report.resolved": { status: string; category?: string };

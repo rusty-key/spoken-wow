@@ -14,6 +14,12 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nucabe](https://github.com/Nucabe))*
 - **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
   after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
+  voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
+- **Addon authors can ship content packs:** an addon marked `X-Spoken-Content` brings dungeons, bosses, books
+  and places through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken starts folded in Settings, AddOns, like other addons.** With the controller UI on, its pages
+  are still listed under it. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.13.2 — 2026-11-27
 

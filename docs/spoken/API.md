@@ -55,7 +55,7 @@ A player with an older Spoken then sees your addon without the feature rather th
 | `feature` | |
 |---|---|
 | `"story:<kind>"` | A kind of story whose module is installed and has registered: `"story:instance"`, `"story:boss"`, `"story:quest"`. |
-| `"stories"`, `"captions"`, `"callbacks"`, `"log"`, `"narrators"`, `"text-packs"`, `"interface-packs"` | The sections of this page. |
+| `"stories"`, `"captions"`, `"callbacks"`, `"log"`, `"narrators"`, `"text-packs"`, `"interface-packs"`, `"content-packs"` | The sections of this page. |
 
 and false for anything else, a name it does not know included. `"log"` means the log calls
 exist; `HasLog()` says whether the log does, with Spoken Developer installed. A name, once listed, is never
@@ -66,7 +66,7 @@ taken away.
 A registration with the wrong kind of value (`RegisterCallback`, `AddLogSource`,
 `AddDiagnostics`) raises an error at your line, so you find it while writing the addon rather
 than when Spoken later calls what you handed it. A query with the wrong kind of value answers
-false or nil and never raises. `RegisterText` and `RegisterInterfaceStrings` are the exception:
+false or nil and never raises. `RegisterText`, `RegisterInterfaceStrings` and `RegisterContent` are the exception:
 they answer false, so a pack never breaks a login.
 
 ### Tables Spoken hands out
@@ -279,16 +279,19 @@ your rows with them only:
 If the player removes your addon, Spoken shows its Small Window. Their choice is kept and comes
 back with the addon.
 
-## Text packs and interface packs
+## Text, interface and content packs
 
 | Call | Returns |
 |---|---|
 | `Spoken:RegisterText(code, section, data)` | `boolean`: whether the words were kept. A text pack's words of `section` (`"quests"`, `"readables"`, `"bosses"` or `"places"`) in the language `code`. Kept only where `code` is the player's Text Language; English is never kept. |
 | `Spoken:RegisterInterfaceStrings(code, module, strings)` | `boolean`: whether they were kept. An interface pack's strings for `module` (`"Spoken"`, `"Quests"`, `"Places"`, `"Readables"`, `"Bosses"` or `"Developer"`), keyed as that module's English. Kept only where `code` is the session's Interface Language. |
 
-Both return false, and raise nothing, for a value of the wrong kind, so a pack never breaks a
-login. What the tables hold is in [TEXT-PACKS.md](../contributors/TEXT-PACKS.md) and
-[INTERFACE-PACKS.md](../contributors/INTERFACE-PACKS.md).
+| `Spoken:RegisterContent(section, data)` | `boolean`: whether any of it was taken. A content pack's tables of `section` (`"dungeons"`, `"bosses"`, `"readables"` or `"places"`), merged by id over Spoken's own and every other pack's. |
+
+All three return false, and raise nothing, for a value of the wrong kind, so a pack never breaks a
+login. What the tables hold is in [TEXT-PACKS.md](../contributors/TEXT-PACKS.md),
+[INTERFACE-PACKS.md](../contributors/INTERFACE-PACKS.md) and
+[CONTENT-PACKS.md](../contributors/CONTENT-PACKS.md).
 
 ## The debug log
 

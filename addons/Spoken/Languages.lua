@@ -337,11 +337,14 @@ end
 --- addon, saying in the developer's log under `tag` which did not load.
 function Languages:LoadPacks(code, list, tag)
     local entry = self:Get(code)
-    for _, folder in ipairs(entry and entry[list] or {}) do
-        local ok, loaded, reason = pcall(LoadAddOn, folder)
-        if not ok or not loaded then
-            Developer:Log(tag, "%s pack %s did not load: %s", tag, folder, tostring(ok and reason or loaded))
-        end
+    for _, folder in ipairs(entry and entry[list] or {}) do self:LoadPack(folder, tag) end
+end
+
+--- Load the LoadOnDemand pack `folder`, saying in the developer's log under `tag` if it did not.
+function Languages:LoadPack(folder, tag)
+    local ok, loaded, reason = pcall(LoadAddOn, folder)
+    if not ok or not loaded then
+        Developer:Log(tag, "%s pack %s did not load: %s", tag, folder, tostring(ok and reason or loaded))
     end
 end
 
