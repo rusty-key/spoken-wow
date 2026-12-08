@@ -86,6 +86,12 @@ function Transcript.TypedChars(progress, totalWeight, word, chars)
     local share = (progress * totalWeight - word.start) / math.max(1e-6, word.finish - word.start)
     return math.max(1, math.ceil(Clamp(share, 0, 1) * chars))
 end
+--- The time of `count` of `word`'s characters after its first `before`, shared by its characters
+--- evenly.
+function Transcript.SliceTime(word, before, count)
+    local span = word.finish - word.start
+    return word.start + span * before / word.count, word.start + span * (before + count) / word.count
+end
 -- Trailing punctuation lengthens a word's share of the recording.
 local STOPS = { ["."] = 0.7, ["!"] = 0.7, ["?"] = 0.7, ["。"] = 0.7, ["！"] = 0.7, ["？"] = 0.7,
     [","] = 0.35, [";"] = 0.35, [":"] = 0.35, ["，"] = 0.35, ["、"] = 0.35, ["；"] = 0.35, ["："] = 0.35 }
@@ -498,10 +504,8 @@ function Transcript:Reflow()
                 prefix = ""
             end
             local count = CharacterCount(text)
-            local weight = word.finish - word.start
-            local segment = { text = text, prefix = prefix, word = wi, line = #self.lines,
-                start = word.start + weight * chars / word.count,
-                finish = word.start + weight * (chars + count) / word.count }
+            local segment = { text = text, prefix = prefix, word = wi, line = #self.lines }
+            segment.start, segment.finish = Transcript.SliceTime(word, chars, count)
             chars = chars + count
             self.segments[#self.segments + 1] = segment
             segment.index = #self.segments

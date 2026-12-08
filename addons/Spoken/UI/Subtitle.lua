@@ -82,6 +82,18 @@ end
 
 local Prefix = Transcript.Prefix
 
+--- Visits the pieces of `words` that the next `n` characters cover, one per word, picking up
+--- where `walk` stopped: pages and wrapped rows can both cut through a word.
+local function Walk(words, walk, n, visit)
+    while n > 0 do
+        local word = words[walk.index]
+        local count = math.min(n, word.count - walk.used)
+        visit(word, walk.used, count)
+        n, walk.used = n - count, walk.used + count
+        if walk.used == word.count then walk.index, walk.used = walk.index + 1, 0 end
+    end
+end
+
 local HIGHLIGHT = Transcript.HIGHLIGHT
 -- `text` with its characters `from` (after that many) through `to` lit.
 local function Light(text, from, to)
@@ -575,22 +587,18 @@ function Subtitle:Layout(page)
     self.rowsWidest, self.rowsHeight = widest, wordsBottom + BOTTOM_PAD
     self:Fit()
     -- Wrapping drops spaces and can split words, so word offsets have to cross rows.
-    local offset, index, used = 0, 1, 0
+    local walk, offset, chars = { index = 1, used = 0 }, 0, 0
+    local function Mark(word, used, count)
+        if used == 0 then word.textStart = chars end
+        chars = chars + count
+        if used + count == word.count then word.textEnd = chars end
+    end
     for _, row in ipairs(self.rows) do
-        local chars, nextByte = offset, 1
+        local nextByte = 1
+        chars = offset
         for first, after in row.text:gmatch("()%S+()") do
             chars = chars + Characters(row.text:sub(nextByte, first - 1))
-            local remaining = Characters(row.text:sub(first, after - 1))
-            while remaining > 0 do
-                local word = page.words[index]
-                local count = math.min(remaining, word.count - used)
-                if used == 0 then word.textStart = chars end
-                chars, remaining, used = chars + count, remaining - count, used + count
-                if used == word.count then
-                    word.textEnd = chars
-                    index, used = index + 1, 0
-                end
-            end
+            Walk(page.words, walk, Characters(row.text:sub(first, after - 1)), Mark)
             nextByte = after
         end
         offset = offset + row.count
@@ -730,26 +738,20 @@ function Subtitle:Prepare(clip, text)
     end
     self.duration, self.totalWeight = duration, weight
     self.pages = {}
-    local index, used = 1, 0
+    local walk = { index = 1, used = 0 }
     for _, part in ipairs(Rolling() and { text } or self:Paginate(text)) do
-        local page = { text = part, count = Characters(part), words = {} }
+        local page = { text = part, count = Characters(part), words = {}, start = 0 }
         -- Pagination preserves non-space characters, even where a page cuts through a word.
-        local remaining = Characters((part:gsub("%s+", "")))
-        while remaining > 0 do
-            local word = words[index]
-            local count = math.min(remaining, word.count - used)
-            local span = word.finish - word.start
-            page.words[#page.words + 1] = {
-                count = count,
-                start = word.start + span * used / word.count,
-                finish = word.start + span * (used + count) / word.count,
-            }
-            remaining, used = remaining - count, used + count
-            if used == word.count then index, used = index + 1, 0 end
+        Walk(words, walk, Characters((part:gsub("%s+", ""))), function(word, used, count)
+            local start, finish = Transcript.SliceTime(word, used, count)
+            page.words[#page.words + 1] = { count = count, start = start, finish = finish }
+        end)
+        if #self.pages > 0 then
+            page.start = page.words[1].start / weight * duration
+            -- An estimate can turn a short first page while the line is still fading in; a real
+            -- time turns with the voice.
+            if not timed then page.start = math.max(1, page.start) end
         end
-        page.start = #self.pages > 0 and page.words[1].start / weight * duration or 0
-        -- An estimate can turn a short first page while the line is still fading in.
-        if #self.pages > 0 and not timed then page.start = math.max(1, page.start) end
         self.pages[#self.pages + 1] = page
     end
 end
@@ -795,24 +797,21 @@ function Subtitle:Render()
     local page = self.pages[index]
     local cfg = Config()
     -- Keep the old page readable if a replay moves the audio back during a fade.
-    if self.sample or (cfg.Typewriter and self.pageFade and self.pageFade.phase == "out") then
+    if self.sample or (self.pageFade and self.pageFade.phase == "out") then
         self:Reveal(page.count)
         return
     end
     local progress = elapsed / self.duration
     local at = progress * self.totalWeight
-    local active
-    local typed = Transcript.hasStarted and page.count or 0
+    local typed, active = 0, nil
     if Transcript.hasStarted then
+        typed = page.count
         for _, word in ipairs(page.words) do
+            if at < word.start then typed = word.textStart break end
             if at < word.finish then
-                if at >= word.start then
-                    active = word
-                    typed = cfg.TypewriterBy == "word" and word.textEnd
-                        or word.textStart + Transcript.TypedChars(progress, self.totalWeight, word, word.count)
-                else
-                    typed = word.textStart
-                end
+                active = word
+                typed = cfg.TypewriterBy == "word" and word.textEnd
+                    or word.textStart + Transcript.TypedChars(progress, self.totalWeight, word, word.count)
                 break
             end
         end
