@@ -4,6 +4,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
+- **See how many voiced lines a voice pack update adds, re-voices or removes.** Click the
+  update's date on the Voice Packs page. *([anon1231823](https://github.com/anon1231823))*
 - **The Linux AppImage keeps you signed in after a restart** on Hyprland and other desktops that use
   GNOME Keyring. *([anon1231823](https://github.com/anon1231823))*
 - **Add an optional name to future contributions** under Settings > Sharing.
