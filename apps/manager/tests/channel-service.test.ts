@@ -341,6 +341,28 @@ describe('the channel through the service', () => {
     expect(loadPackState(game, PACK)).toBeNull()
   })
 
+  it('tells the window which voiced lines an update changes, against what is installed', async () => {
+    const game = await makeGame(tmpDir())
+    write(path.join(game.addOnsPath, PACK, `${PACK}.toc`), 'toc')
+    const had = { [`${PACK}.toc`]: 'toc', 'Sounds/1.ogg': 'old one', 'Sounds/2.ogg': 'two' }
+    savePackState(game, {
+      packId: PACK, rev: '20261001T000000Z',
+      files: Object.fromEntries(Object.entries(had).map(([p, text]) => [p, { sha256: sha256(Buffer.from(text)), size: text.length, mtimeMs: 1 }]))
+    })
+    const next: PackSpec = { ...spec, files: { [`${PACK}.toc`]: 'toc', 'Sounds/1.ogg': 'one', 'Sounds/3.ogg': 'three', 'Sounds/4/01.ogg': 'four' } }
+    const s = await serveChannel(channelFixture(keys, [next]))
+    server = s
+    const svc = new ManagerService({
+      dataPath: tmpDir(), appVersion: '0.1.0', send: () => undefined, fetchImpl: githubFetch(), autoPaths: [game.root],
+      isRunning: async () => false, backoffMs: 1, packsBaseUrl: s.base, packsPublicKey: keys.publicKey
+    })
+    await svc.init()
+    await svc.refreshCatalog(true)
+    const status = (await svc.statuses(game.id)).find((st) => st.productId === 'places-audio-deDE')
+    expect(status?.state).toBe('update-available')
+    expect(status?.lines).toEqual({ added: 2, updated: 1, removed: 1 })
+  })
+
   it('says which Spoken a pack needs, and refuses when none is released', async () => {
     const { svc, game, sent } = await setup({ spoken: '3.0.0', requires: '3.1.0' })
     expect((await svc.statuses(game.id)).find((s) => s.productId === 'places-audio-deDE')?.needsSpoken).toBe('3.1.0')

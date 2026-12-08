@@ -152,6 +152,7 @@ function M.NewZoneLore()
     end
     function Z:IsPartOn() return not (Spoken and Spoken.IsPartOn) or Spoken:IsPartOn("places") end
     function Z:GetMapName(id) return ({ [1411] = "Durotar", [1426] = "Dun Morogh" })[id] end
+    function Z:CurrentSubZone() return GetSubZoneText() end
     function Z:GetLanguage() return "enUS" end
     function Z:Print(fmt, ...) table.insert(self.printed, select("#", ...) > 0 and string.format(fmt, ...) or fmt) end
     function Z:ReportURL(mapID, areaKey) return "https://spoken.test/r/" .. mapID .. "/" .. tostring(areaKey) end

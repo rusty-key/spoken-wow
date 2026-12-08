@@ -88,6 +88,8 @@ Defaults = {
             HideButtons = false,
             -- The chat line inviting English-voice players to rate upcoming voices (Feedback.lua).
             HideFeedback = false,
+            -- The chat line naming a voice pack that a guild, party or raid member has newer.
+            HidePackUpdates = false,
         },
         Transcript = {
             Enabled = true,
@@ -134,6 +136,13 @@ Defaults = {
 
 --- `name` where Spoken has a saved profile of that name, else nil. Reads the saved table, since
 --- InitDB asks before AceDB loads it.
+--- An addon by the title the AddOns list shows, its markup taken out; by its folder where it has none.
+function Addon:Title(folder)
+    local _, title = GetAddOnInfo(folder)
+    title = type(title) == "string" and Transcript:CleanText(title) or ""
+    return title ~= "" and title or folder
+end
+
 function Addon:SavedProfile(name)
     local sv = rawget(_G, "SpokenSettings")
     local profiles = type(sv) == "table" and sv.profiles
@@ -148,12 +157,16 @@ function Addon:NewCharacterProfile()
     return type(global) == "table" and self:SavedProfile(global.NewCharacterProfile) or nil
 end
 
+local function IsUnknownKey(charKey)
+    local unknown = rawget(_G, "UNKNOWNOBJECT") or "Unknown"
+    return charKey:sub(1, #unknown + 3) == unknown .. " - "
+end
+
 --- Whether a character missing from profileKeys has been here before: a deleted profile clears its
 --- characters' keys but leaves their own settings, and the Forever client answers "Unknown" for any
 --- character on some logins. One with neither, whose empty char table AceDB dropped, looks new.
 local function SeenBefore(sv, charKey)
-    local unknown = rawget(_G, "UNKNOWNOBJECT") or "Unknown"
-    if charKey:sub(1, #unknown + 3) == unknown .. " - " then return true end
+    if IsUnknownKey(charKey) then return true end
     local own = type(sv.profiles) == "table" and sv.profiles[charKey]
     local char = type(sv.char) == "table" and sv.char[charKey]
     return type(own) == "table" or type(char) == "table"
@@ -173,6 +186,150 @@ local function MoveKeys(saved, renamed)
     end
 end
 
+local function CopyOf(value)
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for key, inner in pairs(value) do copy[key] = CopyOf(inner) end
+    return copy
+end
+
+-- Puts `from` into `into`: lists such as greetings heard keep the entries of both. `from` wins a
+-- value both have, unless `under`, where `from` is still another character's and stays saved. A
+-- value equal to its default is one AceDB filled in this session, so it never wins.
+local function Merge(into, from, under, defaults)
+    for key, value in pairs(from) do
+        local there, default = into[key], nil
+        if type(defaults) == "table" then default = defaults[key] end
+        if type(value) == "table" and type(there) == "table" then
+            Merge(there, value, under, default)
+        elseif there == nil or not under and value ~= default
+            and (type(value) == "table" or type(there) ~= "table") then
+            into[key] = under and CopyOf(value) or value
+        end
+    end
+end
+
+-- Databases whose character waits for PLAYER_LOGIN to be told apart, each with the keys without a
+-- realm its profileKeys held before this login and the profile AceDB was given for a new character.
+local waitingForRealm = {}
+
+--- The player's character key, or nil until the player is known, then the key without a realm and
+--- the key by server ID. Forever can report no realm all session: the GUID's server ID stands in,
+--- as the realm's name once a login has seen both.
+local function CharacterKey(db, atLogin)
+    local name = UnitName("player")
+    if not name or IsUnknownKey(name .. " - ") then return nil end
+    local realmless = name .. " - "
+    local server = (UnitGUID("player") or ""):match("^Player%-(%d+)%-")
+    local byServer = server and realmless .. server
+    local realm = GetRealmName() or ""
+    -- One map for every database, so Spoken and a feature addon never key the character apart.
+    local global = (Addon.db or db).global
+    if realm ~= "" then
+        if server and (global.realmByServer or {})[server] ~= realm then
+            global.realmByServer = global.realmByServer or {}
+            global.realmByServer[server] = realm
+        end
+        return realmless .. realm, realmless, byServer
+    end
+    -- Waits for login: a client that reports the realm late would otherwise split the character.
+    if not atLogin or not server then return nil end
+    return realmless .. ((global.realmByServer or {})[server] or server), realmless, byServer
+end
+
+--- AceDB reads the name and realm as its file loads, when Forever may not know them, and keys the
+--- character "Name - " or "Unknown - ". Moves it to its own key, folding in "Name - " and its key
+--- by server ID as the data last played. "Name - " stays, filling only gaps, where another
+--- character could own it, and "Unknown - " is never folded: every character shares it. False
+--- until the player is known.
+local function KeepRealm(db, waiting, atLogin)
+    local key, realmless, byServer = CharacterKey(db, atLogin)
+    if not key then return false end
+    local known = waiting.known
+    local sv, from = db.sv, db.keys.char
+    local keys, profiles = sv.profileKeys, sv.profiles or {}
+    local chars = type(sv.char) == "table" and sv.char or {}
+    local aliases = {}
+    if from == realmless or known[realmless] then aliases[#aliases + 1] = realmless end
+    if byServer and byServer ~= key and (keys[byServer] ~= nil or chars[byServer] ~= nil) then
+        aliases[#aliases + 1] = byServer
+    end
+    if #aliases == 0 and not (from ~= key and IsUnknownKey(from)) then return true end
+    local shared = false
+    for _, saved in ipairs({ keys, chars }) do
+        for other in pairs(saved) do
+            if other ~= key and other ~= realmless and other ~= byServer
+                and other:sub(1, #realmless) == realmless then
+                shared = true
+            end
+        end
+    end
+    local movedFrom, released = nil, {}
+    for _, alias in ipairs(aliases) do
+        local under = alias == realmless and shared
+        if not under then released[#released + 1] = alias end
+        local savedBefore = alias ~= realmless or known[realmless]
+        if type(chars[alias]) == "table" then
+            if type(chars[key]) ~= "table" then chars[key] = {} end
+            Merge(chars[key], chars[alias], under, db.defaults and db.defaults.char)
+            if not under then chars[alias] = nil end
+        end
+        local chosen = keys[alias]
+        if not under then keys[alias] = nil end
+        if chosen ~= nil and (keys[key] == nil or savedBefore and not under) then
+            if chosen == alias then
+                local saved = profiles[alias]
+                -- A profile made this session holds only defaults: the character's own saved one stays.
+                if type(saved) == "table" and (savedBefore or type(profiles[key]) ~= "table") then
+                    profiles[key] = under and CopyOf(saved) or saved
+                    if not under then movedFrom = alias end
+                end
+                chosen = key
+            end
+            keys[key] = chosen
+        end
+    end
+    db.keys.char = key
+    rawset(db, "char", nil)
+    local fresh = not SeenBefore(sv, key) and waiting.defaultProfile
+    local profile = keys[key] or fresh or key
+    if from ~= key then
+        -- AceDB saves a profile chosen this session under the key it read as it loaded.
+        local fromChoice = keys[from]
+        if movedFrom and db.keys.profile == movedFrom then
+            -- The table AceDB has been handing out is the one now saved under the character's key.
+            db.keys.profile = key
+        elseif profile ~= db.keys.profile then
+            db:SetProfile(profile)
+        end
+        keys[key], keys[from] = profile, fromChoice
+        db.RegisterCallback(waitingForRealm, "OnProfileChanged", function(_, _, chosenNow)
+            keys[key], keys[from] = chosenNow, fromChoice
+        end)
+    elseif profile ~= db.keys.profile then
+        db:SetProfile(profile)
+    end
+    for _, alias in ipairs(released) do
+        local inUse = false
+        for _, other in pairs(keys) do inUse = inUse or other == alias end
+        if not inUse then profiles[alias] = nil end
+    end
+    return true
+end
+
+--- An AceDB database for Spoken's or a feature addon's settings, whose character keeps its own key.
+function Addon:NewSettingsDB(name, defaults, defaultProfile)
+    local saved, waiting = rawget(_G, name), { known = {}, defaultProfile = defaultProfile }
+    if type(saved) == "table" and type(saved.profileKeys) == "table" then
+        for key in pairs(saved.profileKeys) do
+            if key:sub(-3) == " - " then waiting.known[key] = true end
+        end
+    end
+    local db = LibStub("AceDB-3.0"):New(name, defaults, defaultProfile)
+    if not KeepRealm(db, waiting, false) then waitingForRealm[db] = waiting end
+    return db
+end
+
 --- Idempotent, so the test harness and ADDON_LOADED can both call it.
 function Addon:InitDB()
     if self.db then
@@ -187,7 +344,7 @@ function Addon:InitDB()
     if newProfile then
         for key in pairs(rawget(_G, "SpokenSettings").profileKeys or {}) do known[key] = true end
     end
-    self.db = LibStub("AceDB-3.0"):New("SpokenSettings", Defaults, newProfile)
+    self.db = self:NewSettingsDB("SpokenSettings", Defaults, newProfile)
     local charKey = newProfile and self.db.keys.char
     if charKey and not known[charKey] then
         if SeenBefore(self.db.sv, charKey) then
@@ -241,13 +398,6 @@ function Addon:InitDB()
         self.db.RegisterCallback(self, "OnProfileCopied", Apply)
         self.db.RegisterCallback(self, "OnProfileReset", Apply)
     end
-end
-
-local function CopyOf(value)
-    if type(value) ~= "table" then return value end
-    local copy = {}
-    for key, inner in pairs(value) do copy[key] = CopyOf(inner) end
-    return copy
 end
 
 --- Point a feature addon at its settings table inside the current profile. These settings were
@@ -540,6 +690,7 @@ local function RegisterSlashCommand()
             { "/sp compendium", L.OPT_COMPENDIUM_OPEN },
             { "/sp reset", L.OPT_RESET },
             { "/sp diagnostics", L.OPT_DIAGNOSTICS },
+            { "/sp history", L.OPT_HISTORY },
             { "/sp settings", L.SETTINGS },
         }
         table.insert(lines, { "/sp collect", L.OPT_GATHER })
@@ -612,6 +763,8 @@ local function RegisterSlashCommand()
             end
         elseif command == "diagnostics" then
             Options:ShowDiagnostics()
+        elseif command == "history" then
+            History:Show()
         else
             Help()
         end
@@ -725,7 +878,7 @@ function Addon:RetireOldFolders()
     for _, folder in ipairs(found) do
         if DisableAddOn then pcall(DisableAddOn, folder) end
     end
-    local text = format(L.OLD_FOLDERS_FMT, "· " .. table.concat(found, "\n· "))
+    local text = format(L.OLD_FOLDERS_FMT, SEPARATOR .. " " .. table.concat(found, "\n" .. SEPARATOR .. " "))
     print("|cff66bbffSpoken:|r " .. text)
     if StaticPopupDialogs and StaticPopup_Show and not self:IsGamepadUI() then
         -- Left-aligned while shown, for the list: the popup frames are shared by every addon and
@@ -834,14 +987,19 @@ loader:SetScript("OnEvent", function(_, ev, name)
         -- Before the modules load, which read the words and strings as their own files run.
         Texts:Load()
         Interface:Load()
+        Content:Load()
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then
+        for db, waiting in pairs(waitingForRealm) do
+            if KeepRealm(db, waiting, true) then waitingForRealm[db] = nil end
+        end
         Addon:TakeVoiceLanguageFromQuests()
         Addon:BuildVoiceList()
         Addon:Enable()
         Addon:RetireOldFolders()
         Gather:DropSent()
+        Content:Announce()
         WatchPausedQueue()
         -- A stop belongs to the line it stopped, which a reload drops, so a session never starts stopped.
         SoundQueue:SetPaused(false)

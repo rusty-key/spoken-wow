@@ -164,6 +164,12 @@ export const S_EN = {
     confirmInstall: 'Install',
     nothingReleased: 'No voice packs have been released yet.',
     whatsNew: "What's New",
+    /** An update's voiced lines, against what is installed. */
+    lines: {
+      added: (n: number) => `${n} new voiced ${pluralForm(n, { one: 'line', other: 'lines' })}`,
+      updated: (n: number) => `${n} re-voiced ${pluralForm(n, { one: 'line', other: 'lines' })}`,
+      removed: (n: number) => `${n} ${pluralForm(n, { one: 'line', other: 'lines' })} removed`
+    },
     /** A link to the donation page of the team that released a pack. */
     donate: 'Donate'
   },
@@ -282,6 +288,7 @@ export const S_EN = {
     repository: 'GitHub Repository',
     site: 'Project Site'
   },
+  sharingName: { label: 'Name (optional)', text: 'Save a name to include it with future contributions. Leave it blank to send anonymously.' },
   contributor: {
     signInText: 'Sign in with your Spoken web account to publish the voice packs of a language you administer.',
     email: 'Email',
@@ -300,6 +307,7 @@ export const S_EN = {
     openRelease: 'Open Release',
     releaseHint: 'Release appears next to Community once a store is set up: CurseForge needs a token and at least one project id, GitHub a token and a repository.',
     signedInAs: (email: string) => `Signed in as ${email}`,
+    forgetsOnQuit: 'Your system’s keyring is not available, so you will need to sign in again after you quit Spoken Manager.',
     curseforge: 'CurseForge',
     github: 'GitHub',
     token: 'Token',

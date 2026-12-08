@@ -125,7 +125,10 @@ local function Tick(seconds)
 end
 
 ---------------------------------------------------------------- matching, as pure functions
+-- What the bridges are handed, so a call they need that drops out of the Public set fails here.
 local Marks = Spoken:WordMarks()
+-- Spoken's own table, for the helpers that are not Public.
+local Internal = _G.SpokenEnv.WordMarks
 local function Paras(...)
     local list = {}
     for _, text in ipairs({ ... }) do
@@ -146,15 +149,15 @@ Expect("a line DialogueUI is not showing matches nothing",
 local chinese = Spoken:SplitCaption("你好，勇士。")
 map = Marks.Align(chinese, Paras("农夫：你好，勇士。"))
 Expect("Chinese matches character by character", map and map[1] and map[1].w, 3)
-Expect("a word carrying a link or colour is never compared", Marks.Key("|cffff0000Name|r"), nil)
-Expect("...nor is bare punctuation", Marks.Key("--"), nil)
+Expect("a word carrying a link or colour is never compared", Internal.Key("|cffff0000Name|r"), nil)
+Expect("...nor is bare punctuation", Internal.Key("--"), nil)
 local linked = Paras("Bring me the |Hitem:1|h[Linen Bolt of Cloth]|h today.")[1].words
 Expect("the words inside a link are never matched either", linked[5].inLink and linked[6].inLink, true)
 Expect("...but those after it are", linked[8].inLink, nil)
 Expect("dark text gets the red highlight", Marks.ColorFor(0.2, 0.1, 0.05), RED)
 Expect("light text gets the captions' gold", Marks.ColorFor(0.9, 0.85, 0.8), GOLD)
 Expect("a word and its neighbour are wrapped, nothing else",
-    Marks.Wrap("a bc d", { { first = 3, last = 4 } }, GOLD), "a " .. GOLD .. "bc|r d")
+    Internal.Wrap("a bc d", { { first = 3, last = 4 } }, GOLD), "a " .. GOLD .. "bc|r d")
 Expect("the last word of a paragraph keeps the one before it lit",
     table.concat({ Marks.Pick({ [1] = { p = 1 }, [2] = { p = 1 }, [3] = { p = 2 } }, 2) }, ","), "2,1")
 Expect("a word the window lacks lights the last one it has",

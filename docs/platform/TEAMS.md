@@ -71,6 +71,12 @@ picker, and reports that carry the pack's team. See *Phase 2* below.
 
 ## Roles
 
+### Team kinds
+
+A team is `ai` or `va`, set when it is founded and never changed. Every team above is `ai`. A `va`
+team holds voice actors' recordings and releases packs built from them, and has no AI tooling. See
+[`VOICE_ACTOR_TEAMS.md`](VOICE_ACTOR_TEAMS.md).
+
 ### A language's teams
 
 A language's teams are equal: none is its main team. What used to make one team "privileged" now
@@ -443,7 +449,8 @@ with several. The scripts run by hand that read one team's rows (`acted.mjs`, `f
 - **Two indexes.** `index-v2.json` is the channel's record: every pack, each with `lang`, `section`,
   `pack` (the quests side, else null), `team` (`{ slug, name, official }`, null for a page pack) and
   `authors` (the names of the releasing team's members in the language, admins first, then by who
-  joined first; a publish that names none keeps the live ones), `icon` (the sha256 of the file the
+  joined first, leaving out voice actors who only record and test accounts named "Test"; a publish
+  that names none keeps the live ones), `icon` (the sha256 of the file the
   `.toc` names as `IconTexture`, which the Manager fetches from `blobs/`; null without one),
   `donation` (the `.toc`'s `X-Spoken-Donation`; null without one), and a `languages` map (`code`, `name`, `native`) for the languages it lists. `index.json` is written
   from it in the same publish with only the ids older Managers accept, in the shape they read, so

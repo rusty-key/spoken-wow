@@ -329,6 +329,13 @@ function SpokenReadables:PageOnScreen()
 	end
 
 	local checksums = { self:ChecksumOf(text), self:MarkedChecksumOf(text) }
+	-- Without this, a pack's own page with the reader's name, class or race in it is never found:
+	-- the pack keys it with the tokens in.
+	local tokened = self:TokenedText(text)
+	if tokened and tokened ~= text then
+		checksums[#checksums + 1] = self:ChecksumOf(tokened)
+		checksums[#checksums + 1] = self:MarkedChecksumOf(tokened)
+	end
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
 	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
 	local function FindAny(index)

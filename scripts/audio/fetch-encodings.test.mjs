@@ -77,8 +77,8 @@ test("reads the takes of the team it names, else of the team with plain packs", 
               values ('quests', ${seed.lit(sha256)}, 'ogg-q0-44k', ${seed.lit(`enc-${team.slug}`)}, 1)`);
   }
   seed.onCleanup(`delete from "take_encoding" where "sha256" in (${shas.map(seed.lit).join(", ")})`);
-  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256: `eq-${plain.slug}`, encodedSha256: `enc-${plain.slug}` }]);
-  assert.deepEqual(liveEncodings(seed.url, "quests", lang, other.slug), [{ sha256: `eq-${other.slug}`, encodedSha256: `enc-${other.slug}` }]);
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256: `eq-${plain.slug}`, encodedSha256: `enc-${plain.slug}`, prefix: "takes" }]);
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang, other.slug), [{ sha256: `eq-${other.slug}`, encodedSha256: `enc-${other.slug}`, prefix: "takes" }]);
   // One section's takes only.
   assert.deepEqual(liveEncodings(seed.url, "places", lang), []);
 });
@@ -96,5 +96,31 @@ test("reads a team's encodings in the profile its packs ship", { skip: seed ? fa
   seed.sql(`update "team" set "packProfile" = 'ogg-q0-44k-soft' where "id" = ${seed.lit(team.id)}`);
 
   assert.deepEqual(teamEncoding(seed.url, lang), { team: team.id, profile: "ogg-q0-44k-soft" });
-  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256, encodedSha256: "enc-ogg-q0-44k-soft" }]);
+  assert.deepEqual(liveEncodings(seed.url, "quests", lang), [{ sha256, encodedSha256: "enc-ogg-q0-44k-soft", prefix: "takes" }]);
+});
+
+test("reads a voice actor team's live recordings, whose masters are recordings", { skip: seed ? false : "DATABASE_URL is not set" }, () => {
+  const lang = seed.language();
+  const team = seed.team(lang, { kind: "va" });
+  const sha256 = `rec-${team.slug}`;
+  seed.recording({ team: team.id, source: "places", lang, file: "z-1", lineId: "z:1", sha256, credit: "Ada" });
+  seed.sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes")
+            values ('places', ${seed.lit(sha256)}, 'ogg-q0-44k', 'enc-rec', 1)`);
+  seed.onCleanup(`delete from "take_encoding" where "sha256" = ${seed.lit(sha256)}`);
+
+  assert.deepEqual(liveEncodings(seed.url, "places", lang), [{ sha256, encodedSha256: "enc-rec", prefix: "recordings" }]);
+});
+
+test("finds a recording's master among the recordings", async () => {
+  const archive = mkdtempSync(join(tmpdir(), "enc-archive-"));
+  const cache = mkdtempSync(join(tmpdir(), "enc-cache-"));
+  mkdirSync(join(archive, "blobs/recordings"), { recursive: true });
+  const sha256 = hash("sha256", "recorded");
+  writeFileSync(join(archive, "blobs/recordings", sha256), "recorded");
+  const rows = [{ sha256, encodedSha256: hash("sha256", "ogg"), prefix: "recordings" }];
+
+  const tally = await fillCache(rows, { archive, cache, base: "https://archive.test/", key: keyOf("places"), fetchImpl: async () => new Response("ogg") });
+
+  assert.equal(tally.fetched, 1);
+  assert.equal(readFileSync(join(cache, `${sha256}.ogg`), "utf8"), "ogg");
 });

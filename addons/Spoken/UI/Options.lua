@@ -230,7 +230,7 @@ function Options:LanguageName(code)
 end
 
 --- A voice's name: its language's, as `LanguageName` gives it ("Deutsch"), or for a team's voice
---- with the team's name after it ("Deutsch · Stimmen"). `menu` names the language as
+--- with the team's name after it ("Deutsch • Stimmen"). `menu` names the language as
 --- `MenuLanguageName` does, for a row drawn in `LanguageFace`.
 function Options:VoiceName(code, menu)
     local lang, team = Languages:SplitVoice(code)
@@ -238,7 +238,7 @@ function Options:VoiceName(code, menu)
     local name = menu and self:MenuLanguageName(lang) or self:LanguageName(lang)
     if not team then return name end
     local voice = Languages:Voice(code)
-    return format(L.OPT_VOICE_TEAM_FMT, name, voice and voice.teamName or team)
+    return name .. " " .. SEPARATOR .. " " .. (voice and voice.teamName or team)
 end
 
 --- The name a menu entry shows, for a menu that draws it in `LanguageFace`: its own where only the
@@ -428,7 +428,7 @@ function Options:StyleCard(style)
     local narrator = Narrators.byId[style]
     if narrator then
         local picture = narrator.picture
-        return { value = style, title = format(L.NARRATOR_CARD_FMT, narrator.title, Narrators:Source(style)),
+        return { value = style, title = narrator.title .. " |cff8a8a8a" .. SEPARATOR .. " " .. Narrators:Source(style) .. "|r",
             text = narrator.description,
             art = picture and function(art, w, h)
                 local texture = art:CreateTexture(nil, "ARTWORK")
@@ -779,6 +779,7 @@ local function Build()
         rows:Section(L.OPT_FIX_TITLE)
         rows:Columns(2)
         rows:Button(L.OPT_DIAGNOSTICS, 200, function() Options:ShowDiagnostics() end)
+        rows:Button(L.OPT_HISTORY, 200, function() History:Show() end)
         -- For what belongs to no one line; each line has its own Report. The game cannot open a
         -- link, so it hands over the address to copy.
         if Spoken.ShowContribution then
@@ -876,7 +877,6 @@ local function Build()
         function(v) transcript().HighlightWord = v end, refreshTranscript)
     Only(highlight, MarksWords)
     Requires(highlight, Narrator, L.REASON_NARRATOR)
-    Requires(highlight, function() return not (Subtitles() and transcript().Typewriter) end, L.REASON_UNTYPED)
     local typewriter = layout:Checkbox(L.TRANSCRIPT_TYPEWRITER, nil,
         function() return transcript().Typewriter end,
         function(v) transcript().Typewriter = v end, refreshTranscript)
@@ -973,6 +973,9 @@ local function Build()
         rows:Checkbox(L.OPT_HIDE_FEEDBACK, nil,
             function() return Addon.db.profile.Contribute.HideFeedback end,
             function(v) Addon.db.profile.Contribute.HideFeedback = v end)
+        rows:Checkbox(L.OPT_HIDE_PACK_UPDATES, nil,
+            function() return Addon.db.profile.Contribute.HidePackUpdates end,
+            function(v) Addon.db.profile.Contribute.HidePackUpdates = v end)
     end
     BuildContributePage(function(rows)
         ContributeRows(rows)
@@ -1707,11 +1710,15 @@ function Options:Setup()
     -- under it (Options:RegisterPage).
     FitScroller()
     self.category = Settings.RegisterCanvasLayoutCategory(panel, "Spoken")
-    -- Only a mouse can click the game's + that unfolds an entry, so Spoken's pages start listed.
-    self.category:SetExpanded(true)
     ForController(panel, panel.layout)
-    if _G.SettingsPanel and _G.SettingsPanel.FocusContainer then
-        hooksecurefunc(_G.SettingsPanel, "FocusContainer", SelectFirstRow)
+    local settings = _G.SettingsPanel
+    if settings then
+        if settings.FocusContainer then hooksecurefunc(settings, "FocusContainer", SelectFirstRow) end
+        -- The controller cannot press the game's + that unfolds an entry, so under its UI Spoken's
+        -- pages start listed. Checked as the window opens: the controller UI can be turned on in play.
+        settings:HookScript("OnShow", function()
+            if Layout.IsGamepadUI() then self.category:SetExpanded(true) end
+        end)
     end
     Settings.RegisterAddOnCategory(self.category)
     if not pagesHeld then self:ReleasePages() end

@@ -232,6 +232,34 @@ function SoundQueue:PieceOffset(clip)
     return pieces and PieceStart(pieces, clip.piece) or 0
 end
 
+function SoundQueue:Sentences(clip)
+    if not self:Resumes(clip) then return nil end
+    local list, at = {}, 0
+    for i, length in ipairs(PieceLengths(clip)) do
+        list[i] = { start = self:Share(clip, at), finish = self:Share(clip, at + length) }
+        at = at + length
+    end
+    return list
+end
+
+local function SentencePieces(clip, index)
+    local pieces = SoundQueue:Resumes(clip) and PieceLengths(clip)
+    if pieces and type(index) == "number" and index >= 1 and index <= #pieces and index % 1 == 0 then
+        return pieces
+    end
+end
+
+function SoundQueue:HoldAfter(clip, index)
+    if index == nil then
+        clip.holdAfter = nil
+        return true
+    end
+    local pieces = SentencePieces(clip, index)
+    if not pieces or index == #pieces or (clip.piece or 1) > index then return false end
+    clip.holdAfter = index
+    return true
+end
+
 --- Whether a stopped `clip` plays on from its sentence rather than from its start.
 function SoundQueue:Resumes(clip)
     -- A line of words alone restarts from 0 whatever its data says.
@@ -290,23 +318,38 @@ function SoundQueue:AddGate(fn)
     table.insert(gates, fn)
 end
 
---- Why the clip is not playing, or nil. Player gates first, then its source's.
-function SoundQueue:GetHeldReason(clip)
-    for _, gate in ipairs(gates) do
-        local reason = gate(clip)
+-- Gates that have raised, so each is reported once rather than on every tick that asks it.
+local raisedGates = {}
+
+-- Other addons' gates run here: unguarded, one that raises stops every source each second for the
+-- session, and a `true` breaks the windows, which print the reason after the line.
+local function Ask(gate, clip)
+    local ok, reason = pcall(gate, clip)
+    if not ok then
+        if not raisedGates[gate] then
+            raisedGates[gate] = true
+            table.insert(Callbacks.errors, "gate: " .. tostring(reason))
+        end
+        return nil
+    end
+    if reason and type(reason) ~= "string" then
+        return L.HELD_BY_GATE
+    end
+    return reason
+end
+
+local function FirstReason(list, clip)
+    for _, gate in ipairs(list) do
+        local reason = Ask(gate, clip)
         if reason then
             return reason
         end
     end
-    if clip.source then
-        for _, gate in ipairs(clip.source.gates) do
-            local reason = gate(clip)
-            if reason then
-                return reason
-            end
-        end
-    end
-    return nil
+end
+
+--- Why the clip is not playing, or nil. Player gates first, then its source's.
+function SoundQueue:GetHeldReason(clip)
+    return FirstReason(gates, clip) or (clip.source and FirstReason(clip.source.gates, clip)) or nil
 end
 
 local function StopRetryTicker()
@@ -695,6 +738,12 @@ local function ScheduleNextPiece(clip, channel, lineStartedAt)
             AfterSpoken(clip)
             return
         end
+        -- Another addon's page ends here: the next sentence waits for the player to turn it.
+        if clip.holdAfter == index then
+            clip.holdAfter = nil
+            SoundQueue:PauseQueue()
+            return
+        end
         local late = math.max(0, GetTime() - nextAt)
         if late > 0 then
             lineStartedAt, clip.spokenAt = lineStartedAt + late, clip.spokenAt + late
@@ -947,7 +996,8 @@ function SoundQueue:Add(clip, source, front)
     end
 
     -- Only once admitted: a refused add of a line already queued must not lose its place.
-    clip.piece, clip.pieceEndsAt = nil, nil
+    -- A hold that never fired belongs to a page no longer shown: heard again, the line plays through.
+    clip.piece, clip.pieceEndsAt, clip.holdAfter = nil, nil, nil
     self.soundIdCounter = self.soundIdCounter + 1
     clip.id = self.soundIdCounter
     clip.source = source
@@ -1133,6 +1183,25 @@ function SoundQueue:ResumeQueue()
     self:SetPaused(false)
     self:Advance()
     Callbacks:Fire("AUDIO_CHANGED")
+    return true
+end
+
+function SoundQueue:PlayFrom(clip, index)
+    if not SentencePieces(clip, index) then return false end
+    -- A gated head would let Advance play the next line in its place.
+    if self:GetCurrentSound() ~= clip or self:GetHeldReason(clip) then return false end
+    if clip.nextSoundTimer then
+        -- The same line goes on from elsewhere: no stop to announce.
+        SoundUtils:StopSound(clip)
+        CancelSpeakTimer(clip)
+    end
+    clip.piece = index
+    if clip.holdAfter and clip.holdAfter < index then clip.holdAfter = nil end
+    if self:IsPaused() then
+        self:ResumeQueue()
+    else
+        self:Advance()
+    end
     return true
 end
 

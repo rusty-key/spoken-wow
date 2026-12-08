@@ -18,7 +18,7 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { plainTeamSql, releaseTeamId, releaseTeamSql } from "../../../lib/release-team.mjs";
+import { plainTeamSql, releaseClipsSql, releaseTeamId, releaseTeamSql } from "../../../lib/release-team.mjs";
 import { BASE_LOCALE, CODES } from "../lib/locales.mjs";
 import { ROOT } from "../lib/loredata.mjs";
 import * as db from "./db.mjs";
@@ -109,6 +109,9 @@ const COLUMN_OF = {
 const selectAs = (field) =>
   COLUMN_OF[field] ? `"${COLUMN_OF[field]}" as "${field}"` : `"${field}"`;
 
+// The file and length are the live clip's, a take's or a recording's; the rest only a take has.
+const clipColumn = (field) => (field === "file" || field === "durationSec" ? `c."${field}"` : `t.${selectAs(field)}`);
+
 //------------------------------------------------------------------------------
 // Reading
 //------------------------------------------------------------------------------
@@ -128,11 +131,12 @@ async function loadFromFile() {
 
 async function loadFromDatabase() {
   const { rows } = await db.query(
-    `select "lineId", ${TAKE_COLUMNS.map(selectAs).join(", ")}, ${selectAs("generatedAt")}, "wordTimes", "shownText"
-       from "take"
-      where "source" = '${SOURCE}' and "isCurrent" and "lang" = '${LANG}'
-        -- the release's team, else the one with plain packs, so a build outside a release reads what it always did
-        and "teamId" = ${releaseTeamSql(`'${LANG}'`)}`,
+    `select c."lineId", ${TAKE_COLUMNS.map(clipColumn).join(", ")}, c."createdAt" as "generatedAt", c."wordTimes",
+            c."shownText" #>> '{}' as "shownText"
+       from ${releaseClipsSql(`'${SOURCE}'`, `'${LANG}'`)} c
+       -- What only a take records, for a take: a recording was made by nobody's generator.
+       left join "take" t on not c."recorded" and t."source" = '${SOURCE}' and t."lang" = '${LANG}' and t."file" = c."file"
+                         and t."isCurrent" and t."teamId" = ${releaseTeamSql(`'${LANG}'`)}`,
   );
 
   const manifest = {};

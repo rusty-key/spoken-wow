@@ -55,7 +55,10 @@ readables-%:
 test-player: ## Run the addons' Lua tests (needs luajit)
 	@[ -n "$(LUA)" ] || { echo "No luajit found: brew install luajit"; exit 1; }
 	@$(LUA) tests/lua/languages_test.lua
+	@$(LUA) tests/lua/pack_updates_test.lua
 	@$(LUA) tests/lua/text_packs_test.lua
+	@$(LUA) tests/lua/voice_notice_test.lua
+	@$(LUA) tests/lua/content_packs_test.lua
 	@$(LUA) tests/lua/interface_packs_test.lua
 	@$(LUA) tests/lua/interface_strings_test.lua
 	@$(LUA) tests/lua/developer_tooltip_test.lua
@@ -106,6 +109,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/interface_numbers_test.lua
 	@$(LUA) tests/lua/contribute_box_test.lua
 	@$(LUA) tests/lua/feedback_test.lua
+	@$(LUA) tests/lua/history_test.lua
 	@$(LUA) tests/lua/quests_contribute_test.lua
 	@$(LUA) tests/lua/npc_model_test.lua
 	@$(LUA) tests/lua/player_frame_test.lua
@@ -159,6 +163,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/module_settings_test.lua
 	@$(LUA) tests/lua/module_profiles_test.lua
 	@$(LUA) tests/lua/new_character_profile_test.lua
+	@$(LUA) tests/lua/realmless_character_test.lua
 	@$(LUA) tests/lua/locale_parity_test.lua
 	@$(LUA) tests/lua/readables_reader_test.lua
 	@$(LUA) tests/lua/readables_playlist_test.lua

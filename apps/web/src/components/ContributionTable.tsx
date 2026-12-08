@@ -1047,7 +1047,7 @@ const ReviewRow = memo(function ReviewRow({
   const keepable = current !== "accepted" && bucket === "ready" && acceptHold === null;
 
   const startEdit = () => {
-    setDraft(check.fix?.text ?? sent);
+    setDraft(check.fix?.text ?? check.draft ?? sent);
     setEditing(true);
     setDropping(false);
   };

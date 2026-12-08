@@ -332,6 +332,7 @@ export function createMockApi(): ManagerApi {
     config: { projects: { SpokenQuestsAudio_deDE: '1234567' }, repo: 'example/spoken-packs', gameVersions: '1.15.9 2.5.6 1.60.1', hasCfToken: true, hasGhToken: false },
     siteUnreachable: contribMode === 'unreachable',
     sessionExpired: false,
+    forgetsOnQuit: false,
     lastRuns: contribMode === 'result' ? { curseforge: sentResult } : {}
   }
   const siteBackAt = Date.now() + 10_000
@@ -374,7 +375,8 @@ export function createMockApi(): ManagerApi {
     }
     const c = latest ? compareVersions(inst.version, latest.version) : null
     const state = c === null ? 'unknown' : c < 0 ? 'update-available' : c === 0 ? 'up-to-date' : 'ahead'
-    return { gameId: g.id, productId: p.id, state, installedVersion: inst.version, installedFolders: inst.folders, latest }
+    const lines = state === 'update-available' && p.kind === 'voices' ? { added: 12, updated: 4, removed: 1 } : undefined
+    return { gameId: g.id, productId: p.id, state, installedVersion: inst.version, installedFolders: inst.folders, latest, lines }
   }
 
   const find = (gameId: string): GameInstall => {
@@ -598,6 +600,9 @@ export function createMockApi(): ManagerApi {
     },
     async resetShareId() {
       console.info('[mock] resetShareId')
+    },
+    async contributorStartView() {
+      return contributor
     },
     async contributorView() {
       if (contributor.siteUnreachable && Date.now() >= siteBackAt) {

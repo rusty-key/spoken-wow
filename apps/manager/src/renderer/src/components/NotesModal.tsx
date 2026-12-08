@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, type ReactNode } from 'react'
+import type { LineChanges } from '@shared/types'
 import { Markdown } from '../markdown'
 import { S } from '../strings'
 
@@ -6,10 +7,13 @@ interface Props {
   title: string
   version: string
   notes: string
+  lines?: LineChanges
   onClose: () => void
 }
 
-export const NotesModal = memo(function NotesModal({ title, version, notes, onClose }: Props): ReactNode {
+const KINDS = ['added', 'updated', 'removed'] as const
+
+export const NotesModal = memo(function NotesModal({ title, version, notes, lines, onClose }: Props): ReactNode {
   const close = useRef<HTMLButtonElement>(null)
 
   // Only on opening: the row behind redraws on every job tick, and focus would snap back to Close.
@@ -32,7 +36,16 @@ export const NotesModal = memo(function NotesModal({ title, version, notes, onCl
         </h2>
         <p className="modal-note">{version}</p>
         <div className="modal-notes-body">
-          <Markdown text={notes} />
+          {lines && (
+            <div className="md">
+              <ul>
+                {KINDS.filter((k) => lines[k] > 0).map((k) => (
+                  <li key={k}>{S.voices.lines[k](lines[k])}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {notes && <Markdown text={notes} />}
         </div>
         <div className="modal-actions">
           <button ref={close} type="button" className="btn" onClick={onClose}>

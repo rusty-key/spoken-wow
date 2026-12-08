@@ -6,7 +6,7 @@
 
 Each source pack becomes one community pack, `SpokenCommunity_<id>`, whose clips play at the
 chosen speed and whose lengths and word times are scaled to match. Its .toc names it a team's
-voice ("English · 1.5x"), so a player puts it first under Voices, in Order and the original
+voice ("English • 1.5x"), so a player puts it first under Voices, in Order and the original
 pack fills in any line it lacks. Then the zip goes up as a GitHub release asset and is sent to
 spoken.quest for review.
 
@@ -788,7 +788,7 @@ def upload(repo: str, tag: str, title: str, notes: str, zip_path: Path,
 
 def describe(plan: Plan) -> Tuple[str, str]:
     language = LANGUAGE_NAMES.get(plan.language, plan.language)
-    voice = f"{language} · {team_of(plan)[1]}"
+    voice = f"{language} • {team_of(plan)[1]}"
     title = f"{plan.title} at {speed_label(plan.speed)}"[:80]
     description = (f"Every clip of {plan.source.folder} {plan.version} at {speed_label(plan.speed)}, its captions "
                    f"timed to match. Install it beside the original pack and put {voice} first under "

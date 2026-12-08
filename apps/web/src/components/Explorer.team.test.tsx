@@ -81,11 +81,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** The explorer at a team's address, or the core team's (null), which names no team. */
-function explorer(team: string | null) {
+function explorer(team: string | null, ai = true) {
   address.path = team ? `/${team}/deDE/quests` : "/deDE/quests";
   render(
     <LangProvider lang="deDE">
-      <Explorer facets={facets} />
+      <Explorer facets={facets} ai={ai} />
     </LangProvider>,
   );
 }
@@ -164,4 +164,36 @@ test("a speaker added by hand to one line is marked on that row, not on the spea
   expect(screen.getAllByText("speaker added by hand")).toHaveLength(1);
   expect(mark.closest("tr")?.textContent).toContain("complete");
   expect(document.querySelector("tr.cat-group")?.textContent).not.toContain("added");
+});
+
+test("a voice actor team's explorer offers no regenerating and polls no queue", async () => {
+  explorer("voice-actors", false);
+  await screen.findByRole("button", { name: "All 12" });
+
+  expect(screen.queryByRole("button", { name: /Regenerate all 12/ })).toBeNull();
+  // Triage is not AI: a voice actor team keeps its reports.
+  expect(screen.getByRole("button", { name: /^Reported/ })).not.toBeNull();
+  expect(urls().some((url) => url.includes("/api/regenerate/queue") || url.includes("/api/generation/status"))).toBe(false);
+  await userEvent.setup().click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
+  expect(named(/^Report /)).toHaveLength(1);
+  expect(named(/^Regenerate/)).toHaveLength(0);
+});
+
+test("a voice actor team's explorer shows recordings, with no take or voice column", async () => {
+  const recordable = { ...result, recordable: true as const, madeBy: { models: [], authors: [] } };
+  fetchMock.mockImplementation(async (url: string) =>
+    url.startsWith("/api/quests/search") ? Response.json(recordable) : new Response("{}", { status: 404 }),
+  );
+  explorer("voice-actors", false);
+  await screen.findByRole("columnheader", { name: "Voice actor" });
+
+  expect(screen.queryByRole("columnheader", { name: "Audio" })).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: "Made by" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Choose which of/ })).toBeNull();
+  expect(document.querySelectorAll("tbody tr:not(.cat-group) > td")).toHaveLength(document.querySelectorAll("thead th").length);
+});
+
+test("an AI team's explorer keeps the take column", async () => {
+  explorer("main-crew");
+  await screen.findByRole("columnheader", { name: "Audio" });
 });
