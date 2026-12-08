@@ -976,6 +976,27 @@ function Spoken:RegisterText(code, section, data)
     return Texts:Register(code, section, data)
 end
 
+--- Public. Take a content pack's tables for `section` ("dungeons", "bosses", "readables" or
+--- "places"), merged by id over Spoken's own and every other pack's. Returns whether any of them
+--- was taken; never raises, so a pack never breaks a login (docs/contributors/CONTENT-PACKS.md).
+---@param section string
+---@param data table
+---@return boolean taken
+function Spoken:RegisterContent(section, data)
+    return Content:Register(section, data)
+end
+
+--- A content pack's `kind` of `section`, every pack's merged, or nil.
+function Spoken:ContentIn(section, kind)
+    return Content:Get(section, kind)
+end
+
+--- Lay every content pack's `section` over a module's own tables (`tables` keyed by kind), once its
+--- data files have run.
+function Spoken:ApplyContent(section, tables)
+    Content:Apply(section, tables)
+end
+
 --- A text pack's words in `code`, under `section`, `kind` and each key in turn, or nil:
 --- Spoken:TextIn("plPL", "readables", "pages", 1234).
 function Spoken:TextIn(code, section, kind, ...)
@@ -1378,7 +1399,7 @@ end
 -- Features a caller may ask Supports about. A name is added with the feature and never removed.
 local FEATURES = {
     stories = true, captions = true, callbacks = true, log = true, narrators = true,
-    ["text-packs"] = true, ["interface-packs"] = true,
+    ["text-packs"] = true, ["interface-packs"] = true, ["content-packs"] = true,
 }
 
 --- Public. Whether this Spoken has `feature`: a name from docs/spoken/API.md, or "story:<kind>"

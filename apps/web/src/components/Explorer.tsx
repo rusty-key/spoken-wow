@@ -112,7 +112,11 @@ function questNarrowing(line: ResultLine) {
   return { q: String(line.questId), filter: "quest", type: undefined };
 }
 
-export default function Explorer({ facets }: { facets: Facets }) {
+/**
+ * `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing and
+ * sets no speakers.
+ */
+export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }) {
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
@@ -124,7 +128,9 @@ export default function Explorer({ facets }: { facets: Facets }) {
   // Read once here and drilled down, rather than a hook per row: a page renders fifty
   // LineRows and the answer is the same for all of them.
   const may = useCan();
-  const showRegenerate = may("regenerate");
+  const showRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canName = may("text");
   const canTriage = triages(may);
   // Ignoring hides a line from everyone and takes it out of the module, which is the reach
@@ -132,7 +138,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
   const canConfigure = canConfigureGeneration(session?.user.role);
   const canIgnore = may("ignore");
   // Who speaks a line holds in every language, as an NPC's answer does: admins only, as the API.
-  const canSpeakers = isAdmin(session?.user.role);
+  const canSpeakers = ai && isAdmin(session?.user.role);
 
   // The URL is the source of truth for a search, so a result is linkable and survives a
   // reload; `query` is the uncommitted keystroke state in front of it.
@@ -846,7 +852,9 @@ export default function Explorer({ facets }: { facets: Facets }) {
   ).size;
 
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
-  const showMadeBy = result?.madeBy !== undefined;
+  // A voice actor team's lines have recordings, not takes, so no take state and no voice.
+  const showTakes = ai;
+  const showMadeBy = ai && result?.madeBy !== undefined;
   const showRecordings = result?.recordable === true;
 
   return (
@@ -861,7 +869,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
           onQuery={setQuery}
           onFilters={updateFilters}
           onClearAll={clearAll}
-          canTriage={showRegenerate}
+          canTriage={canTriage}
           madeBy={result?.madeBy}
           recordable={showRecordings}
           counts={result?.counts}
@@ -921,7 +929,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
                 <col className="w-12" />
                 <col />
                 <col className="w-56" />
-                <col className="w-36" />
+                {showTakes && <col className="w-36" />}
                 {showMadeBy && <col className="w-36" />}
                 {showRecordings && <col className="w-28" />}
                 <col className="w-48" />
@@ -933,7 +941,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
                   </th>
                   <th>{t.columns.line}</th>
                   <th>{t.columns.quest}</th>
-                  <th>{t.columns.audio}</th>
+                  {showTakes && <th>{t.columns.audio}</th>}
                   {showMadeBy && <th>{t.columns.madeBy}</th>}
                   {showRecordings && <th>{t.columns.voiceActor}</th>}
                   <th>
@@ -947,7 +955,7 @@ export default function Explorer({ facets }: { facets: Facets }) {
                     {newSpeaker(line, result.lines[index - 1]) && (
                       <SpeakerHeader
                         line={line}
-                        columns={5 + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
+                        columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                         onRename={lang !== BASE_LANG && canName ? rename : null}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
@@ -957,10 +965,12 @@ export default function Explorer({ facets }: { facets: Facets }) {
                     <LineRow
                       line={line}
                       current={line.key === current?.key}
+                      showTakes={showTakes}
                       showMadeBy={showMadeBy}
                       showRecordings={showRecordings}
                       onRecordingChanged={(l) => void refreshRows((row) => row.audioPath === l.audioPath)}
                       canRegenerate={showRegenerate}
+                      canOverride={canOverride}
                       canTriage={canTriage}
                       onOverrideAnswered={(l) =>
                         void refreshRows((row) => row.driftedOverride?.file === l.driftedOverride?.file)

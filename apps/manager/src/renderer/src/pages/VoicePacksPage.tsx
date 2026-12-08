@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
+import { api } from '../api'
 import { inSequence, jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { useDismiss, Switch } from '../components/Controls'
@@ -292,6 +293,7 @@ function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null
           {size > 0 ? `${formatBytes(size)} · ` : ''}
           {progress ?? installedText(status(lead.id))}
           <Release gameId={gameId} product={lead} title={S.voices.sections.quests.title} />
+          <Donate product={lead} />
         </>
       }
     />
@@ -334,9 +336,24 @@ function VoiceRow({ product, gameId, writable }: { product: Product; gameId: str
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
           <Release gameId={gameId} product={product} title={title} />
+          <Donate product={product} />
         </>
       }
     />
+  )
+}
+
+/** The donation page of the team that released the pack, opened in the browser. */
+function Donate({ product }: { product: Product }): ReactNode {
+  const url = product.donation
+  if (!url) return null
+  return (
+    <>
+      {' · '}
+      <button type="button" className="link" title={url} onClick={() => void api().openDonation(product.id).catch(() => undefined)}>
+        {S.voices.donate}
+      </button>
+    </>
   )
 }
 

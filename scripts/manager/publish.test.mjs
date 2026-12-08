@@ -408,7 +408,7 @@ test("a first publish onto a channel with only index.json seeds index-v2.json fr
   store.log.length = 0;
   await run(store, d, { packs: [{ folder: "SpokenPlacesAudio_frFR", section: "places", lang: "frFR" }], now: later });
   const v2 = indexV2(store);
-  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null, authors: [], icon: null });
+  assert.deepEqual(v2.packs.SpokenPlacesAudio_deDE, { ...before, lang: "deDE", section: "places", pack: null, team: null, authors: [], icon: null, donation: null });
   assert.equal(v2.packs.SpokenPlacesAudio_frFR.lang, "frFR");
   assert.deepEqual(v2.addons, SPOKEN);
   assert.deepEqual(index(store).addons, SPOKEN);
@@ -452,6 +452,19 @@ test("index-v2.json points at the icon the .toc names, and index.json does not",
   writeFolder(d, { "SpokenPlacesAudio_deDE.toc": toc, "Textures/AddonIcon.tga": "team icon" });
   await run(store, d, { now: later });
   assert.equal(indexV2(store).packs.SpokenPlacesAudio_deDE.icon, sha256Text("team icon"));
+});
+
+test("index-v2.json lists the donation link the .toc names, and index.json does not", async () => {
+  const store = memoryStore();
+  const d = dist({ "SpokenPlacesAudio_deDE.toc": "## Version: 1.0.0\n## X-Spoken-Donation: https://ko-fi.com/stimmen\n", "s/1.ogg": "eins" });
+  await run(store, d);
+  assert.equal(indexV2(store).packs.SpokenPlacesAudio_deDE.donation, "https://ko-fi.com/stimmen");
+  assert.equal(index(store).packs.SpokenPlacesAudio_deDE.donation, undefined);
+
+  // A link taken away is a .toc changed, so a new rev without it.
+  writeFolder(d, { "SpokenPlacesAudio_deDE.toc": "## Version: 1.0.0\n", "s/1.ogg": "eins" });
+  await run(store, d, { now: later });
+  assert.equal(indexV2(store).packs.SpokenPlacesAudio_deDE.donation, null);
 });
 
 test("a live pack listed before icons were gets its icon without a new rev", async () => {

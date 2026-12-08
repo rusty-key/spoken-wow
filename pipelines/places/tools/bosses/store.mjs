@@ -10,7 +10,7 @@
 // current row -- it lands underneath as a non-current version, once (a re-run that brings the
 // same text again records nothing).
 
-import { releaseTeamSql } from "../../../lib/release-team.mjs";
+import { releaseClipsSql, releaseTeamSql } from "../../../lib/release-team.mjs";
 import { isEnabled, query, transaction, close } from "../voice/db.mjs";
 
 export { isEnabled, close };
@@ -213,19 +213,19 @@ export async function readStories() {
 }
 
 /**
- * Live boss takes for one language: what the pack's lookup lists. lineId is boss:{map}:{key}.
+ * Live boss clips for one language, a team's takes or a voice actor team's recordings: what the pack's lookup lists. lineId is boss:{map}:{key}.
  * `text` is what its pack shows: the words the take was voiced from, else the story's today.
  */
 export async function readLiveTakes(lang) {
   const { rows } = await query(
-    `select t."lineId", t."file", t."durationSec", t."wordTimes", t."spokenHash",
-            coalesce(t."shownText", l."text") as "text"
-       from "take" t
-       left join "boss" b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
-       left join "boss_line" l on l."bossId" = b."id" and l."lang" = t."lang" and l."isCurrent"
-      where t."source" = 'bosses' and t."lang" = $1 and t."isCurrent"
-        -- the release's team, else the one with plain packs, so a build outside a release reads what it always did
-        and t."teamId" = ${releaseTeamSql("$1")}`,
+    `select c."lineId", c."file", c."durationSec", c."wordTimes", t."spokenHash",
+            coalesce(c."shownText" #>> '{}', l."text") as "text"
+       from ${releaseClipsSql("'bosses'", "$1")} c
+       -- What only a take records, for a take: a recording was cut from no text.
+       left join "take" t on not c."recorded" and t."source" = 'bosses' and t."lang" = $1 and t."file" = c."file"
+                         and t."isCurrent" and t."teamId" = ${releaseTeamSql("$1")}
+       left join "boss" b on c."lineId" = 'boss:' || b."map" || ':' || b."key"
+       left join "boss_line" l on l."bossId" = b."id" and l."lang" = $1 and l."isCurrent"`,
     [lang],
   );
   return rows;

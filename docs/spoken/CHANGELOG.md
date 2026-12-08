@@ -4,12 +4,24 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **A team's voice pack you haven't added is named once in chat,** with a link to Language in Spoken's
+  settings, where adding it makes it play. *([rusty-key](https://github.com/rusty-key))*
+- **In DialogueUI's book view, the dots before Stopped and the waiting count show again.**
+  *([rusty-key](https://github.com/rusty-key))*
 - **Subtitles no longer turn the page at three dots (...) mid-sentence.**
   *([Golden007-prog](https://github.com/Golden007-prog))*
 - **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
   *([rusty-key](https://github.com/rusty-key))*
 - **The Compendium's list shows the professions window's background on Forever.**
   *([Nucabe](https://github.com/Nucabe))*
+- **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
+  after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
+  voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
+- **Addon authors can ship content packs:** an addon marked `X-Spoken-Content` brings dungeons, bosses, books
+  and places through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken starts folded in Settings, AddOns, like other addons.** With the controller UI on, its pages
+  are still listed under it. *([anon1231823](https://github.com/anon1231823))*
 
 ## 3.13.2 — 2026-11-27
 

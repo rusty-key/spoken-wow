@@ -159,7 +159,8 @@ export const S_ZH: Dict = {
     confirmAll: (n: number, size: string, lang: string) => `要安装 ${lang} 的 ${n} 个语音包吗？大约需要下载 ${size}。`,
     confirmInstall: '安装',
     nothingReleased: '还没有发布任何语音包。',
-    whatsNew: '更新内容'
+    whatsNew: '更新内容',
+    donate: '捐助'
   },
   community: {
     title: '社区语音包',
@@ -291,6 +292,7 @@ export const S_ZH: Dict = {
     openRelease: '打开发布页',
     releaseHint: '配置商店后，“发布”会出现在“社区”旁边：CurseForge 需要令牌和至少一个项目 id，GitHub 需要令牌和一个仓库。',
     signedInAs: (email: string) => `已登录：${email}`,
+    forgetsOnQuit: '系统密钥环不可用，因此退出 Spoken Manager 后需要重新登录。',
     curseforge: 'CurseForge',
     github: 'GitHub',
     token: '令牌',

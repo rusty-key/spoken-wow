@@ -55,10 +55,13 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
+/** `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing. */
 export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section,
+  ai,
 }: {
   section: ExplorerSection<L, F>;
+  ai: boolean;
 }) {
   const { source, api, nameOf } = section;
   const t = useUiText();
@@ -81,7 +84,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // to regenerate it, so editing and regenerating are asked separately. Triage goes with
   // editing -- reading a report and fixing the text it is about are one job.
   const may = useCan();
-  const canRegenerate = may("regenerate");
+  const canRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canEdit = may("text");
   const canTriage = triages(may);
   // A line's name in this language, written as its own version in entity_name, and the line
@@ -632,7 +637,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
 
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
-  const showMadeBy = result?.madeBy !== undefined;
+  // A voice actor team's lines have recordings, not takes, so no take state and no voice.
+  const showTakes = ai;
+  const showMadeBy = ai && result?.madeBy !== undefined;
   const showRecordings = result?.recordable === true;
 
   return (
@@ -710,7 +717,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
               <col className="w-12" />
               <col />
               <col className="w-64" />
-              <col className="w-36" />
+              {showTakes && <col className="w-36" />}
               {showMadeBy && <col className="w-36" />}
               {showRecordings && <col className="w-28" />}
               <col className="w-48" />
@@ -722,7 +729,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 </th>
                 <th>{section.labels.text}</th>
                 <th>{section.labels.name}</th>
-                <th>{t.catalogue.columns.audio}</th>
+                {showTakes && <th>{t.catalogue.columns.audio}</th>}
                 {showMadeBy && <th>{t.catalogue.columns.madeBy}</th>}
                 {showRecordings && <th>{t.catalogue.columns.voiceActor}</th>}
                 <th>
@@ -740,7 +747,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                   <GroupHeader
                     section={section}
                     line={line}
-                    columns={5 + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
+                    columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                     onNarrow={(l) => updateFilters({ mapID: l.mapID })}
                     href={(l) => filtersHref({ mapID: l.mapID })}
                   />
@@ -749,10 +756,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 section={section}
                 line={withEdits(line)}
                 current={line.id === current?.id}
+                showTakes={showTakes}
                 showMadeBy={showMadeBy}
                 showRecordings={showRecordings}
                 onRecordingChanged={(l) => void refreshRows([l.id])}
                 canRegenerate={canRegenerate}
+                canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
                 onPlay={play}

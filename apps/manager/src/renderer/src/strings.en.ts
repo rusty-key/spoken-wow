@@ -163,7 +163,9 @@ export const S_EN = {
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
     nothingReleased: 'No voice packs have been released yet.',
-    whatsNew: "What's New"
+    whatsNew: "What's New",
+    /** A link to the donation page of the team that released a pack. */
+    donate: 'Donate'
   },
   community: {
     title: 'Community Voice Packs',
@@ -298,6 +300,7 @@ export const S_EN = {
     openRelease: 'Open Release',
     releaseHint: 'Release appears next to Community once a store is set up: CurseForge needs a token and at least one project id, GitHub a token and a repository.',
     signedInAs: (email: string) => `Signed in as ${email}`,
+    forgetsOnQuit: 'Your system’s keyring is not available, so you will need to sign in again after you quit Spoken Manager.',
     curseforge: 'CurseForge',
     github: 'GitHub',
     token: 'Token',

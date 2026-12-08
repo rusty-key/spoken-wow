@@ -32,8 +32,9 @@ function n(value: number): string {
  * Sits above the player rather than replacing it, because a batch takes minutes and the
  * point of watching is to play the lines as they land.
  *
- * It shows the whole queue, not this tab's work: Stop reaches every batch the viewer may
- * stop, and each person's queue is listed so a waiting batch says why it has not started.
+ * It shows the viewer's teams' queue (a site admin's, every team's), not this tab's work: Stop
+ * reaches every batch the viewer may stop, and each person's queue is listed so a waiting batch
+ * says why it has not started.
  *
  * The cost shown is the real one, summed from what ElevenLabs charged each line, not the
  * estimate the dialog offered - so an estimate that was wrong is visible rather than quietly
@@ -111,7 +112,7 @@ export default function RegenerationPanel({
   const pauses = snapshot.paused ?? [];
   // Paused rather than regenerating once the pause has taken hold: nothing left in flight.
   // Until then the jobs it let finish are still running, and the spinner says so.
-  // From the whole queue: a pause in another team's language holds work the counts include.
+  // Wider than `pauses`: a pause outside a site owner's pick holds work the counts include.
   const paused = active && (snapshot.pausedAnywhere ?? pauses.length > 0) && running === 0;
 
   return (

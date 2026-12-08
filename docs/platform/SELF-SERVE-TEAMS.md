@@ -239,4 +239,4 @@ site. The rest of phase 2 is distribution and stays out.
 
 - A later migration sets language `name`, `native`, `bcp47` and `provider` NOT NULL once no pre-0109 release runs.
 - The CLI `apps/web/scripts/seed-voice-sources.mts` knows only the built-in languages; it does not load the registry.
-- The queue panel's counts, failures and cursor still cut at the latest dismissal mark of any team, so one team's dismissal clears another's counts.
+- A site admin's queue panel still cuts its counts, failures and cursor at the latest dismissal mark of any team. Everyone else's panel shows only their own teams' work, cut at those teams' marks.

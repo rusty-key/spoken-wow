@@ -44,6 +44,16 @@ describe('productsFor', () => {
     expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('icon')
   })
 
+  it("gives a product its team's donation page, and a quests bundle its first side's", () => {
+    const donation = 'https://ko-fi.com/stimmen'
+    const quests = Object.fromEntries(Object.entries(sides('deDE', '_stimmen', STIMMEN)).map(([folder, entry]) => [folder, { ...entry, donation }]))
+    const products = productsFor(listing({ ...quests, SpokenBossesAudio_deDE: { ...at('deDE', 'bosses', null, null), donation } }))
+    expect(products.find((p) => p.id === 'bosses-audio-deDE')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'quests-audio-deDE-stimmen')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'quests-audio-horde-deDE-stimmen')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('donation')
+  })
+
   it("fills a table product's team from its folder", () => {
     const official = { slug: 'deutsch', name: 'Deutsch', official: true }
     const products = productsFor(listing({ SpokenBossesAudio_deDE: at('deDE', 'bosses', null, official) }))

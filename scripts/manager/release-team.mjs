@@ -25,8 +25,9 @@ export async function releaseTeam(db, lang, slug = null) {
   );
   if (languages.length === 0) throw new Error(`${lang} is not a language`);
   const { rows } = await db.query(
-    `select t."id", t."slug", t."name", t."official", tl."packName"
+    `select t."id", t."slug", t."name", t."official", t."kind", tl."packName", d."url" as "donation"
        from "team" t join "team_language" tl on tl."teamId" = t."id"
+       left join "pack_donation" d on d."teamId" = t."id" and d."lang" = tl."lang"
       where tl."lang" = $1 and ($2::text is null or t."slug" = $2)`,
     [lang, slug],
   );
@@ -40,14 +41,21 @@ export async function releaseTeam(db, lang, slug = null) {
     name: team.name,
     official: team.official,
     packName: team.packName,
+    kind: team.kind,
+    donation: team.donation,
     authors: await teamAuthors(db, team.id, lang),
     language: { code: language.code, name: language.name, native: language.native, client: language.client },
   };
 }
 
+/** The accounts the maintainers test with, named "Test" or "Test <something>". */
+const TEST_NAME = /^test\b/i;
+
 /**
  * The names the Manager credits a team's packs in `lang` to: its members there, admins first, then
- * by who joined first. A name left blank or an account banned now is not credited.
+ * by who joined first. A name left blank, an account banned now, a test account ("Test", "test 2")
+ * and a voice actor who holds nothing but `record` are not credited: actors are credited on their
+ * own overlay pack, and did not make the generated narration.
  */
 export async function teamAuthors(db, teamId, lang) {
   const { rows } = await db.query(
@@ -56,11 +64,24 @@ export async function teamAuthors(db, teamId, lang) {
       where m."teamId" = $1 and m."lang" = $2
         and not (coalesce(u."banned", false) and (u."banExpires" is null or u."banExpires" > now()))
       group by u."id", u."name"
+     having bool_or(m."capability" <> 'record')
       order by bool_or(m."capability" = 'admin') desc, min(m."grantedAt"), u."name"`,
     [teamId, lang],
   );
   // JavaScript's trim, not btrim: a name of ideographic spaces is blank too.
-  return rows.map(({ name }) => name.trim()).filter(Boolean);
+  return rows.map(({ name }) => name.trim()).filter((name) => name && !TEST_NAME.test(name));
+}
+
+/**
+ * The actors a voice actor team's pack of `section` in `lang` credits: whoever made a recording it
+ * ships, once each, in the order they first recorded one of those.
+ */
+export async function liveActors(db, section, lang, teamId) {
+  const { rows } = await db.query(
+    `select "credit" from live_clip($1, $2, $3::uuid) where "recorded" group by "credit" order by min("createdAt"), "credit"`,
+    [section, lang, teamId],
+  );
+  return rows.map(({ credit }) => credit);
 }
 
 /**
