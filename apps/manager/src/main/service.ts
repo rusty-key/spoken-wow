@@ -779,15 +779,13 @@ export class ManagerService {
       }
     }
     const previous = this.settings
-    const next = { ...previous, ...clean }
+    this.settings = { ...this.settings, ...clean }
+    setMainLanguage(this.settings.uiLanguage)
     try {
-      saveSettings(this.opts.dataPath, next)
+      saveSettings(this.opts.dataPath, this.settings)
     } catch (err) {
       log('Could not save the settings:', err)
-      if (next.contributionName !== previous.contributionName) throw err
     }
-    this.settings = next
-    setMainLanguage(next.uiLanguage)
     this.sharingChanged(previous.sharing)
     if (!previous.autoUpdateContent && this.settings.autoUpdateContent) void this.ready.then(() => this.autoUpdate())
     this.opts.settingsChanged?.(this.settings, previous)

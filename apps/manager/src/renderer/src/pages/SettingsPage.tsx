@@ -5,6 +5,7 @@ import { api, errorText } from '../api'
 import { GameIcon } from '../components/Brand'
 import { Select, Switch } from '../components/Controls'
 import { useAddGame } from '../components/EmptyGames'
+import { Field } from '../components/ContributorField'
 import { RestartButton } from '../components/RestartButton'
 import { IconChevron, IconChevronRight, IconDownload, IconGames, IconGear, IconHeart, IconInfo, IconRefresh, IconUser } from '../components/Icons'
 import type { SendResult, Settings, UiLanguage } from '@shared/types'
@@ -380,23 +381,24 @@ function SharingSection(): ReactNode {
         e.preventDefault()
         void saveName()
       }}>
-        <label className="field-label" htmlFor="contribution-name">{S.sharingName.label}</label>
-        <div className="path-line">
-          <input
-            id="contribution-name"
-            className="input"
-            autoComplete="off"
-            aria-describedby="contribution-name-help"
-            maxLength={CONTRIBUTION_NAME_MAX_LENGTH}
-            value={name}
-            disabled={savingName}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button type="submit" className="btn" disabled={!nameChanged || savingName}>
-            {S.contributor.save}
-          </button>
-        </div>
-        <p id="contribution-name-help" className="settings-text">{S.sharingName.text}</p>
+        <Field label={S.sharingName.label} text={S.sharingName.text}>
+          {(id) => (
+            <div className="path-line">
+              <input
+                id={id}
+                className="input"
+                autoComplete="off"
+                maxLength={CONTRIBUTION_NAME_MAX_LENGTH}
+                value={name}
+                disabled={savingName}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button type="submit" className="btn" disabled={!nameChanged || savingName}>
+                {S.contributor.save}
+              </button>
+            </div>
+          )}
+        </Field>
         {nameError && <p className="text-error" role="alert">{nameError}</p>}
       </form>
       <p className="settings-text" role="status">
