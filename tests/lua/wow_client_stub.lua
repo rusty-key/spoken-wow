@@ -777,6 +777,12 @@ world.inCombat = false
 function _G.UnitAffectingCombat() return world.inCombat end
 function _G.GetSubZoneText() return world.subZone or "" end
 function _G.GetRealZoneText() return world.zone or "" end
+function _G.GetZoneText() return world.zone or "" end
+-- The client's minimap names the area, else the zone.
+function _G.GetMinimapZoneText()
+    return world.minimap or (world.subZone ~= nil and world.subZone ~= "" and world.subZone) or world.zone or ""
+end
+function _G.IsInInstance() return world.inInstance == true end
 -- Defaults to 1: the login greeting's one exception is a brand-new character, so a test
 -- that says nothing about the level is testing that case.
 function _G.UnitLevel() return world.playerLevel or 1 end
@@ -803,6 +809,7 @@ function M.SetZone(t)
     world.playerMapID = t.map
     world.zone = t.zone
     world.subZone = t.subzone
+    world.minimap = t.minimap
     world.posX = t.x
     world.posY = t.y
 end

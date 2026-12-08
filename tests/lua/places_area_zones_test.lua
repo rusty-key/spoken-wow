@@ -140,6 +140,15 @@ Expect("...the visit recorded in Alterac Mountains, where it is found",
     "true|true")
 Expect("...which finds Alterac Mountains too", Z:IsFound(ALTERAC), true)
 
+-- Where Forever names the place on the minimap only.
+Z = Boot({ map = ALTERAC, zone = "Alterac Mountains", subzone = "", minimap = "Strahnbrad" })
+Z:Set("autoplayExplored", true)
+stub.Advance(2)
+stub.FireEvent("ZONE_CHANGED")
+clip = Spoken:GetCurrent()
+Expect("standing where only the minimap names Strahnbrad plays its story", clip and clip.key, "s:1424:strahnbrad")
+Expect("...and records the visit", SpokenPlacesCharacter.visited["1416/strahnbrad"], true)
+
 Z = Boot(STRAHNBRAD)
 SlashCmdList["SPOKENPLACES"]("play")
 clip = Spoken:GetCurrent()
@@ -210,6 +219,8 @@ end
 _G.UISpecialFrames = _G.UISpecialFrames or {}
 _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
 _G.GetSubZoneText = function() return "" end
+-- The minimap reads the stub's world, which the playback tests above left standing in Southshore.
+stub.SetZone({})
 _G.tinsert = _G.tinsert or table.insert
 _G.GameFontHighlight = _G.GameFontHighlight or { GetFont = function() return "font.ttf", 12 end }
 _G.hooksecurefunc = _G.hooksecurefunc or function() end
@@ -286,22 +297,19 @@ local function Click(label) local row = RowFor(label); row.scripts.OnClick(row);
 local function Total(label) return RowFor(label).count.text:match("/(%d+)") end
 
 -- Forever names some places on the minimap only: the subzone is blank there.
-_G.IsInInstance = function() return false end
-_G.GetMinimapZoneText = function() return "Strahnbrad" end
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "", minimap = "Strahnbrad" })
 Z.GetPlayerMapID = function() return ALTERAC end
 Z:ToggleLoreWindow(); Shown()
 Expect("standing where only the minimap names Strahnbrad the tab opens on its row",
     tostring(RowFor("Strahnbrad") and RowFor("Strahnbrad").selected) .. "|" .. page.title.text, "true|Strahnbrad")
 Z:ToggleLoreWindow()
-local mapName = Z.GetMapName
-Z.GetMapName = function() return "Alterac Mountains" end
-_G.GetMinimapZoneText = function() return "Alterac Mountains" end
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "" })
 Expect("...but the minimap naming the zone itself is no area", Z:CurrentSubZone(), "")
-Z.GetMapName = mapName
-_G.GetMinimapZoneText = function() return "Strahnbrad" end
-_G.IsInInstance = function() return true end
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "", minimap = "Strahnbrad" })
+stub.world.inInstance = true
 Expect("...nor is its name inside an instance, where it names the instance", Z:CurrentSubZone(), "")
-_G.IsInInstance, _G.GetMinimapZoneText = nil, nil
+stub.world.inInstance = nil
+stub.SetZone({})
 
 -- Standing in Strahnbrad, the tab opens on its row.
 Z.GetPlayerMapID = function() return ALTERAC end
