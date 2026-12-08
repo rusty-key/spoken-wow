@@ -179,6 +179,49 @@ describe('parseIndexV2', () => {
     expect(index.packs.SpokenBossesAudio_deDE?.authors).toHaveLength(50)
   })
 
+  it("reads a release's notes, and loses notes that are not text or too long without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, notes: '**Westfall** is spoken now.' },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', notes: 7 },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', notes: 'x'.repeat(5001) }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.notes).toBe('**Westfall** is spoken now.')
+    expect(index.packs.SpokenReadablesAudio_deDE).toBeDefined()
+    expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('notes')
+    expect(index.packs.SpokenBossesAudio_deDE).not.toHaveProperty('notes')
+  })
+
+  it("reads a pack's icon, and loses one that is not a hash without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, icon: 'a'.repeat(64) },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', icon: '../index.json' }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.icon).toBe('a'.repeat(64))
+    expect(index.packs.SpokenReadablesAudio_deDE).toBeDefined()
+    expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('icon')
+  })
+
+  it("reads a pack's donation page, and loses one that is no https address without losing the pack", () => {
+    const good = { ...entry, lang: 'deDE', section: 'places', pack: null, team: null, authors: [] }
+    const index = parseIndexV2(
+      v2({
+        SpokenPlacesAudio_deDE: { ...good, donation: 'https://ko-fi.com/stimmen' },
+        SpokenReadablesAudio_deDE: { ...good, section: 'readables', donation: 'javascript:alert(1)' },
+        SpokenBossesAudio_deDE: { ...good, section: 'bosses', donation: 'http://ko-fi.com/stimmen' }
+      })
+    )
+    expect(index.packs.SpokenPlacesAudio_deDE?.donation).toBe('https://ko-fi.com/stimmen')
+    expect(index.packs.SpokenReadablesAudio_deDE).toBeDefined()
+    expect(index.packs.SpokenReadablesAudio_deDE).not.toHaveProperty('donation')
+    expect(index.packs.SpokenBossesAudio_deDE).not.toHaveProperty('donation')
+  })
+
   it('drops a language it cannot name', () => {
     const languages = { jaJP: { name: 'Japanese' }, xx: { name: 'X', native: 'X' }, koKR: { name: 'Korean', native: '한국어' } }
     expect(parseIndexV2(v2({}, languages)).languages).toEqual({ koKR: { name: 'Korean', native: '한국어' } })

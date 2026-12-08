@@ -34,6 +34,26 @@ describe('productsFor', () => {
     expect(products).toHaveLength(PRODUCTS.length + 1)
   })
 
+  it("gives a product its pack's icon, and a quests bundle its first side's", () => {
+    const icon = (sha: string) => (entry: ReturnType<typeof at>) => ({ ...entry, icon: sha.repeat(64) })
+    const quests = Object.fromEntries(Object.entries(sides('deDE', '_stimmen', STIMMEN)).map(([folder, entry], i) => [folder, icon(String(i))(entry)]))
+    const products = productsFor(listing({ ...quests, SpokenBossesAudio_deDE: icon('b')(at('deDE', 'bosses', null, null)) }))
+    expect(products.find((p) => p.id === 'bosses-audio-deDE')?.icon).toBe('b'.repeat(64))
+    expect(products.find((p) => p.id === 'quests-audio-deDE-stimmen')?.icon).toBe('0'.repeat(64))
+    expect(products.find((p) => p.id === 'quests-audio-horde-deDE-stimmen')?.icon).toBe('1'.repeat(64))
+    expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('icon')
+  })
+
+  it("gives a product its team's donation page, and a quests bundle its first side's", () => {
+    const donation = 'https://ko-fi.com/stimmen'
+    const quests = Object.fromEntries(Object.entries(sides('deDE', '_stimmen', STIMMEN)).map(([folder, entry]) => [folder, { ...entry, donation }]))
+    const products = productsFor(listing({ ...quests, SpokenBossesAudio_deDE: { ...at('deDE', 'bosses', null, null), donation } }))
+    expect(products.find((p) => p.id === 'bosses-audio-deDE')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'quests-audio-deDE-stimmen')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'quests-audio-horde-deDE-stimmen')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('donation')
+  })
+
   it("fills a table product's team from its folder", () => {
     const official = { slug: 'deutsch', name: 'Deutsch', official: true }
     const products = productsFor(listing({ SpokenBossesAudio_deDE: at('deDE', 'bosses', null, official) }))

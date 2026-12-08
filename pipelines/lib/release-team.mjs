@@ -1,4 +1,4 @@
-// The team whose live takes a build reads. A release names it in SPOKEN_RELEASE_TEAM
+// The team whose live clips a build reads. A release names it in SPOKEN_RELEASE_TEAM
 // (scripts/manager/release.mjs), so a team's pack is built from its own takes and never from
 // another's; a build outside a release reads the team with the language's plain packs, and a
 // language with none reads no team. Each builder's query is a string handed to psql or pg, so the
@@ -27,6 +27,14 @@ export function releaseTeamSql(langExpr, env = process.env) {
 }
 
 /**
+ * SQL for the clips a build of `langExpr`'s pack of `sourceExpr` reads, one row per file
+ * (live_clip, migration 0157): its team's current takes, or a voice actor team's live recordings.
+ */
+export function releaseClipsSql(sourceExpr, langExpr, env = process.env) {
+  return `live_clip(${sourceExpr}, ${langExpr}, ${releaseTeamSql(langExpr, env)})`;
+}
+
+/**
  * The team a script run by hand reads in `lang`, with its pack name there: the one `slug` names
  * (its --team), else the one with plain packs. Throws rather than read nothing when there is none.
  */
@@ -47,4 +55,17 @@ export function scriptTeam(database, lang, slug = null) {
 /** scriptTeam's id. */
 export function scriptTeamId(database, lang, slug = null) {
   return scriptTeam(database, lang, slug).id;
+}
+
+/**
+ * The encoding profile the build of `lang`'s pack ships: its team's packProfile (`team`, else the
+ * release's), else ogg-q0-44k, which is also what a database from before migration 0146 has.
+ */
+export function packProfile(database, lang, team = null, env = process.env) {
+  if (team && !UUID.test(team)) throw new Error(`${team} is not a team id`);
+  const psql = (sql) =>
+    execFileSync("psql", [database, "-tAX", "-v", "ON_ERROR_STOP=1", "-v", `lang=${lang}`, "-f", "-"], { input: sql, encoding: "utf8" }).trim();
+  const column = psql(`select 1 from information_schema.columns where table_name = 'team' and column_name = 'packProfile'`);
+  if (!column) return "ogg-q0-44k";
+  return psql(`select coalesce((select "packProfile" from "team" where "id" = ${team ? `'${team}'::uuid` : releaseTeamSql(`:'lang'`, env)}), 'ogg-q0-44k')`);
 }

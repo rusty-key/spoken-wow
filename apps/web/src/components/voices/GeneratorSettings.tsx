@@ -284,3 +284,25 @@ export function FishSettingsForm({
     </div>
   );
 }
+
+/** VoiceStudio's model and concurrency are part of the connection, set on /profile. */
+export function VoiceStudioSettings({ model }: { model: string | null }) {
+  return (
+    <div className="space-y-2 text-sm">
+      <p>
+        {model ? (
+          <>
+            Uses your VoiceStudio service with model <code>{model}</code>.
+          </>
+        ) : (
+          "Uses your own VoiceStudio service."
+        )}{" "}
+        Voice profiles must use Spoken&apos;s names: <code>race-gender-flavor</code> in English
+        and <code>race-gender-flavor@locale</code> for translated voices.
+      </p>
+      <p className="text-muted-foreground text-xs">
+        Its address, key, model and concurrency are set on your profile.
+      </p>
+    </div>
+  );
+}

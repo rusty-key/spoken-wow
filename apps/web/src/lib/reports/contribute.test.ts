@@ -170,4 +170,33 @@ describe("contributeReport", () => {
     expect(outcome.ok).toBe(false);
     expect(await count()).toBe(before);
   });
+
+  it("takes a correction without a token the moderator says the line has wrongly", async () => {
+    // As zhCN q:4132:complete, whose $r stands where the game prints words of its own.
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId", "fileName", "text", "originalText")
+       values ($1, 0, 'zhCN', 1, true, 'extracted', 'complete', $3, $2, '你是个不平凡的$r，$N。', '你是个不平凡的$r，$N。')`,
+      [lineId, `${quest}-complete`, quest],
+    );
+    const filed = await report("你真是个了不起的人物，$N。");
+    const submission = reportSubmission({ ...filed, context: { ...filed.context!, fields: { ...fields, locale: "zhCN" } } });
+    if (typeof submission === "string") throw new Error(submission);
+
+    const refused = await contributeReport(filed, "enUS", submission, ACCEPTER);
+    expect(refused).toMatchObject({ ok: false, reason: "refused", dropped: ["$R"] });
+
+    const outcome = await contributeReport(filed, "enUS", submission, ACCEPTER, { drops: ["$R"] });
+    expect(outcome.ok && outcome.report.status).toBe("fixed");
+    const { rows } = await asSystem.query(
+      `select "text" from "quest_line" where "lineId" = $1 and "lang" = 'zhCN' and "isCurrent"`,
+      [lineId],
+    );
+    expect(rows).toEqual([{ text: "你真是个了不起的人物，$N。" }]);
+    // The retry is the same player's text, already stored by the refused accept.
+    const { rows: counted } = await asSystem.query(`select "count" from "contribution" where "dedup" = $1`, [
+      submission.dedup,
+    ]);
+    expect(counted).toEqual([{ count: 1 }]);
+  });
 });

@@ -230,7 +230,7 @@ function Options:LanguageName(code)
 end
 
 --- A voice's name: its language's, as `LanguageName` gives it ("Deutsch"), or for a team's voice
---- with the team's name after it ("Deutsch · Stimmen"). `menu` names the language as
+--- with the team's name after it ("Deutsch • Stimmen"). `menu` names the language as
 --- `MenuLanguageName` does, for a row drawn in `LanguageFace`.
 function Options:VoiceName(code, menu)
     local lang, team = Languages:SplitVoice(code)
@@ -238,7 +238,7 @@ function Options:VoiceName(code, menu)
     local name = menu and self:MenuLanguageName(lang) or self:LanguageName(lang)
     if not team then return name end
     local voice = Languages:Voice(code)
-    return format(L.OPT_VOICE_TEAM_FMT, name, voice and voice.teamName or team)
+    return name .. " " .. SEPARATOR .. " " .. (voice and voice.teamName or team)
 end
 
 --- The name a menu entry shows, for a menu that draws it in `LanguageFace`: its own where only the
@@ -336,12 +336,18 @@ local LINKS = {
 }
 Options.LINKS = LINKS
 
+local DONATION_ICON = [[Interface\Icons\INV_Misc_Coin_01]]
+
 function Options:AddLinks(layout)
     layout:Section(L.OPT_LINKS_TITLE)
     local frames = {}
     for _, link in ipairs(LINKS) do
         table.insert(frames, layout:Link({ icon = link.icon, title = link.name or L[link.nameKey], url = link.url,
             tooltip = L.OPT_LINKS_TIP }))
+    end
+    for _, donation in ipairs(Languages:Donations()) do
+        table.insert(frames, layout:Link({ icon = DONATION_ICON, title = L.OPT_LINKS_DONATE:format(donation.name),
+            url = donation.url, tooltip = L.OPT_LINKS_TIP }))
     end
     return frames
 end
@@ -422,7 +428,7 @@ function Options:StyleCard(style)
     local narrator = Narrators.byId[style]
     if narrator then
         local picture = narrator.picture
-        return { value = style, title = format(L.NARRATOR_CARD_FMT, narrator.title, Narrators:Source(style)),
+        return { value = style, title = narrator.title .. " |cff8a8a8a" .. SEPARATOR .. " " .. Narrators:Source(style) .. "|r",
             text = narrator.description,
             art = picture and function(art, w, h)
                 local texture = art:CreateTexture(nil, "ARTWORK")
@@ -1702,11 +1708,15 @@ function Options:Setup()
     -- under it (Options:RegisterPage).
     FitScroller()
     self.category = Settings.RegisterCanvasLayoutCategory(panel, "Spoken")
-    -- Only a mouse can click the game's + that unfolds an entry, so Spoken's pages start listed.
-    self.category:SetExpanded(true)
     ForController(panel, panel.layout)
-    if _G.SettingsPanel and _G.SettingsPanel.FocusContainer then
-        hooksecurefunc(_G.SettingsPanel, "FocusContainer", SelectFirstRow)
+    local settings = _G.SettingsPanel
+    if settings then
+        if settings.FocusContainer then hooksecurefunc(settings, "FocusContainer", SelectFirstRow) end
+        -- The controller cannot press the game's + that unfolds an entry, so under its UI Spoken's
+        -- pages start listed. Checked as the window opens: the controller UI can be turned on in play.
+        settings:HookScript("OnShow", function()
+            if Layout.IsGamepadUI() then self.category:SetExpanded(true) end
+        end)
     end
     Settings.RegisterAddOnCategory(self.category)
     if not pagesHeld then self:ReleasePages() end

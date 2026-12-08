@@ -175,7 +175,7 @@ Expect("...a city's card opened inside its zone's", RowFor("Elwynn Forest").row.
 Expect("...the zone landed on before still open beside it", RowFor("Westfall").row.open, true)
 Reopen(9002)
 Expect("...where their zone has nothing to read, their continent's banner", panel.page.title.text, "Kalimdor")
-Expect("...its page in Azeroth, with what is found of it", panel.page.sub.text.text:match("^In Azeroth · %d+ of %d+ found$") ~= nil, true)
+Expect("...its page in Azeroth, with what is found of it", panel.page.sub.text.text:match("^In Azeroth • %d+ of %d+ found$") ~= nil, true)
 Reopen(9003)
 Expect("...on no continent, the first continent's", panel.page.title.text, "Eastern Kingdoms")
 _G.GetInstanceInfo = function() return "Hollow Vault", "party", 1, "Normal", 5, 0, false, 9101 end
@@ -189,6 +189,8 @@ Expect("...inside one with nothing to read, on the zone", panel.page.title.text,
 _G.GetInstanceInfo = nil
 Reopen(9003)
 Expect("the list sits on the professions list's background", panel.inset.Bg.atlas, "Professions-background-summarylist")
+Expect("...untiled, since a tiled atlas draws as a single pixel", panel.inset.Bg.horizTile, false)
+Expect("...in either direction", panel.inset.Bg.vertTile, false)
 do
     local bar
     for _, child in ipairs(panel.inset.children or {}) do
@@ -273,7 +275,7 @@ Expect("...a city inside the zone around it, not beside it", Has(list, "Stormwin
 Expect("...the readables after the continents, a banner each: those found across Azeroth and those of no known origin",
     RowFor(L.GROUP_WIDE).row.style == "banner" and RowFor(L.GROUP_UNKNOWN).row.style, "banner")
 Expect("...each zone's card counting what is found out of all, its city's included",
-    RowFor("Elwynn Forest").count.text:match("^1/%d+ · %d+%%$") ~= nil, true)
+    RowFor("Elwynn Forest").count.text:match("^1/%d+ • %d+%%$") ~= nil, true)
 Expect("...and the seasonal events' readables, in a group of their own before them",
     Has(list, L.GROUP_EVENTS) and list:find(L.GROUP_EVENTS, 1, true) < list:find(L.GROUP_WIDE, 1, true), true)
 Click(L.GROUP_EVENTS)
@@ -309,7 +311,7 @@ Click(L.EVENT_WINTER_VEIL)
 Expect("...opening on its writings, the Winter Veil feast it once listed in the cities among them",
     Has(Shown(), "The Feast of Winter Veil") and Has(Shown(), "Metzen's Letters and Notes"), true)
 Expect("...its page named for the event, in Holidays and Events, with its count", panel.page.title.text .. "|"
-    .. panel.page.sub.text.text, L.EVENT_WINTER_VEIL .. "|" .. L.GROUP_EVENTS .. " · 0 of 2 found")
+    .. panel.page.sub.text.text, L.EVENT_WINTER_VEIL .. "|" .. L.GROUP_EVENTS .. " • 0 of 2 found")
 SpokenReadablesSettings.unlockUnfound = true
 B:RefreshReadables()
 Click("The Feast of Winter Veil")
@@ -335,7 +337,7 @@ Expect("Other Lands opens on a line for each zone on no continent", RowFor("Zeph
     and RowFor("Zephras Isle").row.style == "group" and RowFor("Zephras Isle").row.nest, 0)
 Expect("...its page its name, in Azeroth as a continent is, what is found of it, and no words",
     panel.page.title.text .. "|" .. panel.page.sub.text.text .. "|" .. panel.page.body.text.text,
-    L.GROUP_LANDS .. "|" .. L.READABLES_IN_FMT:format("Azeroth") .. " · " .. L.FOUND_FMT:format(0, 1) .. "|")
+    L.GROUP_LANDS .. "|" .. L.READABLES_IN_FMT:format("Azeroth") .. " • " .. L.FOUND_FMT:format(0, 1) .. "|")
 Expect("...and the mark where the words would be", panel.page.mark:IsShown(), true)
 Click(L.GROUP_LANDS)
 Expect("...and closes again", Has(Shown(), "Zephras Isle"), false)
@@ -426,18 +428,18 @@ do
         and At(list, "Ember Halls") < At(list, "Hollow Vault") and RowFor("Hollow Vault").row.style == "group"
         and RowFor("Hollow Vault").row.nest, 2)
     Expect("...the line's page its name in the zone, with what is found of it", panel.page.title.text .. "|"
-        .. panel.page.sub.text.text, L.GROUP_DUNGEONS .. "|" .. L.READABLES_IN_FMT:format("Cragmoor") .. " · "
+        .. panel.page.sub.text.text, L.GROUP_DUNGEONS .. "|" .. L.READABLES_IN_FMT:format("Cragmoor") .. " • "
         .. L.FOUND_FMT:format(0, 2))
     Click("Hollow Vault")
     Expect("a dungeon's card opens on its kinds of writing, closed", KindIn(L.TYPE_NOTE, 9004, 9101) ~= nil
         and KindIn(L.TYPE_NOTE, 9004, 9101).row.nest == 3 and not Has(Shown(), "Vault Ledger"), true)
     Expect("...its page in the zone of its entrance", panel.page.title.text .. "|" .. panel.page.sub.text.text,
-        "Hollow Vault|" .. L.READABLES_IN_FMT:format("Cragmoor") .. " · " .. L.FOUND_FMT:format(0, 1))
+        "Hollow Vault|" .. L.READABLES_IN_FMT:format("Cragmoor") .. " • " .. L.FOUND_FMT:format(0, 1))
     Expect("...chosen, its card alone marked", RowFor("Hollow Vault").selected == true
         and RowFor("Cragmoor").selected == false and RowFor(L.GROUP_DUNGEONS).selected == false, true)
     Press(KindIn(L.TYPE_NOTE, 9004, 9101))
     Expect("...a kind opening on its writings", Has(Shown(), "Vault Ledger") and RowFor("Vault Ledger").row.nest, 4)
-    Expect("...its page in the dungeon", panel.page.sub.text.text, L.READABLES_IN_FMT:format("Hollow Vault") .. " · "
+    Expect("...its page in the dungeon", panel.page.sub.text.text, L.READABLES_IN_FMT:format("Hollow Vault") .. " • "
         .. L.FOUND_FMT:format(0, 1))
     Press(KindIn(L.TYPE_NOTE, 9004, 9101))
     Expect("...and closing again", Has(Shown(), "Vault Ledger"), false)
@@ -520,7 +522,7 @@ Expect("...and a click on one closes it alone", tostring(RowFor("Westfall").row.
 Click("Stormwind City")
 list = Shown()
 Expect("a city's page in the zone around it, with what is found of it",
-    panel.page.sub.text.text:find(L.READABLES_IN_FMT:format("Elwynn Forest") .. " · 1 of ", 1, true), 1)
+    panel.page.sub.text.text:find(L.READABLES_IN_FMT:format("Elwynn Forest") .. " • 1 of ", 1, true), 1)
 Expect("the city opens inside its zone, its readables by what they are", Has(list, L.TYPE_PLAQUE), true)
 Expect("...the city a card inside its zone's card", RowFor("Stormwind City").row.nest, 1)
 Expect("...each kind a line of the list inside the city's card, not a card", RowFor(L.TYPE_PLAQUE).row.nest == 2
@@ -529,7 +531,7 @@ Expect("...with its plus or minus and no picture", RowFor(L.TYPE_PLAQUE).toggle:
     and not (RowFor(L.TYPE_PLAQUE).icon and RowFor(L.TYPE_PLAQUE).icon:IsShown()), true)
 Expect("...closed, as Quests' chains start", RowFor(L.TYPE_PLAQUE).row.open or Has(list, "Kurdran Wildhammer"), false)
 Click(L.TYPE_PLAQUE)
-Expect("...its page in the place that holds it", panel.page.sub.text.text:find(L.READABLES_IN_FMT:format("Stormwind City") .. " · ", 1, true), 1)
+Expect("...its page in the place that holds it", panel.page.sub.text.text:find(L.READABLES_IN_FMT:format("Stormwind City") .. " • ", 1, true), 1)
 Expect("...opened by a click on its writings", RowFor(L.TYPE_PLAQUE).row.open and Has(Shown(), "Kurdran Wildhammer"), true)
 Expect("...its writings rows inside that", RowFor("Kurdran Wildhammer").row.leaf and RowFor("Kurdran Wildhammer").row.nest, 3)
 Expect("...a readable not found greyed, with the padlock", RowFor("Ranger Captain Alleria Windrunner").row.locked, true)
@@ -1593,7 +1595,7 @@ Expect("...a click opening it on the writings under it", Has(Shown(), "An Exotic
 local kindLabel = kindRow.row.label
 kindRow = KindRow("wide", kindLabel)
 Expect("...a kind chosen, its page names it and its group", page.title.text == kindLabel
-    and page.sub.text.text:find(L.GROUP_WIDE .. " · ", 1, true) == 1, true)
+    and page.sub.text.text:find(L.GROUP_WIDE .. " • ", 1, true) == 1, true)
 Expect("...the group named as it is, not as a place a readable is in", page.sub.text.text:find(
     L.READABLES_IN_FMT:format(L.GROUP_WIDE), 1, true), nil)
 kindRow.scripts.OnClick(kindRow)

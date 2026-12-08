@@ -71,7 +71,7 @@ VERSION="${VERSION:-2.0.0}"
 # it with PACKS=all when you want the whole thing in one folder locally, which is also the fast
 # way to try an encode change.
 PACKS="${PACKS:-alliance horde shared gossip}"
-ENCODE="${ENCODE:-ogg-q0-44k}"
+ENCODE="${ENCODE:-}"
 ZIP="${ZIP:-1}"
 # Distinguishes the zips of two profiles built from the same module name, so one profile's
 # build does not overwrite another's in dist/.
@@ -114,6 +114,8 @@ if [ "$LANGUAGE" != enUS ] && [ -n "$LOCALE_TEXT" ] && [[ " $PACKS " == *" gossi
   exit 1
 fi
 pack_field() { node "$REPO/scripts/lib/packs.mjs" get quests "$LANGUAGE" "$1" "$2"; }
+# The team's profile by default, as scripts/audio/sounds.mjs wrote it beside the clips.
+ENCODE="${ENCODE:-$(cat "$STORE/encoding.txt" 2>/dev/null || echo ogg-q0-44k)}"
 
 # Transcoded clips, kept between runs. A sibling of dist/ and of the store, for the
 # reason web/src/lib/paths.ts gives about audio-history: anything living under
@@ -140,9 +142,11 @@ OGG_FLAGS=""
 case "$ENCODE" in
   ogg-q-1-22k) FORMAT=ogg; OGG_FLAGS="-q -1 --resample 22050";;
   ogg-q0-44k)  FORMAT=ogg; OGG_FLAGS="-q 0";;
+  # ogg-q0-44k through the filters scripts/lib/encodings.mjs measures for each clip.
+  ogg-q0-44k-soft) FORMAT=ogg; OGG_FLAGS="-q 0";;
   vbr-v6)      FORMAT=mp3;;
   copy)        FORMAT=mp3;;
-  *) echo "error: unknown ENCODE '$ENCODE' (expected: ogg-q-1-22k, ogg-q0-44k, vbr-v6, copy)" >&2
+  *) echo "error: unknown ENCODE '$ENCODE' (expected: ogg-q-1-22k, ogg-q0-44k, ogg-q0-44k-soft, vbr-v6, copy)" >&2
      exit 1;;
 esac
 
@@ -207,7 +211,7 @@ else
     # an incremented shell variable would die with it.
     progress="$(mktemp)"
     export CACHE="$cache" PROGRESS="$progress" TOTAL="$encoded" \
-           FORMAT="$FORMAT" OGG_FLAGS="$OGG_FLAGS"
+           FORMAT="$FORMAT" OGG_FLAGS="$OGG_FLAGS" ENCODE="$ENCODE" REPO="$REPO"
     encode_one() {
       # Via .part and mv, so an interrupted run cannot leave a truncated file under a
       # name claiming to be a complete encode of that checksum. The pid is in there too,
@@ -215,13 +219,26 @@ else
       # required with it: ffmpeg picks the muxer from the extension, and ".part" is not
       # one it knows.
       local part="$CACHE/$2.$$.part"
+      # An imported pack's master is kept as its Ogg; every other master is an mp3.
+      local in=mp3
+      head -c4 "$1" | grep -q '^OggS' && in=ogg
       if [ "$FORMAT" = ogg ]; then
+        local filter=() chain
+        if [ "$ENCODE" = ogg-q0-44k-soft ]; then
+          # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
+          chain="$(node --input-type=module -e '
+            const { filterArgs } = await import(process.argv[1]);
+            console.log((await filterArgs(process.argv[2], ["-f", process.argv[4], "-i", process.argv[3]]))[1]);
+          ' "$REPO/scripts/lib/encodings.mjs" "$ENCODE" "$1" "$in")" && [ -n "$chain" ] \
+            || { echo "error: measuring $1 for $ENCODE failed" >&2; exit 1; }
+          filter=(-af "$chain")
+        fi
         # Unquoted on purpose: OGG_FLAGS is several arguments, set by this script and
         # nothing else.
-        ffmpeg -nostdin -loglevel error -f mp3 -i "$1" -ac 1 -f wav - \
+        ffmpeg -nostdin -loglevel error -f "$in" -i "$1" ${filter[@]+"${filter[@]}"} -ac 1 -f wav - \
           | oggenc -Q $OGG_FLAGS -o "$part" -
       else
-        ffmpeg -nostdin -loglevel error -f mp3 -i "$1" \
+        ffmpeg -nostdin -loglevel error -f "$in" -i "$1" \
           -codec:a libmp3lame -q:a 6 -ac 1 -f mp3 "$part"
       fi
       mv "$part" "$CACHE/$2.$FORMAT"
@@ -251,12 +268,13 @@ else
   #
   # For an ogg pack that judgement is not available: a module ships one format, so falling
   # back to the master would strand that line on a path GetSoundPath does not write. A clip
-  # that encodes larger than its master ships larger.
+  # that encodes larger than its master ships larger. So does an imported Ogg master in an mp3
+  # pack: kept, it would ship as an Ogg named .mp3.
   kept=0
   while IFS=$'\t' read -r key kbps action rel; do
     if [ "$action" != encode ]; then
       cp "$STORE/$rel" "$staging/$rel"
-    elif [ "$FORMAT" != mp3 ] \
+    elif [ "$FORMAT" != mp3 ] || head -c4 "$STORE/$rel" | grep -q '^OggS' \
          || [ "$(wc -c <"$cache/$key.$FORMAT")" -lt "$(wc -c <"$STORE/$rel")" ]; then
       cp "$cache/$key.$FORMAT" "$staging/${rel%.mp3}.$FORMAT"
     else

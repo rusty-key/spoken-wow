@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Tabs } from "@/components/backstage/Tabs";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { langName, localeHref, type Lang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
@@ -13,22 +14,20 @@ const SECTIONS: AudioSection[] = ["quests", "places", "bosses", "readables"];
 
 /**
  * The four audio pages as one place: a title naming the language, the section tabs, and the
- * section's catalogue below. Each tab keeps the team being viewed, so switching section does not
+ * section's catalogue below. Each tab keeps the page's team, so switching section does not
  * quietly switch whose takes are shown.
  */
 export default function AudioPage({
   lang,
   section,
-  team,
   children,
 }: {
   lang: Lang;
   section: AudioSection;
-  team?: string;
   children: ReactNode;
 }) {
   const t = useUiText().pages;
-  const suffix = team ? `?team=${encodeURIComponent(team)}` : "";
+  const place = usePlace();
   return (
     <main className="bs pb-36">
       <div className="bs-wide">
@@ -44,7 +43,7 @@ export default function AudioPage({
           tabs={SECTIONS.map((each) => ({
             value: each,
             label: t.tabs[each],
-            href: localeHref(lang, `/${each}${suffix}`),
+            href: localeHref(place, `/${each}`),
           }))}
         />
       </div>

@@ -2,8 +2,27 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.3.0 — 2026-12-08
 
+- **Contributors can sign in without a system keyring.** Without one, you sign in again after
+  quitting. The Manager no longer asks for your keyring when it starts.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Voice packs link to their team's donation page:** click Donate beside a pack on the Voice Packs
+  page. *([rusty-key](https://github.com/rusty-key))*
+
+## 0.2.8 — 2026-12-02
+
+- **Settings > Sharing shows your last send as soon as the Manager starts.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **Voice packs show their icon** on the Voice Packs page, the same one the game shows in its
+  AddOns list. *([rusty-key](https://github.com/rusty-key))*
+
+## 0.2.7 — 2026-12-02
+
+- **Voice Packs shows every pack in one list, grouped by team.** A team's quests are one Quests row;
+  choose its parts with the cog. *([rusty-key](https://github.com/rusty-key))*
+- **See what's new in a voice pack:** on the Voice Packs page, click a pack's version or date.
+  Packs you send to CurseForge or GitHub carry the same notes. *([rusty-key](https://github.com/rusty-key))*
 - **Every voice pack names the people who made it,** on the Voice Packs page, the team's admins
   first. *([rusty-key](https://github.com/rusty-key))*
 - **Spoken and its voice packs show their release date when up to date,** on Home, the Spoken

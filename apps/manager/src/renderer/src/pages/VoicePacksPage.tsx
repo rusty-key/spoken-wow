@@ -1,12 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
-import { jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
+import { api } from '../api'
+import { inSequence, jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
+import { useDismiss, Switch } from '../components/Controls'
+import { IconGear } from '../components/Icons'
 import { NoGame } from '../components/EmptyGames'
+import { NotesModal } from '../components/NotesModal'
 import { PackRow } from '../components/PackRow'
 import { formatBytes, formatDate, formatNames } from '../format'
+import { questsPlan, singlePlan } from '../pack-plan'
 import { jobKey, useGame, useLanguageName, useStore } from '../store'
 import { S } from '../strings'
 import { ALL_AUTHORS, authorsOf, chosenAuthor, groupByAuthor, installAllHasWork, installAllPlan, type Author, type InstallAllPlan } from '../voices'
@@ -46,7 +52,6 @@ export function VoicePacksPage(): ReactNode {
   const inLang = voices.filter((p) => p.lang === chosen)
   const releasedInLang = releasedVoices.filter((p) => p.lang === chosen)
   const shown = [...releasedInLang, ...shelved.filter((p) => p.lang === chosen)]
-  const shownAuthors = authorsOf(shown)
   const authors = authorsOf(releasedInLang)
   const author = chosenAuthor(state.settings.voiceAuthors[chosen], authors)
   const byAuthor = (p: Product): boolean => author === ALL_AUTHORS || authors.keyOf(p) === author
@@ -68,10 +73,19 @@ export function VoicePacksPage(): ReactNode {
   const lang = languageName(chosen)
   const installAll = (): void => {
     setConfirmAll(false)
-    void (async () => {
-      for (const p of todo) await actions.install(game.id, p.id)
-    })()
+    void inSequence(
+      todo.map((p) => p.id),
+      (id) => actions.install(game.id, id)
+    )
   }
+  // A section with nothing released still shows its first product, as not released; under one team's name it would
+  // read as that team's.
+  const listed = SECTIONS.flatMap((section) => {
+    const some = shown.filter((p) => p.section === section)
+    if (some.length > 0) return some.filter(byAuthor)
+    return author === ALL_AUTHORS ? inLang.filter((p) => p.section === section).slice(0, 1) : []
+  })
+  const groups = groupByAuthor(listed, authorsOf(listed))
   const showInstallAll = chips.some((c) => c.code === chosen && withRelease.has(c.code))
 
   return (
@@ -137,29 +151,11 @@ export function VoicePacksPage(): ReactNode {
               {S.common.notReleased}. {S.voices.nothingReleased}
             </p>
           ) : (
-            <div className="sections">
-              {SECTIONS.map((section) => {
-                const all = inLang.filter((p) => p.section === section)
-                const some = shown.filter((p) => p.section === section)
-                // With nothing released, the section still shows its first product, as not released.
-                const groups = some.length > 0 ? groupByAuthor(some.filter(byAuthor), shownAuthors) : all.slice(0, 1).map((p) => ({ author: null, rows: [p] }))
-                if (groups.length === 0) return null
-                const meta = S.voices.sections[section]
-                return (
-                  <section key={section} className="card section" aria-labelledby={`sec-${section}`}>
-                    <header className="section-head">
-                      <h2 id={`sec-${section}`}>{meta.title}</h2>
-                      <p>{meta.text}</p>
-                    </header>
-                    <ul className="list">
-                      {groups.map(({ author, rows }) => (
-                        <AuthorRows key={author?.key ?? ''} heading={groups.length > 1 && author ? authorName(author) : null} rows={rows} gameId={game.id} writable={game.writable} />
-                      ))}
-                    </ul>
-                  </section>
-                )
-              })}
-            </div>
+            <ul className="card list">
+              {groups.map(({ author, rows }) => (
+                <AuthorRows key={author.key} heading={groups.length > 1 ? authorName(author) : null} rows={rows} gameId={game.id} writable={game.writable} />
+              ))}
+            </ul>
           )}
         </div>
       </section>
@@ -212,31 +208,96 @@ export function authorName(author: Author): string {
   return author.name ?? S.voices.pageAuthor
 }
 
-/** One author's rows of a section: the bundle, then the split packs. */
 function AuthorRows({ heading, rows, gameId, writable }: { heading: string | null; rows: Product[]; gameId: string; writable: boolean }): ReactNode {
-  const bundle = rows.filter((p) => p.pack === 'all' || p.pack === undefined)
-  const split = rows.filter((p) => p.pack && p.pack !== 'all')
   return (
     <>
       {heading !== null && <li className="row-label">{heading}</li>}
-      {bundle.map((p) => (
-        <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />
-      ))}
-      {split.length > 0 && (
-        <li className="row-label" aria-hidden="true">
-          {S.voices.splitHint}
-        </li>
-      )}
-      {split.map((p) => (
-        <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />
-      ))}
+      {SECTIONS.map((section) => {
+        const own = rows.filter((p) => p.section === section)
+        if (section !== 'quests') return own.map((p) => <VoiceRow key={p.id} product={p} gameId={gameId} writable={writable} />)
+        const bundle = own.find((p) => p.pack === 'all') ?? null
+        const sides = own.filter((p) => p.pack !== 'all')
+        // Keyed by its products: another language's row must not inherit these ticks.
+        if (sides.length > 0) return <QuestsRow key={sides.map((p) => p.id).join()} bundle={bundle} sides={sides} gameId={gameId} writable={writable} />
+        return bundle && <VoiceRow key={bundle.id} product={bundle} gameId={gameId} writable={writable} />
+      })}
     </>
   )
 }
 
 function packName(p: Product): string {
-  if (p.section === 'quests' && p.pack) return S.voices.packNames[p.pack]
+  if (p.section === 'quests' && p.pack && p.pack !== 'all') return S.voices.packNames[p.pack]
   return S.voices.sections[p.section ?? 'quests'].title
+}
+
+function QuestsRow({ bundle, sides, gameId, writable }: { bundle: Product | null; sides: Product[]; gameId: string; writable: boolean }): ReactNode {
+  const { state } = useStore()
+  const status = (id: string): ProductStatus | undefined => statusOf(state, gameId, id)
+  // Null until the player ticks something, so the ticks follow statuses that arrive late.
+  const [edited, setEdited] = useState<ReadonlySet<string> | null>(null)
+  const plan = questsPlan(bundle, sides, edited, status, (id) => !!latestOf(state, gameId, id))
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  const popRef = useRef<HTMLSpanElement>(null)
+  useDismiss(popRef, open, close)
+
+  const lead = plan.viaBundle && bundle ? bundle : (plan.chosen[0] ?? sides[0]!)
+  const bytes = (ps: readonly Product[]): number => ps.reduce((sum, p) => sum + (latestOf(state, gameId, p.id)?.assetSize ?? 0), 0)
+  const size = bytes(plan.viaBundle && bundle ? [bundle] : plan.chosen)
+  const progress = !plan.present ? S.voices.notInstalled : plan.installed.length === plan.chosen.length ? null : S.voices.partsInstalled(plan.installed.length, plan.chosen.length)
+  const toggle = (id: string, on: boolean): void => {
+    const next = new Set(plan.ticked)
+    if (on) next.add(id)
+    else next.delete(id)
+    setEdited(next)
+  }
+
+  return (
+    <PackRow
+      gameId={gameId}
+      writable={writable}
+      plan={plan}
+      icon={lead.icon}
+      title={
+        <span className="row-title-parts">
+          {S.voices.sections.quests.title}
+          {!plan.whole && <span className="row-parts">{plan.chosen.map(packName).join(', ')}</span>}
+          <span className="parts" ref={popRef} onKeyDown={(e) => e.key === 'Escape' && close()}>
+            <button type="button" className="icon-btn icon-btn-sm" aria-label={S.voices.parts} title={S.voices.parts} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <IconGear size={15} />
+            </button>
+            {open && (
+              <span className="parts-pop" role="group" aria-label={S.voices.parts}>
+                {sides.map((p) => {
+                  const on = plan.ticked.has(p.id)
+                  const installed = plan.partState(p) !== 'not-installed' ? ` · ${S.voices.badge.installed}` : ''
+                  return (
+                    <Switch
+                      key={p.id}
+                      checked={on}
+                      disabled={on && plan.ticked.size === 1}
+                      onChange={(v) => toggle(p.id, v)}
+                      label={packName(p)}
+                      text={`${formatBytes(bytes([p]))}${installed}`}
+                    />
+                  )
+                })}
+              </span>
+            )}
+          </span>
+        </span>
+      }
+      text={
+        <>
+          {rowMaker(sides[0]!)}
+          {size > 0 ? `${formatBytes(size)} · ` : ''}
+          {progress ?? installedText(status(lead.id))}
+          <Release gameId={gameId} product={lead} title={S.voices.sections.quests.title} />
+          <Donate product={lead} />
+        </>
+      }
+    />
+  )
 }
 
 /** A team that is not official is named, so a player knows whose code they install; its people follow. */
@@ -246,32 +307,84 @@ function makerOf(p: Product): string | null {
   return team && people ? S.voices.teamWith(team, people) : (team ?? people)
 }
 
+function installedText(status: ProductStatus | undefined): string {
+  return status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.badge.installed
+}
+
+function rowMaker(p: Product): string {
+  const maker = makerOf(p)
+  return maker ? `${S.voices.by(maker)} · ` : ''
+}
+
 function VoiceRow({ product, gameId, writable }: { product: Product; gameId: string; writable: boolean }): ReactNode {
   const { state } = useStore()
   const status = statusOf(state, gameId, product.id)
   const latest = latestOf(state, gameId, product.id)
-  const s = status?.state ?? 'not-installed'
-  const present = s !== 'not-installed'
-  const channel = isChannelRelease(latest)
+  const present = (status?.state ?? 'not-installed') !== 'not-installed'
   const size = latest ? formatBytes(status?.delta ? status.delta.bytes : latest.assetSize) : ''
-  const releaseDate = s === 'up-to-date' ? formatDate(latest?.publishedAt) : ''
-  const maker = makerOf(product)
+  const title = packName(product)
   return (
     <PackRow
       gameId={gameId}
-      productId={product.id}
       writable={writable}
-      released={!!latest}
-      title={packName(product)}
+      plan={singlePlan(product.id, status, !!latest)}
+      icon={product.icon}
+      title={title}
       text={
         <>
-          {maker ? `${S.voices.by(maker)} · ` : ''}
+          {rowMaker(product)}
           {latest ? `${size} · ` : ''}
           {present && status?.installedVersion ? S.voices.installedVersion(status.installedVersion) : S.voices.notInstalled}
-          {s === 'update-available' && latest ? ` → ${channel ? formatDate(latest.publishedAt) : latest.version}` : ''}
-          {releaseDate ? ` · ${releaseDate}` : ''}
+          <Release gameId={gameId} product={product} title={title} />
+          <Donate product={product} />
         </>
       }
     />
+  )
+}
+
+/** The donation page of the team that released the pack, opened in the browser. */
+function Donate({ product }: { product: Product }): ReactNode {
+  const url = product.donation
+  if (!url) return null
+  return (
+    <>
+      {' · '}
+      <button type="button" className="link" title={url} onClick={() => void api().openDonation(product.id).catch(() => undefined)}>
+        {S.voices.donate}
+      </button>
+    </>
+  )
+}
+
+/** A row's release, which opens its notes. Always rendered, so open notes survive an update finishing. */
+function Release({ gameId, product, title }: { gameId: string; product: Product; title: string }): ReactNode {
+  const { state } = useStore()
+  const [notesOpen, setNotesOpen] = useState(false)
+  const closeNotes = useCallback(() => setNotesOpen(false), [])
+  const latest = latestOf(state, gameId, product.id)
+  const s = statusOf(state, gameId, product.id)?.state ?? 'not-installed'
+  const dated = formatDate(latest?.publishedAt)
+  const latestLabel = isChannelRelease(latest) ? dated : (latest?.version ?? '')
+  // Every state shows some release, so its notes stay reachable.
+  const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
+  const notes = latest?.notes ?? ''
+  return (
+    <>
+      {latest && release ? (
+        <>
+          {s === 'update-available' ? ' → ' : ' · '}
+          {notes ? (
+            <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${release}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
+              {release}
+            </button>
+          ) : (
+            release
+          )}
+        </>
+      ) : null}
+      {/* Out of the row: a dialog inside its text would sit in a <span> in an <li>. */}
+      {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={closeNotes} />, document.body)}
+    </>
   )
 }

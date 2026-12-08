@@ -8,17 +8,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { closeDb } from "@/lib/db";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 import type { Viewer } from "@/lib/permissions";
-import { ACTING_COOKIE } from "@/lib/teams/acting-cookie";
 import { forgetTeams, sharedLangs } from "@/lib/teams/store";
 import { addMember, asSystem, dropLang, dropTeam, newTeamIn, plainTeam, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 
 const who = vi.hoisted(() => ({ viewer: { role: null, grants: [] } as Viewer, id: "" }));
-// The site owner's acting-team cookie, by name.
-const jar = vi.hoisted(() => new Map<string, string>());
+// The address of the page the call is made from, which names the team a site owner acts in.
+const page = vi.hoisted(() => ({ path: null as string | null }));
 
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-  cookies: async () => ({ get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined) }),
+  headers: async () => new Headers(page.path === null ? {} : { "x-spoken-page": page.path }),
 }));
 vi.mock("@/lib/auth", () => ({
   auth: { api: { getSession: async () => ({ user: { id: who.id, role: who.viewer.role } }) } },
@@ -100,7 +98,7 @@ describe("/api/grants", () => {
 
   it("lets a language admin give the team's edit", async () => {
     expect((await put(["edit"])).status).toBe(200);
-    expect(await grantsOf(target.id)).toEqual([{ lang: "deDE", capability: "edit" }]);
+    expect(await grantsOf(target.id)).toEqual([{ lang: "deDE", capability: "edit", teamKind: "ai" }]);
   });
 
   it("lets a site owner appoint, and a language admin not dismiss", async () => {
@@ -183,7 +181,7 @@ describe("/api/grants", () => {
       expect(response.status).toBe(200);
       expect((await response.json()).invited).toBe(false);
       expect(sent).toHaveLength(0);
-      expect(await grantsOf(target.id)).toContainEqual({ lang: "deDE", capability: "edit" });
+      expect(await grantsOf(target.id)).toContainEqual({ lang: "deDE", capability: "edit", teamKind: "ai" });
     });
 
     it("revokes an open invite for an address that has an account, as it grants", async () => {
@@ -257,7 +255,7 @@ describe("/api/grants in a language with two teams", () => {
 
   afterEach(async () => {
     who.id = granter.id;
-    jar.clear();
+    page.path = null;
     for (const team of [teamA, teamB]) {
       await asSystem.query(`delete from "activity" where "teamId" = $1`, [team]);
       await dropTeam(team);
@@ -369,10 +367,71 @@ describe("/api/grants in a language with two teams", () => {
   it("puts a grant to somebody new in the team the site owner picked, not the one they are in", async () => {
     who.viewer = { role: "admin", grants: [] };
     const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [teamA]);
-    jar.set(ACTING_COOKIE, encodeURIComponent(JSON.stringify({ [lang]: slug })));
+    page.path = `/${slug}/${lang}/admin`;
     expect((await putFor(`${fresh.id}@example.invalid`, ["edit"])).status).toBe(200);
     expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1`, [fresh.id])).toEqual([
       { teamId: teamA },
     ]);
+  });
+});
+
+describe("/api/grants across team kinds", () => {
+  let lang: string;
+  let ai: string;
+  let va: string;
+  let inAi: Awaited<ReturnType<typeof testUser>>;
+  let inVa: Awaited<ReturnType<typeof testUser>>;
+
+  const slugOf = async (team: string) =>
+    (await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [team]))[0].slug;
+  const putFor = (user: { id: string }, capability: string) =>
+    PUT(
+      new Request("https://example.com/api/grants", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: `${user.id}@example.invalid`, lang, capabilities: [capability] }),
+      }),
+    );
+
+  beforeEach(async () => {
+    lang = await uniqueLang();
+    inAi = await testUser("test-grants-kind-ai");
+    inVa = await testUser("test-grants-kind-va");
+    ai = await newTeamIn(lang, true, "grants-kind-ai");
+    va = await newTeamIn(lang, false, "grants-kind-va", "va");
+    await addMember(ai, inAi.id, lang, "edit");
+    await addMember(va, inVa.id, lang, "edit");
+    who.id = granter.id;
+    who.viewer = { role: "admin", grants: [] };
+  });
+
+  afterEach(async () => {
+    page.path = null;
+    for (const team of [ai, va]) {
+      await asSystem.query(`delete from "activity" where "teamId" = $1`, [team]);
+      await dropTeam(team);
+    }
+    await dropLang(lang);
+    forgetTeams();
+    for (const user of [inAi, inVa]) await user.cleanup();
+  });
+
+  it("refuses regenerate for a voice actor, whichever team the site owner acts in", async () => {
+    page.path = `/${await slugOf(ai)}/${lang}/admin`;
+    expect((await putFor(inVa, "regenerate")).status).toBe(403);
+    expect(await systemRows(`select 1 from "team_member" where "userId" = $1 and "capability" = 'regenerate'`, [inVa.id])).toEqual([]);
+  });
+
+  it("gives an AI team's member regenerate while the site owner acts in a voice actor team", async () => {
+    page.path = `/${await slugOf(va)}/${lang}/admin`;
+    expect((await putFor(inAi, "regenerate")).status).toBe(200);
+    expect(await systemRows(`select "teamId" from "team_member" where "userId" = $1 and "capability" = 'regenerate'`, [inAi.id])).toEqual([{ teamId: ai }]);
+  });
+
+  it("takes regenerate from an AI team's member while the site owner acts in a voice actor team", async () => {
+    await addMember(ai, inAi.id, lang, "regenerate");
+    page.path = `/${await slugOf(va)}/${lang}/admin`;
+    const params = new URLSearchParams({ userId: inAi.id, lang, capability: "regenerate" });
+    expect((await DELETE(new Request(`https://example.com/api/grants?${params}`, { method: "DELETE" }))).status).toBe(200);
   });
 });

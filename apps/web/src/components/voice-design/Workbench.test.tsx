@@ -61,6 +61,7 @@ const slot = (name: string, designs: Design[]): SlotView => ({
   previewLines: {},
   sampleChars: 300,
   designs,
+  pointedVoiceId: null,
 });
 
 const groups: GroupView[] = [

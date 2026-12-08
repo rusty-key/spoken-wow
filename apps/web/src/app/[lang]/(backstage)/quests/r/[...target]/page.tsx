@@ -11,7 +11,7 @@
  * One catch-all segment serves both address shapes, so there is one page rather than two that
  * drift apart.
  */
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { withLang } from "@/lib/lang";
 import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import type { Metadata } from "next";
@@ -43,6 +43,7 @@ export default async function ReportPage({
   searchParams: Promise<{ line?: string; file?: string }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const t = await words(lang);
   const segments = (await params).target;
   const { line: chosen = null, file: played = null } = await searchParams;
@@ -108,7 +109,7 @@ export default async function ReportPage({
               <audio
                 controls
                 className="mt-3 w-full"
-                src={withLang(lang, `/api/quests/audio/${audioRelPath(line)}?v=${version}`)}
+                src={withLang(place, `/api/quests/audio/${audioRelPath(line)}?v=${version}`)}
               />
             )}
           </section>

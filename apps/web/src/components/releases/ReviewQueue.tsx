@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import LocaleLink from "@/components/LocaleLink";
+import { IconPreview } from "@/components/PackIcon";
 import { TEXTAREA } from "@/components/packs/common";
 import ReleaseReview from "@/components/ReleaseReview";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { DAY_TIME, useLocalDates } from "@/components/useLocalDates";
-import { langName, withLang } from "@/lib/lang";
+import { langName, localeHref, withLang } from "@/lib/lang";
 import type { WaitingVersion } from "@/lib/releases/sections";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
@@ -178,6 +179,20 @@ function QueueItem({ version }: { version: WaitingVersion }) {
           </>
         )}
       </p>
+      {version.notes && (
+        <div className="mt-3 text-sm">
+          <p className="text-muted-foreground text-xs">{t.notesLabel}</p>
+          <p className="bg-muted/30 mt-1 rounded-md border px-3 py-2 break-words whitespace-pre-wrap">{version.notes}</p>
+        </div>
+      )}
+      {version.icon && (
+        <div className="mt-3 text-sm">
+          <p className="text-muted-foreground text-xs">{t.icons.newIcon}</p>
+          <div className="mt-1">
+            <IconPreview tga={version.icon} />
+          </div>
+        </div>
+      )}
       {version.error && (
         <p role="alert" className="text-destructive mt-2 text-sm">
           {version.error}
@@ -188,7 +203,7 @@ function QueueItem({ version }: { version: WaitingVersion }) {
           {t.readAndListen}
         </Button>
         <LocaleLink
-          href={withLang(version.lang, `/${version.section}?team=${encodeURIComponent(team.slug)}`)}
+          href={{ pathname: localeHref({ lang: version.lang, team: team.slug }, `/${version.section}`) }}
           className="text-muted-foreground hover:text-foreground underline underline-offset-4"
         >
           {t.openInExplorer}

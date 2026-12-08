@@ -4,7 +4,7 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } 
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -35,6 +35,8 @@ export type SlotView = {
   sampleChars: number;
   /** Newest version first. */
   designs: Design[];
+  /** The viewer's own: another member's pointer does not voice their lines. */
+  pointedVoiceId: string | null;
 };
 
 export type GroupView = { group: string; analysis: Analysis | null; slots: SlotView[] };
@@ -142,6 +144,7 @@ export default function Workbench({
 }) {
   const t = useUiText().voiceDesign;
   const lang = useLang();
+  const place = usePlace();
   const [groups, setGroups] = useState(initialGroups);
   const [live, setLive] = useState(initialLive);
   const [sampleSettings, setSampleSettings] = useState(initialSampleSettings);
@@ -299,6 +302,10 @@ export default function Workbench({
       ),
     updateAnalysis: (analysis: Analysis) =>
       setGroups((current) => current.map((group) => (group.group === analysis.group ? { ...group, analysis } : group))),
+    pointSlot: (name: string, voiceId: string) =>
+      setGroups((current) =>
+        current.map((group) => ({ ...group, slots: group.slots.map((slot) => (slot.name === name ? { ...slot, pointedVoiceId: voiceId } : slot)) })),
+      ),
   };
 
   const toGenerate =
@@ -314,8 +321,8 @@ export default function Workbench({
       const design = slot.designs[0];
       let draft: Draft | null = null;
       try {
-        draft = await requestRevision(lang, design, fill(t.geminiRevision, { v: `v${design.version}` }));
-        context.updateDesign(await designFrom(lang, slot.name, draft));
+        draft = await requestRevision(place, design, fill(t.geminiRevision, { v: `v${design.version}` }));
+        context.updateDesign(await designFrom(place, slot.name, draft));
         setDrafts(({ [slot.name]: _, ...rest }) => rest);
       } catch (err) {
         // A paid-for draft whose design failed waits in the slot's form.

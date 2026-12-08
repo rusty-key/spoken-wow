@@ -22,14 +22,8 @@ import { NO_API_KEY } from "@/lib/no-api-key";
 import { currentSession } from "@/lib/session";
 import { viewerOf } from "@/lib/grants/store";
 import { queuesOf, type Queue } from "@/lib/reports/reports";
-import {
-  can,
-  canConfigureGeneration,
-  isAdmin,
-  langsWhere,
-  spendsCredits,
-  type Capability,
-} from "@/lib/permissions";
+import { can, canConfigureGeneration, isAdmin, langsWhere, type Capability } from "@/lib/permissions";
+import { aiAllowedIn, aiLangs, canHere, overrideCapability, spendsHere } from "@/lib/teams/kind";
 
 export type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
 
@@ -50,7 +44,7 @@ export async function requireRegenerate(): Promise<
 /**
  * The session, or a 403, for one capability in one language.
  *
- * lib/permissions.ts's `can`, over the grants the viewer holds.
+ * `can` over the grants the viewer holds, and for an AI capability only in an AI team.
  */
 export async function requireCapability(
   capability: Capability,
@@ -59,7 +53,7 @@ export async function requireCapability(
   { session: NonNullable<Session>; denied: null } | { session: null; denied: Response }
 > {
   const session = await currentSession();
-  if (!session || !can(await viewerOf(session), capability, lang)) {
+  if (!session || !(await canHere(await viewerOf(session), capability, lang))) {
     return { session: null, denied: FORBIDDEN() };
   }
   return { session, denied: null };
@@ -111,6 +105,8 @@ export async function requireAdmin(
   if (denied) return { lang: null, session: null, denied };
   const guard = await requireAdminSession();
   if (guard.denied) return { lang: null, session: null, denied: guard.denied };
+  // An NPC's answer picks the voices its lines are generated in.
+  if (!(await aiAllowedIn(lang))) return { lang: null, session: null, denied: FORBIDDEN() };
   return { lang, session: guard.session, denied: null };
 }
 
@@ -125,10 +121,16 @@ export async function requireAdmin(
  */
 export async function currentSpender() {
   const session = await currentSession();
-  return session && spendsCredits(await viewerOf(session)) ? session : null;
+  return session && (await spendsHere(await viewerOf(session))) ? session : null;
 }
 
 export type KeyGuard = { key: string; denied: null } | { key: null; denied: Response };
+
+const NO_KEY: Partial<Record<KeyProvider, string>> = {
+  elevenlabs: "This spends ElevenLabs credits, and you have no key set.",
+  fish: "This spends from your fish.audio balance, and you have no fish.audio key set.",
+  voicestudio: "This generates with your own VoiceStudio service, and you have not connected one.",
+};
 
 function noKey(message: string): Response {
   return Response.json({ error: message, code: "no_api_key" }, { status: NO_API_KEY });
@@ -140,10 +142,9 @@ function noKey(message: string): Response {
  * Run AFTER a role guard, never instead of one: a key is a credential, not a permission,
  * and a member who pasted one must still be refused.
  *
- * There is no fallback to a server-wide ELEVENLABS_API_KEY, deliberately. With one, "who
- * paid for this line" would have no answer, and granting somebody regenerate in a language
- * would quietly grant them the deployer's bill as well. fish.audio has none for the same
- * reason.
+ * There is no fallback to a server-wide ELEVENLABS_API_KEY or fish.audio key, deliberately.
+ * With one, "who paid for this line" would have no answer. VoiceStudio has no balance, but
+ * the machine it runs on is the collaborator's, so it is their own connection all the same.
  */
 export async function requireApiKey(
   userId: string,
@@ -166,13 +167,7 @@ export async function requireApiKey(
   if (!key) {
     return {
       key: null,
-      denied: noKey(
-        provider === "elevenlabs"
-          ? "This spends ElevenLabs credits, and you have no key set."
-          : provider === "fish"
-            ? "This spends from your fish.audio balance, and you have no fish.audio key set."
-            : `This spends from your ${name} account, and you have no ${name} key set.`,
-      ),
+      denied: noKey(NO_KEY[provider] ?? `This spends from your ${name} account, and you have no ${name} key set.`),
     };
   }
 
@@ -200,7 +195,16 @@ export async function requireSpeaker(
   const chosen = provider ?? preference.provider;
   const { key, denied } = await requireApiKey(userId, chosen);
   if (denied) return { speaker: null, provider: chosen, key: null, denied };
-  return { speaker: speakerFrom(chosen, key, preference), provider: chosen, key, denied: null };
+  let speaker: Speaker;
+  try {
+    speaker = speakerFrom(chosen, key, preference, userId);
+  } catch (error) {
+    // A VoiceStudio connection saved under rules that have since tightened: saving it again
+    // is the fix, so this is the same answer as having none.
+    const why = error instanceof Error ? error.message : String(error);
+    return { speaker: null, provider: chosen, key: null, denied: noKey(`${why}. Connect it again in your profile.`) };
+  }
+  return { speaker, provider: chosen, key, denied: null };
 }
 
 //------------------------------------------------------------------------------
@@ -256,7 +260,16 @@ export async function requireAnyRegenerate(): Promise<
   | { session: null; langs: null; denied: Response }
 > {
   const session = await currentSession();
-  const langs = langsWhere(await viewerOf(session), "regenerate");
+  const langs = await aiLangs(langsWhere(await viewerOf(session), "regenerate"));
   if (!session || langs.length === 0) return { session: null, langs: null, denied: FORBIDDEN() };
   return { session, langs, denied: null };
+}
+
+/** `requireIn` for a text override: regenerate in an AI team, record in a voice actor team. */
+export async function requireOverride(request: Request): ReturnType<typeof requireIn> {
+  const { lang, denied } = await langParam(request);
+  if (denied) return { lang: null, session: null, denied };
+  const guard = await requireCapability(await overrideCapability(lang), lang);
+  if (guard.denied) return { lang: null, session: null, denied: guard.denied };
+  return { lang, session: guard.session, denied: null };
 }

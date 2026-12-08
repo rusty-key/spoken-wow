@@ -3,27 +3,30 @@
  * and pauses, while a single-team language's rows pass as they always have.
  *
  * Needs DATABASE_URL and migrations applied. Jobs are inserted as done; nothing is queued or
- * generated. Only the session, the cookie jar and the worker's wake-up are mocked.
+ * generated. Only the session, the page address and the worker's wake-up are mocked.
  */
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  cookie: undefined as string | undefined,
+  /** The address of the page the call is made from. */
+  page: undefined as string | undefined,
   session: null as { user: { id: string; name: string; role: string | null } } | null,
 }));
 
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
-  cookies: async () => ({
-    get: (name: string) => (name === "spoken_team" && mocks.cookie !== undefined ? { name, value: mocks.cookie } : undefined),
-  }),
+  headers: async () => new Headers(mocks.page === undefined ? {} : { "x-spoken-page": mocks.page }),
 }));
 vi.mock("@/lib/session", () => ({ currentSession: async () => mocks.session }));
 vi.mock("@/lib/generation/boot", () => ({ ensureQueueRunning: () => {} }));
 vi.mock("@/lib/teams/store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/teams/store")>();
-  return { ...actual, sharedLangs: vi.fn(actual.sharedLangs), freshOwners: vi.fn(actual.freshOwners) };
+  return {
+    ...actual,
+    sharedLangs: vi.fn(actual.sharedLangs),
+    freshOwners: vi.fn(actual.freshOwners),
+    voiceActorLangs: vi.fn(actual.voiceActorLangs),
+  };
 });
 vi.mock("./queue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./queue")>();
@@ -33,8 +36,18 @@ vi.mock("./queue", async (importOriginal) => {
 import { GET } from "@/app/api/regenerate/queue/route";
 import { closeDb } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
-import { forgetTeams, freshOwners, sharedLangs, type TeamId } from "@/lib/teams/store";
-import { asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
+import { forgetTeams, freshOwners, sharedLangs, voiceActorLangs, type TeamId } from "@/lib/teams/store";
+import {
+  addMember,
+  asSystem,
+  dropLang,
+  dropTeam,
+  newTeamIn,
+  runningJob,
+  systemRows,
+  testUser,
+  uniqueLang,
+} from "@/lib/teams/testing";
 
 import { snapshot, type QueueSnapshot } from "./queue";
 
@@ -95,7 +108,7 @@ beforeEach(async () => {
       lang, team, pauser.id,
     ]);
   }
-  mocks.cookie = undefined;
+  mocks.page = undefined;
   mocks.session = { user: { id: owner.id, name: "Owner", role: "admin" } };
 });
 
@@ -194,9 +207,9 @@ describe("snapshot with teams", () => {
 describe("GET /api/regenerate/queue", () => {
   const get = () => GET(new NextRequest(`https://example.com/api/regenerate/queue?since=${since}`));
 
-  it("narrows a site owner's panel to the team the acting cookie picks", async () => {
+  it("narrows a site owner's panel to the team the address names", async () => {
     const [{ slug }] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [b]);
-    mocks.cookie = encodeURIComponent(JSON.stringify({ [lang]: slug }));
+    mocks.page = `/${slug}/${lang}/quests`;
     const seen = (await (await get()).json()) as QueueSnapshot;
     expect(finishedOf(seen)).toEqual([`g:${tag}-b`, `g:${tag}-s`]);
     expect(pausedOf(seen)).toEqual([pausers.b.id]);
@@ -208,10 +221,66 @@ describe("GET /api/regenerate/queue", () => {
   });
 
   it("passes no teams and reads no owners when no language has a second team", async () => {
+    // No language with a second team, and so none a voice actor team shares, whatever else the database holds.
     vi.mocked(sharedLangs).mockResolvedValueOnce(new Set());
+    vi.mocked(voiceActorLangs).mockResolvedValueOnce(new Set());
     const seen = (await (await get()).json()) as QueueSnapshot;
     expect(freshOwners).not.toHaveBeenCalled();
     expect(vi.mocked(snapshot).mock.calls[0][1]).not.toHaveProperty("teams");
     expect(finishedOf(seen)).toEqual([`g:${tag}-a`, `g:${tag}-b`, `g:${tag}-s`]);
+  });
+});
+
+describe("GET /api/regenerate/queue for a team's member", () => {
+  let member: Awaited<ReturnType<typeof testUser>>;
+  const get = () => GET(new NextRequest(`https://example.com/api/regenerate/queue?since=${since}`));
+
+  beforeEach(async () => {
+    member = await testUser("test-queue-member");
+    await addMember(s, member.id, single, "regenerate");
+    mocks.session = { user: { id: member.id, name: "Member", role: null } };
+  });
+
+  afterEach(async () => {
+    await member.cleanup();
+  });
+
+  it("shows only the member's team: its counts, queues and pauses", async () => {
+    const busy = await runningJob(lang, a);
+    try {
+      const seen = (await (await get()).json()) as QueueSnapshot;
+      expect(seen.counts).toEqual({ pending: 0, running: 0, done: 1, failed: 0, cancelled: 0 });
+      expect(seen.queues).toEqual([]);
+      expect(seen.paused).toEqual([]);
+      expect(seen.pausedAnywhere).toBe(false);
+      expect(finishedOf(seen)).toEqual([`g:${tag}-s`]);
+    } finally {
+      await busy.cleanup();
+    }
+  });
+
+  it("says a queue is paused when the member's share of it is, though another team's still moves", async () => {
+    await asSystem.query(`delete from "regeneration_pause" where "teamId" = $1`, [a]);
+    await asSystem.query(`insert into "regeneration_pause" ("lang", "teamId") values ($1, $2)`, [single, s]);
+    const theirs = await runningJob(lang, a);
+    const ours = await runningJob(single, s);
+    try {
+      const seen = (await (await get()).json()) as QueueSnapshot;
+      expect(seen.queues.map((queue) => [queue.running, queue.status])).toEqual([[1, "paused"]]);
+    } finally {
+      await ours.cleanup();
+      await theirs.cleanup();
+    }
+  });
+
+  it("says nothing of another team's stopped batch", async () => {
+    const [stopped] = await systemRows<{ id: string }>(
+      `insert into "regeneration_batch" ("label", "lang", "teamId", "stoppedBecause")
+       values ($1, $2, $3, 'stopped elsewhere') returning "id"`,
+      [`test-${tag}-stopped`, lang, a],
+    );
+    batches.push(stopped.id);
+    const seen = (await (await get()).json()) as QueueSnapshot;
+    expect(seen.latestBatch?.stoppedBecause ?? null).toBeNull();
   });
 });

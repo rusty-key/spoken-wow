@@ -8,12 +8,12 @@ import { compareVersions } from '../shared/version'
 import { languageFolders } from '../shared/products'
 import { cfPublicVersions, deriveRow, ghHasAsset } from './contributor-status'
 import { CONTRIBUTOR_TMP, CONTRIBUTOR_ZIPS } from './cleanup'
-import { ContributorStore, type SecretBox, type UploadRecord } from './contributor-store'
+import { ContributorStore, parseAccount, type Account, type SecretBox, type UploadRecord } from './contributor-store'
 import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVersions, uploadCurseForge, uploadGitHub, zipFolder, zipName, type UploadProgress } from './contributor-upload'
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
 import { isLinked } from './guard'
 import type { JobManager, JobSpec } from './jobs'
-import type { ChannelIndex } from './packs-remote'
+import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
 import { log } from './state'
 import { parseTocVersion } from './status'
@@ -28,7 +28,6 @@ const STORE_NAMES: Record<StoreId, string> = { curseforge: 'CurseForge', github:
 /** Long enough for one screen's stores and its refresh button to share a request. */
 const ROWS_CHANNEL_MAX_AGE_MS = 60_000
 
-type Account = NonNullable<ContributorView['account']>
 type JobContext = Parameters<JobSpec['run']>[0]
 
 export interface ContributorDeps {
@@ -38,7 +37,7 @@ export interface ContributorDeps {
   siteUrl?: string
   jobs: JobManager
   game: (gameId: string) => GameInstall
-  channel: () => ChannelIndex | null
+  channel: () => ChannelIndexV2 | null
   /** Replaces what `channel` answers; rejects, leaving it as it was, when no verified index came back. `maxAgeMs` accepts one that recent. */
   refreshChannel: (options: { maxAgeMs?: number; signal?: AbortSignal }) => Promise<void>
   changed: (view: ContributorView) => void
@@ -67,6 +66,8 @@ interface Pack {
   title?: string
   linked: boolean
   stale: boolean
+  /** Its release's notes, read with the rev that makes it current, so they describe this version. */
+  notes?: string
 }
 
 function tocTitle(text: string): string | undefined {
@@ -84,17 +85,13 @@ function cookiePairs(res: Response): string {
     .join('; ')
 }
 
-function parseAccount(body: unknown): Account | null {
-  const { email, adminLangs } = (body ?? {}) as { email?: unknown; adminLangs?: unknown }
-  if (typeof email !== 'string' || !Array.isArray(adminLangs) || !adminLangs.every((l) => typeof l === 'string')) return null
-  return { email, adminLangs: adminLangs as string[] }
-}
-
 export class ContributorService {
   private readonly store: ContributorStore
   private readonly site: string
   /** The account as last confirmed; a site that cannot be reached is no reason to forget it. */
   private known: Account | null = null
+  /** The session has been read this run. Until then the window shows the account saved on disk, which the admin checks never trust. */
+  private checked = false
   /** A cookie is kept and the site gave no answer about it. */
   private unreachable = false
   /** The site ended a session the user had not asked to end. */
@@ -129,8 +126,8 @@ export class ContributorService {
 
   /** Tells the window too, since the call that found out may be about something else, such as the rows. */
   private clearSession(): void {
+    this.expired = this.shown() !== null
     this.store.setCookie(null)
-    this.expired = this.known !== null
     this.known = null
     this.unreachable = false
     this.deps.changed(this.localView())
@@ -141,6 +138,7 @@ export class ContributorService {
     const cookie = this.store.cookie()
     if (!cookie) {
       this.known = null
+      this.checked = true
       this.unreachable = false
       return null
     }
@@ -153,7 +151,11 @@ export class ContributorService {
         this.clearSession()
         return null
       }
-      if (account) this.known = account
+      if (account) {
+        this.known = account
+        this.checked = true
+        this.store.saveAccount(account)
+      }
       this.unreachable = !account
     } catch {
       // Keeps what is known; a cookie still stored tells requireAdmin the site was the problem.
@@ -170,18 +172,34 @@ export class ContributorService {
     if (!account.adminLangs.includes(lang)) throw new PlainError(t('contributor.noAdminFor', { lang }))
   }
 
+  private shown(): Account | null {
+    return this.known ?? (this.checked ? null : this.store.savedAccount())
+  }
+
   private localView(): ContributorView {
-    return { account: this.known, config: this.store.config(), siteUnreachable: this.unreachable, sessionExpired: this.expired, lastRuns: { ...this.lastRuns } }
+    return {
+      account: this.shown(),
+      config: this.store.config(),
+      siteUnreachable: this.unreachable,
+      sessionExpired: this.expired,
+      forgetsOnQuit: this.store.forgetsOnQuit(),
+      lastRuns: { ...this.lastRuns }
+    }
+  }
+
+  /** Reads no secret, so the Manager's start cannot raise the keyring's dialog. */
+  startView(): ContributorView {
+    return this.localView()
   }
 
   async view(): Promise<ContributorView> {
+    // Opening the page again is the user's retry after a dismissed keyring prompt.
+    this.store.retryRefused()
     await this.account()
     return this.localView()
   }
 
   async signIn(email: string, password: string): Promise<ContributorView> {
-    // Checked first, so a password is not sent for a session that could not be kept.
-    this.store.requireBox()
     const res = await this.siteRequest('/api/auth/sign-in/email', {
       method: 'POST',
       // The site refuses a sign-in with no Origin, and a main-process request has none of its own.
@@ -226,7 +244,6 @@ export class ContributorService {
   /** Every check runs before the first write, so a refused save changes nothing. */
   async saveStore(input: { store: StoreId; token?: string; projects?: Record<string, string>; repo?: string; gameVersions?: string }): Promise<ContributorView> {
     const token = input.token?.trim()
-    if (token) this.store.requireBox()
     if (input.store === 'curseforge' && token) await checkCfToken(token, this.deps.fetchImpl)
     if (input.store === 'github') {
       const saved = this.store.config().repo
@@ -247,15 +264,6 @@ export class ContributorService {
 
   // ---------------------------------------------------------------- rows
 
-  /**
-   * Stale also covers a channel that is not loaded or does not carry the folder: a release must not
-   * publish what cannot be confirmed current.
-   */
-  private isStale(game: GameInstall, folder: string): boolean {
-    const wanted = this.deps.channel()?.packs[folder]?.rev
-    return !wanted || loadPackState(game, folder)?.rev !== wanted
-  }
-
   private async inspect(game: GameInstall, folders: string[]): Promise<Pack[]> {
     // An AddOns (or Interface) folder that is itself a link counts for every pack in it.
     const addOnsLinked = (await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))
@@ -269,12 +277,17 @@ export class ContributorService {
         }
         const version = parseTocVersion(text)
         const title = tocTitle(text)
+        // Stale also covers a channel that is not loaded or does not carry the folder: a release must not
+        // publish what cannot be confirmed current.
+        const entry = this.deps.channel()?.packs[folder]
+        const stale = !entry || loadPackState(game, folder)?.rev !== entry.rev
         return {
           folder,
           ...(version && compareVersions(version, version) !== null ? { version } : {}),
           ...(title ? { title } : {}),
           linked: addOnsLinked || (await isLinked(path.join(game.addOnsPath, folder))),
-          stale: this.isStale(game, folder)
+          stale,
+          ...(!stale && entry.notes ? { notes: entry.notes } : {})
         }
       })
     )
@@ -485,7 +498,7 @@ export class ContributorService {
   private async sendOne(pack: Pack, store: StoreId, token: string, config: ContributorConfig, zip: string, gameVersionIds: number[], result: PublishResult, ctx: JobContext, onProgress: UploadProgress): Promise<void> {
     const { folder } = pack
     const version = pack.version!
-    const notes = `${pack.title ?? folder} ${version}`
+    const notes = pack.notes ?? `${pack.title ?? folder} ${version}`
     const common = { token, folder, version, zip, notes, signal: ctx.signal, fetchImpl: this.deps.fetchImpl, onProgress }
     let fileId: string | null = null
     let link: string

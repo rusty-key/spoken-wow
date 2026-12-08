@@ -31,6 +31,15 @@ end
 
 local env = Install({})
 Expect("no packs: nothing installed", #env.Languages:Installed(), 0)
+stub.SetLocale("zhCN")
+env = Install({})
+Expect("Simplified Chinese uses the client-safe middle dot", env.SEPARATOR, "·")
+stub.SetLocale("zhTW")
+env = Install({})
+Expect("Traditional Chinese uses the client-safe middle dot", env.SEPARATOR, "·")
+stub.SetLocale("enUS")
+env = Install({})
+Expect("other clients use the bullet separator", env.SEPARATOR, "•")
 Expect("deDE is built in", env.Languages:Get("deDE").builtin, true)
 Expect("deDE is a client language", env.Languages:Get("deDE").client, true)
 Expect("deDE script", env.Languages:Get("deDE").script, "latin")
@@ -119,6 +128,38 @@ Expect("IsVoice: an upper case team", env.Languages:IsVoice("deDE_Stimmen"), fal
 Expect("IsVoice: auto is no voice", env.Languages:IsVoice("auto"), false)
 Expect("IsVoice: nil", env.Languages:IsVoice(nil), false)
 
+-- A team's donation page, named in its packs' .toc, listed once per page in Voices order, with the
+-- name to thank.
+local function Donations(env)
+    local out = {}
+    for _, d in ipairs(env.Languages:Donations()) do out[#out + 1] = d.name .. "=" .. d.url end
+    return table.concat(out, ",")
+end
+local KOFI = "https://ko-fi.com/stimmen"
+env = Install({
+    Pack("SpokenPlacesAudio_deDE_stimmen", { ["X-SpokenPlaces-Language"] = "deDE", ["X-Spoken-Team"] = "stimmen",
+        ["X-Spoken-TeamName"] = "Stimmen", ["X-Spoken-Donation"] = KOFI, ["X-Spoken-DonationName"] = "Stimmen" }),
+    Pack("SpokenBossesAudio_deDE_stimmen", { ["X-SpokenBosses-Language"] = "deDE", ["X-Spoken-Team"] = "stimmen",
+        ["X-Spoken-TeamName"] = "Stimmen", ["X-Spoken-Donation"] = KOFI, ["X-Spoken-DonationName"] = "Stimmen" }),
+    Pack("SpokenPlacesAudio_frFR", { ["X-SpokenPlaces-Language"] = "frFR",
+        ["X-Spoken-Donation"] = "https://www.patreon.com/voix", ["X-Spoken-DonationName"] = "Voix" }),
+    Pack("SpokenPlacesAudio_esES", { ["X-SpokenPlaces-Language"] = "esES", ["X-Spoken-Donation"] = "https://ko-fi.com/voces" }),
+    Pack("SpokenPlacesAudio_ruRU", { ["X-SpokenPlaces-Language"] = "ruRU", ["X-Spoken-Donation"] = "https://ko-fi.com/a|cffff0000" }),
+    Pack("SpokenPlacesAudio_koKR", { ["X-SpokenPlaces-Language"] = "koKR", ["X-Spoken-Donation"] = "https://phish.example/login",
+        ["X-Spoken-DonationName"] = "Spoken" }),
+    Pack("SpokenPlacesAudio_zhCN", { ["X-SpokenPlaces-Language"] = "zhCN", ["X-Spoken-Donation"] = "https://github.com/someone" }),
+    Pack("SpokenPlacesAudio_zhTW", { ["X-SpokenPlaces-Language"] = "zhTW",
+        ["X-Spoken-Donation"] = "https://github.com/sponsors/shengyin", ["X-Spoken-DonationName"] = "Sheng|cffff0000" }),
+    Pack("SpokenPlacesAudio", { ["X-SpokenPlaces-Language"] = "enUS" }),
+})
+Expect("donation: each team's page once, a plain pack's by the team it names, else by its language", Donations(env),
+    "Stimmen=" .. KOFI .. ",Spanish (Spain)=https://ko-fi.com/voces,Voix=https://www.patreon.com/voix,"
+        .. "Chinese (Traditional)=https://github.com/sponsors/shengyin")
+Expect("donation: kept on the voice", env.Languages:Voice("deDE_stimmen").donation, KOFI)
+Expect("donation: a page with a text escape in it is none", env.Languages:Voice("ruRU").donation, nil)
+Expect("donation: a page on no donation service is none", env.Languages:Voice("koKR").donation, nil)
+Expect("donation: a GitHub page that is no Sponsors page is none", env.Languages:Voice("zhCN").donation, nil)
+
 env = Install({ Pack("SpokenCommunity_ivrit", HEBREW, { loadable = false, reason = "DISABLED" }) })
 Expect("a switched-off pack does not count", env.Languages:Get("heIL"), nil)
 Expect("a switched-off pack lists nothing", #env.Languages:Installed(), 0)
@@ -190,8 +231,14 @@ Expect("no packs: only auto", List(env.Options:VoiceChoices()), "auto")
 env = Install({ Pack("SpokenPlacesAudio_deDE_stimmen", STIMMEN), Pack("SpokenPlacesAudio_deDE", { ["X-SpokenPlaces-Language"] = "deDE" }),
     Pack("SpokenPlacesAudio", { ["X-SpokenPlaces-Language"] = "enUS" }) })
 Expect("voice choices: a team's voice after its language's", List(env.Options:VoiceChoices()), "auto,enUS,deDE,deDE_stimmen")
-Expect("a team's voice is named for its team", env.Options:VoiceName("deDE_stimmen"), "Deutsch · Stimmen")
+Expect("a team's voice is named for its team", env.Options:VoiceName("deDE_stimmen"), "Deutsch • Stimmen")
 Expect("a plain voice is its language's name", env.Options:VoiceName("deDE"), "Deutsch")
+stub.SetLocale("zhCN")
+env = Install({ Pack("SpokenPlacesAudio_deDE_stimmen", STIMMEN) })
+Expect("a Chinese client names a team's voice with the middle dot", env.Options:VoiceName("deDE_stimmen"), "Deutsch · Stimmen")
+stub.SetLocale("enUS")
+env = Install({ Pack("SpokenPlacesAudio_deDE_stimmen", STIMMEN), Pack("SpokenPlacesAudio_deDE", { ["X-SpokenPlaces-Language"] = "deDE" }),
+    Pack("SpokenPlacesAudio", { ["X-SpokenPlaces-Language"] = "enUS" }) })
 Expect("an installed voice is installed", env.Options:VoiceInstalled("deDE_stimmen"), true)
 Expect("...a team's voice whose pack is gone is not", env.Options:VoiceInstalled("deDE_other"), false)
 Expect("...and Auto always is", env.Options:VoiceInstalled("auto"), true)

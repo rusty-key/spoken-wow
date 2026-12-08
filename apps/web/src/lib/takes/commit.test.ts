@@ -11,6 +11,7 @@
  * Needs DATABASE_URL and migrations applied:
  *   deploy/web/bin/migrate.sh "$PWD/apps/web"
  */
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -169,6 +170,12 @@ describe("a take's provider", () => {
     expect(row).toMatchObject({ provider: "fish", credits: null });
     expect(row.costUsd).toBeCloseTo(0.0042);
   });
+
+  it("is recorded as imported for audio brought in from a pack", async () => {
+    await take("first", { provider: "import", credits: null });
+    const [row] = await listTakes("quests", file);
+    expect(row).toMatchObject({ provider: "import", credits: null });
+  });
 });
 
 describe("re-rolling", () => {
@@ -320,5 +327,66 @@ describe("with the archive in a bucket", () => {
     const live = await livePath("quests", file);
     expect(live).toMatchObject({ kind: "blob", key: `takes/${sha}` });
     expect(await takePath("quests", file, committed.version)).toEqual(live);
+  });
+});
+
+const tools = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("oggenc", ["--version"]).status === 0;
+
+/** A second of Ogg Vorbis at `rate`, as a pack ships its clips. */
+function packClip(rate = 44100): Buffer {
+  const out = path.join(root, `clip-${rate}-${Math.random().toString(16).slice(2)}.ogg`);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `sine=frequency=440:duration=1:sample_rate=${rate}`, "-c:a", "libvorbis", "-ac", "1", out]);
+  return fs.readFileSync(out);
+}
+
+describe.skipIf(!tools)("an imported clip", () => {
+  let restore: () => void = () => {};
+  afterEach(() => restore());
+
+  const imported = (data: Buffer, asEncoding: boolean) =>
+    commitTake(
+      "quests",
+      file,
+      data,
+      { lineId: "g:commit-test", provider: "import", outputFormat: "ogg" },
+      { origin: "imported", format: "ogg", importId: "import-test", asEncoding },
+    );
+
+  it("goes live as imported, kept as the Ogg it came as", async () => {
+    const committed = await imported(packClip(), false);
+    const [row] = await listTakes("quests", file);
+    expect(row).toMatchObject({ isCurrent: true, provider: "import" });
+    expect(committed.archiveFile).toMatch(/\.ogg$/);
+    const { rows } = await asSystem.query(`select "origin" from "take" where "file" = $1`, [file]);
+    expect(rows[0].origin).toBe("imported");
+  });
+
+  it("is logged as imported, under its import", async () => {
+    await imported(packClip(), false);
+    const { rows } = await asSystem.query(`select "kind", "detail" from "activity" where "subject" = $1`, [file]);
+    expect(rows).toEqual([expect.objectContaining({ kind: "take.imported", detail: expect.objectContaining({ version: 1, importId: "import-test" }) })]);
+  });
+
+  it("ships as it came when it is its own encoding", async () => {
+    const bucket = memoryBlobs();
+    restore = useArchiveForTests(bucket, "dual");
+    const data = packClip();
+    const sha = sha256Of(data);
+    await asSystem.query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+    await imported(data, true);
+    const { rows } = await asSystem.query(`select "encodedSha256", "durationSec"::float8 as "durationSec" from "take_encoding" where "sha256" = $1`, [sha]);
+    expect(rows).toEqual([{ encodedSha256: sha, durationSec: expect.closeTo(1, 1) }]);
+    expect(bucket.objects.get(`encodings/${sha}`)?.data.equals(data)).toBe(true);
+  });
+
+  it("is encoded for the pack like any take when it is not", async () => {
+    restore = useArchiveForTests(memoryBlobs(), "dual");
+    const data = packClip(22050);
+    const sha = sha256Of(data);
+    await asSystem.query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+    await imported(data, false);
+    const { rows } = await asSystem.query(`select "encodedSha256" from "take_encoding" where "sha256" = $1`, [sha]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].encodedSha256).not.toBe(sha);
   });
 });

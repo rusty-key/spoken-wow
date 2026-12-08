@@ -1,4 +1,4 @@
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import { viewerOf } from "@/lib/grants/store";
 import type { Metadata } from "next";
@@ -269,12 +269,13 @@ export default async function Page({
   }>;
 }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const { source } = await params;
   // Gossip was a section of its own; an old link opens quests narrowed to it.
   if (source === "gossip") {
     const query = queryOf(await searchParams);
     query.set("stage", "gossip");
-    redirect(localeHref(lang, `/contributions/quests?${query}`));
+    redirect(localeHref(place, `/contributions/quests?${query}`));
   }
   if (!isSection(source)) notFound();
   const session = await auth.api.getSession({ headers: await headers() });
@@ -451,7 +452,7 @@ export default async function Page({
             row,
             bookMatches.get(row.id)!,
             describe(row.locale),
-            (lineId) => localeHref(lang, `/readables/r/${pageKeyOf(lineId)}`),
+            (lineId) => localeHref(place, `/readables/r/${pageKeyOf(lineId)}`),
             candidatesOf(row, bookMatches.get(row.id)!),
           )
         : null,

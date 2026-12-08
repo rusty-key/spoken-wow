@@ -352,7 +352,7 @@ function Skin:Initialize()
     -- Why the line waits, Stopped and the lines waiting, after the title: each its own text, so
     -- each fades by itself.
     self.stopped = Font(self.title, 12, 1, 1, 1)
-    self.stopped:SetText(format("· (%s)", L.SUBTITLE_STOPPED))
+    self.stopped:SetText(format(SEPARATOR .. " (%s)", L.SUBTITLE_STOPPED))
     self.stopped:Hide()
     self.count = Font(self.title, 12, 1, 1, 1)
     self.count:Hide()
@@ -542,9 +542,12 @@ function Skin:Dress()
     local colors = Theme:Colors(look.palette)
     PaintHeader(self.head, look, fonts, colors, 1)
     local shadow = look.shadow and 1 or 0
-    PaintText(self.count, fonts.title, Round(fonts.titleSize * TITLE_SHARE), colors.disabled, shadow)
-    PaintText(self.stopped, fonts.title, Round(fonts.titleSize * TITLE_SHARE), colors.disabled, shadow)
-    PaintText(self.held, fonts.title, Round(fonts.titleSize * TITLE_SHARE), colors.disabled, shadow)
+    -- In the paragraph's face, not the title's: the book view's Trajan has no middle dot, and
+    -- each of these starts with one.
+    local size = Round(fonts.titleSize * TITLE_SHARE)
+    PaintText(self.count, fonts.paragraph, size, colors.disabled, shadow)
+    PaintText(self.stopped, fonts.paragraph, size, colors.disabled, shadow)
+    PaintText(self.held, fonts.paragraph, size, colors.disabled, shadow)
     -- A clip's own face goes back on over the theme's (Addon:ClipFont).
     Addon:ClipFont(self.name, self.clip)
     Addon:ClipFont(self.title.text, self.clip)
@@ -861,8 +864,8 @@ function Skin:EndFade()
     end
 end
 
---- After the title: why the line waits, "· (Stopped)" while it is stopped, and the lines waiting
---- behind it, "· +N". The title is cut short, not these.
+--- After the title: why the line waits, "• (Stopped)" while it is stopped, and the lines waiting
+--- behind it, "• +N". The title is cut short, not these.
 function Skin:Count(waiting)
     local tail = self.tail
     tail:SetCount(waiting)

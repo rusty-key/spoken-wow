@@ -28,6 +28,7 @@ export type ActivityRun = {
 export const FOLDABLE: Partial<Record<ActivityRow["kind"], string>> = {
   "take.generated": "generated {n} takes",
   "take.restored": "restored {n} older takes",
+  "take.imported": "imported {n} takes",
   "take.acked": "marked {n} takes fine after a pronunciation change",
   "recording.uploaded": "recorded {n} lines",
   "contribution.resolved": "{status} {n} contributions",

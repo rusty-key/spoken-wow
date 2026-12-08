@@ -818,16 +818,20 @@ svg.is-spinning {
   display: flex;
 }
 
-.menu-list {
+.menu-list,
+.parts-pop {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
   z-index: 20;
-  width: calc(var(--rail-w) - 50px);
-  padding: 4px;
   background: #23262c;
   border-radius: var(--radius-m);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.menu-list {
+  right: 0;
+  bottom: calc(100% + 6px);
+  width: calc(var(--rail-w) - 50px);
+  padding: 4px;
 }
 
 .menu-item {
@@ -879,6 +883,10 @@ svg.is-spinning {
 
 .link:disabled {
   opacity: 0.5;
+}
+
+.link-version {
+  font-size: inherit;
 }
 
 .link-muted {
@@ -1406,6 +1414,13 @@ svg.is-spinning {
   gap: 8px;
 }
 
+.pack-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+}
+
 .pack-row .jobbar {
   width: 220px;
 }
@@ -1425,24 +1440,6 @@ svg.is-spinning {
   color: var(--label);
   font-size: 12px;
   user-select: text;
-}
-
-.sections {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.section-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 16px 18px 10px;
-}
-
-.section-head p {
-  color: var(--label);
-  font-size: var(--fs-small);
 }
 
 .filter-bar {
@@ -2440,6 +2437,24 @@ svg.is-spinning {
   font-size: var(--fs-small);
 }
 
+.modal-notes {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+}
+
+.modal-notes > .eyebrow {
+  margin: 0 0 6px;
+}
+
+.modal-notes-body {
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 20px;
+  padding-right: 6px;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -2584,4 +2599,33 @@ svg.is-spinning {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The quests row: the parts it covers, chosen behind its cog */
+.row-title-parts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row-parts {
+  color: var(--label);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.parts {
+  position: relative;
+  display: inline-flex;
+}
+
+.parts-pop {
+  top: calc(100% + 6px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 200px;
+  padding: 14px 16px;
+  font-weight: 400;
 }

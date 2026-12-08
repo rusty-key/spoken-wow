@@ -255,7 +255,6 @@ local function Widget(kind, name)
         self.fontFile, self.fontSize, self.fontFlags = path, size, flags
         return true
     end
-    function w:GetFont() return self.fontFile, self.fontSize, self.fontFlags end
     -- As on a client, a font object hands its face to the text, which GetFont then reports.
     function w:SetFontObject(font)
         self.font = type(font) == "table" and (font.name or font) or font
@@ -305,6 +304,8 @@ local function Widget(kind, name)
     function w:SetTexture(t) self.texture = t; self.atlas = nil; return true end
     function w:GetTexture() return self.texture end
     function w:SetAtlas(name) self.atlas = name; self.texture = nil end
+    function w:SetHorizTile(on) self.horizTile = on end
+    function w:SetVertTile(on) self.vertTile = on end
     -- A gradient stays on a texture until another replaces it, as the client keeps it.
     function w:SetGradient(orientation, from, to) self.gradient = { orientation = orientation, from = from, to = to } end
     function w:GetAtlas() return self.atlas end
@@ -348,7 +349,11 @@ local function Widget(kind, name)
     end
     function w:SetChecked(v) self.checked = v end
     function w:GetChecked() return self.checked end
-    function w:GetFont() return "Fonts\\FRIZQT__.TTF", 12 end
+    -- The face SetFont gave, as the client reports it; the game's font until one is set.
+    function w:GetFont()
+        if self.fontFile then return self.fontFile, self.fontSize, self.fontFlags end
+        return "Fonts\\FRIZQT__.TTF", 12
+    end
     -- Real objects rather than the catch-all's no-op: with hooks running, the player's
     -- fade-in builds an animation group and then drives it, and a nil there is an error.
     function w:CreateAnimationGroup(n)
@@ -455,6 +460,8 @@ local CLIENTS = {
     -- client whose quest log is the modern map-attached one rather than the named QuestLogFrame.
     ["16001"] = { "1.60.1", "70338", 16001, 18 },
     ["11509"] = { "1.15.9", "69109", 11509, 2 },
+    -- Retail on Midnight: the player and its UI only, with content from content packs.
+    ["120105"] = { "12.1.5", "70783", 120105, 1 },
 }
 function M.SetClient(label)
     local c = assert(CLIENTS[label], "unknown client " .. tostring(label))
@@ -508,6 +515,15 @@ function _G.SetCVar(key, value)
     world.cvars[key] = tostring(value)
     table.insert(world.cvarLog, { key, tostring(value) })
 end
+-- The Toggle Sound key binding (Ctrl+S), as every client's FrameXML has it: effects, ambience
+-- and dialog together, keyed on effects, and Master left alone.
+function _G.Sound_ToggleSound()
+    if _G.GetCVar("Sound_EnableAllSound") == "0" then return end
+    local on = _G.GetCVar("Sound_EnableSFX") == "0" and 1 or 0
+    _G.SetCVar("Sound_EnableSFX", on)
+    _G.SetCVar("Sound_EnableAmbience", on)
+    _G.SetCVar("Sound_EnableDialog", on)
+end
 function _G.PlaySoundFile(path, channel)
     if world.missing[path] then return false end
     table.insert(world.played, path)
@@ -531,8 +547,10 @@ function _G.CreateFrame(kind, name, parent, template)
     local f = name and Frame(name) or MakeFrame(nil)
     f.frameType = kind
     f.parent = parent
-    -- The game's inset has its background as a texture of its own.
-    if template == "InsetFrameTemplate" then f.Bg = f:CreateTexture(nil, "BACKGROUND") end
+    -- The game's inset has its background as a texture of its own, tiled.
+    if template == "InsetFrameTemplate" then
+        f.Bg = f:CreateTexture(nil, "BACKGROUND"); f.Bg.horizTile = true; f.Bg.vertTile = true
+    end
     if name then _G[name] = f end
     -- Recorded so a test can ask what a panel built, the way a player reads it: a row is
     -- a control with a label, and a panel that lost one is a setting nobody can reach.
@@ -714,6 +732,7 @@ _G.UIDropDownMenu_Initialize = nil
 M.settingsCategories = {}
 -- A category folds its subcategories until something expands it (Blizzard_Category.lua).
 local function SettingsCategory(c)
+    c.expanded = false
     function c:SetExpanded(expanded) self.expanded = expanded end
     function c:IsExpanded() return self.expanded end
     return c
@@ -1412,7 +1431,21 @@ libs["AceDB-3.0"] = {
         sv.global = sv.global or {}
         local db = { profile = sv.profiles[startName], char = sv.char[charKey], global = sv.global, sv = sv,
             keys = { char = charKey }, defaults = defaults }
-        db.RegisterCallback = function() end
+        -- Fired as AceDB's CallbackHandler fires them: a method name is called on its target.
+        local handlers = {}
+        db.RegisterCallback = function(target, event, method)
+            handlers[event] = handlers[event] or {}
+            table.insert(handlers[event], { target = target, method = method })
+        end
+        local function Fire(event, ...)
+            for _, handler in ipairs(handlers[event] or {}) do
+                if type(handler.method) == "string" then
+                    handler.target[handler.method](handler.target, event, ...)
+                else
+                    handler.method(event, ...)
+                end
+            end
+        end
         function db:Shutdown()
             StripDefaults(self.profile, defaults.profile)
             StripDefaults(self.global, defaults.global)
@@ -1431,9 +1464,16 @@ libs["AceDB-3.0"] = {
             sv.profiles[name] = sv.profiles[name] or Merge(defaults.profile, nil)
             current = name
             self.profile = sv.profiles[name]
+            Fire("OnProfileChanged", self, name)
         end
-        function db:ResetProfile() sv.profiles[current] = Merge(defaults.profile, nil); self.profile = sv.profiles[current] end
-        function db:CopyProfile(name) sv.profiles[current] = Merge(sv.profiles[name], nil); self.profile = sv.profiles[current] end
+        function db:ResetProfile()
+            sv.profiles[current] = Merge(defaults.profile, nil); self.profile = sv.profiles[current]
+            Fire("OnProfileReset", self)
+        end
+        function db:CopyProfile(name)
+            sv.profiles[current] = Merge(sv.profiles[name], nil); self.profile = sv.profiles[current]
+            Fire("OnProfileCopied", self, name)
+        end
         function db:DeleteProfile(name) sv.profiles[name] = nil end
         return db
     end,
@@ -1451,13 +1491,13 @@ end
 --- Loads exactly what its addon.xml and then Contribute.xml list, in order (a Blizzard-client
 --- .toc's order), then initialises the saved variables the way ADDON_LOADED would.
 function M.LoadSpoken(addonDirectory)
-    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
+    for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "Content", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
         "BackgroundSound", "Strings", "Locale/deDE", "Locale/esES", "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN",
         "Locale/zhTW", "Data/DeveloperList", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton", "UI/History",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Feedback" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).
@@ -1468,6 +1508,7 @@ function M.LoadSpoken(addonDirectory)
     env.Addon:InitDB()
     env.Texts:Load()
     env.Interface:Load()
+    env.Content:Load()
     -- The suites time the queue by each module's own gap; the player's pause between lines has
     -- a test of its own (queue_test).
     env.Addon.db.profile.Audio.LineGap = 0

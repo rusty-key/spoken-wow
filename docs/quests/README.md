@@ -655,13 +655,13 @@ Registration at `/register` is open and needs no email confirmation. Everyone st
 | Role | Can |
 |---|---|
 | `member` | browse and play, like a signed-out visitor, plus whatever their language grants say |
-| `admin` | everything in every language, plus `/admin` to change anyone's role and grants, `/voices` to manage voices and the global generation settings, and `/issues` to work through what the corpus scan found |
+| `admin` | everything in every language, plus `/back` to change anyone's role and grants, `/voices` to manage voices and the global generation settings, and `/issues` to work through what the corpus scan found |
 
 Everything between the two is granted one language at a time, English included, on the
-same `/admin` page (“Users”): `edit` a language's text, `regenerate` its takes, `configure`
+site's `/back` page (“Users”), or a team's own `/admin` page: `edit` a language's text, `regenerate` its takes, `configure`
 its lexicon, `ignore` lines in it, or `admin` there, which is all of those plus letting
-others edit and regenerate in it. A language admin sees `/admin` too, narrowed to the
-people working in their languages. What used to be the `collaborator` role is English
+others edit and regenerate in it. A language admin sees `/admin`, the Team page of the language
+and team in its address. What used to be the `collaborator` role is English
 `edit` and `regenerate`; migration 0045 converted every holder.
 
 **A grant is only half of it.** Everything that reaches ElevenLabs — regenerating, cloning a
@@ -672,7 +672,7 @@ route asked to spend without one answers `428 no_api_key` rather than reaching f
 somebody else's plan. So "who paid for this line" always has an answer, and granting
 `regenerate` does not quietly grant the deployer's bill along with it.
 
-An admin can see which accounts hold a key on `/admin`, and clear one — the counterpart of
+An admin can see which accounts hold a key on `/back`, and clear one — the counterpart of
 handing out `regenerate`. Neither they nor anyone else can read one back: what any surface ever
 shows is the last four characters.
 
@@ -913,7 +913,7 @@ inherited voices it could not reproduce, so `make pull-voices` them somewhere sa
 Merging needs `ffmpeg` on the server. Uploading and cloning do not.
 
 There is no way to create the first admin through the UI, by design. Promote yourself once,
-directly against the database, and hand out every later role from `/admin`:
+directly against the database, and hand out every later role from `/back`:
 
 ```sql
 UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
@@ -2169,7 +2169,9 @@ own, which is what `SetPlayButtonState` calls instead of swapping the icon.
 
 Play is also on each quest in the objective tracker. The Quests page's Show Play Button section
 switches the two places apart: Quest Log (`QuestLogPlayButton`, which also takes away the log's
-Contribute buttons) and Tracker (`TrackerPlayButton`). Trackers come in two shapes, so
+Contribute buttons) and Tracker (`TrackerPlayButton`). Spoken passes both on as the Public
+`Spoken:ShowsPlayButtons("quest-log" | "tracker")`, for addons that draw their own Play button,
+such as Questie's tracker. Trackers come in two shapes, so
 `Compatibility.lua` has an adapter for each, registered with `RegisterTrackerUpdater`.
 `QuestOverlayUI.UpdateTrackerButtons` sweeps them all at login, when a pack loads, when Quests is
 switched and when the setting changes, and a profile change redraws the quest log and the trackers.

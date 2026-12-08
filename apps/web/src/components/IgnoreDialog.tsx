@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
 import { useState } from "react";
@@ -45,6 +45,8 @@ export default function IgnoreDialog({ line, onSaved, onCancel }: Props) {
   const [seeded, setSeeded] = useState<string | null>(null);
 
   const lang = useLang();
+
+  const place = usePlace();
   if (!line) return null;
 
   if (seeded !== line.key) {
@@ -69,7 +71,7 @@ export default function IgnoreDialog({ line, onSaved, onCancel }: Props) {
       const url =
         lang === BASE_LANG
           ? `${base}${base.includes("?") ? "&" : "?"}scope=all`
-          : withLang(lang, base);
+          : withLang(place, base);
       const response = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },

@@ -213,7 +213,7 @@ function emailAdmins(to: string[], s: Submission): void {
   const text = [
     `${s.author} submitted ${s.title} ${s.version} (${s.packId}) for review.`,
     "",
-    `Review it here: ${SITE}/admin/packs`,
+    `Review it here: ${SITE}/back/packs`,
   ].join("\n");
   for (const address of to) sendEmail(address, subject, text);
 }

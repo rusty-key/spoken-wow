@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
+import { usePlace } from "@/components/LangProvider";
 
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import type { KeyProvider } from "@/lib/generation/providers";
 import type { Revision } from "@/lib/voice-design/gemini";
 import type { RemixSettings } from "@/lib/voice-design/limits";
@@ -28,7 +29,7 @@ export type Draft = {
 export type Workbench = {
   lang: Lang;
   viewer: { id: string; designs: boolean; admin: boolean };
-  keys: Record<Exclude<KeyProvider, "fish">, boolean>;
+  keys: Record<Exclude<KeyProvider, "fish" | "voicestudio">, boolean>;
   /** The viewer's own model and voice settings for the language, which sample lines use by default. */
   own: PricedSettings;
   /** Slots whose sample lines use their own settings instead. */
@@ -49,9 +50,18 @@ export type Workbench = {
   updateAnalysis: (analysis: Analysis) => void;
   /** Drops a deleted version from its slot, so the one before is the slot's newest again. */
   removeDesign: (design: Design) => void;
+  /** The slot's voice for the viewer's account is now this one. */
+  pointSlot: (slot: string, voiceId: string) => void;
 };
 
 export const WorkbenchContext = createContext<Workbench | null>(null);
+
+/** The workbench's language with the team the page's address names, for the URLs it asks. */
+export function useWorkbenchPlace(): Place {
+  const { lang } = useWorkbench();
+  const { team } = usePlace();
+  return useMemo(() => ({ lang, team }), [lang, team]);
+}
 
 export function useWorkbench(): Workbench {
   const value = useContext(WorkbenchContext);
@@ -60,7 +70,7 @@ export function useWorkbench(): Workbench {
 }
 
 /** A version's preview or sample line, or a line a showing kept. */
-export const designAudioUrl = (lang: Lang, sha256: string) => withLang(lang, `/api/voices/design/audio/${sha256}`);
+export const designAudioUrl = (place: Place, sha256: string) => withLang(place, `/api/voices/design/audio/${sha256}`);
 
 /**
  * POST or DELETE to a workbench route; the parsed body, or throws with the route's own error.
@@ -90,8 +100,8 @@ export async function send<T>(url: string, init: { method?: string; body?: unkno
 }
 
 /** `from` labels the draft in the form. */
-export async function requestRevision(lang: Lang, design: Design, from: string): Promise<Draft> {
-  const { revision } = await send<{ revision: Revision & { archetype: string } }>(withLang(lang, `/api/voices/design/${design.id}/revise`));
+export async function requestRevision(place: Place, design: Design, from: string): Promise<Draft> {
+  const { revision } = await send<{ revision: Revision & { archetype: string } }>(withLang(place, `/api/voices/design/${design.id}/revise`));
   return {
     prompt: revision.prompt,
     previewText: revision.preview_text,
@@ -103,8 +113,8 @@ export async function requestRevision(lang: Lang, design: Design, from: string):
   };
 }
 
-export async function designFrom(lang: Lang, slot: string, draft: Draft): Promise<Design[]> {
-  const { design, retired } = await send<{ design: Design; retired: Design[] }>(withLang(lang, "/api/voices/design"), {
+export async function designFrom(place: Place, slot: string, draft: Draft): Promise<Design[]> {
+  const { design, retired } = await send<{ design: Design; retired: Design[] }>(withLang(place, "/api/voices/design"), {
     body: {
       slot,
       prompt: draft.prompt,
@@ -119,9 +129,9 @@ export async function designFrom(lang: Lang, slot: string, draft: Draft): Promis
 
 type RemixDraft = Draft & Required<Pick<Draft, "remix">>;
 
-function sendRemix<T = object>(lang: Lang, route: string, draft: RemixDraft, settings: RemixSettings) {
+function sendRemix<T = object>(place: Place, route: string, draft: RemixDraft, settings: RemixSettings) {
   if (!draft.changes?.trim()) throw new Error("Gemini said no changes to remix with");
-  return send<T & { design: Design; retired: Design[] }>(withLang(lang, `/api/voices/design/${draft.remix.id}/${route}`), {
+  return send<T & { design: Design; retired: Design[] }>(withLang(place, `/api/voices/design/${draft.remix.id}/${route}`), {
     body: {
       changes: draft.changes,
       prompt: draft.prompt,
@@ -133,12 +143,12 @@ function sendRemix<T = object>(lang: Lang, route: string, draft: RemixDraft, set
   });
 }
 
-export async function remixFrom(lang: Lang, draft: RemixDraft, settings: RemixSettings): Promise<Design[]> {
-  const { design, retired } = await sendRemix(lang, "remix", draft, settings);
+export async function remixFrom(place: Place, draft: RemixDraft, settings: RemixSettings): Promise<Design[]> {
+  const { design, retired } = await sendRemix(place, "remix", draft, settings);
   return [design, ...retired];
 }
 
-export async function designAndRemixFrom(lang: Lang, draft: RemixDraft, settings: RemixSettings): Promise<Design[]> {
-  const { design, retired } = await sendRemix(lang, "design-and-remix", draft, settings);
+export async function designAndRemixFrom(place: Place, draft: RemixDraft, settings: RemixSettings): Promise<Design[]> {
+  const { design, retired } = await sendRemix(place, "design-and-remix", draft, settings);
   return [design, ...retired];
 }

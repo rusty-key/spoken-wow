@@ -17,7 +17,7 @@ import DifferencePanel, { type Answer } from "./DifferencePanel";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
-import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, type Draft } from "./context";
+import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import SampleSettingsDialog from "./SampleSettingsDialog";
 import type { SlotView } from "./Workbench";
@@ -161,7 +161,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const t = useUiText().voiceDesign;
   // A folded card is its header alone, opened from the header.
   const [open, setOpen] = useState(!folded);
-  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings } = useWorkbench();
+  const { lang, viewer, keys, own, sampleSettings, live, updateDesign, removeDesign, setDraft, remixSettings, pointSlot } = useWorkbench();
+  const place = useWorkbenchPlace();
   const slotSettings = sampleSettings[slot.name];
   const { rate, modelId: model } = slotSettings ?? own;
   const last = design.reviews.at(-1);
@@ -197,18 +198,18 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmBack, setConfirmBack] = useState(false);
   const [confirmAdopt, setConfirmAdopt] = useState(false);
-  const [adopted, setAdopted] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
   const [direction, setDirection] = useState("");
 
-  const audio = (sha: string) => designAudioUrl(lang, sha);
+  const audio = (sha: string) => designAudioUrl(place, sha);
   const holds = design.holderId === viewer.id;
   const hasVoice = design.voiceId !== null && design.voiceDeletedAt === null;
   const can = viewer.designs;
   const fromAccount = isPicked(design);
+  const adopted = hasVoice && slot.pointedVoiceId === design.voiceId;
   const sampleChars = design.samples.length > 0 ? design.samples.reduce((sum, s) => sum + s.text.length, 0) : slot.sampleChars;
   const tag = `v${design.version}`;
   const again = design.samples.length > 0;
@@ -231,7 +232,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const act = (what: string, url: string, init: { method?: string; body?: unknown } = {}) =>
     run(what, async () => {
-      const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(lang, url), init);
+      const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(place, url), init);
       updateDesign(design, live);
     });
 
@@ -250,13 +251,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     </button>
   );
 
-  // The generator finds a slot's voice by name, so renaming it into the slot is the whole switch;
-  // the slot's voice before is renamed aside, not deleted, as it may have no clips to rebuild it from.
   const adopt = () =>
     run("adopt", async () => {
-      await send(withLang(lang, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId, replace: true } });
+      await send(withLang(place, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
       setConfirmAdopt(false);
-      setAdopted(true);
+      pointSlot(slot.name, design.voiceId!);
     });
 
   const voice = (lines: "same" | "other", position?: number) =>
@@ -286,7 +285,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         judges.map(async (by) => {
           let answer: Answer;
           try {
-            answer = await send<{ difference: JudgedDifference }>(withLang(lang, `/api/voices/design/${design.id}/difference`), { body: { position, by } });
+            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { position, by } });
           } catch (err) {
             answer = { error: `${JUDGE_NAME[by]}: ${err instanceof Error ? err.message : String(err)}` };
           }
@@ -298,7 +297,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // A slot has one public version: the one players heard before is not public any more.
   const show = () =>
     run("show", async () => {
-      const { design: shown } = await send<{ design: Design }>(withLang(lang, `/api/voices/design/${design.id}/show`), { body: {} });
+      const { design: shown } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/show`), { body: {} });
       updateDesign(shown);
       for (const other of slot.designs) if (other.id !== shown.id && other.isPublic) updateDesign({ ...other, isPublic: false });
     });
@@ -312,7 +311,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     });
 
   const revisable = isRevisable(design);
-  const revision = () => requestRevision(lang, design, fill(t.geminiRevision, { v: tag }));
+  const revision = () => requestRevision(place, design, fill(t.geminiRevision, { v: tag }));
   const revise = () => run("revise", async () => setDraft(slot.name, await revision()));
   // Only the holder can remix: the voice is in their account and the call spends from their key.
   const remixable = hasVoice && holds && !fromAccount;
@@ -339,12 +338,41 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         throw err;
       }
     });
-  const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(lang, slot.name, draft));
-  const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(lang, draft, remixSettings));
-  const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(lang, draft, remixSettings));
+  const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
+  const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
+  const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
+
+  const adoptControl = !hasVoice ? null : !holds ? (
+    last?.status === "good" ? <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span> : null
+  ) : adopted ? (
+    <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
+  ) : (
+    <Confirm
+      question={t.adoptConfirm}
+      label={t.adopt}
+      open={confirmAdopt}
+      working={busy === "adopt"}
+      disabled={busy !== null}
+      onCancel={() => setConfirmAdopt(false)}
+      onConfirm={() => void adopt()}
+      Icon={UserCheck}
+      trigger={
+        <button
+          type="button"
+          className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
+          title={t.adoptTitle}
+          disabled={busy !== null || !keys.elevenlabs}
+          onClick={() => setConfirmAdopt(true)}
+        >
+          <UserCheck size={14} aria-hidden="true" />
+          {t.adopt}
+        </button>
+      }
+    />
+  );
 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
@@ -476,7 +504,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     onCancel={() => setConfirmBack(false)}
                     onConfirm={() =>
                       void run("back", async () => {
-                        await send(withLang(lang, `/api/voices/design/${design.id}`), { method: "DELETE" });
+                        await send(withLang(place, `/api/voices/design/${design.id}`), { method: "DELETE" });
                         removeDesign(design);
                       })
                     }
@@ -856,36 +884,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   ) : null}
                 </PopoverContent>
               </Popover>
-              {hasVoice && holds ? (
-                adopted ? (
-                  <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
-                ) : (
-                  <Confirm
-                    question={fill(t.adoptConfirm, { name: design.voiceName ?? tag })}
-                    label={t.adopt}
-                    open={confirmAdopt}
-                    working={busy === "adopt"}
-                    disabled={busy !== null}
-                    onCancel={() => setConfirmAdopt(false)}
-                    onConfirm={() => void adopt()}
-                    Icon={UserCheck}
-                    trigger={
-                      <button
-                        type="button"
-                        className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
-                        title={t.adoptTitle}
-                        disabled={busy !== null || !keys.elevenlabs}
-                        onClick={() => setConfirmAdopt(true)}
-                      >
-                        <UserCheck size={14} aria-hidden="true" />
-                        {t.adopt}
-                      </button>
-                    }
-                  />
-                )
-              ) : hasVoice && last?.status === "good" ? (
-                <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span>
-              ) : null}
+              {adoptControl}
               {hasVoice && holds && !fromAccount && !adopted ? (
                 <span className="vd-push">
                   <Confirm

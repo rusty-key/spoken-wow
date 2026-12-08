@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   // preview sentences are English's.
   const [preference, status] = await Promise.all([
     readGenerationSettings(session.user.id),
-    generationStatus({ apiKey: key }),
+    generationStatus({ apiKey: key, userId: session.user.id }),
   ]);
   const config = await speakingConfig(preference.elevenlabs, BASE_LANG);
   if (status.error && status.voiceIds.size === 0) {

@@ -178,7 +178,7 @@ Z.Subzones[2521] = { cove = { name = "Hidden Cove", full = "A cove." } }
 found["2521/cove"] = true
 Z:RefreshLoreWindow()
 Expect("...and what its zones' lines count, where they have areas", page.sub.text.text,
-    L.IN_ZONE_FMT:format("Azeroth") .. " · " .. L.DISCOVERED_FMT:format(1, 1))
+    L.IN_ZONE_FMT:format("Azeroth") .. " • " .. L.DISCOVERED_FMT:format(1, 1))
 Z.Subzones[2521], found["2521/cove"] = nil, nil
 Shown()
 RowFor(L.OTHER_LANDS).scripts.OnClick(RowFor(L.OTHER_LANDS))

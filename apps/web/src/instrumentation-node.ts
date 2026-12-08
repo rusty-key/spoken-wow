@@ -1,3 +1,4 @@
+import { ensureDownloadsTick } from "@/lib/downloads/tick";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { ensureReleaseTick } from "@/lib/releases/tick";
 import { ensureFollowTick } from "@/lib/voice-feedback/tick";
@@ -19,4 +20,5 @@ export function startReleaseTickAtBoot(): void {
   if (process.env.NEXT_PHASE === "phase-production-build") return;
   ensureReleaseTick();
   ensureFollowTick();
+  ensureDownloadsTick();
 }

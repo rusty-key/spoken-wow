@@ -36,7 +36,6 @@ import type { OverrideView } from "@/lib/text-overrides/types";
 
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
-export { publicContext } from "@/lib/places/catalogue";
 
 /** One voiceable page of one book. */
 export type BookPage = {

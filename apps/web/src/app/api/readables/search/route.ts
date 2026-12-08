@@ -4,7 +4,7 @@
  * The URL carries `page`, not `offset`, so a shared link survives a change to PAGE_SIZE.
  * The arithmetic stays here. Shaped on the places route, including the 503 below.
  */
-import { baseCatalogue, catalogue, isCorpusEmpty, loadContext, publicContext } from "@/lib/readables/catalogue";
+import { baseCatalogue, catalogue, isCorpusEmpty, loadContext } from "@/lib/readables/catalogue";
 import type { Lang } from "@/lib/lang";
 import { backstageDenied } from "@/lib/backstage";
 import { langParam, worksHere } from "@/lib/lang-server";
@@ -12,8 +12,7 @@ import { recordingsFor } from "@/lib/recordings/store";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { filtersFromParams, type PageFilters } from "@/lib/readables/filters";
 import { search } from "@/lib/readables/search";
-import type { TeamId } from "@/lib/teams/store";
-import { asHeard, asPublished, teamLiveOverrides, viewedOther, viewOnly } from "@/lib/teams/viewing";
+import { asPublished, refuseUnseenTeam } from "@/lib/teams/viewing";
 
 export const dynamic = "force-dynamic";
 
@@ -52,16 +51,6 @@ async function own(lang: Lang, filters: PageFilters) {
   };
 }
 
-/** The pages as another team is heard: the original text, its live takes and the overrides they speak. */
-async function heard(lang: Lang, team: TeamId, filters: PageFilters) {
-  const [base, context, overrides] = await Promise.all([
-    baseCatalogue(lang),
-    publicContext("readables", lang, team),
-    teamLiveOverrides(team, "readables", lang),
-  ]);
-  return { ...asHeard(base, context, overrides), filters: viewOnly(filters) };
-}
-
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const closed = await backstageDenied();
@@ -69,15 +58,12 @@ export async function GET(request: Request) {
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
   const page = Math.max(1, Number(params.get("page")) || 1);
-  // Whose takes play: the acting team's unless `team` names another of the language.
-  const other = await viewedOther(params, lang);
-  if (other instanceof Response) return other;
+  const refused = await refuseUnseenTeam(params, lang);
+  if (refused) return refused;
 
   let pages, context, filters;
   try {
-    ({ entries: pages, context, filters } = await (other
-      ? heard(lang, other, filtersFromParams(params))
-      : own(lang, filtersFromParams(params))));
+    ({ entries: pages, context, filters } = await own(lang, filtersFromParams(params)));
   } catch (error) {
     if (isCorpusEmpty(error)) return corpusEmpty(error);
     throw error;
