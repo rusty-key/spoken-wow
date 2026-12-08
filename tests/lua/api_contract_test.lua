@@ -255,8 +255,7 @@ do
         .. "PART_SWITCHED payloads false, PART_SWITCHED payloads true")
 end
 
--- Another addon's gate: one that raises must not stop the queue, and `true` must still read as words,
--- since the windows print the reason after the line.
+-- Gates from other addons: one that raises must not stop the queue, and `true` must still give words.
 do
     local broken, vague = H.Clip(), H.Clip()
     Spoken:AddGate(function(clip) if clip == broken then error("a broken gate") end end)
@@ -264,6 +263,10 @@ do
     Expect("a gate that raises holds nothing", tostring(pcall(Spoken.GetHeldReason, Spoken, broken)) .. " "
         .. tostring(Spoken:GetHeldReason(broken)), "true nil")
     Expect("a gate answering true holds with a reason in words", Spoken:GetHeldReason(vague), "waiting")
+    local own = H.Clip()
+    own.source = src
+    src:AddGate(function(clip) if clip == own then error("a broken source gate") end end)
+    Expect("...and a source's gate that raises holds nothing either", Spoken:GetHeldReason(own), nil)
 end
 
 Spoken:AddGate(function() return "held by the player" end)

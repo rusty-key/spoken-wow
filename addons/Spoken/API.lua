@@ -1276,19 +1276,7 @@ end
 --- the session. Any other true value reads as "waiting", and a gate that raises holds nothing.
 function Spoken:AddGate(fn)
     Require(type(fn) == "function", "AddGate needs a function")
-    local raised = false
-    SoundQueue:AddGate(function(clip)
-        local ok, reason = pcall(fn, clip)
-        -- Unguarded, one addon's broken gate stops every source, every second, for the session.
-        if not ok then
-            if not raised then Developer:Log("api", "a gate raised, so it holds nothing: %s", tostring(reason)) end
-            raised = true
-            return nil
-        end
-        if not reason then return nil end
-        -- The windows print the reason after the line, and concatenating `true` raises there.
-        return type(reason) == "string" and reason or L.HELD_BY_GATE
-    end)
+    SoundQueue:AddGate(fn)
 end
 
 --------------------------------------------------------------------------------
@@ -1485,19 +1473,17 @@ function Spoken:GetCaptionOptions()
     return cfg.HighlightWord and true or false, cfg.Typewriter and true or false, by
 end
 
--- Only these, copied: the rest of WordMarks (Key, Wrap, the thresholds) stays free to change, and an
--- addon that edits what it is handed cannot retune the marks in Spoken's own windows.
-local WORD_MARKS_PUBLIC = { "MarkLinks", "Align", "Pick", "Cut", "Spans", "Want", "ColorFor", "ON_DARK", "ON_LIGHT" }
-
 --- Public. Finding the line being read in another window's text and marking it there, as the
 --- captions do: Align a caption's words to the window's paragraphs, Pick the pair to light, Cut
 --- how far to type, Want what a paragraph shows. A new table each call.
 function Spoken:WordMarks()
-    local marks = {}
-    for _, name in ipairs(WORD_MARKS_PUBLIC) do
-        marks[name] = WordMarks[name]
-    end
-    return marks
+    -- Only these, copied: the rest of WordMarks (Key, Wrap, the thresholds) stays free to change, and
+    -- an addon that edits what it is handed cannot retune the marks in Spoken's own windows.
+    local M = WordMarks
+    return {
+        MarkLinks = M.MarkLinks, Align = M.Align, Pick = M.Pick, Cut = M.Cut, Spans = M.Spans,
+        Want = M.Want, ColorFor = M.ColorFor, ON_DARK = M.ON_DARK, ON_LIGHT = M.ON_LIGHT,
+    }
 end
 
 --- Public. Split text into words as the captions do (a Chinese character is a word), each with
