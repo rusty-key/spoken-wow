@@ -254,7 +254,8 @@ Z.PlaceAbove = audio.PlaceAbove
 local core = setmetatable({}, { __index = Z })
 assert(loadfile(PLACES .. "Core.lua"))("Spoken_Places", core)
 Z.Aliases = {}
-for _, name in ipairs({ "StoryPlace", "AreaZone", "FoundOn", "AreasIn", "GetSubzoneLore", "ResolveAreaKey", "NormaliseAreaKey" }) do
+for _, name in ipairs({ "StoryPlace", "AreaZone", "FoundOn", "AreasIn", "GetSubzoneLore", "ResolveAreaKey", "NormaliseAreaKey",
+    "CurrentSubZone" }) do
     Z[name] = core[name]
 end
 function Z:ClearSubzone() self.selected = nil; self:RefreshPanel() end
@@ -283,6 +284,24 @@ local function RowFor(label)
 end
 local function Click(label) local row = RowFor(label); row.scripts.OnClick(row); return Shown() end
 local function Total(label) return RowFor(label).count.text:match("/(%d+)") end
+
+-- Forever names some places on the minimap only: the subzone is blank there.
+_G.IsInInstance = function() return false end
+_G.GetMinimapZoneText = function() return "Strahnbrad" end
+Z.GetPlayerMapID = function() return ALTERAC end
+Z:ToggleLoreWindow(); Shown()
+Expect("standing where only the minimap names Strahnbrad the tab opens on its row",
+    tostring(RowFor("Strahnbrad") and RowFor("Strahnbrad").selected) .. "|" .. page.title.text, "true|Strahnbrad")
+Z:ToggleLoreWindow()
+local mapName = Z.GetMapName
+Z.GetMapName = function() return "Alterac Mountains" end
+_G.GetMinimapZoneText = function() return "Alterac Mountains" end
+Expect("...but the minimap naming the zone itself is no area", Z:CurrentSubZone(), "")
+Z.GetMapName = mapName
+_G.GetMinimapZoneText = function() return "Strahnbrad" end
+_G.IsInInstance = function() return true end
+Expect("...nor is its name inside an instance, where it names the instance", Z:CurrentSubZone(), "")
+_G.IsInInstance, _G.GetMinimapZoneText = nil, nil
 
 -- Standing in Strahnbrad, the tab opens on its row.
 Z.GetPlayerMapID = function() return ALTERAC end
