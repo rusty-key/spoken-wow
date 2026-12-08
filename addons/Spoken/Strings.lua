@@ -232,6 +232,7 @@ L = {
     HISTORY_EMPTY = "No lines have played yet this session.",
     OPT_AUDIO_TITLE = "Sound",
     OPT_PLAYBACK_TITLE = "Playback",
+    OPT_PLAYBACK_CONTROLS = "Show Playback Controls",
     OPT_WHILE_READING_TITLE = "While Spoken Reads",
     OPT_LANGUAGE_TITLE = "Language",
     OPT_VOICES = "Voices, in Order",

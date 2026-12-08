@@ -290,6 +290,7 @@ function Options:Preview(style)
     Addon.previewStyle = style
     PlayerFrame:RefreshConfig()
     Transcript:RefreshConfig()
+    PlaybackControl:Update()
     Subtitle:ShowSample(style == "subtitle")
     PlayerFrame:ShowSample(style == "minimal" or style == "classic" or style == "dialogueui"
         or Narrators.byId[style] ~= nil)
@@ -392,6 +393,7 @@ Options.STYLE_LABELS, Options.STYLE_TEXTS = STYLE_LABELS, STYLE_TEXTS
 function Options:ResetPositions()
     PlayerFrame:Reset()
     Subtitle:Reset()
+    PlaybackControl:Reset()
 end
 
 --- Open Azeroth's Compendium, or close it.
@@ -484,13 +486,15 @@ local function Build()
         return style == "minimal" or style == "classic" or style == "dialogueui"
     end
     local function Small() return Style() == "minimal" end
-    local function ThemeBackground() return (Small() or Style() == "none") and not Ellesmere:On() end
+    -- Voice Only's round controls, while the player has them.
+    local function Controls() return Style() == "none" and PlaybackControl:IsOn() end
+    local function ThemeBackground() return (Small() or Controls()) and not Ellesmere:On() end
     local function Subtitles() return Style() == "subtitle" end
     local function DUI() return Style() == "dialogueui" end
     local function Narrator() return transcript().Enabled end
     local refresh = function()
         PlayerFrame:RefreshConfig()
-        if PlaybackControl and PlaybackControl.RefreshConfig then PlaybackControl:RefreshConfig() end
+        PlaybackControl:RefreshConfig()
         Options:UpdateRows()
     end
     local refreshTranscript = function() Transcript:RefreshConfig(); Options:UpdateRows() end
@@ -512,7 +516,7 @@ local function Build()
     -- instead, saying which switch -- seeing it there is how a player learns it exists.
     local function Requires(row, applies, reason) return layout:Requires(row, applies, reason) end
     local function Only(row, applies) return layout:ShowWhen(row, applies) end
-    local function Shown() return Style() ~= "none" end
+    local function Shown() return Style() ~= "none" or Controls() end
     -- DialogueUI's own quest text follows Show Narrator, Highlight Words and Type Words Out, so with
     -- DialogueUI installed they matter under Voice Only too.
     local function MarksWords() return DialogueUIOptions:WordRowsShown(Style()) end
@@ -562,6 +566,17 @@ local function Build()
     layout:Section(nil)
     -- Search names these rows' section as the tiles' own.
     layout.section = L.OPT_PLAYER_STYLE
+    local controls = function() return Addon.db.profile.Frame.PlaybackControl end
+    Only(layout:Checkbox(L.OPT_PLAYBACK_CONTROLS, nil,
+        function() return controls().Enabled ~= false end,
+        function(v) controls().Enabled = v end, refresh), function() return Style() == "none" end)
+    layout:Indent()
+    for _, entry in ipairs(PlaybackControl.BUTTONS) do
+        Only(layout:Checkbox(entry.label(), nil,
+            function() return controls().Buttons[entry.key] ~= false end,
+            function(v) controls().Buttons[entry.key] = v end, refresh), Controls)
+    end
+    layout:Outdent()
     Only(layout:Slider(L.OPT_SCALE, SIZES.FrameScale[1], SIZES.FrameScale[2], SIZES.FrameScale[3],
         function() return cfg().FrameScale end, function(v) cfg().FrameScale = v end, refresh), InWindow)
     -- With Show Narrator off there are no subtitles to size.
@@ -831,7 +846,7 @@ local function Build()
     local progress = layout:Checkbox(L.OPT_SUBTITLE_PROGRESS, nil,
         function() return transcript().SubtitleProgress ~= false end,
         function(v) transcript().SubtitleProgress = v end, function() refreshSubtitle(); refresh() end)
-    Only(progress, function() return Subtitles() or InWindow() or Style() == "none" end)
+    Only(progress, function() return Subtitles() or InWindow() or Controls() end)
     Requires(progress, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     -- Forever only, where it matches the game's own frames: every frame Spoken draws, whatever
     -- the style.

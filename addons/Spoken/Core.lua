@@ -36,13 +36,7 @@ Defaults = {
             HiddenActions = {},
             PlaybackControl = {
                 Enabled = true,
-                Buttons = {
-                    previous = true,
-                    stop = true,
-                    skip = true,
-                    stopall = true,
-                    report = true,
-                },
+                Buttons = { previous = true, stop = true, skip = true, stopall = true },
             },
             DialogueUI = {
                 -- Parchment or dark, as DialogueUI is set, changing when it does.
@@ -451,7 +445,7 @@ end
 function Addon:ApplyProfile()
     if not self.enabled then return end
     if PlayerFrame and PlayerFrame.RefreshConfig then PlayerFrame:RefreshConfig() end
-    if PlaybackControl and PlaybackControl.RefreshConfig then PlaybackControl:RefreshConfig() end
+    PlaybackControl:RefreshConfig()
     if Transcript and Transcript.RefreshConfig then Transcript:RefreshConfig() end
     Subtitle:Update()
     -- Hands LibDBIcon the new profile's table: it keeps the one it was given.
@@ -629,7 +623,7 @@ end
 
 function Addon:SetPlayerStyle(style)
     self.db.profile.Frame.Style = style
-    if PlaybackControl and PlaybackControl.RefreshConfig then PlaybackControl:RefreshConfig() end
+    PlaybackControl:Update()
 end
 
 --- What Spoken itself says for a report: its version, the queue, the window and the modules
@@ -782,7 +776,7 @@ function Addon:Enable()
     self.enabled = true
     PlayerFrame:Initialize()
     Transcript:Initialize()
-    if PlaybackControl and PlaybackControl.Initialize then PlaybackControl:Initialize() end
+    PlaybackControl:Initialize()
     -- Redraw in the new art when DialogueUI's theme or window size changes.
     DialogueUITheme:Watch(function()
         if Addon:DisplayStyle() == "dialogueui" then PlayerFrame:RefreshConfig() end

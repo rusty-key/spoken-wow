@@ -1,5 +1,5 @@
--- Voice Only's compact circular playback controls: visibility, placement and per-button settings.
--- Run with `make test-player`.
+-- Voice Only's round playback controls: when they show, which buttons, their look, and moving
+-- them. Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
 local stub = require("wow_client_stub")
@@ -9,6 +9,7 @@ local SPOKEN = here .. "/../../addons/Spoken/"
 
 stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
 stub.settingsCategories = {}; stub.ldbObjects = {}; stub.dbIcons = {}
+_G.UISpecialFrames = {}
 local env = stub.LoadSpoken(SPOKEN)
 local Addon, Controls = env.Addon, env.PlaybackControl
 local frame = Addon.db.profile.Frame
@@ -16,91 +17,99 @@ local source = env.Sources:Register("test", { title = "Test" })
 
 Addon:SetPlayerStyle("none")
 Addon:Enable()
-Expect("the Voice Only control frame is created", Controls.frame ~= nil, true)
-Expect("it starts hidden without a queued line", Controls.frame:IsShown(), false)
+Expect("the controls start hidden with nothing queued", Controls.frame:IsShown(), false)
 
-local function Clip(key)
+local report = { id = "report", anchor = "topright", icon = "bug", onClick = function() end }
+local function Clip(key, actions)
     return H.Clip({ key = key, path = key, length = 30,
-        present = { header = "Speaker", label = "Line", actions = {} } })
+        present = { header = "Speaker", label = "Line", actions = actions or {} } })
 end
 
 source:Enqueue(Clip("control-line"))
-Expect("it appears while Voice Only has a line", Controls.frame:IsShown(), true)
-Expect("it follows the parchment theme", Controls.background.texture,
-    [[Interface\AddOns\Spoken\Textures\MinimalParchment]])
-Expect("it uses the narrator portrait border asset", Controls.rim.texture,
-    [[Interface\AddOns\Spoken\Textures\PlaybackControlRing]])
-frame.BronzeTint = true
-Controls:RefreshConfig()
-Expect("the perimeter follows Bronze Border when enabled",
-    string.format("%.2f %.2f %.2f", Controls.rim.vertexColor[1], Controls.rim.vertexColor[2], Controls.rim.vertexColor[3]),
-    "0.68 0.49 0.25")
-frame.BronzeTint = false
-Controls:RefreshConfig()
-Expect("the perimeter returns to silver when Bronze Border is disabled",
-    string.format("%.2f %.2f %.2f", Controls.rim.vertexColor[1], Controls.rim.vertexColor[2], Controls.rim.vertexColor[3]),
-    "0.72 0.72 0.72")
-frame.BronzeTint = true
-frame.MinimalBackground = "dark"
-Controls:RefreshConfig()
-Expect("it follows the dark stone theme", Controls.background.texture,
-    [[Interface\AddOns\Spoken\Textures\MinimalBackground]])
+Expect("they show while Voice Only has a line", Controls.frame:IsShown(), true)
+Expect("Previous sits on the left", Controls.previous.anchor.x, -44)
+Expect("Next sits on the right", Controls.skip.anchor.x, 44)
+Expect("Stop sits in the middle", Controls.stop.anchor.x .. "," .. Controls.stop.anchor.y, "0,0")
+Expect("Stop All sits above it", Controls.stopall.anchor.y, 44)
+Expect("Report sits below it", Controls.report.anchor.y, -44)
+Expect("Report is hidden for a line without one", Controls.report:IsShown(), false)
+
+-- Every other style has its own buttons, and Voice Only's are gone with them.
+Addon:SetPlayerStyle("minimal")
+Expect("they hide when a narrator window is chosen", Controls.frame:IsShown(), false)
+Addon:SetPlayerStyle("none")
+Expect("...and come back with Voice Only", Controls.frame:IsShown(), true)
+env.Options:Preview("minimal")
+Expect("previewing another style hides them", Controls.frame:IsShown(), false)
+env.Options:Preview(nil)
+Expect("...until the preview ends", Controls.frame:IsShown(), true)
+
 frame.PlaybackControl.Enabled = false
 Controls:RefreshConfig()
-Expect("the Playback Edit Mode option can hide the entire controller", Controls.frame:IsShown(), false)
+Expect("Show Playback Controls off hides them", Controls.frame:IsShown(), false)
 frame.PlaybackControl.Enabled = true
-Controls:RefreshConfig()
-Expect("the controller returns when enabled", Controls.frame:IsShown(), true)
-Expect("the previous button sits on the left", Controls.previous.anchor.x, -44)
-Expect("the next button sits on the right", Controls.skip.anchor.x, 44)
-Expect("Stop stays in the middle", Controls.stop.anchor.x .. "," .. Controls.stop.anchor.y, "0,0")
-Expect("the Stop glyph is visible", Controls.stop.glyph.texture, [[Interface\AddOns\Spoken\Textures\GlyphStop]])
-Expect("Stop All sits above the middle", Controls.stopall.anchor.y, 44)
-Expect("Report sits below the middle", Controls.report.anchor.y, -44)
-Expect("Report is hidden without a report action", Controls.report:IsShown(), false)
-
-env.Addon.db.profile.Transcript.SubtitleProgress = true
-Controls:RefreshConfig()
-Expect("the circular progress uses a high-resolution arc without a square backing",
-    Controls.progressSegments[1].texture,
-    [[Interface\AddOns\Spoken\Textures\PlaybackControlProgressSegment]])
-Expect("the active circular progress uses the narrator gold",
-    string.format("%.2f %.2f %.2f", Controls.progressSegments[1].vertexColor[1],
-        Controls.progressSegments[1].vertexColor[2], Controls.progressSegments[1].vertexColor[3]),
-    "1.00 0.82 0.00")
-Expect("the perimeter is one continuous circular border", Controls.rim.texture,
-    [[Interface\AddOns\Spoken\Textures\PlaybackControlRing]])
-Expect("the perimeter uses the border draw layer", Controls.rim.layer, "BORDER")
-Expect("the perimeter remains fully visible as the bronze progress track", Controls.rim.alpha, 1)
-Controls:SetProgress(.5)
-local progressShown = 0
-for _, segment in ipairs(Controls.progressSegments) do
-    if segment:IsShown() then progressShown = progressShown + 1 end
-end
-Expect("half progress lights half the circular track", progressShown, 24)
-env.Addon.db.profile.Transcript.SubtitleProgress = false
-Controls:RefreshConfig()
-Expect("turning off the shared progress option clears the circular progress", Controls.progressSegments[1]:IsShown(), false)
-Expect("turning off progress does not leave a cached progress count", Controls.progressCount, 0)
-
 frame.PlaybackControl.Buttons.previous = false
 Controls:RefreshConfig()
-Expect("Edit Mode settings can hide the previous button", Controls.previous:IsShown(), false)
+Expect("a button switched off is hidden", Controls.previous:IsShown(), false)
+Expect("...and the others stay", Controls.skip:IsShown(), true)
+frame.PlaybackControl.Buttons.previous = true
 
-Addon:SetPlayerStyle("minimal")
-Expect("the controls hide when a narrator window is selected", Controls.frame:IsShown(), false)
-Addon:SetPlayerStyle("none")
-Expect("they return when Voice Only is selected", Controls.frame:IsShown(), true)
-env.Options:UpdateRows()
-local themeRow, progressRow
-for _, entry in ipairs(_G.SpokenOptionsPanel.layout.entries or {}) do
-    if entry.label == env.L.OPT_DUI_THEME and (not themeRow or entry.frame:IsShown()) then
-        themeRow = entry.frame
-    end
-    if entry.label == env.L.OPT_SUBTITLE_PROGRESS then progressRow = entry.frame end
+env.SoundQueue:RemoveAllSoundsFromQueue()
+source:Enqueue(Clip("reported", { report }))
+Expect("Report shows for a line that has it", Controls.report:IsShown(), true)
+Expect("...with the action's icon", Controls.report.glyph.texture, "bug")
+frame.HiddenActions.report = true
+env.Callbacks:Fire("REPORT_SETTINGS_CHANGED")
+Expect("Hide Report Buttons hides it here too", Controls.report:IsShown(), false)
+frame.HiddenActions.report = nil
+env.Callbacks:Fire("REPORT_SETTINGS_CHANGED")
+
+-- The look: the theme, and the rim in Bronze Border's colour at the ring's own brightness.
+frame.MinimalBackground = "dark"
+Controls:RefreshConfig()
+Expect("the dark theme paints the stone", Controls.background.texture,
+    [[Interface\AddOns\Spoken\Textures\MinimalBackground]])
+frame.MinimalBackground = "parchment"
+frame.BronzeTint = true
+Controls:RefreshConfig()
+local function Rim()
+    local c = Controls.rim.vertexColor
+    return string.format("%.2f %.2f %.2f", c[1], c[2], c[3])
 end
-Expect("the theme dropdown is available for Voice Only", themeRow and themeRow:IsShown(), true)
-Expect("the progress option is available for Voice Only", progressRow and progressRow:IsShown(), true)
+Expect("the rim follows Bronze Border", Rim(), "0.68 0.49 0.25")
+env.PlayerFrame:RefreshConfig()
+Expect("...and keeps its brightness when the round buttons are retinted", Rim(), "0.68 0.49 0.25")
+frame.BronzeTint = false
+Controls:RefreshConfig()
+Expect("without Bronze Border it is silver", Rim(), "0.72 0.72 0.72")
+
+Addon.db.profile.Transcript.SubtitleProgress = true
+Controls:SetProgress(.5)
+local lit = 0
+for _, segment in ipairs(Controls.progressSegments) do
+    if segment:IsShown() then lit = lit + 1 end
+end
+Expect("half a line lights half the ring", lit, 24)
+Addon.db.profile.Transcript.SubtitleProgress = false
+Controls:UpdateProgress()
+Expect("Show Progress Bar off clears the ring", Controls.progressCount, 0)
+
+-- Moving it: by dragging, as the narrator windows move, and Lock Position holds it.
+local control = Controls.frame
+function control:GetLeft() return 600 end
+function control:GetTop() return 400 end
+_G.GetCursorPosition = function() return 0, 0 end
+control.scripts.OnDragStart(control)
+Expect("dragging it moves it", env.Snap.Active(), control)
+control.scripts.OnDragStop(control)
+Expect("...and letting go saves where it is", Addon:Layout().PlaybackControl.left, 600)
+frame.LockFrame = true
+control.scripts.OnDragStart(control)
+Expect("Lock Position keeps it still", env.Snap.Active(), nil)
+frame.LockFrame = false
+env.Options:ResetPositions()
+Expect("Reset Positions forgets its place", Addon:Layout().PlaybackControl, nil)
+Expect("...and puts it back in the corner", control.anchor.point, "BOTTOMRIGHT")
 
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("they hide when the queue is empty", Controls.frame:IsShown(), false)

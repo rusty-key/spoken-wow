@@ -26,9 +26,11 @@ VO.GossipSettingsPanel:Setup()
 local L, Options = env.L, env.Options
 local home = _G.SpokenOptionsPanel.layout
 
-local function Row(layout, label)
+-- `section` where the label is on more than one row: Voice Only's button switches share the
+-- keys' names.
+local function Row(layout, label, section)
     for _, entry in ipairs(layout.entries) do
-        if entry.label == label then return entry.frame end
+        if entry.label == label and (not section or entry.section == section) then return entry.frame end
     end
 end
 local function Tooltip(row)
@@ -157,7 +159,12 @@ Expect("voice only is a way of showing lines", env.Addon:PlayerStyle(), "none")
 Expect("...hides the window's settings", Shown(size), false)
 Expect("...and does not count as subtitles", Shown(Row(home, "Subtitle Size")), false)
 Expect("...nor shows words to type out", Shown(Row(home, "Type Words Out")), false)
-Expect("...nor leaves anything to lock in place", Shown(Row(home, "Lock Position")), false)
+Expect("...but its playback controls can be locked in place", Shown(Row(home, "Lock Position")), true)
+env.Addon.db.profile.Frame.PlaybackControl.Enabled = false; Options:UpdateRows()
+Expect("...and with them off nothing is left to lock", Shown(Row(home, "Lock Position")), false)
+Expect("...nor buttons to choose", Shown(Row(home, L.BIND_EJECT, L.OPT_PLAYER_STYLE)), false)
+Expect("...while the switch to turn them back on stays", Shown(Row(home, L.OPT_PLAYBACK_CONTROLS)), true)
+env.Addon.db.profile.Frame.PlaybackControl.Enabled = true; Options:UpdateRows()
 env.Addon:SetPlayerStyle("minimal"); Options:UpdateRows()
 Expect("choosing a window shows it again", env.Addon:PlayerStyle(), "minimal")
 
@@ -199,8 +206,7 @@ do
         subtitle = "Subtitle Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, subtitles' wheel note, Shadow Behind Words, "
             .. "Show Name and Title, Hide Portrait, Show Progress Bar, Sentences at Once, Auto-Scroll (subtitles), "
             .. "Highlight Words, Type Words Out, Type Out By",
-        -- Voice Only uses the same theme for its compact playback controller.
-        none = "Theme, Show Progress Bar",
+        none = "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Lock Position, Theme, Show Progress Bar",
     }
     for _, style in ipairs({ "minimal", "classic", "subtitle", "none" }) do
         env.Addon:SetPlayerStyle(style); Options:UpdateRows()
@@ -215,14 +221,15 @@ do
         "Window Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, wheel note, Theme, Show Progress Bar, "
         .. "Rows at Once, Fit Window to Words, Auto-Scroll, Highlight Words, Type Words Out, Type Out By")
     chosen = "none"; Options:UpdateRows()
-    Expect("voice only shows its playback theme and progress option without DialogueUI", StyleRows(),
-        "Theme, Show Progress Bar")
+    Expect("voice only shows its playback controls' rows without DialogueUI", StyleRows(),
+        "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Lock Position, Theme, Show Progress Bar")
     -- DialogueUI's own quest text is marked by them, whatever the style.
     local installed = Theme.Installed
     Theme.Installed = function() return true end
     Options:UpdateRows()
-    Expect("voice only, with DialogueUI installed, keeps its theme and the rows that mark DialogueUI's text", StyleRows(),
-        "Show Narrator, Quests, Gossip, Theme, Show Progress Bar, Highlight Words, Type Words Out, Type Out By")
+    Expect("voice only, with DialogueUI installed, keeps its controls' rows and the rows that mark DialogueUI's text",
+        StyleRows(), "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Show Narrator, Quests, Gossip, Lock Position, Theme, Show Progress Bar, "
+        .. "Highlight Words, Type Words Out, Type Out By")
     Theme.Installed = installed
     Theme.Available, env.Addon.PlayerStyle = available, playerStyle
     words.Enabled, words.Typewriter, words.SubtitleScroll = saved[1], saved[2], saved[3]
@@ -785,7 +792,7 @@ function _G.GetBindingText(key) return key end
 local ctrl = false
 function _G.IsControlKeyDown() return ctrl end
 Options:UpdateRows()
-local play = Row(home, L.BIND_STOP_REPLAY)
+local play = Row(home, L.BIND_STOP_REPLAY, L.OPT_KEYS_TITLE)
 Expect("a key not set says so", play.message, L.OPT_KEY_NONE)
 Expect("...and its field takes no keys until clicked: one with a key script gets them all",
     play.scripts.OnKeyDown, nil)

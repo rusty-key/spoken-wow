@@ -71,6 +71,7 @@ L.HISTORY_HINT = "Cliquez sur une réplique pour copier son adresse de signaleme
 L.HISTORY_EMPTY = "Aucune réplique n'a encore été lue dans cette session."
 L.OPT_AUDIO_TITLE = "Son"
 L.OPT_PLAYBACK_TITLE = "Lecture"
+L.OPT_PLAYBACK_CONTROLS = "Afficher les commandes de lecture"
 L.OPT_WHILE_READING_TITLE = "Pendant que Spoken lit"
 L.OPT_CHANNEL = "Volume de référence"
 L.OPT_MUTE_DIALOGUE = "Couper les voix des PNJ"
