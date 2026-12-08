@@ -88,8 +88,9 @@ end
 local env, VO
 --- A login of Black: `atLoad` is the realm as AceDB's file loads, `atInit` as the addons set up
 --- their settings, `atLogin` at PLAYER_LOGIN. `during` plays the session. Then a logout.
---- `nameAtLoad` is the name the client gives as AceDB's file loads.
-local function Play(atLoad, atInit, atLogin, during, nameAtLoad)
+--- `nameAtLoad` is the name the client gives as AceDB's file loads, and `beforeLogin` plays the
+--- time between the addons setting up and PLAYER_LOGIN.
+local function Play(atLoad, atInit, atLogin, during, nameAtLoad, beforeLogin)
     stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
     stub.ldbObjects = {}; stub.dbIcons = {}
     realm = atLoad
@@ -98,6 +99,7 @@ local function Play(atLoad, atInit, atLogin, during, nameAtLoad)
     realm = atInit
     VO, env = stub.LoadQuests(QUESTS, SPOKEN)
     VO.Addon:OnInitialize()
+    if beforeLogin then beforeLogin() end
     realm = atLogin
     stub.FireEvent("PLAYER_LOGIN")
     if during then during() end
@@ -131,6 +133,17 @@ local function Heard()
     local char = SpokenQuestsSettings.char["Black - Realm"]
     return char and char.hasSeenGossipForNPC or {}
 end
+
+local function SeedRealmless()
+    SeedWithRealm()
+    for _, saved in ipairs({ SpokenSettings, SpokenQuestsSettings }) do
+        for _, section in ipairs({ "profileKeys", "profiles", "char" }) do
+            saved[section]["Black - "], saved[section]["Black - Realm"] = saved[section]["Black - Realm"], nil
+        end
+        saved.profileKeys["Black - "] = "Black - "
+    end
+end
+local function HeardNow() VO.Addon.db.char.hasSeenGossipForNPC[600] = { eeeeeeee = true } end
 
 ---------------------------------------------------------------- the realm known as AceDB loads
 SeedWithRealm()
@@ -195,15 +208,8 @@ Expect("with no realm and no GUID all session, Black plays without it, as before
 Expect("...and his profile under the realm is as it was", Same(SpokenSettings.profiles["Black - Realm"], Profile(20)), true)
 
 guid = "Player-4321-0000ABCD"
-SeedWithRealm()
-for _, saved in ipairs({ SpokenSettings, SpokenQuestsSettings }) do
-    for _, section in ipairs({ "profileKeys", "profiles", "char" }) do
-        saved[section]["Black - "], saved[section]["Black - Realm"] = saved[section]["Black - Realm"], nil
-    end
-end
-SpokenSettings.profileKeys["Black - "] = "Black - "
-SpokenQuestsSettings.profileKeys["Black - "] = "Black - "
-seen = Play("", "", "", function() VO.Addon.db.char.hasSeenGossipForNPC[600] = { eeeeeeee = true } end)
+SeedRealmless()
+seen = Play("", "", "", HeardNow)
 Expect("with no realm all session, Black plays under his server's ID", seen.spoken, "Black - 4321")
 Expect("...in the quests module too", seen.quests, "Black - 4321")
 Expect("...with the settings he had without it", seen.fontSize, 20)
@@ -218,13 +224,70 @@ Expect("...still with what he heard",
 
 SeedWithRealm()
 Play("Realm", "Realm", "Realm")
-seen = Play("", "", "", function() VO.Addon.db.char.hasSeenGossipForNPC[600] = { eeeeeeee = true } end)
+seen = Play("", "", "", HeardNow)
 Expect("no realm after a login that had it: Black plays under the realm's name", seen.spoken, "Black - Realm")
 Expect("...with its settings", seen.fontSize, 20)
 Expect("...with what he heard before", Heard()[100] and Heard()[100].aaaaaaaa, true)
 Expect("...and now", Heard()[600] and Heard()[600].eeeeeeee, true)
 NoRealmless("no realm after a login that had it")
+
+---------------------------------------------------------------- the realm on some logins only
+for _, case in ipairs({ { "known as AceDB loads", "Realm" }, { "known only at login", "" } }) do
+    local label, atLoad = case[1], case[2]
+    SeedRealmless()
+    Play("", "", "", HeardNow)
+    seen = Play(atLoad, atLoad, "Realm")
+    Expect("under his server's ID, then the realm " .. label .. ": he plays under the realm", seen.spoken, "Black - Realm")
+    Expect("...with the settings he had", seen.fontSize, 20)
+    Expect("...and what he heard under the ID", Heard()[600] and Heard()[600].eeeeeeee, true)
+    Expect("...and before it", Heard()[100] and Heard()[100].aaaaaaaa, true)
+    Expect("...the ID's key is gone", SpokenQuestsSettings.char["Black - 4321"], nil)
+    Expect("...and its profile key", SpokenSettings.profileKeys["Black - 4321"], nil)
+    NoRealmless("under his server's ID, then the realm " .. label)
+end
 guid = nil
+
+---------------------------------------------------------------- defaults filled in before login
+local function SeedFeature(key, saved)
+    _G.FeatureSettings = { profileKeys = { [key] = key }, char = { [key] = { Shown = saved } } }
+end
+
+local function FeatureLogin(atLogin, default)
+    Play("", "", atLogin, nil, nil, function()
+        local feature = env.Addon:NewSettingsDB("FeatureSettings", { char = { Shown = default } })
+        local _ = feature.char.Shown
+    end)
+end
+
+for _, case in ipairs({ { true, false }, { false, true } }) do
+    local default, saved = case[1], case[2]
+    local label = " (default " .. tostring(default) .. ")"
+    SeedWithRealm()
+    SeedFeature("Black - Realm", saved)
+    FeatureLogin("Realm", default)
+    Expect("a feature addon's setting read before login keeps its saved value" .. label,
+        FeatureSettings.char["Black - Realm"].Shown, saved)
+
+    guid = "Player-4321-0000ABCD"
+    SeedRealmless()
+    SeedFeature("Black - ", saved)
+    FeatureLogin("", default)
+    FeatureLogin("", default)
+    Expect("...as under his server's ID, login after login" .. label, FeatureSettings.char["Black - 4321"].Shown, saved)
+    guid = nil
+end
+
+---------------------------------------------------------------- a new character named Unknown as AceDB loads
+_G.SpokenSettings = {
+    profileKeys = { ["Other - Realm"] = "Shared" },
+    profiles = { Shared = Profile(12) },
+    global = { NewCharacterProfile = "Shared" },
+}
+_G.SpokenQuestsSettings = {}
+seen = Play("Realm", "Realm", "Realm", nil, "Unknown")
+Expect("a new character named Unknown as AceDB loads starts on the profile for new characters", seen.spoken, "Shared")
+Expect("...with its settings", seen.fontSize, 12)
+Expect("...in the quests module too", seen.quests, "Shared")
 
 ---------------------------------------------------------------- his own profile, its key gone
 SeedWithRealm()

@@ -185,87 +185,109 @@ local function CopyOf(value)
 end
 
 -- Puts `from` into `into`: lists such as greetings heard keep the entries of both. `from` wins a
--- value both have, unless `under`, where `from` is still another character's and stays saved.
-local function Merge(into, from, under)
+-- value both have, unless `under`, where `from` is still another character's and stays saved. A
+-- value equal to its default is one AceDB filled in this session, so it never wins.
+local function Merge(into, from, under, defaults)
     for key, value in pairs(from) do
-        local there = into[key]
+        local there, default = into[key], nil
+        if type(defaults) == "table" then default = defaults[key] end
         if type(value) == "table" and type(there) == "table" then
-            Merge(there, value, under)
-        elseif there == nil or not under and (type(value) == "table" or type(there) ~= "table") then
+            Merge(there, value, under, default)
+        elseif there == nil or not under and value ~= default
+            and (type(value) == "table" or type(there) ~= "table") then
             into[key] = under and CopyOf(value) or value
         end
     end
 end
 
--- Databases whose character waits for PLAYER_LOGIN to be told apart, each with the characters its
--- profileKeys held before this login.
+-- Databases whose character waits for PLAYER_LOGIN to be told apart, each with the keys without a
+-- realm its profileKeys held before this login and the profile AceDB was given for a new character.
 local waitingForRealm = {}
 
---- The player's character key, or nil until the player is known. Forever can report no realm all
---- session: the GUID's server ID stands in, as the realm's name once a login has seen both.
+--- The player's character key, or nil until the player is known, then the key without a realm and
+--- the key by server ID. Forever can report no realm all session: the GUID's server ID stands in,
+--- as the realm's name once a login has seen both.
 local function CharacterKey(db, atLogin)
     local name = UnitName("player")
     if not name or IsUnknownKey(name .. " - ") then return nil end
+    local realmless = name .. " - "
     local server = (UnitGUID("player") or ""):match("^Player%-(%d+)%-")
+    local byServer = server and realmless .. server
     local realm = GetRealmName() or ""
-    local realms = db.global
+    -- One map for every database, so Spoken and a feature addon never key the character apart.
+    local global = (Addon.db or db).global
     if realm ~= "" then
-        if server then
-            realms.realmByServer = realms.realmByServer or {}
-            realms.realmByServer[server] = realm
+        if server and (global.realmByServer or {})[server] ~= realm then
+            global.realmByServer = global.realmByServer or {}
+            global.realmByServer[server] = realm
         end
-        return name .. " - " .. realm
+        return realmless .. realm, realmless, byServer
     end
     -- Waits for login: a client that reports the realm late would otherwise split the character.
     if not atLogin or not server then return nil end
-    return name .. " - " .. (realms.realmByServer and realms.realmByServer[server] or server)
+    return realmless .. ((global.realmByServer or {})[server] or server), realmless, byServer
 end
 
 --- AceDB reads the name and realm as its file loads, when Forever may not know them, and keys the
---- character "Name - " or "Unknown - ". Moves it to its own key, folding in "Name - " as the data
---- last played. "Name - " stays, filling only gaps, where another character could own it, and
---- "Unknown - " is never folded: every character shares it. False until the player is known.
-local function KeepRealm(db, known, atLogin)
-    local key = CharacterKey(db, atLogin)
+--- character "Name - " or "Unknown - ". Moves it to its own key, folding in "Name - " and its key
+--- by server ID as the data last played. "Name - " stays, filling only gaps, where another
+--- character could own it, and "Unknown - " is never folded: every character shares it. False
+--- until the player is known.
+local function KeepRealm(db, waiting, atLogin)
+    local key, realmless, byServer = CharacterKey(db, atLogin)
     if not key then return false end
-    local realmless = UnitName("player") .. " - "
+    local known = waiting.known
     local sv, from = db.sv, db.keys.char
-    local hasRealmless = from == realmless or known[realmless]
-    if from ~= key and not hasRealmless and not IsUnknownKey(from) then return true end
-    if from == key and not known[realmless] then return true end
-    local keys, profiles, chars = sv.profileKeys, sv.profiles or {}, sv.char
+    local keys, profiles = sv.profileKeys, sv.profiles or {}
+    local chars = type(sv.char) == "table" and sv.char or {}
+    local aliases = {}
+    if from == realmless or known[realmless] then aliases[#aliases + 1] = realmless end
+    if byServer and byServer ~= key and (keys[byServer] ~= nil or chars[byServer] ~= nil) then
+        aliases[#aliases + 1] = byServer
+    end
+    if #aliases == 0 and not (from ~= key and IsUnknownKey(from)) then return true end
     local shared = false
-    for _, saved in ipairs({ keys, type(chars) == "table" and chars or {} }) do
+    for _, saved in ipairs({ keys, chars }) do
         for other in pairs(saved) do
-            if other ~= key and other ~= realmless and other:sub(1, #realmless) == realmless then shared = true end
-        end
-    end
-    if hasRealmless and type(chars) == "table" and type(chars[realmless]) == "table" then
-        if type(chars[key]) ~= "table" then chars[key] = {} end
-        Merge(chars[key], chars[realmless], shared)
-        if not shared then chars[realmless] = nil end
-    end
-    local chosen, moved = hasRealmless and keys[realmless] or nil, false
-    if not shared then keys[realmless] = nil end
-    if chosen ~= nil and (keys[key] == nil or known[realmless] and not shared) then
-        if chosen == realmless then
-            local saved = profiles[realmless]
-            -- A profile made this session holds only defaults: the character's own saved one stays.
-            if type(saved) == "table" and (known[realmless] or type(profiles[key]) ~= "table") then
-                profiles[key] = shared and CopyOf(saved) or saved
-                moved = not shared
+            if other ~= key and other ~= realmless and other ~= byServer
+                and other:sub(1, #realmless) == realmless then
+                shared = true
             end
-            chosen = key
         end
-        keys[key] = chosen
+    end
+    local movedFrom, released = nil, {}
+    for _, alias in ipairs(aliases) do
+        local under = alias == realmless and shared
+        if not under then released[#released + 1] = alias end
+        local savedBefore = alias ~= realmless or known[realmless]
+        if type(chars[alias]) == "table" then
+            if type(chars[key]) ~= "table" then chars[key] = {} end
+            Merge(chars[key], chars[alias], under, db.defaults and db.defaults.char)
+            if not under then chars[alias] = nil end
+        end
+        local chosen = keys[alias]
+        if not under then keys[alias] = nil end
+        if chosen ~= nil and (keys[key] == nil or savedBefore and not under) then
+            if chosen == alias then
+                local saved = profiles[alias]
+                -- A profile made this session holds only defaults: the character's own saved one stays.
+                if type(saved) == "table" and (savedBefore or type(profiles[key]) ~= "table") then
+                    profiles[key] = under and CopyOf(saved) or saved
+                    if not under then movedFrom = alias end
+                end
+                chosen = key
+            end
+            keys[key] = chosen
+        end
     end
     db.keys.char = key
     rawset(db, "char", nil)
-    local profile = keys[key] or key
+    local fresh = not SeenBefore(sv, key) and waiting.defaultProfile
+    local profile = keys[key] or fresh or key
     if from ~= key then
         -- AceDB saves a profile chosen this session under the key it read as it loaded.
         local fromChoice = keys[from]
-        if moved and db.keys.profile == realmless then
+        if movedFrom and db.keys.profile == movedFrom then
             -- The table AceDB has been handing out is the one now saved under the character's key.
             db.keys.profile = key
         elseif profile ~= db.keys.profile then
@@ -278,22 +300,24 @@ local function KeepRealm(db, known, atLogin)
     elseif profile ~= db.keys.profile then
         db:SetProfile(profile)
     end
-    if not shared then
+    for _, alias in ipairs(released) do
         local inUse = false
-        for _, other in pairs(keys) do inUse = inUse or other == realmless end
-        if not inUse then profiles[realmless] = nil end
+        for _, other in pairs(keys) do inUse = inUse or other == alias end
+        if not inUse then profiles[alias] = nil end
     end
     return true
 end
 
 --- An AceDB database for Spoken's or a feature addon's settings, whose character keeps its own key.
 function Addon:NewSettingsDB(name, defaults, defaultProfile)
-    local saved, known = rawget(_G, name), {}
+    local saved, waiting = rawget(_G, name), { known = {}, defaultProfile = defaultProfile }
     if type(saved) == "table" and type(saved.profileKeys) == "table" then
-        for key in pairs(saved.profileKeys) do known[key] = true end
+        for key in pairs(saved.profileKeys) do
+            if key:sub(-3) == " - " then waiting.known[key] = true end
+        end
     end
     local db = LibStub("AceDB-3.0"):New(name, defaults, defaultProfile)
-    if not KeepRealm(db, known, false) then waitingForRealm[db] = known end
+    if not KeepRealm(db, waiting, false) then waitingForRealm[db] = waiting end
     return db
 end
 
@@ -955,8 +979,8 @@ loader:SetScript("OnEvent", function(_, ev, name)
     elseif ev == "PLAYER_ENTERING_WORLD" then
         Addon:StopWhereNotRead()
     elseif ev == "PLAYER_LOGIN" then
-        for db, known in pairs(waitingForRealm) do
-            if KeepRealm(db, known, true) then waitingForRealm[db] = nil end
+        for db, waiting in pairs(waitingForRealm) do
+            if KeepRealm(db, waiting, true) then waitingForRealm[db] = nil end
         end
         Addon:TakeVoiceLanguageFromQuests()
         Addon:BuildVoiceList()
