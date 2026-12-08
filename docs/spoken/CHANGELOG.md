@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Visible separators render across clients.** Spoken uses a client-safe bullet: `•` generally and `·` on Chinese clients.
+  *([anon1231823](https://github.com/anon1231823))*
 - **Book pages with your name in them, such as page 1 of Trevan's Weapon Notes, are read aloud.**
   *([AstroCat00](https://github.com/AstroCat00))*
 - **Other addons' quest trackers and quest logs can follow Show Play Button,** through

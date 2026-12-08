@@ -294,7 +294,7 @@ Expect("a boss not met cannot be chosen: its row does nothing", RowFor("Edwin Va
 local unmetPortrait = Bosses:Portrait(36, "edwin vancleef")
 Expect("a boss not met has its creature's portrait, not the unknown mark",
     tostring(unmetPortrait.creatureID) .. "|" .. tostring(unmetPortrait.displayID), "639|2029")
-Expect("the line under a boss's name is its dungeon and where it is", Bosses:Where(36, "edwin vancleef"), "In Deadmines · Westfall")
+Expect("the line under a boss's name is its dungeon and where it is", Bosses:Where(36, "edwin vancleef"), "In Deadmines • Westfall")
 Expect("a boss on a map the client does not list is in its dungeon, with no zone",
     Bosses:Where(2959, SpokenBosses.maps[2959][1].key), Bosses.L.BOSS_IN_FMT:format(SpokenCompendium.DungeonName(2959)))
 local edwinBoss = SpokenBosses.maps[36][1]
@@ -334,7 +334,7 @@ Shown()
 Expect("...its row open, ticked as found", tostring(RowFor("Edwin VanCleef").row.locked) .. "|" .. tostring(RowFor("Edwin VanCleef").row.done), "false|true")
 Expect("...counted on its continent's line", RowFor("Eastern Kingdoms").count.text:match("^%d+/%d+") ~= nil, true)
 Click("Edwin VanCleef")
-Expect("...its page names its dungeon and zone", page.title.text .. "|" .. page.sub.text.text, "Edwin VanCleef|In Deadmines · Westfall")
+Expect("...its page names its dungeon and zone", page.title.text .. "|" .. page.sub.text.text, "Edwin VanCleef|In Deadmines • Westfall")
 Expect("...and has the words, the story not written yet", page.body.text.text .. "|" .. tostring(page.contribute:IsShown()), _G.SpokenCompendium.NotWritten() .. "|true")
 Expect("...its row dulled, as one with nothing written is", RowFor("Edwin VanCleef").row.missing, true)
 do
