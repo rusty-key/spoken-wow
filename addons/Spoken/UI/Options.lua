@@ -488,7 +488,8 @@ local function Build()
     local function Small() return Style() == "minimal" end
     -- Voice Only's round controls, while the player has them.
     local function Controls() return Style() == "none" and PlaybackControl:IsOn() end
-    local function ThemeBackground() return (Small() or Controls()) and not Ellesmere:On() end
+    -- The controls keep their theme under EllesmereUI's look, which skins only the windows.
+    local function ThemeBackground() return (Small() and not Ellesmere:On()) or Controls() end
     local function Subtitles() return Style() == "subtitle" end
     local function DUI() return Style() == "dialogueui" end
     local function Narrator() return transcript().Enabled end

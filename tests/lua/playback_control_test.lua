@@ -111,6 +111,26 @@ env.Options:ResetPositions()
 Expect("Reset Positions forgets its place", Addon:Layout().PlaybackControl, nil)
 Expect("...and puts it back in the corner", control.anchor.point, "BOTTOMRIGHT")
 
+-- Whether the head can be stopped changes without AUDIO_CHANGED; the buttons follow it anyway.
+local canBePaused, pausable = env.SoundQueue.CanBePaused, false
+env.SoundQueue.CanBePaused = function() return pausable end
+control.scripts.OnUpdate(control, .25)
+Expect("buttons grey out when the line can no longer be stopped", Controls.stop:IsEnabled(), false)
+pausable = true
+control.scripts.OnUpdate(control, .25)
+Expect("...and come back when it can", Controls.stop:IsEnabled(), true)
+env.SoundQueue.CanBePaused = canBePaused
+
+-- Immersion keeps the interface, so the controls would sit beside its box.
+_G.ImmersionFrame = CreateFrame("Frame")
+_G.ImmersionFrame:Show()
+Controls:Update()
+Expect("Immersion's window hides them", Controls.frame:IsShown(), false)
+_G.ImmersionFrame:Hide()
+Controls:Update()
+Expect("...until it closes", Controls.frame:IsShown(), true)
+_G.ImmersionFrame = nil
+
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("they hide when the queue is empty", Controls.frame:IsShown(), false)
 

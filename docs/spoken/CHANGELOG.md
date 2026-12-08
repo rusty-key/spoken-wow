@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Voice Only shows round playback buttons while a line plays,** which you can drag anywhere. Choose
-  which buttons show, or turn them off, under Voice Only in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
+- **Voice Only shows round playback buttons while a line plays.** Drag them anywhere, or choose which
+  show in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
 - **Playback History lists every line this session played, and a click copies its report link.**
   Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
 - **Places only the minimap names, such as Crusader's Outpost in Tirisfal Glades, play their story and count as found.**

@@ -103,6 +103,7 @@ function PlaybackControl:Update()
     if not self.frame then return end
     local clip = SoundQueue:GetCurrentSound()
     local shown = Addon.db ~= nil and Addon:DisplayStyle() == "none" and self:IsOn() and clip ~= nil
+        and not Actions.DialogCovers()
     if not shown and Snap.Active() == self.frame then self:StopDrag() end
     self.frame:SetShown(shown)
     if not shown then
@@ -116,15 +117,16 @@ function PlaybackControl:Update()
     if action then report.glyph:SetTexture(action.icon) end
     report:SetShown(action ~= nil)
 
-    local pausable = {}
-    for _, entry in ipairs(self.BUTTONS) do
-        local button = self[entry.key]
-        button:SetShown(ButtonShown(entry.key))
-        pausable[#pausable + 1] = button
-    end
-    Actions.SetPlayGlyph(self.stop, Actions.HeadState())
-    Actions.SetPausable(pausable)
+    for _, entry in ipairs(self.BUTTONS) do self[entry.key]:SetShown(ButtonShown(entry.key)) end
+    self:UpdateControls()
     self:UpdateProgress()
+end
+
+-- Polled as well as called on AUDIO_CHANGED: whether the head can be stopped, and whether it is
+-- stopped, change without that callback (a line's next piece, a handle that ends).
+function PlaybackControl:UpdateControls()
+    Actions.SetPlayGlyph(self.stop, Actions.HeadState())
+    Actions.SetPausable({ self.previous, self.stop, self.skip, self.stopall })
 end
 
 function PlaybackControl:StartDrag()
@@ -154,6 +156,8 @@ function PlaybackControl:Initialize()
     if not Addon:RestoreLayout("PlaybackControl", frame) then self:Reset() end
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
+    -- Only the circle is drawn: the square's corners would swallow clicks on the world.
+    frame:SetHitRectInsets(11, 11, 11, 11)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function() self:StartDrag() end)
     frame:SetScript("OnDragStop", function() self:StopDrag() end)
@@ -194,7 +198,6 @@ function PlaybackControl:Initialize()
         Place(self[entry.key], entry.offset, entry.key == "stop" and CENTRE_SIZE or BUTTON_SIZE)
     end
 
-    -- Report with the action's own icon and click, as the subtitles' (Subtitle:Corner).
     local report = Actions.RoundButton(frame)
     report:SetScript("OnClick", function()
         if report.action and report.action.onClick then report.action.onClick(report.clip) end
@@ -213,12 +216,17 @@ function PlaybackControl:Initialize()
 
     Callbacks:Register("AUDIO_CHANGED", function() self:Update() end)
     Callbacks:Register("REPORT_SETTINGS_CHANGED", function() self:Update() end)
-    local poll = 0
+    Actions.WatchDialogs(function() self:Update() end)
+    local progressPoll, controlsPoll = 0, 0
     frame:SetScript("OnUpdate", function(_, elapsed)
-        poll = poll + elapsed
-        if poll >= .05 then
-            poll = 0
+        progressPoll, controlsPoll = progressPoll + elapsed, controlsPoll + elapsed
+        if progressPoll >= .05 then
+            progressPoll = 0
             self:UpdateProgress()
+        end
+        if controlsPoll >= .2 then
+            controlsPoll = 0
+            self:UpdateControls()
         end
     end)
     self:RefreshConfig()
