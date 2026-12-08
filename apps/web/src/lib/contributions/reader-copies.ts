@@ -8,6 +8,7 @@
  */
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
+import { memoOn } from "@/lib/memo";
 import { PARTICLE_PAIRS } from "@/lib/player-words";
 
 import type { Finding } from "./checks";
@@ -90,6 +91,16 @@ function envelopeOf(raw: string): Envelope | null {
   return parsed.ok && parsed.value.text !== null && parsed.value.fields.shown === "1" ? parsed.value : null;
 }
 
+/** Every row of a key is handed the same copy objects, so each copy is parsed once per load, not once per row. */
+const parsedCopyKey = Symbol.for("spoken.reader-copy");
+
+function parsedCopy(copy: Copy): { envelope: Envelope; reader: Reader } | null {
+  return memoOn(parsedCopyKey, copy, () => {
+    const envelope = envelopeOf(copy.raw);
+    return envelope && { envelope, reader: readerOf(envelope.fields) };
+  });
+}
+
 const listed = (labels: readonly string[]) => [...new Set(labels)].join(", ");
 
 /**
@@ -109,9 +120,9 @@ export function judgeReaderWords(
   const seen = words.map(() => ({ asWritten: [] as string[], asTheirs: [] as string[] }));
   for (const copy of copies) {
     if (copy.id === row.id) continue;
-    const other = envelopeOf(copy.raw);
-    if (!other) continue;
-    const theirs = readerOf(other.fields);
+    const parsed = parsedCopy(copy);
+    if (!parsed) continue;
+    const { envelope: other, reader: theirs } = parsed;
     const match = patternOf(own.text!, words, theirs).exec(other.text!);
     if (!match) continue;
     words.forEach((word, index) => {

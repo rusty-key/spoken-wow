@@ -108,6 +108,14 @@ describe("judgeReaderWords", () => {
     expect(check.fix).toEqual({ removed: "$R", added: "언데드", text: orc.text });
   });
 
+  it("offers the kept word as the fix where no English line was found", () => {
+    const undead = row(CHILL(UNDEAD_MAGE), UNDEAD_MAGE, quest(375, "accept"));
+    const orc = row(CHILL(ORC_WARRIOR), ORC_WARRIOR, quest(375, "accept"));
+    const check = checkLine({ text: undead.text, english: null, locale: "koKR", readers: judgeReaderWords(undead, [orc]) });
+    expect(check.fix).toEqual({ removed: "$R", added: "언데드", text: orc.text });
+    expect(check.findings.at(-1)).toEqual({ tone: "info", message: "No English line was found to compare it with." });
+  });
+
   it("starts an edit from the kept word where the page would mark another of its token", () => {
     // The first 언데드 is the reader's race; the army's is the line's own.
     const line = (reader: Reader) => `${reader.race}여, ${CHILL(reader)}`;
