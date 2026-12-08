@@ -93,7 +93,7 @@ end
 function Bosses:Head(map, boss)
     local revealed = self:IsBossFound(map, boss.key)
         or (_G.SpokenBossesSettings and _G.SpokenBossesSettings.unlockUnfound == true)
-    return { title = Bosses.Name(boss), subtitle = "In " .. SpokenCompendium.DungeonName(map) .. " · Westfall",
+    return { title = Bosses.Name(boss), subtitle = "In " .. SpokenCompendium.DungeonName(map) .. " • Westfall",
         icon = { creatureID = 639, displayID = 2029 },
         model = revealed and Model(map, boss.key) or nil, revealed = revealed }
 end
@@ -128,7 +128,7 @@ Expect("...with the boss model creature", shown and shown.entry.model and shown.
 Expect("...with the boss model display", shown and shown.entry.model and shown.entry.model.displayID, 2029)
 Expect("...with the boss's round portrait", shown and shown.entry.icon and shown.entry.icon.displayID, 2029)
 Expect("...drawn on a page that has no face of its own", shown and shown.entry.face, true)
-Expect("...and where the boss is under its name", shown and shown.entry.subtitle, "In The Deadmines · Westfall")
+Expect("...and where the boss is under its name", shown and shown.entry.subtitle, "In The Deadmines • Westfall")
 Expect("...with Open in Compendium", type(shown and shown.entry.open), "function")
 shown.entry.open()
 Expect("...which opens that boss's page", opened, "36:edwin vancleef")
@@ -148,7 +148,7 @@ WorldMapFrame.mapID = 1420
 shown = nil
 pin:Click()
 Expect("Balnazzar opens from the parent map without a preview", shown ~= nil, true)
-Expect("...with Stratholme's Balnazzar lore without a preview", shown and shown.entry.subtitle, "In Stratholme · Westfall")
+Expect("...with Stratholme's Balnazzar lore without a preview", shown and shown.entry.subtitle, "In Stratholme • Westfall")
 
 -- A boss not met shows its own portrait and cannot be opened: its page has no row under Found Only.
 met = false
