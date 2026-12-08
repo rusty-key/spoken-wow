@@ -539,7 +539,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `toc_extra` is module_toc's `extra`.
 
     `barks` is corpus/barks.json. Only a pack carrying gossip gets the bark tables, built over the
-    bark audio it carries (tts_cli/bark_tables.py).
+    bark audio it carries.
     """
     if locale_text is not None and (not language or language == "enUS"):
         raise ValueError("locale text belongs to a language pack; pass its language")
