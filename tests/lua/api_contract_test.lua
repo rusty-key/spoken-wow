@@ -260,6 +260,27 @@ local held = H.Clip()
 src:Enqueue(held)
 Expect("a player-wide gate holds every source", Spoken:GetHeldReason(held), "held by the player")
 
+---------------------------------------------------------------- WordMarks
+-- What WordMarks hands out is held to API.md's table both ways: a call missing breaks an addon
+-- written against the page, and an extra one is a promise nobody documented.
+do
+    local documented = {}
+    for line in io.lines(here .. "/../../docs/spoken/API.md") do
+        if line:match("^| `Marks%.") then
+            for name in line:match("^| ([^|]+)"):gmatch("`Marks%.([%w_]+)") do
+                documented[#documented + 1] = name
+            end
+        end
+    end
+    local marks, handed = Spoken:WordMarks(), {}
+    for name in pairs(marks) do handed[#handed + 1] = name end
+    table.sort(documented); table.sort(handed)
+    Expect("WordMarks hands out exactly the calls API.md documents", table.concat(handed, " "),
+        table.concat(documented, " "))
+    marks.Align = nil
+    Expect("...in a table of the caller's own", type(Spoken:WordMarks().Align), "function")
+end
+
 ---------------------------------------------------------------- registries
 Spoken:RegisterBullet("contract-bullet", "Interface\\X", 12)
 Expect("a registered bullet is retrievable", Spoken:GetBullet("contract-bullet").texture, "Interface\\X")
@@ -398,6 +419,8 @@ do
     Expect("...and an event that is not a string", Raises(function() Spoken:RegisterCallback(nil, Handler) end), true)
     Expect("UnregisterCallback ignores what is no handle", tostring(pcall(Spoken.UnregisterCallback, Spoken, 5)) .. " "
         .. tostring(pcall(Spoken.UnregisterCallback, Spoken, nil)), "true true")
+    Expect("AddGate refuses a gate that is not a function, at the caller's line",
+        Raises(function() Spoken:AddGate("combat") end), true)
     Expect("AddDiagnostics refuses a fn that is not a function", Raises(function() Spoken:AddDiagnostics("x", nil) end), true)
     Expect("AddLogSource refuses a list that is not a function", Raises(function() Spoken:AddLogSource({}) end), true)
 

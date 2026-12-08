@@ -125,7 +125,8 @@ local function Tick(seconds)
 end
 
 ---------------------------------------------------------------- matching, as pure functions
-local Marks = Spoken:WordMarks()
+-- Spoken's own table, not the Public subset: Key and Wrap are tested here too.
+local Marks = _G.SpokenEnv.WordMarks
 local function Paras(...)
     local list = {}
     for _, text in ipairs({ ... }) do

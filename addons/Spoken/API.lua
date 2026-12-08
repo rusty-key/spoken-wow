@@ -1270,8 +1270,11 @@ function Spoken:IsMutingGameDialogueAhead()
 end
 
 --- Public. Holds the line at the head while `fn(clip)` returns a reason, a string in the player's
---- language that GetHeldReason gives; nil lets it play. Applies to every source.
+--- language that GetHeldReason gives; nil lets it play. Applies to every source. Asked before a
+--- line starts and each second while it holds one; a line already speaking plays on. A gate stays
+--- for the session.
 function Spoken:AddGate(fn)
+    Require(type(fn) == "function", "AddGate needs a function")
     SoundQueue:AddGate(fn)
 end
 
@@ -1469,11 +1472,19 @@ function Spoken:GetCaptionOptions()
     return cfg.HighlightWord and true or false, cfg.Typewriter and true or false, by
 end
 
+-- Only these, copied: the rest of WordMarks (Key, Wrap, the thresholds) stays free to change, and an
+-- addon that edits what it is handed cannot retune the marks in Spoken's own windows.
+local WORD_MARKS_PUBLIC = { "MarkLinks", "Align", "Pick", "Cut", "Spans", "Want", "ColorFor", "ON_DARK", "ON_LIGHT" }
+
 --- Public. Finding the line being read in another window's text and marking it there, as the
 --- captions do: Align a caption's words to the window's paragraphs, Pick the pair to light, Cut
---- how far to type, Want what a paragraph shows.
+--- how far to type, Want what a paragraph shows. A new table each call.
 function Spoken:WordMarks()
-    return WordMarks
+    local marks = {}
+    for _, name in ipairs(WORD_MARKS_PUBLIC) do
+        marks[name] = WordMarks[name]
+    end
+    return marks
 end
 
 --- Public. Split text into words as the captions do (a Chinese character is a word), each with

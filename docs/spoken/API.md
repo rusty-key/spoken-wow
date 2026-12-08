@@ -63,7 +63,7 @@ taken away.
 
 ### Mistakes
 
-A registration with the wrong kind of value (`RegisterCallback`, `AddLogSource`,
+A registration with the wrong kind of value (`RegisterCallback`, `AddGate`, `AddLogSource`,
 `AddDiagnostics`) raises an error at your line, so you find it while writing the addon rather
 than when Spoken later calls what you handed it. A query with the wrong kind of value answers
 false or nil and never raises. `RegisterText` and `RegisterInterfaceStrings` are the exception:
@@ -73,7 +73,8 @@ they answer false, so a pack never breaks a login.
 
 `GetCaption`, `GetNowPlaying` and the events hand you Spoken's own tables, the same ones the
 queue and the captions use, because they are read every frame or compared by identity. Read
-them and never change them. `SplitCaption` and `CaptionWords` return new tables, yours to keep.
+them and never change them. `GetQueue` returns a new table holding those same clips.
+`SplitCaption`, `CaptionWords` and `WordMarks` return new tables, yours to keep.
 `Spoken.ADDON_VERSION` is Spoken's release (`"3.13.1"`), for a log line; never compare it to
 decide what to call.
 
@@ -157,7 +158,7 @@ the captions time the words.
 
 ### Marking the line in your own window
 
-`Spoken:WordMarks()` returns the matching the captions use, for a window that shows the line in
+`Spoken:WordMarks()` returns the matching the captions use, in a new table of the calls below, for a window that shows the line in
 its own words, with a name in front or a hint after. You hand it the window's paragraphs, draw
 what it returns, and put your text back when the line ends. A paragraph is `{ text, words }`:
 its text as your window shows it, and its words from `SplitCaption(text)` passed through
@@ -172,6 +173,7 @@ its text as your window shows it, and its words from `SplitCaption(text)` passed
 | `Marks.Spans(map, paragraphs, lit, neighbor)` | The lit words, by paragraph, for `Want`. |
 | `Marks.Want(para, p, span, cutP, cutByte, spans, color)` | The text paragraph `p` should show: typed out to `cutByte` of `cutP`, its lit words in `color`. `cutP` nil shows it whole. |
 | `Marks.ColorFor(r, g, b)` | The mark's colour on text drawn in `r, g, b`: gold on pale text, deep red on dark. |
+| `Marks.ON_DARK`, `Marks.ON_LIGHT` | The mark's colour on a dark background and on a light one, for a window that knows its page rather than its text colour. |
 
 ## The queue
 
@@ -190,7 +192,7 @@ its text as your window shows it, and its words from `SplitCaption(text)` passed
 | `Spoken:GetWaitingCount()` | `integer`: lines waiting behind the head. |
 | `Spoken:GetHeldReason(clip)` | Why `clip` waits at the head without speaking, such as combat, in the player's language; nil where nothing holds it. |
 | `Spoken:StopAll()` | Stops and clears every line of every source, and unpauses. A line speaking that the client gave no handle to stop stays and plays to its end. |
-| `Spoken:AddGate(fn)` | Holds the line at the head while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. |
+| `Spoken:AddGate(fn)` | Holds the line at the head while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. Asked before a line starts and each second while it holds one, so keep it cheap; a line already speaking plays on. A gate stays for the session. |
 
 ### Clips
 
