@@ -35,6 +35,8 @@ differs from Spoken". Remove an item when it lands.
 - **Book pages with tokens.** A readables pack finds a page with `$n` or `$c` only through the
   module's own corpus. A content pack's `readables` section now brings pages; check that its
   tokens are found.
+- **One chat tag.** Content packs' "update Spoken" line has a tag of its own; once #1533 lands,
+  it uses `Chat:Line` as Feedback's and the voice notice's do.
 - **Other dots.** EllesmereUI's style draws the subtitle's "·" in its own font. Not reported, not
   checked.
 

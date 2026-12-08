@@ -102,26 +102,15 @@ local function ContentLore(code, kind)
 end
 
 -- `entries` laid over `data`, map by map; a subzone map's areas one by one, so a pack can add
--- areas to a zone Spoken already tells.
-local function LayOver(data, kind, entries)
-	for mapID, entry in pairs(entries) do
-		if kind == "subzones" and type(data[mapID]) == "table" then
-			for key, area in pairs(entry) do data[mapID][key] = area end
-		else
-			data[mapID] = entry
-		end
-	end
-end
-
--- `entries` laid under `data`: only the places and areas it has not got, so a text pack's
+-- areas to a zone Spoken already tells. With `keep`, only what `data` has not got: a text pack's
 -- translation is never overwritten by the content it translates.
-local function LayUnder(data, kind, entries)
+local function LayOver(data, kind, entries, keep)
 	for mapID, entry in pairs(entries) do
 		if kind == "subzones" and type(data[mapID]) == "table" then
 			for key, area in pairs(entry) do
-				if data[mapID][key] == nil then data[mapID][key] = area end
+				if not (keep and data[mapID][key] ~= nil) then data[mapID][key] = area end
 			end
-		elseif data[mapID] == nil then
+		elseif not (keep and data[mapID] ~= nil) then
 			data[mapID] = entry
 		end
 	end
@@ -447,7 +436,7 @@ function SpokenPlaces:RegisterLoreData(code, kind, data)
 	local content = ContentLore(code, kind)
 	if content and content ~= data then
 		-- Given the text pack's own table, as when a language has only a text pack's places.
-		if data == packed then LayUnder(data, kind, content) else LayOver(data, kind, content) end
+		LayOver(data, kind, content, data == packed)
 	end
 	if packed and packed ~= data then LayOver(data, kind, packed) end
 	self.CaptionLore = self.CaptionLore or {}

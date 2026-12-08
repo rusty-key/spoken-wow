@@ -986,10 +986,15 @@ function Spoken:RegisterContent(section, data)
     return Content:Register(section, data)
 end
 
---- A content pack's `kind` of `section`, every pack's merged, or nil: for a module whose tables no
---- global reaches (Places' zones, subzones and pictures).
+--- A content pack's `kind` of `section`, every pack's merged, or nil.
 function Spoken:ContentIn(section, kind)
     return Content:Get(section, kind)
+end
+
+--- Lay every content pack's `section` over a module's own tables (`tables` keyed by kind), once its
+--- data files have run.
+function Spoken:ApplyContent(section, tables)
+    Content:Apply(section, tables)
 end
 
 --- A text pack's words in `code`, under `section`, `kind` and each key in turn, or nil:

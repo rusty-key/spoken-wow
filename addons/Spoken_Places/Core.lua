@@ -245,13 +245,9 @@ end
 
 --- A content pack's pictures, laid over Places' own once its data files have run.
 function SpokenPlaces:TakeContentPictures()
-	local pictures = Spoken and Spoken.ContentIn and Spoken:ContentIn("places", "pictures")
-	if not pictures then return end
+	if not (Spoken and Spoken.ApplyContent) then return end
 	self.pictures = self.pictures or {}
-	for mapID, byKey in pairs(pictures) do
-		self.pictures[mapID] = self.pictures[mapID] or {}
-		for key, picture in pairs(byKey) do self.pictures[mapID][key] = picture end
-	end
+	Spoken:ApplyContent("places", { pictures = self.pictures })
 end
 
 function SpokenPlaces:GetLore(mapID)

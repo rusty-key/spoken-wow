@@ -34,7 +34,7 @@ Places.lua
 `LoadOnDemand` and `Dependencies: Spoken` are required. Spoken loads every installed content pack
 while it loads, after its own files and before its modules, so a module finds the pack's tables as
 its own files run. A pack that loads on its own skips the format and `X-Spoken-Needs` checks, and if
-the game loads it after Spoken Places, its places arrive too late to be read.
+the game loads it after a module, that module has already taken its content.
 
 List the client's interface number in `## Interface:`. A pack for Retail lists only Retail's.
 
@@ -69,9 +69,8 @@ Spoken already tells. A list (a table whose `[1]` is set) is taken whole: a boss
 pages from a later pack replaces the earlier one rather than mixing with it. Packs load in the order
 the game lists the addons; a later pack wins where two give the same id.
 
-A module's tables are merged when the module has finished loading, since its own data file assigns
-them afresh. A module not installed takes nothing. Places reads its kinds through
-`Spoken:ContentIn("places", kind)` as its lore and pictures load. Places' lore is taken only in a language
+Each module lays the packs over its own tables once its data files have run, since each data file
+assigns its tables afresh (`Spoken:ApplyContent`). A module not installed takes nothing. Places' lore is taken only in a language
 Places already has lore in, built in or from a text pack: a pack's zones in a language of its own
 are not read. A text pack's translation of a place wins over a content pack's.
 

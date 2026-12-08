@@ -29,7 +29,6 @@ local loaded = {}
 local function Boot(addons)
     _G.Spoken, _G.SpokenEnv = nil, nil
     _G.SpokenSettings = nil
-    _G.SpokenBosses, _G.SpokenBossStories = nil, nil
     loaded = { Spoken = true }
     _G.IsAddOnLoaded = function(name) return loaded[name] == true end
     stub.SetClient("120105"); stub.ResetSound(); stub.ResetTimers(); stub.SetLocale("enUS")
@@ -66,23 +65,22 @@ Expect("its dungeons join Spoken's", SpokenDungeons.dungeons[2805] and SpokenDun
 Expect("...beside the ones Spoken ships", SpokenDungeons.dungeons[33] ~= nil, true)
 
 ---------------------------------------------------------------- a module's tables, once it has loaded
-Expect("a module's tables wait for the module", _G.SpokenBosses, nil)
--- The module's own data file runs and assigns its global afresh.
-_G.SpokenBosses = { version = 1, maps = { [33] = { { key = "archmage arugal", ids = { 1 } } } } }
-_G.SpokenBossStories = { [33] = { ["archmage arugal"] = "A mage." } }
-loaded.Spoken_Bosses = true
-stub.FireEvent("ADDON_LOADED", "Spoken_Bosses")
-Expect("...then join its own", SpokenBosses.maps[2805] and SpokenBosses.maps[2805][1].key, "taz'rah")
-Expect("...which keeps its own", SpokenBosses.maps[33][1].key, "archmage arugal")
-Expect("...in every table the section names", SpokenBossStories[2805]["taz'rah"], "A voidbound gladiator.")
+-- The module's own data file runs and assigns its tables afresh, then applies the packs to them.
+local bosses = { [33] = { { key = "archmage arugal", ids = { 1 } } } }
+local stories = { [33] = { ["archmage arugal"] = "A mage." } }
+Spoken:ApplyContent("bosses", { maps = bosses, stories = stories })
+Expect("a module's tables take a pack's", bosses[2805] and bosses[2805][1].key, "taz'rah")
+Expect("...keeping their own", bosses[33][1].key, "archmage arugal")
+Expect("...in every table the section names", stories[2805]["taz'rah"], "A voidbound gladiator.")
+Spoken:ApplyContent("bosses", { creatures = nil, maps = "not a table" })
+Expect("a kind the module has no table for is skipped", bosses[2805] ~= nil, true)
 
--- A second pack for a module already loaded goes straight in.
-Spoken:RegisterContent("bosses", { maps = { [2806] = { { key = "zarq", ids = { 3121 } } } } })
-Expect("a pack after the module loaded joins at once", SpokenBosses.maps[2806] ~= nil, true)
--- A list is taken whole: two packs' boss orders never interleave.
+-- A second pack's list is taken whole: two packs' boss orders never interleave.
 Spoken:RegisterContent("bosses", { maps = { [2805] = { { key = "other", ids = { 3122 } } } } })
-Expect("a list is replaced, not merged item by item", #SpokenBosses.maps[2805], 1)
-Expect("...by the later pack's", SpokenBosses.maps[2805][1].key, "other")
+local fresh = {}
+Spoken:ApplyContent("bosses", { maps = fresh })
+Expect("a list is replaced, not merged item by item", #fresh[2805], 1)
+Expect("...by the later pack's", fresh[2805][1].key, "other")
 
 ---------------------------------------------------------------- what is refused
 Expect("an unknown section is refused", Spoken:RegisterContent("quests", { lines = {} }), false)
