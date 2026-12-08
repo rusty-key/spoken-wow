@@ -1252,7 +1252,7 @@ end
 --- Public. Play `clip`, the line speaking or paused, from its sentence `index`: a page of another
 --- addon's window that starts there, turned to before the voice reached it or back to. False
 --- where the line has no sentences, `index` is not one of them, or `clip` is not the line at the
---- head.
+--- head or a gate holds it.
 ---@param clip SpokenClip
 ---@param index integer
 ---@return boolean

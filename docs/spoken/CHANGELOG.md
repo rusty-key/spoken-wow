@@ -6,8 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Playback History lists every line this session played, and a click copies its report link.**
   Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
-- For feature addons: `Spoken:GetSentences(clip)` lists a line's sentences, `Spoken:HoldAfter(clip, index)`
-  pauses it after one, and `Spoken:PlayFromSentence(clip, index)` plays it from one.
+- **Other addons can pause a line after a sentence and play it from one,** with
+  `Spoken:GetSentences`, `Spoken:HoldAfter` and `Spoken:PlayFromSentence`.
   *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08

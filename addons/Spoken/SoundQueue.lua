@@ -742,6 +742,7 @@ local function ScheduleNextPiece(clip, channel, lineStartedAt)
         -- Another addon's page ends here: the next sentence waits for the player to turn it.
         if clip.holdAfter == index then
             clip.holdAfter = nil
+            CancelSpeakTimer(clip)
             SoundQueue:PauseQueue()
             clip.piece = index + 1
             return
@@ -998,7 +999,8 @@ function SoundQueue:Add(clip, source, front)
     end
 
     -- Only once admitted: a refused add of a line already queued must not lose its place.
-    clip.piece, clip.pieceEndsAt = nil, nil
+    -- A hold that never fired belongs to a page no longer shown: heard again, the line plays through.
+    clip.piece, clip.pieceEndsAt, clip.holdAfter = nil, nil, nil
     self.soundIdCounter = self.soundIdCounter + 1
     clip.id = self.soundIdCounter
     clip.source = source
@@ -1189,13 +1191,14 @@ end
 
 --- Play `clip`, the line at the head, from its sentence `index`, speaking or paused: another
 --- addon's reader turned to the page that sentence starts. False where the line is not kept as
---- pieces, `index` is not one of its sentences, or another line is at the head.
+--- pieces, `index` is not one of its sentences, or another line is at the head or a gate holds it.
 function SoundQueue:PlayFrom(clip, index)
     local pieces = self:Resumes(clip) and PieceLengths(clip)
     if not pieces or type(index) ~= "number" or index < 1 or index > #pieces or index % 1 ~= 0 then
         return false
     end
-    if self:GetCurrentSound() ~= clip then return false end
+    -- A gated head would let Advance play the next line in its place.
+    if self:GetCurrentSound() ~= clip or self:GetHeldReason(clip) then return false end
     if clip.nextSoundTimer then
         -- The same line goes on from elsewhere: no stop to announce.
         SoundUtils:StopSound(clip)

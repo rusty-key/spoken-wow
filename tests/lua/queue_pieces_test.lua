@@ -597,6 +597,16 @@ _G.Spoken:HoldAfter(line, nil)
 stub.Advance(2.05)
 Expect("...and nil takes the hold off", Q:IsPaused() or world.played[#world.played] ~= Piece(line, 3), false)
 
+Fresh()
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+_G.Spoken:HoldAfter(line, 2)
+stub.Advance(0.5)
+Q:Skip()
+Q:Previous()
+stub.Advance(5.05)
+Expect("a line skipped before its hold and heard again plays through", Q:IsPaused() or world.played[#world.played] ~= Piece(line, 3), false)
+
 ---------------------------------------------------------------- PlayFromSentence: a page turned ahead or back
 Fresh()
 line = H.Clip({ pieces = "2 3 1.5" })
@@ -617,6 +627,19 @@ Expect("...as is a line kept whole", _G.Spoken:PlayFromSentence(H.Clip({ length 
 local other = H.Clip({ pieces = "2 3" })
 quests:Enqueue(other)
 Expect("...and a line that is not at the head", _G.Spoken:PlayFromSentence(other, 1), false)
+
+Fresh()
+hold = nil
+quests:AddGate(function() return hold end)
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+stub.Advance(0.5)
+Q:PauseQueue()
+hold = "in combat"
+other = H.Clip()
+places:Enqueue(other)
+Expect("PlayFromSentence refuses a line a gate holds", _G.Spoken:PlayFromSentence(line, 2), false)
+Expect("...and plays no other line in its place", world.played[#world.played] ~= other.path and Q:IsPaused(), true)
 
 ---------------------------------------------------------------- on clients in other languages
 for _, case in ipairs({ { "deDE", "Pausiert" }, { "frFR", "En pause" }, { "zhCN", "已暂停" }, { "koKR", "일시정지됨" } }) do
