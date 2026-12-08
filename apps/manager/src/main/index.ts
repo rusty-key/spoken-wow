@@ -8,6 +8,7 @@ import { CHANNELS, type UpdaterState } from '../shared/api'
 import type { Settings } from '../shared/types'
 import { windowChrome } from './chrome'
 import type { SecretBox } from './contributor-store'
+import { shouldUseAppImageLibsecret } from './desktop'
 import { isAllowedExternalUrl } from './external'
 import { registerIpc } from './ipc'
 import { proxyConfig } from './proxy'
@@ -21,6 +22,15 @@ import { t } from './i18n'
 
 app.setName('Spoken Manager')
 if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manager')
+
+// Electron otherwise chooses whichever password-store backend happens to be detected. On the
+// Linux AppImage, lightweight Wayland sessions such as Hyprland can make that KWallet (or the
+// plaintext fallback), even when the Secret Service keyring is available. Keep the AppImage's
+// backend stable so safeStorage works when it is launched from a desktop file or restarted by
+// electron-updater, both of which bypass any wrapper script that may have supplied this switch.
+if (shouldUseAppImageLibsecret(process.platform, process.env, process.argv)) {
+  app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
+}
 
 const BACKGROUND = '#16171d'
 const DEV_URL = process.env.ELECTRON_RENDERER_URL
