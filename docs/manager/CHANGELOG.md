@@ -6,6 +6,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 - **The Linux AppImage keeps you signed in after a restart** on Hyprland and other desktops that use
   GNOME Keyring. *([anon1231823](https://github.com/anon1231823))*
+- **Add an optional name to future contributions** under Settings > Sharing.
+  *([anon1231823](https://github.com/anon1231823))*
 
 ## 0.3.0 — 2026-12-08
 
