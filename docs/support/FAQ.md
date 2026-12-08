@@ -73,7 +73,7 @@ In the Spoken Manager, a game's card shows an **Update** button when Spoken or a
 
 ## Can I go back to the old voices?
 
-The quest and gossip voices changed in a recent voice pack update, and there will be no official pack with the old voices. You can keep using an older version of the voice packs, since older versions are not removed. In the CurseForge app, open each **Quests** pack and the **Gossip** pack, choose an earlier version under Versions, and set them to ignore updates. Spoken itself and the **Places** and **Readables** packs can stay up to date. An older pack does not get the lines added since.
+The quest and gossip voices changed in a recent voice pack update, and there will be no official pack with the old voices. You can keep using an older version of the voice packs, since older versions are not removed. The Spoken Manager cannot install an older voice pack, so use the CurseForge app: there, open each **Quests** pack and the **Gossip** pack, choose an earlier version under Versions, and set them to ignore updates. Spoken itself and the **Places** and **Readables** packs can stay up to date. An older pack does not get the lines added since.
 
 ## Spoken says it switched off folders left by an older version
 
