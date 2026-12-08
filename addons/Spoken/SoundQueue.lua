@@ -232,6 +232,35 @@ function SoundQueue:PieceOffset(clip)
     return pieces and PieceStart(pieces, clip.piece) or 0
 end
 
+--- `clip`'s sentences as shares of the line, { start, finish } each on GetCaption's progress
+--- scale, or nil where the line is not kept as pieces.
+function SoundQueue:Sentences(clip)
+    if not self:Resumes(clip) then return nil end
+    local pieces = PieceLengths(clip)
+    local list = {}
+    for i = 1, #pieces do
+        list[i] = { start = self:Share(clip, PieceStart(pieces, i)), finish = self:Share(clip, PieceStart(pieces, i + 1)) }
+    end
+    return list
+end
+
+--- Pause `clip` once its sentence `index` has been spoken, so Resume plays on from the next.
+--- False where the line is not kept as pieces, `index` is its last sentence or not a sentence of
+--- it, or the voice is already past it. nil `index` takes the hold off.
+function SoundQueue:HoldAfter(clip, index)
+    if index == nil then
+        if clip then clip.holdAfter = nil end
+        return true
+    end
+    local pieces = self:Resumes(clip) and PieceLengths(clip)
+    if not pieces or type(index) ~= "number" or index < 1 or index >= #pieces or index % 1 ~= 0 then
+        return false
+    end
+    if (clip.piece or 1) > index then return false end
+    clip.holdAfter = index
+    return true
+end
+
 --- Whether a stopped `clip` plays on from its sentence rather than from its start.
 function SoundQueue:Resumes(clip)
     -- A line of words alone restarts from 0 whatever its data says.
@@ -710,6 +739,13 @@ local function ScheduleNextPiece(clip, channel, lineStartedAt)
             AfterSpoken(clip)
             return
         end
+        -- Another addon's page ends here: the next sentence waits for the player to turn it.
+        if clip.holdAfter == index then
+            clip.holdAfter = nil
+            SoundQueue:PauseQueue()
+            clip.piece = index + 1
+            return
+        end
         local late = math.max(0, GetTime() - nextAt)
         if late > 0 then
             lineStartedAt, clip.spokenAt = lineStartedAt + late, clip.spokenAt + late
@@ -1148,6 +1184,27 @@ function SoundQueue:ResumeQueue()
     self:SetPaused(false)
     self:Advance()
     Callbacks:Fire("AUDIO_CHANGED")
+    return true
+end
+
+--- Play `clip`, the line at the head, from its sentence `index`, speaking or paused: another
+--- addon's reader turned to the page that sentence starts. False where the line is not kept as
+--- pieces, `index` is not one of its sentences, or another line is at the head.
+function SoundQueue:PlayFrom(clip, index)
+    local pieces = self:Resumes(clip) and PieceLengths(clip)
+    if not pieces or type(index) ~= "number" or index < 1 or index > #pieces or index % 1 ~= 0 then
+        return false
+    end
+    if self:GetCurrentSound() ~= clip then return false end
+    if clip.nextSoundTimer then
+        -- The same line goes on from elsewhere: no stop to announce.
+        SoundUtils:StopSound(clip)
+        CancelSpeakTimer(clip)
+    end
+    clip.piece = index
+    if clip.holdAfter and clip.holdAfter < index then clip.holdAfter = nil end
+    if self:IsPaused() then self:SetPaused(false) end
+    self:Advance()
     return true
 end
 

@@ -45,6 +45,7 @@ local PUBLIC = {
     "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
     "GetQueue", "AddGate", "WordMarks",
+    "GetSentences", "HoldAfter", "PlayFromSentence",
 }
 do
     local marked, pending = {}, false
