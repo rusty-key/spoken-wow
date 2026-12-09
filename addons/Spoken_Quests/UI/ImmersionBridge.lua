@@ -68,6 +68,17 @@ local function Follow(_, elapsed)
     end
 end
 
+--- The dialog event of the page Immersion's window shows. Works without Setup: Immersion hides the
+--- game's quest frame either way. A window fading out counts as closed, because it stays shown on
+--- its last page for half a second after the close.
+function Bridge:Page()
+    local frame = _G.ImmersionFrame
+    if type(frame) == "table" and frame.IsShown and frame:IsShown() and frame.fadeState ~= "out"
+        and PAGES[frame.playbackEvent] then
+        return frame.playbackEvent
+    end
+end
+
 function Bridge:Setup()
     local frame = _G.ImmersionFrame
     fs = type(frame) == "table" and frame.TalkBox and frame.TalkBox.TextFrame and frame.TalkBox.TextFrame.Text
