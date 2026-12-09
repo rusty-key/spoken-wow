@@ -16,6 +16,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Other addons can pause a line after a sentence and play it from one,** with
   `Spoken:GetSentences`, `Spoken:HoldAfter` and `Spoken:PlayFromSentence`.
   *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can take a line out of the queue, and have the gates asked again,** with
+  `Spoken:Remove` and `Spoken:Recheck`. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 

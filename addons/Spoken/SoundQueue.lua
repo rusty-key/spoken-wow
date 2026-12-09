@@ -859,7 +859,19 @@ end
 ---@return boolean stopped  whether a speaking clip was cut off
 function SoundQueue:RecheckGates(source)
     local head = self.sounds[1]
-    if not head or head.source ~= source or not head.nextSoundTimer or not self:GetHeldReason(head) then
+    if not head or head.source ~= source then
+        return false
+    end
+    return self:Recheck()
+end
+
+--- Ask the gates again about the clip speaking, whoever queued it, then let a clip they let go
+--- play. For an addon whose gate changed its mind: it knows that, not which source is speaking.
+---@return boolean stopped  whether a speaking clip was cut off
+function SoundQueue:Recheck()
+    local head = self.sounds[1]
+    if not head or not head.nextSoundTimer or not self:GetHeldReason(head) then
+        self:Advance()
         return false
     end
     StopKeeping(head)
