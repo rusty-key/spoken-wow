@@ -19,6 +19,7 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     install       dist/<module> -> WoW AddOns               per release
 """
 import argparse
+import json
 
 from tts_cli.build import (DEFAULT_ADDONS_DIR, DEFAULT_DIST_DIR,
                            DEFAULT_MODULE_NAME, build_module, install_module)
@@ -274,9 +275,8 @@ elif args.mode == "build":
         include |= {stem for stem in stored_stems(stored_files(args.store)) if stem.split("/", 1)[0].startswith("barks")}
     barks = None
     if args.barks:
-        import json as _json
         with open(args.barks, encoding="utf-8") as f:
-            barks = _json.load(f)
+            barks = json.load(f)
     report = build_module(corpus, args.store, args.dist,
                           args.module, args.version, progress=True,
                           ignored=load_pack_ignored(corpus, args.ignored, args.overrides),
