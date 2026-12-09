@@ -86,12 +86,11 @@ export function spokenFor(entry: Pick<BarkEntry, "text" | "voice">, lang: Lang, 
   return shapedText(entry.text, lang, { voice: entry.voice ?? "", playerGender: null }, provider, raceTags, undefined);
 }
 
-/** The catalogue with each bark's spoken text and the hash a current take may carry under either provider. */
+/** The catalogue with the hash a current take of each bark may carry under either provider. */
 export async function voicedCatalogue(lang: Lang): Promise<VoicedBark[]> {
   const [entries, config] = await Promise.all([barkCatalogue(lang), currentConfig(lang)]);
   return entries.map((entry) => ({
     ...entry,
-    spoken: entry.text,
     hashes: entry.voice
       ? PROVIDERS.map((provider) => spokenHash(spokenFor(entry, lang, provider, config.raceTags)))
       : [],
