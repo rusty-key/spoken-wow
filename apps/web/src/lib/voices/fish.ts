@@ -65,7 +65,7 @@ export const RENAMED_FISH_MODELS: Readonly<Record<string, FishModelId>> = {
 
 export type FishModelId = (typeof FISH_MODELS)[number]["id"];
 
-export const DEFAULT_FISH_MODEL: FishModelId = "s3-pro-free";
+export const DEFAULT_FISH_MODEL: FishModelId = "s2.1-pro-free";
 
 export function isFishModel(value: unknown): value is FishModelId {
   return FISH_MODELS.some((model) => model.id === value);
