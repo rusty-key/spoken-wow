@@ -78,7 +78,7 @@ describe("a preference", () => {
   it("is fish.audio's free model until one is saved", async () => {
     expect(await readPreference(USER, "enUS")).toEqual(DEFAULT_PREFERENCE);
     expect(DEFAULT_PREFERENCE.provider).toBe("fish");
-    expect(DEFAULT_PREFERENCE.fish.model).toBe("s2.1-pro-free");
+    expect(DEFAULT_PREFERENCE.fish.model).toBe("s3-pro-free");
   });
 
   it("has the settings that were saved, in every language", async () => {

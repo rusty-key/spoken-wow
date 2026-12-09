@@ -435,6 +435,7 @@ const zhCN: Dictionary = {
         corpusSays: "语料库原文",
         rescued: "这条台词目前不配音，因为文字里含有 {chars} 之一。保存后它就可以生成了。",
         genderedChild: "这条台词按读者性别分支：两侧各有自己的措辞。",
+        cue: "{cue} 会作为表演提示发送。在 fish.audio S3 上，[hiccup]、[muttering] 这样的英文提示演绎得更好。",
         genderedParent:
           "这条台词按读者性别分支：保存后会把这条台词拆成男性读者和女性读者各一条，各有自己的文件，说话者一并带过去。",
         revert: "恢复原文",

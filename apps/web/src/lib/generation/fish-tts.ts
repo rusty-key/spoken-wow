@@ -9,6 +9,8 @@
  * break or a `<|speaker:N|>` change with a sound nobody wrote: a laugh, a sob or a moan.
  * Flattening a break drops its pause too, and no [pause] tag brings it back, so the parts are
  * joined with a silence of our choosing (stitch.ts re-encodes, so the result measures right).
+ * The S3 models pause at a paragraph break as a reader would, so only a change of voice cuts
+ * their requests.
  *
  * Every request goes to the timed endpoint, which says when each word starts at no extra cost.
  */
@@ -17,6 +19,7 @@ import { encode } from "@msgpack/msgpack";
 import { fishConfig, type FishOptions } from "@/lib/voices/fish";
 
 import { classifyFish, failure, fishMessage, type Failure } from "./errors";
+import { isS3FishModel } from "./layout";
 import { PARAGRAPH_BREAK } from "./speakers/shape";
 import { stitchMp3 } from "./stitch";
 import { wordStarts, type WordStart } from "./word-times";
@@ -28,6 +31,17 @@ import { wordStarts, type WordStart } from "./word-times";
  * this is very nearly the pause heard. A full stop inside a paragraph pauses about 0.47 s.
  */
 export const JOIN_PAUSE_SEC = 0.9;
+
+/**
+ * The silence at a change of voice on the S3 models. Chosen by ear on three NPC-and-narrator
+ * lines: 0.9 s dragged, 0.5 s marked the hand-over. Separate requests rather than one with
+ * `<|speaker:N|>`, which S3 also speaks cleanly, because a pause tag there sets no length.
+ */
+export const S3_JOIN_PAUSE_SEC = 0.5;
+
+function joinPause(settings: FishSettings): number {
+  return isS3FishModel(settings.model) ? S3_JOIN_PAUSE_SEC : JOIN_PAUSE_SEC;
+}
 
 /** 10-30 seconds of one voice, and exactly what is said in it. */
 export type FishReference = { audio: Buffer; text: string };
@@ -98,11 +112,14 @@ export type FishSpeechResult =
 
 type Turn<S> = { text: string; speaker: S };
 
-/** Cut at every paragraph break and every change of speaker, so one turn may span several parts. */
-function splitTurns<S>(turns: Turn<S>[]): Turn<S>[][] {
+/**
+ * Cut at every change of speaker and, unless `whole` (the S3 models), every paragraph break, so
+ * one turn may span several parts.
+ */
+function splitTurns<S>(turns: Turn<S>[], whole = false): Turn<S>[][] {
   const parts: Turn<S>[][] = [[]];
   for (const turn of turns) {
-    turn.text.split(PARAGRAPH_BREAK).forEach((piece, i) => {
+    (whole ? [turn.text] : turn.text.split(PARAGRAPH_BREAK)).forEach((piece, i) => {
       const current = parts[parts.length - 1];
       const last = current[current.length - 1];
       if (i > 0 || (last && last.speaker !== turn.speaker)) parts.push([]);
@@ -131,7 +148,7 @@ function closed<S>(part: Turn<S>[]): Turn<S>[] {
 
 /** Each part carries only its own voice's reference, renumbered from 0, so it is sent bare. */
 export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
-  return splitTurns(request.turns)
+  return splitTurns(request.turns, isS3FishModel(request.settings.model))
     .map(closed)
     .map((turns) => {
       const used = [...new Set(turns.map((turn) => turn.speaker))];
@@ -160,6 +177,7 @@ export async function fishSpeech(
 ): Promise<FishSpeechResult> {
   const parts = requestParts(request);
   if (parts.length <= 1) return speakOnce(parts[0] ?? request, options);
+  const pause = joinPause(request.settings);
 
   const audio: Buffer[] = [];
   let bytes = 0;
@@ -170,7 +188,7 @@ export async function fishSpeech(
     audio.push(spoken.audio);
     bytes += spoken.bytes;
     if (timing && spoken.timing) {
-      const offset = timing.durationSec + (i > 0 ? JOIN_PAUSE_SEC : 0);
+      const offset = timing.durationSec + (i > 0 ? pause : 0);
       for (const word of spoken.timing.words) timing.words.push({ word: word.word, start: word.start + offset });
       timing.durationSec = offset + spoken.timing.durationSec;
     } else {
@@ -178,7 +196,7 @@ export async function fishSpeech(
     }
   }
   try {
-    const joined = await (options.stitch ?? stitchMp3)(audio, JOIN_PAUSE_SEC);
+    const joined = await (options.stitch ?? stitchMp3)(audio, pause);
     return { ok: true, audio: joined, bytes, timing };
   } catch (error) {
     return {

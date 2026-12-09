@@ -10,6 +10,7 @@
 import "server-only";
 
 import { failure } from "@/lib/generation/errors";
+import { layoutOf } from "@/lib/generation/layout";
 import { regenerateNarrated } from "@/lib/generation/narrated";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
 
@@ -48,10 +49,18 @@ export async function regenerateBookLine(
     };
   }
 
+  // An S3 model reads the page whole, its breaks for pauses; every other is sent it flowing.
+  const lines = layoutOf(options.speaker.provider, options.speaker.modelId) === "fish-s3";
   return regenerateNarrated(
     "readables",
     // Word times count on whitespace, so this form's paragraphs change nothing.
-    { lineId: page.id, file: page.file, spoken: page.spoken, shown: shownPage(page.text, lang), hash: page.hash },
+    {
+      lineId: page.id,
+      file: page.file,
+      spoken: lines ? page.spokenLines : page.spoken,
+      shown: shownPage(page.text, lang),
+      hash: lines ? page.hashLines : page.hash,
+    },
     createdBy,
     { ...options, lang },
   );

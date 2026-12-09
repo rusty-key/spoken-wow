@@ -454,6 +454,7 @@ const ptBR: Dictionary = {
         rescued:
           "Esta fala não é dublada hoje porque o texto dela traz um destes caracteres: {chars}. Salvar a torna possível de gerar.",
         genderedChild: "Isso ramifica pelo gênero de quem lê: cada lado desta fala ganha as suas próprias palavras.",
+        cue: "{cue} é enviado como indicação de cena. No fish.audio S3, uma indicação em inglês como [hiccup] ou [muttering] é interpretada melhor.",
         genderedParent:
           "Isso ramifica pelo gênero de quem lê: salvar divide a fala em uma fala para jogador homem e outra para jogadora mulher, cada uma com o próprio arquivo, e os falantes vão junto.",
         revert: "Reverter ao original",

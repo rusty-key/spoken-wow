@@ -8,6 +8,7 @@
  *
  * CLIENT-SAFE: ContributionTable renders these.
  */
+import { MANNER, SOUND } from "@/lib/generation/narration";
 import { BASE_LANG, clientLang } from "@/lib/lang";
 import { CLIENT_ESCAPE, DECLENSION, speakQuestTokens } from "@/lib/player-words";
 import { withoutDirections } from "@/lib/text-gate";
@@ -52,5 +53,22 @@ export function textHints(text: string, locale: string): string[] {
   const said = withoutDirections(text, true);
   if (GAP.test(said.replace(SPACED_ELLIPSIS, "…"))) hints.add("gap before punctuation — a gender branch may be missing");
   if (DOUBLE_SPACE.test(said)) hints.add("double space — a gender branch may be missing");
+  for (const cue of cuesIn(text, lang)) hints.add(cueHint(cue));
   return [...hints];
+}
+
+/**
+ * The sounds and manners a line in `lang` holds that fish.audio's S3 models are sent as cues in
+ * the language's own words (`<딸꾹>` as `[딸꾹]`). Those are performed, but an English cue is
+ * often performed better: `[hiccup]` beat `[딸꾹]` in each of three draws, while `[콜록]` coughed
+ * as well as `[coughing]`. Which word works is found by ear, so the code suggests and a person
+ * writes the override. English lines are written in English cues already.
+ */
+export function cuesIn(text: string, lang: string): string[] {
+  if (lang === BASE_LANG) return [];
+  return [...new Set([...text.matchAll(SOUND), ...text.matchAll(MANNER)].map((match) => match[0]))];
+}
+
+export function cueHint(cue: string): string {
+  return `${cue} is voiced as a cue — an English one in the override, such as [hiccup] or [muttering], is performed better`;
 }

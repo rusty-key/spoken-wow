@@ -476,6 +476,7 @@ export const EN = {
         rescued:
           "This line is not voiced today because its text holds one of {chars}. Saving this makes it generatable.",
         genderedChild: "This branches on the reader's gender: each side of this line gets its own words.",
+        cue: "{cue} is voiced as a cue. On fish.audio S3, an English cue such as [hiccup] or [muttering] is performed better.",
         genderedParent:
           "This branches on the reader's gender: saving splits the line into a male and a female reader's line, each with its own file, and the speakers come along.",
         revert: "Revert to original",

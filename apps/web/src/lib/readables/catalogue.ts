@@ -19,6 +19,7 @@ import { loadDirtyContext, NO_DIRT, type DirtyContext } from "@/lib/generation/d
 import { ownerEntityKind, type OwnerKind } from "./filters";
 import {
   spokenText,
+  spokenLines,
   spokenHash,
   textHash,
   fileFor,
@@ -28,6 +29,8 @@ import {
   lineIdOfKey,
 } from "./tools";
 import { speakPlayerTokens } from "@/lib/player-words";
+import { layoutOf } from "@/lib/generation/layout";
+import type { TakeProvider } from "@/lib/generation/providers";
 import { madeByOf, type MadeBy } from "@/lib/takes/made-by";
 import { liveTakes } from "@/lib/takes/store";
 import { readAs } from "@/lib/teams/store";
@@ -60,6 +63,10 @@ export type BookPage = {
   spoken: string;
   /** sha1 of `spoken`. Compared against a take's hash to detect staleness. */
   hash: string;
+  /** What fish.audio's S3 models are sent instead: the page's paragraphs and line breaks kept. */
+  spokenLines: string;
+  /** sha1 of `spokenLines`, the hash an S3 take is compared against. */
+  hashLines: string;
   /** Store-relative and extension-less, e.g. '1381'. */
   file: string;
   /** False for the 88 pages the game has but nothing can voice, and for a page another
@@ -81,6 +88,7 @@ export type Take = {
   version: number;
   file: string;
   textHash: string;
+  provider: TakeProvider;
   chars: number;
   credits: number | null;
   durationSec: number | null;
@@ -192,10 +200,18 @@ function stampSql(lang: Lang): { sql: string; params: unknown[] } {
  */
 function voiced(text: string, lang: Lang, title?: string) {
   const said = speakPlayerTokens(text, lang);
-  const spoken = title ? spokenWithTitle(speakPlayerTokens(title, lang), said) : spokenText(said);
+  const heading = title && speakPlayerTokens(title, lang);
+  const spoken = heading ? spokenWithTitle(heading, said) : spokenText(said);
+  const lines = heading ? spokenWithTitle(heading, said, spokenLines) : spokenLines(said);
   // Hashed as sent: the title's line break is the one newline spoken text keeps. Without a
   // title this is textHash(said), so no other page's take moves.
-  return { spoken, hash: spokenHash(spoken), ...isGeneratable(said) };
+  return {
+    spoken,
+    hash: spokenHash(spoken),
+    spokenLines: lines,
+    hashLines: spokenHash(lines),
+    ...isGeneratable(said),
+  };
 }
 
 /**
@@ -301,6 +317,8 @@ async function build(lang: Lang): Promise<BookPage[]> {
         text: row.englishText ?? "",
         spoken: "",
         hash: textHash(""),
+        spokenLines: "",
+        hashLines: textHash(""),
         generatable: false,
         skipReason: "untranslated",
         missing: { text: true, title: title === undefined },
@@ -393,6 +411,7 @@ export async function loadContext(
           version: row.version,
           file: row.file,
           textHash: row.spokenHash ?? "",
+          provider: row.provider,
           chars: row.characters ?? 0,
           credits: row.credits,
           durationSec: row.durationSec,
@@ -469,4 +488,12 @@ export async function bookFacets(lang: Lang = BASE_LANG): Promise<BookFacet[]> {
   return [...books.values()].sort(
     (a, b) => a.title.localeCompare(b.title) || a.bookId.localeCompare(b.bookId, undefined, { numeric: true }),
   );
+}
+
+/**
+ * The hash a page's live take is held to: the line-kept form's for a take an S3 model made, which
+ * was sent the page that way, and the flowing form's for every other.
+ */
+export function pageHashFor(page: Pick<BookPage, "hash" | "hashLines">, take: Pick<Take, "provider" | "modelId">): string {
+  return layoutOf(take.provider, take.modelId) === "fish-s3" ? page.hashLines : page.hash;
 }

@@ -30,18 +30,18 @@ const LINE = "q:33:accept";
 const file = audioRelPath((await lineIndex()).get(LINE)![0]);
 
 /** What generation would send this line's provider right now. */
-async function currentHash(provider: "elevenlabs" | "fish" = "elevenlabs"): Promise<string> {
+async function currentHash(provider: "elevenlabs" | "fish" | "fish-s3" = "elevenlabs"): Promise<string> {
   const line = (await fileIndex()).get(file)!;
   return spokenHash(SHAPE[provider](applyPronunciation(line.text, fileDefaults().rules), undefined));
 }
 
-async function liveTake(hash: string | null, provider: "elevenlabs" | "fish" = "elevenlabs") {
+async function liveTake(hash: string | null, provider: "elevenlabs" | "fish" = "elevenlabs", modelId: string | null = null) {
   await asSystem.query(
     `insert into "take"
        ("source", "file", "version", "isCurrent", "origin", "lineId", "voice", "bytes",
-        "spokenHash", "provider", "teamId")
-     values ('quests', $1, 9999, true, 'generated', $2, 'human-male-standard', 1, $3, $4, team_of_lang('enUS'))`,
-    [file, LINE, hash, provider],
+        "spokenHash", "provider", "modelId", "teamId")
+     values ('quests', $1, 9999, true, 'generated', $2, 'human-male-standard', 1, $3, $4, $5, team_of_lang('enUS'))`,
+    [file, LINE, hash, provider, modelId],
   );
 }
 
@@ -124,6 +124,17 @@ describe("staleFiles", () => {
 
     await writeOverride("enUS", file, LINE, "Something else entirely.", null);
     expect(await staleFiles([file])).toEqual(new Set([file]));
+  });
+
+  it("judges an S3 take by what S3 would be sent, which keeps the paragraph break S2 is cut at", async () => {
+    expect(await currentHash("fish-s3")).not.toBe(await currentHash("fish"));
+    await liveTake(await currentHash("fish-s3"), "fish", "s3-pro-free");
+    expect(await staleFiles([file])).toEqual(new Set());
+  });
+
+  it("leaves an S2 take current when S3 would be sent the line differently", async () => {
+    await liveTake(await currentHash("fish"), "fish", "s2.1-pro-free");
+    expect(await staleFiles([file])).toEqual(new Set());
   });
 
   it("catches a fish.audio take of several voices made as one request, and clears with one made after", async () => {

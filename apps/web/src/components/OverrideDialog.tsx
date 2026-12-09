@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cuesIn } from "@/lib/contributions/text-hints";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { OverrideError, rewriteHasInvalidChars, validateRewrite } from "@/lib/quests/override";
 import { dropOverride, saveOverride } from "@/lib/quests/override-client";
@@ -145,6 +146,12 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
             {line.playerGender ? t.genderedChild : t.genderedParent}
           </p>
         )}
+
+        {cuesIn(draft, lang).map((cue) => (
+          <p key={cue} className="text-muted-foreground text-xs">
+            {fill(t.cue, { cue })}
+          </p>
+        ))}
 
         {error && (
           <p role="alert" className="text-destructive text-xs">

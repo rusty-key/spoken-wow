@@ -2,13 +2,13 @@
  * How each provider is sent a line, before the lexicon: the one function regenerate.ts and
  * the staleness check must agree on.
  *
- * A table keyed by provider rather than a Speaker method, because staleness judges takes by
- * whichever provider made them, with no Speaker -- and no key -- in hand. A take is compared
- * against its own provider's shaping, so it never reads as stale because another provider
- * would be sent the line differently.
+ * A table keyed by layout (../layout.ts) rather than a Speaker method, because staleness judges
+ * takes by whichever provider and model made them, with no Speaker -- and no key -- in hand. A
+ * take is compared against its own layout's shaping, so it never reads as stale because another
+ * provider or model would be sent the line differently.
  */
-import { accentTagged, audioTags, SOUND, voiceAfter, type Shaping } from "../narration";
-import type { Provider } from "../providers";
+import type { Layout } from "../layout";
+import { accentTagged, audioTags, mannerTags, SOUND, voiceAfter, type Shaping } from "../narration";
 
 /**
  * Audio tags as brackets, then the directions. In that order, so a direction sits before the
@@ -52,6 +52,29 @@ function paragraphed(text: string, raceTag: string | undefined, options: Shaping
 }
 
 /**
+ * fish.audio's S3 models take a line whole: a paragraph break is a pause there, not a place for
+ * a sob, so the breaks are kept and fish-tts.ts cuts only where the voice changes. A blank line
+ * stays a blank line and a single newline a single one, for the two lengths of pause. Four koKR
+ * book pages, a list of ranks among them, read better sent whole than cut per line with
+ * silences between.
+ *
+ * The directions go once, before each speaker's stretch. `[whispering]` once ahead of a
+ * four-paragraph line held to its last sentence (6 dB under the undirected take there), and
+ * repeating it per paragraph or per sentence made it no quieter. A manner clause the NPC acts
+ * out (`<중얼거리며>`) becomes a cue too, as a sound does: read by the narrator it cut the
+ * NPC's sentence in two, and as a cue the NPC muttered it.
+ */
+function fishS3(text: string, raceTag: string | undefined, options: Shaping = {}): string {
+  const laidOut = text
+    .trim()
+    .replace(/\s+/g, (run) => {
+      const newlines = run.split("\n").length - 1;
+      return newlines >= 2 ? "\n\n" : newlines === 1 ? "\n" : " ";
+    });
+  return accentTagged(audioTags(mannerTags(laidOut)), raceTag, { ...options, repeat: false });
+}
+
+/**
  * VoiceStudio is sent its directions in a request field, so the text carries none. It has no
  * syntax for the NPC's sounds either and would say their names, so they are dropped.
  */
@@ -68,10 +91,11 @@ function voiceStudio(text: string): string {
 //
 // `raceTag` is the line's own slot's direction (directionFor).
 export const SHAPE: Record<
-  Provider,
+  Layout,
   (text: string, raceTag: string | undefined, options?: Omit<Shaping, "voice">) => string
 > = {
   elevenlabs: bracketed,
   fish: paragraphed,
+  "fish-s3": fishS3,
   voicestudio: voiceStudio,
 };

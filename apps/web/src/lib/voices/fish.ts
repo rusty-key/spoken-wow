@@ -43,6 +43,10 @@ export function fishConfig(options: FishOptions = {}) {
  * which estimates as unknown rather than as a guess.
  */
 export const FISH_MODELS = [
+  { id: "s3-pro", label: "S3 Pro", usdPerMillionBytes: 15, preview: false },
+  // The same model as s3-pro, free under fair-use limits; fish.audio names it the replacement
+  // for s2.1-pro-free.
+  { id: "s3-pro-free", label: "S3 Pro (free)", usdPerMillionBytes: 0, preview: false },
   { id: "s2.1-pro", label: "S2.1 Pro", usdPerMillionBytes: 15, preview: false },
   // "For development and testing", with no latency guarantee. The same model as s2.1-pro.
   { id: "s2.1-pro-free", label: "S2.1 Pro (free)", usdPerMillionBytes: 0, preview: false },
@@ -61,12 +65,11 @@ export const RENAMED_FISH_MODELS: Readonly<Record<string, FishModelId>> = {
 
 export type FishModelId = (typeof FISH_MODELS)[number]["id"];
 
-export const DEFAULT_FISH_MODEL: FishModelId = "s2.1-pro-free";
+export const DEFAULT_FISH_MODEL: FishModelId = "s3-pro-free";
 
 export function isFishModel(value: unknown): value is FishModelId {
   return FISH_MODELS.some((model) => model.id === value);
 }
-
 /** List price in dollars per million UTF-8 bytes, or null for a model with no known price. */
 export function fishPrice(model: string): number | null {
   return FISH_MODELS.find((entry) => entry.id === model)?.usdPerMillionBytes ?? null;
