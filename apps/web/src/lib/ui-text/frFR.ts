@@ -454,7 +454,7 @@ const frFR: Dictionary = {
         rescued:
           "Cette réplique n'est pas doublée aujourd'hui car son texte contient l'un de ces caractères : {chars}. L'enregistrer la rendra générable.",
         genderedChild: "Ceci dépend du genre du lecteur : chaque côté de cette réplique reçoit ses propres mots.",
-        cue: "{cue} est transmis comme indication de jeu. Avec fish.audio S3, une indication en anglais comme [hiccup] ou [muttering] est mieux jouée.",
+        cue: "{cue} est transmis comme indication de jeu. Avec fish.audio S3, une indication en anglais comme [hiccup] ou [muttering] est mieux jouée. VoiceStudio lit à voix haute une indication entre crochets.",
         genderedParent:
           "Ceci dépend du genre du lecteur : enregistrer sépare la réplique en une version pour un lecteur masculin et une version pour une lectrice, chacune avec son fichier, et les interlocuteurs suivent.",
         revert: "Revenir à l'original",

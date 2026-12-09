@@ -448,7 +448,7 @@ const zhTW: Dictionary = {
         rescued:
           "這則台詞目前不配音，因為文字裡含有 {chars} 其中之一。儲存後就可以產生了。",
         genderedChild: "這則台詞依讀者性別分支：兩邊各有自己的措辭。",
-        cue: "{cue} 會作為表演提示送出。在 fish.audio S3 上，[hiccup]、[muttering] 這類英文提示演繹得更好。",
+        cue: "{cue} 會作為表演提示送出。在 fish.audio S3 上，[hiccup]、[muttering] 這類英文提示演繹得更好。VoiceStudio 會把方括號裡的提示直接唸出來。",
         genderedParent:
           "這則台詞依讀者性別分支：儲存後會把它拆成男性讀者與女性讀者各一則，各有自己的檔案，說話者一併帶過去。",
         revert: "還原為原文",

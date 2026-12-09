@@ -53,7 +53,6 @@ export function textHints(text: string, locale: string): string[] {
   const said = withoutDirections(text, true);
   if (GAP.test(said.replace(SPACED_ELLIPSIS, "…"))) hints.add("gap before punctuation — a gender branch may be missing");
   if (DOUBLE_SPACE.test(said)) hints.add("double space — a gender branch may be missing");
-  for (const cue of cuesIn(text, lang)) hints.add(cueHint(cue));
   return [...hints];
 }
 
@@ -70,5 +69,5 @@ export function cuesIn(text: string, lang: string): string[] {
 }
 
 export function cueHint(cue: string): string {
-  return `${cue} is voiced as a cue — an English one in the override, such as [hiccup] or [muttering], is performed better`;
+  return `${cue} is voiced as a cue — on fish.audio S3 an English one in the override, such as [hiccup] or [muttering], is performed better, though VoiceStudio reads a bracketed cue aloud`;
 }

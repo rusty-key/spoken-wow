@@ -112,4 +112,11 @@ describe("checkLine", () => {
     expect(de("", "Hello.").verdict).toBe("drop");
     expect(de(null, "Hello.").verdict).toBe("drop");
   });
+
+  it("notes a sound an English cue would voice better, without making the line a fix", () => {
+    // q:3542:progress, as the game writes it.
+    const result = checkLine({ text: "어이구... <딸꾹>... 모험가로군.", english: "Well... <hic>... an adventurer.", locale: "koKR" });
+    expect(result.verdict).toBe("clean");
+    expect(result.findings).toEqual([expect.objectContaining({ tone: "info", message: expect.stringContaining("<딸꾹>") })]);
+  });
 });

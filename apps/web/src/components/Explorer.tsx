@@ -32,6 +32,7 @@ import type { Facets } from "@/lib/facets";
 import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
 import { NARRATOR_VOICE } from "@/lib/generation/narration";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
+import { isS3FishModel } from "@/lib/generation/layout";
 import {
   fetchBatchJobs,
   fetchGenerationStatus,
@@ -1020,6 +1021,11 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
       <OverrideDialog
         line={editing}
+        // A cue is S3's alone to perform; the S2 models leave it to the narrator.
+        s3={
+          (status?.provider === "fish" && isS3FishModel(status.rate.modelId)) ||
+          isS3FishModel(status?.pinned?.rate.modelId)
+        }
         onSaved={handleOverrideSaved}
         onRewritten={() => {
           const file = editing?.audioPath;

@@ -88,6 +88,8 @@ describe("textHints", () => {
     expect(cuesIn("<생각에 잠기는 엘로 이본로크...>", "koKR")).toEqual([]);
     // English is written in English cues already.
     expect(cuesIn("Well... <hic>... isn't this a surprise?", "enUS")).toEqual([]);
-    expect(textHints("<nickt> Gut.", "deDE")).toEqual([cueHint("<nickt>")]);
+    // A note beside the verdict (checks.ts), not a fault the text hints name.
+    expect(textHints("<nickt> Gut.", "deDE")).toEqual([]);
+    expect(cueHint("<nickt>")).toContain("<nickt>");
   });
 });

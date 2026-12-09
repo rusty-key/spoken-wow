@@ -9,6 +9,7 @@ import { createNarratedFixtures, type NarratedFixtures } from "@/lib/text-api/te
 
 import {
   clearTextOverride,
+  markTextOverrideSpoken,
   overrideStamp,
   readTextOverrides,
   stampsWithOverrides,
@@ -128,6 +129,20 @@ describe("text overrides", () => {
     expect(row.source).toBe("places");
     expect(row.subject).toBe("z:1");
     expect(row.detail).toEqual({ before: "New.", apiTokenId: "t", previous: null });
+  });
+
+  it("take the hash of the take that spoke them, while they still hold its text", async () => {
+    await write("New.");
+    const hash = async () =>
+      (await asSystem.query(`select "spokenHash" from "text_override" where "lang" = $1 and "lineId" = 'z:1'`, [lang]))
+        .rows[0].spokenHash;
+    const mark = (text: string, spoken: string) =>
+      asActor(u.id, () => markTextOverrideSpoken({ source: "places", lang, lineId: "z:1", text, hash: spoken }));
+    await mark("New.", "s3-hash");
+    expect(await hash()).toBe("s3-hash");
+    // A save during generation replaced the words this take says.
+    await mark("Older words.", "stale-hash");
+    expect(await hash()).toBe("s3-hash");
   });
 
   it("are not cleared by the other team", async () => {

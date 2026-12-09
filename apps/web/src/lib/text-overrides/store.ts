@@ -156,6 +156,29 @@ export async function writeTextOverride(args: {
   return { override: toOverride(row), wrote };
 }
 
+/**
+ * Records the hash of a take that speaks this override, so the take publishes it. A save predicts
+ * one hash, the flowing text's; a take an S3 model made carries the line-kept text's instead, and
+ * on a page with line breaks the two differ. Only while the override still holds `text`: a save
+ * during generation replaced it with words this take does not say.
+ */
+export async function markTextOverrideSpoken(args: {
+  source: NarratedSource;
+  lang: Lang;
+  lineId: string;
+  text: string;
+  hash: string;
+}): Promise<void> {
+  const { source, lang, lineId, text, hash } = args;
+  await queryAs(
+    lang,
+    `update "text_override" set "spokenHash" = $5
+      where "lang" = $1 and "source" = $2 and "lineId" = $3 and "text" = $4 and "spokenHash" is distinct from $5`,
+    [lang, source, lineId, text, hash],
+  );
+  forgetTextOverrides(source);
+}
+
 /** `by` is who reverted it, for the activity log: the delete leaves nothing else behind. */
 export async function clearTextOverride(args: {
   source: NarratedSource;
