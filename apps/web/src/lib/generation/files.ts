@@ -22,7 +22,7 @@ import { FALLBACK, fromFileShape, type GenerationConfig } from "./config";
 import { directionFor, segmentDirection, segments, slotOf, type Segment } from "./narration";
 import { endsPartWithColon } from "./fish-tts";
 import { applyPronunciation } from "./pronunciation";
-import type { Provider } from "./providers";
+import type { Layout } from "./layout";
 import { SHAPE } from "./speakers/shape";
 import { spokenHash } from "./spoken-hash";
 
@@ -111,7 +111,7 @@ export function sentText(
 }
 
 /**
- * A quest line speaking `text` as `provider` is sent it: sentText, then the provider's shaping
+ * A quest line speaking `text` in `layout` is sent it: sentText, then the layout's shaping
  * with the line's voice's direction and its file's NPC direction. Regenerating hashes this into
  * the take, and the staleness check and an override's spoken hashes must arrive at the
  * identical string.
@@ -120,11 +120,11 @@ export function shapedText(
   text: string,
   lang: Lang,
   line: { voice: string; playerGender: "m" | "f" | null },
-  provider: Provider,
+  layout: Layout,
   raceTags: Record<string, string>,
   npc: string | undefined,
 ): string {
-  return SHAPE[provider](sentText(text, lang, line.playerGender), directionFor(line.voice, raceTags), {
+  return SHAPE[layout](sentText(text, lang, line.playerGender), directionFor(line.voice, raceTags), {
     raceTags,
     npc,
   });
@@ -169,12 +169,12 @@ export function directedTurns(
  */
 export function takeHash(
   shaped: string,
-  provider: Provider,
+  layout: Layout,
   voice: string,
   raceTags: Record<string, string>,
   npc: string | undefined,
 ): string {
-  if (provider === "voicestudio") {
+  if (layout === "voicestudio") {
     const turns = directedTurns(shaped, voice, raceTags, npc).map(({ speaker, slot, text, instructions }) => ({
       speaker,
       voice: slot,
@@ -183,7 +183,8 @@ export function takeHash(
     }));
     return spokenHash(JSON.stringify(turns));
   }
-  if (provider !== "fish") return spokenHash(shaped);
+  // fish-s3 sends a change of voice as requests of their own, with no speaker tags to sob at.
+  if (layout !== "fish") return spokenHash(shaped);
   // A line of one voice was always sent bare, so its takes never had the sound.
   const parts = segments(shaped).map((part) => ({ text: part.text, speaker: slotOf(part, voice) }));
   const several = new Set(parts.map((part) => part.speaker)).size > 1;

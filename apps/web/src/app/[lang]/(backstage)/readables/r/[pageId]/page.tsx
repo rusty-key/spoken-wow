@@ -8,7 +8,7 @@ import ReportForm from "@/components/ReportForm";
 import { packReleases } from "@/lib/releases/store";
 import ListenFirst from "@/components/reports/ListenFirst";
 import { audioRelPath } from "@/lib/readables/audio";
-import { isCorpusEmpty, loadContext, teamPageById } from "@/lib/readables/catalogue";
+import { isCorpusEmpty, loadContext, pageHashFor, teamPageById } from "@/lib/readables/catalogue";
 import { Contained } from "@/components/Width";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
@@ -121,7 +121,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
           <p className="mt-5 whitespace-pre-line">{page.text}</p>
           {/* Under the original, which is what the game shows, and only while the live take speaks it:
               until then the override is the team's work in progress and the narration says the original. */}
-          {page.override && take?.textHash === page.hash && (
+          {page.override && take && take.textHash === pageHashFor(page, take) && (
             <p className="mt-2 border-l-2 border-sky-400/60 pl-2 whitespace-pre-line" title={t.overrideTitle}>
               {page.override.text}
             </p>

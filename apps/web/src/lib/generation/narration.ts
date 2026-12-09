@@ -148,6 +148,19 @@ export function audioTags(text: string): string {
 }
 
 /**
+ * How the speaker says the line, written as a Korean adverbial clause: `<중얼거리며>`,
+ * `<씩 웃으며>`, `<물약을 건네 받아 마시며>`. Longer than a sound, so DIRECTION hands it to the
+ * narrator, who then reads "muttering" aloud between two halves of the NPC's sentence. A
+ * description of the scene ends in a noun or a full verb instead (`<흐느끼는 에바>`,
+ * `<여군주 프레스톨이 노려봅니다.>`) and stays the narrator's.
+ */
+export const MANNER = /<([^<>]*\p{Script=Hangul}[^<>]*며)>/gu;
+
+export function mannerTags(text: string): string {
+  return text.replace(MANNER, "[$1]");
+}
+
+/**
  * Where a sentence ends: `.`, `!` or `?`, any closing quotes or brackets, then whitespace. Not
  * inside an ellipsis, spaced or not, and not after a title ("Mr. Flint"), the corpus's two
  * mid-sentence full stops.
@@ -167,7 +180,13 @@ export function firstSentence(text: string): string {
  * `raceTags` is the whole map, for a stretch a voice marker hands to another slot; `voice` is
  * the slot already speaking where the text starts; `npc` is the NPC's own direction.
  */
-export type Shaping = { raceTags?: Record<string, string>; voice?: string; npc?: string };
+export type Shaping = {
+  raceTags?: Record<string, string>;
+  voice?: string;
+  npc?: string;
+  /** Put the NPC's direction before every sentence too, for a model that drifts off it. */
+  repeat?: boolean;
+};
 
 /**
  * The direction for a slot (see directionFor), prefixed to the words the NPC says, then the
@@ -192,7 +211,7 @@ export type Shaping = { raceTags?: Record<string, string>; voice?: string; npc?:
  * speech here, and an unbalanced one is left as damage for the gate to refuse.
  */
 export function accentTagged(text: string, tag: string | undefined, options: Shaping = {}): string {
-  const { raceTags = {}, voice, npc } = options;
+  const { raceTags = {}, voice, npc, repeat = true } = options;
   let current = voice;
   return text
     .split(CUT)
@@ -207,7 +226,7 @@ export function accentTagged(text: string, tag: string | undefined, options: Sha
       const own = current ? directionFor(current, raceTags) : [tag, npc].filter(Boolean).join(" ");
       if (DIRECTION.test(piece) || !piece.trim() || !own) return piece;
       // Sentences first, so a full stop inside the direction just prefixed is not one.
-      const repeated = !current && npc ? piece.replace(SENTENCE_END, `$1$2${npc} `) : piece;
+      const repeated = !current && npc && repeat ? piece.replace(SENTENCE_END, `$1$2${npc} `) : piece;
       return repeated.replace(/^(\s*)/, `$1${own} `);
     })
     .join("");

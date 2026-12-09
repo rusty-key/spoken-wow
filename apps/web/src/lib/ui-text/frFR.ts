@@ -454,6 +454,7 @@ const frFR: Dictionary = {
         rescued:
           "Cette réplique n'est pas doublée aujourd'hui car son texte contient l'un de ces caractères : {chars}. L'enregistrer la rendra générable.",
         genderedChild: "Ceci dépend du genre du lecteur : chaque côté de cette réplique reçoit ses propres mots.",
+        cue: "{cue} est transmis comme indication de jeu. Avec fish.audio S3, une indication en anglais comme [hiccup] ou [muttering] est mieux jouée. VoiceStudio lit à voix haute une indication entre crochets.",
         genderedParent:
           "Ceci dépend du genre du lecteur : enregistrer sépare la réplique en une version pour un lecteur masculin et une version pour une lectrice, chacune avec son fichier, et les interlocuteurs suivent.",
         revert: "Revenir à l'original",
@@ -2064,6 +2065,9 @@ const frFR: Dictionary = {
       filteredCount: "{shown} voix sur {all}",
       filterLabel: "Rechercher des voix",
       hasDirection: "A une direction",
+      directionSuggested: "Indication conseillée",
+      suggested: "suggestion : {direction}",
+      suggestedHint: "Avec fish.audio S3, cette voix garde mieux son caractère avec une indication. Essayez la suggestion et écoutez.",
       hearFor: "Écouter {name}",
       inAccount: "Dans votre compte",
       inAccountAs: "Dans votre compte sous {name}",

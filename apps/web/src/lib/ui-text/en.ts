@@ -476,6 +476,7 @@ export const EN = {
         rescued:
           "This line is not voiced today because its text holds one of {chars}. Saving this makes it generatable.",
         genderedChild: "This branches on the reader's gender: each side of this line gets its own words.",
+        cue: "{cue} is voiced as a cue. On fish.audio S3, an English cue such as [hiccup] or [muttering] is performed better. VoiceStudio reads a bracketed cue aloud.",
         genderedParent:
           "This branches on the reader's gender: saving splits the line into a male and a female reader's line, each with its own file, and the speakers come along.",
         revert: "Revert to original",
@@ -905,6 +906,9 @@ export const EN = {
       notInAccount: "Not in your account",
       noNpcs: "No NPCs",
       hasDirection: "Has a direction",
+      directionSuggested: "Direction suggested",
+      suggested: "suggested: {direction}",
+      suggestedHint: "On fish.audio S3, this voice keeps its character better with a direction. Try the suggestion and listen.",
       nothingToHear: "Nothing to hear yet",
       notYet: "Not in your account yet",
       confirmReplace: "Confirm replace",

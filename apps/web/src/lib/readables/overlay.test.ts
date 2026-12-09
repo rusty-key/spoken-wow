@@ -123,6 +123,19 @@ describe("the readables catalogue overlay", () => {
     expect(await storedHash(fx.page.lineId)).toBe(page.hash);
   });
 
+  it("stores both hashes a take of an override can carry, flowing and with its lines kept", async () => {
+    await asActor(u.id, () =>
+      writeTextOverride({ source: "readables", lang, lineId: fx.page.lineId, text: "Written\nhere.", original: "Translated first page.", userId: u.id }),
+    );
+    const page = pageOf(await asActor(u.id, () => catalogue(lang)), fx.page.lineId);
+    expect(page.hashLines).not.toBe(page.hash);
+    const { rows } = await asSystem.query<{ spokenHashes: string[] }>(
+      `select "spokenHashes" from "text_override" where "lang" = $1 and "lineId" = $2`,
+      [lang, fx.page.lineId],
+    );
+    expect(rows[0].spokenHashes).toEqual([page.hash, page.hashLines]);
+  });
+
   it("resolves a permalink in the acting team's catalogue, override and all", async () => {
     await asActor(u.id, () =>
       writeTextOverride({ source: "readables", lang, lineId: fx.page.lineId, text: "Written here.", original: "Translated first page.", userId: u.id }),
