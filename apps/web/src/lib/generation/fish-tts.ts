@@ -25,17 +25,20 @@ import { stitchMp3 } from "./stitch";
 import { wordStarts, type WordStart } from "./word-times";
 
 /**
- * The silence between two parts, in seconds: a paragraph break, or a change of voice.
+ * The silence between two parts on the S2 models, in seconds, which cut at every paragraph break
+ * and every change of voice. It is a paragraph's pause too, so it stays well over the 0.47 s a
+ * full stop inside a paragraph pauses.
  *
  * fish.audio leaves about 0.06 s of silence at the start of a take and none at the end, so
- * this is very nearly the pause heard. A full stop inside a paragraph pauses about 0.47 s.
+ * this is very nearly the pause heard.
  */
 export const JOIN_PAUSE_SEC = 0.9;
 
 /**
- * The silence at a change of voice on the S3 models. Chosen by ear on three NPC-and-narrator
- * lines: 0.9 s dragged, 0.5 s marked the hand-over. Separate requests rather than one with
- * `<|speaker:N|>`, which S3 also speaks cleanly, because a pause tag there sets no length.
+ * The silence at a change of voice on the S3 models. S3 reads a paragraph break itself, so this
+ * is only ever a change of voice. Chosen by ear on three NPC-and-narrator lines: 0.9 s dragged,
+ * 0.5 s marked the hand-over. Separate requests rather than one with `<|speaker:N|>`, which S3
+ * also speaks cleanly, because a pause tag there sets no length.
  */
 export const S3_JOIN_PAUSE_SEC = 0.5;
 
