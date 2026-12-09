@@ -56,7 +56,7 @@ stub.ShowPanel("QuestFrameDetailPanel")
 VO.Addon:QUEST_DETAIL()
 local clip = Spoken:GetCurrent()
 Expect("QUEST_DETAIL queues the accept line", clip and clip.fileName, "101-accept")
-Expect("...keyed on the file name, the old dedup key", clip.key, "101-accept")
+Expect("...keyed on the file name, the old dedup key and a Public field", clip.key, "101-accept")
 Expect("...as a normal-priority clip", clip.priority, "normal")
 Expect("...header is the NPC", clip.present.header, "Innkeeper Test")
 Expect("...label is the quest title", clip.present.label, "Test Quest")
@@ -110,6 +110,7 @@ VO.Addon:QUEST_DETAIL()
 Expect("a female player's line has the female recording's pieces",
     tostring(Spoken:GetCurrent() and Spoken:GetCurrent().fileName) .. " " .. Pieces(Spoken:GetCurrent()), "f-103-accept 1.1 0.9")
 Expect("...and plays them", world.played[#world.played], [[Interface\AddOns\TestPack\f-103-accept\01.ogg]])
+Expect("...keyed on the recording's own file name", Spoken:GetCurrent().key, "f-103-accept")
 Spoken:StopAll()
 world.unitSex = nil
 lookup["f-103-accept"], lookup["m-103-accept"] = nil, nil
@@ -197,6 +198,7 @@ world.gossipText = "Greetings, traveller."
 VO.Addon:GOSSIP_SHOW()
 local gossip = Spoken:GetCurrent()
 Expect("GOSSIP_SHOW queues the greeting", gossip and gossip.fileName, GREETING_HASH)
+Expect("...keyed on its file name too", gossip.key, GREETING_HASH)
 Expect("...as low priority", gossip.priority, "low")
 Expect("...with the gossip bullet", gossip.present.bullet, "gossip")
 world.questID = 102
