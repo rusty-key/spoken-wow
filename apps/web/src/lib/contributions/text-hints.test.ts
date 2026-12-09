@@ -26,7 +26,7 @@ describe("textHints", () => {
     expect(textHints("Bringt mir 5 <Federn.", "deDE")).toEqual(["unspeakable < or > — won't be voiced"]);
     expect(textHints("<Er nickt.> Gut, $N.", "deDE")).toEqual([]);
     // A direction's own spacing is never spoken, so it is no gap.
-    expect(textHints("Gut <Er nickt .>, und <So  weiter> weiter <Er nickt>.", "deDE")).toEqual([]);
+    expect(textHints("Gut <Er nickt .>, und <so  weiter> weiter <nickt>.", "deDE")).toEqual([]);
     expect(textHints("Bringt mir 5 <Federn, $einen Held.", "deDE")).toEqual([
       "unspoken token $einen — won't be voiced",
       "unspeakable < or > — won't be voiced",
@@ -88,7 +88,7 @@ describe("textHints", () => {
     expect(cuesIn("<생각에 잠기는 엘로 이본로크...>", "koKR")).toEqual([]);
     // English is written in English cues already.
     expect(cuesIn("Well... <hic>... isn't this a surprise?", "enUS")).toEqual([]);
-    // A note beside the verdict (checks.ts), not a fault the text hints name.
+    // A cue is a note, not a fault the text hints name.
     expect(textHints("<nickt> Gut.", "deDE")).toEqual([]);
     expect(cueHint("<nickt>")).toContain("<nickt>");
   });

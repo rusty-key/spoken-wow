@@ -57,11 +57,9 @@ export function textHints(text: string, locale: string): string[] {
 }
 
 /**
- * The sounds and manners a line in `lang` holds that fish.audio's S3 models are sent as cues in
- * the language's own words (`<딸꾹>` as `[딸꾹]`). Those are performed, but an English cue is
- * often performed better: `[hiccup]` beat `[딸꾹]` in each of three draws, while `[콜록]` coughed
- * as well as `[coughing]`. Which word works is found by ear, so the code suggests and a person
- * writes the override. English lines are written in English cues already.
+ * The sounds and manners fish.audio's S3 models are sent as cues in the line's own language
+ * (`<딸꾹>` as `[딸꾹]`). An English cue is often performed better, but not always, so the code
+ * only suggests one and a person writes the override.
  */
 export function cuesIn(text: string, lang: string): string[] {
   if (lang === BASE_LANG) return [];

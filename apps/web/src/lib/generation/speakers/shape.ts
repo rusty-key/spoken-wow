@@ -52,17 +52,11 @@ function paragraphed(text: string, raceTag: string | undefined, options: Shaping
 }
 
 /**
- * fish.audio's S3 models take a line whole: a paragraph break is a pause there, not a place for
- * a sob, so the breaks are kept and fish-tts.ts cuts only where the voice changes. A blank line
- * stays a blank line and a single newline a single one, for the two lengths of pause. Four koKR
- * book pages, a list of ranks among them, read better sent whole than cut per line with
- * silences between.
- *
- * The directions go once, before each speaker's stretch. `[whispering]` once ahead of a
- * four-paragraph line held to its last sentence (6 dB under the undirected take there), and
- * repeating it per paragraph or per sentence made it no quieter. A manner clause the NPC acts
- * out (`<중얼거리며>`) becomes a cue too, as a sound does: read by the narrator it cut the
- * NPC's sentence in two, and as a cue the NPC muttered it.
+ * fish.audio's S3 models read a paragraph break as a pause, not a place for a sob, so the line
+ * goes whole: a blank line and a single newline stay apart, as two lengths of pause. Directions
+ * go once per speaker, since S3 holds one to the end and repeating it changed nothing. A manner
+ * clause the NPC acts out (`<중얼거리며>`) becomes a cue: read by the narrator, it cut the NPC's
+ * sentence in two.
  */
 function fishS3(text: string, raceTag: string | undefined, options: Shaping = {}): string {
   const laidOut = text

@@ -375,10 +375,14 @@ function spokenOverride(page: BookPage, text: string, lang: Lang): ReturnType<ty
   return voiced(text, lang, spokenTitle(page.pageNumber, title));
 }
 
-/** The hash the overlay gives a page speaking `text` as its override, null where it ignores one. */
-export async function overrideSpokenHash(lang: Lang, lineId: string, text: string): Promise<string | null> {
+/**
+ * The hashes a take of a page speaking `text` as its override can carry: the flowing form's,
+ * then the line-kept one's. Empty where the overlay ignores the override.
+ */
+export async function overrideSpokenHashes(lang: Lang, lineId: string, text: string): Promise<string[]> {
   const page = (await baseCatalogue(lang)).find((p) => p.id === lineId);
-  return (page && spokenOverride(page, text, lang)?.hash) ?? null;
+  const said = page && spokenOverride(page, text, lang);
+  return said ? [...new Set([said.hash, said.hashLines])] : [];
 }
 
 /** `seesMadeBy`: whether the viewer works in the language. See SearchContext.madeBy. */
