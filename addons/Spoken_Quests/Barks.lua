@@ -60,14 +60,21 @@ function Barks:IsAvailable()
     return MuteSoundFile ~= nil and self:Module() ~= nil
 end
 
+--- The pack barks play from, or nil while they are off or no pack carries them.
+function Barks:Active()
+    if MuteSoundFile and Addon.db and Addon.db.profile.Audio.Barks ~= false then
+        return self:Module()
+    end
+end
+
 function Barks:IsOn()
-    return Addon.db and Addon.db.profile.Audio.Barks ~= false and self:IsAvailable()
+    return self:Active() ~= nil
 end
 
 --- Mutes the game's clips the pack voices, or gives them back when barks are off.
 function Barks:Apply()
-    local module = self:IsOn() and self:Module()
-    applied = module or nil
+    local module = self:Active()
+    applied = module
     if module then
         local wanted = {}
         for _, file in ipairs(module.BarkMuteFiles) do
@@ -91,9 +98,6 @@ function Barks:Apply()
                 pcall(UnmuteSoundFile, file)
             end
         end
-        for file in pairs(muted) do
-            pcall(UnmuteSoundFile, file)
-        end
         muted = {}
     end
 end
@@ -116,10 +120,20 @@ local function KnownPools(module, id)
     return nil, false
 end
 
+--- Whether the unit is a creature the game greets the player with: not a player, a foe, a
+--- corpse or the player's own summon.
+local function Greets(unit)
+    return not (UnitIsPlayer(unit) or UnitCanAttack("player", unit) or UnitIsDead(unit) or UnitPlayerControlled(unit))
+end
+
 --- Whether a creature's barks depend on its model, which then has to be loaded before it greets.
-function Barks:NeedsModel(id)
-    local module = self:IsOn() and self:Module()
-    return module and not select(2, KnownPools(module, id)) or false
+--- `unit`, when given, leaves out a creature that never greets, so mobs passed over are not loaded.
+function Barks:NeedsModel(id, unit)
+    local module = self:Active()
+    if not module or (unit and not Greets(unit)) then
+        return false
+    end
+    return not select(2, KnownPools(module, id))
 end
 
 --- Which of `count` lines to say; a seam for tests.
@@ -188,9 +202,9 @@ end
 --- false while the NPC's model is still loading. `unit` is where the NPC stands, for its
 --- distance; nil plays at full volume.
 local function Say(guid, kinds, unit)
-    local module = GetTime() >= busyUntil and Barks:IsOn() and Barks:Module()
-    -- Played at no volume it would still hold Spoken's lines for its length.
-    if not module or (tonumber(GetCVar("Sound_DialogVolume")) or 1) <= 0 then
+    local module = GetTime() >= busyUntil and Barks:Active()
+    -- Unheard, it would still hold Spoken's lines for its length.
+    if not module or SpokenEnv.SoundUtils:WhyInaudible("Dialog") then
         return nil
     end
     local pools = PoolsOf(module, guid)
@@ -289,8 +303,7 @@ end
 
 local function Selected()
     local guid = NotSecret(UnitGUID("target"))
-    if not (guid and Utils:GetCreatureIDFromGUID(guid)) or UnitIsPlayer("target") or UnitCanAttack("player", "target")
-        or UnitIsDead("target") or UnitPlayerControlled("target") then
+    if not (guid and Utils:GetCreatureIDFromGUID(guid)) or not Greets("target") then
         return
     end
     -- The game's greeting fades out by about 45 yards, and the client tells an addon nothing past
@@ -365,7 +378,7 @@ function Barks:Setup()
     pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
     frame:SetScript("OnEvent", function(_, event)
         -- No event tells of a change of voice language; the next NPC brings the mutes in line.
-        if (Barks:IsOn() and Barks:Module() or nil) ~= applied then
+        if Barks:Active() ~= applied then
             Barks:Apply()
         end
         if event == "PLAYER_TARGET_CHANGED" then

@@ -312,6 +312,12 @@ for _, case in ipairs({ { "npcDead", "a dead NPC" }, { "npcControlled", "the pla
     stub.Advance(15)
 end
 
+-- A model is loaded only for a creature that may greet, not every mob the cursor passes over.
+world.npcFriendly = false
+Expect("a creature the player can fight needs no model for its barks", VO.Barks:NeedsModel(4300, "target"), false)
+world.npcFriendly = true
+Expect("...one the pack knows only by its body does", VO.Barks:NeedsModel(4300, "target"), true)
+
 -- A selected NPC the pack knows only by its body loads its model from the target, not a window.
 local primedWith
 local prime = VO.NPCModel.Prime

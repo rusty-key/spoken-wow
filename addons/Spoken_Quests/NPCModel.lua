@@ -279,7 +279,7 @@ local function PrimeUnit(unit)
     local guid = UnitGUID and UnitGUID(unit)
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
     -- A creature whose barks go by its model needs it too, as soon as the window opens.
-    if not (id and DataModules and (DataModules:IsSplit(id) or (Barks and Barks:NeedsModel(id)))) then
+    if not (id and DataModules and (DataModules:IsSplit(id) or (Barks and Barks:NeedsModel(id, unit)))) then
         return
     end
     NPCModel:Prime(guid, unit)
