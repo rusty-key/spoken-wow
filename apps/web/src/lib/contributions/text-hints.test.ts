@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { textHints } from "./text-hints";
+import { cueHint, cuesIn, textHints } from "./text-hints";
 
 describe("textHints", () => {
   it("is empty for a line the gate voices", () => {
@@ -78,5 +78,18 @@ describe("textHints", () => {
     // q:299:complete and q:12:accept.
     expect(textHints('"Chained Beneath the Land."  This is the', "enUS")).toEqual([]);
     expect(textHints("but one goal:  To defend", "enUS")).toEqual([]);
+  });
+
+  it("names a sound or a manner that reaches the voice as a cue in the language's own words", () => {
+    // q:3542:progress and q:2939:complete.
+    expect(cuesIn("어이구... <딸꾹>... 이게 웬일이야? <딸꾹>!", "koKR")).toEqual(["<딸꾹>"]);
+    expect(cuesIn("<중얼거리며>... 그 친군 항상", "koKR")).toEqual(["<중얼거리며>"]);
+    // A scene the narrator reads is no cue.
+    expect(cuesIn("<생각에 잠기는 엘로 이본로크...>", "koKR")).toEqual([]);
+    // English is written in English cues already.
+    expect(cuesIn("Well... <hic>... isn't this a surprise?", "enUS")).toEqual([]);
+    // A cue is a note, not a fault the text hints name.
+    expect(textHints("<nickt> Gut.", "deDE")).toEqual([]);
+    expect(cueHint("<nickt>")).toContain("<nickt>");
   });
 });

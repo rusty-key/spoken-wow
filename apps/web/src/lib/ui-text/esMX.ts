@@ -454,6 +454,7 @@ const esMX: Dictionary = {
         rescued:
           "Esta línea no tiene voz hoy porque su texto contiene uno de {chars}. Si lo guardas, ya se podrá generar.",
         genderedChild: "Esto se ramifica según el género de quien lee: cada lado de esta línea recibe sus propias palabras.",
+        cue: "{cue} se envía como acotación. Con fish.audio S3, una acotación en inglés como [hiccup] o [muttering] se interpreta mejor. VoiceStudio lee en voz alta una acotación entre corchetes.",
         genderedParent:
           "Esto se ramifica según el género de quien lee: al guardar, la línea se divide en una línea para el jugador y otra para la jugadora, cada una con su propio archivo, y los hablantes vienen con ellas.",
         revert: "Volver al original",
@@ -2062,6 +2063,9 @@ const esMX: Dictionary = {
       filteredCount: "{shown} de {all} voces",
       filterLabel: "Buscar voces",
       hasDirection: "Tiene dirección",
+      directionSuggested: "Acotación recomendada",
+      suggested: "sugerencia: {direction}",
+      suggestedHint: "Con fish.audio S3, esta voz conserva mejor su carácter con una acotación. Prueba la sugerencia y escucha.",
       hearFor: "Escuchar {name}",
       inAccount: "En tu cuenta",
       inAccountAs: "En tu cuenta como {name}",

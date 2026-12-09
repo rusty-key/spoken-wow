@@ -32,6 +32,7 @@ import type { Facets } from "@/lib/facets";
 import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
 import { NARRATOR_VOICE } from "@/lib/generation/narration";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
+import { isS3FishModel } from "@/lib/generation/layout";
 import {
   fetchBatchJobs,
   fetchGenerationStatus,
@@ -104,6 +105,17 @@ function filterParams(filters: LineFilters): URLSearchParams {
  * Stormwind City Guard, gameobject 68 is a Wanted Poster - so the id alone would pull in a
  * stranger.
  */
+/** A voice pinned to fish.audio is spoken there whatever this collaborator chose. */
+function pinOf(status: GenerationStatusResponse | null, voice: string) {
+  return status?.pinned?.voices.includes(voice) ? status.pinned : null;
+}
+
+function speaksS3(status: GenerationStatusResponse | null, voice: string): boolean {
+  const pin = pinOf(status, voice);
+  if (pin) return isS3FishModel(pin.rate.modelId);
+  return status?.provider === "fish" && isS3FishModel(status.rate.modelId);
+}
+
 function npcNarrowing(line: ResultLine) {
   return { q: String(line.npcId), filter: "npc", type: line.npcType };
 }
@@ -552,9 +564,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       // otherwise be blocked for the wrong reason - "no voice named orc-male-shady" when
       // the truth is that nothing has been asked.
       if (!status) return null;
-      // A voice pinned to fish.audio is spoken there whatever this collaborator chose, so it
-      // is fish.audio's key and references that decide, exactly as the server will.
-      const pinned = status.pinned?.voices.includes(line.voice) ? status.pinned : null;
+      // fish.audio's key and references decide for a pinned voice, exactly as the server will.
+      const pinned = pinOf(status, line.voice);
       const target = pinned ? "fish" : status.provider;
       // Named for the generator this line goes to, not always ElevenLabs: someone on
       // fish.audio with a key and references was otherwise told to go and set up a provider
@@ -715,7 +726,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       // Pinned voices' lines are priced apart, in fish.audio's dollars: credits and dollars
       // are never added together.
       const pinned = status?.pinned ?? null;
-      const isPinned = (job: (typeof batch.jobs)[number]) => pinned?.voices.includes(job.voice) ?? false;
+      const isPinned = (job: (typeof batch.jobs)[number]) => pinOf(status, job.voice) !== null;
       const priced = (jobs: typeof batch.jobs) =>
         jobs.map((job) => ({ file: job.audioPath, characters: job.characters }));
       const fishJobs = batch.jobs.filter(isPinned);
@@ -1020,6 +1031,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
 
       <OverrideDialog
         line={editing}
+        // A cue is S3's alone to perform; the S2 models leave it to the narrator.
+        s3={editing !== null && speaksS3(status, editing.voice)}
         onSaved={handleOverrideSaved}
         onRewritten={() => {
           const file = editing?.audioPath;

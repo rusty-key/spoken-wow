@@ -454,6 +454,7 @@ const ptBR: Dictionary = {
         rescued:
           "Esta fala não é dublada hoje porque o texto dela traz um destes caracteres: {chars}. Salvar a torna possível de gerar.",
         genderedChild: "Isso ramifica pelo gênero de quem lê: cada lado desta fala ganha as suas próprias palavras.",
+        cue: "{cue} é enviado como indicação de cena. No fish.audio S3, uma indicação em inglês como [hiccup] ou [muttering] é interpretada melhor. O VoiceStudio lê em voz alta uma indicação entre colchetes.",
         genderedParent:
           "Isso ramifica pelo gênero de quem lê: salvar divide a fala em uma fala para jogador homem e outra para jogadora mulher, cada uma com o próprio arquivo, e os falantes vão junto.",
         revert: "Reverter ao original",
@@ -2062,6 +2063,9 @@ const ptBR: Dictionary = {
       filteredCount: "{shown} de {all} vozes",
       filterLabel: "Buscar vozes",
       hasDirection: "Tem direção",
+      directionSuggested: "Indicação recomendada",
+      suggested: "sugestão: {direction}",
+      suggestedHint: "No fish.audio S3, esta voz mantém melhor o seu caráter com uma indicação. Experimente a sugestão e ouça.",
       hearFor: "Ouvir {name}",
       inAccount: "Na sua conta",
       inAccountAs: "Na sua conta como {name}",

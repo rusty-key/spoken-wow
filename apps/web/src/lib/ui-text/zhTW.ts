@@ -448,6 +448,7 @@ const zhTW: Dictionary = {
         rescued:
           "這則台詞目前不配音，因為文字裡含有 {chars} 其中之一。儲存後就可以產生了。",
         genderedChild: "這則台詞依讀者性別分支：兩邊各有自己的措辭。",
+        cue: "{cue} 會作為表演提示送出。在 fish.audio S3 上，[hiccup]、[muttering] 這類英文提示演繹得更好。VoiceStudio 會把方括號裡的提示直接唸出來。",
         genderedParent:
           "這則台詞依讀者性別分支：儲存後會把它拆成男性讀者與女性讀者各一則，各有自己的檔案，說話者一併帶過去。",
         revert: "還原為原文",
@@ -2052,6 +2053,9 @@ const zhTW: Dictionary = {
       filteredCount: "{all} 個聲線中的 {shown} 個",
       filterLabel: "搜尋聲線",
       hasDirection: "已設定指示",
+      directionSuggested: "建議加上提示",
+      suggested: "建議：{direction}",
+      suggestedHint: "在 fish.audio S3 上，這個聲音加上提示更能保持其特色。試試建議的提示並聽聽看。",
       hearFor: "試聽 {name}",
       inAccount: "已在我的帳號",
       inAccountAs: "在你的帳號中名為 {name}",

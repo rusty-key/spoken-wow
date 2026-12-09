@@ -176,7 +176,7 @@ end
 --- The fields marked Public are what any addon may read on a clip GetNowPlaying, GetCaption or a
 --- callback hands it. The rest are for the module that queued the clip.
 ---@class SpokenClip
----@field key string                 Public. Unique within its source.
+---@field key string                 Public. Unique within its source; a quests line's played sound file name, without ".ogg".
 ---@field source table               Public: `source.key` ("quests", "places", ...) and `source.title` only.
 ---@field length? number             Public. Seconds.
 ---@field textOnly? boolean          Public. No recording: shown in the narrator for `length`.

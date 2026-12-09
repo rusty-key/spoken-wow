@@ -232,10 +232,11 @@ function spokenOverride(
   return { spoken, hash: textHash(spoken) };
 }
 
-/** The hash the overlay gives a boss speaking `text` as its override, null where it ignores one. */
-export async function overrideSpokenHash(lang: Lang, lineId: string, text: string): Promise<string | null> {
+/** The hash the overlay gives a boss speaking `text` as its override; none where it ignores one. */
+export async function overrideSpokenHashes(lang: Lang, lineId: string, text: string): Promise<string[]> {
   const entry = (await baseCatalogue(lang)).find((e) => e.id === lineId);
-  return (entry && spokenOverride(entry, text, await overrideRules(lang))?.hash) ?? null;
+  const hash = entry && spokenOverride(entry, text, await overrideRules(lang))?.hash;
+  return hash ? [hash] : [];
 }
 
 export { stampOf as catalogueStamp };

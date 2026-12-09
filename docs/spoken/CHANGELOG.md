@@ -16,6 +16,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Other addons can pause a line after a sentence and play it from one,** with
   `Spoken:GetSentences`, `Spoken:HoldAfter` and `Spoken:PlayFromSentence`.
   *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
+  Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
 - **With Stop When Window Closes on, a quest's progress text keeps reading on the reward page in
   DialogueUI and Immersion.** *([vlex26](https://github.com/vlex26))*
 
