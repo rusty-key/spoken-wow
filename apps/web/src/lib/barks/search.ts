@@ -7,14 +7,15 @@ import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
 import { PAGE_SIZE } from "@/lib/page-size";
 import type { SearchContext, Take } from "@/lib/places/catalogue";
+import { dayStart } from "@/lib/places/search";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
 
 import type { BarkEntry, BarkKind } from "./catalogue";
 import { barkTypes } from "./types";
 import { SHORT_LINE, type LineFilters, type State } from "./filters";
 
-/** A bark with what is sent to its voice and the hashes a current take may carry. */
-export type VoicedBark = BarkEntry & { spoken: string; hashes: string[] };
+/** A bark with the hashes a current take may carry. */
+export type VoicedBark = BarkEntry & { hashes: string[] };
 
 export type ResultLine = {
   /** n:{gameFile}:{type}. */
@@ -62,7 +63,7 @@ export function stateOf(hashes: string[], take: Take | undefined): State {
 
 function decorate(entry: VoicedBark, place: number, context: SearchContext): ResultLine {
   const take = context.takes.get(entry.id);
-  const chars = entry.spoken.length;
+  const chars = entry.text.length;
   // A bark without a voice has no file of its own; its id keeps it apart for the audio route.
   const file = entry.file ?? `barks/${entry.gameFile}.mp3`;
   return {
@@ -74,7 +75,7 @@ function decorate(entry: VoicedBark, place: number, context: SearchContext): Res
     mapID: place,
     name: entry.kind,
     text: entry.text,
-    spoken: entry.spoken,
+    spoken: entry.text,
     written: entry.voice !== null,
     chars,
     short: chars < SHORT_LINE,
@@ -85,14 +86,9 @@ function decorate(entry: VoicedBark, place: number, context: SearchContext): Res
     madeBy: context.madeBy?.get(entry.id) ?? null,
     override: null,
     dirty: take
-      ? isDirty({ file, text: entry.spoken, generatedAt: Date.parse(take.generatedAt) }, context.dirt)
+      ? isDirty({ file, text: entry.text, generatedAt: Date.parse(take.generatedAt) }, context.dirt)
       : false,
   };
-}
-
-function dayStart(day: string): number | null {
-  const at = Date.parse(`${day}T00:00:00Z`);
-  return Number.isNaN(at) ? null : at;
 }
 
 function matchesQuery(line: ResultLine, needle: string, field: string): boolean {

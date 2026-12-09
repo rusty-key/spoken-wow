@@ -9,7 +9,7 @@ function bark(gameFile: number, type: string, hashes: string[], text = "Mok'ra."
   const [race, gender, flavor = null] = type.split("-");
   return {
     id: `n:${gameFile}:${type}`, gameFile, race, gender, flavor, type, kind: "greeting", text,
-    version: 1, voice: type, file: `barks/${gameFile}-${type}.mp3`, sets: [57], spoken: text, hashes,
+    version: 1, voice: type, file: `barks/${gameFile}-${type}.mp3`, sets: [57], hashes,
   };
 }
 

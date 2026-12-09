@@ -1310,8 +1310,6 @@ def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
     npc_bark_creature, which is game data. Returns the npc rows added."""
     import psycopg2.extras
 
-    from tts_cli.flavors import fallback_flavors
-    from tts_cli.npc_bodies import body_name
     from tts_cli.npc_types import npc_types
 
     conn = connect()
@@ -1352,7 +1350,6 @@ def read_barks(cur) -> dict:
     """What the Gossip pack's bark tables are built from (tts_cli/bark_tables.py): English's
     current barks with the voice that reads each, the game's sets, every creature's type, and each
     race-gender's default flavor for the creatures that have none."""
-    from tts_cli.flavors import fallback_flavors
     from tts_cli.naming import bark_type
 
     cur.execute("""select "gameFile", "race", "gender", "flavor", "kind", "text",
@@ -1370,11 +1367,12 @@ def read_barks(cur) -> dict:
                     order by "npcId" """)
     npcs = cur.fetchall()
     defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
-    # A player's client answers race and gender only; such an NPC barks in its race-gender's default.
-    creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(body_name(race, gender)))
-                 for npc_id, race, gender, flavor in npcs}
     cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
     creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
+    # A creature whose own set is known plays from it, so its type is never read. A player's client
+    # answers race and gender only; such an NPC barks in its race-gender's default.
+    creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(body_name(race, gender)))
+                 for npc_id, race, gender, flavor in npcs if str(npc_id) not in creature_sets}
     return {"barks": barks, "sets": sets, "creatures": creatures,
             "defaults": dict(sorted(defaults.items())), "creatureSets": creature_sets}
 
