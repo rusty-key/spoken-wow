@@ -205,7 +205,7 @@ Spoken's own clip tables; read them, never change them. These fields are Public:
 
 | Field | |
 |---|---|
-| `key` | `string`, unique within its source (`"q:33:accept"`). |
+| `key` | `string`, unique within its source. On a `quests` line it is the sound file's name without its extension (`"33-accept"`), the name voice packs list the line under. |
 | `source.key` | `"quests"`, `"places"`, `"readables"` or `"bosses"`. |
 | `source.title` | The part's name as Spoken's page shows it. |
 | `length` | Seconds, or nil. |
