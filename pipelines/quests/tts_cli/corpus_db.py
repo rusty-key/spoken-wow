@@ -1310,8 +1310,6 @@ def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
     npc_bark_creature, which is game data. Returns the npc rows added."""
     import psycopg2.extras
 
-    from tts_cli.flavors import fallback_flavors
-    from tts_cli.npc_bodies import body_name
     from tts_cli.npc_types import npc_types
 
     conn = connect()

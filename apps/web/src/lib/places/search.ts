@@ -131,7 +131,7 @@ export function decorate(entry: CatalogueEntry, context: SearchContext): ResultL
   };
 }
 
-function dayStart(day: string): number | null {
+export function dayStart(day: string): number | null {
   const at = Date.parse(`${day}T00:00:00Z`);
   return Number.isNaN(at) ? null : at;
 }

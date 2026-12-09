@@ -112,8 +112,9 @@ export type LiveTake = {
  */
 /** `folder` keeps to the files under it, e.g. 'barks' of the quests takes. */
 export async function liveTakes(source: Source, lang: Lang = BASE_LANG, folder?: string): Promise<LiveTake[]> {
-  const under = folder === undefined ? "" : ` and "file" like $3 || '/%'`;
-  const params = folder === undefined ? [source, lang] : [source, lang, folder];
+  // A range, not a like on a parameter, so take_file_idx bounds the scan.
+  const under = folder === undefined ? "" : ` and "file" >= $3 and "file" < $4`;
+  const params = folder === undefined ? [source, lang] : [source, lang, `${folder}/`, `${folder}0`];
   const [live, counts] = await Promise.all([
     readAs<Omit<LiveTake, "takes">>(
       lang,
@@ -123,7 +124,7 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG, folder?:
               u."name" as "createdByName"
          from "take" t
          left join "user" u on u."id" = t."createdBy"
-        where t."source" = $1 and t."lang" = $2 and t."isCurrent"${under.replace('"file"', 't."file"')}`,
+        where t."source" = $1 and t."lang" = $2 and t."isCurrent"${under}`,
       params,
     ),
     readAs<{ file: string; takes: number }>(

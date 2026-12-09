@@ -4,7 +4,6 @@
 // The explorer's facet filter is named `mapID` everywhere it is read (SearchBar, Explorer), so a
 // bark's NPC type rides in it as its 1-based place in the catalogue's type list.
 
-import { RECORDED, type Recorded } from "@/lib/recordings/live";
 import { REPORTS, SHORT_LINE, STATES, type Reports, type State } from "@/lib/places/filters";
 
 export { REPORTS, SHORT_LINE, STATES, type Reports, type State };
@@ -30,9 +29,7 @@ export type LineFilters = {
   generatedAfter?: string;
   model?: string;
   author?: string;
-  recorded?: Recorded;
 };
-
 
 export function filterParams(filters: LineFilters): URLSearchParams {
   const params = new URLSearchParams();
@@ -48,7 +45,6 @@ export function filterParams(filters: LineFilters): URLSearchParams {
   if (filters.generatedAfter) params.set("after", filters.generatedAfter);
   if (filters.model) params.set("model", filters.model);
   if (filters.author) params.set("author", filters.author);
-  if (filters.recorded) params.set("rec", filters.recorded);
   return params;
 }
 
@@ -78,7 +74,6 @@ export function filtersFromParams(params: URLSearchParams): LineFilters {
     generatedAfter: after && DATE.test(after) ? after : undefined,
     model: params.get("model") || undefined,
     author: params.get("author") || undefined,
-    recorded: oneOf(params.get("rec"), RECORDED),
   };
 }
 
@@ -96,6 +91,5 @@ export function activeFilterCount(filters: LineFilters): number {
     filters.generatedAfter,
     filters.model,
     filters.author,
-    filters.recorded,
   ].filter(Boolean).length;
 }
