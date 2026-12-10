@@ -53,6 +53,8 @@ import {
   type Show,
 } from "@/lib/contributions/query";
 import { listedWithPending } from "@/lib/contributions/pending";
+import { parseEnvelope } from "@/lib/contributions/envelope";
+import { classQuestOf } from "@/lib/contributions/reader";
 import { judgeReaderWords } from "@/lib/contributions/reader-copies";
 import { observationMeta, readerCopiesOf, type Contribution } from "@/lib/contributions/store";
 import {
@@ -398,7 +400,12 @@ export default async function Page({
     return new Map(
       rows.map((row) => {
         const readers = judgeReaderWords(row, copies.get(row.id) ?? []);
-        return [row.id, { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale, readers }), english: englishOf(row) }];
+        const envelope = parseEnvelope(row.raw);
+        const classQuest = envelope.ok ? classQuestOf(envelope.value) : null;
+        return [
+          row.id,
+          { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale, readers, classQuest }), english: englishOf(row) },
+        ];
       }),
     );
   }

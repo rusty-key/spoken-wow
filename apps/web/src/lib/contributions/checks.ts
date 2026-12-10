@@ -100,12 +100,15 @@ export function checkLine({
   english,
   locale,
   readers,
+  classQuest,
 }: {
   text: string | null;
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
   readers?: ReaderJudgement | null;
+  /** The sender's class, where only that class can take the quest. */
+  classQuest?: string | null;
 }): LineCheck {
   if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
   // Checked as it would be kept: with the words the copies show to be the line's own put back.
@@ -172,6 +175,11 @@ export function checkLine({
     tone: "info",
     message: sentence(cueHint(cue)),
   }));
+  // Also beside the verdict: a class quest's class word is kept as written whatever the reviewer
+  // decides, so the note only says why the line may name a class where English has $C.
+  if (classQuest) {
+    cues.push({ tone: "info", message: `Class quest: only ${classQuest} characters can take it, so the class is kept as written.` });
+  }
 
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;

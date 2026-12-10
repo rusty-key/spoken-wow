@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Envelope } from "./envelope";
-import { detemplated, nameless } from "./reader";
+import { classQuestOf, detemplated, nameless } from "./reader";
 
 const shown = (text: string, fields: Record<string, string> = {}): Envelope => ({
   source: "quests",
@@ -36,6 +36,9 @@ describe("detemplated", () => {
     expect(detemplated(shown(text, { ...fields, questClasses: "2" }))).toBe("$N, a paladin must reflect the Light.");
     expect(detemplated(shown(text, { ...fields, questClasses: "6" }))).toBe("$N, a $c must reflect the Light.");
     expect(detemplated(shown(text, fields))).toBe("$N, a $c must reflect the Light.");
+    expect(classQuestOf(shown(text, { ...fields, questClasses: "2" }))).toBe("Paladin");
+    expect(classQuestOf(shown(text, { ...fields, questClasses: "6" }))).toBeNull();
+    expect(classQuestOf(shown(text, fields))).toBeNull();
   });
 
   it("swaps a surnamed character whole, by either part, and in capitals", () => {
