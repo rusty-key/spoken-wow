@@ -1,6 +1,6 @@
 /**
- * How the workbench arranges slots: by race-gender, the unit Gemini compares blind, and by how
- * far each slot's newest design has got.
+ * How the workbench arranges slots: by race-gender, or the bare type for one with no gender, the
+ * unit Gemini compares blind; and by how far each slot's newest design has got.
  */
 import { newVoiceName, type Roster } from "@/lib/voices/roster";
 

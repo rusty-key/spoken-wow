@@ -48,6 +48,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 export function buildPrompt(input: { race: string; gender: string | null; flavors: PromptFlavor[] }): string {
   const { race, gender } = input;
   const who = `${gender ?? ""} ${race}`.trim();
+  const article = /^[aeiou]/.test(who) ? "an" : "a";
   const labels = input.flavors.map((flavor) => flavor.label);
   const users = input.flavors
     .map((flavor) => `- Recording ${flavor.label} is used by: ${flavor.npcs.length > 0 ? flavor.npcs.join(", ") : "(no named characters)"}`)
@@ -60,7 +61,7 @@ export function buildPrompt(input: { race: string; gender: string | null; flavor
     : "";
   const shape = labels.map((label) => `"${label}": {...}`).join(", ");
   return `You are a casting director and voice coach. You will hear ${labels.length} voice recordings, ${labels.join(", ")}.
-Each is one character type from a fantasy video game: a ${who}, several short in-game barks
+Each is one character type from a fantasy video game: ${article} ${who}, several short in-game barks
 stitched together. They are different variants of the same ${gender ? "race and gender" : "race"}.
 
 Describe each voice so a voice designer could recreate the *kind* of voice from text alone

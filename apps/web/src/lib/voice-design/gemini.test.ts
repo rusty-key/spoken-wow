@@ -52,7 +52,7 @@ describe("buildPrompt", () => {
 
   it("names a type with no gender by its race alone", () => {
     const genderless = buildPrompt({ race: "elemental", gender: null, flavors: [{ label: "A", npcs: [], measures: null }] });
-    expect(genderless).toMatch(/: a elemental,/);
+    expect(genderless).toContain(": an elemental,");
     expect(genderless).toContain("variants of the same race.");
   });
 });
