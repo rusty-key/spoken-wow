@@ -12,7 +12,7 @@ import {
   uploadGitHub,
   zipFolder
 } from '../src/main/contributor-upload'
-import { PlainError } from '../src/main/errors'
+import { CancelledError, PlainError } from '../src/main/errors'
 import { tmpDir, write } from './helpers'
 
 interface Call {
@@ -73,6 +73,27 @@ describe('zipFolder', () => {
     const { names, methods } = await readZip(dest)
     expect(names.sort()).toEqual(['Pack_x/Pack_x.toc', 'Pack_x/sub/a.ogg'])
     expect(methods.every((m) => m === 0)).toBe(true)
+  })
+
+  it('refuses a linked subfolder and preserves an existing destination', async () => {
+    const addOns = tmpDir()
+    const dest = path.join(tmpDir(), 'out.zip')
+    write(dest, 'previous archive')
+    write(path.join(addOns, 'Pack_x', 'a.ogg'), 'ogg')
+    fs.symlinkSync(tmpDir(), path.join(addOns, 'Pack_x', 'linked'), 'junction')
+    await expect(zipFolder(addOns, 'Pack_x', dest, signal)).rejects.toThrow(/linked is a link/)
+    expect(fs.readFileSync(dest, 'utf8')).toBe('previous archive')
+  })
+
+  it('leaves no archive after cancellation', async () => {
+    const addOns = tmpDir()
+    const dest = path.join(tmpDir(), 'out.zip')
+    write(path.join(addOns, 'Pack_x', 'a.ogg'), 'ogg')
+    const controller = new AbortController()
+    const job = zipFolder(addOns, 'Pack_x', dest, controller.signal)
+    controller.abort()
+    await expect(job).rejects.toBeInstanceOf(CancelledError)
+    expect(fs.existsSync(dest)).toBe(false)
   })
 })
 
