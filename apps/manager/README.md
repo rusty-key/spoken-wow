@@ -100,6 +100,13 @@ You need Node 22 and npm. Work in this folder (`apps/manager/`):
     npm test             # unit tests
     npm run typecheck
 
+## Try the Tauri preview
+
+Install the [Tauri 2 build prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+From `apps/manager`, run `npm ci` and then `npm run preview:tauri`. This opens the existing Manager
+screens with sample data in your system WebView. The preview has its own app identifier and uses
+in-memory settings and game data.
+
 ## Build the installers
 
 Each installer is built on its own system, because electron-builder cannot make a macOS app on

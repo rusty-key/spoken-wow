@@ -12,6 +12,8 @@
   "scripts": {
     "dev": "electron-vite dev",
     "dev:web": "vite --config vite.web.config.ts",
+    "build:tauri-web": "vite build --config vite.web.config.ts --outDir ../../out/tauri",
+    "preview:tauri": "npm run build:tauri-web && cargo run --locked --manifest-path src-tauri/Cargo.toml",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
