@@ -3,21 +3,18 @@
 // never touch anything but the product's own folder names.
 import fs from 'node:fs'
 import path from 'node:path'
-import { pipeline } from 'node:stream/promises'
-import yauzl from 'yauzl'
 import type { GameInstall, JobPhase, JobProgress, Product, ReleaseInfo } from '../shared/types'
 import { SPOKEN_FOLDERS } from '../shared/products'
 import { downloadAsset, zipPathFor } from './download'
 import { PlainError, errorCode, formatBytes, isAbortError, sleep, throwIfAborted } from './errors'
-import { mainLocale, t } from './i18n'
+import { extractZip, scanZip, type ZipLimits } from './archive'
+import { t } from './i18n'
 import {
   linkedMessage,
   allowedFolders,
   canWrite,
-  checkEntryPath,
   ensureFreeSpace,
   isGameRunning,
-  isInside,
   isLinked,
   volumeOf
 } from './guard'
@@ -331,151 +328,11 @@ export async function refuseUnresolved(game: GameInstall, ops: FsOps): Promise<v
 
 // ---------------------------------------------------------------- extraction
 
-function openZip(file: string): Promise<yauzl.ZipFile> {
-  return new Promise((resolve, reject) => {
-    yauzl.open(file, { lazyEntries: true, autoClose: true, validateEntrySizes: true, strictFileNames: true }, (err, zf) =>
-      err || !zf ? reject(err ?? new Error('cannot open zip')) : resolve(zf)
-    )
-  })
-}
+export { scanZip } from './archive'
 
-function openEntry(zf: yauzl.ZipFile, entry: yauzl.Entry): Promise<NodeJS.ReadableStream> {
-  return new Promise((resolve, reject) => {
-    zf.openReadStream(entry, (err, stream) => (err || !stream ? reject(err ?? new Error('cannot read entry')) : resolve(stream)))
-  })
-}
-
-const badZip = (): string => t('install.damaged')
-
-export interface ZipLimits {
-  bytes: number
-  entries: number
-}
 const GB = 1024 ** 3
 export const OFFICIAL_LIMITS: ZipLimits = { bytes: 6 * GB, entries: 200_000 }
 export const COMMUNITY_LIMITS: ZipLimits = { bytes: 2 * GB, entries: 20_000 }
-
-/** Reads the zip's table of contents and returns what it would unpack to; throws in plain words above the limits. */
-export async function scanZip(zipFile: string, limits: ZipLimits): Promise<{ entries: number; bytes: number }> {
-  let zf: yauzl.ZipFile
-  try {
-    zf = await openZip(zipFile)
-  } catch (err) {
-    log('Zip open failed:', err)
-    throw new PlainError(badZip())
-  }
-  return new Promise((resolve, reject) => {
-    let entries = 0
-    let bytes = 0
-    let finished = false
-    const fail = (err: Error): void => {
-      if (finished) return
-      finished = true
-      try {
-        zf.close()
-      } catch {
-        /* already closed */
-      }
-      reject(err)
-    }
-    zf.on('error', (err) => {
-      log('Zip read failed:', err)
-      fail(new PlainError(badZip()))
-    })
-    zf.on('end', () => {
-      if (finished) return
-      finished = true
-      resolve({ entries, bytes })
-    })
-    zf.on('entry', (entry: yauzl.Entry) => {
-      entries++
-      bytes += entry.uncompressedSize
-      if (entries > limits.entries) {
-        return fail(new PlainError(t('install.tooManyEntries', { entries: limits.entries.toLocaleString(mainLocale()) })))
-      }
-      if (bytes > limits.bytes) {
-        return fail(new PlainError(t('install.tooBig', { size: formatBytes(limits.bytes) })))
-      }
-      zf.readEntry()
-    })
-    zf.readEntry()
-  })
-}
-
-/** Streams every entry into `dest`; refuses anything outside `allowed`. */
-async function extractZip(
-  zipFile: string,
-  dest: string,
-  allowed: readonly string[],
-  signal: AbortSignal | undefined,
-  onBytes: (zipBytesDone: number) => void
-): Promise<void> {
-  let zf: yauzl.ZipFile
-  try {
-    zf = await openZip(zipFile)
-  } catch (err) {
-    log('Zip open failed:', err)
-    throw new PlainError(badZip())
-  }
-  await fs.promises.mkdir(dest, { recursive: true })
-  let done = 0
-
-  async function handle(entry: yauzl.Entry): Promise<void> {
-    throwIfAborted(signal)
-    const name = entry.fileName
-    if (/^__MACOSX(\/|$)/.test(name)) return
-    const check = checkEntryPath(name, allowed)
-    if (!check.ok) {
-      log(`Zip entry refused (${check.reason}): ${JSON.stringify(name)}`)
-      const outside = check.reason === 'folder not allowed' || check.reason === 'file outside a folder'
-      throw new PlainError(outside ? t('install.outside', { name: name.split('/')[0] ?? name }) : badZip())
-    }
-    const mode = (entry.externalFileAttributes >>> 16) & 0o170000
-    if (mode === 0o120000) throw new PlainError(badZip())
-    if (check.directory) return
-    const target = path.resolve(dest, ...check.segments)
-    if (!isInside(dest, target) || target === path.resolve(dest)) throw new PlainError(badZip())
-    await fs.promises.mkdir(path.dirname(target), { recursive: true })
-    const src = await openEntry(zf, entry)
-    try {
-      await pipeline(src, fs.createWriteStream(target, { flags: 'wx' }), signal ? { signal } : {})
-    } catch (err) {
-      if (errorCode(err) === 'EEXIST') throw new PlainError(badZip())
-      throw err
-    }
-    done += entry.compressedSize
-    onBytes(done)
-  }
-
-  await new Promise<void>((resolve, reject) => {
-    let finished = false
-    const fail = (err: unknown): void => {
-      if (finished) return
-      finished = true
-      try {
-        zf.close()
-      } catch {
-        /* already closed */
-      }
-      reject(err)
-    }
-    zf.on('error', (err) => {
-      log('Zip read failed:', err)
-      fail(new PlainError(badZip()))
-    })
-    zf.on('end', () => {
-      if (finished) return
-      finished = true
-      resolve()
-    })
-    zf.on('entry', (entry: yauzl.Entry) => {
-      handle(entry).then(() => {
-        if (!finished) zf.readEntry()
-      }, fail)
-    })
-    zf.readEntry()
-  })
-}
 
 /** Checks what was extracted against what the product should hold. Returns its folders. */
 async function verifyStaged(product: Product, dir: string): Promise<string[]> {
@@ -665,17 +522,13 @@ export async function installProduct(
     rep.set(0, release.assetSize, 0)
     rep.send('extracting')
     await fs.promises.rm(stagingJob, { recursive: true, force: true })
-    const total = await scanZip(downloaded.file, product.kind === 'community' ? COMMUNITY_LIMITS : OFFICIAL_LIMITS)
+    const limits = product.kind === 'community' ? COMMUNITY_LIMITS : OFFICIAL_LIMITS
+    const total = await scanZip(downloaded.file, limits)
     // What the unpacked copy needs, with the zip's own size as margin (they may share a drive).
     await ensureFreeSpace(addOns, total.bytes + release.assetSize, `${product.title} (${formatBytes(total.bytes)} unpacked)`)
-    let lastSent = 0
-    await extractZip(downloaded.file, stagingJob, allowed, ctx.signal, (done) => {
+    await extractZip(downloaded.file, stagingJob, allowed, limits, ctx.signal, (done) => {
       rep.set(done, release.assetSize, 0)
-      const now = Date.now()
-      if (now - lastSent > 100) {
-        lastSent = now
-        rep.send('extracting')
-      }
+      rep.send('extracting')
     })
     const folders = await verifyStaged(product, stagingJob)
 

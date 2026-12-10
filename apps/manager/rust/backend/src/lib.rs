@@ -1,3 +1,5 @@
+mod archive;
+
 use napi::{Env, Error, Result, Task, bindgen_prelude::AsyncTask};
 use napi_derive::napi;
 use serde::{Deserialize, Serialize};

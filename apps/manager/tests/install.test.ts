@@ -215,8 +215,17 @@ describe('installProduct: refusals', () => {
     'Spoken/../../evil.txt',
     '/evil.txt',
     'C:/evil.txt',
+    'c:evil.txt',
     'Spoken\\..\\..\\evil.txt',
-    'Spoken/../../../evil.txt'
+    'Spoken/../../../evil.txt',
+    'Spoken/a\0b',
+    'Spoken//x',
+    'Spoken/./x',
+    'Spoken/x:stream',
+    'Spoken/x.',
+    'Spoken/x ',
+    'Spoken/CON<',
+    'Spoken'
   ]
   for (const name of evilNames) {
     it(`rejects the zip-slip entry ${JSON.stringify(name)}`, async () => {
@@ -259,6 +268,24 @@ describe('installProduct: refusals', () => {
   it('rejects a damaged zip, and a download that is not a zip', async () => {
     const env = await setup()
     await expectRefused(env, Buffer.from('this is not a zip file at all, just text'), 'spoken', /damaged|unsafe/)
+  })
+
+  it('refuses duplicate files instead of overwriting the first entry', async () => {
+    const env = await setup()
+    await expectRefused(env, [...spokenEntries('1.0.0', ['Spoken']), { name: 'Spoken/Spoken.toc', data: 'duplicate' }])
+  })
+
+  it('refuses a symbolic link entry', async () => {
+    const env = await setup()
+    await expectRefused(env, [...spokenEntries('1.0.0', ['Spoken']), { name: 'Spoken/link', data: 'Spoken.toc', unixMode: 0o120777 }])
+  })
+
+  it('installs a ZIP with a Unicode filename and explicit directories', async () => {
+    const env = await setup()
+    const name = 'Spoken/audio/señal.ogg'
+    const zip = await yazlZip([...spokenEntries('1.0.0', ['Spoken']), { name: 'Spoken/audio/' }, { name, data: 'clip' }])
+    await installProduct(env.game, productById('spoken')!, release('spoken', '1.0.0', zip, await serveZip(zip)), ctx(env))
+    expect(fs.readFileSync(path.join(env.addOns, name), 'utf8')).toBe('clip')
   })
 
   it('rejects an empty zip', async () => {
@@ -330,6 +357,24 @@ describe('installProduct: refusals', () => {
     const err = await installProduct(env.game, productById('spoken')!, rel, ctx(env, { signal: controller.signal })).catch((e) => e)
     expect(isAbortError(err)).toBe(true)
     expect(server!.requests).toHaveLength(0)
+  })
+
+  it('discards the staged files if cancelled while reporting extraction', async () => {
+    const env = await setup()
+    const controller = new AbortController()
+    const before = snapshot(env.addOns)
+    const zip = await yazlZip(spokenEntries('3.5.0', ['Spoken']))
+    const rel = release('spoken', '3.5.0', zip, await serveZip(zip))
+    const job = ctx(env, {
+      signal: controller.signal,
+      emit: ({ phase, received }) => {
+        if (phase === 'extracting' && received > 0) controller.abort()
+      }
+    })
+    const err = await installProduct(env.game, productById('spoken')!, rel, job).catch((error) => error)
+    expect(isAbortError(err)).toBe(true)
+    expect(snapshot(env.addOns)).toEqual(before)
+    noStaging(env)
   })
 
   it('refuses a game folder it cannot write to', async () => {

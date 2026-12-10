@@ -1,10 +1,13 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { NativeZipExtraction, ZipLimits } from './archive'
 
 interface PackScanner {
   listLocal(dir: string): Promise<string>
   hashFiles(request: string): Promise<string>
+  scanZip(file: string, limits: ZipLimits): Promise<{ entries: number; bytes: number }>
+  ZipExtraction: new () => NativeZipExtraction
 }
 
 const requireAddon = createRequire(import.meta.url)
