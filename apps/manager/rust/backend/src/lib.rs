@@ -1,4 +1,5 @@
 mod archive;
+mod download;
 
 use napi::{Env, Error, Result, Task, bindgen_prelude::AsyncTask};
 use napi_derive::napi;

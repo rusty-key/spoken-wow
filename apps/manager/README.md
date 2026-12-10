@@ -138,6 +138,13 @@ alternating runs per implementation after three warm-ups.
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-zip.mjs e5ec19332 /path/to/pack.zip SpokenReadablesAudio_esMX
 
+To measure download writing and verification, pass the baseline revision and a local ZIP.
+The benchmark serves it over loopback, checks the resulting hash, and compares fresh and
+halfway-resumed downloads across the baseline, a larger Node read buffer, and Rust.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-download.mjs 1e152d399 /path/to/pack.zip
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:
