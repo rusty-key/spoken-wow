@@ -46,7 +46,7 @@ fn read_text(path: &Path) -> Option<String> {
     Some(String::from_utf8_lossy(&fs::read(path).ok()?).into_owned())
 }
 
-fn names(path: &Path) -> Option<Vec<String>> {
+pub(super) fn names(path: &Path) -> Option<Vec<String>> {
     let mut entries = fs::read_dir(path)
         .ok()?
         .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))

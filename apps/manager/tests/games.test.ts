@@ -9,7 +9,6 @@ import {
   labelFor,
   notSupportedMessage,
   parseProductDb,
-  parseRegQuery,
   removeGame,
   resolveGamePath,
   scanGames
@@ -70,12 +69,9 @@ describe('Blizzard files', () => {
     expect(gameIdFor('/home/me/Games/battlenet/drive_c/World of Warcraft/_classic_era_', 'linux')).toBe(linux)
   })
 
-  it('reads install paths from reg query output and from product.db bytes', () => {
-    const reg =
-      '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Blizzard Entertainment\\World of Warcraft\r\n' +
-      '    InstallPath    REG_SZ    C:\\Program Files (x86)\\World of Warcraft\\_retail_\\\r\n\r\n'
-    expect(parseRegQuery(reg)).toEqual(['C:\\Program Files (x86)\\World of Warcraft\\_retail_\\'])
-    const db = Buffer.concat([Buffer.from([0x0a, 0x2a]), Buffer.from('D:\\Games\\World of Warcraft'), Buffer.from([0x12, 0x00, 0xff])])
+  it('reads each Windows path from product.db once and stops at binary fields', () => {
+    const install = 'D:\\Games\\World of Warcraft'
+    const db = Buffer.from(`\x0a*${install}\0${install}\0E:\\Games\\\xffWorld of Warcraft`, 'latin1')
     expect(parseProductDb(db)).toEqual(['D:\\Games\\World of Warcraft'])
   })
 })
