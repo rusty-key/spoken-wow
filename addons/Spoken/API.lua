@@ -1308,6 +1308,16 @@ function Spoken:Skip()
     return SoundQueue:Skip()
 end
 
+--- Public. Take `clip` out of the queue, as the player does from the queue menu. A line speaking
+--- stops and the next plays. False where `clip` is not queued, and for a line speaking that the
+--- client gave no handle to stop, which plays on.
+---@param clip SpokenClip
+---@return boolean
+function Spoken:Remove(clip)
+    if type(clip) ~= "table" then return false end
+    return SoundQueue:RemoveSoundFromQueue(clip)
+end
+
 --- Public. Replay the line before the current one, or the most recent line after the queue drained.
 --- Returns whether there was one.
 ---@return boolean
@@ -1362,6 +1372,15 @@ end
 function Spoken:AddGate(fn)
     Require(type(fn) == "function", "AddGate needs a function")
     SoundQueue:AddGate(fn)
+end
+
+--- Public. Ask the gates again, after yours changed its mind. They are otherwise asked only before
+--- a line starts, so the line speaking talks on through a gate that closes. A line speaking that a
+--- gate now holds stops and waits at the head while one no gate holds plays; a line a gate let go
+--- plays if nothing is speaking. Returns whether a speaking line was stopped.
+---@return boolean
+function Spoken:Recheck()
+    return SoundQueue:Recheck()
 end
 
 --------------------------------------------------------------------------------

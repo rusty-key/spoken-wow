@@ -46,6 +46,7 @@ local PUBLIC = {
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
     "GetQueue", "AddGate", "WordMarks",
     "GetSentences", "HoldAfter", "PlayFromSentence",
+    "Remove", "Recheck",
 }
 do
     local marked, pending = {}, false
@@ -183,6 +184,38 @@ Spoken:StopAll()
 Expect("StopAll empties", Spoken:GetQueueSize(), 0)
 Expect("...and unpauses", Spoken:IsPaused(), false)
 Spoken:Unmute()
+
+-- Remove and Recheck, as a queue menu and a gate of another addon's call them.
+do
+    local first, second = H.Clip(), H.Clip()
+    src:Enqueue(first)
+    src:Enqueue(second)
+    Expect("Remove takes a waiting line out", tostring(Spoken:Remove(second)) .. " " .. Spoken:GetQueueSize(), "true 1")
+    Expect("...false for a line not queued", Spoken:Remove(second), false)
+    Expect("...and for no clip, without raising", Spoken:Remove(nil), false)
+    local third = H.Clip()
+    src:Enqueue(third)
+    Expect("Remove of the line speaking stops it and the next plays",
+        tostring(Spoken:Remove(first)) .. " " .. tostring(Spoken:GetNowPlaying() == third), "true true")
+
+    local holding = false
+    Spoken:AddGate(function(clip) if holding and clip == third then return "a page is open" end end)
+    Expect("Recheck leaves a line no gate holds speaking", Spoken:Recheck(), false)
+    Expect("...still speaking", Spoken:IsPlaying(third), true)
+    local fourth = H.Clip()
+    src:Enqueue(fourth)
+    holding = true
+    Expect("Recheck stops the line speaking that a gate now holds", Spoken:Recheck(), true)
+    Expect("...and the line no gate holds plays meanwhile, the held one behind it",
+        tostring(Spoken:GetNowPlaying() == fourth) .. " " .. tostring(Spoken:GetQueue()[2] == third), "true true")
+    Spoken:Remove(fourth)
+    Expect("...the held line waits at the head, silent", tostring(Spoken:GetQueue()[1] == third) .. " "
+        .. tostring(Spoken:GetNowPlaying()), "true nil")
+    holding = false
+    Spoken:Recheck()
+    Expect("Recheck plays a line its gate let go, at once", Spoken:IsPlaying(third), true)
+    Spoken:StopAll()
+end
 
 ---------------------------------------------------------------- stories
 -- No teller for a kind, or no id: every answer is false.

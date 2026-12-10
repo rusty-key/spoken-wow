@@ -191,12 +191,14 @@ its text as your window shows it, and its words from `SplitCaption(text)` passed
 | `Spoken:PlayFromSentence(clip, index)` | `boolean`: plays the line speaking or paused from its sentence `index`, as for a page of your window turned to before the voice reached it, or back to. False where the line has no sentences, `index` is not one of them, or `clip` is not the line at the head or a gate holds it. |
 | `Spoken:HoldAfter(clip, index)` | `boolean`: pauses the line once its sentence `index` has been spoken, so `Resume` plays on from the next, as for a page of your window that ends there. One hold per line, used once; `nil` takes it off. False where the line has no sentences, `index` is its last or not one of them, or the voice is past it. |
 | `Spoken:Skip()` | `boolean`: ends the line at the head, speaking or held, and goes on. False where nothing was skipped, and for a line the client gave no handle to stop, which plays on. |
+| `Spoken:Remove(clip)` | `boolean`: takes `clip` out of the queue, as the player does from the queue menu; a line speaking stops and the next plays. False where `clip` is not queued, and for a line speaking that the client gave no handle to stop, which plays on. |
 | `Spoken:Previous()` | `boolean`: replays the line before the current one, or the last line heard once the queue is empty. False where there is none. |
 | `Spoken:CanPrevious()` | `boolean`: whether `Previous` has a line to go back to. |
 | `Spoken:GetWaitingCount()` | `integer`: lines waiting behind the head. |
 | `Spoken:GetHeldReason(clip)` | Why `clip` waits at the head without speaking, such as combat, in the player's language; nil where nothing holds it. |
 | `Spoken:StopAll()` | Stops and clears every line of every source, and unpauses. A line speaking that the client gave no handle to stop stays and plays to its end. |
 | `Spoken:AddGate(fn)` | Holds a queued line while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. Asked about every queued line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for the session. Any other true value reads as "waiting", and a gate that raises holds nothing. |
+| `Spoken:Recheck()` | `boolean`: asks the gates again, after yours changed its mind; they are otherwise asked only before a line starts. A line speaking that a gate now holds stops and waits at the head while one no gate holds plays; a line a gate let go plays if nothing is speaking. True where a speaking line was stopped. |
 
 ### Clips
 

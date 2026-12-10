@@ -18,6 +18,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can take a line out of the queue, and have the gates asked again,** with
+  `Spoken:Remove` and `Spoken:Recheck`. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 
