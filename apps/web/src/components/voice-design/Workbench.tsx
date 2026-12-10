@@ -8,7 +8,7 @@ import { useLang, usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay } from "@/lib/voice-design/groups";
+import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay, type SlotGroup } from "@/lib/voice-design/groups";
 import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSettings } from "@/lib/voice-design/limits";
 import type { Analysis, Design } from "@/lib/voice-design/types";
 
@@ -23,7 +23,6 @@ import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing
 
 export type SlotView = {
   name: string;
-  group: string;
   lineCount: number;
   npcs: string[];
   /** Where the slot's game clip plays, or null when it has none on the site. */
@@ -39,7 +38,7 @@ export type SlotView = {
   pointedVoiceId: string | null;
 };
 
-export type GroupView = { group: string; analysis: Analysis | null; slots: SlotView[] };
+export type GroupView = SlotGroup & { analysis: Analysis | null; slots: SlotView[] };
 
 
 type Filter = "all" | Doneness;
@@ -100,7 +99,7 @@ function GroupBlock({
     <details className="vd-group" open={open || undefined}>
       <summary className="vd-group-head">
         <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
-        <span className="vd-group-title">{capital(group.group.split("-")[1] ?? group.group)}</span>
+        <span className="vd-group-title">{capital(group.gender ?? group.race)}</span>
         <span className="vd-group-counts">
           {fill(t.groupCounts, {
             slots: group.slots.length,
@@ -111,7 +110,7 @@ function GroupBlock({
         <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} />
       </summary>
       <div className="vd-group-body">
-        <AnalysePanel analysis={group.analysis} compare={compare} />
+        <AnalysePanel analysis={group.analysis} compare={compare} group={group.group} />
         {group.slots.map((slot) => (
           <SlotRow key={slot.name} slot={slot} doneness={doneness(slot)} open={!folded.has(slot.name)} onToggle={() => toggleSlot(slot.name)} />
         ))}
@@ -240,7 +239,7 @@ export default function Workbench({
       slots: group.slots.filter((slot) => kept.has(slot.name)),
     }))
     .filter((group) => group.slots.length > 0);
-  const races = [...new Set(shown.map((group) => group.group.split("-")[0]))];
+  const races = [...new Set(shown.map((group) => group.race))];
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
 
   const context = {
@@ -456,7 +455,7 @@ export default function Workbench({
             {capital(race)}
           </h2>
           {shown
-            .filter((group) => group.group.split("-")[0] === race)
+            .filter((group) => group.race === race)
             .map((group) => (
               <GroupBlock
                 key={`${group.group}:${narrowed}`}
