@@ -145,6 +145,13 @@ halfway-resumed downloads across the baseline, a larger Node read buffer, and Ru
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-download.mjs 1e152d399 /path/to/pack.zip
 
+To compare installed-status refreshes, pass the baseline revision, a cached Manager `catalog.json`,
+and one or more live `Interface/AddOns` folders. The benchmark reads the folders and checks that
+both implementations return identical product statuses on 40 alternating runs per implementation.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-status.mjs 6d9581b33 "/path/to/catalog.json" "/path/to/Interface/AddOns"
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:
