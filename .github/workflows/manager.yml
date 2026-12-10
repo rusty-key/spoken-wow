@@ -2,6 +2,7 @@ name: Manager
 
 # Builds, tests and releases Spoken Manager (apps/manager/) for Windows, macOS and Linux.
 #
+#   pull_request         test and package Manager changes on all three systems.
 #   workflow_dispatch     test and package on all three systems; the installers are kept as
 #                         workflow artifacts, nothing is released.
 #   tag manager/vX.Y.Z    the same, then a release for the tag with every installer, then the
@@ -16,6 +17,10 @@ name: Manager
 # release (not a draft, not a pre-release) that is not marked "latest", so the repo's "latest"
 # release stays Spoken's own. Later runs only swap its assets.
 on:
+  pull_request:
+    paths:
+      - 'apps/manager/**'
+      - '.github/workflows/manager.yml'
   workflow_dispatch:
   push:
     tags:
@@ -45,7 +50,10 @@ jobs:
           cache-dependency-path: apps/manager/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run build:native
       - run: npm test
+        env:
+          SPOKEN_PACK_SCANNER: ./rust/backend/target/spoken-pack-scanner.node
       - run: npm run build
 
   package:
@@ -92,6 +100,9 @@ jobs:
           cache: npm
           cache-dependency-path: apps/manager/package-lock.json
       - run: npm ci
+      - name: Install Rust targets for both Mac installers
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Install RPM packaging tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm

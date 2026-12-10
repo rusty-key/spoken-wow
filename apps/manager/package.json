@@ -13,6 +13,7 @@
     "dev": "electron-vite dev",
     "dev:web": "vite --config vite.web.config.ts",
     "build": "electron-vite build",
+    "build:native": "node build/pack-scanner.cjs",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
@@ -48,6 +49,7 @@
   "build": {
     "appId": "one.rusty.spoken.manager",
     "productName": "Spoken Manager",
+    "afterPack": "./build/pack-scanner.cjs",
     "directories": {
       "output": "release"
     },

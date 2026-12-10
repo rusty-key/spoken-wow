@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { LineChanges } from '../shared/types'
 import type { ChannelFile, ChannelManifest } from './packs-remote'
 import type { PackState } from './packs-state'
+import { packScanner } from './pack-scanner'
 
 export interface LocalFile {
   size: number
@@ -12,6 +13,17 @@ export interface LocalFile {
 
 /** Every regular file under `dir` by its `/` path; links and other entries are skipped. Empty when `dir` is missing. */
 export async function listLocal(dir: string): Promise<Map<string, LocalFile>> {
+  if (packScanner) {
+    try {
+      return new Map(JSON.parse(await packScanner.listLocal(dir)) as [string, LocalFile][])
+    } catch {
+      // Preserve Node's filesystem and path handling if the native scan fails.
+    }
+  }
+  return listLocalNode(dir)
+}
+
+export async function listLocalNode(dir: string): Promise<Map<string, LocalFile>> {
   const out = new Map<string, LocalFile>()
   const walk = async (rel: string): Promise<void> => {
     let entries: fs.Dirent[]
