@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { channelTag } from '../shared/channel'
 import type { GameInstall, JobPhase, Product } from '../shared/types'
-import { downloadAsset, sha256OfFile } from './download'
+import { downloadAsset, findMissingBlobs, sha256OfFile } from './download'
 import { PlainError, formatBytes, isAbortError, throwIfAborted } from './errors'
 import { ensureFreeSpace, isGameRunning, isLinked, linkedMessage } from './guard'
 import { applyChanges, backupDirFor, checkWritable, defaultOps, doneMessage, pruneBackups, refuseUnresolved, staleFolders, staleNote, workDir, type FsOps, type JobContext, type JobResult } from './install'
@@ -108,19 +108,7 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
   await fs.promises.mkdir(blobs, { recursive: true })
   const wanted = new Map<string, number>()
   for (const { plan } of plans) for (const f of plan) wanted.set(f.sha256, f.size)
-  // A blob kept from an interrupted job is whole: it was renamed into place only after its hash checked out.
-  const missing: [string, number][] = []
-  for (const [sha, size] of wanted) {
-    const file = path.join(blobs, sha)
-    const have = await fs.promises.stat(file).then((st) => st.size, () => -1)
-    // Size alone is not proof: a rename that was never flushed can leave the right size with the wrong bytes.
-    if (have === size && (await sha256OfFile(file, ctx.signal).catch((err: unknown) => {
-      if (isAbortError(err)) throw err
-      return ''
-    })) === sha) continue
-    if (have >= 0) await fs.promises.rm(file, { force: true })
-    missing.push([sha, size])
-  }
+  const missing = await findMissingBlobs(blobs, wanted, ctx.signal)
   const total = missing.reduce((n, [, size]) => n + size, 0)
   await ensureFreeSpace(game.addOnsPath, total + MARGIN, `${product.title} (${formatBytes(total)})`)
 

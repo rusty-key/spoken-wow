@@ -55,7 +55,7 @@ function wantedHash(digest: string | undefined): string | null {
 
 async function withDownloadIo<T>(
   signal: AbortSignal | undefined,
-  run: (io: NativeDownloadIo) => Promise<T | undefined>
+  run: (io: NativeDownloadIo) => Promise<T | null | undefined>
 ): Promise<T> {
   throwIfAborted(signal)
   const { DownloadIo } = loadPackScanner()
@@ -64,7 +64,7 @@ async function withDownloadIo<T>(
   signal?.addEventListener('abort', cancel, { once: true })
   try {
     const result = await run(io)
-    if (result === undefined) throw new CancelledError()
+    if (result == null) throw new CancelledError()
     return result
   } finally {
     signal?.removeEventListener('abort', cancel)
@@ -75,6 +75,22 @@ export async function sha256OfFile(file: string, signal?: AbortSignal): Promise<
   const digest = await withDownloadIo(signal, (io) => io.hash(file))
   throwIfAborted(signal)
   return digest
+}
+
+export async function findMissingBlobs(
+  dir: string,
+  wanted: Map<string, number>,
+  signal?: AbortSignal
+): Promise<[string, number][]> {
+  if (wanted.size === 0) return []
+  const raw = await withDownloadIo(signal, (io) => io.checkBlobs(dir, JSON.stringify([...wanted])))
+  const missing: [string, number][] = []
+  for (const { hash, size, remove } of JSON.parse(raw) as { hash: string; size: number; remove: boolean }[]) {
+    throwIfAborted(signal)
+    if (remove) await fs.promises.rm(path.join(dir, hash), { force: true })
+    missing.push([hash, size])
+  }
+  return missing
 }
 
 async function sizeOf(file: string): Promise<number> {

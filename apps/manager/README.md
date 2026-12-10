@@ -171,6 +171,12 @@ compression methods and timestamps. It writes only to a temporary directory and 
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-publish-zip.mjs ba1971001 "/path/to/AddOns/SpokenReadablesAudio_esMX"
 
+The blob cache benchmark checks a fresh cache and a half-populated cache with one corrupt file.
+It compares the download plan and verifies the corrupt file is discarded.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-blob-cache.mjs ec3da1e18 "/path/to/AddOns/SpokenReadablesAudio_esMX"
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:

@@ -164,6 +164,16 @@ describe('syncPacks', () => {
     expect(blobRequests(s)).toBe(2)
   })
 
+  it('downloads a cached blob again when its size matches but its hash does not', async () => {
+    const game = await makeGame(tmpDir())
+    const { manifest, base, server: s } = await channel(v1)
+    const hash = sha256(Buffer.from('one'))
+    write(path.join(blobDir(game), hash), 'bad')
+    await syncPacks(game, { product, manifests: [manifest], baseUrl: base }, ctx(tmpDir()))
+    expect(s.requests.some((request) => request.url === `/blobs/${hash}`)).toBe(true)
+    expect(folderFiles(game)).toEqual(v1.files)
+  })
+
   it('downloads a clip used at two paths once and places it at both', async () => {
     const game = await makeGame(tmpDir())
     const spec: PackSpec = { ...v1, files: { [`${PACK}.toc`]: 'toc', 'Sounds/a.ogg': 'same', 'Sounds/b.ogg': 'same' } }
