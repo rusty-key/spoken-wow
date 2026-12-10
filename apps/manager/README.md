@@ -159,6 +159,12 @@ that both scans find the same games and metadata, and runs 40 alternating trials
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-games.mjs fad7b3e77 "/path/to/World of Warcraft"
 
+The discovery benchmark times startup scans with Linux prefix and macOS volume fixtures, and
+with the native registry and drives on Windows. It accepts an optional live Wine prefix.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-discovery.mjs 90b953aa1
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:

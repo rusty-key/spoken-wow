@@ -89,6 +89,13 @@ describe('finding the game on macOS', () => {
     ])
     expect(parseProductDb(db)).toEqual(['/Applications/World of Warcraft', '/Volumes/Games/Applications/World of Warcraft'])
   })
+
+  it('finds an install listed only in the Battle.net product database', async () => {
+    const fsRoot = tmpDir()
+    const install = '/Users/player/Custom/World of Warcraft'
+    write(path.join(fsRoot, 'Users', 'Shared', 'Battle.net', 'Agent', 'product.db'), `\0${install}\0`)
+    expect(await findCandidatePaths({ platform: 'darwin', fsRoot, homedir: path.join(fsRoot, 'home') })).toEqual([install])
+  })
 })
 
 // ---------------------------------------------------------------- Linux

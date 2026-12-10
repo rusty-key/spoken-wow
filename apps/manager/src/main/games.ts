@@ -1,7 +1,6 @@
 // Finds World of Warcraft installs: the registry, Battle.net's product list, the usual folders,
 // and folders the player added by hand. One GameInstall per flavor folder, and only for the game
 // versions Spoken runs on (SUPPORTED_FLAVORS): Retail, Classic and the PTRs and betas never appear.
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -168,90 +167,6 @@ export async function resolveGamePath(
 
 // ---------------------------------------------------------------- where to look
 
-function run(file: string, args: string[], timeout = 6000): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(file, args, { timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, stdout) => {
-      resolve(err ? null : String(stdout))
-    })
-  })
-}
-
-/** Paths from `reg query ... /v InstallPath` output. */
-export function parseRegQuery(output: string): string[] {
-  const out: string[] = []
-  for (const line of output.split(/\r?\n/)) {
-    const m = /^\s*InstallPath\s+REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/i.exec(line)
-    if (m) out.push(m[1]!)
-  }
-  return out
-}
-
-/** Install paths in Battle.net's `product.db` (protobuf, but the paths are plain text): Windows drive paths, and macOS paths under /Applications, /Volumes or /Users. */
-export function parseProductDb(data: Buffer): string[] {
-  const text = data.toString('latin1')
-  const found = new Set<string>()
-  for (const re of [/[A-Za-z]:[\\/][\x20-\x7e]{0,240}?World of Warcraft/g, /\/(?:Applications|Volumes|Users)\/[\x20-\x7e]{0,240}?World of Warcraft/g]) {
-    let m: RegExpExecArray | null
-    while ((m = re.exec(text))) found.add(m[0])
-  }
-  return [...found]
-}
-
-async function registryPaths(): Promise<string[]> {
-  if (process.platform !== 'win32') return []
-  const keys = [
-    'HKLM\\SOFTWARE\\WOW6432Node\\Blizzard Entertainment\\World of Warcraft',
-    'HKLM\\SOFTWARE\\Blizzard Entertainment\\World of Warcraft'
-  ]
-  const out: string[] = []
-  for (const key of keys) {
-    const text = await run('reg', ['query', key, '/s', '/v', 'InstallPath'])
-    if (text) out.push(...parseRegQuery(text))
-  }
-  return out
-}
-
-async function battleNetPaths(platform: NodeJS.Platform = process.platform, fsRoot = '/'): Promise<string[]> {
-  const file =
-    platform === 'win32'
-      ? process.env.ProgramData
-        ? path.join(process.env.ProgramData, 'Battle.net', 'Agent', 'product.db')
-        : ''
-      : platform === 'darwin'
-        ? path.join(fsRoot, 'Users', 'Shared', 'Battle.net', 'Agent', 'product.db')
-        : ''
-  if (!file) return []
-  try {
-    const st = await fs.promises.stat(file)
-    if (st.size > 8 * 1024 * 1024) return []
-    return parseProductDb(await fs.promises.readFile(file))
-  } catch {
-    return []
-  }
-}
-
-async function fixedDrives(): Promise<string[]> {
-  if (process.platform !== 'win32') return []
-  const text = await run('powershell.exe', [
-    '-NoProfile',
-    '-NonInteractive',
-    '-Command',
-    "[IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' } | ForEach-Object { $_.Name }"
-  ])
-  const drives = (text ?? '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => /^[A-Za-z]:\\?$/.test(l))
-  if (drives.length > 0) return drives.map((d) => (d.endsWith('\\') ? d : `${d}\\`))
-  // PowerShell failed: probe the letters.
-  const probed: string[] = []
-  for (let c = 'C'.charCodeAt(0); c <= 'Z'.charCodeAt(0); c++) {
-    const d = `${String.fromCharCode(c)}:\\`
-    if (fs.existsSync(d)) probed.push(d)
-  }
-  return probed
-}
-
 export interface DiscoveryOptions {
   /** Default: the running platform. Tests pass another one to run its logic on any machine. */
   platform?: NodeJS.Platform
@@ -265,127 +180,28 @@ export interface DiscoveryOptions {
   budgetMs?: number
 }
 
-/** The sub-folder names the Linux search does not look into: Lutris keeps Wine builds there, not game prefixes. */
-const SKIP_PREFIX_PARENTS = new Set(['runners', 'runtime'])
-
-/**
- * Where a Mac or Linux install may be: the usual Applications folders and mounted volumes on macOS;
- * the Wine prefixes of Wine, Lutris, Bottles, Steam (Proton) and Heroic on Linux. Only folders that
- * exist are returned. The work is a few `readdir` calls without recursion, cut short by the
- * time budget, and every error is ignored. Windows is handled by `findCandidatePaths`.
- */
-export async function discoverUnixPaths(options: DiscoveryOptions = {}): Promise<string[]> {
-  const platform = options.platform ?? process.platform
-  const home = options.homedir ?? os.homedir()
-  const root = options.fsRoot ?? '/'
-  const deadline = Date.now() + (options.budgetMs ?? 4000)
-  const inTime = (): boolean => Date.now() < deadline
-  const out: string[] = []
-
-  const listing = async (dir: string): Promise<string[]> => {
-    if (!inTime()) return []
-    return (await names(dir)) ?? []
+function discoveryOptions(options: DiscoveryOptions, prefixesOnly: boolean) {
+  const wine = options.winePrefix ?? process.env.WINEPREFIX
+  return {
+    platform: options.platform ?? process.platform,
+    home: path.resolve(options.homedir ?? os.homedir()),
+    root: path.resolve(options.fsRoot ?? '/'),
+    winePrefix: wine ? path.resolve(wine) : undefined,
+    budgetMs: options.budgetMs ?? 4000,
+    prefixesOnly
   }
-  const addIfDir = async (p: string): Promise<void> => {
-    if (inTime() && (await isDir(p))) out.push(p)
-  }
-
-  if (platform === 'darwin') {
-    await addIfDir(path.join(root, 'Applications', 'World of Warcraft'))
-    await addIfDir(path.join(home, 'Applications', 'World of Warcraft'))
-    for (const v of await listing(path.join(root, 'Volumes'))) {
-      await addIfDir(path.join(root, 'Volumes', v, 'World of Warcraft'))
-      await addIfDir(path.join(root, 'Volumes', v, 'Applications', 'World of Warcraft'))
-    }
-  } else if (platform !== 'win32') {
-    // Prefix folders: a Wine prefix is a folder holding drive_c.
-    const prefixes: string[] = []
-    const winePrefix = options.winePrefix !== undefined ? options.winePrefix : process.env.WINEPREFIX
-    if (winePrefix) prefixes.push(winePrefix)
-    prefixes.push(path.join(home, '.wine'), path.join(home, 'Games', 'battlenet'))
-    /** Every sub-folder of `parent` is a prefix; with `inner` each one's `inner` folder is too (Proton keeps its prefix in `pfx`). */
-    const children = async (parent: string, inner?: string): Promise<void> => {
-      for (const n of await listing(parent)) {
-        if (SKIP_PREFIX_PARENTS.has(n)) continue
-        prefixes.push(path.join(parent, n))
-        if (inner) prefixes.push(path.join(parent, n, inner))
-      }
-    }
-    const share = path.join(home, '.local', 'share')
-    const flatpak = path.join(home, '.var', 'app')
-    await children(path.join(home, 'Games'))
-    await children(path.join(share, 'bottles', 'bottles'))
-    await children(path.join(flatpak, 'com.usebottles.bottles', 'data', 'bottles', 'bottles'))
-    await children(path.join(share, 'lutris'))
-    await children(path.join(share, 'lutris', 'prefixes'))
-    await children(path.join(flatpak, 'net.lutris.Lutris', 'data', 'lutris'))
-    await children(path.join(flatpak, 'net.lutris.Lutris', 'data', 'lutris', 'prefixes'))
-    await children(path.join(home, 'Games', 'Heroic', 'Prefixes'), 'pfx')
-    await children(path.join(home, 'Games', 'Heroic', 'Prefixes', 'default'), 'pfx')
-    for (const steam of [
-      path.join(share, 'Steam'),
-      path.join(home, '.steam', 'steam'),
-      path.join(flatpak, 'com.valvesoftware.Steam', 'data', 'Steam')
-    ]) {
-      await children(path.join(steam, 'steamapps', 'compatdata'), 'pfx')
-    }
-    await addIfDir(path.join(home, 'Games', 'World of Warcraft'))
-    for (const p of new Set(prefixes)) {
-      for (const programs of ['Program Files (x86)', 'Program Files']) {
-        await addIfDir(path.join(p, 'drive_c', programs, 'World of Warcraft'))
-      }
-    }
-  }
-  return out
 }
 
-/** The same folder reached twice (`/Volumes/Macintosh HD` is `/`) counts once: the first spelling stays. */
-async function dropSameFolders(list: string[], platform: NodeJS.Platform): Promise<string[]> {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const p of list) {
-    let real = path.resolve(p)
-    try {
-      real = await fs.promises.realpath(p)
-    } catch {
-      // not there: keep the plain spelling
-    }
-    const key = foldsCase(platform) ? real.toLowerCase() : real
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(p)
-  }
-  return out
+export function parseProductDb(data: Buffer): string[] {
+  return loadPackScanner().parseProductDb(data)
 }
 
-/** Every folder worth looking in: Windows registry, Battle.net's list, default roots, each fixed drive; the macOS and Linux places on those systems. */
-export async function findCandidatePaths(options: DiscoveryOptions = {}): Promise<string[]> {
-  const platform = options.platform ?? process.platform
-  const out: string[] = []
-  if (platform === 'win32') {
-    out.push(...(await registryPaths()))
-    out.push(...(await battleNetPaths(platform)))
-    out.push('C:\\Program Files (x86)\\World of Warcraft', 'C:\\Program Files\\World of Warcraft')
-    for (const d of await fixedDrives()) {
-      out.push(
-        path.join(d, 'World of Warcraft'),
-        path.join(d, 'Games', 'World of Warcraft'),
-        path.join(d, 'Program Files (x86)', 'World of Warcraft')
-      )
-    }
-  } else {
-    out.push(...(await battleNetPaths(platform, options.fsRoot)))
-    out.push(...(await discoverUnixPaths({ ...options, platform })))
-  }
-  const seen = new Set<string>()
-  const unique = out.filter((p) => {
-    const abs = path.resolve(p)
-    const k = foldsCase(platform) ? abs.toLowerCase() : abs
-    if (seen.has(k)) return false
-    seen.add(k)
-    return true
-  })
-  return platform === 'win32' ? unique : dropSameFolders(unique, platform)
+export function discoverUnixPaths(options: DiscoveryOptions = {}): Promise<string[]> {
+  return loadPackScanner().discoverGamePaths(discoveryOptions(options, true))
+}
+
+export function findCandidatePaths(options: DiscoveryOptions = {}): Promise<string[]> {
+  return loadPackScanner().discoverGamePaths(discoveryOptions(options, false))
 }
 
 // ---------------------------------------------------------------- the list

@@ -1,4 +1,5 @@
 mod archive;
+mod discovery;
 mod download;
 mod games;
 mod status;

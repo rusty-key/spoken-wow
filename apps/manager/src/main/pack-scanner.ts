@@ -35,6 +35,10 @@ interface PackScanner {
   probeInstalled(addOns: string, products: string[][]): Promise<InstalledStatus[]>
   parseTocVersion(text: string): string | null
   probeGameInstalls(candidates: { root: string; defaultProduct: string }[]): Promise<GameProbe[]>
+  discoverGamePaths(options: {
+    platform: string; home: string; root: string; winePrefix?: string | undefined; budgetMs: number; prefixesOnly: boolean
+  }): Promise<string[]>
+  parseProductDb(data: Buffer): string[]
 }
 
 const requireAddon = createRequire(import.meta.url)
