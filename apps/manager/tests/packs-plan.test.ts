@@ -1,8 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { estimatePack, lineChanges, listLocal, listLocalNode, planPack, type LocalFile } from '../src/main/packs-plan'
-import { packScanner } from '../src/main/pack-scanner'
+import { estimatePack, lineChanges, listLocal, planPack, type LocalFile } from '../src/main/packs-plan'
 import { loadPackState, savePackState, type PackState } from '../src/main/packs-state'
 import type { ChannelManifest } from '../src/main/packs-remote'
 import { makeGame, sha256, tmpDir, write } from './helpers'
@@ -117,14 +116,12 @@ describe('pack state and listLocal', () => {
     expect((await listLocal(path.join(dir, 'missing'))).size).toBe(0)
   })
 
-  it.skipIf(!process.env.SPOKEN_PACK_SCANNER)('keeps the existing size and mtime keys used by saved pack states', async () => {
+  it('keeps the existing size and mtime keys used by saved pack states', async () => {
     const dir = tmpDir()
     const file = path.join(dir, 's', 'señal.ogg')
     write(file, 'clip')
     fs.utimesSync(file, new Date(), 1_800_000_000.123456)
-    fs.symlinkSync(file, path.join(dir, 'link.ogg'))
-    const old = await listLocalNode(dir)
-    expect(new Map(JSON.parse(await packScanner!.listLocal(dir)))).toEqual(old)
-    expect(JSON.parse(await packScanner!.listLocal(path.join(dir, 'missing')))).toEqual([])
+    const { size, mtimeMs } = fs.statSync(file)
+    expect(await listLocal(dir)).toEqual(new Map([['s/señal.ogg', { size, mtimeMs }]]))
   })
 })

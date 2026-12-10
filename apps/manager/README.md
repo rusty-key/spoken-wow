@@ -91,7 +91,8 @@ updates Spoken first when the installed one is older.
 
 ## Run it from source
 
-You need Node 22 and npm. Work in this folder (`apps/manager/`):
+You need Node 22, npm, and a stable Rust toolchain installed with `rustup`. The app's development
+command and tests build the voice-pack scanner before running. Work in this folder (`apps/manager/`):
 
     npm ci
     npm run dev          # the app, with live reload
@@ -113,8 +114,9 @@ installer's own operating system:
 The files and the `latest*.yml` update feed files land in `release/`. Releases are built by GitHub
 Actions (`.github/workflows/manager.yml`) when a tag like `manager/v0.1.0` is pushed.
 
-To compare voice-pack update planning on Linux, run this from `apps/manager/` with one or more
-installed voice-pack folders. The benchmark reads directory metadata and uses a synthetic manifest
+To compare voice-pack update planning on Linux, run this from `apps/manager/` in a Git checkout
+that includes the baseline commit. Pass one or more installed voice-pack folders. The benchmark
+loads the original TypeScript scanner from Git history and uses a synthetic manifest
 with 1% changed file hashes. It checks that both scanners return the same metadata and planner
 output, then alternates 40 timed runs per scanner after five warm-ups. Output includes each sample,
 median, and p95. Downloads and installer writes are outside the measurement.
