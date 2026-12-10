@@ -2,6 +2,7 @@ mod archive;
 mod discovery;
 mod download;
 mod games;
+mod publish_zip;
 mod status;
 
 use napi::{Env, Error, Result, Task, bindgen_prelude::AsyncTask};

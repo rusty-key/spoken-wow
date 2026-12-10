@@ -39,6 +39,10 @@ interface PackScanner {
     platform: string; home: string; root: string; winePrefix?: string | undefined; budgetMs: number; prefixesOnly: boolean
   }): Promise<string[]>
   parseProductDb(data: Buffer): string[]
+  PublishZip: new () => {
+    cancel(): void
+    create(addOns: string, folder: string, dest: string): Promise<void>
+  }
 }
 
 const requireAddon = createRequire(import.meta.url)

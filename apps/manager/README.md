@@ -165,6 +165,12 @@ with the native registry and drives on Windows. It accepts an optional live Wine
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-discovery.mjs 90b953aa1
 
+The contributor ZIP benchmark creates archives from a live pack and compares entry names, bytes,
+compression methods and timestamps. It writes only to a temporary directory and sends no uploads.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-publish-zip.mjs ba1971001 "/path/to/AddOns/SpokenReadablesAudio_esMX"
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:

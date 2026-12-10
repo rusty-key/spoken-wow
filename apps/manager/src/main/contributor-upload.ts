@@ -1,13 +1,11 @@
 // Every failure is a PlainError whose text never holds a token, since these messages reach the window.
 import fs from 'node:fs'
-import { createReadStream, createWriteStream } from 'node:fs'
-import path from 'node:path'
+import { createReadStream } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import yazl from 'yazl'
-import { CancelledError, errorCode, isAbortError, PlainError, withTimeout } from './errors'
+import { CancelledError, isAbortError, PlainError, withTimeout } from './errors'
 import { t } from './i18n'
+import { loadPackScanner } from './pack-scanner'
 
 const CF_API = 'https://wow.curseforge.com/api'
 export const GH_API = 'https://api.github.com'
@@ -56,43 +54,28 @@ async function rejected(store: string, res: Response, token: string): Promise<Pl
 
 // ---------------------------------------------------------------- zip
 
-async function filesUnder(root: string, dir: string, prefix: string, out: Array<[string, string]>): Promise<void> {
-  for (const entry of await fs.promises.readdir(dir, { withFileTypes: true })) {
-    if (entry.name === '.DS_Store') continue
-    const full = path.join(dir, entry.name)
-    const inZip = `${prefix}/${entry.name}`
-    if (entry.isDirectory()) await filesUnder(root, full, inZip, out)
-    else if (entry.isFile()) out.push([full, inZip])
-    else if (entry.isSymbolicLink()) {
-      // Leaving a link out would drop clips from a published zip without a word.
-      throw new PlainError(t('upload.linkInPack', { path: path.relative(root, full).split(path.sep).join('/') }))
-    }
-  }
-}
-
-/** The zip's root is `<folder>/`. The clips are Ogg already, so nothing is compressed. */
 export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal): Promise<void> {
   if (signal.aborted) throw new CancelledError()
-  const files: Array<[string, string]> = []
-  const root = path.join(addOns, folder)
+  const job = new (loadPackScanner().PublishZip)()
+  const cancel = () => job.cancel()
+  signal.addEventListener('abort', cancel, { once: true })
   try {
-    await filesUnder(root, root, folder, files)
+    await job.create(addOns, folder, dest)
   } catch (err) {
-    if (err instanceof PlainError) throw err
-    if (errorCode(err) === 'ENOENT') throw new PlainError(t('upload.notInstalled', { folder }))
-    throw new PlainError(t('upload.cannotRead', { folder }))
-  }
-  const zip = new yazl.ZipFile()
-  // yazl reports a file it cannot read on the ZipFile, not on its output; without this the run hangs.
-  zip.on('error', (err) => (zip.outputStream as unknown as Readable).destroy(err))
-  for (const [full, inZip] of files) zip.addFile(full, inZip, { compress: false })
-  zip.end()
-  try {
-    await pipeline(zip.outputStream, createWriteStream(dest), { signal })
-  } catch (err) {
-    await fs.promises.rm(dest, { force: true }).catch(() => undefined)
-    if (isAbortError(err) || signal.aborted) throw new CancelledError()
+    const code = err instanceof Error ? err.message : ''
+    if (signal.aborted || code === 'PUBLISH_ZIP_CANCELLED') throw new CancelledError()
+    if (code === 'PUBLISH_ZIP_MISSING') throw new PlainError(t('upload.notInstalled', { folder }))
+    if (code === 'PUBLISH_ZIP_READ') throw new PlainError(t('upload.cannotRead', { folder }))
+    if (code.startsWith('PUBLISH_ZIP_LINK:')) {
+      throw new PlainError(t('upload.linkInPack', { path: code.slice('PUBLISH_ZIP_LINK:'.length) }))
+    }
     throw new PlainError(t('upload.cannotZip', { folder }))
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+  if (signal.aborted) {
+    await fs.promises.rm(dest, { force: true }).catch(() => undefined)
+    throw new CancelledError()
   }
 }
 

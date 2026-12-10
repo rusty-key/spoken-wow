@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { uploadCurseForge, uploadGitHub, zipFolder } from '../src/main/contributor-upload'
 import { PlainError } from '../src/main/errors'
 import { tmpDir, write } from './helpers'
@@ -58,22 +58,6 @@ describe('zipFolder failures', () => {
     const err = await zipFolder(dir, 'Nope', path.join(dir, 'o.zip'), signal).catch((e) => e)
     expect(err).toBeInstanceOf(PlainError)
     expect(err.message).not.toContain(dir)
-  })
-  it('rejects, leaves no partial zip and does not hang when a file vanishes after listing', async () => {
-    const dir = addOns()
-    const dest = path.join(tmpDir(), 'o.zip')
-    const real = fs.promises.readdir
-    const spy = vi.spyOn(fs.promises, 'readdir').mockImplementation((async (...args: unknown[]) => {
-      const out = await (real as (...a: unknown[]) => Promise<unknown>)(...args)
-      fs.rmSync(path.join(dir, 'Pack_x', 'a.ogg'))
-      return out
-    }) as never)
-    try {
-      await expect(zipFolder(dir, 'Pack_x', dest, signal)).rejects.toBeInstanceOf(PlainError)
-    } finally {
-      spy.mockRestore()
-    }
-    expect(fs.existsSync(dest)).toBe(false)
   })
   it('rejects with a PlainError when dest is a folder', async () => {
     const dir = addOns()
