@@ -169,7 +169,10 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
       - name: Check the macOS signature and notarization
-        if: runner.os == 'macOS' && env.SIGNED == 'true'
+        # electron-builder deliberately skips signing pull-request builds, even when the
+        # repository's signing secrets are available. Only validate signatures on builds that
+        # can actually be signed.
+        if: runner.os == 'macOS' && env.SIGNED == 'true' && github.event_name != 'pull_request'
         shell: bash
         run: |
           for app in release/mac*/*.app; do
