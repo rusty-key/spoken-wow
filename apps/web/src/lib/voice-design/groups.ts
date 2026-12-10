@@ -2,15 +2,38 @@
  * How the workbench arranges slots: by race-gender, the unit Gemini compares blind, and by how
  * far each slot's newest design has got.
  */
+import { newVoiceName, type Roster } from "@/lib/voices/roster";
 
-/** `orc-male-shady` → `orc-male`. A bare race-gender slot is its own group. */
-export function groupOf(slot: string): string {
-  return slot.split("-").slice(0, 2).join("-");
+/** `group` is `race-gender`, or the bare race for a type with no gender. */
+export type SlotGroup = { group: string; race: string; gender: string | null };
+
+/**
+ * From the roster's voice row, not the name: `elemental-earth` is a flavor of a type with no
+ * gender, which a name read as race-gender-flavor would take for a gender.
+ */
+export function groupOf(roster: Roster, slot: string): SlotGroup | null {
+  const family = roster.familyOf(slot);
+  if (!family) return null;
+  const gender = family.gender || null;
+  return { group: newVoiceName(family.race, gender, null), race: family.race, gender };
 }
 
-export function flavorOf(slot: string): string | null {
-  const parts = slot.split("-");
-  return parts.length > 2 ? parts.slice(2).join("-") : null;
+/** `orc-male-shady` in `orc-male` → `shady`; the group's own voice has no flavor. */
+export function flavorOf(slot: string, group: string): string | null {
+  return slot.startsWith(`${group}-`) ? slot.slice(group.length + 1) : null;
+}
+
+/** The slots' groups, in the order their first slot comes. */
+export function slotGroups(roster: Roster, slots: readonly string[]): (SlotGroup & { slots: string[] })[] {
+  const groups = new Map<string, SlotGroup & { slots: string[] }>();
+  for (const slot of slots) {
+    const found = groupOf(roster, slot);
+    if (!found) continue;
+    const group = groups.get(found.group);
+    if (group) group.slots.push(slot);
+    else groups.set(found.group, { ...found, slots: [slot] });
+  }
+  return [...groups.values()];
 }
 
 /**

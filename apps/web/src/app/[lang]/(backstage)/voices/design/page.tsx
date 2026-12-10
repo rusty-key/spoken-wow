@@ -15,7 +15,7 @@ import { currentSession } from "@/lib/session";
 import { aiAllowedIn } from "@/lib/teams/kind";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
-import { groupOf } from "@/lib/voice-design/groups";
+import { slotGroups } from "@/lib/voice-design/groups";
 import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
 import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
@@ -24,8 +24,9 @@ import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
 import { listReferences } from "@/lib/voices/references";
+import { loadRoster } from "@/lib/voices/roster-store";
 import { listSamples } from "@/lib/voices/samples";
-import { slots } from "@/lib/voices/slots";
+import { slots, type VoiceSlot } from "@/lib/voices/slots";
 
 export const metadata: Metadata = { title: "Voice design · Spoken" };
 
@@ -48,8 +49,9 @@ export default async function Page({
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
+  const [all, roster, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
     slots(lang),
+    loadRoster(lang),
     listDesigns(lang),
     latestAnalyses(lang),
     listReferences(lang),
@@ -97,36 +99,34 @@ export default async function Page({
 
   const live = liveTakes(place, index, designs.flatMap((design) => design.samples));
 
-  const views: SlotView[] = all
-    .filter((slot) => slot.name.split("-").length >= 2)
-    .map((slot) => {
-      const own = byVoice.get(slot.name) ?? [];
-      const designed = bySlot.get(slot.name) ?? [];
-      const candidates = previewTextCandidates(own, slot.name);
-      // Candidates too: a version made from one after the page loaded still finds its line.
-      const texts = new Set([...candidates, ...designed.map((design) => design.previewText)]);
-      const previewLines: SlotView["previewLines"] = {};
-      for (const line of own) {
-        const text = line.text.trim();
-        if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
-      }
-      return {
-        name: slot.name,
-        group: groupOf(slot.name),
-        lineCount: slot.lineCount,
-        npcs: slotNpcs(own, slot.name),
-        reference: referenceUrl(slot.name),
-        candidates,
-        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
-        previewLines,
-        designs: designed,
-        pointedVoiceId: pointers.get(slot.name) ?? null,
-      };
-    });
-  const groups: GroupView[] = [...new Set(views.map((slot) => slot.group))].map((group) => ({
-    group,
-    analysis: analyses.get(group) ?? null,
-    slots: views.filter((slot) => slot.group === group),
+  const view = (slot: VoiceSlot): SlotView => {
+    const own = byVoice.get(slot.name) ?? [];
+    const designed = bySlot.get(slot.name) ?? [];
+    const candidates = previewTextCandidates(own, slot.name);
+    // Candidates too: a version made from one after the page loaded still finds its line.
+    const texts = new Set([...candidates, ...designed.map((design) => design.previewText)]);
+    const previewLines: SlotView["previewLines"] = {};
+    for (const line of own) {
+      const text = line.text.trim();
+      if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
+    }
+    return {
+      name: slot.name,
+      lineCount: slot.lineCount,
+      npcs: slotNpcs(own, slot.name),
+      reference: referenceUrl(slot.name),
+      candidates,
+      sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
+      previewLines,
+      designs: designed,
+      pointedVoiceId: pointers.get(slot.name) ?? null,
+    };
+  };
+  const bySlotName = new Map(all.map((slot) => [slot.name, slot]));
+  const groups: GroupView[] = slotGroups(roster, all.map((slot) => slot.name)).map(({ slots: names, ...group }) => ({
+    ...group,
+    analysis: analyses.get(group.group) ?? null,
+    slots: names.map((name) => view(bySlotName.get(name)!)),
   }));
 
   return (

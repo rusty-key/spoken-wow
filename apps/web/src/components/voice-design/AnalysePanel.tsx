@@ -67,12 +67,20 @@ export function CompareBlindButton({ compare, analysis, slots }: { compare: Comp
 }
 
 /** Gemini's blind comparison; its letters are revealed here, after the fact. */
-export default function AnalysePanel({ analysis, compare: { error, missing } }: { analysis: Analysis | null; compare: CompareBlind }) {
+export default function AnalysePanel({
+  analysis,
+  compare: { error, missing },
+  group,
+}: {
+  analysis: Analysis | null;
+  compare: CompareBlind;
+  group: string;
+}) {
   const t = useUiText().voiceDesign;
   const { viewer, setDraft } = useWorkbench();
   const name = (label: string) => {
     const slot = analysis?.labels[label];
-    return slot ? (flavorOf(slot) ?? slot) : label;
+    return slot ? (flavorOf(slot, group) ?? slot) : label;
   };
   const described: Record<(typeof DESCRIBED)[number], string> = {
     apparent_age: t.fieldAge,

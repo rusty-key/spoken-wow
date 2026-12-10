@@ -10,7 +10,7 @@ const voice = { voice_design_prompt: "p", preview_text: "t".repeat(120) };
 
 function deps(over: Partial<AnalyseDeps> = {}): AnalyseDeps {
   return {
-    slotsOf: async () => ["orc-male-guard", "orc-male-shady", "orc-male-standard"],
+    groupIn: async () => ({ group: "orc-male", race: "orc", gender: "male", slots: ["orc-male-guard", "orc-male-shady", "orc-male-standard"] }),
     gameClip: async (slot) => (slot === "orc-male-standard" ? null : Buffer.from(slot)),
     npcsOf: async (slot) => (slot === "orc-male-shady" ? ["Ulathek"] : ["Grunt"]),
     measure: async (clips) => clips.map((_, i) => ({ f0Hz: 100 + i }) as never),

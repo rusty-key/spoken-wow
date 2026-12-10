@@ -32,7 +32,8 @@ describe("blindLabels", () => {
 
 describe("buildPrompt", () => {
   const prompt = buildPrompt({
-    group: "orc-male",
+    race: "orc",
+    gender: "male",
     flavors: [
       { label: "A", npcs: ["Ulathek", "Snarl"], measures: null },
       { label: "B", npcs: ["Razor Hill Grunt"], measures: { f0Hz: 98 } as never },
@@ -47,6 +48,12 @@ describe("buildPrompt", () => {
 
   it("never names the flavors, which would tell the listener what to hear", () => {
     expect(prompt).not.toMatch(/shady|guard|standard/);
+  });
+
+  it("names a type with no gender by its race alone", () => {
+    const genderless = buildPrompt({ race: "elemental", gender: null, flavors: [{ label: "A", npcs: [], measures: null }] });
+    expect(genderless).toMatch(/: a elemental,/);
+    expect(genderless).toContain("variants of the same race.");
   });
 });
 
@@ -116,7 +123,7 @@ describe("compareBlind", () => {
   });
 
   it("asks for no consonant or effect wording, and no fixed ending", () => {
-    const prompt = buildPrompt({ group: "troll-male", flavors: [{ label: "A", npcs: [], measures: null }] });
+    const prompt = buildPrompt({ race: "troll", gender: "male", flavors: [{ label: "A", npcs: [], measures: null }] });
     expect(prompt).toContain("Never describe consonants or sibilants");
     expect(prompt).not.toContain("audiobook recording");
     expect(prompt).not.toContain("Perfect audio quality");

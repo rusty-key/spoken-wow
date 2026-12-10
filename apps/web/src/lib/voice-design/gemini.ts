@@ -45,8 +45,8 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * The flavor names stay out: told "shady", a listener hears shady. Who uses each voice goes in,
  * since the voice must suit them.
  */
-export function buildPrompt(input: { group: string; flavors: PromptFlavor[] }): string {
-  const [race, gender] = input.group.split("-");
+export function buildPrompt(input: { race: string; gender: string | null; flavors: PromptFlavor[] }): string {
+  const { race, gender } = input;
   const who = `${gender ?? ""} ${race}`.trim();
   const labels = input.flavors.map((flavor) => flavor.label);
   const users = input.flavors
@@ -61,7 +61,7 @@ export function buildPrompt(input: { group: string; flavors: PromptFlavor[] }): 
   const shape = labels.map((label) => `"${label}": {...}`).join(", ");
   return `You are a casting director and voice coach. You will hear ${labels.length} voice recordings, ${labels.join(", ")}.
 Each is one character type from a fantasy video game: a ${who}, several short in-game barks
-stitched together. They are different variants of the same race and gender.
+stitched together. They are different variants of the same ${gender ? "race and gender" : "race"}.
 
 Describe each voice so a voice designer could recreate the *kind* of voice from text alone
 (not clone it). Judge relative to the others: what makes each one distinct.

@@ -51,6 +51,11 @@ describe("POST /api/voices/design/analyse", () => {
     expect(await response.json()).toEqual({ key: "gemini" });
   });
 
+  it("analyses a type with no gender", async () => {
+    expect((await post({ group: "elemental" })).status).toBe(200);
+    expect(analyseGroup).toHaveBeenCalledWith({ lang: "enUS", group: "elemental", userId: "u1", apiKey: "g-key" });
+  });
+
   it("refuses a group that is not a race-gender", async () => {
     expect((await post({ group: "../x" })).status).toBe(400);
   });
