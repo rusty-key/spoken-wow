@@ -530,6 +530,36 @@ function Addon:RestoreLayout(key, frame)
     return true
 end
 
+--- The player's frames as GetPlayerFrames gives them, each only while it is shown: window (the
+--- window in use), subtitles, menu (the small window's queue menu). PLAYER_FRAMES_CHANGED fires when
+--- one of them is shown or hidden; WatchPlayerFrames hooks each as it is made.
+local playerFrames, watched = {}, setmetatable({}, { __mode = "k" })
+local function Visible(frame)
+    return frame and frame.IsShown and frame:IsShown() and frame or nil
+end
+function Addon:PlayerFrames()
+    local skin = PlayerFrame.Skin and PlayerFrame:Skin()
+    local window = skin and skin.frame or PlayerFrame.frame
+    playerFrames.window = Visible(window)
+    playerFrames.subtitles = Visible(Subtitle.frame)
+    playerFrames.menu = Visible(MinimalPlayer.menu)
+    return playerFrames
+end
+
+local function Changed() Callbacks:Fire("PLAYER_FRAMES_CHANGED") end
+function Addon:WatchPlayerFrames()
+    local list = { PlayerFrame.frame, MinimalPlayer.frame, Subtitle.frame, MinimalPlayer.menu,
+        DialogueUIPlayer and DialogueUIPlayer.frame }
+    for i = 1, 5 do
+        local frame = list[i]
+        if frame and not watched[frame] and frame.HookScript then
+            watched[frame] = true
+            frame:HookScript("OnShow", Changed)
+            frame:HookScript("OnHide", Changed)
+        end
+    end
+end
+
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
 --- UIParent, so a place saved while hosted is the same place without the host.
 function Addon:IsFrameLocked()
