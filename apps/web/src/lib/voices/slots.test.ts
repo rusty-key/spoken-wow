@@ -48,6 +48,64 @@ describe("slots", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 
+  it("counts the lines only that language has, and the ones it has yet to translate", async () => {
+    // A type of its own, on koKR's roster alone, speaking a line English never had and an
+    // English line koKR has not translated.
+    const type = "tkokronly";
+    const npcId = 2_090_000_001;
+    const lineId = `q:${npcId}:accept`;
+    const untranslated = `q:${npcId}:complete`;
+    await asSystem.query(`insert into "race" ("key") values ($1)`, [type]);
+    await asSystem.query(
+      `insert into "voice" ("name", "race", "gender", "teamId") values ($1, $1, '', team_of_lang('koKR'))`,
+      [type],
+    );
+    await asSystem.query(
+      `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed")
+       values ('creature', $1, $2, null, null, 'moderator', true)`,
+      [npcId, type],
+    );
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+          "questTitle", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, 'koKR', 1, true, 'contributed', 'accept', $2, '시험 퀘스트', $3, '늑대 가죽 여섯 장을 가져오게.',
+               '늑대 가죽 여섯 장을 가져오게.', true)`,
+      [lineId, npcId, `${npcId}-accept`],
+    );
+    await asSystem.query(
+      `insert into "quest_line_speaker"
+         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+       values ($1, 0, 'koKR', $2, 'creature', $2, '시험 화자', $3, '', null, $3)`,
+      [lineId, npcId, type],
+    );
+    await asSystem.query(
+      `insert into "quest_line"
+         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+          "questTitle", "fileName", "text", "originalText", "generatable")
+       values ($1, 0, 'enUS', 1, true, 'extracted', 'complete', $2, 'A Test Quest', $3, 'Well done.',
+               'Well done.', true)`,
+      [untranslated, npcId, `${npcId}-complete`],
+    );
+    await asSystem.query(
+      `insert into "quest_line_speaker"
+         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+       values ($1, 0, 'enUS', $2, 'creature', $2, 'Test Speaker', $3, '', null, $3)`,
+      [untranslated, npcId, type],
+    );
+    const lineIds = [lineId, untranslated];
+    try {
+      const slot = (await slots("koKR")).find((s) => s.name === type);
+      expect(slot).toEqual({ name: type, lineCount: 2, npcCount: 1 });
+    } finally {
+      await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [lineIds]);
+      await asSystem.query(`delete from "quest_line" where "lineId" = any($1)`, [lineIds]);
+      await asSystem.query(`delete from "npc" where "npcId" = $1`, [npcId]);
+      await asSystem.query(`delete from "voice" where "name" = $1`, [type]);
+      await asSystem.query(`delete from "race" where "key" = $1`, [type]);
+    }
+  });
+
   it("counts only generatable lines", async () => {
     // At most one count per generatable line, plus the narrator's for each line it reads into.
     const lines = (await corpus()).lines;
