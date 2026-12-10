@@ -107,6 +107,10 @@ From `apps/manager`, run `npm ci` and then `npm run preview:tauri`. This opens t
 screens with sample data in your system WebView. The preview has its own app identifier and uses
 in-memory settings and game data.
 
+On Linux, install an AppIndicator library to test Minimize to Tray. On Windows or Linux, enable the
+setting and click Minimize in the Manager title bar. Restore the window from the tray menu or run
+`npm run preview:tauri` again.
+
 ## Build the installers
 
 Each installer is built on its own system, because electron-builder cannot make a macOS app on

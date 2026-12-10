@@ -6,14 +6,19 @@
     "frontendDist": "../out/tauri"
   },
   "app": {
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    },
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Spoken Manager Tauri Preview",
         "width": 1180,
         "height": 760,
         "minWidth": 980,
         "minHeight": 620,
+        "visible": false,
         "dragDropEnabled": false
       }
     ]

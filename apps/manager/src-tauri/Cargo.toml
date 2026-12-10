@@ -8,4 +8,5 @@ publish = false
 tauri-build = "2"
 
 [dependencies]
-tauri = { version = "2", features = ["custom-protocol"] }
+tauri = { version = "2", features = ["custom-protocol", "tray-icon"] }
+tauri-plugin-single-instance = "2"

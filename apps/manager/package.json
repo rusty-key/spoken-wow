@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "dev:web": "vite --config vite.web.config.ts",
-    "build:tauri-web": "vite build --config vite.web.config.ts --outDir ../../out/tauri",
+    "build:tauri-web": "vite build --config vite.tauri.config.ts",
     "preview:tauri": "npm run build:tauri-web && cargo run --locked --manifest-path src-tauri/Cargo.toml",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
@@ -24,6 +24,7 @@
     "dist:linux": "electron-vite build && electron-builder --linux --publish never"
   },
   "devDependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
