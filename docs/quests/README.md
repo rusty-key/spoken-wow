@@ -1683,8 +1683,10 @@ turns to the part being read, found by matching the caption's words to the parts
 `Spoken:WordMarks()`. When the line ends or is stopped, Immersion's timer goes on as before. A part
 the player clicks ahead to stays until the voice reaches it, and Immersion's repeat starts the page
 over, so the next frame turns back to the part being read. With Immersion's **Disable automatic text
-progress** on, and for its toasts and books, nothing changes. The bridge relies on Immersion
-internals: `ImmersionFrame.playbackEvent` and the talk box text's `storedText`, `CreateLineData`,
+progress** on, and for its toasts and books, nothing changes. While its window shows a quest page,
+Stop When Window Closes counts the dialog as open, so a progress line plays on over the reward page
+after Continue. A window fading out counts as closed. The bridge relies on Immersion internals:
+`ImmersionFrame.playbackEvent` and `fadeState`, and the talk box text's `storedText`, `CreateLineData`,
 `ForceNext`, `PauseTimer`, `ResumeTimer`, `GetNumTexts` and `GetNumRemaining`. Without one of the
 methods it records `immersion-unknown` and leaves Immersion alone. Immersion's own Text To Speech
 still speaks each part over the voice, so leave it off. `tests/lua/quests_immersion_test.lua` covers it.

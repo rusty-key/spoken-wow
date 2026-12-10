@@ -97,7 +97,7 @@ local opened = {}
 VO.QuestsTab = { Has = function(_, id) return id == 101 end, Open = function(_, id) table.insert(opened, id) end }
 assert(loadfile(QUESTS .. "UI/OpenInCompendium.lua"))("Spoken_Quests", {})
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 2,
+    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12,
         ["guard-greeting"] = 2, ["guard-directions"] = 2 },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
     GossipLookupByNPCID = {
@@ -1061,7 +1061,34 @@ do
     Watch(0.3)
     Expect("...plays on after the close", Spoken:GetCurrent(), gossip)
     Expect("...and the narrator shows it", Watch(1.6), true)
+    -- QUEST_FINISHED while DialogueUI's window stays on the same quest: a late close of the window
+    -- before, or Continue moving from the progress page to the reward page. The game's panels stay
+    -- hidden, so the window is the only sign the dialog is still open.
+    audio.StopOnAccept = false
+    line = Open("QUEST_DETAIL")
+    stub.FireEvent("QUEST_FINISHED")
+    Tick(0.6)
+    Expect("QUEST_FINISHED with the offer still open: its line plays on", Spoken:GetCurrent(), line)
 
+    Spoken:StopAll()
+    world.questID = 101
+    DUI.handler = "HandleQuestProgress"
+    DUI:HandleQuestProgress()
+    stub.FireEvent("QUEST_PROGRESS")
+    for _ = 1, 20 do
+        Tick(0.05)
+    end
+    local progress = Spoken:GetCurrent()
+    Expect("Continue on a progress page: the page reads its line", progress and progress.fileName, "101-progress")
+    stub.FireEvent("QUEST_FINISHED")
+    DUI.handler = "HandleQuestComplete"
+    DUI:HandleQuestComplete()
+    stub.FireEvent("QUEST_COMPLETE")
+    Tick(0.6)
+    Expect("...which plays on over the reward page", Spoken:GetCurrent(), progress)
+    Escape("QUEST_COMPLETE")
+    Watch(0.6)
+    Expect("...and stops once the window closes", Spoken:GetCurrent(), nil)
     -- Without Stop When Window Closes the line plays on, so the narrator takes it over at once.
     audio.StopAudioOnDisengage, audio.StopOnAccept = false, true
     line = Open("QUEST_DETAIL")

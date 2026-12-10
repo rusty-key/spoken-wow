@@ -381,13 +381,26 @@ local function GetVisibleQuestEvent()
     return lastQuestEvent
 end
 
---- Whether `questID`'s own dialog is still open in one of the given panels. QUEST_FINISHED also
---- fires as one panel gives way to the next, so a window that is still up after the grace period
+-- Replacement quest windows keep the game's panels hidden, so the page they show counts as open.
+local function IsPageOpen(event, windowPage)
+    if event == windowPage then
+        return true
+    elseif event == "QUEST_DETAIL" then
+        return IsFrameVisible(QuestFrameDetailPanel)
+    elseif event == "QUEST_PROGRESS" then
+        return IsFrameVisible(QuestFrameProgressPanel)
+    end
+    return event == "QUEST_COMPLETE" and IsFrameVisible(QuestFrameRewardPanel)
+end
+
+--- Whether `questID`'s own dialog is still open on one of the given pages. QUEST_FINISHED also
+--- fires as one page gives way to the next, so a window that is still up after the grace period
 --- only keeps a line if it shows the same quest; another quest's window means the player left.
 local function IsQuestDialogOpen(questID, ...)
+    local windowPage = Utils:QuestWindowPage()
     local open = false
     for i = 1, select("#", ...) do
-        if IsFrameVisible(select(i, ...)) then
+        if IsPageOpen(select(i, ...), windowPage) then
             open = true
             break
         end
@@ -2135,7 +2148,7 @@ function Addon:QUEST_FINISHED()
         offer.stopOnClose = waitForAccept
         offer.closeTimer = self:ScheduleTimer(function()
             offer.closeTimer = nil
-            if IsQuestDialogOpen(offer.questID, QuestFrameDetailPanel) then
+            if IsQuestDialogOpen(offer.questID, "QUEST_DETAIL") then
                 return
             end
             if not offer.accepted and offer.stopOnClose and offer.soundData then
@@ -2172,7 +2185,7 @@ function Addon:QUEST_FINISHED()
             retainedTurnIn.stopOnClose = audio.StopAudioOnDisengage
             retainedTurnIn.closeTimer = self:ScheduleTimer(function()
                 retainedTurnIn.closeTimer = nil
-                if IsQuestDialogOpen(retainedTurnIn.questID, QuestFrameProgressPanel, QuestFrameRewardPanel) then
+                if IsQuestDialogOpen(retainedTurnIn.questID, "QUEST_PROGRESS", "QUEST_COMPLETE") then
                     return
                 end
                 if not retainedTurnIn.turnedIn and retainedTurnIn.stopOnClose then

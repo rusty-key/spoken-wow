@@ -276,6 +276,21 @@ function Utils:DialogueUIPage()
     return bridge and bridge.Page and bridge:Page()
 end
 
+-- Bridges to addons that replace the game's quest window. Each needs a Page method.
+local QUEST_WINDOW_BRIDGES = { "DialogueUIBridge", "ImmersionBridge" }
+
+--- The dialog event of the page a replacement quest window shows, or nil while none is open.
+---@return string?
+function Utils:QuestWindowPage()
+    for _, name in ipairs(QUEST_WINDOW_BRIDGES) do
+        local bridge = rawget(VoiceOver, name)
+        local page = bridge and bridge.Page and bridge:Page()
+        if page then
+            return page
+        end
+    end
+end
+
 --- Whether a text colour is light: DialogueUI writes light on its dark theme, dark on parchment.
 function Utils:IsBright(r, g, b)
     return (r or 1) * 0.299 + (g or 1) * 0.587 + (b or 1) * 0.114 >= 0.5
