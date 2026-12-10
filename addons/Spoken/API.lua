@@ -1383,6 +1383,85 @@ end
 
 local storyTellers = {}
 
+-- Books: Spoken Readables reads them and answers for them (RegisterBookReader). Without it, the
+-- Public book calls answer nil or false.
+local bookReader
+
+--- Who reads books: Spoken Readables. `reader.Page()` gives the page on the game's book window
+--- ({ book, page, pages, title, pageId } or nil), `reader.Reading(book)` whether a page of `book`
+--- is queued or speaking, `reader.ReadFrom(book, page)` reads from that page on and returns how
+--- many pages are queued, `reader.Stop(book)` stops one book or every one, and
+--- `reader.HideButtons(hidden)` hides its buttons on the game's book window, and `reader.Find(title,
+--- firstPage)` gives the id of the book of that title (optional).
+function Spoken:RegisterBookReader(reader)
+    Require(type(reader) == "table" and type(reader.Page) == "function" and type(reader.Reading) == "function"
+        and type(reader.ReadFrom) == "function" and type(reader.Stop) == "function"
+        and type(reader.HideButtons) == "function", "RegisterBookReader needs Page, Reading, ReadFrom, Stop and HideButtons")
+    bookReader = reader
+end
+
+--- Public. The page on the game's book window, if Spoken has it: { book = id, page = n, pages = n,
+--- title = string, reading = boolean (a page of this book is queued or speaking) }. A new table each
+--- call. Nil with no book open, a page Spoken does not know, or without Spoken Readables.
+---@return table?
+function Spoken:GetBookPage()
+    if not bookReader then return nil end
+    local page = bookReader.Page()
+    if type(page) ~= "table" or not page.book then return nil end
+    return { book = page.book, page = page.page, pages = page.pages, title = page.title,
+        reading = bookReader.Reading(page.book) and true or false }
+end
+
+--- Public. Read `book` from its page number `page` on, what was queued of it before taken out, as
+--- the book's Play button does from that page. `book` defaults to the one on the game's book
+--- window. Returns how many pages are queued, 0 where nothing can be read.
+---@param page number
+---@param book number?
+---@return number
+function Spoken:ReadBookFrom(page, book)
+    if not bookReader or type(page) ~= "number" then return 0 end
+    if book == nil then
+        local open = bookReader.Page()
+        book = open and open.book
+    end
+    if type(book) ~= "number" then return 0 end
+    return tonumber(bookReader.ReadFrom(book, page)) or 0
+end
+
+--- Public. The book Spoken knows by `title`, for a book an addon keeps by its title and words (a
+--- library): its id for ReadBookFrom, StopBook and IsReadingBook, or nil where Spoken has no such
+--- book. Where several books share the title, `firstPage` (the text of its first page) picks the
+--- one whose first page begins the same way.
+---@param title string
+---@param firstPage string?
+---@return number?
+function Spoken:FindBook(title, firstPage)
+    if not (bookReader and bookReader.Find) or type(title) ~= "string" or title == "" then return nil end
+    return bookReader.Find(title, type(firstPage) == "string" and firstPage or nil)
+end
+
+--- Public. Whether a page of `book` is queued or speaking.
+---@param book number
+---@return boolean
+function Spoken:IsReadingBook(book)
+    if not bookReader or type(book) ~= "number" then return false end
+    return bookReader.Reading(book) and true or false
+end
+
+--- Public. Take `book`'s pages out of the queue, or every book's with nil, and nothing else: a
+--- quest line queued too stays.
+---@param book number?
+function Spoken:StopBook(book)
+    if bookReader and (book == nil or type(book) == "number") then bookReader.Stop(book) end
+end
+
+--- Public. Hide Spoken's buttons on the game's book window (Play, Open in the Compendium) while
+--- your own window covers it, or give them back with false. Spoken keeps them hidden until then.
+---@param hidden boolean
+function Spoken:SetBookButtonsHidden(hidden)
+    if bookReader then bookReader.HideButtons(hidden and true or false) end
+end
+
 --- Who tells the stories of `kind`. `teller.source` is the module's source;
 --- `teller.Keys(id)` lists the clip keys of the story `id`, a story per boss of an encounter; and
 --- `teller.Clip(id, key)` builds the clip of one, or nil where it cannot be played now.

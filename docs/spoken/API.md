@@ -215,6 +215,7 @@ Spoken's own clip tables; read them, never change them. These fields are Public:
 | `present.transcript` | The words read. May be nil. |
 | `present.portrait.creatureID` | The creature speaking, where the line has one. May be nil. |
 | `story` | `{ kind, id }` as on the caption. |
+| `book` | On a `readables` line, `{ id, page }`: the book and the page number the line reads. |
 
 Every other field belongs to the module that queued the clip.
 
@@ -231,6 +232,20 @@ Quests page. A tracker or quest log that draws its own Play button for Spoken's 
 checks it as well as `IsPartOn("quests")`, and redraws on `PLAY_BUTTONS_SWITCHED`. A place the
 player never switched off is shown, Spoken Quests installed or not. Anything but a string
 answers false.
+
+## Books
+
+For an addon with its own book window or library, over the game's book window or apart from it.
+Spoken Readables answers these; without it they answer `nil`, `0` or nothing.
+
+| Call | Returns |
+|---|---|
+| `Spoken:GetBookPage()` | The page on the game's book window: `{ book, page, pages, title, reading }`, `reading` being whether a page of this book is queued or speaking. A new table each call. `nil` with no book open or a page Spoken does not know. |
+| `Spoken:ReadBookFrom(page, book?)` | Reads `book` (the open one by default) from its page number `page` on, as its Play button does from there, what was queued of it taken out first. Returns how many pages are queued, `0` where nothing can be read. |
+| `Spoken:StopBook(book?)` | Takes `book`'s pages out of the queue, or every book's with `nil`. Other lines stay. |
+| `Spoken:FindBook(title, firstPage?)` | The id of the book Spoken knows by `title` (case and outer spaces aside), for a book you keep by its title and words, as a library does; `nil` where Spoken has none. Where several share the title, the one whose first page begins as `firstPage`. |
+| `Spoken:IsReadingBook(book)` | Whether a page of `book` is queued or speaking. |
+| `Spoken:SetBookButtonsHidden(hidden)` | Hides Spoken's Play and Open in the Compendium on the game's book window while your window covers it; `false` gives them back. |
 
 ## Events
 
