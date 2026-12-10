@@ -1,60 +1,40 @@
 import { describe, expect, it } from "vitest";
 
-import { Roster } from "@/lib/voices/roster";
-
 import { donenessOf, flavorOf, groupOf, playersSay, slotGroups } from "./groups";
 
-// As production holds them: a type with no gender names one-word voices and flavors without a gender.
-const roster = new Roster({
-  races: [
-    { key: "orc", genders: ["male"] },
-    { key: "troll", genders: ["male"] },
-    { key: "bloodelf", genders: ["female"] },
-    { key: "nathrezim", genders: [] },
-    { key: "elemental", genders: [] },
-  ],
-  flavors: [
-    { race: "orc", gender: "male", flavor: "shady" },
-    { race: "elemental", gender: null, flavor: "earth" },
-    { race: "elemental", gender: null, flavor: "fire" },
-  ],
-  voices: [
-    { name: "orc-male", race: "orc", gender: "male" },
-    { name: "orc-male-shady", race: "orc", gender: "male" },
-    { name: "troll-male-witch-doctor", race: "troll", gender: "male" },
-    { name: "bloodelf-female", race: "bloodelf", gender: "female" },
-    { name: "narrator-male", race: "narrator", gender: "male" },
-    { name: "nathrezim", race: "nathrezim", gender: "" },
-    { name: "elemental", race: "elemental", gender: "" },
-    { name: "elemental-earth", race: "elemental", gender: "" },
-    { name: "elemental-fire", race: "elemental", gender: "" },
-  ],
-  assignments: [],
-});
+// As the roster holds them: a type with no gender names one-word voices and flavors without a gender.
+const slot = (name: string, race: string, gender: string | null) => ({ name, race, gender });
+const ROSTER = [
+  slot("bloodelf-female", "bloodelf", "female"),
+  slot("elemental", "elemental", null),
+  slot("elemental-earth", "elemental", null),
+  slot("elemental-fire", "elemental", null),
+  slot("narrator-male", "narrator", "male"),
+  slot("nathrezim", "nathrezim", null),
+  slot("orc-male", "orc", "male"),
+  slot("orc-male-shady", "orc", "male"),
+  slot("troll-male-witch-doctor", "troll", "male"),
+];
 
-describe("groupOf", () => {
+describe("groupOf and flavorOf", () => {
   it.each([
-    ["orc-male-shady", "orc-male", "orc", "male", "shady"],
-    ["orc-male", "orc-male", "orc", "male", null],
-    ["bloodelf-female", "bloodelf-female", "bloodelf", "female", null],
-    ["narrator-male", "narrator-male", "narrator", "male", null],
-    ["troll-male-witch-doctor", "troll-male", "troll", "male", "witch-doctor"],
-    ["nathrezim", "nathrezim", "nathrezim", null, null],
-    ["elemental", "elemental", "elemental", null, null],
-    ["elemental-earth", "elemental", "elemental", null, "earth"],
-  ])("%s", (slot, group, race, gender, flavor) => {
-    expect(groupOf(roster, slot)).toEqual({ group, race, gender });
-    expect(flavorOf(slot, group)).toBe(flavor);
-  });
-
-  it("knows no voice the roster lacks", () => {
-    expect(groupOf(roster, "orc-mail")).toBeNull();
+    ["orc-male-shady", "orc-male", "shady"],
+    ["orc-male", "orc-male", null],
+    ["bloodelf-female", "bloodelf-female", null],
+    ["narrator-male", "narrator-male", null],
+    ["troll-male-witch-doctor", "troll-male", "witch-doctor"],
+    ["nathrezim", "nathrezim", null],
+    ["elemental", "elemental", null],
+    ["elemental-earth", "elemental", "earth"],
+  ])("%s", (name, group, flavor) => {
+    expect(groupOf(ROSTER.find((found) => found.name === name)!)).toBe(group);
+    expect(flavorOf(name, group)).toBe(flavor);
   });
 });
 
 describe("slotGroups", () => {
   it("puts every voice in a group, a type with no gender in one of its own beside its flavors", () => {
-    expect(slotGroups(roster, roster.voiceNames)).toEqual([
+    expect(slotGroups(ROSTER).map((group) => ({ ...group, slots: group.slots.map((found) => found.name) }))).toEqual([
       { group: "bloodelf-female", race: "bloodelf", gender: "female", slots: ["bloodelf-female"] },
       { group: "elemental", race: "elemental", gender: null, slots: ["elemental", "elemental-earth", "elemental-fire"] },
       { group: "narrator-male", race: "narrator", gender: "male", slots: ["narrator-male"] },

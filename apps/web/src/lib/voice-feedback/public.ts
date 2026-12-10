@@ -8,9 +8,9 @@ import { queryIn, withTeam, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { defaultTeamOf } from "@/lib/teams/store";
 import { corpus } from "@/lib/quests/catalogue";
-import { flavorOf } from "@/lib/voice-design/groups";
+import { flavorOf, groupOf } from "@/lib/voice-design/groups";
 import { slotExamples } from "@/lib/voice-design/lines";
-import { newVoiceName } from "@/lib/voices/roster";
+import { rosterOf } from "@/lib/voices/roster-store";
 import { NEWEST_SHOWING } from "@/lib/voice-design/store";
 import type { GeminiResult, ShownLine, Verdict } from "@/lib/voice-design/types";
 
@@ -53,25 +53,16 @@ export async function publicVoices(lang: Lang): Promise<PublicVoice[]> {
   if (!team) return [];
   // A showing players hear always has its lines: migration 0138 filled the ones before it, and its
   // trigger fills every one since.
-  // From the roster, not the name: `elemental-earth` is a flavor of a type with no gender.
-  const shown = await queryIn<{
-    showingId: string;
-    slot: string;
-    race: string | null;
-    gender: string | null;
-    analysis: Record<string, unknown> | null;
-    samples: ShownLine[];
-  }>(
+  const shown = await queryIn<{ showingId: string; slot: string; analysis: Record<string, unknown> | null; samples: ShownLine[] }>(
     team,
-    `select s."id" as "showingId", s."slot", v."race", v."gender", d."analysis", s."samples"
+    `select s."id" as "showingId", s."slot", d."analysis", s."samples"
        from "voice_design_showing" s join "voice_design" d on d."id" = s."designId"
-       left join "voice" v on v."name" = s."slot" and v."teamId" = s."teamId"
       where s."lang" = $1 and s."id" = ${NEWEST_SHOWING}
       order by s."slot"`,
     [lang],
   );
   if (shown.length === 0) return [];
-  const [analyses, { lines }] = await Promise.all([
+  const [analyses, { lines }, roster] = await Promise.all([
     queryIn<{ labels: Record<string, string>; result: GeminiResult }>(
       team,
       `select distinct on ("group") "labels", "result" from "voice_design_analysis"
@@ -79,17 +70,18 @@ export async function publicVoices(lang: Lang): Promise<PublicVoice[]> {
       [lang],
     ),
     corpus(lang),
+    rosterOf(team),
   ]);
   const examples = slotExamples(lines, shown.map((row) => row.slot));
   return shown.map((row) => {
-    const race = row.race ?? row.slot;
-    const gender = row.gender ?? "";
+    // From the roster, not the name: `elemental-earth` is a flavor of a type with no gender.
+    const { race, gender } = roster.familyOf(row.slot) ?? { race: row.slot, gender: "" };
     const own = typeof row.analysis?.archetype === "string" && row.analysis.archetype ? row.analysis.archetype : null;
     return {
       slot: row.slot,
       race,
       gender,
-      flavor: flavorOf(row.slot, newVoiceName(race, gender || null, null)),
+      flavor: flavorOf(row.slot, groupOf({ race, gender: gender || null })),
       archetype: own ?? analyses.map((a) => archetypeIn(a.labels, a.result, row.slot)).find(Boolean) ?? null,
       examples: examples.get(row.slot) ?? [],
       showingId: Number(row.showingId),

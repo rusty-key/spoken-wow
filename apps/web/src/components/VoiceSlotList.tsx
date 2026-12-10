@@ -52,7 +52,7 @@ type Group = {
 function groups(slots: VoiceSlot[]): Group[] {
   const byRace = new Map<string, Group>();
   for (const slot of slots) {
-    const race = raceOf(slot);
+    const race = slot.race;
     const group = byRace.get(race) ?? { race, slots: [], npcCount: 0, lineCount: 0 };
     group.slots.push(slot);
     // Summed rather than counted distinctly: an NPC speaks with one voice, so no NPC is in
@@ -64,9 +64,6 @@ function groups(slots: VoiceSlot[]): Group[] {
   return [...byRace.values()];
 }
 
-function raceOf(slot: VoiceSlot): string {
-  return slot.name.split("-")[0];
-}
 
 /** Every direction without its square brackets, as the boxes show and take them. */
 function bare(tags: Record<string, string>): Record<string, string> {
@@ -300,7 +297,7 @@ export default function VoiceSlotList({
   }
 
   // On the saved directions, so a row being edited does not filter itself away before its save.
-  const directed = (slot: VoiceSlot) => Boolean(saved[slot.name] || saved[raceOf(slot)]);
+  const directed = (slot: VoiceSlot) => Boolean(saved[slot.name] || saved[slot.race]);
   const suggestion = (slot: VoiceSlot) =>
     tab === "fish" && s3 && !directed(slot) ? suggestedDirection(slot.name) : undefined;
   const own: Record<Provider, Filter[]> = {
@@ -328,7 +325,7 @@ export default function VoiceSlotList({
     (!needle ||
       slot.name.includes(needle) ||
       (saved[slot.name] ?? "").toLowerCase().includes(needle) ||
-      (saved[raceOf(slot)] ?? "").toLowerCase().includes(needle));
+      (saved[slot.race] ?? "").toLowerCase().includes(needle));
   const shown = slots.filter(matches).length;
 
   /** The clip a row's play button plays: the reference on fish.audio, the first clip otherwise. */

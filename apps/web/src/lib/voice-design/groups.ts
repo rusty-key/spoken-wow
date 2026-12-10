@@ -2,20 +2,15 @@
  * How the workbench arranges slots: by race-gender, or the bare type for one with no gender, the
  * unit Gemini compares blind; and by how far each slot's newest design has got.
  */
-import { newVoiceName, type Roster } from "@/lib/voices/roster";
+import { newVoiceName } from "@/lib/voices/roster";
+
+type Family = { race: string; gender: string | null };
 
 /** `group` is `race-gender`, or the bare race for a type with no gender. */
-export type SlotGroup = { group: string; race: string; gender: string | null };
+export type SlotGroup = Family & { group: string };
 
-/**
- * From the roster's voice row, not the name: `elemental-earth` is a flavor of a type with no
- * gender, which a name read as race-gender-flavor would take for a gender.
- */
-export function groupOf(roster: Roster, slot: string): SlotGroup | null {
-  const family = roster.familyOf(slot);
-  if (!family) return null;
-  const gender = family.gender || null;
-  return { group: newVoiceName(family.race, gender, null), race: family.race, gender };
+export function groupOf({ race, gender }: Family): string {
+  return newVoiceName(race, gender, null);
 }
 
 /** `orc-male-shady` in `orc-male` → `shady`; the group's own voice has no flavor. */
@@ -24,14 +19,13 @@ export function flavorOf(slot: string, group: string): string | null {
 }
 
 /** The slots' groups, in the order their first slot comes. */
-export function slotGroups(roster: Roster, slots: readonly string[]): (SlotGroup & { slots: string[] })[] {
-  const groups = new Map<string, SlotGroup & { slots: string[] }>();
+export function slotGroups<S extends Family>(slots: readonly S[]): (SlotGroup & { slots: S[] })[] {
+  const groups = new Map<string, SlotGroup & { slots: S[] }>();
   for (const slot of slots) {
-    const found = groupOf(roster, slot);
-    if (!found) continue;
-    const group = groups.get(found.group);
+    const key = groupOf(slot);
+    const group = groups.get(key);
     if (group) group.slots.push(slot);
-    else groups.set(found.group, { ...found, slots: [slot] });
+    else groups.set(key, { group: key, race: slot.race, gender: slot.gender, slots: [slot] });
   }
   return [...groups.values()];
 }

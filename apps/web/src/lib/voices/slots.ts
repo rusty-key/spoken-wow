@@ -22,6 +22,9 @@ import { loadRoster } from "./roster-store";
 export type VoiceSlot = {
   /** e.g. "orc-male-shady" — the ElevenLabs voice name this project resolves by. */
   name: string;
+  /** The roster's, not the name's: `elemental-earth` is a flavor of a type with no gender. */
+  race: string;
+  gender: string | null;
   /** Corpus lines this voice would speak. */
   lineCount: number;
   /** Distinct NPCs using it, which is the better measure of how much it carries. */
@@ -52,11 +55,10 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
     if (line.generatable) count(line.voice, line.npcId);
   }
 
-  return roster.voiceNames.map((name) => ({
-    name,
-    lineCount: lines.get(name) ?? 0,
-    npcCount: npcs.get(name)?.size ?? 0,
-  })).sort((a, b) => a.name.localeCompare(b.name));
+  return roster.voiceNames.map((name) => {
+    const { race, gender } = roster.familyOf(name)!;
+    return { name, race, gender: gender || null, lineCount: lines.get(name) ?? 0, npcCount: npcs.get(name)?.size ?? 0 };
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const slotsKey = Symbol.for("spoken.voice-slots");

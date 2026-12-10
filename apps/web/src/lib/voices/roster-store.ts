@@ -75,7 +75,7 @@ export async function loadBaseRoster(): Promise<Roster> {
  * Cached per render because each check is a transaction of four round trips. Keyed by team, not
  * language: one render can read another team's roster (asTeam) beside the acting one's.
  */
-const rosterOf = cache(async (team: TeamId): Promise<Roster> => {
+export const rosterOf = cache(async (team: TeamId): Promise<Roster> => {
   const [{ stamp }] = await queryIn<{ stamp: string }>(team, `select ${ROSTER_STAMP} as "stamp"`);
   const memo = (holder[cacheKey] ??= new Map());
   const hit = memo.get(team);

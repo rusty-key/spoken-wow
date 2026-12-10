@@ -24,7 +24,6 @@ import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
 import { listReferences } from "@/lib/voices/references";
-import { loadRoster } from "@/lib/voices/roster-store";
 import { listSamples } from "@/lib/voices/samples";
 import { slots, type VoiceSlot } from "@/lib/voices/slots";
 
@@ -49,9 +48,8 @@ export default async function Page({
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
-  const [all, roster, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
+  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
     slots(lang),
-    loadRoster(lang),
     listDesigns(lang),
     latestAnalyses(lang),
     listReferences(lang),
@@ -122,11 +120,10 @@ export default async function Page({
       pointedVoiceId: pointers.get(slot.name) ?? null,
     };
   };
-  const bySlotName = new Map(all.map((slot) => [slot.name, slot]));
-  const groups: GroupView[] = slotGroups(roster, all.map((slot) => slot.name)).map(({ slots: names, ...group }) => ({
+  const groups: GroupView[] = slotGroups(all).map((group) => ({
     ...group,
     analysis: analyses.get(group.group) ?? null,
-    slots: names.map((name) => view(bySlotName.get(name)!)),
+    slots: group.slots.map(view),
   }));
 
   return (

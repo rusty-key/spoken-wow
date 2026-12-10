@@ -11,7 +11,6 @@ import { corpus } from "@/lib/quests/catalogue";
 import { cloneName } from "@/lib/voices/clone-name";
 import { cutClip, readReference, readReferenceAudio } from "@/lib/voices/references";
 import { listSamples, withSampleFiles } from "@/lib/voices/samples";
-import { loadRoster } from "@/lib/voices/roster-store";
 import { slots } from "@/lib/voices/slots";
 
 import { DesignError } from "./access";
@@ -26,7 +25,7 @@ import type { Analysis, GeminiResult, Measures } from "./types";
 const CLIP_SECONDS = 30;
 
 export type AnalyseDeps = {
-  groupIn: (lang: Lang, group: string) => Promise<(SlotGroup & { slots: string[] }) | null>;
+  groupIn: (lang: Lang, group: string) => Promise<(SlotGroup & { slots: { name: string }[] }) | null>;
   gameClip: (slot: string, lang: Lang) => Promise<Buffer | null>;
   npcsOf: (slot: string, lang: Lang) => Promise<string[]>;
   measure: (clips: Buffer[]) => Promise<(Measures | null)[] | null>;
@@ -49,10 +48,7 @@ export async function gameClip(slot: string, lang: Lang): Promise<Buffer | null>
 }
 
 export const LIVE: AnalyseDeps = {
-  groupIn: async (lang, group) => {
-    const [all, roster] = await Promise.all([slots(lang), loadRoster(lang)]);
-    return slotGroups(roster, all.map((slot) => slot.name)).find((found) => found.group === group) ?? null;
-  },
+  groupIn: async (lang, group) => slotGroups(await slots(lang)).find((found) => found.group === group) ?? null,
   gameClip,
   npcsOf: async (slot, lang) => slotNpcs((await corpus(lang)).lines, slot),
   measure: (clips) => measureAudio(clips),
@@ -67,7 +63,8 @@ export async function analyseGroup(
 ): Promise<{ analysis: Analysis; missing: string[] }> {
   const { lang, group } = input;
   const family = await deps.groupIn(lang, group);
-  const members = family?.slots ?? [];
+  if (!family) throw new DesignError(`no voice group ${group}`, 404);
+  const members = family.slots.map((slot) => slot.name);
   const found = await Promise.all(members.map(async (slot) => ({ slot, audio: await deps.gameClip(slot, lang) })));
   const heard = found.filter((entry): entry is { slot: string; audio: Buffer } => entry.audio !== null);
   const missing = found.filter((entry) => entry.audio === null).map((entry) => entry.slot);
@@ -89,8 +86,8 @@ export async function analyseGroup(
     : null;
 
   const prompt = buildPrompt({
-    race: family!.race,
-    gender: family!.gender,
+    race: family.race,
+    gender: family.gender,
     flavors: order.map(([label], i) => ({ label, npcs: npcs[i], measures: measurements?.[label] ?? null })),
   });
   const result = await deps.compare({ apiKey: input.apiKey, prompt, clips });
