@@ -1,13 +1,13 @@
 // Resumable download of one file to `<dir>/<name>.zip.part` (a release asset) or `<dir>/<name>.part`
 // (a channel blob), renamed into place when it is complete, the right size and (when the server
 // gave one) the right sha256.
-import { createHash, type Hash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { CancelledError, PlainError, formatBytes, isAbortError, sleep, throwIfAborted } from './errors'
 import { t } from './i18n'
 import { log } from './state'
+import { loadPackScanner, type NativeDownloadIo } from './pack-scanner'
 
 export interface DownloadOptions {
   url: string
@@ -53,18 +53,28 @@ function wantedHash(digest: string | undefined): string | null {
   return m ? m[1]!.toLowerCase() : null
 }
 
-export async function sha256OfFile(file: string, signal?: AbortSignal): Promise<string> {
-  const hash = createHash('sha256')
-  const stream = fs.createReadStream(file, { highWaterMark: 1024 * 1024 })
+async function withDownloadIo<T>(
+  signal: AbortSignal | undefined,
+  run: (io: NativeDownloadIo) => Promise<T | undefined>
+): Promise<T> {
+  throwIfAborted(signal)
+  const { DownloadIo } = loadPackScanner()
+  const io = new DownloadIo()
+  const cancel = () => io.cancel()
+  signal?.addEventListener('abort', cancel, { once: true })
   try {
-    for await (const chunk of stream) {
-      hash.update(chunk as Buffer)
-      throwIfAborted(signal)
-    }
+    const result = await run(io)
+    if (result === undefined) throw new CancelledError()
+    return result
   } finally {
-    stream.destroy()
+    signal?.removeEventListener('abort', cancel)
   }
-  return hash.digest('hex')
+}
+
+export async function sha256OfFile(file: string, signal?: AbortSignal): Promise<string> {
+  const digest = await withDownloadIo(signal, (io) => io.hash(file))
+  throwIfAborted(signal)
+  return digest
 }
 
 async function sizeOf(file: string): Promise<number> {
@@ -116,7 +126,7 @@ async function removePart(part: string): Promise<void> {
 }
 
 /** Checks a finished file; deletes it and throws in plain words when it is wrong. */
-async function verifyFile(file: string, opts: DownloadOptions, hash: Hash | null): Promise<void> {
+async function verifyFile(file: string, opts: DownloadOptions, hash?: string): Promise<void> {
   const size = await sizeOf(file)
   if (opts.expectedSize > 0 && size !== opts.expectedSize) {
     await removeQuiet(file)
@@ -126,7 +136,7 @@ async function verifyFile(file: string, opts: DownloadOptions, hash: Hash | null
   const want = wantedHash(opts.digest)
   if (want) {
     let got: string
-    if (hash) got = hash.digest('hex')
+    if (hash) got = hash
     else {
       opts.onVerify?.()
       got = await sha256OfFile(file, opts.signal)
@@ -150,7 +160,7 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
   // A finished file kept from an earlier run: reuse it when it is still good.
   if ((await sizeOf(zip)) > 0) {
     try {
-      await verifyFile(zip, opts, null)
+      await verifyFile(zip, opts)
       opts.onProgress?.(opts.expectedSize, opts.expectedSize, 0)
       return { file: zip, fetched: 0 }
     } catch (err) {
@@ -209,7 +219,7 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
     }
 
     if (opts.expectedSize > 0 && existing === opts.expectedSize) {
-      await finish(null)
+      await finish()
       return
     }
 
@@ -240,7 +250,7 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
     if (res.status === 416) {
       await res.body?.cancel().catch(() => undefined)
       if (existing > 0 && (opts.expectedSize <= 0 || existing === opts.expectedSize)) {
-        await finish(null)
+        await finish()
         return
       }
       await removePart(part)
@@ -260,8 +270,6 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
     }
     if (!res.body) throw new Retryable('empty answer')
 
-    let flags: 'a' | 'w' = 'a'
-    let hash: Hash | null = null
     if (res.status === 206) {
       const m = /^bytes (\d+)-/.exec(res.headers.get('content-range') ?? '')
       if (!m || Number(m[1]) !== existing) {
@@ -269,24 +277,15 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
         await removePart(part)
         throw new Retryable('the server resumed at the wrong place')
       }
-      if (existing === 0) hash = createHash('sha256')
     } else {
       // 200: the server ignored the range (or there was none): start the file again.
-      flags = 'w'
       existing = 0
-      hash = createHash('sha256')
     }
 
-    // Remember what identifies this file, for the next resume.
     const base = res.status === 206 ? saved : null
     const etag = res.headers.get('etag') ?? base?.etag
     const lastModified = res.headers.get('last-modified') ?? base?.lastModified
     const fresh: Validator = { ...(etag ? { etag } : {}), ...(lastModified ? { lastModified } : {}) }
-    try {
-      await fs.promises.writeFile(metaOf(part), JSON.stringify(fresh), 'utf8')
-    } catch (err) {
-      log('Could not save the download record:', err)
-    }
 
     const lengthHeader = Number(res.headers.get('content-length'))
     const total =
@@ -296,7 +295,9 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
           ? existing + lengthHeader
           : 0
 
-    const fh = await fs.promises.open(part, flags)
+    const writer = await withDownloadIo(opts.signal, (io) =>
+      io.open(part, res.status === 206 ? existing : undefined, wantedHash(opts.digest) !== null)
+    )
     let received = existing
     let lastTick = Date.now()
     let lastBytes = received
@@ -317,15 +318,23 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
     }
 
     let streamError: unknown = null
+    let hash: string | undefined
     try {
-      const stream = Readable.fromWeb(res.body as never)
+      // A 200 must truncate the old bytes before the new validator can describe the part.
+      try {
+        await fs.promises.writeFile(metaOf(part), JSON.stringify(fresh), 'utf8')
+      } catch (err) {
+        log('Could not save the download record:', err)
+        await removeQuiet(metaOf(part))
+      }
+      throwIfAborted(opts.signal)
+      const stream = Readable.fromWeb(res.body as never, { highWaterMark: 512 * 1024 })
       watchNetwork(true)
       for await (const chunk of stream) {
         // Off during the write: a slow disk is not a silent server.
         watchNetwork(false)
         const buf = chunk as Buffer
-        await fh.write(buf)
-        hash?.update(buf)
+        await writer.write(buf)
         received += buf.length
         report(false)
         if (opts.signal?.aborted) {
@@ -338,7 +347,7 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
       streamError = err
     } finally {
       watchNetwork(false)
-      await fh.close().catch(() => undefined)
+      hash = await writer.close()
     }
     report(true)
     fetched += received - existing
@@ -350,13 +359,13 @@ export async function downloadAsset(opts: DownloadOptions): Promise<DownloadResu
       throw new Retryable(streamError instanceof Error ? streamError.message : String(streamError))
     }
 
+    throwIfAborted(opts.signal)
     const size = await sizeOf(part)
     if (opts.expectedSize > 0 && size < opts.expectedSize) throw new Retryable(`the connection closed after ${formatBytes(size)}`)
-    // `hash` covers the whole file only when it was started at byte 0 and nothing was skipped.
     await finish(hash)
   }
 
-  async function finish(hash: Hash | null): Promise<void> {
+  async function finish(hash?: string): Promise<void> {
     try {
       await verifyFile(part, opts, hash)
     } catch (err) {

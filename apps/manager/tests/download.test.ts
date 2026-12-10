@@ -101,6 +101,25 @@ describe('downloadAsset', () => {
     expect(fs.readFileSync(result.file).equals(DATA)).toBe(true)
   })
 
+  it('keeps the old validator if cancelled before opening a replacement part', async () => {
+    server = await startServer((req, res) => serveBuffer(req, res, DATA, '"v2"'))
+    const prefix = randomBytes(100_000)
+    writePart(dir, 'pack-1.0.0', prefix, { etag: '"v1"' })
+    const controller = new AbortController()
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const response = await fetch(input, init)
+      controller.abort()
+      return response
+    }
+    const err = await downloadAsset({
+      url: `${server.url}/file`, dir, ...base(), fetchImpl, signal: controller.signal
+    }).catch((error) => error)
+    expect(isAbortError(err)).toBe(true)
+    const part = path.join(dir, 'pack-1.0.0.zip.part')
+    expect(fs.readFileSync(part)).toEqual(prefix)
+    expect(JSON.parse(fs.readFileSync(`${part}.meta`, 'utf8'))).toEqual({ etag: '"v1"' })
+  })
+
   it('keeps the record of a part that was cut short, and saves the validator of a new one', async () => {
     server = await startServer((_req, res) => {
       res.writeHead(200, { 'Content-Length': DATA.length, ETag: '"v9"', 'Last-Modified': 'Wed, 21 Oct 2026 07:28:00 GMT' })

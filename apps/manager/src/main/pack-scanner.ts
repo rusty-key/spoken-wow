@@ -3,11 +3,21 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { NativeZipExtraction, ZipLimits } from './archive'
 
+export interface NativeDownloadIo {
+  cancel(): void
+  hash(file: string): Promise<string | undefined>
+  open(file: string, offset: number | undefined, checksum: boolean): Promise<{
+    write(chunk: Buffer): Promise<void>
+    close(): Promise<string | undefined>
+  } | undefined>
+}
+
 interface PackScanner {
   listLocal(dir: string): Promise<string>
   hashFiles(request: string): Promise<string>
   scanZip(file: string, limits: ZipLimits): Promise<{ entries: number; bytes: number }>
   ZipExtraction: new () => NativeZipExtraction
+  DownloadIo: new () => NativeDownloadIo
 }
 
 const requireAddon = createRequire(import.meta.url)
