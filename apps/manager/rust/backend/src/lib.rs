@@ -1,8 +1,10 @@
 use napi::{Env, Error, Result, Task, bindgen_prelude::AsyncTask};
 use napi_derive::napi;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs, io,
+    io::Read,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
@@ -75,4 +77,72 @@ impl Task for ListLocal {
 #[napi]
 pub fn list_local(dir: String) -> AsyncTask<ListLocal> {
     AsyncTask::new(ListLocal(dir.into()))
+}
+
+fn file_path(root: &Path, relative: &str) -> io::Result<PathBuf> {
+    let mut path = root.to_path_buf();
+    for component in Path::new(relative).components() {
+        match component {
+            std::path::Component::Normal(part) => path.push(part),
+            std::path::Component::CurDir => {}
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "invalid relative path",
+                ));
+            }
+        }
+    }
+    Ok(path)
+}
+
+#[derive(Deserialize)]
+struct HashRequest {
+    dir: PathBuf,
+    paths: Vec<String>,
+}
+
+pub struct HashFiles(String);
+
+impl Task for HashFiles {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> Result<String> {
+        let request: HashRequest =
+            serde_json::from_str(&self.0).map_err(|err| Error::from_reason(err.to_string()))?;
+        let mut hashes = Vec::with_capacity(request.paths.len());
+        for relative in request.paths {
+            let file = file_path(&request.dir, &relative).map_err(Error::from)?;
+            let mut input = fs::File::open(file).map_err(Error::from)?;
+            let mut digest = Sha256::new();
+            let mut buffer = [0_u8; 1024 * 1024];
+            loop {
+                let read = input.read(&mut buffer).map_err(Error::from)?;
+                if read == 0 {
+                    break;
+                }
+                digest.update(&buffer[..read]);
+            }
+            hashes.push((relative, format_digest(digest.finalize())));
+        }
+        serde_json::to_string(&hashes).map_err(|err| Error::from_reason(err.to_string()))
+    }
+
+    fn resolve(&mut self, _: Env, output: String) -> Result<String> {
+        Ok(output)
+    }
+}
+
+fn format_digest(digest: impl AsRef<[u8]>) -> String {
+    digest
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[napi]
+pub fn hash_files(request: String) -> AsyncTask<HashFiles> {
+    AsyncTask::new(HashFiles(request))
 }

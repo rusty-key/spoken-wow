@@ -12,6 +12,7 @@ import { ensureFreeSpace, isGameRunning, isLinked, linkedMessage } from './guard
 import { applyChanges, backupDirFor, checkWritable, defaultOps, doneMessage, pruneBackups, refuseUnresolved, staleFolders, staleNote, workDir, type FsOps, type JobContext, type JobResult } from './install'
 import { newestRev } from './packs-catalog'
 import { listLocal, planPack } from './packs-plan'
+import { hashFiles } from './pack-scanner'
 import type { ChannelFile, ChannelManifest } from './packs-remote'
 import { savePackState, loadPackState, type PackFileState } from './packs-state'
 import { log, setRecord, updateState } from './state'
@@ -38,6 +39,15 @@ export function blobDir(game: GameInstall): string {
 }
 
 const segments = (p: string): string[] => p.split('/')
+
+async function hashFilesInBatches(dir: string, paths: string[], signal?: AbortSignal): Promise<Map<string, string>> {
+  const hashes = new Map<string, string>()
+  for (let i = 0; i < paths.length; i += 64) {
+    throwIfAborted(signal)
+    for (const [path, hash] of await hashFiles(dir, paths.slice(i, i + 64))) hashes.set(path, hash)
+  }
+  return hashes
+}
 
 /**
  * Runs `fn` over `items`, `limit` at a time. The first failure calls `onFail` and stops new work; every
@@ -83,7 +93,14 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
   for (const manifest of manifests) {
     const target = path.join(game.addOnsPath, manifest.packId)
     if (await isLinked(target)) throw new PlainError(`${manifest.packId}: ${linkedMessage()}`)
-    const plan = await planPack(manifest, loadPackState(game, manifest.packId), await listLocal(target), (p) => sha256OfFile(path.join(target, ...segments(p)), ctx.signal), !input.repair)
+    const plan = await planPack(
+      manifest,
+      loadPackState(game, manifest.packId),
+      await listLocal(target),
+      (p) => sha256OfFile(path.join(target, ...segments(p)), ctx.signal),
+      !input.repair,
+      (paths) => hashFilesInBatches(target, paths, ctx.signal)
+    )
     plans.push({ manifest, plan, target })
   }
 

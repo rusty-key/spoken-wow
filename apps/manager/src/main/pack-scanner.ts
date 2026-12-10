@@ -4,13 +4,19 @@ import { fileURLToPath } from 'node:url'
 
 interface PackScanner {
   listLocal(dir: string): Promise<string>
+  hashFiles(request: string): Promise<string>
 }
 
 const requireAddon = createRequire(import.meta.url)
 
 export function loadPackScanner(): PackScanner {
-  const file = process.type === undefined || process.defaultApp
+  const testFile = process.type === undefined ? process.env.SPOKEN_PACK_SCANNER : undefined
+  const file = testFile || (process.type === undefined || process.defaultApp
     ? fileURLToPath(new URL('../../rust/backend/target/spoken-pack-scanner.node', import.meta.url))
-    : path.join(process.resourcesPath, 'spoken-pack-scanner.node')
+    : path.join(process.resourcesPath, 'spoken-pack-scanner.node'))
   return requireAddon(file) as PackScanner
+}
+
+export function hashFiles(dir: string, paths: string[]): Promise<Map<string, string>> {
+  return loadPackScanner().hashFiles(JSON.stringify({ dir, paths })).then((result) => new Map(JSON.parse(result) as [string, string][]))
 }
