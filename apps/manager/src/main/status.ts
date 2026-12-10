@@ -1,5 +1,4 @@
 // What is installed for each product on one game, and how it compares with the catalog.
-import fs from 'node:fs'
 import path from 'node:path'
 import type { Catalog, GameInstall, InstallState, Product, ProductStatus, Settings } from '../shared/types'
 import { PRODUCTS } from '../shared/products'
@@ -7,33 +6,9 @@ import { compareVersions } from '../shared/version'
 import { latestFor } from './catalog'
 import { channelTag, isChannelRelease } from '../shared/channel'
 import { loadPackState } from './packs-state'
-import { allowedFolders, isLinked, linkedMessage } from './guard'
+import { allowedFolders, linkedMessage } from './guard'
+import { loadPackScanner } from './pack-scanner'
 import { getRecord, type StateFile } from './state'
-
-/** The `## Version:` line of a toc file's text. */
-export function parseTocVersion(text: string): string | undefined {
-  const m = /^[ \t]*##[ \t]*Version[ \t]*:[ \t]*(.*?)[ \t]*$/im.exec(text.replace(/^﻿/, ''))
-  return m && m[1] ? m[1] : undefined
-}
-
-async function exists(p: string): Promise<boolean> {
-  try {
-    await fs.promises.lstat(p)
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function tocVersion(addOns: string, folder: string): Promise<string | undefined> {
-  try {
-    const text = await fs.promises.readFile(path.join(addOns, folder, `${folder}.toc`), 'utf8')
-    const v = parseTocVersion(text)
-    return v && compareVersions(v, v) !== null ? v : undefined
-  } catch {
-    return undefined
-  }
-}
 
 export async function computeStatuses(
   game: GameInstall,
@@ -44,15 +19,10 @@ export async function computeStatuses(
   products: readonly Product[] = PRODUCTS
 ): Promise<ProductStatus[]> {
   const out: ProductStatus[] = []
-  // An AddOns (or Interface) folder that is itself a link counts for every product installed in it.
-  const addOnsLinked = (await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))
-  for (const product of products) {
+  const probes = await loadPackScanner().probeInstalled(path.resolve(game.addOnsPath), products.map(allowedFolders))
+  for (const [index, product] of products.entries()) {
+    const { folders: installedFolders, linked, version } = probes[index]!
     const hasReleases = (catalog.releases[product.id]?.length ?? 0) > 0
-
-    const installedFolders: string[] = []
-    for (const folder of allowedFolders(product)) {
-      if (await exists(path.join(game.addOnsPath, folder))) installedFolders.push(folder)
-    }
     if (!hasReleases && installedFolders.length === 0) continue
 
     const latest = latestFor(catalog, product.id, settings.includePrereleases || product.kind === 'community')
@@ -61,15 +31,7 @@ export async function computeStatuses(
     let installedVersion: string | undefined
     if (installedFolders.length > 0) {
       // The toc is what the game reads; the manager's record fills in when a pack's toc has no version.
-      installedVersion = (await tocVersion(game.addOnsPath, installedFolders[0]!)) ?? record?.version
-    }
-
-    let linked = addOnsLinked && installedFolders.length > 0
-    for (const folder of installedFolders) {
-      if (await isLinked(path.join(game.addOnsPath, folder))) {
-        linked = true
-        break
-      }
+      installedVersion = version && compareVersions(version, version) !== null ? version : record?.version
     }
 
     let st: InstallState

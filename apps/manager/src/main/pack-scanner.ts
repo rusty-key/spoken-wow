@@ -12,12 +12,20 @@ export interface NativeDownloadIo {
   } | undefined>
 }
 
+interface InstalledStatus {
+  folders: string[]
+  linked: boolean
+  version?: string
+}
+
 interface PackScanner {
   listLocal(dir: string): Promise<string>
   hashFiles(request: string): Promise<string>
   scanZip(file: string, limits: ZipLimits): Promise<{ entries: number; bytes: number }>
   ZipExtraction: new () => NativeZipExtraction
   DownloadIo: new () => NativeDownloadIo
+  probeInstalled(addOns: string, products: string[][]): Promise<InstalledStatus[]>
+  parseTocVersion(text: string): string | null
 }
 
 const requireAddon = createRequire(import.meta.url)
@@ -32,4 +40,8 @@ export function loadPackScanner(): PackScanner {
 
 export function hashFiles(dir: string, paths: string[]): Promise<Map<string, string>> {
   return loadPackScanner().hashFiles(JSON.stringify({ dir, paths })).then((result) => new Map(JSON.parse(result) as [string, string][]))
+}
+
+export function parseTocVersion(text: string): string | undefined {
+  return loadPackScanner().parseTocVersion(text) ?? undefined
 }

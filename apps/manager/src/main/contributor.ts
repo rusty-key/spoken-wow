@@ -16,7 +16,7 @@ import type { JobManager, JobSpec } from './jobs'
 import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
 import { log } from './state'
-import { parseTocVersion } from './status'
+import { parseTocVersion } from './pack-scanner'
 import { t } from './i18n'
 
 const SITE_URL = 'https://spoken.quest'

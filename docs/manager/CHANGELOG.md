@@ -8,6 +8,7 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 - **Voice pack installs and repairs verify files faster.** *([anon1231823](https://github.com/anon1231823))*
 - **ZIP-based addon and voice pack installs unpack faster.** *([anon1231823](https://github.com/anon1231823))*
 - **The Manager writes and verifies downloads faster.** *([anon1231823](https://github.com/anon1231823))*
+- **The Manager refreshes installed addon and voice pack statuses faster.** *([anon1231823](https://github.com/anon1231823))*
 - **See how many voiced lines a voice pack update adds, re-voices or removes.** Click the
   update's date on the Voice Packs page. *([anon1231823](https://github.com/anon1231823))*
 - **The Linux AppImage keeps you signed in after a restart** on Hyprland and other desktops that use

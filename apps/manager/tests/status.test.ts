@@ -5,7 +5,8 @@ import { DEFAULT_SETTINGS, type Catalog, type GameInstall, type ReleaseInfo, typ
 import { PRODUCTS } from '../src/shared/products'
 import { emptyCatalog } from '../src/main/catalog'
 import { setRecord, type StateFile } from '../src/main/state'
-import { computeStatuses, parseTocVersion } from '../src/main/status'
+import { computeStatuses } from '../src/main/status'
+import { parseTocVersion } from '../src/main/pack-scanner'
 import { makeGame, tmpDir, toc, write } from './helpers'
 
 function rel(productId: string, version: string, prerelease = false): ReleaseInfo {
@@ -41,6 +42,7 @@ describe('parseTocVersion', () => {
     expect(parseTocVersion('﻿## Title: x\r\n##Version:3.5.0-alpha.1\r\nfile.lua')).toBe('3.5.0-alpha.1')
     expect(parseTocVersion('## Title: x\n# Version: 1\n')).toBeUndefined()
     expect(parseTocVersion('## Version:\n')).toBeUndefined()
+    expect(parseTocVersion('## Version: \t\n## Version: 2')).toBeUndefined()
   })
 })
 
@@ -136,6 +138,19 @@ describe('computeStatuses', () => {
     fs.symlinkSync(checkout, path.join(game.addOnsPath, 'Spoken_Places'), 'junction')
     const s = await statusOf(game, catalogOf({ spoken: [rel('spoken', '3.5.0')] }), 'spoken')
     expect(s!.state).toBe('linked')
+  })
+
+  it('reports installed products as linked when Interface is a junction', async () => {
+    const game = await makeGame(tmpDir())
+    const real = tmpDir()
+    write(path.join(real, 'AddOns', 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
+    const interfaceDir = path.dirname(game.addOnsPath)
+    fs.renameSync(interfaceDir, path.join(path.dirname(interfaceDir), 'Interface-original'))
+    fs.symlinkSync(real, interfaceDir, 'junction')
+    const cat = catalogOf({ spoken: [rel('spoken', '3.5.0')], 'places-audio': [rel('places-audio', '1.0.0')] })
+    const all = await computeStatuses(game, cat, settings(), state())
+    expect(all.find((s) => s.productId === 'spoken')).toMatchObject({ state: 'linked', installedVersion: '3.5.0' })
+    expect(all.find((s) => s.productId === 'places-audio')).toMatchObject({ state: 'not-installed' })
   })
 
   it('is unknown, listing what exists, when only some of a bundle folders are there', async () => {
