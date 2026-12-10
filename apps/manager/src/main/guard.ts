@@ -72,34 +72,6 @@ export function allowedFolders(product: Product): string[] {
   return [...(product.folders ?? SPOKEN_FOLDERS), ...(product.legacy?.folders ?? [])]
 }
 
-export type EntryCheck = { ok: true; segments: string[]; directory: boolean } | { ok: false; reason: string }
-
-const BAD_CHARS = /[\0<>:"|?*\x01-\x1f]/
-
-/**
- * Checks one zip entry name. Entry names use `/`. Refuses `..`, absolute paths, drive letters,
- * backslashes, NUL and other characters Windows reads specially, and any first segment that is
- * not an allowed folder name (exact case). A trailing `/` marks a directory entry.
- */
-export function checkEntryPath(name: string, allowed: readonly string[]): EntryCheck {
-  if (typeof name !== 'string' || name.length === 0) return { ok: false, reason: 'empty name' }
-  if (name.includes('\\')) return { ok: false, reason: 'backslash' }
-  if (name.includes('\0')) return { ok: false, reason: 'NUL' }
-  if (name.startsWith('/')) return { ok: false, reason: 'absolute path' }
-  if (/^[A-Za-z]:/.test(name)) return { ok: false, reason: 'drive letter' }
-  const directory = name.endsWith('/')
-  const segments = (directory ? name.slice(0, -1) : name).split('/')
-  for (const s of segments) {
-    if (s === '') return { ok: false, reason: 'empty segment' }
-    if (s === '.' || s === '..') return { ok: false, reason: 'relative segment' }
-    if (BAD_CHARS.test(s)) return { ok: false, reason: 'special character' }
-    if (/[. ]$/.test(s)) return { ok: false, reason: 'trailing dot or space' }
-  }
-  if (!allowed.includes(segments[0]!)) return { ok: false, reason: 'folder not allowed' }
-  if (!directory && segments.length < 2) return { ok: false, reason: 'file outside a folder' }
-  return { ok: true, segments, directory }
-}
-
 /** True when `child` is `parent` or inside it (no `..` escape). */
 export function isInside(parent: string, child: string, platform: NodeJS.Platform = process.platform): boolean {
   const p = pathFor(platform)

@@ -7,7 +7,6 @@ import {
   allowedFolders,
   canWrite,
   canWriteQuick,
-  checkEntryPath,
   ensureFreeSpace,
   findEntrySync,
   foldsCase,
@@ -21,50 +20,6 @@ import {
   samePath
 } from '../src/main/guard'
 import { tmpDir, write } from './helpers'
-
-describe('checkEntryPath', () => {
-  const allowed = ['Spoken', 'Spoken_Places']
-  const cases: [string, boolean, string?][] = [
-    ['Spoken/Spoken.toc', true],
-    ['Spoken/sub/deep/file.lua', true],
-    ['Spoken_Places/', true],
-    ['Spoken/', true],
-    ['../evil.txt', false],
-    ['Spoken/../../evil.txt', false],
-    ['Spoken/../Spoken_Places/x', false],
-    ['/etc/passwd', false],
-    ['/Spoken/x', false],
-    ['C:/Windows/x.dll', false],
-    ['c:evil', false],
-    ['Spoken\\..\\evil.txt', false],
-    ['Spoken\\file.lua', false],
-    ['Spoken/a\0b', false],
-    ['Spoken//x', false],
-    ['Spoken/./x', false],
-    ['Spoken/x:stream', false],
-    ['Spoken/x.', false],
-    ['Spoken/x ', false],
-    ['Spoken/CON<', false],
-    ['spoken/Spoken.toc', false],
-    ['WTF/Account/x.lua', false],
-    ['Other/Other.toc', false],
-    ['README.txt', false],
-    ['Spoken', false],
-    ['', false]
-  ]
-  for (const [name, ok] of cases) {
-    it(`${ok ? 'accepts' : 'refuses'} ${JSON.stringify(name)}`, () => {
-      expect(checkEntryPath(name, allowed).ok).toBe(ok)
-    })
-  }
-
-  it('splits the path and flags directories', () => {
-    const r = checkEntryPath('Spoken/a/b.lua', allowed)
-    expect(r).toEqual({ ok: true, segments: ['Spoken', 'a', 'b.lua'], directory: false })
-    const d = checkEntryPath('Spoken/a/', allowed)
-    expect(d).toEqual({ ok: true, segments: ['Spoken', 'a'], directory: true })
-  })
-})
 
 describe('allowedFolders', () => {
   it('uses the product folders for a voice pack and the Spoken list for Spoken', () => {

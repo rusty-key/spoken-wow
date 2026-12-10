@@ -46,6 +46,7 @@ export interface ZipEntry {
   data?: string | Buffer
   /** What the table of contents claims the file unpacks to (rawZip only), to test limits without making big files. */
   declaredSize?: number
+  unixMode?: number
 }
 
 /** A normal zip (deflated) made with yazl. */
@@ -89,7 +90,7 @@ export function rawZip(entries: ZipEntry[]): Buffer {
 
     const central = Buffer.alloc(46)
     central.writeUInt32LE(0x02014b50, 0)
-    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(e.unixMode === undefined ? 20 : 0x314, 4)
     central.writeUInt16LE(20, 6)
     central.writeUInt16LE(0x800, 8)
     central.writeUInt16LE(0, 10)
@@ -103,7 +104,7 @@ export function rawZip(entries: ZipEntry[]): Buffer {
     central.writeUInt16LE(0, 32)
     central.writeUInt16LE(0, 34)
     central.writeUInt16LE(0, 36)
-    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE((e.unixMode ?? 0) * 0x10000, 38)
     central.writeUInt32LE(offset, 42)
     centrals.push(central, name)
     offset += local.length + name.length + data.length

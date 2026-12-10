@@ -131,6 +131,13 @@ produce the same result.
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-pack-hashing.mjs /path/to/AddOns/SpokenQuestsAudio*_esMX
 
+To measure ZIP scanning and extraction, pass the baseline revision, a local ZIP, and its
+allowed root folder names. The benchmark checks extracted SHA-256 hashes and times 20
+alternating runs per implementation after three warm-ups.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-zip.mjs e5ec19332 /path/to/pack.zip SpokenReadablesAudio_esMX
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:
