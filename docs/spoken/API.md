@@ -232,6 +232,22 @@ checks it as well as `IsPartOn("quests")`, and redraws on `PLAY_BUTTONS_SWITCHED
 player never switched off is shown, Spoken Quests installed or not. Anything but a string
 answers false.
 
+## The player's windows
+
+For an addon that dresses or places its own windows as Spoken's are, or keeps Spoken's window
+beside them.
+
+| Call | Returns |
+|---|---|
+| `Spoken:GetPlayerOptions()` | A table: `style` (as shown now, a preview included: `"subtitle"`, `"minimal"`, `"classic"`, `"dialogueui"`, `"none"` or a narrator's id), `scale` (Window Size), `locked` (Lock Windows), `hidePortrait`, `lines` (caption lines, 1 or 2), `subtitleScale` (Subtitle Size), `subtitleShadow` (0 to 1). The same table on every call: read it, never change it. |
+| `Spoken:SetPlayerDefaultPlace(window, point, x, y)` | Where `window` (`"minimal"`, `"classic"` or `"dialogueui"`) rests while the player has not placed it: its `point` `x`, `y` from the same point of `UIParent`, in `UIParent`'s units, at any Window Size. `nil` for `point` gives Spoken's default back. `false` for an unknown window or point. |
+| `Spoken:IsPlayerPlaced(window)` | Whether the player placed that window themselves. |
+| `Spoken:ResetPlayerPlaces()` | Every window and the subtitles back where they rest by default, their saved places forgotten, as Reset Positions does. |
+
+The player's own place always comes first: a window they dragged stays there, and a drag after
+`SetPlayerDefaultPlace` saves a place as usual. `PLAYER_OPTIONS_CHANGED` (no payload) fires when one
+of `GetPlayerOptions`' options changes, so a window dressed from them can follow at once.
+
 ## Events
 
 ```lua
@@ -255,6 +271,7 @@ not a handle.
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
 | `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |
 | `SPEAKER_CHANGED` | `clip` | Spoken knows more of who speaks a queued line (`GetSpeaker`). |
+| `PLAYER_OPTIONS_CHANGED` | none | One of `GetPlayerOptions`' options changed. |
 
 Spoken fires other events for its modules (`SOURCE_REGISTERED`, `CONTRIBUTE_SETTINGS_CHANGED`,
 `REPORT_SETTINGS_CHANGED`, `VOICE_PACKS_LOADED`, `COMPENDIUM_FONT_CHANGED`,

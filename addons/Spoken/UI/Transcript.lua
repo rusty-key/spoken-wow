@@ -802,6 +802,7 @@ function Transcript:SetStyle(style)
 end
 
 function Transcript:RefreshConfig()
+    Addon:NotePlayerOptions()
     if not self.frame then return end
     local size = FontSize()
     local style = self.style or {}

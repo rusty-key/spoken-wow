@@ -970,6 +970,7 @@ end
 --- window closes on a line that plays on, out of the way of the next dialog.
 function Skin:PlaceDefault()
     local frame = self.frame
+    if Addon:PlaceAtAddonDefault("DialogueUI", frame) then return end
     -- In the frame's own units: its effective scale is UIParent's times its base scale.
     local k = 1 / (frame.spokenBaseScale or 1)
     local left, top = self:PaperOverhang()
@@ -988,6 +989,8 @@ function Skin:Home()
     if type(saved) == "table" and saved.left and saved.top then
         return saved.left * scale, saved.top * scale
     end
+    local addonLeft, addonTop = Addon:AddonDefaultTopLeft("DialogueUI", frame)
+    if addonLeft then return addonLeft * ui, addonTop * ui end
     local left, top = self:PaperOverhang()
     return EDGE * ui + left * scale, UIParent:GetHeight() * ui - EDGE * ui - top * scale
 end
