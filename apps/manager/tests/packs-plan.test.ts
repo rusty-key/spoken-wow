@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { estimatePack, lineChanges, listLocal, planPack, type LocalFile } from '../src/main/packs-plan'
+import { hashFiles } from '../src/main/pack-scanner'
 import { loadPackState, savePackState, type PackState } from '../src/main/packs-state'
 import type { ChannelManifest } from '../src/main/packs-remote'
 import { makeGame, sha256, tmpDir, write } from './helpers'
@@ -45,6 +46,19 @@ describe('planPack', () => {
     const h = hashOf({ 'a.toc': 'toc', 's/1.ogg': 'ONE', 's/2.ogg': 'two' })
     const plan = await planPack(m, state, local(m.files.map((x) => [x.path, { size: x.size, mtimeMs: 5 }])), h.hash, false)
     expect(plan.map((x) => x.path)).toEqual(['s/1.ogg'])
+  })
+
+  it('batches hashes when a native hasher is provided', async () => {
+    const state: PackState = { packId: m.packId, rev: 'old', files: Object.fromEntries(m.files.map((x) => [x.path, { sha256: x.sha256, size: x.size, mtimeMs: 5 }])) }
+    const calls: string[][] = []
+    const plan = await planPack(m, state, local(m.files.map((x) => [x.path, { size: x.size, mtimeMs: 1 }])), () => {
+      throw new Error('the per-file hasher should not run')
+    }, true, async (paths) => {
+      calls.push(paths)
+      return new Map(m.files.map((x) => [x.path, x.sha256]))
+    })
+    expect(plan).toEqual([])
+    expect(calls).toEqual([['a.toc', 's/1.ogg', 's/2.ogg']])
   })
 
   it('a file of the wrong size is fetched without hashing', async () => {
@@ -114,6 +128,14 @@ describe('pack state and listLocal', () => {
     fs.symlinkSync(path.join(dir, 'a.toc'), path.join(dir, 'link.toc'))
     expect([...(await listLocal(dir)).keys()].sort()).toEqual(['a.toc', 's/1.ogg'])
     expect((await listLocal(path.join(dir, 'missing'))).size).toBe(0)
+  })
+
+  it('hashes a batch of files with the native scanner', async () => {
+    const dir = tmpDir()
+    write(path.join(dir, 's', 'señal.ogg'), 'clip')
+    expect(await hashFiles(dir, ['s/señal.ogg'])).toEqual(new Map([
+      ['s/señal.ogg', '67905ad3cc2dd52b1f5f6a6d2814de0396618b29b4238b9af5207aeb69936e6d']
+    ]))
   })
 
   it('keeps the existing size and mtime keys used by saved pack states', async () => {

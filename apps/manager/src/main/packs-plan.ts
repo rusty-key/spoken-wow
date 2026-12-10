@@ -9,6 +9,8 @@ export interface LocalFile {
   mtimeMs: number
 }
 
+export type HashMany = (paths: string[]) => Promise<Map<string, string>>
+
 /** Every regular file under `dir` by its `/` path; links and other entries are skipped. Empty when `dir` is missing. */
 export async function listLocal(dir: string): Promise<Map<string, LocalFile>> {
   const files = await loadPackScanner().listLocal(dir)
@@ -32,9 +34,11 @@ export async function planPack(
   state: PackState | null,
   local: Map<string, LocalFile>,
   hash: (relPath: string) => Promise<string>,
-  trustState = true
+  trustState = true,
+  hashMany?: HashMany
 ): Promise<ChannelFile[]> {
   const fetch: ChannelFile[] = []
+  const toHash: ChannelFile[] = []
   for (const f of manifest.files) {
     const l = local.get(f.path)
     if (!l || l.size !== f.size) {
@@ -42,8 +46,13 @@ export async function planPack(
       continue
     }
     const s = trustState ? state?.files[f.path] : undefined
-    const sha = s && s.size === l.size && s.mtimeMs === l.mtimeMs ? s.sha256 : await hash(f.path)
-    if (sha !== f.sha256) fetch.push(f)
+    if (s && s.size === l.size && s.mtimeMs === l.mtimeMs) continue
+    if (hashMany) toHash.push(f)
+    else if ((await hash(f.path)) !== f.sha256) fetch.push(f)
+  }
+  if (hashMany && toHash.length > 0) {
+    const hashes = await hashMany(toHash.map((f) => f.path))
+    for (const f of toHash) if (hashes.get(f.path) !== f.sha256) fetch.push(f)
   }
   return fetch
 }

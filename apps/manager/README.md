@@ -124,6 +124,13 @@ median, and p95. Downloads and installer writes are outside the measurement.
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-pack-scanner.mjs /path/to/AddOns/SpokenQuestsAudio*_esMX
 
+To compare batch hashing for fresh installs and repairs, run the same command with
+`benchmark-pack-hashing.mjs`. It hashes every file in each folder and checks that both planners
+produce the same result.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-pack-hashing.mjs /path/to/AddOns/SpokenQuestsAudio*_esMX
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:
