@@ -360,7 +360,8 @@ env.SoundQueue:RemoveAllSoundsFromQueue()
 ---------------------------------------------------------------- another addon: captions, a button in the row, the frames
 local Spoken = _G.Spoken
 Expect("SetCaptionStyle refuses what is not a table", Spoken:SetCaptionStyle("gold"), false)
-Expect("SetCaptionStyle takes a style", Spoken:SetCaptionStyle({ color = { 1, 0.5, 0 }, lines = 3, highlight = "|cffffd100", junk = 1 }), true)
+Expect("SetCaptionStyle takes a style", Spoken:SetCaptionStyle({ color = { 1, 0.5, 0 }, lines = 3, highlight = "|cffffd100", shadow = false, junk = 1 }), true)
+Expect("...its shadow off kept off (dark words on a light page)", env.Transcript.style and env.Transcript.style.shadow, false)
 Expect("...the captions drawn that way, only what it knows copied",
     Try(function() local st = env.Transcript.style
         return st.color[2] .. " " .. st.lines .. " " .. st.highlight .. " " .. tostring(st.junk) end), "0.5 3 |cffffd100 nil")

@@ -330,12 +330,13 @@ function Spoken:SetCaptionStyle(style)
         local c = style.color
         copy = {
             color = type(c) == "table" and { tonumber(c[1]) or 1, tonumber(c[2]) or 1, tonumber(c[3]) or 1 } or nil,
-            shadow = style.shadow == false and false or nil,
             font = type(style.font) == "string" and style.font or nil,
             size = tonumber(style.size), lineGap = tonumber(style.lineGap),
             lines = tonumber(style.lines) and math.max(1, math.floor(style.lines)) or nil,
             highlight = type(style.highlight) == "string" and style.highlight or nil,
         }
+        -- (not `x == false and false or nil`: that is always nil, and the shadow stayed on)
+        if style.shadow == false then copy.shadow = false end
     end
     Transcript:SetStyle(copy)
     return true
