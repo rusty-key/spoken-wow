@@ -357,5 +357,51 @@ Expect("...stopped, Stop says Replay", Try(function() return M.menuPlay.text:Get
 M:ToggleMenu()
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
+---------------------------------------------------------------- another addon reads the options and places the window
+local Spoken = _G.Spoken
+local opts = Spoken:GetPlayerOptions()
+Expect("GetPlayerOptions: the style shown and Window Size", opts.style .. " " .. opts.scale, "minimal 0.7")
+Expect("...the caption lines, the portrait, the lock", opts.lines .. " " .. tostring(opts.hidePortrait) .. " " .. tostring(opts.locked), "2 false false")
+Expect("...the same table on every call", Spoken:GetPlayerOptions() == opts, true)
+local told = 0
+local optHandle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function() told = told + 1 end)
+env.PlayerFrame:RefreshConfig()
+Expect("PLAYER_OPTIONS_CHANGED: not fired when nothing changed", told, 0)
+env.Addon.db.profile.Frame.HidePortrait = true
+env.PlayerFrame:RefreshConfig()
+Expect("...fired once when Hide Portrait changes", told .. " " .. tostring(Spoken:GetPlayerOptions().hidePortrait), "1 true")
+env.Addon.db.profile.Transcript.Lines = 1
+env.Transcript:RefreshConfig()
+Expect("...and when the caption lines change", told .. " " .. Spoken:GetPlayerOptions().lines, "2 1")
+env.Addon.db.profile.Frame.HidePortrait = false
+env.Addon.db.profile.Transcript.Lines = 2
+env.PlayerFrame:RefreshConfig()
+Spoken:UnregisterCallback(optHandle)
+
+Expect("SetPlayerDefaultPlace refuses a window Spoken does not have", Spoken:SetPlayerDefaultPlace("map", "TOP", 0, 0), false)
+Expect("...and a point that is none", Spoken:SetPlayerDefaultPlace("minimal", "MIDDLE", 0, 0), false)
+env.Addon:Layout().Minimal = nil
+Expect("IsPlayerPlaced: not placed", Spoken:IsPlayerPlaced("minimal"), false)
+Expect("SetPlayerDefaultPlace takes the small window", Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 140), true)
+local function At(frame) local p, to, rp, x, y = frame:GetPoint(1); return string.format("%s %s %s %.0f", p, rp, tostring(to == UIParent), y) end
+-- In UIParent's units: at Window Size 0.7, 140 is 200 in the window's own.
+Expect("...rests there now, in UIParent's units at its Window Size", At(M.frame), "BOTTOM BOTTOM true 200")
+env.Addon.db.profile.Frame.FrameScale = 1
+env.PlayerFrame:RefreshConfig()
+Expect("...and stays there at another Window Size", At(M.frame), "BOTTOM BOTTOM true 140")
+env.Addon.db.profile.Frame.FrameScale = 0.7
+env.PlayerFrame:RefreshConfig()
+env.Addon:Layout().Minimal = { left = 300, top = 500, width = 320 }
+env.Addon:RestoreLayout("Minimal", M.frame)
+env.PlayerFrame:RefreshConfig()
+Expect("a window the player placed keeps its place", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
+Expect("IsPlayerPlaced: placed", Spoken:IsPlayerPlaced("minimal"), true)
+Spoken:SetPlayerDefaultPlace("minimal", "TOP", 0, -100)
+Expect("...even when an addon gives another default", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
+Spoken:ResetPlayerPlaces()
+Expect("ResetPlayerPlaces forgets it: the addon's default", tostring(Spoken:IsPlayerPlaced("minimal")) .. " " .. At(M.frame), "false TOP TOP true -143")
+Spoken:SetPlayerDefaultPlace("minimal", nil)
+Expect("...nil gives Spoken's default back", At(M.frame), "BOTTOM BOTTOM true 200")
+
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll small window tests passed")

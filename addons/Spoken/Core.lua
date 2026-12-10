@@ -530,6 +530,68 @@ function Addon:RestoreLayout(key, frame)
     return true
 end
 
+--- Where an addon would have a window rest while the player has not placed it (SetPlayerDefaultPlace),
+--- by layout key ("Minimal", "Player", "DialogueUI"): { point, x, y } in UIParent's units.
+Addon.addonPlaces = {}
+
+--- The window under `key` put at the place an addon gave it, its scale taken into account. False
+--- when no addon gave one, so the caller places it its own way.
+function Addon:PlaceAtAddonDefault(key, frame)
+    local place = frame and self.addonPlaces[key]
+    if not place then return false end
+    local k = frame.spokenBaseScale or frame:GetScale() or 1
+    if k <= 0 then k = 1 end
+    frame:ClearAllPoints()
+    frame:SetPoint(place.point, UIParent, place.point, place.x / k, place.y / k)
+    return true
+end
+
+--- The top left, in UIParent's units, of the window under `key` at the place an addon gave it, or nil.
+--- Worked out rather than read off the frame, which has no place while a host hides UIParent.
+function Addon:AddonDefaultTopLeft(key, frame)
+    local place = frame and self.addonPlaces[key]
+    if not place then return nil end
+    local k = frame.spokenBaseScale or frame:GetScale() or 1
+    local w, h = (frame:GetWidth() or 0) * k, (frame:GetHeight() or 0) * k
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    local point = place.point
+    local left = point:find("LEFT") and place.x or point:find("RIGHT") and (W + place.x - w) or (W / 2 + place.x - w / 2)
+    local top = point:find("TOP") and (H + place.y) or point:find("BOTTOM") and (place.y + h) or (H / 2 + place.y + h / 2)
+    return left, top
+end
+
+--- Whether the player placed the window under `key` (a drag, or a width they set).
+function Addon:IsPlayerPlaced(key)
+    local saved = self:Layout()[key]
+    return type(saved) == "table" and saved.left ~= nil
+end
+
+--- The player's display options as GetPlayerOptions gives them; PLAYER_OPTIONS_CHANGED fires
+--- when one of them changes (NotePlayerOptions, run as the windows and captions are refreshed).
+local playerOptions, lastOptions = {}, {}
+function Addon:PlayerOptions()
+    local frame, transcript = self:Profile("Frame"), self:Profile("Transcript")
+    playerOptions.style = self:DisplayStyle()
+    playerOptions.scale = tonumber(frame.FrameScale) or Defaults.profile.Frame.FrameScale
+    playerOptions.locked = frame.LockFrame and true or false
+    playerOptions.hidePortrait = frame.HidePortrait and true or false
+    playerOptions.lines = transcript.Lines == 1 and 1 or 2
+    playerOptions.subtitleScale = tonumber(transcript.SubtitleScale) or Defaults.profile.Transcript.SubtitleScale
+    playerOptions.subtitleShadow = tonumber(transcript.SubtitleShadow) or Defaults.profile.Transcript.SubtitleShadow
+    return playerOptions
+end
+
+function Addon:NotePlayerOptions()
+    if not self.db then return end
+    local now, changed = self:PlayerOptions(), false
+    for k, v in pairs(now) do
+        if lastOptions[k] ~= v then changed = true; lastOptions[k] = v end
+    end
+    -- The first look only records them: nothing has changed yet.
+    if changed and lastOptions.seen then Callbacks:Fire("PLAYER_OPTIONS_CHANGED") end
+    lastOptions.seen = true
+end
+
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
 --- UIParent, so a place saved while hosted is the same place without the host.
 function Addon:IsFrameLocked()

@@ -56,7 +56,7 @@ function MinimalPlayer:Initialize(original)
     local frame = CreateFrame("Frame", "SpokenMinimalPlayerFrame", UIParent)
     self.frame = frame
     frame:SetSize(WIDTH, HEIGHT)
-    if not Addon:RestoreLayout("Minimal", frame) then
+    if not Addon:RestoreLayout("Minimal", frame) and not Addon:PlaceAtAddonDefault("Minimal", frame) then
         local point, relative, relativePoint, x, y = original:GetPoint(1)
         frame:SetPoint(point or "BOTTOM", relative or UIParent, relativePoint or "BOTTOM", x or 0, y or 200)
     end
@@ -474,6 +474,8 @@ function MinimalPlayer:RefreshConfig(original)
     self:Initialize(original.frame)
     local cfg, frame = Config(), self.frame
     frame:SetScale(cfg.FrameScale)
+    -- An addon's default place follows Window Size; the player's own place is the frame's.
+    if not Addon:IsPlayerPlaced("Minimal") then Addon:PlaceAtAddonDefault("Minimal", frame) end
     frame:SetFrameStrata(cfg.FrameStrata)
     frame:SetResizeBounds(MinWidth(), frame:GetHeight(), 1000, frame:GetHeight())
     local saved = Addon:Layout().Minimal
@@ -553,8 +555,10 @@ function MinimalPlayer:Reset()
     Addon:Layout().Minimal = nil
     if not self.frame then return end
     self.frame:StopMovingOrSizing()
-    self.frame:ClearAllPoints()
-    self.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 200)
+    if not Addon:PlaceAtAddonDefault("Minimal", self.frame) then
+        self.frame:ClearAllPoints()
+        self.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 200)
+    end
     if self:IsEnabled() then self:RefreshConfig(PlayerFrame) end
 end
 
