@@ -1,9 +1,8 @@
 // Which of a manifest's files an installed folder already holds, and so which to download.
-import fs from 'node:fs'
-import path from 'node:path'
 import type { LineChanges } from '../shared/types'
 import type { ChannelFile, ChannelManifest } from './packs-remote'
 import type { PackState } from './packs-state'
+import { loadPackScanner } from './pack-scanner'
 
 export interface LocalFile {
   size: number
@@ -12,25 +11,8 @@ export interface LocalFile {
 
 /** Every regular file under `dir` by its `/` path; links and other entries are skipped. Empty when `dir` is missing. */
 export async function listLocal(dir: string): Promise<Map<string, LocalFile>> {
-  const out = new Map<string, LocalFile>()
-  const walk = async (rel: string): Promise<void> => {
-    let entries: fs.Dirent[]
-    try {
-      entries = await fs.promises.readdir(path.join(dir, rel), { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const e of entries) {
-      const p = rel ? `${rel}/${e.name}` : e.name
-      if (e.isDirectory()) await walk(p)
-      else if (e.isFile()) {
-        const st = await fs.promises.stat(path.join(dir, p))
-        out.set(p, { size: st.size, mtimeMs: st.mtimeMs })
-      }
-    }
-  }
-  await walk('')
-  return out
+  const files = await loadPackScanner().listLocal(dir)
+  return new Map(JSON.parse(files) as [string, LocalFile][])
 }
 
 /** Bytes to download: one clip used at two paths is counted once. */

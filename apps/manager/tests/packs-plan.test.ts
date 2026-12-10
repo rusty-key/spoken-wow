@@ -115,4 +115,13 @@ describe('pack state and listLocal', () => {
     expect([...(await listLocal(dir)).keys()].sort()).toEqual(['a.toc', 's/1.ogg'])
     expect((await listLocal(path.join(dir, 'missing'))).size).toBe(0)
   })
+
+  it('keeps the existing size and mtime keys used by saved pack states', async () => {
+    const dir = tmpDir()
+    const file = path.join(dir, 's', 'señal.ogg')
+    write(file, 'clip')
+    fs.utimesSync(file, new Date(), 1_800_000_000.123456)
+    const { size, mtimeMs } = fs.statSync(file)
+    expect(await listLocal(dir)).toEqual(new Map([['s/señal.ogg', { size, mtimeMs }]]))
+  })
 })
