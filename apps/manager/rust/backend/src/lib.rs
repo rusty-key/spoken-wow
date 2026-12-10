@@ -1,5 +1,6 @@
 mod archive;
 mod download;
+mod games;
 mod status;
 
 use napi::{Env, Error, Result, Task, bindgen_prelude::AsyncTask};

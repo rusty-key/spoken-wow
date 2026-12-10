@@ -7,8 +7,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { FLAVOR_FOLDER_LIST, SUPPORTED_FLAVORS, type Flavor, type GameInstall } from '../shared/types'
-import { canWriteQuick, foldsCase, samePath } from './guard'
+import { foldsCase, samePath } from './guard'
 import { t } from './i18n'
+import { loadPackScanner } from './pack-scanner'
 import { loadState, log, updateState } from './state'
 
 // ---------------------------------------------------------------- tables
@@ -52,48 +53,6 @@ export function gameIdFor(root: string, platform: NodeJS.Platform = process.plat
     .slice(0, 12)
 }
 
-// ---------------------------------------------------------------- Blizzard's files
-
-/** `.build.info`: pipe-separated, header names look like `Branch!STRING:0`. One object per row. */
-export function parseBuildInfo(text: string): Record<string, string>[] {
-  const lines = text
-    .replace(/^\uFEFF/, '')
-    .split(/\r?\n/)
-    .filter((l) => l.trim() !== '')
-  const head = lines[0]
-  if (!head) return []
-  const names = head.split('|').map((h) => h.split('!')[0]!.trim())
-  const rows: Record<string, string>[] = []
-  for (const line of lines.slice(1)) {
-    const cells = line.split('|')
-    const row: Record<string, string> = {}
-    names.forEach((n, i) => {
-      row[n] = (cells[i] ?? '').trim()
-    })
-    rows.push(row)
-  }
-  return rows
-}
-
-/** `.flavor.info`: a header line, then the product code (`wow_forever`). */
-export function parseFlavorInfo(text: string): string | undefined {
-  const lines = text
-    .replace(/^\uFEFF/, '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l !== '')
-  const value = lines.length >= 2 ? lines[1] : lines[0] && !lines[0].includes('!') ? lines[0] : undefined
-  return value && /^[A-Za-z0-9_]+$/.test(value) ? value : undefined
-}
-
-async function readText(file: string): Promise<string | null> {
-  try {
-    return await fs.promises.readFile(file, 'utf8')
-  } catch {
-    return null
-  }
-}
-
 async function isDir(p: string): Promise<boolean> {
   try {
     return (await fs.promises.stat(p)).isDirectory()
@@ -111,61 +70,46 @@ async function names(p: string): Promise<string[] | null> {
   }
 }
 
-// ---------------------------------------------------------------- one flavor folder
+// ---------------------------------------------------------------- flavor folders
 
-/** The entry of `entries` named `name` ignoring case (the exact name first), else `name` itself: what to create when it is missing. */
-function realName(entries: readonly string[] | null, name: string): string {
-  if (!entries) return name
-  return entries.includes(name) ? name : (entries.find((n) => n.toLowerCase() === name.toLowerCase()) ?? name)
-}
-
-/**
- * A GameInstall for a flavor folder, or null when it is not one of the supported ones or holds no
- * Interface or WTF folder, no Wow*.exe and no World of Warcraft*.app (macOS). The AddOns path keeps
- * the casing found on disk (Linux file systems tell `interface` from `Interface`) and uses
- * `Interface/AddOns` when the folders do not exist yet.
- */
 export async function describeFlavorFolder(
   flavorPath: string,
   source: 'auto' | 'manual',
   platform: NodeJS.Platform = process.platform
 ): Promise<GameInstall | null> {
-  const root = path.resolve(flavorPath)
-  const entries = await names(root)
-  if (!entries) return null
-  const holdsGame = entries.some((n) => /^(interface|wtf)$/i.test(n) || /^wow.*\.exe$/i.test(n) || /^world of warcraft.*\.app$/i.test(n))
-  if (!holdsGame) return null
+  return (await describeFlavorFolders([flavorPath], source, platform))[0] ?? null
+}
 
-  const flavorFolder = path.basename(root)
-  const flavor = flavorOfFolder(flavorFolder)
-  if (!flavor) return null
-
-  const fromFlavorFile = parseFlavorInfo((await readText(path.join(root, '.flavor.info'))) ?? '')
-  const product = fromFlavorFile ?? `wow_${flavor}`
-
-  let gameVersion: string | undefined
-  const buildText =
-    (await readText(path.join(path.dirname(root), '.build.info'))) ?? (await readText(path.join(root, '.build.info')))
-  if (buildText) {
-    const row = parseBuildInfo(buildText).find((r) => r.Product?.toLowerCase() === product.toLowerCase())
-    if (row?.Version) gameVersion = row.Version
-  }
-
-  const interfaceName = realName(entries, 'Interface')
-  const addOnsName = realName(await names(path.join(root, interfaceName)), 'AddOns')
-  const addOnsPath = path.join(root, interfaceName, addOnsName)
-  return {
-    id: gameIdFor(root, platform),
-    root,
-    addOnsPath,
-    flavorFolder,
-    flavor,
-    product,
-    label: labelFor(flavor),
-    ...(gameVersion ? { gameVersion } : {}),
-    source,
-    writable: await canWriteQuick(addOnsPath)
-  }
+async function describeFlavorFolders(
+  paths: string[],
+  source: 'auto' | 'manual',
+  platform: NodeJS.Platform
+): Promise<GameInstall[]> {
+  const candidates = paths.flatMap((input) => {
+    const root = path.resolve(input)
+    const flavorFolder = path.basename(root)
+    const flavor = flavorOfFolder(flavorFolder)
+    return flavor ? [{ root, flavorFolder, flavor }] : []
+  })
+  if (candidates.length === 0) return []
+  const probes = await loadPackScanner().probeGameInstalls(
+    candidates.map(({ root, flavor }) => ({ root, defaultProduct: `wow_${flavor}` }))
+  )
+  return probes.map(({ index, addOnsPath, product, gameVersion, writable }) => {
+    const { root, flavorFolder, flavor } = candidates[index]!
+    return {
+      id: gameIdFor(root, platform),
+      root,
+      addOnsPath,
+      flavorFolder,
+      flavor,
+      product,
+      label: labelFor(flavor),
+      ...(gameVersion ? { gameVersion } : {}),
+      source,
+      writable
+    }
+  })
 }
 
 function notWowMessage(platform: NodeJS.Platform): string {
@@ -218,11 +162,7 @@ export async function resolveGamePath(
     }
   }
 
-  const games: GameInstall[] = []
-  for (const c of candidates) {
-    const g = await describeFlavorFolder(c, source, platform)
-    if (g && !games.some((x) => x.id === g.id)) games.push(g)
-  }
+  const games = await describeFlavorFolders(candidates, source, platform)
   return games.length > 0 ? { games } : { games: [], error: NOT_WOW_MESSAGE }
 }
 

@@ -8,8 +8,6 @@ import {
   gameIdFor,
   labelFor,
   notSupportedMessage,
-  parseBuildInfo,
-  parseFlavorInfo,
   parseProductDb,
   parseRegQuery,
   removeGame,
@@ -27,18 +25,21 @@ const BUILD_INFO =
   'us|1|eeee|ffff|1.15.7.61582|wow_classic_era\r\n'
 
 describe('Blizzard files', () => {
-  it('parses .build.info rows by header name', () => {
-    const rows = parseBuildInfo(BUILD_INFO)
-    expect(rows).toHaveLength(3)
-    expect(rows[1]).toMatchObject({ Branch: 'us', Version: '1.60.1.70450', Product: 'wow_forever' })
-    expect(parseBuildInfo('')).toEqual([])
+  it('reads a BOM and CRLF metadata file with columns in a different order', async () => {
+    const root = makeGameFolders(tmpDir())
+    write(path.join(root, '.flavor.info'), '\uFEFFProduct Flavor!STRING:0\r\n WOW_test \r\n')
+    write(path.join(path.dirname(root), '.build.info'), '\uFEFFProduct!STRING:0|Version!STRING:0\r\n wow_TEST | 1.2.3 \r\n')
+    expect(await describeFlavorFolder(root, 'auto')).toMatchObject({ product: 'WOW_test', gameVersion: '1.2.3' })
   })
 
-  it('parses .flavor.info', () => {
-    expect(parseFlavorInfo('Product Flavor!STRING:0\nwow_forever')).toBe('wow_forever')
-    expect(parseFlavorInfo('Product Flavor!STRING:0\r\nwow_classic_era\r\n')).toBe('wow_classic_era')
-    expect(parseFlavorInfo('')).toBeUndefined()
-    expect(parseFlavorInfo('Product Flavor!STRING:0')).toBeUndefined()
+  it('uses local build metadata when the parent file is missing', async () => {
+    const root = makeGameFolders(tmpDir())
+    fs.unlinkSync(path.join(path.dirname(root), '.build.info'))
+    write(path.join(root, '.build.info'), BUILD_INFO)
+    write(path.join(root, '.flavor.info'), 'Product Flavor!STRING:0')
+    expect(await describeFlavorFolder(root, 'auto')).toMatchObject({ product: 'wow_forever', gameVersion: '1.60.1.70450' })
+    write(path.join(path.dirname(root), '.build.info'), '')
+    expect((await describeFlavorFolder(root, 'auto'))?.gameVersion).toBeUndefined()
   })
 
   it('labels the three supported game versions', () => {

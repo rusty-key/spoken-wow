@@ -124,18 +124,6 @@ export async function ensureFreeSpace(dir: string, needed: number, what = 'this'
   }
 }
 
-/** Cheap write check for scans: the nearest existing parent is a folder and not marked read-only. Creates nothing. */
-export async function canWriteQuick(dir: string): Promise<boolean> {
-  const at = await nearestExisting(dir)
-  try {
-    if (!(await fs.promises.stat(at)).isDirectory()) return false
-    await fs.promises.access(at, fs.constants.W_OK)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /** Whether a file can really be created in `dir` (or its nearest existing parent). */
 export async function canWrite(dir: string): Promise<boolean> {
   const at = await nearestExisting(dir)
