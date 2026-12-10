@@ -254,6 +254,34 @@ function SpokenReadables:SetupSource()
 		end,
 	})
 
+	-- Spoken's Public book calls (GetBookPage, ReadBookFrom, StopBook, SetBookButtonsHidden) answer
+	-- through this module.
+	if Spoken.RegisterBookReader then
+		Spoken:RegisterBookReader({
+			Page = function()
+				local pageId = SpokenReadables:PageOnScreen()
+				local bookId, number = SpokenReadables:PlaceOf(pageId)
+				if not bookId then return nil end
+				local book = SpokenReadables:BookById(bookId)
+				return { book = bookId, page = number, pages = book and #book.pages or nil, title = book and book.title or nil }
+			end,
+			Reading = function(bookId) return SpokenReadables:IsNarrating(bookId) end,
+			ReadFrom = function(bookId, number)
+				local book = SpokenReadables:BookById(bookId)
+				for _, id in ipairs(book and book.pages or {}) do
+					local _, n = SpokenReadables:PlaceOf(id)
+					if n == number then
+						SpokenReadables:StopReading(bookId)
+						return SpokenReadables:PlayFrom(id, true)
+					end
+				end
+				return 0
+			end,
+			Stop = function(bookId) SpokenReadables:StopReading(bookId) end,
+			HideButtons = function(hidden) SpokenReadables:HideBookButtons(hidden) end,
+		})
+	end
+
 	-- Switchable from the player's settings, named there by this addon. The other two
 	-- declare the same id, so one setting covers whichever is speaking.
 	if Spoken.RegisterOptionalAction then

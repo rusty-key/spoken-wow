@@ -155,10 +155,22 @@ local function RefreshPlay(self)
 	button:Hide()
 end
 
---- Play, then Open in Azeroth's Compendium beside it.
+--- Play, then Open in Azeroth's Compendium beside it. Neither while another addon's window covers
+--- the book (HideBookButtons): they would stay clickable under it.
 function SpokenReadables:RefreshPlayButton()
 	RefreshPlay(self)
 	self:RefreshOpenButton()
+	if self.buttonsHidden then
+		if self.playButton then self.playButton:Hide() end
+		if self.openButton then self.openButton:Hide() end
+	end
+end
+
+--- Another addon's window covers the game's book window (Spoken:SetBookButtonsHidden): Play and
+--- Open hide until it gives them back.
+function SpokenReadables:HideBookButtons(hidden)
+	self.buttonsHidden = hidden or nil
+	self:RefreshPlayButton()
 end
 
 --- Build the button, once, as soon as the client has a book frame to hang it on.

@@ -294,6 +294,8 @@ function SpokenReadables:ClipFor(pageId, bookPresentation)
 					-- here would reset the Play button mid-sentence.
 					length = length,
 					pageId = pageId,
+					-- Public: the book and the page this line reads (docs/spoken/API.md, Clips).
+					book = { id = place.book, page = place.number },
 					-- A line per page: one book is one item to the player, its pages read on
 					-- with no pause or cue between.
 					group = not oneLine and "book:" .. tostring(place.book) or nil,
