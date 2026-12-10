@@ -456,6 +456,7 @@ const deDE: Dictionary = {
         rescued:
           "Diese Zeile wird heute nicht vertont, weil ihr Text eines von {chars} enthält. Wenn du speicherst, lässt sie sich erzeugen.",
         genderedChild: "Das verzweigt nach dem Geschlecht der Leserschaft: jede Seite dieser Zeile bekommt eigene Worte.",
+        cue: "{cue} wird als Regieanweisung gesprochen. Mit fish.audio S3 wird eine englische Anweisung wie [hiccup] oder [muttering] besser gespielt. VoiceStudio liest eine Anweisung in eckigen Klammern laut vor.",
         genderedParent:
           "Das verzweigt nach dem Geschlecht der Leserschaft: beim Speichern wird die Zeile in eine Zeile für männliche und eine für weibliche Leser geteilt, jede mit eigener Datei, und die Sprecher kommen mit.",
         revert: "Auf Original zurücksetzen",
@@ -2065,6 +2066,9 @@ const deDE: Dictionary = {
       filteredCount: "{shown} von {all} Stimmen",
       filterLabel: "Stimmen suchen",
       hasDirection: "Hat eine Richtung",
+      directionSuggested: "Regieanweisung empfohlen",
+      suggested: "Vorschlag: {direction}",
+      suggestedHint: "Mit fish.audio S3 behält diese Stimme ihren Charakter mit einer Regieanweisung besser. Probiere den Vorschlag aus und hör hin.",
       hearFor: "{name} anhören",
       inAccount: "In deinem Konto",
       inAccountAs: "In deinem Konto als {name}",

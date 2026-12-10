@@ -454,6 +454,7 @@ const koKR: Dictionary = {
         rescued:
           "이 대사는 텍스트에 {chars} 중 하나가 들어 있어 지금은 음성을 만들 수 없습니다. 저장하면 생성할 수 있게 됩니다.",
         genderedChild: "읽는 사람의 성별에 따라 갈리는 대사입니다: 이 대사의 각 쪽이 각자의 문구를 갖습니다.",
+        cue: "{cue}는 지시문으로 전달됩니다. fish.audio S3 에서는 [hiccup]·[muttering] 같은 영어 지시문을 더 잘 연기합니다. VoiceStudio 는 대괄호 지시문을 그대로 읽습니다.",
         genderedParent:
           "읽는 사람의 성별에 따라 갈리는 대사입니다: 저장하면 남성 플레이어용과 여성 플레이어용 대사로 나뉘고, 각자 파일을 가지며 화자도 함께 따라갑니다.",
         revert: "원문으로 되돌리기",
@@ -2060,6 +2061,9 @@ const koKR: Dictionary = {
       filteredCount: "목소리 {all}개 중 {shown}개",
       filterLabel: "목소리 검색",
       hasDirection: "지시문 있음",
+      directionSuggested: "지시문 권장",
+      suggested: "권장: {direction}",
+      suggestedHint: "fish.audio S3 에서는 지시문을 넣어야 이 목소리의 특징이 더 잘 유지됩니다. 권장 지시문을 넣고 들어 보세요.",
       hearFor: "{name} 듣기",
       inAccount: "계정에 있음",
       inAccountAs: "계정에 {name}(으)로 있음",

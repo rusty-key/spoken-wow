@@ -8,6 +8,7 @@
  *
  * CLIENT-SAFE: ContributionTable renders these.
  */
+import { MANNER, SOUND } from "@/lib/generation/narration";
 import { BASE_LANG, clientLang } from "@/lib/lang";
 import { CLIENT_ESCAPE, DECLENSION, speakQuestTokens } from "@/lib/player-words";
 import { withoutDirections } from "@/lib/text-gate";
@@ -53,4 +54,18 @@ export function textHints(text: string, locale: string): string[] {
   if (GAP.test(said.replace(SPACED_ELLIPSIS, "…"))) hints.add("gap before punctuation — a gender branch may be missing");
   if (DOUBLE_SPACE.test(said)) hints.add("double space — a gender branch may be missing");
   return [...hints];
+}
+
+/**
+ * The sounds and manners fish.audio's S3 models are sent as cues in the line's own language
+ * (`<딸꾹>` as `[딸꾹]`). An English cue is often performed better, but not always, so the code
+ * only suggests one and a person writes the override.
+ */
+export function cuesIn(text: string, lang: string): string[] {
+  if (lang === BASE_LANG) return [];
+  return [...new Set([...text.matchAll(SOUND), ...text.matchAll(MANNER)].map((match) => match[0]))];
+}
+
+export function cueHint(cue: string): string {
+  return `${cue} is voiced as a cue — on fish.audio S3 an English one in the override, such as [hiccup] or [muttering], is performed better, though VoiceStudio reads a bracketed cue aloud`;
 }

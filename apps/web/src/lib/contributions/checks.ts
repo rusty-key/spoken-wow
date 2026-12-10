@@ -14,7 +14,7 @@
 import { BASE_LANG, clientLang } from "@/lib/lang";
 
 import type { ReaderJudgement } from "./reader-copies";
-import { textHints } from "./text-hints";
+import { cueHint, cuesIn, textHints } from "./text-hints";
 
 /** Where the review page puts a line. */
 export type Verdict = "clean" | "fix" | "drop" | "look";
@@ -166,6 +166,12 @@ export function checkLine({
   }
 
   for (const hint of textHints(text, locale)) findings.push({ tone: "fix", message: sentence(hint) });
+  // Beside the verdict rather than in it: the game's own `<딸꾹>` is no fault to fix, only a line
+  // an override could voice better.
+  const cues: Finding[] = cuesIn(text, clientLang(locale) ?? BASE_LANG).map((cue) => ({
+    tone: "info",
+    message: sentence(cueHint(cue)),
+  }));
 
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;
@@ -184,12 +190,12 @@ export function checkLine({
         : "clean";
   // Offered only when it is the whole story: a fix beside another problem would not settle the line.
   if (!readers || readers.text === sent) {
-    return { verdict, findings, fix: verdict === "fix" && own === 1 ? fix : undefined };
+    return { verdict, findings: [...findings, ...cues], fix: verdict === "fix" && own === 1 ? fix : undefined };
   }
   // Keep saves `fix.text`, so it may hold no change beyond the one word the page marks.
   const settled = verdict === "fix" && own === 0 && findings.every((finding) => finding.tone === "fix" || finding === unreadNote);
-  if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text } };
-  return { verdict, findings, draft: fix?.text ?? text };
+  if (settled && readers.change) return { verdict, findings: [...findings, ...cues], fix: { ...readers.change, text } };
+  return { verdict, findings: [...findings, ...cues], draft: fix?.text ?? text };
 }
 
 /** A text hint as a sentence: capitalised, with its dash turned into a colon. */

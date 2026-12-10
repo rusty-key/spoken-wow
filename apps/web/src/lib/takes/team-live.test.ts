@@ -90,6 +90,18 @@ describe("team_live_takes", () => {
     expect(Object.keys(rows[0])).toEqual(TAKE_COLUMNS);
   });
 
+  it("returns an override whose live take carries any of its hashes", async () => {
+    await asSystem.query(
+      `insert into "text_override" ("teamId", "lang", "source", "lineId", "text", "spokenHash", "spokenHashes")
+       values ($1, $2, 'places', $3, 'their words', 'flowing', '{flowing,lines}')`,
+      [b, lang, `p:${tag}-both`],
+    );
+    await take(b, lang, "places", `places/${tag}-both.mp3`, `p:${tag}-both`, 1, true, "lines");
+    expect(await query(`select * from team_live_overrides($1, $2, 'places')`, [b, lang])).toEqual([
+      { key: `p:${tag}-both`, text: "their words" },
+    ]);
+  });
+
   it("answers nothing for a language the team does not voice", async () => {
     await take(b, otherLang, "places", `places/${tag}-3.mp3`, `p:${tag}-3`, 1, true);
     expect(await query(`select * from team_live_takes($1, $2, 'places')`, [b, otherLang])).toEqual([]);

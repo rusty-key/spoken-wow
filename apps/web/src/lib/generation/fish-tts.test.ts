@@ -6,6 +6,7 @@ import {
   fishSpeech,
   fishText,
   JOIN_PAUSE_SEC,
+  S3_JOIN_PAUSE_SEC,
   requestParts,
   readTimedStream,
   type FishSpeechRequest,
@@ -257,6 +258,22 @@ describe("a line of several paragraphs or voices", () => {
       `${calls.map((text) => `mp3:${text}`).join("|")}@${JOIN_PAUSE_SEC}`,
     );
     expect(result.ok && result.bytes).toBe(calls.reduce((n, text) => n + Buffer.byteLength(text), 0));
+  });
+
+  it("on S3, cuts only where the voice changes, keeping each voice's breaks, and pauses less", async () => {
+    const s3 = { ...BROKEN, settings: { ...SETTINGS, model: "s3-pro-free" } };
+    expect(requestParts(s3).map(fishText)).toEqual([
+      "Take this to Ironforge.\nMind the road.",
+      "He hands you a letter.",
+      "Go.",
+    ]);
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = decode(init.body as Uint8Array) as { text: string };
+      return stream([{ audio: `mp3:${body.text}` }]);
+    }) as unknown as typeof globalThis.fetch;
+    const stitch = vi.fn(async (parts: Buffer[], pause: number) => Buffer.from(`${parts.length}@${pause}`));
+    const result = await fishSpeech(s3, { ...OPTIONS, fetchImpl, stitch });
+    expect(result.ok && String(result.audio)).toBe(`3@${S3_JOIN_PAUSE_SEC}`);
   });
 
   it("fails whole when any paragraph fails, and stitches nothing", async () => {
