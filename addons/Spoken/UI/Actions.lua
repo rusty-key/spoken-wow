@@ -391,8 +391,44 @@ function Actions.HaltWord()
     return SoundQueue:HaltedBy() == "pause" and L.SUBTITLE_PAUSED or L.SUBTITLE_STOPPED
 end
 
+--- Buttons other addons put at the start of every player row (Spoken:AddPlayerButton): their specs,
+--- and the button each made in each row, weak by row.
+Actions.addonButtons = {}
+local addonMade = setmetatable({}, { __mode = "k" })
+
+local function AddonButton(controls, spec)
+    local made = addonMade[controls]
+    if not made then made = {}; addonMade[controls] = made end
+    local button = made[spec]
+    if button then return button end
+    button = Actions.RoundButton(controls, spec.iconSize or 14, nil, true)
+    if spec.icon then
+        button.glyph:SetTexture(spec.icon)
+        if spec.iconCoords then button.glyph:SetTexCoord(unpack(spec.iconCoords)) end
+    end
+    if spec.onClick then button:SetScript("OnClick", function(self, mouse) spec.onClick(self, mouse) end) end
+    if spec.onEnter then button:SetScript("OnEnter", function(self) spec.onEnter(self) end) end
+    made[spec] = button
+    if spec.setup then
+        local ok, err = pcall(spec.setup, button)
+        if not ok then Developer:Log("api", "AddPlayerButton setup failed: %s", tostring(err)) end
+    end
+    return button
+end
+
 --- A row of round buttons laid out left to right in `controls`, `gap` apart, which takes their size.
+--- Addons' buttons (Spoken:AddPlayerButton) go first, in the order they were added.
 function Actions.LayOutRow(controls, row, gap)
+    if #Actions.addonButtons > 0 then
+        local laid = {}
+        for _, spec in ipairs(Actions.addonButtons) do
+            local button = AddonButton(controls, spec)
+            button:Show()
+            laid[#laid + 1] = button
+        end
+        for _, button in ipairs(row) do laid[#laid + 1] = button end
+        row = laid
+    end
     local x, tallest = 0, 1
     for _, button in ipairs(row) do
         button:ClearAllPoints()

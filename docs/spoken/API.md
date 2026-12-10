@@ -232,6 +232,19 @@ checks it as well as `IsPartOn("quests")`, and redraws on `PLAY_BUTTONS_SWITCHED
 player never switched off is shown, Spoken Quests installed or not. Anything but a string
 answers false.
 
+## The player's windows
+
+For an addon that sits beside Spoken's player: draws its captions its own way, adds a button to it,
+or keeps its own windows clear of it.
+
+| Call | Returns |
+|---|---|
+| `Spoken:SetCaptionStyle(style)` | The captions drawn your way where you show them (`ShowCaptions`): `{ color = { r, g, b }?, shadow = false?, font = path?, size = n?, lineGap = n?, lines = n?, highlight = "\|cff..."? }`. `lines` fixes the page's lines and hides the expand button; `highlight` colours the word being read. `nil` gives Spoken's own look back. Spoken's own windows set their look again when one of them shows. `false` for anything but a table or `nil`. |
+| `Spoken:AddPlayerButton(spec)` | A round button of yours first in the row of buttons of each of Spoken's windows and of the subtitles: `{ icon = texture, iconCoords = { l, r, t, b }?, iconSize = n?, onClick = function(button, mouse)?, onEnter = function(button)?, setup = function(button)? }`. One button per row, made as the row is laid out; `setup` runs once on each. `false` for anything but a table. |
+| `Spoken:GetPlayerFrames()` | `{ window, subtitles, menu }`: the window in use, the subtitles and the small window's queue menu, each `nil` while hidden. The same table on every call: read it, never change it. |
+
+`PLAYER_FRAMES_CHANGED` (no payload) fires when one of `GetPlayerFrames`' frames is shown or hidden.
+
 ## Events
 
 ```lua
@@ -255,6 +268,7 @@ not a handle.
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
 | `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |
 | `SPEAKER_CHANGED` | `clip` | Spoken knows more of who speaks a queued line (`GetSpeaker`). |
+| `PLAYER_FRAMES_CHANGED` | none | One of `GetPlayerFrames`' frames was shown or hidden. |
 
 Spoken fires other events for its modules (`SOURCE_REGISTERED`, `CONTRIBUTE_SETTINGS_CHANGED`,
 `REPORT_SETTINGS_CHANGED`, `VOICE_PACKS_LOADED`, `COMPENDIUM_FONT_CHANGED`,
