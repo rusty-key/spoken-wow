@@ -278,6 +278,7 @@ function SpokenReadables:SetupSource()
 				return 0
 			end,
 			Stop = function(bookId) SpokenReadables:StopReading(bookId) end,
+			Find = function(title, firstPage) return SpokenReadables:FindBook(title, firstPage) end,
 			HideButtons = function(hidden) SpokenReadables:HideBookButtons(hidden) end,
 		})
 	end
@@ -318,6 +319,28 @@ end
 --- worth answering for rather than indexing into nil from four call sites.
 function SpokenReadables:Data()
 	return _G.SpokenReadablesData
+end
+
+--- The id of the book titled `title` (case and outer spaces aside), for another addon's library
+--- (Spoken:FindBook). Where several share the title, the one whose first page begins as
+--- `firstPage` does; the lowest id where none or several do.
+function SpokenReadables:FindBook(title, firstPage)
+	local data = self:Data()
+	if not data or type(title) ~= "string" then return nil end
+	local function Key(s) return (s:lower():gsub("^%s+", ""):gsub("%s+$", "")) end
+	local want = Key(title)
+	local function Begin(s) return Key(self:Normalise(s)):gsub("%s+", " "):sub(1, 40) end
+	local first = firstPage and Begin(firstPage) or nil
+	local best, bestScore
+	for id, book in pairs(data.books or {}) do
+		if type(book) == "table" and type(book.title) == "string" and Key(book.title) == want then
+			local score = 0
+			local p1 = book.pages and data.pages[book.pages[1]]
+			if first and first ~= "" and p1 and type(p1.text) == "string" and Begin(p1.text) == first then score = 1 end
+			if not best or score > bestScore or (score == bestScore and id < best) then best, bestScore = id, score end
+		end
+	end
+	return best
 end
 
 --- Where two items own one book the lowest id wins, so its icon does not change with `pairs`

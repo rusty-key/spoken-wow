@@ -291,5 +291,15 @@ stub.ClosePage()
 stub.FireEvent("ITEM_TEXT_CLOSED")
 Expect("GetBookPage: nil with no book open", Spoken:GetBookPage(), nil)
 
+-- Another addon's library: a book it keeps by its title and words, no book window open.
+Expect("FindBook finds a book by its title", Spoken:FindBook("Hillsbrad Town Registry"), registry)
+Expect("...case and outer spaces aside", Spoken:FindBook("  hillsbrad town registry "), registry)
+Expect("...nil for a title Spoken has not", Spoken:FindBook("A Book Nobody Wrote"), nil)
+Expect("IsReadingBook: not yet", Spoken:IsReadingBook(registry), false)
+Expect("ReadBookFrom reads a book named, none open", Spoken:ReadBookFrom(1, registry) > 0 and QueuedPages()[1], 261)
+Expect("IsReadingBook: now", Spoken:IsReadingBook(registry), true)
+Spoken:StopBook(registry)
+Expect("...and not once stopped", Spoken:IsReadingBook(registry), false)
+
 print(Failures() == 0 and "All readables event tests passed" or (Failures() .. " failed"))
 os.exit(Failures() == 0 and 0 or 1)

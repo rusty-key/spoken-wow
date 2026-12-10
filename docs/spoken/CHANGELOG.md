@@ -20,7 +20,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can follow and read the book on screen from their own book window:**
   `Spoken:GetBookPage`, `Spoken:ReadBookFrom`, `Spoken:StopBook` and `Spoken:SetBookButtonsHidden`,
-  and a book's lines say their book and page (`clip.book`). *([Nearyn](https://github.com/Nearyn))*
+  and a book's lines say their book and page (`clip.book`). A library can find and read its books
+  too: `Spoken:FindBook` and `Spoken:IsReadingBook`. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 
