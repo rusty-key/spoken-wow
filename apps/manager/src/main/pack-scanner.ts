@@ -18,6 +18,14 @@ interface InstalledStatus {
   version?: string
 }
 
+interface GameProbe {
+  index: number
+  addOnsPath: string
+  product: string
+  gameVersion?: string
+  writable: boolean
+}
+
 interface PackScanner {
   listLocal(dir: string): Promise<string>
   hashFiles(request: string): Promise<string>
@@ -26,6 +34,7 @@ interface PackScanner {
   DownloadIo: new () => NativeDownloadIo
   probeInstalled(addOns: string, products: string[][]): Promise<InstalledStatus[]>
   parseTocVersion(text: string): string | null
+  probeGameInstalls(candidates: { root: string; defaultProduct: string }[]): Promise<GameProbe[]>
 }
 
 const requireAddon = createRequire(import.meta.url)

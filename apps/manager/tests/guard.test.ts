@@ -6,7 +6,6 @@ import { isAllowedExternalUrl, isAllowedOpenPath, revealableZip } from '../src/m
 import {
   allowedFolders,
   canWrite,
-  canWriteQuick,
   ensureFreeSpace,
   findEntrySync,
   foldsCase,
@@ -136,15 +135,6 @@ describe('disk and write checks', () => {
     const dir = tmpDir()
     expect(await canWrite(path.join(dir, 'Interface', 'AddOns'))).toBe(true)
     expect(fs.readdirSync(dir)).toEqual([])
-  })
-
-  it('canWriteQuick checks access and creates nothing', async () => {
-    const dir = tmpDir()
-    expect(await canWriteQuick(path.join(dir, 'Interface', 'AddOns'))).toBe(true)
-    expect(fs.readdirSync(dir)).toEqual([])
-    write(path.join(dir, 'file.txt'), 'x')
-    expect(await canWriteQuick(path.join(dir, 'file.txt', 'sub'))).toBe(false)
-    expect(await canWriteQuick(path.join(dir, 'file.txt'))).toBe(false)
   })
 
   it('canWrite is false when the nearest existing path is a file', async () => {

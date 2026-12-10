@@ -152,6 +152,13 @@ both implementations return identical product statuses on 40 alternating runs pe
     npm run build:native
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-status.mjs 6d9581b33 "/path/to/catalog.json" "/path/to/Interface/AddOns"
 
+The game discovery benchmark compares scans over known candidate roots. Pass one or more live
+game roots or flavor folders. It includes a missing root and an incomplete install, checks
+that both scans find the same games and metadata, and runs 40 alternating trials.
+
+    npm run build:native
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron build/benchmark-games.mjs fad7b3e77 "/path/to/World of Warcraft"
+
 ## Where it keeps its data
 
 The data folder holds the settings, the record of what was installed, the downloads and the log:
