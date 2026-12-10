@@ -62,12 +62,15 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
 const slotsKey = Symbol.for("spoken.voice-slots");
 
 /**
+ * Counted in the language's own corpus: lines only a translation has, such as a contributed
+ * line English never had, would otherwise leave their voices at zero.
+ *
  * Tied to the catalogue's own array rather than memoised forever: the counts come from the
  * lines, and the lines are a table now -- an edit that moves a line to another voice moves
  * the counts with it. Per roster too, as each team's is its own instance.
  */
 export async function slots(lang: Lang): Promise<VoiceSlot[]> {
-  const lines = (await corpus()).lines;
+  const lines = (await corpus(lang)).lines;
   // A voice an admin just added is a slot before any line speaks in it.
   const roster = await loadRoster(lang);
   const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
