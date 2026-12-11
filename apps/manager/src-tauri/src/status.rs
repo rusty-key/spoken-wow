@@ -112,6 +112,41 @@ fn toc_version(add_ons: &Path, folder: &str) -> Option<String> {
     Version::parse(version).map(|_| version.to_owned())
 }
 
+fn pack_revision(add_ons: &Path, folder: &str) -> Option<String> {
+    if !safe_folder(folder) {
+        return None;
+    }
+    let bytes = read_local_file(
+        &add_ons
+            .join(".spoken-manager/packs")
+            .join(format!("{folder}.json")),
+        32 * 1024 * 1024,
+    )
+    .ok()?;
+    let record: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    if record["packId"].as_str() != Some(folder) || !record["files"].is_object() {
+        return None;
+    }
+    record["rev"].as_str().map(str::to_owned)
+}
+
+fn matches_pack_revisions(
+    add_ons: &Path,
+    folders: &[String],
+    revs: &str,
+    stored: &mut HashMap<String, Option<String>>,
+) -> bool {
+    let expected: Vec<_> = revs.split('+').collect();
+    folders.len() == expected.len()
+        && folders.iter().zip(expected).all(|(folder, rev)| {
+            stored
+                .entry(folder.clone())
+                .or_insert_with(|| pack_revision(add_ons, folder))
+                .as_deref()
+                == Some(rev)
+        })
+}
+
 fn statuses(
     game: &GameInstall,
     products: Vec<ProductFolders>,
@@ -123,6 +158,7 @@ fn statuses(
         linked(add_ons) == Some(true) || add_ons.parent().and_then(linked) == Some(true);
     let mut folders = HashMap::new();
     let mut versions = HashMap::new();
+    let mut revisions = HashMap::new();
     products
         .into_iter()
         .filter_map(|product| {
@@ -166,6 +202,14 @@ fn statuses(
                 InstallState::Linked
             } else if partial {
                 InstallState::Unknown
+            } else if let Some(revs) = latest.and_then(|r| r.tag.strip_prefix("channel/")) {
+                if installed_current == product.current.len()
+                    && matches_pack_revisions(add_ons, &product.current, revs, &mut revisions)
+                {
+                    InstallState::UpToDate
+                } else {
+                    InstallState::UpdateAvailable
+                }
             } else {
                 let installed = installed_version.as_deref().and_then(Version::parse);
                 let available = latest.and_then(|release| Version::parse(&release.version));
@@ -287,5 +331,38 @@ mod tests {
         fs::create_dir(checkout.join("Spoken")).unwrap();
         symlink(&checkout, &game.add_ons_path).unwrap();
         assert_eq!(inspect()[0].state, InstallState::Linked);
+    }
+
+    #[test]
+    fn each_channel_pack_uses_its_own_install_record() {
+        let (_dir, game) = fixture();
+        let records = game.add_ons_path.join(".spoken-manager/packs");
+        fs::create_dir_all(&records).unwrap();
+        let folders = [
+            "SpokenQuestsAudioAlliance".to_owned(),
+            "SpokenQuestsAudioShared".to_owned(),
+        ];
+        for (folder, rev) in folders.iter().zip(["20261211T000000Z", "20261210T000000Z"]) {
+            fs::write(
+                records.join(format!("{folder}.json")),
+                serde_json::json!({
+                    "packId": folder, "rev": rev, "files": {}
+                })
+                .to_string(),
+            )
+            .unwrap();
+        }
+        assert!(matches_pack_revisions(
+            &game.add_ons_path,
+            &folders,
+            "20261211T000000Z+20261210T000000Z",
+            &mut HashMap::new()
+        ));
+        assert!(!matches_pack_revisions(
+            &game.add_ons_path,
+            &folders,
+            "20261211T000000Z+20261211T000000Z",
+            &mut HashMap::new()
+        ));
     }
 }

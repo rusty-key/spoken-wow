@@ -3494,10 +3494,12 @@ dependencies = [
 name = "spoken-manager-tauri-preview"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "regex",
  "reqwest 0.12.28",
  "rfd",
+ "ring",
  "serde",
  "serde_json",
  "spoken-game-discovery",

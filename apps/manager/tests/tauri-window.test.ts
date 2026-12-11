@@ -4,7 +4,7 @@ import type { GameInstall } from '../src/shared/types'
 
 const invoke = vi.fn()
 const emptyCatalog = { fetchedAt: null, offline: false, releases: {} }
-const gameCalls = () => invoke.mock.calls.filter(([command]) => !['load_catalog', 'refresh_catalog'].includes(command))
+const gameCalls = () => invoke.mock.calls.filter(([command]) => !['load_channel', 'refresh_channel', 'load_catalog', 'refresh_catalog'].includes(command))
 const native = {
   toggleMaximize: vi.fn(),
   close: vi.fn(),
@@ -26,6 +26,7 @@ async function launch(userAgent: string): Promise<ManagerApi> {
     if (command === 'load_preferences') return { dataPath: '/preview-profile', settings: {} }
     if (command === 'product_statuses') return [{ productId: 'spoken', installedVersion: '9.8.7', state: 'unknown' }]
     if (command === 'load_catalog' || command === 'refresh_catalog') return emptyCatalog
+    if (command === 'load_channel' || command === 'refresh_channel') return null
   })
   await import('../src-tauri/entry')
   return window.manager!
@@ -81,11 +82,20 @@ describe('Tauri preview', () => {
       if (command === 'load_preferences') return { dataPath: '/preview-profile', settings: {} }
       if (command === 'refresh_catalog') return fresh
       if (command === 'load_catalog') return emptyCatalog
+      if (command === 'load_channel') return null
+      if (command === 'refresh_channel') return {
+        packs: { SpokenPlacesAudio_itIT: { lang: 'itIT', section: 'places', pack: null, team: null, authors: [] } },
+        languages: { itIT: { name: 'Italian', native: 'Italiano' } }
+      }
     })
     const listener = vi.fn()
     manager.onCatalogChanged(listener)
     expect((await manager.snapshot()).catalog).toEqual(emptyCatalog)
-    await vi.waitFor(() => expect(listener).toHaveBeenCalledWith(expect.objectContaining({ catalog: fresh })))
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledWith(expect.objectContaining({
+      catalog: fresh,
+      products: expect.arrayContaining([expect.objectContaining({ id: 'places-audio-itIT' })]),
+      languages: expect.arrayContaining([{ code: 'itIT', name: 'Italiano' }])
+    })))
   })
 
   it('reports a failed scan instead of substituting sample games', async () => {
