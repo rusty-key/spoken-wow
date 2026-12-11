@@ -64,6 +64,15 @@ export function SettingsPage(): ReactNode {
 function GamesSection(): ReactNode {
   const { state, actions } = useStore()
   const { add, scan, error, busy, scanning } = useAddGame()
+  const [removeError, setRemoveError] = useState('')
+  const removeGame = async (id: string): Promise<void> => {
+    setRemoveError('')
+    try {
+      await actions.removeGame(id)
+    } catch (error) {
+      setRemoveError(errorText(error))
+    }
+  }
   const [open, setOpen] = useState<Set<string>>(() => new Set(state.games.slice(0, 1).map((g) => g.id)))
   const allOpen = state.games.length > 0 && state.games.every((g) => open.has(g.id))
   const toggle = (id: string): void =>
@@ -111,7 +120,7 @@ function GamesSection(): ReactNode {
                         {S.common.open}
                       </button>
                       {g.source === 'manual' && (
-                        <button type="button" className="btn" onClick={() => void actions.removeGame(g.id)}>
+                        <button type="button" className="btn" onClick={() => void removeGame(g.id)}>
                           {S.common.remove}
                         </button>
                       )}
@@ -132,9 +141,9 @@ function GamesSection(): ReactNode {
           {S.empty.scan}
         </button>
       </div>
-      {error && (
+      {(error || removeError) && (
         <p className="text-error" role="alert">
-          {error}
+          {removeError || error}
         </p>
       )}
     </section>

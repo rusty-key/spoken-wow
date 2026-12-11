@@ -20,7 +20,21 @@ const home = mkdtempSync(join(tmpdir(), 'spoken-tauri-smoke-'))
 const root = join(home, 'Games/World of Warcraft/_forever_')
 mkdirSync(join(root, 'Interface'), { recursive: true })
 writeFileSync(join(root, '.build.info'), 'Product|Version\nwow_forever|1.60.0\n')
-const env = { ...process.env, HOME: home, WINEPREFIX: '', GDK_BACKEND: 'x11' }
+const config = join(home, 'config')
+const appConfig = join(config, 'one.rusty.spoken.manager.tauri-preview')
+const manualRoot = join(home, 'Custom/_classic_era_')
+mkdirSync(join(manualRoot, 'Interface'), { recursive: true })
+mkdirSync(appConfig, { recursive: true })
+writeFileSync(join(appConfig, 'game-folders.json'), JSON.stringify({ classic: manualRoot }))
+const env = {
+  ...process.env,
+  HOME: home,
+  XDG_CONFIG_HOME: config,
+  XDG_DATA_HOME: join(home, 'data'),
+  XDG_CACHE_HOME: join(home, 'cache'),
+  WINEPREFIX: '',
+  GDK_BACKEND: 'x11'
+}
 const wm = spawn('openbox', { stdio: 'inherit' })
 const preview = spawn(binary, {
   stdio: 'inherit',
@@ -77,6 +91,9 @@ try {
   await evaluate('void window.manager.snapshot().then(({ games }) => window.discoveredGames = games)')
   await waitFor('the real game path and version', () => evaluate(
     `window.discoveredGames?.some(game => game.root === ${JSON.stringify(root)} && game.gameVersion === '1.60.0')`
+  ))
+  await waitFor('the saved manual folder', () => evaluate(
+    `window.discoveredGames?.some(game => game.root === ${JSON.stringify(manualRoot)} && game.source === 'manual')`
   ))
   const original = await evaluate(size)
   const title = await evaluate(button + '.title')
