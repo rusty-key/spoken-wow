@@ -30,6 +30,13 @@ const manualRoot = join(home, 'Custom/_classic_era_')
 mkdirSync(join(manualRoot, 'Interface'), { recursive: true })
 mkdirSync(appConfig, { recursive: true })
 writeFileSync(join(appConfig, 'game-folders.json'), JSON.stringify({ classic: manualRoot }))
+writeFileSync(join(appConfig, 'github-releases.json'), JSON.stringify({
+  fetchedAt: '2026-01-01T00:00:00Z',
+  pages: [{ releases: [{
+    tag_name: 'spoken/v3.123.457',
+    assets: [{ name: 'Spoken-3.123.457.zip', size: 20, browser_download_url: 'https://github.com/example.zip' }]
+  }] }]
+}))
 const env = {
   ...process.env,
   HOME: home,
@@ -37,6 +44,10 @@ const env = {
   XDG_DATA_HOME: join(home, 'data'),
   XDG_CACHE_HOME: join(home, 'cache'),
   WINEPREFIX: '',
+  HTTPS_PROXY: 'http://127.0.0.1:1',
+  https_proxy: 'http://127.0.0.1:1',
+  NO_PROXY: '',
+  no_proxy: '',
   GDK_BACKEND: 'x11'
 }
 const wm = spawn('openbox', { stdio: 'inherit' })
@@ -113,6 +124,7 @@ try {
     'window.installed?.some(s => s.productId === "spoken" && s.installedVersion === "3.123.456") && window.installed.some(s => s.productId === "places-audio" && s.installedVersion === "2.123.456" && s.installedFolders.includes("SpokenZonesAudio"))'
   ))
   await waitFor('the installed addon version in the view', () => evaluate('document.body.innerText.includes("3.123.456")'))
+  await waitFor('the update from the cached release list in the view', () => evaluate('document.body.innerText.includes("3.123.457")'))
   const original = await evaluate(size)
   const title = await evaluate(button + '.title')
   await evaluate(button + '.click()')

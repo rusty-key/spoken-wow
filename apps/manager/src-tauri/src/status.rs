@@ -1,8 +1,13 @@
-use crate::games::Folders;
+use crate::{
+    catalog::{Catalog, Release, ReleaseCatalog},
+    games::Folders,
+    version::Version,
+};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use spoken_game_discovery::GameInstall;
 use std::{
+    cmp::Ordering,
     collections::HashMap,
     fs::{self, File},
     io::{self, Read},
@@ -14,9 +19,6 @@ use tauri::{async_runtime::spawn_blocking, State};
 static TOC_VERSION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?im)^[ \t]*##[ \t]*Version[ \t]*:[ \t]*([^\r\n]*?)[ \t]*\r?$").unwrap()
 });
-pub static VERSION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^v?([0-9]+(?:\.[0-9]+)*)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$").unwrap()
-});
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,13 +26,18 @@ pub struct ProductFolders {
     id: String,
     current: Vec<String>,
     legacy: Vec<String>,
+    require_all: bool,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 enum InstallState {
+    NotInstalled,
     Linked,
     Unknown,
+    UpToDate,
+    UpdateAvailable,
+    Ahead,
 }
 
 #[derive(Serialize)]
@@ -42,6 +49,8 @@ pub struct ProductStatus {
     #[serde(skip_serializing_if = "Option::is_none")]
     installed_version: Option<String>,
     installed_folders: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    latest: Option<Release>,
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {
@@ -100,10 +109,15 @@ fn toc_version(add_ons: &Path, folder: &str) -> Option<String> {
     let text = String::from_utf8_lossy(&bytes);
     let text = text.trim_start_matches('\u{feff}');
     let version = TOC_VERSION.captures(text)?.get(1)?.as_str();
-    VERSION.is_match(version.trim()).then(|| version.to_owned())
+    Version::parse(version).map(|_| version.to_owned())
 }
 
-fn statuses(game: &GameInstall, products: Vec<ProductFolders>) -> Vec<ProductStatus> {
+fn statuses(
+    game: &GameInstall,
+    products: Vec<ProductFolders>,
+    catalog: &Catalog,
+    include_prereleases: bool,
+) -> Vec<ProductStatus> {
     let add_ons = &game.add_ons_path;
     let root_link =
         linked(add_ons) == Some(true) || add_ons.parent().and_then(linked) == Some(true);
@@ -113,36 +127,65 @@ fn statuses(game: &GameInstall, products: Vec<ProductFolders>) -> Vec<ProductSta
         .into_iter()
         .filter_map(|product| {
             let mut installed_folders = Vec::new();
-            let mut any_link = root_link;
+            let mut any_link = false;
             for folder in product
                 .current
-                .into_iter()
-                .chain(product.legacy)
+                .iter()
+                .chain(&product.legacy)
                 .filter(|f| safe_folder(f))
             {
                 if let Some(is_link) = *folders
                     .entry(folder.clone())
-                    .or_insert_with(|| linked(&add_ons.join(&folder)))
+                    .or_insert_with(|| linked(&add_ons.join(folder)))
                 {
-                    any_link |= is_link;
-                    installed_folders.push(folder);
+                    any_link |= root_link || is_link;
+                    installed_folders.push(folder.clone());
                 }
             }
-            let first = installed_folders.first()?;
-            let installed_version = versions
-                .entry(first.clone())
-                .or_insert_with(|| toc_version(add_ons, first))
-                .clone();
+            if installed_folders.is_empty() && !catalog.has_releases(&product.id) {
+                return None;
+            }
+            let installed_version = installed_folders.first().and_then(|first| {
+                versions
+                    .entry(first.clone())
+                    .or_insert_with(|| toc_version(add_ons, first))
+                    .clone()
+            });
+            let latest = catalog.latest(&product.id, include_prereleases);
+            let installed_current = product
+                .current
+                .iter()
+                .filter(|f| installed_folders.contains(f))
+                .count();
+            let partial = product.require_all
+                && installed_current > 0
+                && installed_current < product.current.len();
+            let state = if installed_folders.is_empty() {
+                InstallState::NotInstalled
+            } else if any_link {
+                InstallState::Linked
+            } else if partial {
+                InstallState::Unknown
+            } else {
+                let installed = installed_version.as_deref().and_then(Version::parse);
+                let available = latest.and_then(|release| Version::parse(&release.version));
+                match installed
+                    .zip(available)
+                    .map(|(left, right)| left.compare(&right))
+                {
+                    Some(Ordering::Less) => InstallState::UpdateAvailable,
+                    Some(Ordering::Equal) => InstallState::UpToDate,
+                    Some(Ordering::Greater) => InstallState::Ahead,
+                    None => InstallState::Unknown,
+                }
+            };
             Some(ProductStatus {
                 game_id: game.id.clone(),
                 product_id: product.id,
-                state: if any_link {
-                    InstallState::Linked
-                } else {
-                    InstallState::Unknown
-                },
+                state,
                 installed_version,
                 installed_folders,
+                latest: latest.cloned(),
             })
         })
         .collect()
@@ -152,12 +195,15 @@ fn statuses(game: &GameInstall, products: Vec<ProductFolders>) -> Vec<ProductSta
 pub async fn product_statuses(
     game_id: String,
     products: Vec<ProductFolders>,
+    include_prereleases: bool,
     folders: State<'_, Folders>,
+    catalog: State<'_, ReleaseCatalog>,
 ) -> Result<Vec<ProductStatus>, String> {
     let game = folders
         .game(&game_id)
         .ok_or("That game is not in the list any more.")?;
-    spawn_blocking(move || statuses(&game, products))
+    let catalog = catalog.current();
+    spawn_blocking(move || statuses(&game, products, &catalog, include_prereleases))
         .await
         .map_err(|e| e.to_string())
 }
@@ -180,6 +226,7 @@ mod tests {
             id: id.into(),
             current: current.iter().map(|s| (*s).into()).collect(),
             legacy: legacy.iter().map(|s| (*s).into()).collect(),
+            require_all: current.len() > 1,
         }
     }
 
@@ -204,6 +251,8 @@ mod tests {
                 product("absent", &["SpokenBossesAudio"], &[]),
                 product("invalid", &["Spoken/..", ".."], &[]),
             ],
+            &Catalog::default(),
+            false,
         );
         assert_eq!(result.len(), 3);
         assert_eq!(
@@ -224,7 +273,14 @@ mod tests {
         fs::create_dir(&checkout).unwrap();
         let spoken = game.add_ons_path.join("Spoken");
         symlink(&checkout, &spoken).unwrap();
-        let inspect = || statuses(&game, vec![product("spoken", &["Spoken"], &[])]);
+        let inspect = || {
+            statuses(
+                &game,
+                vec![product("spoken", &["Spoken"], &[])],
+                &Catalog::default(),
+                false,
+            )
+        };
         assert_eq!(inspect()[0].state, InstallState::Linked);
         fs::remove_file(spoken).unwrap();
         fs::remove_dir(&game.add_ons_path).unwrap();

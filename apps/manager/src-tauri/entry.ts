@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createMockApi } from '../src/renderer/src/mock/api'
 import type { ManagerApi } from '../src/shared/api'
-import type { Catalog, CommunityCatalog, GameInstall, ProductStatus, Snapshot } from '../src/shared/types'
+import type { Catalog, CatalogUpdate, CommunityCatalog, GameInstall, ProductStatus, Snapshot } from '../src/shared/types'
 import { LANGUAGES, PRODUCTS, SPOKEN_FOLDERS } from '../src/shared/products'
 
 const nativeWindow = getCurrentWindow()
@@ -19,11 +19,18 @@ const sample = createMockApi(platform, {
   save: (settings) => invoke<void>('save_preferences', { settings })
 })
 
-const catalog: Catalog = { fetchedAt: null, offline: false, releases: {} }
 const community: CommunityCatalog = { fetchedAt: null, offline: false, packs: [] }
+const catalogProducts = PRODUCTS.map(({ id, tagPrefix, assetPattern, legacy }) => ({ id, tagPrefix, assetPattern, legacy }))
 const productFolders = PRODUCTS.map(({ id, folders, legacy }) => ({
-  id, current: folders ?? SPOKEN_FOLDERS, legacy: legacy?.folders ?? []
+  id, current: folders ?? SPOKEN_FOLDERS, legacy: legacy?.folders ?? [], requireAll: (folders?.length ?? 0) > 1
 }))
+const catalogListeners = new Set<(update: CatalogUpdate) => void>()
+let includePrereleases = false
+let checkedOnStart = false
+
+async function refreshCatalog(force = false): Promise<Catalog> {
+  return invoke<Catalog>('refresh_catalog', { products: catalogProducts, force })
+}
 
 async function unavailable(): Promise<never> {
   throw new Error('This Tauri preview can only read installed addons and voice packs.')
@@ -32,11 +39,31 @@ async function unavailable(): Promise<never> {
 const manager: ManagerApi = {
   ...sample,
   async snapshot() {
-    return { ...await sample.snapshot(), catalog, community, products: PRODUCTS, languages: LANGUAGES }
+    const snapshot = await sample.snapshot()
+    includePrereleases = snapshot.settings.includePrereleases
+    const catalog = await invoke<Catalog>('load_catalog', { products: catalogProducts })
+    if (!checkedOnStart && snapshot.settings.checkOnStart) {
+      checkedOnStart = true
+      setTimeout(() => {
+        void refreshCatalog().then((next) => {
+          for (const listener of catalogListeners) listener({ catalog: next, products: PRODUCTS, languages: LANGUAGES })
+        }).catch((error: unknown) => console.error('Could not refresh releases', error))
+      }, 0)
+    }
+    return { ...snapshot, catalog, community, products: PRODUCTS, languages: LANGUAGES }
   },
-  refreshCatalog: async () => catalog,
+  refreshCatalog,
+  onCatalogChanged(listener) {
+    catalogListeners.add(listener)
+    return () => { catalogListeners.delete(listener) }
+  },
   refreshCommunity: async () => community,
-  statuses: (gameId) => invoke<ProductStatus[]>('product_statuses', { gameId, products: productFolders }),
+  statuses: (gameId) => invoke<ProductStatus[]>('product_statuses', { gameId, products: productFolders, includePrereleases }),
+  async setSettings(patch) {
+    const settings = await sample.setSettings(patch)
+    includePrereleases = settings.includePrereleases
+    return settings
+  },
   install: unavailable,
   uninstall: unavailable,
   windowMinimize: () => invoke('minimize_preview'),
