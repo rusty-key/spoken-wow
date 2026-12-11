@@ -111,6 +111,11 @@ On Linux, install an AppIndicator library to test Minimize to Tray. On Windows o
 setting and click Minimize in the Manager title bar. Restore the window from the tray menu or run
 `npm run preview:tauri` again.
 
+Run `npm run build:tauri` to compile the preview without opening it. On Linux with Xvfb, xauth, xprop,
+Openbox and D-Bus installed, run `npm run smoke:tauri` after the build. It starts a private display
+and session bus, checks maximize and restore, then hides the window in the tray and starts a
+second copy to verify that the original window returns.
+
 ## Build the installers
 
 Each installer is built on its own system, because electron-builder cannot make a macOS app on
