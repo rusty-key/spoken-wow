@@ -19,7 +19,10 @@ async function launch(userAgent: string): Promise<ManagerApi> {
   vi.stubGlobal('location', { search: '' })
   vi.stubGlobal('document', new EventTarget())
   vi.stubGlobal('window', new EventTarget())
-  invoke.mockImplementation(async (command) => command === 'scan_games' ? [] : undefined)
+  invoke.mockImplementation(async (command) => {
+    if (command === 'scan_games') return []
+    if (command === 'load_preferences') return { dataPath: '/preview-profile', settings: {} }
+  })
   await import('../src-tauri/entry')
   return window.manager!
 }
@@ -43,7 +46,7 @@ describe('Tauri preview', () => {
     expect(await manager.statuses(game.id)).not.toHaveLength(0)
     expect(await manager.scanGames()).toEqual([])
     expect((await manager.snapshot()).games).toEqual([])
-    expect(invoke.mock.calls).toEqual([['scan_games'], ['scan_games']])
+    expect(invoke.mock.calls).toEqual([['scan_games'], ['load_preferences'], ['scan_games']])
   })
 
   it('adds and removes the selected folder using native calls', async () => {
@@ -56,7 +59,7 @@ describe('Tauri preview', () => {
     expect((await manager.snapshot()).games).toEqual([manual])
     expect(await manager.removeGame(game.id)).toEqual([])
     expect(invoke.mock.calls).toEqual([
-      ['scan_games'], ['pick_folder'], ['add_game', { path: game.root }], ['remove_game', { id: game.id }]
+      ['scan_games'], ['load_preferences'], ['pick_folder'], ['add_game', { path: game.root }], ['remove_game', { id: game.id }]
     ])
   })
 
@@ -67,20 +70,37 @@ describe('Tauri preview', () => {
     expect((await manager.snapshot()).games).toEqual([])
   })
   it.each([
-    ['X11 Linux', 'linux', '/home/hello/.config/Spoken Manager'],
-    ['Macintosh', 'darwin', '/Users/hello/Library/Application Support/Spoken Manager'],
-    ['Windows NT', 'win32', 'C:\\Users\\hello\\AppData\\Roaming\\Spoken Manager']
-  ])('uses the %s platform for the title bar and sample settings folder', async (agent, platform, dataPath) => {
+    ['X11 Linux', 'linux'],
+    ['Macintosh', 'darwin'],
+    ['Windows NT', 'win32']
+  ])('uses the %s platform for the title bar and shows the native data path', async (agent, platform) => {
     const manager = await launch(agent)
-    expect(await manager.snapshot()).toMatchObject({ platform, dataPath })
+    expect(await manager.snapshot()).toMatchObject({ platform, dataPath: '/preview-profile' })
   })
 
-  it('keeps the tray setting off when native tray creation fails', async () => {
+  it('keeps the current settings when native save fails', async () => {
     const manager = await launch('Windows NT')
-    invoke.mockRejectedValueOnce(new Error('No tray'))
-    await expect(manager.setSettings({ minimizeToTray: true })).rejects.toThrow('No tray')
-    expect(invoke).toHaveBeenCalledWith('set_preview_tray', { enabled: true })
+    await manager.snapshot()
+    invoke.mockRejectedValueOnce(new Error('Could not save'))
+    await expect(manager.setSettings({ minimizeToTray: true })).rejects.toThrow('Could not save')
+    expect(invoke).toHaveBeenCalledWith('save_preferences', { settings: expect.objectContaining({ minimizeToTray: true }) })
     expect((await manager.snapshot()).settings.minimizeToTray).toBe(false)
+    await expect(manager.setSettings({ minimizeToTray: true })).resolves.toMatchObject({ minimizeToTray: true })
+  })
+
+  it('merges saved preferences with defaults and serializes overlapping writes', async () => {
+    const manager = await launch('X11 Linux')
+    invoke.mockResolvedValueOnce([]).mockResolvedValueOnce({
+      dataPath: '/preview-profile', settings: { uiLanguage: 'zhCN', checkOnStart: 'invalid' }
+    })
+    expect((await manager.snapshot()).settings).toMatchObject({ uiLanguage: 'zhCN', checkOnStart: true })
+    await Promise.all([
+      manager.setSettings({ lastGameId: game.id }),
+      manager.setSettings({ minimizeToTray: true })
+    ])
+    const settings = expect.objectContaining({ uiLanguage: 'zhCN', lastGameId: game.id, minimizeToTray: true })
+    expect(invoke).toHaveBeenLastCalledWith('save_preferences', { settings })
+    expect((await manager.snapshot()).settings).toEqual(settings)
   })
 
   it('ignores a late resize after the controls unmount', async () => {

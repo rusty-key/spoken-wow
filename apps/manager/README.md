@@ -106,7 +106,9 @@ Install the [Tauri 2 build prerequisites](https://v2.tauri.app/start/prerequisit
 From `apps/manager`, run `npm ci` and then `npm run preview:tauri`. This opens the existing Manager
 screens in your system WebView and detects local World of Warcraft installations. Use **Add Game
 Folder** for a custom install location. The preview saves manually added folders between launches.
-The catalog, addon operations and settings are simulated.
+Manager preferences are saved in the preview profile. The catalog, addon operations, sharing,
+Manager updates and launch at login are simulated. The preview keeps its network proxy setting
+for the current session.
 
 On Linux, install an AppIndicator library to test Minimize to Tray. On Windows or Linux, enable the
 setting and click Minimize in the Manager title bar. Restore the window from the tray menu or run
