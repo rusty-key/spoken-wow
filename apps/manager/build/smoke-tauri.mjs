@@ -1,7 +1,9 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const binary = resolve(process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'debug/spoken-manager-tauri-preview')
@@ -14,10 +16,15 @@ await once(local, 'listening')
 const host = '127.0.0.1:' + local.address().port
 local.close()
 
+const home = mkdtempSync(join(tmpdir(), 'spoken-tauri-smoke-'))
+const root = join(home, 'Games/World of Warcraft/_forever_')
+mkdirSync(join(root, 'Interface'), { recursive: true })
+writeFileSync(join(root, '.build.info'), 'Product|Version\nwow_forever|1.60.0\n')
+const env = { ...process.env, HOME: home, WINEPREFIX: '', GDK_BACKEND: 'x11' }
 const wm = spawn('openbox', { stdio: 'inherit' })
 const preview = spawn(binary, {
   stdio: 'inherit',
-  env: { ...process.env, GDK_BACKEND: 'x11', WEBKIT_INSPECTOR_HTTP_SERVER: host }
+  env: { ...env, WEBKIT_INSPECTOR_HTTP_SERVER: host }
 })
 
 async function waitFor(label, check) {
@@ -64,6 +71,13 @@ try {
   const button = 'document.querySelectorAll(".win-btn")[1]'
   const size = 'JSON.stringify([innerWidth, innerHeight])'
   await waitFor('the Manager title bar', () => managedWindows().length === 1 && evaluate(button + ' !== undefined'))
+  await waitFor('the discovered Forever install', () => evaluate(
+    'Boolean(document.querySelector(\'.strip-tile[aria-label="WoW: Forever"]\'))'
+  ))
+  await evaluate('void window.manager.snapshot().then(({ games }) => window.discoveredGames = games)')
+  await waitFor('the real game path and version', () => evaluate(
+    `window.discoveredGames?.some(game => game.root === ${JSON.stringify(root)} && game.gameVersion === '1.60.0')`
+  ))
   const original = await evaluate(size)
   const title = await evaluate(button + '.title')
   await evaluate(button + '.click()')
@@ -74,11 +88,12 @@ try {
   await evaluate('void window.manager.setSettings({ minimizeToTray: true }).then(() => document.querySelector(".win-btn").click())')
   // An ordinary minimized window stays in the window manager's client list.
   await waitFor('minimize to tray', () => !managedWindows().length && evaluate('document.hidden'))
-  execFileSync(binary, { timeout: 10000, env: { ...process.env, GDK_BACKEND: 'x11' } })
+  execFileSync(binary, { timeout: 10000, env })
   await waitFor('the original window to return', () => managedWindows().length === 1 && evaluate('!document.hidden'))
-  console.log('Preview maximized, restored, hid in the tray and reopened.')
+  console.log('Preview discovered the fixture, maximized, restored, hid in the tray and reopened.')
 } finally {
   socket?.close()
   preview.kill()
   wm.kill()
+  rmSync(home, { recursive: true, force: true })
 }

@@ -104,8 +104,9 @@ You need Node 22 and npm. Work in this folder (`apps/manager/`):
 
 Install the [Tauri 2 build prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
 From `apps/manager`, run `npm ci` and then `npm run preview:tauri`. This opens the existing Manager
-screens with sample data in your system WebView. The preview has its own app identifier and uses
-in-memory settings and game data.
+screens in your system WebView and detects local World of Warcraft installations. Use **Add Game
+Folder** for a custom install location. The preview does not modify the game. Manual selections
+last until the app closes. The catalog, addon operations and settings are simulated.
 
 On Linux, install an AppIndicator library to test Minimize to Tray. On Windows or Linux, enable the
 setting and click Minimize in the Manager title bar. Restore the window from the tray menu or run
@@ -113,12 +114,12 @@ setting and click Minimize in the Manager title bar. Restore the window from the
 
 Run `npm run build:tauri` to compile the preview without opening it. On Linux with Xvfb, xauth, xprop,
 Openbox and D-Bus installed, run `npm run smoke:tauri` after the build. It starts a private display
-and session bus, checks maximize and restore, then hides the window in the tray and starts a
-second copy to verify that the original window returns.
+and session bus, checks discovery against a test install, then exercises maximize, restore and
+tray behavior.
 
 To try the preview on another Linux desktop, install the Tauri 2 CLI with
 `cargo install tauri-cli --version "^2" --locked` and run `npm run appimage:tauri`.
-The AppImage in `src-tauri/target/release/bundle/appimage/` uses the same sample data.
+The AppImage in `src-tauri/target/release/bundle/appimage/` runs the same preview.
 It has its own name and does not install or update the released Manager.
 
 ## Build the installers

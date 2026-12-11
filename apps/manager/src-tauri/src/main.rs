@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod games;
+
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
@@ -75,6 +77,7 @@ fn minimize_preview(window: WebviewWindow) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .manage(games::Folders::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_preview(app)
         }))
@@ -103,7 +106,14 @@ fn main() {
             builder.build()?.show()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![set_preview_tray, minimize_preview])
+        .invoke_handler(tauri::generate_handler![
+            set_preview_tray,
+            minimize_preview,
+            games::scan_games,
+            games::pick_folder,
+            games::add_game,
+            games::remove_game
+        ])
         .run(tauri::generate_context!())
         .expect("could not run the Spoken Manager Tauri preview");
 }

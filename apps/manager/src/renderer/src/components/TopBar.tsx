@@ -180,6 +180,9 @@ export function Banners(): ReactNode {
   const { updater, catalog } = state
   return (
     <>
+      {document.body.classList.contains('tauri-preview') && (
+        <div className="banner banner-info">Preview · Game folders are real. Addon activity and settings are simulated.</div>
+      )}
       {catalog.offline && (
         <div className="banner banner-warn" role="status">
           {S.banners.offline}
