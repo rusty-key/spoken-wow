@@ -12,6 +12,8 @@ fn main() {
         "refresh_catalog",
         "load_channel",
         "refresh_channel",
+        "start_job",
+        "cancel_job",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("could not build the Tauri preview permissions");

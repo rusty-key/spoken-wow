@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const binary = resolve(process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'debug/spoken-manager-tauri-preview')
 const liveCatalog = process.env.SPOKEN_TAURI_SMOKE_LIVE_CATALOG === '1'
+const liveJobs = process.env.SPOKEN_TAURI_SMOKE_LIVE_JOBS === '1'
 function managedWindows() {
   return execFileSync('xprop', ['-root', '_NET_CLIENT_LIST'], { encoding: 'utf8' }).match(/0x[\da-f]+/gi) ?? []
 }
@@ -61,8 +62,8 @@ const startPreview = () => spawn(binary, {
 })
 let preview = startPreview()
 
-async function waitFor(label, check) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+async function waitFor(label, check, attempts = 100) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (preview.exitCode !== null || preview.signalCode) throw new Error('Preview exited during ' + label)
     const result = await check()
     if (result) return result
@@ -145,6 +146,38 @@ try {
     await waitFor('the offline catalog retained after a failed refresh', () => evaluate(
       'window.refreshedCatalog?.offline && window.refreshedCatalog?.releases.spoken?.[0]?.version === "3.123.457"'
     ))
+  }
+  if (liveJobs) {
+    const releases = await evaluate('window.refreshedCatalog.releases.spoken.filter(r => !r.prerelease).map(r => r.version)')
+    if (releases.length < 2) throw new Error('The ZIP smoke needs two stable Spoken releases.')
+    const [latest, previous] = releases
+    const manualAddons = join(manualRoot, 'Interface/AddOns')
+    const toc = join(manualAddons, 'Spoken/Spoken.toc')
+    await evaluate('window.smokeJobs = []; window.manager.onJob(job => window.smokeJobs.push(job)); window.testGameId = window.discoveredGames.find(g => g.source === "manual").id; true')
+    const run = async (label, expression) => {
+      await evaluate(`window.smokeJobs = []; window.smokeFailure = null; void (${expression}).catch(e => window.smokeFailure = String(e))`)
+      const terminal = await waitFor(label, () => evaluate(
+        'window.smokeFailure || window.smokeJobs.find(j => ["done","error","cancelled"].includes(j.phase))'
+      ), 220)
+      if (terminal.phase !== 'done') throw new Error(label + ' failed: ' + (terminal.message ?? terminal))
+      return evaluate('window.smokeJobs.map(job => job.phase)')
+    }
+    const phases = await run('install the earlier ZIP', `window.manager.install(window.testGameId, "spoken", { version: ${JSON.stringify(previous)} })`)
+    if (!['downloading', 'verifying', 'extracting', 'installing'].every(phase => phases.includes(phase))) {
+      throw new Error('The installation did not report its progress phases.')
+    }
+    if (!readFileSync(toc, 'utf8').includes(previous)) throw new Error('The earlier release was not installed.')
+    await run('update Spoken from GitHub', 'window.manager.install(window.testGameId, "spoken")')
+    const updatedToc = readFileSync(toc, 'utf8')
+    if (!updatedToc.includes(latest)) throw new Error('The latest release was not installed.')
+    writeFileSync(toc, 'broken TOC')
+    await run('repair the installed release', 'window.manager.install(window.testGameId, "spoken", { repair: true })')
+    if (readFileSync(toc, 'utf8') !== updatedToc) throw new Error('Repair did not restore the installed release.')
+    await run('uninstall Spoken', 'window.manager.uninstall(window.testGameId, "spoken")')
+    const work = join(manualAddons, '.spoken-manager/tauri')
+    if (existsSync(toc) || !readdirSync(work).some(name => existsSync(join(work, name, 'old/addons/Spoken/Spoken.toc')))) {
+      throw new Error('Uninstall did not move the previous addon to a backup.')
+    }
   }
   const original = await evaluate(size)
   const title = await evaluate(button + '.title')

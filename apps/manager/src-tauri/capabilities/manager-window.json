@@ -19,6 +19,8 @@
     "allow-load-catalog",
     "allow-refresh-catalog",
     "allow-load-channel",
-    "allow-refresh-channel"
+    "allow-refresh-channel",
+    "allow-start-job",
+    "allow-cancel-job"
   ]
 }

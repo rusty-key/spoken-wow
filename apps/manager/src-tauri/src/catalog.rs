@@ -48,10 +48,10 @@ pub struct Release {
     published_at: String,
     notes: String,
     asset_name: String,
-    asset_size: u64,
-    asset_url: String,
+    pub asset_size: u64,
+    pub asset_url: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    digest: Option<String>,
+    pub digest: Option<String>,
     html_url: String,
 }
 
@@ -63,6 +63,8 @@ pub struct Catalog {
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
     releases: BTreeMap<String, Vec<Release>>,
+    #[serde(skip)]
+    replaced_releases: BTreeMap<String, Vec<Release>>,
 }
 
 impl Catalog {
@@ -75,6 +77,15 @@ impl Catalog {
             .get(id)?
             .iter()
             .find(|r| include_prereleases || !r.prerelease)
+    }
+
+    pub fn release(&self, id: &str, version: &str) -> Option<&Release> {
+        self.releases
+            .get(id)
+            .into_iter()
+            .flatten()
+            .chain(self.replaced_releases.get(id).into_iter().flatten())
+            .find(|release| release.version == version)
     }
 }
 
@@ -250,6 +261,7 @@ fn build_catalog(
         offline: error.is_some(),
         error,
         releases,
+        replaced_releases: BTreeMap::new(),
     }
 }
 
@@ -400,6 +412,11 @@ fn with_channel(
         else {
             continue;
         };
+        if let Some(replaced) = catalog.releases.remove(&product.id) {
+            catalog
+                .replaced_releases
+                .insert(product.id.clone(), replaced);
+        }
         catalog.releases.insert(
             product.id.clone(),
             vec![Release {
