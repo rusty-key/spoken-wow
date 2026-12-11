@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -36,10 +36,11 @@ const env = {
   GDK_BACKEND: 'x11'
 }
 const wm = spawn('openbox', { stdio: 'inherit' })
-const preview = spawn(binary, {
+const startPreview = () => spawn(binary, {
   stdio: 'inherit',
   env: { ...env, WEBKIT_INSPECTOR_HTTP_SERVER: host }
 })
+let preview = startPreview()
 
 async function waitFor(label, check) {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -52,7 +53,7 @@ async function waitFor(label, check) {
 }
 
 let socket
-try {
+async function connectInspector() {
   const path = await waitFor('WebKit', async () => {
     const page = await fetch('http://' + host).catch(() => null)
     return page && (await page.text()).match(/\/socket\/\d+\/\d+\/WebPage/)?.[0]
@@ -82,6 +83,11 @@ try {
     return reply.result.result.value
   }
 
+  return evaluate
+}
+
+try {
+  let evaluate = await connectInspector()
   const button = 'document.querySelectorAll(".win-btn")[1]'
   const size = 'JSON.stringify([innerWidth, innerHeight])'
   await waitFor('the Manager title bar', () => managedWindows().length === 1 && evaluate(button + ' !== undefined'))
@@ -102,12 +108,28 @@ try {
   await evaluate(button + '.click()')
   await waitFor('restore', async () => await evaluate(size) === original && await evaluate(button + '.title') === title)
 
-  await evaluate('void window.manager.setSettings({ minimizeToTray: true }).then(() => document.querySelector(".win-btn").click())')
+  await evaluate('void window.manager.setSettings({ minimizeToTray: true, includePrereleases: true }).then(() => document.querySelector(".win-btn").click())')
   // An ordinary minimized window stays in the window manager's client list.
   await waitFor('minimize to tray', () => !managedWindows().length && evaluate('document.hidden'))
   execFileSync(binary, { timeout: 10000, env })
   await waitFor('the original window to return', () => managedWindows().length === 1 && evaluate('!document.hidden'))
-  console.log('Preview discovered the fixture, maximized, restored, hid in the tray and reopened.')
+
+  const saved = JSON.parse(readFileSync(join(appConfig, 'settings.json'), 'utf8'))
+  if (!saved.minimizeToTray || !saved.includePrereleases) throw new Error('Settings were not saved')
+  socket.close()
+  const stopped = once(preview, 'exit')
+  preview.kill()
+  await stopped
+  preview = startPreview()
+  evaluate = await connectInspector()
+  await waitFor('the game list after restart', () => evaluate('Boolean(document.querySelector(\'.strip-tile[aria-label="WoW: Forever"]\'))'))
+  await evaluate('void window.manager.snapshot().then(({ settings }) => window.restoredSettings = settings)')
+  await waitFor('the saved preferences after restart', () => evaluate(
+    'window.restoredSettings?.minimizeToTray && window.restoredSettings?.includePrereleases'
+  ))
+  await evaluate('document.querySelector(".win-btn").click()')
+  await waitFor('the restored tray behavior', () => !managedWindows().length && evaluate('document.hidden'))
+  console.log('Preview discovered installs, restored preferences after restart and minimized to the tray.')
 } finally {
   socket?.close()
   preview.kill()

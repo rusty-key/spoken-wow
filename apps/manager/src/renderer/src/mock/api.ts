@@ -3,6 +3,7 @@
 import type { AddGameResult, InstallOptions, ManagerApi, UpdaterState } from '@shared/api'
 import { LANGUAGES, productById, languageFolders, languagesFor, packFolder, productsFor, SPOKEN_FOLDERS, type ChannelListing } from '@shared/products'
 import type { Catalog, ChannelTeam, CommunityCatalog, CommunityPack, Section, ContributorView, GameInstall, JobProgress, Product, PublishResult, ProductStatus, ReleaseInfo, ReleaseRow, Settings, SharingStatus, Snapshot } from '@shared/types'
+import { sanitizeSettings } from '@shared/settings'
 import { DEFAULT_SETTINGS, FLAVOR_FOLDER_LIST, QUESTS_SIDES, communityFolder } from '@shared/types'
 import { compareVersions } from '@shared/version'
 
@@ -253,6 +254,11 @@ const WOW = 'C:\\Program Files (x86)\\World of Warcraft'
 const PICKS = ['D:\\Games\\WoW\\_classic_era_', 'C:\\Users\\hello\\Documents']
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
+interface Preferences {
+  load(): Promise<{ dataPath: string; settings: unknown }>
+  save(settings: Settings): Promise<void>
+}
+
 interface GameDiscovery {
   scan(): Promise<GameInstall[]>
   pick(): Promise<string | null>
@@ -260,7 +266,7 @@ interface GameDiscovery {
   remove(id: string): Promise<void>
 }
 
-export function createMockApi(nativePlatform?: Snapshot['platform'], discovery?: GameDiscovery): ManagerApi {
+export function createMockApi(nativePlatform?: Snapshot['platform'], discovery?: GameDiscovery, preferences?: Preferences): ManagerApi {
   const q = new URLSearchParams(location.search)
   const empty = q.has('empty') && q.get('empty') !== 'packs'
   const offline = q.has('offline')
@@ -304,6 +310,22 @@ export function createMockApi(nativePlatform?: Snapshot['platform'], discovery?:
     ...DEFAULT_SETTINGS,
     lastGameId: forever?.id ?? '',
     ...(sharingParam === 'on' || sharingParam === 'off' ? { sharing: sharingParam } : {})
+  }
+  const sampleDataPath = platform === 'darwin' ? '/Users/hello/Library/Application Support/Spoken Manager'
+    : platform === 'linux' ? '/home/hello/.config/Spoken Manager'
+    : 'C:\\Users\\hello\\AppData\\Roaming\\Spoken Manager'
+  let preferenceLoad: Promise<string> | undefined
+  let preferenceChange = Promise.resolve()
+  function loadPreferences(): Promise<string> {
+    if (!preferences) return Promise.resolve(sampleDataPath)
+    preferenceLoad ??= preferences.load().then((saved) => {
+      settings = sanitizeSettings(saved.settings, settings)
+      return saved.dataPath
+    }).catch((error: unknown) => {
+      preferenceLoad = undefined
+      throw error
+    })
+    return preferenceLoad
   }
   let sharingStatus: SharingStatus = { sending: false, ...(sharingParam === 'on' ? { lastSent: { at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(), count: 37 } } : {}) }
   const sharingListeners = new Set<(s: SharingStatus) => void>()
@@ -503,7 +525,9 @@ export function createMockApi(nativePlatform?: Snapshot['platform'], discovery?:
       } else {
         await sleep(250)
       }
-      return { games, settings, sharingStatus, catalog: catalog(), community: community(), products, languages: languagesFor(listing), appVersion: '0.1.0', platform, dataPath: platform === 'darwin' ? '/Users/hello/Library/Application Support/Spoken Manager' : platform === 'linux' ? '/home/hello/.config/Spoken Manager' : 'C:\\Users\\hello\\AppData\\Roaming\\Spoken Manager' }
+      await preferenceChange
+      const dataPath = await loadPreferences()
+      return { games, settings, sharingStatus, catalog: catalog(), community: community(), products, languages: languagesFor(listing), appVersion: '0.1.0', platform, dataPath }
     },
     async scanGames() {
       if (discovery) return updateGames(async () => {
@@ -579,7 +603,18 @@ export function createMockApi(nativePlatform?: Snapshot['platform'], discovery?:
       running.get(jobId)?.cancel()
     },
     async setSettings(patch) {
-      if (patch.downloadsPath && /[<>"|?*]/.test(patch.downloadsPath)) throw new Error('That folder name has characters Windows does not allow. Pick another folder.')
+      if ((!preferences || platform === 'win32') && patch.downloadsPath && /[<>"|?*]/.test(patch.downloadsPath)) throw new Error('That folder name has characters Windows does not allow. Pick another folder.')
+      if (preferences) {
+        const save = preferenceChange.then(async () => {
+          await loadPreferences()
+          const next = sanitizeSettings(patch, settings)
+          await preferences.save(next)
+          settings = next
+          return next
+        })
+        preferenceChange = save.then(() => undefined, () => undefined)
+        return save
+      }
       settings = { ...settings, ...patch }
       return settings
     },

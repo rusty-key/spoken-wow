@@ -1,7 +1,8 @@
 fn main() {
     let manifest = tauri_build::AppManifest::new().commands(&[
-        "set_preview_tray",
         "minimize_preview",
+        "load_preferences",
+        "save_preferences",
         "scan_games",
         "pick_folder",
         "add_game",

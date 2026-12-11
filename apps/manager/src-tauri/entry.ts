@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createMockApi } from '../src/renderer/src/mock/api'
 import type { ManagerApi } from '../src/shared/api'
-import type { GameInstall } from '../src/shared/types'
+import type { GameInstall, Snapshot } from '../src/shared/types'
 
 const nativeWindow = getCurrentWindow()
 const platform = navigator.userAgent.includes('Macintosh') ? 'darwin'
@@ -13,16 +13,13 @@ const sample = createMockApi(platform, {
   pick: () => invoke<string | null>('pick_folder'),
   add: (path) => invoke<GameInstall[]>('add_game', { path }),
   remove: (id) => invoke<void>('remove_game', { id })
+}, {
+  load: () => invoke<Pick<Snapshot, 'dataPath'> & { settings: unknown }>('load_preferences'),
+  save: (settings) => invoke<void>('save_preferences', { settings })
 })
 
 const manager: ManagerApi = {
   ...sample,
-  async setSettings(patch) {
-    if (patch.minimizeToTray !== undefined) {
-      await invoke('set_preview_tray', { enabled: patch.minimizeToTray })
-    }
-    return sample.setSettings(patch)
-  },
   windowMinimize: () => invoke('minimize_preview'),
   windowToggleMaximize: () => nativeWindow.toggleMaximize(),
   windowClose: () => nativeWindow.close(),

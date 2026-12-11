@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod games;
+mod preferences;
 mod storage;
 
 use tauri::menu::{Menu, MenuItem};
@@ -54,10 +55,9 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-#[tauri::command]
-fn set_preview_tray(app: AppHandle, enabled: bool) -> Result<(), String> {
+fn set_preview_tray(app: &AppHandle, enabled: bool) -> Result<(), String> {
     match (enabled, app.tray_by_id(TRAY_ID).is_some()) {
-        (true, false) => create_tray(&app).map_err(|error| error.to_string()),
+        (true, false) => create_tray(app).map_err(|error| error.to_string()),
         (false, true) => {
             app.remove_tray_by_id(TRAY_ID);
             Ok(())
@@ -82,6 +82,7 @@ fn main() {
             show_preview(app)
         }))
         .setup(|app| {
+            app.manage(preferences::Preferences::new(app.path().app_config_dir()?));
             app.manage(games::Folders::new(
                 app.path().app_config_dir()?.join("game-folders.json"),
             ));
@@ -110,8 +111,9 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            set_preview_tray,
             minimize_preview,
+            preferences::load_preferences,
+            preferences::save_preferences,
             games::scan_games,
             games::pick_folder,
             games::add_game,
