@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const binary = resolve(process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'debug/spoken-manager-tauri-preview')
+const liveCatalog = process.env.SPOKEN_TAURI_SMOKE_LIVE_CATALOG === '1'
 function managedWindows() {
   return execFileSync('xprop', ['-root', '_NET_CLIENT_LIST'], { encoding: 'utf8' }).match(/0x[\da-f]+/gi) ?? []
 }
@@ -30,6 +31,7 @@ const manualRoot = join(home, 'Custom/_classic_era_')
 mkdirSync(join(manualRoot, 'Interface'), { recursive: true })
 mkdirSync(appConfig, { recursive: true })
 writeFileSync(join(appConfig, 'game-folders.json'), JSON.stringify({ classic: manualRoot }))
+writeFileSync(join(appConfig, 'settings.json'), JSON.stringify({ checkOnStart: false }))
 writeFileSync(join(appConfig, 'github-releases.json'), JSON.stringify({
   fetchedAt: '2026-01-01T00:00:00Z',
   pages: [{ releases: [{
@@ -44,10 +46,12 @@ const env = {
   XDG_DATA_HOME: join(home, 'data'),
   XDG_CACHE_HOME: join(home, 'cache'),
   WINEPREFIX: '',
-  HTTPS_PROXY: 'http://127.0.0.1:1',
-  https_proxy: 'http://127.0.0.1:1',
-  NO_PROXY: '',
-  no_proxy: '',
+  ...(liveCatalog ? {} : {
+    HTTPS_PROXY: 'http://127.0.0.1:1',
+    https_proxy: 'http://127.0.0.1:1',
+    NO_PROXY: '',
+    no_proxy: ''
+  }),
   GDK_BACKEND: 'x11'
 }
 const wm = spawn('openbox', { stdio: 'inherit' })
@@ -125,6 +129,23 @@ try {
   ))
   await waitFor('the installed addon version in the view', () => evaluate('document.body.innerText.includes("3.123.456")'))
   await waitFor('the update from the cached release list in the view', () => evaluate('document.body.innerText.includes("3.123.457")'))
+  await evaluate('void window.manager.refreshCatalog(true).then(catalog => window.refreshedCatalog = catalog, error => window.catalogError = String(error))')
+  await waitFor('the refreshed release catalog', () => evaluate('Boolean(window.refreshedCatalog || window.catalogError)'))
+  const catalogError = await evaluate('window.catalogError')
+  if (catalogError) throw new Error(catalogError)
+  if (liveCatalog) {
+    await waitFor('the live GitHub and signed voice pack releases', () => evaluate(
+      '!window.refreshedCatalog?.offline && window.refreshedCatalog?.releases.spoken?.[0]?.tag.startsWith("spoken/") && window.refreshedCatalog?.releases["places-audio"]?.[0]?.tag.startsWith("channel/")'
+    ))
+    await evaluate('void window.manager.statuses(window.discoveredGames.find(game => game.flavor === "forever").id).then(list => window.refreshedStatuses = list)')
+    await waitFor('the voice pack update from the channel', () => evaluate(
+      'window.refreshedStatuses?.some(s => s.productId === "places-audio" && s.state === "update-available" && s.latest?.tag.startsWith("channel/"))'
+    ))
+  } else {
+    await waitFor('the offline catalog retained after a failed refresh', () => evaluate(
+      'window.refreshedCatalog?.offline && window.refreshedCatalog?.releases.spoken?.[0]?.version === "3.123.457"'
+    ))
+  }
   const original = await evaluate(size)
   const title = await evaluate(button + '.title')
   await evaluate(button + '.click()')
@@ -147,13 +168,18 @@ try {
   preview = startPreview()
   evaluate = await connectInspector()
   await waitFor('the game list after restart', () => evaluate('Boolean(document.querySelector(\'.strip-tile[aria-label="WoW: Forever"]\'))'))
-  await evaluate('void window.manager.snapshot().then(({ settings }) => window.restoredSettings = settings)')
+  await evaluate('void window.manager.snapshot().then(snapshot => window.restoredSnapshot = snapshot)')
   await waitFor('the saved preferences after restart', () => evaluate(
-    'window.restoredSettings?.minimizeToTray && window.restoredSettings?.includePrereleases'
+    'window.restoredSnapshot?.settings.minimizeToTray && window.restoredSnapshot?.settings.includePrereleases'
   ))
+  if (liveCatalog) {
+    await waitFor('the signed release catalog after restart', () => evaluate(
+      'window.restoredSnapshot?.catalog.releases["places-audio"]?.[0]?.tag.startsWith("channel/")'
+    ))
+  }
   await evaluate('document.querySelector(".win-btn").click()')
   await waitFor('the restored tray behavior', () => !managedWindows().length && evaluate('document.hidden'))
-  console.log('Preview discovered installs, restored preferences after restart and minimized to the tray.')
+  console.log(`Preview detected installed versions, used ${liveCatalog ? 'live releases and a signed index' : 'cached releases offline'}, and restored preferences after restart.`)
 } finally {
   socket?.close()
   preview.kill()

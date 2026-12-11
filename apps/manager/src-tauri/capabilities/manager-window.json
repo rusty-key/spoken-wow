@@ -17,6 +17,8 @@
     "allow-remove-game",
     "allow-product-statuses",
     "allow-load-catalog",
-    "allow-refresh-catalog"
+    "allow-refresh-catalog",
+    "allow-load-channel",
+    "allow-refresh-channel"
   ]
 }

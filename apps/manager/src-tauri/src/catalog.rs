@@ -1,4 +1,8 @@
-use crate::{storage, version::Version};
+use crate::{
+    channel::{self, Channel, Index},
+    storage,
+    version::Version,
+};
 use regex::Regex;
 use reqwest::{header, Client, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -31,13 +35,14 @@ pub struct CatalogProduct {
     #[serde(flatten)]
     rule: AssetRule,
     legacy: Option<AssetRule>,
+    folders: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Release {
     product_id: String,
-    tag: String,
+    pub tag: String,
     pub version: String,
     prerelease: bool,
     published_at: String,
@@ -128,7 +133,7 @@ fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key)?.as_str()
 }
 
-fn https_url(url: &str) -> bool {
+pub fn https_url(url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|u| {
         u.scheme() == "https"
             && u.host_str().is_some()
@@ -323,6 +328,7 @@ async fn fetch_github(
 #[tauri::command]
 pub async fn load_catalog(
     state: State<'_, ReleaseCatalog>,
+    channel: State<'_, Channel>,
     products: Vec<CatalogProduct>,
 ) -> Result<Catalog, String> {
     let Ok(mut refresh) = state.refresh.try_lock() else {
@@ -332,12 +338,18 @@ pub async fn load_catalog(
         return Ok((*state.current()).clone());
     }
     let cached = refresh.cached.insert(state.cached());
-    Ok(state.publish(build_catalog(cached, &products, None)))
+    let catalog = build_catalog(cached, &products, None);
+    Ok(state.publish(with_channel(
+        catalog,
+        &products,
+        channel.index().await.as_deref(),
+    )))
 }
 
 #[tauri::command]
 pub async fn refresh_catalog(
     state: State<'_, ReleaseCatalog>,
+    channel: State<'_, Channel>,
     products: Vec<CatalogProduct>,
     force: bool,
 ) -> Result<Catalog, String> {
@@ -365,7 +377,47 @@ pub async fn refresh_catalog(
         Err(error) => build_catalog(cached, &products, Some(error)),
     };
     refresh.last_attempt = Some(Instant::now());
-    Ok(state.publish(catalog))
+    Ok(state.publish(with_channel(
+        catalog,
+        &products,
+        channel.index().await.as_deref(),
+    )))
+}
+
+fn with_channel(
+    mut catalog: Catalog,
+    products: &[CatalogProduct],
+    index: Option<&Index>,
+) -> Catalog {
+    let Some(index) = index else {
+        return catalog;
+    };
+    for product in products {
+        let Some(pack) = product
+            .folders
+            .as_deref()
+            .and_then(|folders| index.release(folders))
+        else {
+            continue;
+        };
+        catalog.releases.insert(
+            product.id.clone(),
+            vec![Release {
+                product_id: product.id.clone(),
+                tag: format!("channel/{}", pack.revs.join("+")),
+                version: pack.newest,
+                prerelease: false,
+                published_at: pack.released_at,
+                notes: pack.notes,
+                asset_name: String::new(),
+                asset_size: pack.size,
+                asset_url: channel::base_url().into(),
+                digest: None,
+                html_url: String::new(),
+            }],
+        );
+    }
+    catalog
 }
 
 #[cfg(test)]

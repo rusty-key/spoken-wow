@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod catalog;
+mod channel;
 mod games;
 mod preferences;
 mod status;
@@ -87,6 +88,7 @@ fn main() {
         .setup(|app| {
             app.manage(preferences::Preferences::new(app.path().app_config_dir()?));
             app.manage(catalog::ReleaseCatalog::new(app.path().app_config_dir()?));
+            app.manage(channel::Channel::new(app.path().app_config_dir()?));
             app.manage(games::Folders::new(
                 app.path().app_config_dir()?.join("game-folders.json"),
             ));
@@ -124,7 +126,9 @@ fn main() {
             games::remove_game,
             status::product_statuses,
             catalog::load_catalog,
-            catalog::refresh_catalog
+            catalog::refresh_catalog,
+            channel::load_channel,
+            channel::refresh_channel
         ])
         .run(tauri::generate_context!())
         .expect("could not run the Spoken Manager Tauri preview");

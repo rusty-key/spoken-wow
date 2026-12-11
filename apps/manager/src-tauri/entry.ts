@@ -2,8 +2,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createMockApi } from '../src/renderer/src/mock/api'
 import type { ManagerApi } from '../src/shared/api'
-import type { Catalog, CatalogUpdate, CommunityCatalog, GameInstall, ProductStatus, Snapshot } from '../src/shared/types'
-import { LANGUAGES, PRODUCTS, SPOKEN_FOLDERS } from '../src/shared/products'
+import type { Catalog, CatalogUpdate, CommunityCatalog, GameInstall, Product, ProductStatus, Snapshot } from '../src/shared/types'
+import { languagesFor, productsFor, SPOKEN_FOLDERS, type ChannelListing } from '../src/shared/products'
 
 const nativeWindow = getCurrentWindow()
 const platform = navigator.userAgent.includes('Macintosh') ? 'darwin'
@@ -20,16 +20,29 @@ const sample = createMockApi(platform, {
 })
 
 const community: CommunityCatalog = { fetchedAt: null, offline: false, packs: [] }
-const catalogProducts = PRODUCTS.map(({ id, tagPrefix, assetPattern, legacy }) => ({ id, tagPrefix, assetPattern, legacy }))
-const productFolders = PRODUCTS.map(({ id, folders, legacy }) => ({
+const catalogProducts = (products: Product[]) => products.map(({ id, tagPrefix, assetPattern, legacy, folders }) =>
+  ({ id, tagPrefix, assetPattern, legacy, folders }))
+const productFolders = (products: Product[]) => products.map(({ id, folders, legacy }) => ({
   id, current: folders ?? SPOKEN_FOLDERS, legacy: legacy?.folders ?? [], requireAll: (folders?.length ?? 0) > 1
 }))
 const catalogListeners = new Set<(update: CatalogUpdate) => void>()
+let products = productsFor(null)
+let languages = languagesFor(null)
 let includePrereleases = false
 let checkedOnStart = false
+let refreshing: Promise<Catalog> | undefined
 
-async function refreshCatalog(force = false): Promise<Catalog> {
-  return invoke<Catalog>('refresh_catalog', { products: catalogProducts, force })
+function refreshCatalog(force = false): Promise<Catalog> {
+  refreshing ??= (async () => {
+    const listing = await invoke<ChannelListing | null>('refresh_channel')
+    const nextProducts = productsFor(listing)
+    const catalog = await invoke<Catalog>('refresh_catalog', { products: catalogProducts(nextProducts), force })
+    products = nextProducts
+    languages = languagesFor(listing)
+    for (const listener of catalogListeners) listener({ catalog, products, languages })
+    return catalog
+  })().finally(() => { refreshing = undefined })
+  return refreshing
 }
 
 async function unavailable(): Promise<never> {
@@ -41,16 +54,18 @@ const manager: ManagerApi = {
   async snapshot() {
     const snapshot = await sample.snapshot()
     includePrereleases = snapshot.settings.includePrereleases
-    const catalog = await invoke<Catalog>('load_catalog', { products: catalogProducts })
+    const listing = await invoke<ChannelListing | null>('load_channel')
+    const initialProducts = productsFor(listing)
+    const catalog = await invoke<Catalog>('load_catalog', { products: catalogProducts(initialProducts) })
+    products = initialProducts
+    languages = languagesFor(listing)
     if (!checkedOnStart && snapshot.settings.checkOnStart) {
       checkedOnStart = true
       setTimeout(() => {
-        void refreshCatalog().then((next) => {
-          for (const listener of catalogListeners) listener({ catalog: next, products: PRODUCTS, languages: LANGUAGES })
-        }).catch((error: unknown) => console.error('Could not refresh releases', error))
+        void refreshCatalog().catch((error: unknown) => console.error('Could not refresh releases', error))
       }, 0)
     }
-    return { ...snapshot, catalog, community, products: PRODUCTS, languages: LANGUAGES }
+    return { ...snapshot, catalog, community, products, languages }
   },
   refreshCatalog,
   onCatalogChanged(listener) {
@@ -58,7 +73,7 @@ const manager: ManagerApi = {
     return () => { catalogListeners.delete(listener) }
   },
   refreshCommunity: async () => community,
-  statuses: (gameId) => invoke<ProductStatus[]>('product_statuses', { gameId, products: productFolders, includePrereleases }),
+  statuses: (gameId) => invoke<ProductStatus[]>('product_statuses', { gameId, products: productFolders(products), includePrereleases }),
   async setSettings(patch) {
     const settings = await sample.setSettings(patch)
     includePrereleases = settings.includePrereleases
