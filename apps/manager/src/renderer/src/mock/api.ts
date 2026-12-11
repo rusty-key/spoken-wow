@@ -1,5 +1,4 @@
-// A believable fake ManagerApi, used only when `window.manager` is missing (a plain browser:
-// `npm run dev:web`). Address options: ?offline=1, ?empty=1 (no games), ?empty=packs (an empty community
+// Address options: ?offline=1, ?empty=1 (no games), ?empty=packs (an empty community
 // list), ?readonly=1 (Anniversary is read-only), ?missing=anniversary (that game was not found; also forever, era), ?linked=1 (Spoken on Anniversary is a link to a development folder), ?update=1 (a manager update banner), ?update=url (an update to download in the browser), ?platform=darwin|linux|win32 (the window frame of that system), ?sharing=on|off (the first-start question already answered), ?contrib=out|fail|nonadmin|result|expire|unreachable (Contributor: start signed out, sign-in refused, an account without admin rights, a finished release to show, a session that ends after a few seconds, a site that answers Retry only after ten seconds), ?teams=1 (teams' voice packs: German has Stimmen's beside its own, Japanese one team's, Polish two teams').
 import type { AddGameResult, InstallOptions, ManagerApi, UpdaterState } from '@shared/api'
 import { LANGUAGES, productById, languageFolders, languagesFor, packFolder, productsFor, SPOKEN_FOLDERS, type ChannelListing } from '@shared/products'
@@ -254,11 +253,11 @@ const WOW = 'C:\\Program Files (x86)\\World of Warcraft'
 const PICKS = ['D:\\Games\\WoW\\_classic_era_', 'C:\\Users\\hello\\Documents']
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-export function createMockApi(): ManagerApi {
+export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi {
   const q = new URLSearchParams(location.search)
   const empty = q.has('empty') && q.get('empty') !== 'packs'
   const offline = q.has('offline')
-  const platformParam = q.get('platform')
+  const platformParam = nativePlatform ?? q.get('platform')
   const platform = platformParam === 'darwin' || platformParam === 'linux' ? platformParam : 'win32'
 
   // ?missing=forever,era,anniversary: those games were not found by the scan.

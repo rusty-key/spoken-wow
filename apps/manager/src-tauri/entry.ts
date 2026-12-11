@@ -4,14 +4,13 @@ import { createMockApi } from '../src/renderer/src/mock/api'
 import type { ManagerApi } from '../src/shared/api'
 
 const nativeWindow = getCurrentWindow()
-const sample = createMockApi()
 const platform = navigator.userAgent.includes('Macintosh') ? 'darwin'
   : navigator.userAgent.includes('Windows') ? 'win32'
     : 'linux'
+const sample = createMockApi(platform)
 
 const manager: ManagerApi = {
   ...sample,
-  snapshot: async () => ({ ...await sample.snapshot(), platform }),
   async setSettings(patch) {
     if (patch.minimizeToTray !== undefined) {
       await invoke('set_preview_tray', { enabled: patch.minimizeToTray })
