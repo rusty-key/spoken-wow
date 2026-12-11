@@ -15,6 +15,8 @@
     "allow-pick-folder",
     "allow-add-game",
     "allow-remove-game",
-    "allow-product-statuses"
+    "allow-product-statuses",
+    "allow-load-catalog",
+    "allow-refresh-catalog"
   ]
 }

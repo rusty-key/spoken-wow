@@ -3,6 +3,8 @@ import type { ManagerApi } from '../src/shared/api'
 import type { GameInstall } from '../src/shared/types'
 
 const invoke = vi.fn()
+const emptyCatalog = { fetchedAt: null, offline: false, releases: {} }
+const gameCalls = () => invoke.mock.calls.filter(([command]) => !['load_catalog', 'refresh_catalog'].includes(command))
 const native = {
   toggleMaximize: vi.fn(),
   close: vi.fn(),
@@ -23,6 +25,7 @@ async function launch(userAgent: string): Promise<ManagerApi> {
     if (command === 'scan_games') return []
     if (command === 'load_preferences') return { dataPath: '/preview-profile', settings: {} }
     if (command === 'product_statuses') return [{ productId: 'spoken', installedVersion: '9.8.7', state: 'unknown' }]
+    if (command === 'load_catalog' || command === 'refresh_catalog') return emptyCatalog
   })
   await import('../src-tauri/entry')
   return window.manager!
@@ -42,16 +45,16 @@ describe('Tauri preview', () => {
 
   it('uses native results for the initial snapshot and replaces them on rescan', async () => {
     const manager = await launch('X11 Linux')
-    invoke.mockResolvedValueOnce([game]).mockResolvedValueOnce([])
+    invoke.mockResolvedValueOnce([game])
     expect((await manager.snapshot()).games).toEqual([game])
     await expect(manager.statuses(game.id)).resolves.toEqual([
       { productId: 'spoken', installedVersion: '9.8.7', state: 'unknown' }
     ])
     expect(await manager.scanGames()).toEqual([])
     expect((await manager.snapshot()).games).toEqual([])
-    expect(invoke.mock.calls).toEqual([
+    expect(gameCalls()).toEqual([
       ['scan_games'], ['load_preferences'],
-      ['product_statuses', { gameId: game.id, products: expect.arrayContaining([expect.objectContaining({ id: 'spoken' })]) }],
+      ['product_statuses', { gameId: game.id, includePrereleases: false, products: expect.arrayContaining([expect.objectContaining({ id: 'spoken' })]) }],
       ['scan_games']
     ])
   })
@@ -65,9 +68,24 @@ describe('Tauri preview', () => {
     expect(await manager.addGame(game.root)).toEqual({ game: manual })
     expect((await manager.snapshot()).games).toEqual([manual])
     expect(await manager.removeGame(game.id)).toEqual([])
-    expect(invoke.mock.calls).toEqual([
+    expect(gameCalls()).toEqual([
       ['scan_games'], ['load_preferences'], ['pick_folder'], ['add_game', { path: game.root }], ['remove_game', { id: game.id }]
     ])
+  })
+
+  it('loads the cached catalog and announces the native refresh', async () => {
+    const manager = await launch('X11 Linux')
+    const fresh = { ...emptyCatalog, fetchedAt: '2026-12-11T00:00:00Z' }
+    invoke.mockImplementation(async (command) => {
+      if (command === 'scan_games') return []
+      if (command === 'load_preferences') return { dataPath: '/preview-profile', settings: {} }
+      if (command === 'refresh_catalog') return fresh
+      if (command === 'load_catalog') return emptyCatalog
+    })
+    const listener = vi.fn()
+    manager.onCatalogChanged(listener)
+    expect((await manager.snapshot()).catalog).toEqual(emptyCatalog)
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledWith(expect.objectContaining({ catalog: fresh })))
   })
 
   it('reports a failed scan instead of substituting sample games', async () => {
