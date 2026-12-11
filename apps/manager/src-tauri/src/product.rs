@@ -16,6 +16,7 @@ static ID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(quests|places|readables|bosses)-audio(?:-(alliance|horde|shared|gossip))?(?:-([a-z]{2}[A-Z]{2})(?:-([a-z][a-z0-9-]{1,40}))?)?$").unwrap()
 });
 
+#[derive(Clone)]
 pub struct Product {
     pub id: String,
     pub folders: Vec<String>,

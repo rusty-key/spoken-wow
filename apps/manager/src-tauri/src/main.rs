@@ -5,6 +5,7 @@ mod catalog;
 mod channel;
 mod games;
 mod jobs;
+mod packs;
 mod preferences;
 mod product;
 mod status;
