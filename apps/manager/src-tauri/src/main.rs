@@ -1,11 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod archive;
 mod catalog;
 mod channel;
 mod games;
+mod jobs;
 mod preferences;
+mod product;
 mod status;
 mod storage;
+mod transaction;
 mod version;
 
 use tauri::menu::{Menu, MenuItem};
@@ -89,6 +93,7 @@ fn main() {
             app.manage(preferences::Preferences::new(app.path().app_config_dir()?));
             app.manage(catalog::ReleaseCatalog::new(app.path().app_config_dir()?));
             app.manage(channel::Channel::new(app.path().app_config_dir()?));
+            app.manage(jobs::Jobs::default());
             app.manage(games::Folders::new(
                 app.path().app_config_dir()?.join("game-folders.json"),
             ));
@@ -128,7 +133,9 @@ fn main() {
             catalog::load_catalog,
             catalog::refresh_catalog,
             channel::load_channel,
-            channel::refresh_channel
+            channel::refresh_channel,
+            jobs::start_job,
+            jobs::cancel_job
         ])
         .run(tauri::generate_context!())
         .expect("could not run the Spoken Manager Tauri preview");

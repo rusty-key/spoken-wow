@@ -16,6 +16,14 @@ impl Preferences {
     fn file(&self) -> PathBuf {
         self.directory.join("settings.json")
     }
+
+    pub fn settings(&self) -> Result<Map<String, Value>, String> {
+        storage::read(&self.file())
+    }
+
+    pub fn directory(&self) -> &std::path::Path {
+        &self.directory
+    }
 }
 
 #[derive(Serialize)]

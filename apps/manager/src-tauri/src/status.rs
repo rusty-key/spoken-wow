@@ -61,7 +61,7 @@ fn same_path(left: &Path, right: &Path) -> bool {
     }
 }
 
-fn linked(path: &Path) -> Option<bool> {
+pub fn linked(path: &Path) -> Option<bool> {
     let meta = fs::symlink_metadata(path).ok()?;
     if meta.is_symlink() {
         return Some(true);
@@ -79,7 +79,7 @@ fn linked(path: &Path) -> Option<bool> {
     )
 }
 
-fn safe_folder(name: &str) -> bool {
+pub fn safe_folder(name: &str) -> bool {
     name.starts_with("Spoken")
         && name.len() <= 128
         && name
@@ -100,7 +100,7 @@ fn read_local_file(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn toc_version(add_ons: &Path, folder: &str) -> Option<String> {
+pub fn toc_version(add_ons: &Path, folder: &str) -> Option<String> {
     let bytes = read_local_file(
         &add_ons.join(folder).join(format!("{folder}.toc")),
         256 * 1024,
@@ -186,6 +186,10 @@ fn statuses(
                     .entry(first.clone())
                     .or_insert_with(|| toc_version(add_ons, first))
                     .clone()
+                    .or_else(|| {
+                        let record = crate::jobs::receipt(add_ons, &product.id).ok().flatten()?;
+                        record.folders.contains(first).then_some(record.version)
+                    })
             });
             let latest = catalog.latest(&product.id, include_prereleases);
             let installed_current = product

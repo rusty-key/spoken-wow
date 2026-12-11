@@ -1,8 +1,8 @@
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createMockApi } from '../src/renderer/src/mock/api'
-import type { ManagerApi } from '../src/shared/api'
-import type { Catalog, CatalogUpdate, CommunityCatalog, GameInstall, Product, ProductStatus, Snapshot } from '../src/shared/types'
+import type { InstallOptions, ManagerApi } from '../src/shared/api'
+import type { Catalog, CatalogUpdate, CommunityCatalog, GameInstall, JobProgress, Product, ProductStatus, Snapshot } from '../src/shared/types'
 import { languagesFor, productsFor, SPOKEN_FOLDERS, type ChannelListing } from '../src/shared/products'
 
 const nativeWindow = getCurrentWindow()
@@ -26,6 +26,7 @@ const productFolders = (products: Product[]) => products.map(({ id, folders, leg
   id, current: folders ?? SPOKEN_FOLDERS, legacy: legacy?.folders ?? [], requireAll: (folders?.length ?? 0) > 1
 }))
 const catalogListeners = new Set<(update: CatalogUpdate) => void>()
+const jobListeners = new Set<(event: JobProgress) => void>()
 let products = productsFor(null)
 let languages = languagesFor(null)
 let includePrereleases = false
@@ -45,8 +46,11 @@ function refreshCatalog(force = false): Promise<Catalog> {
   return refreshing
 }
 
-async function unavailable(): Promise<never> {
-  throw new Error('This Tauri preview can only read installed addons and voice packs.')
+function startJob(gameId: string, productId: string, options: InstallOptions & { remove?: boolean }): Promise<string> {
+  const progress = new Channel<JobProgress>((event) => {
+    for (const listener of jobListeners) listener(event)
+  })
+  return invoke('start_job', { gameId, productId, options, progress })
 }
 
 const manager: ManagerApi = {
@@ -79,8 +83,13 @@ const manager: ManagerApi = {
     includePrereleases = settings.includePrereleases
     return settings
   },
-  install: unavailable,
-  uninstall: unavailable,
+  install: (gameId, productId, options = {}) => startJob(gameId, productId, options),
+  uninstall: (gameId, productId) => startJob(gameId, productId, { remove: true }),
+  cancel: (jobId) => invoke('cancel_job', { jobId }),
+  onJob(listener) {
+    jobListeners.add(listener)
+    return () => { jobListeners.delete(listener) }
+  },
   windowMinimize: () => invoke('minimize_preview'),
   windowToggleMaximize: () => nativeWindow.toggleMaximize(),
   windowClose: () => nativeWindow.close(),
