@@ -116,6 +116,11 @@ Openbox and D-Bus installed, run `npm run smoke:tauri` after the build. It start
 and session bus, checks maximize and restore, then hides the window in the tray and starts a
 second copy to verify that the original window returns.
 
+To try the preview on another Linux desktop, install the Tauri 2 CLI with
+`cargo install tauri-cli --version "^2" --locked` and run `npm run appimage:tauri`.
+The AppImage in `src-tauri/target/release/bundle/appimage/` uses the same sample data.
+It has its own name and does not install or update the released Manager.
+
 ## Build the installers
 
 Each installer is built on its own system, because electron-builder cannot make a macOS app on
