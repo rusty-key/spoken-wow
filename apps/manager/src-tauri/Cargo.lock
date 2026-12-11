@@ -3247,6 +3247,7 @@ name = "spoken-manager-tauri-preview"
 version = "0.1.0"
 dependencies = [
  "rfd",
+ "serde",
  "serde_json",
  "spoken-game-discovery",
  "tauri",

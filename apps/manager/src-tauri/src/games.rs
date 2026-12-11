@@ -1,11 +1,33 @@
+use crate::storage;
 use spoken_game_discovery::{resolve, scan, GameInstall, Source};
 use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
 use tauri::{async_runtime::spawn_blocking, AppHandle, Manager, State};
 
-#[derive(Default)]
 pub struct Folders {
     picked: Mutex<Option<PathBuf>>,
-    manual: Mutex<BTreeMap<String, PathBuf>>,
+    manual_file: Mutex<PathBuf>,
+}
+
+impl Folders {
+    pub fn new(manual_file: PathBuf) -> Self {
+        Self {
+            picked: Mutex::default(),
+            manual_file: Mutex::new(manual_file),
+        }
+    }
+
+    fn saved(&self) -> Result<Vec<PathBuf>, String> {
+        let path = self.manual_file.lock().unwrap();
+        let manual: BTreeMap<String, PathBuf> = storage::read(&path)?;
+        Ok(manual.into_values().collect())
+    }
+
+    fn update(&self, change: impl FnOnce(&mut BTreeMap<String, PathBuf>)) -> Result<(), String> {
+        let path = self.manual_file.lock().unwrap();
+        let mut manual = storage::read(&path)?;
+        change(&mut manual);
+        storage::write(&path, &manual)
+    }
 }
 
 #[tauri::command]
@@ -14,7 +36,7 @@ pub async fn scan_games(
     folders: State<'_, Folders>,
 ) -> Result<Vec<GameInstall>, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
-    let manual: Vec<_> = folders.manual.lock().unwrap().values().cloned().collect();
+    let manual = folders.saved()?;
     spawn_blocking(move || scan(&home, &manual))
         .await
         .map_err(|e| e.to_string())
@@ -48,14 +70,58 @@ pub async fn add_game(
     let games = spawn_blocking(move || resolve(&path, Source::Manual))
         .await
         .map_err(|e| e.to_string())?;
-    let mut manual = folders.manual.lock().unwrap();
-    for game in &games {
-        manual.insert(game.id.clone(), game.root.clone());
+    if !games.is_empty() {
+        folders.update(|manual| {
+            for game in &games {
+                manual.insert(game.id.clone(), game.root.clone());
+            }
+        })?;
     }
     Ok(games)
 }
 
 #[tauri::command]
-pub fn remove_game(id: String, folders: State<'_, Folders>) {
-    folders.manual.lock().unwrap().remove(&id);
+pub async fn remove_game(id: String, folders: State<'_, Folders>) -> Result<(), String> {
+    folders.update(|manual| {
+        manual.remove(&id);
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn added_and_removed_folders_survive_reopening() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("game-folders.json");
+        let game = directory.path().join("WoW/_forever_");
+        let folders = Folders::new(file.clone());
+        assert!(folders.saved().unwrap().is_empty());
+        folders
+            .update(|manual| {
+                manual.insert("forever".into(), game.clone());
+            })
+            .unwrap();
+
+        let reopened = Folders::new(file.clone());
+        assert_eq!(reopened.saved().unwrap(), [game]);
+        reopened
+            .update(|manual| {
+                manual.remove("forever");
+            })
+            .unwrap();
+
+        assert!(Folders::new(file).saved().unwrap().is_empty());
+    }
+
+    #[test]
+    fn unreadable_storage_is_preserved_when_an_update_fails() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("game-folders.json");
+        std::fs::write(&file, "{").unwrap();
+        let folders = Folders::new(file.clone());
+        assert!(folders.update(|manual| manual.clear()).is_err());
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "{");
+    }
 }

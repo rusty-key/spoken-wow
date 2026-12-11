@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod games;
+mod storage;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -77,11 +78,13 @@ fn minimize_preview(window: WebviewWindow) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
-        .manage(games::Folders::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_preview(app)
         }))
         .setup(|app| {
+            app.manage(games::Folders::new(
+                app.path().app_config_dir()?.join("game-folders.json"),
+            ));
             let config = app
                 .config()
                 .app
