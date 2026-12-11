@@ -299,9 +299,12 @@ export async function teamOrEnglish(lang: Lang): Promise<TeamId> {
   return (await ownerOf(lang)) ?? baseTeam();
 }
 
-/** English's plain team: new teams and unvoiced languages start from it, whoever is asking. */
+/**
+ * English's plain team: new teams and unvoiced languages start from it, whoever is asking. Its
+ * only team when none has plain packs, or every language's jobs fail while English's teams change.
+ */
 export async function baseTeam(): Promise<TeamId> {
-  const team = await plainTeamOf(BASE_LANG);
+  const team = (await plainTeamOf(BASE_LANG)) ?? (await onlyTeamOf(BASE_LANG));
   if (!team) throw new NoTeamError(BASE_LANG);
   return team;
 }
