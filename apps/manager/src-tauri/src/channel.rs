@@ -38,9 +38,9 @@ pub fn base_url() -> &'static str {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Envelope {
-    signed: String,
-    sig: String,
+pub(crate) struct Envelope {
+    pub signed: String,
+    pub sig: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -122,6 +122,15 @@ pub struct PackRelease {
     pub notes: String,
 }
 
+pub struct ManifestRef {
+    pub folder: String,
+    pub rev: String,
+    pub sha256: String,
+    pub files: u64,
+    pub bytes: u64,
+    pub spoken: String,
+}
+
 fn valid_name(s: &str) -> bool {
     !s.trim().is_empty() && s.chars().count() <= 200
 }
@@ -136,6 +145,23 @@ fn revision(value: &str) -> Option<DateTime<Utc>> {
 }
 
 impl Index {
+    pub fn manifests(&self, folders: &[String]) -> Option<Vec<ManifestRef>> {
+        folders
+            .iter()
+            .map(|folder| {
+                let pack = self.packs.get(folder)?;
+                Some(ManifestRef {
+                    folder: folder.clone(),
+                    rev: pack.rev.clone(),
+                    sha256: pack.manifest_sha256.clone(),
+                    files: pack.file_count,
+                    bytes: pack.total_size,
+                    spoken: pack.requires.spoken.strip_prefix(">=")?.into(),
+                })
+            })
+            .collect()
+    }
+
     pub fn release(&self, folders: &[String]) -> Option<PackRelease> {
         let packs: Vec<_> = folders
             .iter()
@@ -159,7 +185,7 @@ impl Index {
     }
 }
 
-fn trusted_key() -> Result<Vec<u8>, String> {
+pub(crate) fn trusted_key() -> Result<Vec<u8>, String> {
     let der = STANDARD
         .decode(&AUTHORITY.public_key)
         .map_err(|_| "Invalid voice channel public key.")?;
@@ -173,13 +199,17 @@ fn trusted_key() -> Result<Vec<u8>, String> {
         .ok_or_else(|| "Invalid voice channel public key.".into())
 }
 
-fn verify_index(envelope: &Envelope, key: &[u8]) -> Result<Index, String> {
+pub(crate) fn check_signature(envelope: &Envelope, key: &[u8]) -> Result<(), String> {
     let signature = STANDARD
         .decode(&envelope.sig)
         .map_err(|_| "Invalid voice channel signature.")?;
     UnparsedPublicKey::new(&ED25519, key)
         .verify(envelope.signed.as_bytes(), &signature)
-        .map_err(|_| "Invalid voice channel signature.")?;
+        .map_err(|_| "Invalid voice channel signature.".into())
+}
+
+fn verify_index(envelope: &Envelope, key: &[u8]) -> Result<Index, String> {
+    check_signature(envelope, key)?;
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct RawIndex {

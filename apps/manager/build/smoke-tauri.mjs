@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 const binary = resolve(process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'debug/spoken-manager-tauri-preview')
 const liveCatalog = process.env.SPOKEN_TAURI_SMOKE_LIVE_CATALOG === '1'
 const liveJobs = process.env.SPOKEN_TAURI_SMOKE_LIVE_JOBS === '1'
+const livePacks = process.env.SPOKEN_TAURI_SMOKE_LIVE_PACKS === '1'
 function managedWindows() {
   return execFileSync('xprop', ['-root', '_NET_CLIENT_LIST'], { encoding: 'utf8' }).match(/0x[\da-f]+/gi) ?? []
 }
@@ -147,36 +148,67 @@ try {
       'window.refreshedCatalog?.offline && window.refreshedCatalog?.releases.spoken?.[0]?.version === "3.123.457"'
     ))
   }
-  if (liveJobs) {
-    const releases = await evaluate('window.refreshedCatalog.releases.spoken.filter(r => !r.prerelease).map(r => r.version)')
-    if (releases.length < 2) throw new Error('The ZIP smoke needs two stable Spoken releases.')
-    const [latest, previous] = releases
-    const manualAddons = join(manualRoot, 'Interface/AddOns')
-    const toc = join(manualAddons, 'Spoken/Spoken.toc')
-    await evaluate('window.smokeJobs = []; window.manager.onJob(job => window.smokeJobs.push(job)); window.testGameId = window.discoveredGames.find(g => g.source === "manual").id; true')
-    const run = async (label, expression) => {
+  if (liveJobs || livePacks) {
+    await evaluate('window.smokeJobs = []; window.manager.onJob(job => { window.smokeJobs.push(job); if (window.cancelOnDownload && job.phase === "downloading") { window.cancelOnDownload = false; void window.manager.cancel(job.jobId) } }); window.manualGameId = window.discoveredGames.find(g => g.source === "manual").id; window.foreverGameId = window.discoveredGames.find(g => g.flavor === "forever").id; true')
+    const run = async (label, expression, terminalPhase = 'done') => {
       await evaluate(`window.smokeJobs = []; window.smokeFailure = null; void (${expression}).catch(e => window.smokeFailure = String(e))`)
       const terminal = await waitFor(label, () => evaluate(
         'window.smokeFailure || window.smokeJobs.find(j => ["done","error","cancelled"].includes(j.phase))'
-      ), 220)
-      if (terminal.phase !== 'done') throw new Error(label + ' failed: ' + (terminal.message ?? terminal))
-      return evaluate('window.smokeJobs.map(job => job.phase)')
+      ), 360)
+      if (terminal.phase !== terminalPhase) throw new Error(label + ' failed: ' + (terminal.message ?? terminal))
+      return evaluate('window.smokeJobs')
     }
-    const phases = await run('install the earlier ZIP', `window.manager.install(window.testGameId, "spoken", { version: ${JSON.stringify(previous)} })`)
-    if (!['downloading', 'verifying', 'extracting', 'installing'].every(phase => phases.includes(phase))) {
-      throw new Error('The installation did not report its progress phases.')
+    if (liveJobs) {
+      const releases = await evaluate('window.refreshedCatalog.releases.spoken.filter(r => !r.prerelease).map(r => r.version)')
+      if (releases.length < 2) throw new Error('The ZIP smoke needs two stable Spoken releases.')
+      const [latest, previous] = releases
+      const manualAddons = join(manualRoot, 'Interface/AddOns')
+      const toc = join(manualAddons, 'Spoken/Spoken.toc')
+      const phases = (await run('install the earlier ZIP', `window.manager.install(window.manualGameId, "spoken", { version: ${JSON.stringify(previous)} })`)).map(job => job.phase)
+      if (!['downloading', 'verifying', 'extracting', 'installing'].every(phase => phases.includes(phase))) {
+        throw new Error('The installation did not report its progress phases.')
+      }
+      if (!readFileSync(toc, 'utf8').includes(previous)) throw new Error('The earlier release was not installed.')
+      await run('update Spoken from GitHub', 'window.manager.install(window.manualGameId, "spoken")')
+      const updatedToc = readFileSync(toc, 'utf8')
+      if (!updatedToc.includes(latest)) throw new Error('The latest release was not installed.')
+      writeFileSync(toc, 'broken TOC')
+      await run('repair the installed release', 'window.manager.install(window.manualGameId, "spoken", { repair: true })')
+      if (readFileSync(toc, 'utf8') !== updatedToc) throw new Error('Repair did not restore the installed release.')
+      await run('uninstall Spoken', 'window.manager.uninstall(window.manualGameId, "spoken")')
+      const work = join(manualAddons, '.spoken-manager/tauri')
+      if (existsSync(toc) || !readdirSync(work).some(name => existsSync(join(work, name, 'old/addons/Spoken/Spoken.toc')))) {
+        throw new Error('Uninstall did not move the previous addon to a backup.')
+      }
     }
-    if (!readFileSync(toc, 'utf8').includes(previous)) throw new Error('The earlier release was not installed.')
-    await run('update Spoken from GitHub', 'window.manager.install(window.testGameId, "spoken")')
-    const updatedToc = readFileSync(toc, 'utf8')
-    if (!updatedToc.includes(latest)) throw new Error('The latest release was not installed.')
-    writeFileSync(toc, 'broken TOC')
-    await run('repair the installed release', 'window.manager.install(window.testGameId, "spoken", { repair: true })')
-    if (readFileSync(toc, 'utf8') !== updatedToc) throw new Error('Repair did not restore the installed release.')
-    await run('uninstall Spoken', 'window.manager.uninstall(window.testGameId, "spoken")')
-    const work = join(manualAddons, '.spoken-manager/tauri')
-    if (existsSync(toc) || !readdirSync(work).some(name => existsSync(join(work, name, 'old/addons/Spoken/Spoken.toc')))) {
-      throw new Error('Uninstall did not move the previous addon to a backup.')
+    if (livePacks) {
+      const folder = 'SpokenBossesAudio_zhTW'
+      const manualAddons = join(manualRoot, 'Interface/AddOns')
+      const toc = join(manualAddons, folder, `${folder}.toc`)
+      const record = join(manualAddons, '.spoken-manager/packs', `${folder}.json`)
+      const dependency = join(manualAddons, 'Spoken/Spoken.toc')
+      const install = 'window.manager.install(window.manualGameId, "bosses-audio-zhTW")'
+      await evaluate('window.cancelOnDownload = true')
+      await run('cancel a signed pack download', 'window.manager.install(window.foreverGameId, "bosses-audio-zhTW")', 'cancelled')
+      if (existsSync(join(addons, folder)) || existsSync(join(addons, '.spoken-manager/packs', `${folder}.json`))) {
+        throw new Error('A cancelled pack left an installation behind.')
+      }
+      const downloaded = (await run('install the signed pack and required addon', install)).findLast(job => job.phase === 'downloading').total
+      const expected = readFileSync(toc)
+      if (downloaded <= expected.length || !existsSync(record) || !existsSync(dependency)) {
+        throw new Error('The pack or its required addon was missing.')
+      }
+      await evaluate('void window.manager.statuses(window.manualGameId).then(list => window.packStatuses = list)')
+      await waitFor('the installed channel revision', () => evaluate(
+        'window.packStatuses?.some(s => s.productId === "bosses-audio-zhTW" && s.state === "up-to-date")'
+      ))
+      writeFileSync(toc, Buffer.alloc(expected.length, 0x20))
+      const repair = await run('repair the signed pack', 'window.manager.install(window.manualGameId, "bosses-audio-zhTW", { repair: true })')
+      if (!readFileSync(toc).equals(expected) || repair.find(job => job.phase === 'downloading').total !== expected.length) {
+        throw new Error('Repair did not restore only the changed voice pack file.')
+      }
+      await run('uninstall the signed pack', 'window.manager.uninstall(window.manualGameId, "bosses-audio-zhTW")')
+      if (existsSync(toc) || existsSync(record) || !existsSync(dependency)) throw new Error('Uninstall did not leave just the required addon.')
     }
   }
   const original = await evaluate(size)

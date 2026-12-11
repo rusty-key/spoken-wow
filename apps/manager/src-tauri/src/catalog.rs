@@ -274,10 +274,17 @@ pub fn http_client() -> Result<Client, String> {
         .map_err(|e| e.to_string())
 }
 
-pub async fn bounded_body(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
+pub async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, String> {
+    bounded_body_with_limit(response, MAX_RESPONSE).await
+}
+
+pub async fn bounded_body_with_limit(
+    mut response: reqwest::Response,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
-        if body.len() + chunk.len() > MAX_RESPONSE {
+        if body.len() + chunk.len() > limit {
             return Err("The release response was larger than expected.".into());
         }
         body.extend_from_slice(&chunk);

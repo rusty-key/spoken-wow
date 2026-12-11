@@ -8,6 +8,7 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+futures-util = "0.3"
 fs2 = "0.4"
 hex = "0.4"
 sha2 = "0.10"

@@ -1,12 +1,15 @@
 use crate::{
     archive,
     catalog::{Catalog, Release, ReleaseCatalog},
+    channel::{Channel as PackChannel, Index},
     games::Folders,
+    packs,
     preferences::Preferences,
     product::Product,
     status::toc_version,
     storage,
     transaction::{cancelled, Slot, Workspace},
+    version::Version,
 };
 use reqwest::{redirect, Client, Url};
 use serde::{Deserialize, Serialize};
@@ -154,11 +157,11 @@ fn selected(
     receipt: Option<&Receipt>,
 ) -> Result<Release, String> {
     if options.repair {
-        if catalog
+        if let Some(release) = catalog
             .latest(&job.product.id, settings.include_prereleases)
-            .is_some_and(|r| r.tag.starts_with("channel/"))
+            .filter(|r| r.tag.starts_with("channel/"))
         {
-            return Err("Repair for signed voice packs is unavailable in this preview.".into());
+            return Ok(release.clone());
         }
         let version = job
             .product
@@ -270,7 +273,7 @@ fn asset_client() -> Result<Client, String> {
         .map_err(|e| e.to_string())
 }
 
-async fn download(
+pub(crate) async fn download(
     client: &Client,
     url: Url,
     size: u64,
@@ -329,13 +332,12 @@ async fn download(
 }
 
 fn prepare_changes(
-    job: &Job,
+    product: &Product,
     work: &Workspace,
     folders: &[String],
     previous: Option<&Receipt>,
     release: Option<&Release>,
 ) -> Result<Vec<(Slot, bool)>, String> {
-    let product = &job.product;
     let allowed = |folder: &String| product.allowed().any(|name| name == folder);
     let mut old: Vec<_> = if let Some(previous) = previous {
         previous
@@ -381,13 +383,11 @@ fn prepare_changes(
     Ok(changes)
 }
 
-async fn install_zip(
-    job: Arc<Job>,
-    work: Workspace,
-    previous: Option<Receipt>,
-    release: Release,
-    settings: Settings,
-) -> Result<&'static str, String> {
+async fn download_zip(
+    job: &Job,
+    release: &Release,
+    settings: &Settings,
+) -> Result<NamedTempFile, String> {
     let url = Url::parse(&release.asset_url).map_err(|_| "Invalid release address.")?;
     if !asset_url(&url) || release.asset_size == 0 || release.asset_size > MAX_ZIP {
         return Err("The release does not name a supported ZIP download.".into());
@@ -397,8 +397,7 @@ async fn install_zip(
     if fs2::available_space(&settings.downloads).map_err(|e| e.to_string())? < total {
         return Err("There is not enough space to download this release.".into());
     }
-    let version = Some(release.version.as_str());
-    job.report(Phase::Downloading, version, None, (0, total, 0));
+    job.report(Phase::Downloading, None, None, (0, total, 0));
     let started = Instant::now();
     let mut last = started;
     let temporary = download(
@@ -415,47 +414,187 @@ async fn install_zip(
             if last.elapsed() >= Duration::from_millis(100) || received == total {
                 last = Instant::now();
                 let bps = (received as f64 / started.elapsed().as_secs_f64().max(0.01)) as u64;
-                job.report(Phase::Downloading, version, None, (received, total, bps));
+                job.report(Phase::Downloading, None, None, (received, total, bps));
             }
         },
     )
     .await?;
-    job.report(Phase::Verifying, version, None, (total, total, 0));
+    job.report(Phase::Verifying, None, None, (total, total, 0));
+    Ok(temporary)
+}
+
+struct StagedZip {
+    temporary: NamedTempFile,
+    folders: Vec<String>,
+}
+
+async fn stage_zip(
+    job: Arc<Job>,
+    work: &Workspace,
+    product: &Product,
+    release: &Release,
+    settings: &Settings,
+) -> Result<StagedZip, String> {
+    let temporary = download_zip(&job, release, settings).await?;
+    let staging = work.staged_addons();
+    let product = product.clone();
     async_runtime::spawn_blocking(move || {
-        let version = Some(release.version.as_str());
-        job.send(Phase::Extracting, version, None);
+        job.send(Phase::Extracting, None, None);
         let mut last = Instant::now();
         let folders = archive::extract(
             temporary.path(),
-            &work.staged_addons(),
-            &job.product,
+            &staging,
+            &product,
             &job.token,
             |done, size| {
                 if last.elapsed() >= Duration::from_millis(100) || done == size {
                     last = Instant::now();
-                    job.report(Phase::Extracting, version, None, (done, size, 0));
+                    job.report(Phase::Extracting, None, None, (done, size, 0));
                 }
             },
         )?;
-        let changes = prepare_changes(&job, &work, &folders, previous.as_ref(), Some(&release))?;
-        job.send(Phase::Installing, version, None);
+        Ok(StagedZip { temporary, folders })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn retain_zip(staged: StagedZip, product: &Product, release: &Release, settings: &Settings) {
+    if !settings.keep_downloads {
+        return;
+    }
+    let clean: String = release
+        .version
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let path = settings
+        .downloads
+        .join(format!("{}-{clean}.zip", product.id));
+    let _ = staged.temporary.persist_noclobber(path);
+}
+
+async fn install_zip(
+    job: Arc<Job>,
+    work: Workspace,
+    previous: Option<Receipt>,
+    release: Release,
+    settings: Settings,
+) -> Result<&'static str, String> {
+    let staged = stage_zip(Arc::clone(&job), &work, &job.product, &release, &settings).await?;
+    async_runtime::spawn_blocking(move || {
+        let changes = prepare_changes(
+            &job.product,
+            &work,
+            &staged.folders,
+            previous.as_ref(),
+            Some(&release),
+        )?;
+        job.send(Phase::Installing, None, None);
         work.commit(changes, &job.token)?;
-        if settings.keep_downloads {
-            let clean: String = release
-                .version
-                .chars()
-                .map(|c| {
-                    if c.is_ascii_alphanumeric() || matches!(c, '-' | '.') {
-                        c
-                    } else {
-                        '_'
-                    }
-                })
-                .collect();
-            let file = settings
-                .downloads
-                .join(format!("{}-{clean}.zip", job.product.id));
-            let _ = temporary.persist_noclobber(file);
+        retain_zip(staged, &job.product, &release, &settings);
+        Ok(match job.action {
+            Action::Repair => "Repaired. Reload or restart the game.",
+            _ => "Installed. Reload or restart the game.",
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+async fn install_packs(
+    job: Arc<Job>,
+    work: Workspace,
+    previous: Option<Receipt>,
+    release: Release,
+    index: Option<&Index>,
+    catalog: &Catalog,
+    settings: Settings,
+) -> Result<&'static str, String> {
+    let folders = &job.product.folders;
+    let refs = index
+        .and_then(|index| index.manifests(folders))
+        .filter(|refs| {
+            release
+                .tag
+                .strip_prefix("channel/")
+                .is_some_and(|tag| tag.split('+').eq(refs.iter().map(|r| r.rev.as_str())))
+        })
+        .ok_or("The voice pack release changed. Refresh the release list and try again.")?;
+    let meets_requirements = |version: &str| {
+        Version::parse(version).is_some_and(|version| {
+            refs.iter()
+                .all(|r| Version::parse(&r.spoken).is_some_and(|min| version.compare(&min).is_ge()))
+        })
+    };
+    let installed = toc_version(work.add_ons(), "Spoken");
+    let dependency = if !installed.as_deref().is_some_and(meets_requirements) {
+        let product = Product::from_id("spoken".into()).unwrap();
+        for folder in product.allowed() {
+            Slot::Addon(folder.clone()).checked_target(work.add_ons())?;
+        }
+        let dependency_release = catalog.latest("spoken", settings.include_prereleases)
+            .filter(|r| meets_requirements(&r.version))
+            .ok_or("No compatible Spoken release is available. Refresh the release list or install Spoken first.")?;
+        job.send(
+            Phase::Verifying,
+            None,
+            Some("This voice pack needs a newer Spoken addon."),
+        );
+        let staged = stage_zip(
+            Arc::clone(&job),
+            &work,
+            &product,
+            dependency_release,
+            &settings,
+        )
+        .await?;
+        if !toc_version(&work.staged_addons(), "Spoken")
+            .as_deref()
+            .is_some_and(meets_requirements)
+        {
+            return Err(
+                "The downloaded Spoken ZIP does not satisfy this voice pack's requirements.".into(),
+            );
+        }
+        let saved = receipt(work.add_ons(), &product.id)?;
+        Some((product, dependency_release.clone(), staged, saved))
+    } else {
+        None
+    };
+    packs::stage(&work, &refs, &job.token, |phase, progress| {
+        job.report(phase, None, None, progress)
+    })
+    .await?;
+    async_runtime::spawn_blocking(move || {
+        let mut changes = prepare_changes(
+            &job.product,
+            &work,
+            &job.product.folders,
+            previous.as_ref(),
+            Some(&release),
+        )?;
+        for (slot, put_new) in &mut changes {
+            if let Slot::Pack(folder) = slot {
+                *put_new = job.product.folders.contains(folder);
+            }
+        }
+        if let Some((product, release, staged, old)) = &dependency {
+            let mut base =
+                prepare_changes(product, &work, &staged.folders, old.as_ref(), Some(release))?;
+            base.extend(changes);
+            changes = base;
+        }
+        job.send(Phase::Installing, None, None);
+        work.commit(changes, &job.token)?;
+        if let Some((product, release, staged, _)) = dependency {
+            retain_zip(staged, &product, &release, &settings);
         }
         Ok(match job.action {
             Action::Repair => "Repaired. Reload or restart the game.",
@@ -469,6 +608,7 @@ async fn install_zip(
 async fn run(
     job: Arc<Job>,
     catalog: Arc<Catalog>,
+    index: Option<Arc<Index>>,
     options: Options,
     settings: Settings,
 ) -> Result<&'static str, String> {
@@ -487,7 +627,7 @@ async fn run(
     .map_err(|e| e.to_string())??;
     if options.remove {
         return async_runtime::spawn_blocking(move || {
-            let changes = prepare_changes(&job, &work, &[], previous.as_ref(), None)?;
+            let changes = prepare_changes(&job.product, &work, &[], previous.as_ref(), None)?;
             job.send(
                 Phase::Installing,
                 None,
@@ -502,7 +642,16 @@ async fn run(
     let release = selected(&job, &catalog, &options, &settings, previous.as_ref())?;
     let _ = job.version.set(release.version.clone());
     if release.tag.starts_with("channel/") {
-        return Err("This release uses the signed voice pack channel.".into());
+        return install_packs(
+            job,
+            work,
+            previous,
+            release,
+            index.as_deref(),
+            &catalog,
+            settings,
+        )
+        .await;
     }
     install_zip(job, work, previous, release, settings).await
 }
@@ -515,6 +664,7 @@ pub async fn start_job(
     progress: Channel<serde_json::Value>,
     folders: State<'_, Folders>,
     catalog: State<'_, ReleaseCatalog>,
+    channel: State<'_, PackChannel>,
     preferences: State<'_, Preferences>,
     jobs: State<'_, Jobs>,
 ) -> Result<String, String> {
@@ -569,11 +719,12 @@ pub async fn start_job(
     });
     job.send(Phase::Queued, None, None);
     let catalog = catalog.current();
+    let index = channel.index().await;
     async_runtime::spawn(async move {
         let result = tokio::select! {
             biased;
             _ = job.token.cancelled() => Err("Cancelled.".into()),
-            _guard = queue.serial.lock() => run(Arc::clone(&job), catalog, options, settings).await,
+            _guard = queue.serial.lock() => run(Arc::clone(&job), catalog, index, options, settings).await,
         };
         queue.pending.lock().unwrap().remove(&job.id);
         match result {
