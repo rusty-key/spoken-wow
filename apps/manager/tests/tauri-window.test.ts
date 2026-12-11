@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ManagerApi } from '../src/shared/api'
+import type { GameInstall } from '../src/shared/types'
 
 const invoke = vi.fn()
 const native = {
@@ -18,6 +19,7 @@ async function launch(userAgent: string): Promise<ManagerApi> {
   vi.stubGlobal('location', { search: '' })
   vi.stubGlobal('document', new EventTarget())
   vi.stubGlobal('window', new EventTarget())
+  invoke.mockImplementation(async (command) => command === 'scan_games' ? [] : undefined)
   await import('../src-tauri/entry')
   return window.manager!
 }
@@ -29,6 +31,41 @@ afterEach(() => {
 })
 
 describe('Tauri preview', () => {
+  const game: GameInstall = {
+    id: 'real-game', root: '/games/WoW/_forever_', addOnsPath: '/games/WoW/_forever_/Interface/AddOns',
+    flavorFolder: '_forever_', flavor: 'forever', product: 'wow_forever', label: 'WoW: Forever', source: 'auto', writable: true
+  }
+
+  it('uses native results for the initial snapshot and replaces them on rescan', async () => {
+    const manager = await launch('X11 Linux')
+    invoke.mockResolvedValueOnce([game]).mockResolvedValueOnce([])
+    expect((await manager.snapshot()).games).toEqual([game])
+    expect(await manager.statuses(game.id)).not.toHaveLength(0)
+    expect(await manager.scanGames()).toEqual([])
+    expect((await manager.snapshot()).games).toEqual([])
+    expect(invoke.mock.calls).toEqual([['scan_games'], ['scan_games']])
+  })
+
+  it('adds and removes the selected folder using native calls', async () => {
+    const manager = await launch('X11 Linux')
+    await manager.snapshot()
+    const manual = { ...game, source: 'manual' }
+    invoke.mockResolvedValueOnce(game.root).mockResolvedValueOnce([manual])
+    expect(await manager.pickFolder()).toBe(game.root)
+    expect(await manager.addGame(game.root)).toEqual({ game: manual })
+    expect((await manager.snapshot()).games).toEqual([manual])
+    expect(await manager.removeGame(game.id)).toEqual([])
+    expect(invoke.mock.calls).toEqual([
+      ['scan_games'], ['pick_folder'], ['add_game', { path: game.root }], ['remove_game', { id: game.id }]
+    ])
+  })
+
+  it('reports a failed scan instead of substituting sample games', async () => {
+    const manager = await launch('X11 Linux')
+    invoke.mockRejectedValueOnce(new Error('Scan failed'))
+    await expect(manager.snapshot()).rejects.toThrow('Scan failed')
+    expect((await manager.snapshot()).games).toEqual([])
+  })
   it.each([
     ['X11 Linux', 'linux', '/home/hello/.config/Spoken Manager'],
     ['Macintosh', 'darwin', '/Users/hello/Library/Application Support/Spoken Manager'],

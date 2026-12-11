@@ -253,7 +253,14 @@ const WOW = 'C:\\Program Files (x86)\\World of Warcraft'
 const PICKS = ['D:\\Games\\WoW\\_classic_era_', 'C:\\Users\\hello\\Documents']
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
-export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi {
+interface GameDiscovery {
+  scan(): Promise<GameInstall[]>
+  pick(): Promise<string | null>
+  add(path: string): Promise<GameInstall[]>
+  remove(id: string): Promise<void>
+}
+
+export function createMockApi(nativePlatform?: Snapshot['platform'], discovery?: GameDiscovery): ManagerApi {
   const q = new URLSearchParams(location.search)
   const empty = q.has('empty') && q.get('empty') !== 'packs'
   const offline = q.has('offline')
@@ -262,7 +269,7 @@ export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi
 
   // ?missing=forever,era,anniversary: those games were not found by the scan.
   const missing = (q.get('missing') ?? '').split(',').map((m) => ({ forever: 'forever', era: 'classic_era', anniversary: 'anniversary' })[m.trim()] ?? m.trim())
-  let games: GameInstall[] = empty
+  let games: GameInstall[] = empty || discovery
     ? []
     : [
         game(`${WOW}\\_forever_`, '_forever_', 'forever', 'wow_forever', 'WoW: Forever', '1.60.1.70450'),
@@ -270,6 +277,13 @@ export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi
         { ...game(`${WOW}\\_anniversary_`, '_anniversary_', 'anniversary', 'wow_anniversary', 'WoW: Anniversary', '2.5.5.65340'), writable: !q.has('readonly') }
       ]
   games = games.filter((g) => !missing.includes(g.flavor))
+  let initialized = false
+  let gameChange = Promise.resolve()
+  function updateGames<T>(change: () => Promise<T>): Promise<T> {
+    const result = gameChange.then(change)
+    gameChange = result.then(() => undefined, () => undefined)
+    return result
+  }
   const forever = games.find((g) => g.flavor === 'forever')
   const era = games.find((g) => g.flavor === 'classic_era')
   const installs: Record<string, Record<string, Installed>> = {}
@@ -480,14 +494,34 @@ export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi
 
   const api: ManagerApi = {
     async snapshot(): Promise<Snapshot> {
-      await sleep(250)
+      if (discovery) {
+        await updateGames(async () => {
+          if (initialized) return
+          games = await discovery.scan()
+          initialized = true
+        })
+      } else {
+        await sleep(250)
+      }
       return { games, settings, sharingStatus, catalog: catalog(), community: community(), products, languages: languagesFor(listing), appVersion: '0.1.0', platform, dataPath: platform === 'darwin' ? '/Users/hello/Library/Application Support/Spoken Manager' : platform === 'linux' ? '/home/hello/.config/Spoken Manager' : 'C:\\Users\\hello\\AppData\\Roaming\\Spoken Manager' }
     },
     async scanGames() {
+      if (discovery) return updateGames(async () => {
+        games = await discovery.scan()
+        initialized = true
+        return games
+      })
       await sleep(900)
       return games
     },
     async addGame(path): Promise<AddGameResult> {
+      if (discovery) return updateGames(async () => {
+        const added = await discovery.add(path)
+        if (!added.length) return { error: `Choose a World of Warcraft folder containing ${FLAVOR_FOLDER_LIST}.` }
+        const seen = new Set(games.map((game) => game.id))
+        games = [...games, ...added.filter((game) => !seen.has(game.id))]
+        return { game: added[0] }
+      })
       await sleep(400)
       if (!/_(classic_era|anniversary|forever)_|AddOns|World of Warcraft|WoW/i.test(path)) {
         return { error: `${path} does not look like a game Spoken runs on. Pick the game folder, a ${FLAVOR_FOLDER_LIST} folder, or an AddOns folder.` }
@@ -498,6 +532,13 @@ export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi
       return { game: added }
     },
     async removeGame(gameId) {
+      if (discovery) return updateGames(async () => {
+        if (games.some((game) => game.id === gameId && game.source === 'manual')) {
+          await discovery.remove(gameId)
+          games = games.filter((game) => game.id !== gameId)
+        }
+        return games
+      })
       games = games.filter((g) => g.id !== gameId)
       return games
     },
@@ -543,6 +584,7 @@ export function createMockApi(nativePlatform?: Snapshot['platform']): ManagerApi
       return settings
     },
     async pickFolder() {
+      if (discovery) return discovery.pick()
       await sleep(250)
       return PICKS[pick++ % PICKS.length] ?? null
     },

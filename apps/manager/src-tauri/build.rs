@@ -1,6 +1,12 @@
 fn main() {
-    let manifest =
-        tauri_build::AppManifest::new().commands(&["set_preview_tray", "minimize_preview"]);
+    let manifest = tauri_build::AppManifest::new().commands(&[
+        "set_preview_tray",
+        "minimize_preview",
+        "scan_games",
+        "pick_folder",
+        "add_game",
+        "remove_game",
+    ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("could not build the Tauri preview permissions");
 }

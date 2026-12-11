@@ -9,6 +9,10 @@
     "core:window:allow-start-dragging",
     "core:window:allow-toggle-maximize",
     "allow-set-preview-tray",
-    "allow-minimize-preview"
+    "allow-minimize-preview",
+    "allow-scan-games",
+    "allow-pick-folder",
+    "allow-add-game",
+    "allow-remove-game"
   ]
 }

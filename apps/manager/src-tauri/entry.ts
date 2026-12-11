@@ -2,12 +2,18 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createMockApi } from '../src/renderer/src/mock/api'
 import type { ManagerApi } from '../src/shared/api'
+import type { GameInstall } from '../src/shared/types'
 
 const nativeWindow = getCurrentWindow()
 const platform = navigator.userAgent.includes('Macintosh') ? 'darwin'
   : navigator.userAgent.includes('Windows') ? 'win32'
     : 'linux'
-const sample = createMockApi(platform)
+const sample = createMockApi(platform, {
+  scan: () => invoke<GameInstall[]>('scan_games'),
+  pick: () => invoke<string | null>('pick_folder'),
+  add: (path) => invoke<GameInstall[]>('add_game', { path }),
+  remove: (id) => invoke<void>('remove_game', { id })
+})
 
 const manager: ManagerApi = {
   ...sample,
