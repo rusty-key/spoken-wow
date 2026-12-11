@@ -107,6 +107,20 @@ From `apps/manager`, run `npm ci` and then `npm run preview:tauri`. This opens t
 screens with sample data in your system WebView. The preview has its own app identifier and uses
 in-memory settings and game data.
 
+On Linux, install an AppIndicator library to test Minimize to Tray. On Windows or Linux, enable the
+setting and click Minimize in the Manager title bar. Restore the window from the tray menu or run
+`npm run preview:tauri` again.
+
+Run `npm run build:tauri` to compile the preview without opening it. On Linux with Xvfb, xauth, xprop,
+Openbox and D-Bus installed, run `npm run smoke:tauri` after the build. It starts a private display
+and session bus, checks maximize and restore, then hides the window in the tray and starts a
+second copy to verify that the original window returns.
+
+To try the preview on another Linux desktop, install the Tauri 2 CLI with
+`cargo install tauri-cli --version "^2" --locked` and run `npm run appimage:tauri`.
+The AppImage in `src-tauri/target/release/bundle/appimage/` uses the same sample data.
+It has its own name and does not install or update the released Manager.
+
 ## Build the installers
 
 Each installer is built on its own system, because electron-builder cannot make a macOS app on

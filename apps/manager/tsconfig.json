@@ -18,5 +18,5 @@
       "@site-contributions/*": ["../web/src/lib/contributions/*"]
     }
   },
-  "include": ["src", "tests", "electron.vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "src-tauri/entry.ts", "tests", "electron.vite.config.ts", "vite.tauri.config.ts", "vitest.config.ts"]
 }
