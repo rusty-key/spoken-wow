@@ -120,7 +120,7 @@ pub enum Source {
     Manual,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Clone, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct GameInstall {
     pub id: String,

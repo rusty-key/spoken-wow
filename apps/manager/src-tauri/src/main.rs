@@ -2,6 +2,7 @@
 
 mod games;
 mod preferences;
+mod status;
 mod storage;
 
 use tauri::menu::{Menu, MenuItem};
@@ -117,7 +118,8 @@ fn main() {
             games::scan_games,
             games::pick_folder,
             games::add_game,
-            games::remove_game
+            games::remove_game,
+            status::product_statuses
         ])
         .run(tauri::generate_context!())
         .expect("could not run the Spoken Manager Tauri preview");

@@ -6,6 +6,7 @@ use tauri::{async_runtime::spawn_blocking, AppHandle, Manager, State};
 pub struct Folders {
     picked: Mutex<Option<PathBuf>>,
     manual_file: Mutex<PathBuf>,
+    games: Mutex<BTreeMap<String, GameInstall>>,
 }
 
 impl Folders {
@@ -13,7 +14,12 @@ impl Folders {
         Self {
             picked: Mutex::default(),
             manual_file: Mutex::new(manual_file),
+            games: Mutex::default(),
         }
+    }
+
+    pub fn game(&self, id: &str) -> Option<GameInstall> {
+        self.games.lock().unwrap().get(id).cloned()
     }
 
     fn saved(&self) -> Result<Vec<PathBuf>, String> {
@@ -37,9 +43,14 @@ pub async fn scan_games(
 ) -> Result<Vec<GameInstall>, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
     let manual = folders.saved()?;
-    spawn_blocking(move || scan(&home, &manual))
+    let games = spawn_blocking(move || scan(&home, &manual))
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    *folders.games.lock().unwrap() = games
+        .iter()
+        .map(|game| (game.id.clone(), game.clone()))
+        .collect();
+    Ok(games)
 }
 
 #[tauri::command]
@@ -76,6 +87,11 @@ pub async fn add_game(
                 manual.insert(game.id.clone(), game.root.clone());
             }
         })?;
+        folders
+            .games
+            .lock()
+            .unwrap()
+            .extend(games.iter().map(|game| (game.id.clone(), game.clone())));
     }
     Ok(games)
 }
@@ -84,7 +100,9 @@ pub async fn add_game(
 pub async fn remove_game(id: String, folders: State<'_, Folders>) -> Result<(), String> {
     folders.update(|manual| {
         manual.remove(&id);
-    })
+    })?;
+    folders.games.lock().unwrap().remove(&id);
+    Ok(())
 }
 
 #[cfg(test)]

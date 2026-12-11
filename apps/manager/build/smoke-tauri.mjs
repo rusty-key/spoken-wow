@@ -18,7 +18,11 @@ local.close()
 
 const home = mkdtempSync(join(tmpdir(), 'spoken-tauri-smoke-'))
 const root = join(home, 'Games/World of Warcraft/_forever_')
-mkdirSync(join(root, 'Interface'), { recursive: true })
+const addons = join(root, 'Interface/AddOns')
+for (const [folder, version] of [['Spoken', '3.123.456'], ['SpokenZonesAudio', '2.123.456']]) {
+  mkdirSync(join(addons, folder), { recursive: true })
+  writeFileSync(join(addons, folder, `${folder}.toc`), `## Version: ${version}\n`)
+}
 writeFileSync(join(root, '.build.info'), 'Product|Version\nwow_forever|1.60.0\n')
 const config = join(home, 'config')
 const appConfig = join(config, 'one.rusty.spoken.manager.tauri-preview')
@@ -101,6 +105,14 @@ try {
   await waitFor('the saved manual folder', () => evaluate(
     `window.discoveredGames?.some(game => game.root === ${JSON.stringify(manualRoot)} && game.source === 'manual')`
   ))
+  await evaluate('void window.manager.statuses(window.discoveredGames.find(game => game.flavor === "forever").id).then(list => window.installed = list, error => window.statusError = String(error))')
+  await waitFor('the status response', () => evaluate('Boolean(window.installed || window.statusError)'))
+  const statusError = await evaluate('window.statusError')
+  if (statusError) throw new Error(statusError)
+  await waitFor('the installed addon and legacy voice pack', () => evaluate(
+    'window.installed?.some(s => s.productId === "spoken" && s.installedVersion === "3.123.456") && window.installed.some(s => s.productId === "places-audio" && s.installedVersion === "2.123.456" && s.installedFolders.includes("SpokenZonesAudio"))'
+  ))
+  await waitFor('the installed addon version in the view', () => evaluate('document.body.innerText.includes("3.123.456")'))
   const original = await evaluate(size)
   const title = await evaluate(button + '.title')
   await evaluate(button + '.click()')

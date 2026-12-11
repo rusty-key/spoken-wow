@@ -7,6 +7,7 @@ fn main() {
         "pick_folder",
         "add_game",
         "remove_game",
+        "product_statuses",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("could not build the Tauri preview permissions");

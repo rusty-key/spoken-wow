@@ -2,7 +2,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { createMockApi } from '../src/renderer/src/mock/api'
 import type { ManagerApi } from '../src/shared/api'
-import type { GameInstall, Snapshot } from '../src/shared/types'
+import type { Catalog, CommunityCatalog, GameInstall, ProductStatus, Snapshot } from '../src/shared/types'
+import { LANGUAGES, PRODUCTS, SPOKEN_FOLDERS } from '../src/shared/products'
 
 const nativeWindow = getCurrentWindow()
 const platform = navigator.userAgent.includes('Macintosh') ? 'darwin'
@@ -18,8 +19,26 @@ const sample = createMockApi(platform, {
   save: (settings) => invoke<void>('save_preferences', { settings })
 })
 
+const catalog: Catalog = { fetchedAt: null, offline: false, releases: {} }
+const community: CommunityCatalog = { fetchedAt: null, offline: false, packs: [] }
+const productFolders = PRODUCTS.map(({ id, folders, legacy }) => ({
+  id, current: folders ?? SPOKEN_FOLDERS, legacy: legacy?.folders ?? []
+}))
+
+async function unavailable(): Promise<never> {
+  throw new Error('This Tauri preview can only read installed addons and voice packs.')
+}
+
 const manager: ManagerApi = {
   ...sample,
+  async snapshot() {
+    return { ...await sample.snapshot(), catalog, community, products: PRODUCTS, languages: LANGUAGES }
+  },
+  refreshCatalog: async () => catalog,
+  refreshCommunity: async () => community,
+  statuses: (gameId) => invoke<ProductStatus[]>('product_statuses', { gameId, products: productFolders }),
+  install: unavailable,
+  uninstall: unavailable,
   windowMinimize: () => invoke('minimize_preview'),
   windowToggleMaximize: () => nativeWindow.toggleMaximize(),
   windowClose: () => nativeWindow.close(),
