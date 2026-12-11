@@ -22,6 +22,7 @@ async function launch(userAgent: string): Promise<ManagerApi> {
   invoke.mockImplementation(async (command) => {
     if (command === 'scan_games') return []
     if (command === 'load_preferences') return { dataPath: '/preview-profile', settings: {} }
+    if (command === 'product_statuses') return [{ productId: 'spoken', installedVersion: '9.8.7', state: 'unknown' }]
   })
   await import('../src-tauri/entry')
   return window.manager!
@@ -43,10 +44,16 @@ describe('Tauri preview', () => {
     const manager = await launch('X11 Linux')
     invoke.mockResolvedValueOnce([game]).mockResolvedValueOnce([])
     expect((await manager.snapshot()).games).toEqual([game])
-    expect(await manager.statuses(game.id)).not.toHaveLength(0)
+    await expect(manager.statuses(game.id)).resolves.toEqual([
+      { productId: 'spoken', installedVersion: '9.8.7', state: 'unknown' }
+    ])
     expect(await manager.scanGames()).toEqual([])
     expect((await manager.snapshot()).games).toEqual([])
-    expect(invoke.mock.calls).toEqual([['scan_games'], ['load_preferences'], ['scan_games']])
+    expect(invoke.mock.calls).toEqual([
+      ['scan_games'], ['load_preferences'],
+      ['product_statuses', { gameId: game.id, products: expect.arrayContaining([expect.objectContaining({ id: 'spoken' })]) }],
+      ['scan_games']
+    ])
   })
 
   it('adds and removes the selected folder using native calls', async () => {

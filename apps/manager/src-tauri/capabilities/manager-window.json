@@ -14,6 +14,7 @@
     "allow-scan-games",
     "allow-pick-folder",
     "allow-add-game",
-    "allow-remove-game"
+    "allow-remove-game",
+    "allow-product-statuses"
   ]
 }
