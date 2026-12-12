@@ -317,6 +317,48 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_signed_channel_index() {
+        use crate::benchmark::{measure, timed};
+        let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+        let packs: serde_json::Map<String, serde_json::Value> = (0..80)
+            .map(|i| {
+                (
+                    format!("SpokenBossesAudio_enUS_team{i}"),
+                    json!({
+                        "lang":"enUS", "section":"bosses", "pack":null, "team":null,
+                        "rev":"20261211T000000Z", "manifestSha256":"a".repeat(64),
+                        "fileCount":2, "totalSize":64, "requires":{"Spoken":">=3.0.0"}
+                    }),
+                )
+            })
+            .collect();
+        let signed = json!({"generatedAt":"2026-12-11T00:00:00Z", "packs":packs}).to_string();
+        let envelope = Envelope {
+            sig: STANDARD.encode(key.sign(signed.as_bytes())),
+            signed,
+        };
+        let folders = [
+            "SpokenBossesAudio_enUS_team0".to_string(),
+            "SpokenBossesAudio_enUS_team1".to_string(),
+        ];
+        measure(
+            "Verify an 80-pack signed index and read a two-folder release",
+            || {
+                let (elapsed, release) = timed(|| {
+                    verify_index(&envelope, key.public_key().as_ref())
+                        .unwrap()
+                        .release(&folders)
+                        .unwrap()
+                });
+                assert_eq!(release.revs, ["20261211T000000Z", "20261211T000000Z"]);
+                assert_eq!(release.size, 128);
+                elapsed
+            },
+        );
+    }
+
+    #[test]
     fn verifies_the_signed_index_and_joins_revisions_in_product_order() {
         let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
         let pack = |rev, side| {

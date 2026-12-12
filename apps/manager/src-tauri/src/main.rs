@@ -140,3 +140,6 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("could not run the Spoken Manager Tauri preview");
 }
+
+#[cfg(test)]
+mod benchmark;
