@@ -403,6 +403,80 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_signed_pack_repair() {
+        use crate::benchmark::{measure, timed};
+        let root = tempfile::tempdir().unwrap();
+        let base = root.path().canonicalize().unwrap();
+        let key = Ed25519KeyPair::from_seed_unchecked(&[11; 32]).unwrap();
+        let folder = "SpokenBossesAudio";
+        let revision = "20261211T000000Z";
+        let content = [42; 32 * 1024];
+        let sha = hex::encode(Sha256::digest(content));
+        let files: Vec<_> = (0..256)
+            .map(|i| {
+                let path = if i == 0 {
+                    format!("{folder}.toc")
+                } else {
+                    format!("{i}.ogg")
+                };
+                fs::write(
+                    base.join(&path),
+                    if i % 8 == 7 { [0; 32 * 1024] } else { content },
+                )
+                .unwrap();
+                json!({"path":path, "sha256":sha, "size":content.len()})
+            })
+            .collect();
+        let signed = json!({
+            "packId":folder, "rev":revision, "requires":{"Spoken":">=3.12.0"}, "files":files
+        })
+        .to_string();
+        let reference = ManifestRef {
+            folder: folder.into(),
+            rev: revision.into(),
+            sha256: hex::encode(Sha256::digest(signed.as_bytes())),
+            files: files.len() as u64,
+            bytes: (files.len() * content.len()) as u64,
+            spoken: "3.12.0".into(),
+        };
+        let envelope = Envelope {
+            sig: STANDARD.encode(key.sign(signed.as_bytes())),
+            signed,
+        };
+        let token = CancellationToken::new();
+        let mut buffer = [0; 64 * 1024];
+        measure(
+            "Verify a signed manifest and stage healthy files from an 8 MiB pack",
+            || {
+                let stage = tempfile::tempdir().unwrap();
+                let (elapsed, reused) = timed(|| {
+                    let manifest =
+                        parse_manifest(&envelope, &reference, key.public_key().as_ref()).unwrap();
+                    manifest
+                        .files
+                        .iter()
+                        .filter(|entry| {
+                            verified_copy(
+                                &base,
+                                entry,
+                                &stage.path().join(&entry.path),
+                                &token,
+                                &mut buffer,
+                            )
+                            .unwrap()
+                        })
+                        .count()
+                });
+                assert_eq!(reused, 224);
+                assert!(!stage.path().join("255.ogg").exists());
+                assert_eq!(fs::read(stage.path().join("254.ogg")).unwrap(), content);
+                elapsed
+            },
+        );
+    }
+
+    #[test]
     fn manifest_must_match_the_index_and_confine_each_file() {
         let key = Ed25519KeyPair::from_seed_unchecked(&[11; 32]).unwrap();
         let validate = |entries: &[&str], hash_ok: bool| {
