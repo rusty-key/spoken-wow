@@ -69,3 +69,33 @@ pub fn save_preferences(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::benchmark::{measure, timed};
+    use serde_json::json;
+
+    #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_preference_persistence() {
+        let directory = tempfile::tempdir().unwrap();
+        let preferences = Preferences::new(directory.path().to_path_buf());
+        let settings = json!({
+            "language": "esMX",
+            "selectedGameId": "forever",
+            "minimizeToTray": true,
+            "includePrereleases": false
+        });
+        let settings = settings.as_object().unwrap();
+        measure("Write and reload the preview settings file", || {
+            let (elapsed, loaded) = timed(|| {
+                storage::write(&preferences.file(), settings).unwrap();
+                storage::read::<Map<String, Value>>(&preferences.file()).unwrap()
+            });
+            assert_eq!(&loaded, settings);
+            assert!(tray_enabled(&loaded));
+            elapsed
+        });
+    }
+}
