@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -115,14 +115,85 @@ async function withPreview(profile, run) {
   }
 }
 
-const profile = await mkdtemp(join(tmpdir(), 'spoken-tauri-benchmark-'))
-try {
+async function benchmarkStartup(profile) {
   const startup = []
   for (let i = 0; i < warmups + trials; i++) {
     const elapsed = await withPreview(profile, (_, elapsed) => elapsed)
     if (i >= warmups) startup.push(elapsed)
   }
   report('Process launch to rendered Manager', startup)
+}
+
+function managedWindows() {
+  return execFileSync('xprop', ['-root', '_NET_CLIENT_LIST'], { encoding: 'utf8' }).match(/0x[\da-f]+/gi) ?? []
+}
+
+async function benchmarkWindow(profile) {
+  const wm = spawn('openbox', [], { stdio: 'inherit' })
+  const stopped = once(wm, 'exit')
+  try {
+    await waitFor('Openbox', () => execFileSync('xprop', ['-root', '_NET_SUPPORTING_WM_CHECK'], {
+      encoding: 'utf8'
+    }).includes('# 0x'))
+    await withPreview(profile, async (evaluate, _, env) => {
+      const button = 'document.querySelectorAll(".win-btn")[1]'
+      const size = 'JSON.stringify([innerWidth, innerHeight])'
+      await waitFor('the Manager controls', () => evaluate(`Boolean(${button})`))
+      const original = await evaluate(size)
+      const title = await evaluate(button + '.title')
+      const windowId = managedWindows()[0]
+      assert.ok(windowId, 'The window manager must track the preview')
+      const maximize = []
+      const restore = []
+      for (let i = 0; i < warmups + trials; i++) {
+        const start = performance.now()
+        await evaluate(button + '.click()')
+        await waitFor('maximize', () => evaluate(`${size} !== ${JSON.stringify(original)} && ${button}.title !== ${JSON.stringify(title)}`))
+        const maximized = performance.now()
+        await evaluate(button + '.click()')
+        await waitFor('restore', () => evaluate(`${size} === ${JSON.stringify(original)} && ${button}.title === ${JSON.stringify(title)}`))
+        if (i >= warmups) {
+          maximize.push(maximized - start)
+          restore.push(performance.now() - maximized)
+        }
+      }
+      report('Maximize click to resized WebView', maximize)
+      report('Restore click to original WebView size', restore)
+
+      await evaluate('void window.manager.setSettings({ minimizeToTray: true })')
+      await waitFor('the tray setting', async () => {
+        await evaluate('void window.manager.snapshot().then(s => window.benchTray = s.settings.minimizeToTray)')
+        return evaluate('window.benchTray')
+      })
+      const reopen = []
+      for (let i = 0; i < warmups + trials; i++) {
+        await evaluate('document.querySelector(".win-btn").click()')
+        await waitFor('hide in tray', () => !managedWindows().length && evaluate('document.hidden'))
+        const start = performance.now()
+        const second = spawn(binary, [], { env: { ...env, WEBKIT_INSPECTOR_HTTP_SERVER: '' }, stdio: 'inherit' })
+        const exited = once(second, 'exit')
+        try {
+          await waitFor('the same window to reopen', () => managedWindows()[0] === windowId && evaluate('!document.hidden'))
+          if (i >= warmups) reopen.push(performance.now() - start)
+          assert.equal((await exited)[0], 0)
+        } finally {
+          second.kill()
+          await exited
+        }
+      }
+      report('Second launch to original window visible', reopen)
+    })
+  } finally {
+    wm.kill()
+    await stopped
+  }
+}
+
+const mode = process.argv[2] ?? 'startup'
+assert.ok(mode === 'startup' || mode === 'window', 'Choose startup or window')
+const profile = await mkdtemp(join(tmpdir(), 'spoken-tauri-benchmark-'))
+try {
+  await (mode === 'startup' ? benchmarkStartup : benchmarkWindow)(profile)
 } finally {
   await rm(profile, { recursive: true, force: true })
 }
