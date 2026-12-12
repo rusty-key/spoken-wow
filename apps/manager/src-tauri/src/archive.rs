@@ -152,6 +152,59 @@ mod tests {
     use zip::{write::SimpleFileOptions, ZipWriter};
 
     #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_release_zip_install() {
+        use crate::benchmark::{measure, timed};
+        use crate::transaction::{Slot, Workspace};
+        use spoken_game_discovery::{resolve, Source};
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("release.zip");
+        let mut zip = ZipWriter::new(File::create(&path).unwrap());
+        zip.start_file("Spoken/Spoken.toc", SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"## Version: 3.4.5\n").unwrap();
+        let bytes = [42; 64 * 1024];
+        for i in 0..256 {
+            zip.start_file(
+                format!("Spoken/sound/{i}.ogg"),
+                SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.write_all(&bytes).unwrap();
+        }
+        zip.finish().unwrap();
+        let product = Product::from_id("spoken".into()).unwrap();
+        let token = CancellationToken::new();
+        measure("Extract and commit a 16 MiB release ZIP", || {
+            let install = tempfile::tempdir().unwrap();
+            let root = install.path().join("_forever_");
+            fs::create_dir_all(root.join("Interface/AddOns")).unwrap();
+            let game = resolve(&root, Source::Manual).pop().unwrap();
+            let (elapsed, ()) = timed(|| {
+                let work = Workspace::open(&game).unwrap();
+                let folders =
+                    extract(&path, &work.staged_addons(), &product, &token, |_, _| {}).unwrap();
+                work.commit(
+                    folders
+                        .into_iter()
+                        .map(|folder| (Slot::Addon(folder), true))
+                        .collect(),
+                    &token,
+                )
+                .unwrap();
+            });
+            let installed = game.add_ons_path.join("Spoken");
+            assert_eq!(
+                fs::read(installed.join("Spoken.toc")).unwrap(),
+                b"## Version: 3.4.5\n"
+            );
+            assert_eq!(fs::read_dir(installed.join("sound")).unwrap().count(), 256);
+            assert_eq!(fs::read(installed.join("sound/255.ogg")).unwrap(), bytes);
+            elapsed
+        });
+    }
+
+    #[test]
     fn rejects_unsafe_paths_and_extracts_a_product() {
         for path in [
             "../Spoken",
