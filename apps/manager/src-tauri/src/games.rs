@@ -110,6 +110,36 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_saved_folders() {
+        use crate::benchmark::{measure, timed};
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("game-folders.json");
+        let game = directory.path().join("WoW/_forever_");
+        let folders = Folders::new(file.clone());
+        measure("Save, reopen and remove a custom folder", || {
+            let (elapsed, reopened) = timed(|| {
+                folders
+                    .update(|manual| {
+                        manual.insert("forever".into(), game.clone());
+                    })
+                    .unwrap();
+                let reopened = Folders::new(file.clone());
+                let saved = reopened.saved().unwrap();
+                reopened
+                    .update(|manual| {
+                        manual.remove("forever");
+                    })
+                    .unwrap();
+                saved
+            });
+            assert_eq!(reopened, [game.clone()]);
+            assert!(folders.saved().unwrap().is_empty());
+            elapsed
+        });
+    }
+
+    #[test]
     fn added_and_removed_folders_survive_reopening() {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("game-folders.json");

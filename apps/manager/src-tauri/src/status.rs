@@ -257,6 +257,32 @@ mod tests {
     use super::*;
     use spoken_game_discovery::{resolve, Source};
 
+    #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_installed_toc_versions() {
+        use crate::benchmark::{measure, timed};
+        let (_dir, game) = fixture();
+        let folders: Vec<_> = (0..80).map(|i| format!("SpokenVoicePack{i}")).collect();
+        for folder in &folders[..40] {
+            let path = game.add_ons_path.join(folder);
+            fs::create_dir(&path).unwrap();
+            fs::write(path.join(format!("{folder}.toc")), "## Version: 3.5.0\n").unwrap();
+        }
+        measure("Probe 80 TOCs with 40 installed packs", || {
+            let (elapsed, versions) = timed(|| {
+                folders
+                    .iter()
+                    .map(|folder| toc_version(&game.add_ons_path, folder))
+                    .collect::<Vec<_>>()
+            });
+            assert!(versions[..40]
+                .iter()
+                .all(|version| version.as_deref() == Some("3.5.0")));
+            assert!(versions[40..].iter().all(Option::is_none));
+            elapsed
+        });
+    }
+
     fn fixture() -> (tempfile::TempDir, GameInstall) {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("_forever_");

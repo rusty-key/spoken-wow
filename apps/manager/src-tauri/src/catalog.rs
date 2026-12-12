@@ -426,6 +426,58 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    #[ignore = "performance benchmark"]
+    fn benchmark_cached_release_catalog() {
+        use crate::benchmark::{measure, timed};
+        let profile = tempfile::tempdir().unwrap();
+        let state = ReleaseCatalog::new(profile.path().to_path_buf());
+        let cache = GithubCache {
+            fetched_at: Some("2026-12-11T00:00:00Z".into()),
+            pages: (0..4)
+                .map(|page| GithubPage {
+                    etag: None,
+                    releases: (0..100)
+                        .map(|i| {
+                            let product = i % 20;
+                            let version = format!("1.{}.{}", page, i / 20);
+                            json!({
+                                "tag_name": format!("pack-{product}/v{version}"),
+                                "assets": [{
+                                    "name": format!("Pack-{product}.zip"),
+                                    "size": 42,
+                                    "browser_download_url": "https://github.com/asset.zip"
+                                }]
+                            })
+                        })
+                        .collect(),
+                })
+                .collect(),
+        };
+        storage::write(&state.file, &cache).unwrap();
+        let products = (0..20)
+            .map(|i| {
+                serde_json::from_value::<CatalogProduct>(json!({
+                    "id": format!("pack-{i}"),
+                    "tagPrefix": format!("pack-{i}"),
+                    "assetPattern": format!("^Pack-{i}\\.zip$")
+                }))
+                .unwrap()
+            })
+            .collect::<Vec<_>>();
+        measure(
+            "Read and match 400 cached releases across 20 products",
+            || {
+                let (elapsed, catalog) = timed(|| build_catalog(&state.cached(), &products, None));
+                assert_eq!(catalog.releases.len(), 20);
+                for product in &products {
+                    assert_eq!(catalog.latest(&product.id, false).unwrap().version, "1.3.4");
+                }
+                elapsed
+            },
+        );
+    }
+
+    #[test]
     fn builds_a_cached_catalog_with_legacy_releases_and_prereleases() {
         let asset = |name| {
             json!({
