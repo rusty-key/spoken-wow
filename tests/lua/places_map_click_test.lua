@@ -155,5 +155,39 @@ Z.selected = nil
 Click()
 Expect("without OpenMap the panel already tells the zone shown: nothing is chosen", Z.selected, nil)
 
+-- MapUtils' One map, zoomed: it scales the canvas itself and the ScrollContainer still divides by
+-- the scale it last knew, so its normalized cursor points elsewhere. As the client: the canvas's left
+-- edge is in its own scaled units, and the container's cursor is in the map's.
+local canvas = { scale = 2, width = 1000, height = 700, left = 50, top = 400 }
+container.currentScale = 1
+container.Child = {
+    GetScale = function() return canvas.scale end,
+    GetLeft = function() return canvas.left end,
+    GetTop = function() return canvas.top end,
+    GetWidth = function() return canvas.width end,
+    GetHeight = function() return canvas.height end,
+}
+container.GetCursorPosition = function() return screen[1], screen[2] end
+container.NormalizeHorizontalSize = function(_, size) return size / canvas.width end
+container.NormalizeVerticalSize = function(_, size) return size / canvas.height end
+container.GetNormalizedCursorPosition = function(self)
+    local x, y = self:GetCursorPosition()
+    local s = self.currentScale
+    return math.max(0, math.min(1, self:NormalizeHorizontalSize(x / s - canvas.left))),
+        math.max(0, math.min(1, self:NormalizeVerticalSize(canvas.top - y / s)))
+end
+screen[1], screen[2] = 400, 300
+Z.AreaAt = function(_, mapID, x)
+    if mapID ~= MULGORE then return nil end
+    if x < 0.25 then return "Bloodhoof Village", { name = "Bloodhoof Village" }, "bloodhoof village" end
+    return "Red Rocks", { name = "Red Rocks" }, "red rocks"
+end
+WorldMapFrame.mapID = MULGORE
+Expect("zoomed by scaling the canvas, a click opens the area under the cursor", Click(), MULGORE .. ":Bloodhoof Village")
+local _, hx = Z:CursorArea()
+Expect("...and the highlight finds the same spot", hx, 0.15)
+canvas.scale, container.currentScale, canvas.left = 1, 1, 100
+Expect("not zoomed, the same spot as the client's", select(2, Z:CursorArea()), (container:GetNormalizedCursorPosition()))
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll places map click tests passed")
