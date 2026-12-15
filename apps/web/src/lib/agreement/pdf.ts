@@ -3,7 +3,8 @@
  * for download on the agreement page.
  *
  * Laid out like the PDF the voice actors first saw: English on the left, the translation shown
- * on the right, clause beside clause, and the acceptance record where the signatures were.
+ * on the right, clause beside clause, and the acceptance record where the signatures were. Drawn
+ * from the text the acceptance kept, so a copy of any version is of the words accepted.
  */
 import "server-only";
 
@@ -13,7 +14,6 @@ import { langName } from "@/lib/lang";
 import { SITE } from "@/lib/site";
 
 import type { Agreement } from "./store";
-import { AGREEMENT_VERSION, ENGLISH, translationFor, type Creator, type Document } from "./text";
 
 const PAGE = { width: 595.28, height: 841.89 };
 const MARGIN = 50;
@@ -26,8 +26,8 @@ const MUTED = rgb(0.4, 0.42, 0.47);
 type Fonts = { regular: PDFFont; bold: PDFFont };
 
 /**
- * The text with what Helvetica cannot draw replaced, since pdf-lib throws on it. Only what an
- * actor typed can hit this (a name in Cyrillic, say); the emailed text keeps it exactly.
+ * The text with what Helvetica cannot draw replaced, since pdf-lib throws on it: a name in
+ * Cyrillic, say. The emailed text keeps it exactly.
  */
 function drawable(font: PDFFont): (text: string) => string {
   const known = new Set(font.getCharacterSet());
@@ -148,63 +148,61 @@ class Writer {
   }
 }
 
-/** The filled agreement and the record of its acceptance, as a PDF's bytes. */
-export async function agreementPdf(creator: Creator, agreement: Agreement): Promise<Uint8Array> {
-  // Only the current words are in the tree, so an older acceptance cannot be drawn faithfully.
-  if (agreement.version !== AGREEMENT_VERSION) throw new OldVersionError();
+/** The agreement as accepted and the record of its acceptance, as a PDF's bytes. */
+export async function agreementPdf(agreement: Agreement): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${ENGLISH.title}: ${agreement.creditName}`);
   const acceptedAt = new Date(agreement.acceptedAt);
-  pdf.setAuthor(creator.name);
+  pdf.setTitle(`${agreement.signed[0].title}: ${agreement.creditName}`);
   pdf.setSubject(`Version ${agreement.version}, accepted ${acceptedAt.toISOString()}`);
   pdf.setCreationDate(acceptedAt);
   const fonts = { regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold) };
   const out = new Writer(pdf, fonts);
   const safe = drawable(fonts.regular);
-  const talent = {
-    legalName: safe(agreement.legalName),
-    creditName: safe(agreement.creditName),
-    email: safe(agreement.email),
-  };
 
-  const translation = agreement.shownLang ? translationFor(agreement.shownLang) : null;
-  const docs: Document[] = translation ? [ENGLISH, translation] : [ENGLISH];
+  // Everything drawn goes through `safe`: the names typed and the Creator's from the environment
+  // are as likely as the clauses to hold a character Helvetica lacks.
+  const docs = agreement.signed.map((doc) => ({
+    ...doc,
+    title: safe(doc.title),
+    note: doc.note && safe(doc.note),
+    parties: safe(doc.parties),
+    creator: safe(doc.creator),
+    talent: safe(doc.talent),
+    sections: doc.sections.map((section) => ({ title: safe(section.title), body: section.body.map(safe) })),
+  }));
+  const [english, ...translations] = docs;
 
-  out.paragraph(ENGLISH.title, { size: 15, bold: true });
-  if (translation) out.paragraph(translation.title, { size: 11, bold: true, color: MUTED });
-  out.line(`Version ${agreement.version}`, { color: MUTED });
-  if (translation) out.paragraph(translation.note, { color: MUTED });
+  out.paragraph(english.title, { size: 15, bold: true });
+  for (const doc of translations) out.paragraph(doc.title, { size: 11, bold: true, color: MUTED });
+  out.line(`Version ${safe(agreement.version)}`, { color: MUTED });
+  for (const doc of translations) if (doc.note) out.paragraph(doc.note, { color: MUTED });
   out.rule();
 
-  out.columns(
-    docs.map((doc) => ({
-      heading: doc.parties,
-      paragraphs: [doc.creatorLine(creator), doc.talentLine(talent)],
-    })),
-  );
-  for (const [index, section] of ENGLISH.sections.entries()) {
+  out.columns(docs.map((doc) => ({ heading: doc.parties, paragraphs: [doc.creator, doc.talent] })));
+  for (const [index] of english.sections.entries()) {
     out.rule();
-    out.columns(docs.map((doc) => ({ heading: doc.sections[index].title, paragraphs: doc.sections[index].body })));
+    out.columns(docs.map((doc) => ({ heading: doc.sections[index]?.title, paragraphs: doc.sections[index]?.body ?? [] })));
   }
 
   out.rule();
-  out.paragraph(translation ? "Accepted electronically / Elektronisch angenommen" : "Accepted electronically", { bold: true, size: 11 });
+  out.paragraph(translations.length > 0 ? "Accepted electronically / Elektronisch angenommen" : "Accepted electronically", {
+    bold: true,
+    size: 11,
+  });
   out.y -= 4;
   const record: [string, string][] = [
-    ["Creator", `${creator.name}, by publishing this Agreement on ${SITE}`],
-    ["Talent", `${talent.legalName} <${talent.email}>, signed in to their account`],
+    ["Creator", `by publishing this Agreement on ${SITE}`],
+    ["Talent", `${agreement.legalName} <${agreement.email}>, signed in to their account`],
     ["Accepted at", utc(acceptedAt)],
     ["Version", agreement.version],
-    ["Shown in", translation ? `English and ${langName(translation.lang)}` : "English"],
+    ["Shown in", agreement.shownLang ? `English and ${langName(agreement.shownLang)}` : "English"],
     ["SHA-256 of the offer", agreement.textSha256],
   ];
-  if (agreement.withdrawnAt) {
-    record.push(["Withdrawn at", utc(new Date(agreement.withdrawnAt))]);
-  }
+  if (agreement.withdrawnAt) record.push(["Withdrawn at", utc(new Date(agreement.withdrawnAt))]);
   for (const [label, value] of record) {
     out.room(LEADING);
     out.page.drawText(label, { x: MARGIN, y: out.y - SIZE, size: SIZE, font: fonts.bold, color: INK });
-    out.page.drawText(value, { x: MARGIN + 110, y: out.y - SIZE, size: SIZE, font: fonts.regular, color: INK });
+    out.page.drawText(safe(value), { x: MARGIN + 110, y: out.y - SIZE, size: SIZE, font: fonts.regular, color: INK });
     out.y -= LEADING;
   }
 
@@ -222,13 +220,6 @@ export async function agreementPdf(creator: Creator, agreement: Agreement): Prom
 }
 
 const utc = (when: Date) => `${when.toISOString().replace("T", " ").slice(0, 19)} UTC`;
-
-export class OldVersionError extends Error {
-  constructor() {
-    super("This acceptance is of an earlier version. Its copy is the one emailed when you accepted.");
-    this.name = "OldVersionError";
-  }
-}
 
 /** The file name a copy is saved under. */
 export function agreementPdfName(agreement: Agreement): string {

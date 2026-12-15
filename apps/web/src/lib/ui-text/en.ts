@@ -81,6 +81,7 @@ export const EN = {
       packs: "Packs",
       packsTitle: "Community packs",
       downloads: "Downloads",
+      agreements: "Agreements",
     },
     downloads: {
       lede: "What Spoken Managers fetched from packs.spoken.quest. Cloudflare samples busy hours, so the counts are estimates.",

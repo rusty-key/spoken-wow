@@ -50,6 +50,7 @@ const zhTW: Dictionary = {
       packs: "語音包",
       packsTitle: "社群語音包",
       downloads: "下載",
+      agreements: "協議",
     },
     downloads: {
       lede: "Spoken Manager 從 packs.spoken.quest 取得的內容。Cloudflare 在繁忙時段採用抽樣，因此數字是估計值。",

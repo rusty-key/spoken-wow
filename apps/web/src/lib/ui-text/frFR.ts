@@ -50,6 +50,7 @@ const frFR: Dictionary = {
       packs: "Packs",
       packsTitle: "Packs communautaires",
       downloads: "Téléchargements",
+      agreements: "Accords",
     },
     downloads: {
       lede: "Ce que les Spoken Manager ont récupéré sur packs.spoken.quest. Cloudflare échantillonne les heures chargées : les chiffres sont des estimations.",

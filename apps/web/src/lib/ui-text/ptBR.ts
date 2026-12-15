@@ -50,6 +50,7 @@ const ptBR: Dictionary = {
       packs: "Pacotes",
       packsTitle: "Pacotes da comunidade",
       downloads: "Downloads",
+      agreements: "Acordos",
     },
     downloads: {
       lede: "O que os Spoken Manager baixaram de packs.spoken.quest. O Cloudflare usa amostragem nas horas movimentadas, então os números são estimativas.",

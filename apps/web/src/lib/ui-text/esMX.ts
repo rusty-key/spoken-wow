@@ -50,6 +50,7 @@ const esMX: Dictionary = {
       packs: "Paquetes",
       packsTitle: "Paquetes de la comunidad",
       downloads: "Descargas",
+      agreements: "Acuerdos",
     },
     downloads: {
       lede: "Lo que los Spoken Manager descargaron de packs.spoken.quest. Cloudflare toma muestras en las horas con más tráfico, así que las cifras son estimaciones.",

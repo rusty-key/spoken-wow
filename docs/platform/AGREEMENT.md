@@ -31,9 +31,9 @@ The pack credits a recording under the acceptance's credit name, not the account
 Each side gets the signed copy by email: the filled text, and the same as a PDF
 (`apps/web/src/lib/agreement/pdf.ts`), laid out like the original PDF with the acceptance record
 where the signatures were. The actor can download the PDF from `/agreement` or have it mailed
-again. Only the current version can be drawn, since older words are not kept in the tree; an
-acceptance of an earlier version keeps the copy mailed at the time. The PDF uses Helvetica, so a
-character it lacks in a typed name prints as `?`; the email text keeps it exactly.
+again. Each acceptance keeps its filled text (`signed`), and every copy is drawn from that, so a
+copy of an earlier version is of the words accepted then. The PDF uses Helvetica, so a character
+it lacks prints as `?`; the email text keeps it exactly.
 
 ## Languages
 
@@ -54,8 +54,12 @@ acceptance whose hash is not the current offer's.
 
 ## Withdrawing
 
-Withdrawing ends the licence for new uploads and mails the project's address and the actor. Removing
-the actor's recordings from packs is still done by hand, within 30 days (clause 4).
+Withdrawing ends the licence for new uploads and mails the project's address and the actor. An
+acceptance of an earlier version can be withdrawn too: it still licenses the uploads made under it.
+
+Removing the actor's recordings from packs is done by hand, within 30 days (clause 4).
+`/back/agreements` lists every actor who withdrew and has not accepted again, with the deadline
+and how many files still ship their recording. An actor drops off the owed list once none does.
 
 ## Setup
 

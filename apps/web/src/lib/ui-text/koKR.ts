@@ -50,6 +50,7 @@ const koKR: Dictionary = {
       packs: "팩",
       packsTitle: "커뮤니티 팩",
       downloads: "다운로드",
+      agreements: "계약",
     },
     downloads: {
       lede: "Spoken Manager가 packs.spoken.quest에서 받은 내역입니다. 트래픽이 많은 시간에는 Cloudflare가 표본을 쓰므로 수치는 추정값입니다.",

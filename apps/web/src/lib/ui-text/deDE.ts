@@ -50,6 +50,7 @@ const deDE: Dictionary = {
       packs: "Pakete",
       packsTitle: "Community-Pakete",
       downloads: "Downloads",
+      agreements: "Vereinbarungen",
     },
     downloads: {
       lede: "Was Spoken Manager von packs.spoken.quest geladen haben. Cloudflare zieht in vollen Stunden Stichproben, die Zahlen sind also Schätzungen.",

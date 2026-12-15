@@ -16,13 +16,25 @@ import { SITE } from "@/lib/site";
 import type { Lang } from "@/lib/lang";
 
 import { agreementPdf, agreementPdfName } from "./pdf";
-import { AGREEMENT_VERSION, agreementText, ENGLISH, translationFor, type Creator, type Talent } from "./text";
+import {
+  AGREEMENT_VERSION,
+  agreementText,
+  docsText,
+  ENGLISH,
+  filledDocs,
+  translationFor,
+  type Creator,
+  type FilledDoc,
+  type Talent,
+} from "./text";
 
 export type Agreement = {
   id: string;
   version: string;
   textSha256: string;
   shownLang: Lang | null;
+  /** The filled text as accepted, English first. */
+  signed: FilledDoc[];
   legalName: string;
   creditName: string;
   email: string;
@@ -30,7 +42,7 @@ export type Agreement = {
   withdrawnAt: string | null;
 };
 
-const COLUMNS = `"id", "version", "textSha256", "shownLang", "legalName", "creditName", "email", "acceptedAt", "withdrawnAt"`;
+const COLUMNS = `"id", "version", "textSha256", "shownLang", "signed", "legalName", "creditName", "email", "acceptedAt", "withdrawnAt"`;
 
 /** The project's side, or null when the site has not been given it: then nobody can accept. */
 export function creator(): Creator | null {
@@ -107,11 +119,16 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
   const sha256 = offerSha256(party, shown);
   if (acceptance.shownSha256 !== sha256) throw new AgreementChangedError();
   if (!acceptance.adult) throw new Error("only an adult can accept");
+  const talent = {
+    legalName: acceptance.legalName.trim(),
+    creditName: acceptance.creditName.trim(),
+    email: acceptance.email,
+  };
 
   const rows = await query<Agreement>(
     `insert into "actor_agreement"
-       ("userId", "version", "textSha256", "shownLang", "legalName", "creditName", "email", "adult", "ipAddress", "userAgent")
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       ("userId", "version", "textSha256", "shownLang", "signed", "legalName", "creditName", "email", "adult", "ipAddress", "userAgent")
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      on conflict ("userId", "version") where "withdrawnAt" is null do nothing
      returning ${COLUMNS}`,
     [
@@ -119,9 +136,10 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
       AGREEMENT_VERSION,
       sha256,
       shown,
-      acceptance.legalName.trim(),
-      acceptance.creditName.trim(),
-      acceptance.email,
+      JSON.stringify(filledDocs(party, shown, talent)),
+      talent.legalName,
+      talent.creditName,
+      talent.email,
       acceptance.adult,
       acceptance.ipAddress,
       acceptance.userAgent,
@@ -132,25 +150,25 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
 
   // Not awaited, after the row is written: a mail provider that is down must not undo an
   // acceptance. The page offers the copy again.
-  void mailCopy(party, made, made.email, `Your signed copy: ${ENGLISH.title}`);
-  void mailCopy(party, made, party.email, `Voice actor agreement accepted by ${made.creditName}`);
+  void mailCopy(made, made.email, `Your signed copy: ${ENGLISH.title}`);
+  void mailCopy(made, party.email, `Voice actor agreement accepted by ${made.creditName}`);
   return made;
 }
 
 /** The signed copy as text, with the PDF attached; without it if the PDF cannot be made. */
-async function mailCopy(party: Creator, agreement: Agreement, to: string, subject: string): Promise<boolean> {
-  const pdf = await agreementPdf(party, agreement).catch((error) => {
+async function mailCopy(agreement: Agreement, to: string, subject: string): Promise<boolean> {
+  const pdf = await agreementPdf(agreement).catch((error) => {
     console.error("agreement: could not make the PDF", error);
     return null;
   });
   const attachments = pdf ? [{ filename: agreementPdfName(agreement), content: pdf }] : undefined;
-  return sendEmail(to, subject, signedCopy(party, agreement), undefined, attachments);
+  return sendEmail(to, subject, signedCopy(agreement), undefined, attachments);
 }
 
 /** The filled agreement with the record of its acceptance, as both sides keep it. */
-export function signedCopy(party: Creator, agreement: Agreement): string {
+export function signedCopy(agreement: Agreement): string {
   return [
-    agreementText(party, agreement.shownLang, agreement),
+    docsText(agreement.version, agreement.signed),
     "",
     "Accepted electronically / Elektronisch angenommen",
     `Talent: ${agreement.legalName} <${agreement.email}>`,
@@ -162,12 +180,11 @@ export function signedCopy(party: Creator, agreement: Agreement): string {
   ].join("\n");
 }
 
-/** Mail the standing copy again, to its voice actor only. */
+/** Mail the newest copy again, of any version and withdrawn or not, to its voice actor only. */
 export async function resendCopy(userId: string): Promise<boolean> {
-  const party = creator();
   const agreement = await latestAgreement(userId);
-  if (!party || !agreement) return false;
-  return mailCopy(party, agreement, agreement.email, `Your signed copy: ${ENGLISH.title}`);
+  if (!agreement) return false;
+  return mailCopy(agreement, agreement.email, `Your signed copy: ${ENGLISH.title}`);
 }
 
 /**

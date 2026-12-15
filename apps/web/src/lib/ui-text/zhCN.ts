@@ -49,6 +49,7 @@ const zhCN: Dictionary = {
       packs: "语音包",
       packsTitle: "社区语音包",
       downloads: "下载",
+      agreements: "协议",
     },
     downloads: {
       lede: "Spoken Manager 从 packs.spoken.quest 获取的内容。Cloudflare 在繁忙时段采用抽样，因此数字是估计值。",

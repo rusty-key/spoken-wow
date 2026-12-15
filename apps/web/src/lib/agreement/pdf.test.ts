@@ -1,22 +1,23 @@
-/** The signed copy is a real PDF, carries what was accepted, and survives names Helvetica lacks. */
+/** The signed copy is a real PDF of the words accepted, and survives names Helvetica lacks. */
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 
-import { agreementPdf, agreementPdfName, OldVersionError } from "./pdf";
+import { agreementPdf, agreementPdfName } from "./pdf";
 import type { Agreement } from "./store";
-import { AGREEMENT_VERSION } from "./text";
+import { AGREEMENT_VERSION, filledDocs, type Creator } from "./text";
 
-const CREATOR = { name: "Project Owner", handle: "owner", email: "owner@example.invalid" };
+const CREATOR: Creator = { name: "Project Owner", handle: "owner", email: "owner@example.invalid" };
+const TALENT = { legalName: "Erika Mustermann", creditName: "Erika M.", email: "erika@example.invalid" };
 
-function agreement(overrides: Partial<Agreement> = {}): Agreement {
+function agreement(overrides: Partial<Agreement> = {}, creator = CREATOR): Agreement {
+  const shownLang = overrides.shownLang ?? null;
   return {
     id: "a",
     version: AGREEMENT_VERSION,
     textSha256: "f".repeat(64),
-    shownLang: null,
-    legalName: "Erika Mustermann",
-    creditName: "Erika M.",
-    email: "erika@example.invalid",
+    shownLang,
+    signed: filledDocs(creator, shownLang, TALENT),
+    ...TALENT,
     acceptedAt: "2026-12-15T10:00:00.000Z",
     withdrawnAt: null,
     ...overrides,
@@ -29,23 +30,29 @@ async function pages(bytes: Uint8Array) {
 
 describe("agreementPdf", () => {
   it("draws the English agreement", async () => {
-    const bytes = await agreementPdf(CREATOR, agreement());
+    const bytes = await agreementPdf(agreement());
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
     expect(await pages(bytes)).toBeGreaterThanOrEqual(1);
   });
 
   it("draws the German beside it, umlauts and quotes included", async () => {
-    const english = await pages(await agreementPdf(CREATOR, agreement()));
-    expect(await pages(await agreementPdf(CREATOR, agreement({ shownLang: "deDE" })))).toBeGreaterThanOrEqual(english);
+    const english = await pages(await agreementPdf(agreement()));
+    expect(await pages(await agreementPdf(agreement({ shownLang: "deDE" })))).toBeGreaterThanOrEqual(english);
   });
 
-  it("replaces what Helvetica cannot draw rather than failing", async () => {
-    const bytes = await agreementPdf(CREATOR, agreement({ legalName: "Ерика Мустерман", creditName: "エリカ" }));
+  it("draws an earlier version from the words it kept", async () => {
+    const old = agreement({
+      version: "2000-01-01",
+      signed: [{ title: "Old Agreement", parties: "Parties", creator: "C", talent: "T", sections: [{ title: "1.", body: ["Old words."] }] }],
+    });
+    expect(await pages(await agreementPdf(old))).toBe(1);
+  });
+
+  it("replaces what Helvetica cannot draw, in a typed name or the Creator's", async () => {
+    const bytes = await agreementPdf(
+      agreement({ legalName: "Ерика Мустерман", creditName: "エリカ" }, { ...CREATOR, name: "Łukasz 🎙" }),
+    );
     expect(await pages(bytes)).toBeGreaterThanOrEqual(1);
-  });
-
-  it("refuses an earlier version, whose words are no longer in the tree", async () => {
-    await expect(agreementPdf(CREATOR, agreement({ version: "2000-01-01" }))).rejects.toBeInstanceOf(OldVersionError);
   });
 
   it("names the file after the credit and the day, in plain ASCII", () => {

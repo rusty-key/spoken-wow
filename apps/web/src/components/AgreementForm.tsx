@@ -23,7 +23,9 @@ type Props = {
   next: string | null;
 };
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" });
+/** In UTC and one locale: the server renders this too, and a browser's own zone would not match it. */
+const when = (iso: string) =>
+  `${new Date(iso).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" })} UTC`;
 
 /** Accepting the agreement, or, once accepted, its record, a fresh copy and withdrawing. */
 export default function AgreementForm({ sha256, lang, email, defaultCredit, standing, latest, next }: Props) {
@@ -72,6 +74,55 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
     </p>
   );
 
+  // An acceptance of an earlier version still licenses the uploads made under it, so it can be
+  // withdrawn and copied until it is, whether or not the current version has been accepted.
+  const inForce = standing ?? (latest && !latest.withdrawnAt ? latest : null);
+  const actions = inForce && (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" asChild>
+          <a href="/api/agreement/pdf" download>
+            Download PDF
+          </a>
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void copy()}>
+          Email me my copy
+        </Button>
+        {!withdrawing && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setWithdrawing(true)}>
+            Withdraw
+          </Button>
+        )}
+      </div>
+      {message && <p className="text-muted-foreground">{message}</p>}
+      {withdrawing && (
+        <div className="flex flex-col gap-2 rounded-md border p-3">
+          <p>
+            Withdrawing ends your involvement. You cannot upload again until you accept again. Your recordings are
+            removed and replaced in the next update, or within 30 days. Copies players already downloaded cannot be
+            recalled.
+          </p>
+          <textarea
+            aria-label="Note for the project (optional)"
+            placeholder="Anything the project should know, such as keeping or removing your name in the credits (optional)"
+            maxLength={2000}
+            className="border-input bg-background min-h-20 rounded-md border px-3 py-2"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => void withdraw()}>
+              Withdraw from the agreement
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setWithdrawing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   if (standing) {
     return (
       <div className="flex max-w-xl flex-col gap-3 text-sm">
@@ -80,54 +131,14 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
           <strong>{standing.legalName}</strong>, credited as <strong>{standing.creditName}</strong>. Your uploads are
           licensed under it.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <a href="/api/agreement/pdf" download>
-              Download PDF
-            </a>
-          </Button>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void copy()}>
-            Email me my copy
-          </Button>
-          {!withdrawing && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => setWithdrawing(true)}>
-              Withdraw
-            </Button>
-          )}
-        </div>
-        {message && <p className="text-muted-foreground">{message}</p>}
-        {withdrawing && (
-          <div className="flex flex-col gap-2 rounded-md border p-3">
-            <p>
-              Withdrawing ends your involvement. You cannot upload again until you accept again. Your recordings are
-              removed and replaced in the next update, or within 30 days. Copies players already downloaded cannot be
-              recalled.
-            </p>
-            <textarea
-              aria-label="Note for the project (optional)"
-              placeholder="Anything the project should know, such as keeping or removing your name in the credits (optional)"
-              maxLength={2000}
-              className="border-input bg-background min-h-20 rounded-md border px-3 py-2"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <div className="flex gap-2">
-              <Button variant="destructive" size="sm" disabled={busy} onClick={() => void withdraw()}>
-                Withdraw from the agreement
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setWithdrawing(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
+        {actions}
         {failure}
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="flex max-w-md flex-col gap-3 text-sm">
+    <form onSubmit={submit} className="flex max-w-xl flex-col gap-3 text-sm">
       {latest?.withdrawnAt && (
         <p className="text-muted-foreground">
           You withdrew on {when(latest.withdrawnAt)}. Accept again to upload.{" "}
@@ -136,11 +147,14 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
           </a>
         </p>
       )}
-      {latest && !latest.withdrawnAt && (
-        <p className="text-muted-foreground">
-          The agreement has changed since you accepted it on {when(latest.acceptedAt)}. Read it and accept the new
-          version to keep uploading.
-        </p>
+      {inForce && (
+        <div className="flex flex-col gap-3 rounded-md border p-3">
+          <p>
+            The agreement has changed since you accepted version {inForce.version} on {when(inForce.acceptedAt)}. Your
+            earlier uploads stay licensed under it. Accept the new version below to keep uploading, or withdraw.
+          </p>
+          {actions}
+        </div>
       )}
       <label className="flex flex-col gap-1">
         <span>Legal name</span>

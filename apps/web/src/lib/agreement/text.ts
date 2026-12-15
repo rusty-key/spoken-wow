@@ -145,30 +145,57 @@ export function translationFor(lang: Lang | null | undefined): (Translation & { 
 
 const BLANK = "________________";
 
-function render(doc: Document, creator: Creator, talent: Talent): string[] {
+/**
+ * One language's text with the parties written in: what an acceptance keeps, so its copy can be
+ * drawn again after the words in this file have moved on.
+ */
+export type FilledDoc = {
+  title: string;
+  /** Only on a translation: that the English binds. */
+  note?: string;
+  parties: string;
+  creator: string;
+  talent: string;
+  sections: { title: string; body: string[] }[];
+};
+
+/** English, then the translation the language's pages show, each with the parties written in. */
+export function filledDocs(creator: Creator, lang: Lang | null, talent?: Talent): FilledDoc[] {
+  const filled = talent ?? { legalName: BLANK, creditName: BLANK, email: BLANK };
+  const translation = translationFor(lang);
+  const fill = (doc: Document, note?: string): FilledDoc => ({
+    title: doc.title,
+    ...(note ? { note } : {}),
+    parties: doc.parties,
+    creator: doc.creatorLine(creator),
+    talent: doc.talentLine(filled),
+    sections: doc.sections,
+  });
+  return [fill(ENGLISH), ...(translation ? [fill(translation, translation.note)] : [])];
+}
+
+/** Filled documents as plain text, the binding English first. */
+export function docsText(version: string, docs: FilledDoc[]): string {
   return [
-    doc.title,
-    "",
-    doc.parties,
-    doc.creatorLine(creator),
-    doc.talentLine(talent),
-    ...doc.sections.flatMap((section) => ["", section.title, ...section.body]),
-  ];
+    `Version ${version}`,
+    ...docs.flatMap((doc, index) => [
+      ...(index > 0 ? ["", "----"] : []),
+      ...(doc.note ? ["", doc.note] : []),
+      "",
+      doc.title,
+      "",
+      doc.parties,
+      doc.creator,
+      doc.talent,
+      ...doc.sections.flatMap((section) => ["", section.title, ...section.body]),
+    ]),
+  ].join("\n");
 }
 
 /**
- * The whole agreement as plain text: English, then the translation shown, if any.
- *
- * Without a talent it is the offer: what the page shows and what the acceptance's hash is of,
- * so the hash does not depend on what the voice actor typed. With one it is the copy mailed.
+ * The offer as plain text: what the page shows and what an acceptance's hash is of. The talent
+ * stays blank, so the hash does not depend on what the voice actor typed.
  */
-export function agreementText(creator: Creator, lang: Lang | null, talent?: Talent): string {
-  const filled = talent ?? { legalName: BLANK, creditName: BLANK, email: BLANK };
-  const translation = translationFor(lang);
-  return [
-    `Version ${AGREEMENT_VERSION}`,
-    "",
-    ...render(ENGLISH, creator, filled),
-    ...(translation ? ["", "----", translation.note, "", ...render(translation, creator, filled)] : []),
-  ].join("\n");
+export function agreementText(creator: Creator, lang: Lang | null): string {
+  return docsText(AGREEMENT_VERSION, filledDocs(creator, lang));
 }

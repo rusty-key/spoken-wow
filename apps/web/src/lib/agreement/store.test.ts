@@ -23,8 +23,16 @@ async function mailed(count: number): Promise<Sent[]> {
 
 const { closeDb } = await import("@/lib/db");
 const { asSystem } = await import("@/lib/teams/testing");
-const { acceptAgreement, AgreementChangedError, AgreementClosedError, latestAgreement, offerSha256, standingAgreement, withdrawAgreement } =
-  await import("./store");
+const {
+  acceptAgreement,
+  AgreementChangedError,
+  AgreementClosedError,
+  latestAgreement,
+  offerSha256,
+  resendCopy,
+  standingAgreement,
+  withdrawAgreement,
+} = await import("./store");
 const { AGREEMENT_VERSION } = await import("./text");
 
 const USER = `test-agreement-${Math.random().toString(36).slice(2, 10)}`;
@@ -140,7 +148,34 @@ describe("acceptAgreement", () => {
   });
 });
 
+describe("resendCopy", () => {
+  it("sends an earlier version's own words, with its PDF, not today's", async () => {
+    const old = [{ title: "Old Agreement", parties: "Parties", creator: "C", talent: "T", sections: [{ title: "1.", body: ["Old words only."] }] }];
+    await asSystem.query(
+      `insert into "actor_agreement" ("userId", "version", "textSha256", "signed", "legalName", "creditName", "email", "adult")
+       values ($1, '2000-01-01', $2, $3, 'Erika', 'Erika', $4, true)`,
+      [USER, "a".repeat(64), JSON.stringify(old), `${USER}@example.invalid`],
+    );
+    expect(await resendCopy(USER)).toBe(true);
+    const [mail] = await mailed(1);
+    expect(mail.text).toContain("Old words only.");
+    expect(mail.text).toContain("Version 2000-01-01");
+    expect(mail.text).not.toContain(`Version ${AGREEMENT_VERSION}`);
+    expect(mail.files).toHaveLength(1);
+  });
+});
+
 describe("withdrawAgreement", () => {
+  it("withdraws an earlier version that still stands, though the current one was never accepted", async () => {
+    await asSystem.query(
+      `insert into "actor_agreement" ("userId", "version", "textSha256", "signed", "legalName", "creditName", "email", "adult")
+       values ($1, '2000-01-01', $2, '[]', 'Erika', 'Erika', $3, true)`,
+      [USER, "a".repeat(64), `${USER}@example.invalid`],
+    );
+    expect(await standingAgreement(USER)).toBeNull();
+    expect((await withdrawAgreement(USER, null))?.version).toBe("2000-01-01");
+  });
+
   it("ends the licence for new uploads and tells the project removal is owed", async () => {
     await accept();
     await mailed(2);
