@@ -350,14 +350,18 @@ export default async function Page({
     hasObservedNames(lang) ? countObservedNames(lang) : undefined,
   ]);
   const contributions = listed.filter((row, index) => tabOf(row.status, states[index]) === "contributions");
-  // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
-  const npcs = await npcFor(contributions, roster);
+  const canAnswerNpc = isAdmin(session.user.role);
 
   const build = buildFilterOf(rawBuild);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
     source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, q, searchIn }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
+  // Only the admin can answer a correction's speaker, so only their page reads it.
+  const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
+  const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
+  // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
+  const npcs = await npcFor([...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))], roster);
   const anyBuild = contributions
     .filter((row) => matchesClient(clientOf(row.build).family, client))
     .filter((row) => matchesStage(questFor(row), stage))
@@ -522,7 +526,7 @@ export default async function Page({
           // What api/contributions/npc asks, so the speaker controls are offered only to
           // somebody it will answer. Who an NPC is decides its voice in every language, so it
           // is the global admin's alone; everyone else sees where it stands.
-          canAnswerNpc={isAdmin(session.user.role)}
+          canAnswerNpc={canAnswerNpc}
           corrections={
             show !== "lines" && (source === "quests" || source === "readables") && corrections.length > 0 ? (
               <Panel
@@ -536,7 +540,15 @@ export default async function Page({
                 }
               >
                 <div>
-                  <CorrectionTable source={source} initial={corrections} />
+                  <CorrectionTable
+                    source={source}
+                    initial={corrections}
+                    speakers={
+                      questCorrections.length > 0
+                        ? { roster: roster.data, npcs: Object.fromEntries(questCorrections.flatMap(({ id }) => (npcs[id] ? [[id, npcs[id]]] : []))) }
+                        : undefined
+                    }
+                  />
                 </div>
               </Panel>
             ) : null
