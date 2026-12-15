@@ -258,7 +258,6 @@ export default function ContributionTable({
   /** A refused resolve, in the words the route already gives -- cleared by the next attempt. */
   const [refusals, setRefusals] = useState<Record<number, string>>({});
 
-  /** A readables row's page match in flight. */
   const [matchBusy, setMatchBusy] = useState<number | null>(null);
   const refuse = useCallback(
     (id: number, message: string | null) => setRefusals(message === null ? withoutRefusal(id) : withRefusal(id, message)),

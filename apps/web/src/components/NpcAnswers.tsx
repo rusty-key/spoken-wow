@@ -2,7 +2,7 @@
 
 /**
  * Who speaks a quests contribution, and the admin's answers to it: accepting a new line and
- * keeping a correction as another wording both need a speaker (accept.ts speakerFor).
+ * keeping a correction as another wording both need a speaker.
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
@@ -37,7 +37,6 @@ export type NpcActions = {
 export type NpcAnswers = {
   /** The row's NPC with this session's answers over the server's. */
   npcOf: (contributionId: number, npc: NpcSummary | null) => NpcSummary | null;
-  /** The row with an answer in flight, if any. */
   busyId: number | null;
   actions: NpcActions;
 };
@@ -57,13 +56,9 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
   );
 
   /**
-   * The npc column, overlaid on the server's rows: the override writes through to the NPC, not
-   * this contribution, so nothing here navigates away on save and a reload would be the only
-   * other way to see it land.
-   *
-   * Keyed by NPC (overrideKey), not by contribution, for the same reason the write goes to the
-   * NPC: one answer settles every row that NPC speaks, and the page should show that at once.
-   * A kind-less row has no NPC key yet, so its own answer is kept under its contribution id.
+   * Saved answers over the server's rows, since a save navigates nowhere. Keyed by NPC, as the
+   * write is, so one answer shows on every row that NPC speaks; a kind-less row has no NPC key
+   * yet and keeps its answer under its contribution id.
    */
   const [npcOverrides, setNpcOverrides] = useState<Record<string, NpcSummary>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -84,23 +79,16 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
     async (
       contributionId: number,
       npc: NpcSummary,
-      // Partial on purpose -- a key left out entirely (not sent as "") tells the route to keep
-      // whatever is already on the row, which is what lets the "client" state save just a
-      // flavor and the "nothing known" state save just a race and gender. See the route's own
-      // orExisting for the other half of this. `npcKind` is only ever in here for a kind-less
-      // row (npc.npcKind === null): the moderator's own select is the only source for it then,
-      // since there is no existing row (or envelope) to fall back on the way race/gender/flavor
-      // can.
+      // Partial: a key left out (not sent as "") keeps the row's value, so the "client" state
+      // saves only a flavor. `npcKind` is set only for a kind-less row, which has none to keep.
       answer: SpeakerAnswer,
     ) => {
       setBusyId(contributionId);
       const response = await fetch(withLang(place, `/api/contributions/npc`), {
         method: "POST",
         headers: { "content-type": "application/json" },
-        // A kind-less row's moderator-chosen kind wins over the row's own null. `??` rather than
-        // spreading `answer` over the default: SpeakerCell sends `npcKind: undefined` for a row
-        // that already has a kind, and a spread would overwrite that kind with undefined, which
-        // JSON then drops -- the route answered every such save "unknown kind".
+        // `??`, not a spread: SpeakerCell sends `npcKind: undefined` for a row that has a kind,
+        // and a spread would drop it from the JSON, which the route refuses as "unknown kind".
         body: JSON.stringify({ ...answer, npcId: npc.npcId, npcKind: answer.npcKind ?? npc.npcKind }),
       }).catch(() => null);
       setBusyId(null);
@@ -118,9 +106,6 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
       if (npc.npcKind === null && answer.npcKind) {
         await recordKind(place, contributionId, answer.npcKind);
       }
-      // A saved answer is always "settled" (provenance "moderator" is always confirmed --
-      // migration 0031), so nothing here ever renders the flavor select again to need
-      // flavorOptions -- computed anyway so the type stays honest rather than lying with `[]`.
       const summary = summaryFromResolution(resolution, roster);
       setNpcOverrides((current) => ({
         ...current,
@@ -169,9 +154,8 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
   );
 
   /**
-   * A quest row whose envelope named no NPC, given one by hand (api/contributions/npc-identity).
-   * Shown under the contribution's own key, with resolveNpc's answer for it. When resolving
-   * failed the answer is still recorded, and a refresh is what resolves it (page.tsx's npcFor).
+   * A quest row whose envelope named no NPC, given one by hand. When resolving it fails the
+   * answer is still recorded, and the page resolves it on its next render.
    */
   const nameNpc = useCallback(
     async (contributionId: number, answer: NpcNaming) => {
@@ -363,7 +347,7 @@ function MissingNpcForm({ busy, onSave }: { busy: boolean; onSave: (answer: NpcN
 /**
  * A kind-less row whose id has disagreeing answers on file -- one as a creature, another as a
  * gameobject. Each is shown with where it came from; the moderator picks the one this
- * contribution meant, and nothing is used until they do (triage.ts's idOnlyResolution).
+ * contribution meant, and nothing is used until they do.
  */
 function NpcConflict({
   npc,

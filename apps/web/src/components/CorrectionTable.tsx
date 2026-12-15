@@ -85,10 +85,7 @@ type Refusal = { message: string; retry?: { accept: Accept; drops: string[] } };
 
 export type CorrectionSource = "quests" | "readables";
 
-/**
- * Who speaks each quest correction, for the global admin alone: Keep both writes a speaker, and
- * only they may answer who one is (api/contributions/npc).
- */
+/** Who speaks each quest correction, for the global admin alone: only they may answer it. */
 export type CorrectionSpeakers = {
   roster: RosterData;
   /** By contribution id; a row missing here names no NPC. */

@@ -357,8 +357,7 @@ export default async function Page({
   const anyBuildCorrections =
     source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, q, searchIn }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
-  // Keep both on a quest correction needs its speaker, which only the admin can answer: read for
-  // them alone, in the same lookup as the new lines' NPCs.
+  // Only the admin can answer a correction's speaker, so only their page reads it.
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
   const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
   // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
