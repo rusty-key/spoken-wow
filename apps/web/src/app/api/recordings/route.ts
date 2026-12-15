@@ -12,6 +12,7 @@
  * per request and one bad file fails alone. Buffered through formData() as the voice samples
  * route is; nginx's limit for /api/recordings/ is set to match (deploy/web/nginx-spoken-api.conf).
  */
+import { standingAgreement } from "@/lib/agreement/store";
 import { storageRefusalResponse } from "@/lib/blobs/keep";
 import { requireIn } from "@/lib/generation/authz";
 import { MAX_RECORDING_BYTES } from "@/lib/recordings/match";
@@ -48,14 +49,13 @@ export async function POST(request: Request) {
   const { target, denied: bad } = await recordingTarget(form.get("source"), form.get("file"), lang);
   if (bad) return bad;
 
-  // The credit is what the pack prints, in its TOC and its Lua, for anybody who downloads it.
-  // So it is the name somebody chose to be shown under, and never the email address an
-  // account without one would fall back to.
-  const credit = session.user.name?.trim();
-  if (!credit) {
+  // No upload without a standing acceptance: it is the licence to ship the recording at all.
+  // Its credit name is what the pack prints, the name the actor agreed to be credited under.
+  const agreement = await standingAgreement(session.user.id);
+  if (!agreement) {
     return Response.json(
-      { error: "Set a display name in your profile first: it is what the pack credits you as" },
-      { status: 422 },
+      { error: "Accept the voice actor agreement before uploading: /agreement", agreement: true },
+      { status: 403 },
     );
   }
 
@@ -80,8 +80,9 @@ export async function POST(request: Request) {
     lineId: target.lineId,
     data: Buffer.from(await audio.arrayBuffer()),
     originalName: audio.name || null,
-    credit,
+    credit: agreement.creditName,
     createdBy: session.user.id,
+    agreementId: agreement.id,
   });
   if ("error" in result) {
     return Response.json({ error: `${audio.name || "the file"} ${result.error}` }, { status: 422 });

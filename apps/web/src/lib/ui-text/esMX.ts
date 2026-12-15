@@ -597,6 +597,8 @@ const esMX: Dictionary = {
     },
     /** Soltar las grabaciones de una sesión en la página. */
     recording: {
+      agreementNeeded: "Antes de tu primera subida, lee y acepta el acuerdo de actores de voz. Mantiene tus grabaciones fuera de cualquier IA.",
+      agreementLink: "Leer el acuerdo",
       drop: "Suelta aquí las grabaciones de una sesión, o",
       uploading: "Subiendo",
       uploaded: "Subida",

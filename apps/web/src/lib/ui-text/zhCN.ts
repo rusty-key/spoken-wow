@@ -579,6 +579,8 @@ const zhCN: Dictionary = {
       every: "这条台词的所有录音",
     },
     recording: {
+      agreementNeeded: "首次上传前，请阅读并接受配音演员协议。它保证你的录音不会用于任何 AI。",
+      agreementLink: "阅读协议",
       drop: "把这次录制的录音拖到这里，或者",
       uploading: "正在上传",
       uploaded: "已上传",

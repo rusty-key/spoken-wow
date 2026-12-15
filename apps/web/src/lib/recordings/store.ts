@@ -148,6 +148,8 @@ export type Upload = {
   originalName: string | null;
   credit: string;
   createdBy: string;
+  /** The standing acceptance this upload is licensed under (migration 0159). */
+  agreementId?: string | null;
 };
 
 /**
@@ -198,8 +200,8 @@ export async function commitRecording(
     } = await client.query<Recording>(
       `insert into "recording"
          ("source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes",
-          "durationSec", "originalName", "credit", "createdBy", "sha256")
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          "durationSec", "originalName", "credit", "createdBy", "sha256", "agreementId")
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        returning ${COLUMNS}`,
       [
         source,
@@ -217,6 +219,7 @@ export async function commitRecording(
         upload.credit,
         upload.createdBy,
         sha256,
+        upload.agreementId ?? null,
       ],
     );
     await recordActivity(

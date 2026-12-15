@@ -597,6 +597,8 @@ const koKR: Dictionary = {
     },
     /** 한 세션의 녹음을 페이지에 끌어다 놓는 일입니다. */
     recording: {
+      agreementNeeded: "첫 업로드 전에 성우 계약을 읽고 동의해 주세요. 녹음이 어떤 AI에도 쓰이지 않도록 지켜 줍니다.",
+      agreementLink: "계약 읽기",
       drop: "세션 녹음을 여기에 끌어다 놓거나,",
       uploading: "올리는 중",
       uploaded: "올림",
