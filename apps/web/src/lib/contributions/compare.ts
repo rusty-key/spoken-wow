@@ -21,6 +21,10 @@
  * in an s. Only `$cs` is read this way: the corpus's other glued forms, `$rs` and `$Ns`, still
  * split into a slot and a stray "s", and never match.
  *
+ * `$2oa` is the amount of the quest's second objective (a Craftsman's Writ's "requesting $2oa
+ * Draught of Water Breathing"), and the client prints the number. So it is a slot for exactly one
+ * number. A number the corpus writes out must still match digit for digit.
+ *
  * Node-free, so the corrections tab's client component can split a line the same way.
  */
 
@@ -31,7 +35,7 @@ export type Token = { kind: "word" | "mark" | "slot"; value: string };
 /** The most words a `$N`/`$C`/`$R` slot stands for. */
 const SLOT_WORDS = 3;
 
-const TOKEN = /\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
+const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
 
 const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 
@@ -56,8 +60,20 @@ export function genderForms(text: string): string[] {
   return [text.replace(GENDER, "$1"), text.replace(GENDER, "$2"), text];
 }
 
-/** A `$cs` run ends in an s after the class, or "Les s" would pass for "Les $cs". */
+/** An objective's amount, `$2oa`: the client prints one number for it. */
+const AMOUNT = /^\$\d+OA$/;
+
+/** The most words `slot` stands for. */
+function runLength(slot: string): number {
+  return AMOUNT.test(slot) ? 1 : SLOT_WORDS;
+}
+
+/**
+ * A `$cs` run ends in an s after the class, or "Les s" would pass for "Les $cs". An amount's run
+ * is a number, or "requesting some" would pass for "requesting $2oa".
+ */
 function endsRun(word: string, slot: string): boolean {
+  if (AMOUNT.test(slot)) return /^\d+$/.test(word);
   return slot !== "$CS" || (word.length > 1 && /s$/i.test(word));
 }
 
@@ -79,7 +95,7 @@ function matches(a: Token[], b: Token[]): boolean {
       [y, a, i, (n: number) => go(i + n, j + 1)],
     ] as const) {
       if (result || slotSide.kind !== "slot") continue;
-      for (let n = 1; n <= SLOT_WORDS && at + n <= words.length && words[at + n - 1].kind === "word"; n++) {
+      for (let n = 1; n <= runLength(slotSide.value) && at + n <= words.length && words[at + n - 1].kind === "word"; n++) {
         if (!endsRun(words[at + n - 1].value, slotSide.value)) continue;
         if (step(n)) {
           result = true;
