@@ -62,6 +62,10 @@ describe("sameLine", () => {
     expect(sameLine(writ, "<Penned in faded ink, the note is requesting 1 2 Draught of Water Breathing.>")).toBe(false);
   });
 
+  it("does not let a client's unfilled amount pass for our number", () => {
+    expect(sameLine("Bring me 20 Draught of Water Breathing.", "Bring me $2oa Draught of Water Breathing.")).toBe(false);
+  });
+
   it("still tells a changed fixed number apart", () => {
     expect(sameLine("Bring me 10 pelts.", "Bring me 12 pelts.")).toBe(false);
   });

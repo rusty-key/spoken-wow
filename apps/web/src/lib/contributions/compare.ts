@@ -21,21 +21,22 @@
  * in an s. Only `$cs` is read this way: the corpus's other glued forms, `$rs` and `$Ns`, still
  * split into a slot and a stray "s", and never match.
  *
- * `$2oa` is the amount of the quest's second objective (a Craftsman's Writ's "requesting $2oa
- * Draught of Water Breathing"), and the client prints the number. So it is a slot for exactly one
- * number. A number the corpus writes out must still match digit for digit.
+ * `$2oa`, an objective's amount, stands for one number, and only on the corpus side: a client
+ * that sends it unfilled sent a broken line, which still needs review.
  *
  * Node-free, so the corrections tab's client component can split a line the same way.
  */
 
 import { otherGender, type ReaderGender } from "./gender";
 
-export type Token = { kind: "word" | "mark" | "slot"; value: string };
+export type Token = { kind: "word" | "mark" | "slot" | "amount"; value: string };
 
 /** The most words a `$N`/`$C`/`$R` slot stands for. */
 const SLOT_WORDS = 3;
 
 const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
+
+const AMOUNT = /^\$\d+oa$/;
 
 const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 
@@ -43,11 +44,13 @@ const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 export function tokensOf(text: string): Token[] {
   const flat = text.replace(/\$[bB]/g, " ");
   return Array.from(flat.matchAll(TOKEN), ([value]) =>
-    value.startsWith("$")
-      ? { kind: "slot", value: value.toUpperCase() }
-      : /^[\p{L}\p{N}\p{M}]/u.test(value)
-        ? { kind: "word", value }
-        : { kind: "mark", value },
+    AMOUNT.test(value)
+      ? { kind: "amount", value }
+      : value.startsWith("$")
+        ? { kind: "slot", value: value.toUpperCase() }
+        : /^[\p{L}\p{N}\p{M}]/u.test(value)
+          ? { kind: "word", value }
+          : { kind: "mark", value },
   );
 }
 
@@ -60,20 +63,8 @@ export function genderForms(text: string): string[] {
   return [text.replace(GENDER, "$1"), text.replace(GENDER, "$2"), text];
 }
 
-/** An objective's amount, `$2oa`: the client prints one number for it. */
-const AMOUNT = /^\$\d+OA$/;
-
-/** The most words `slot` stands for. */
-function runLength(slot: string): number {
-  return AMOUNT.test(slot) ? 1 : SLOT_WORDS;
-}
-
-/**
- * A `$cs` run ends in an s after the class, or "Les s" would pass for "Les $cs". An amount's run
- * is a number, or "requesting some" would pass for "requesting $2oa".
- */
+/** A `$cs` run ends in an s after the class, or "Les s" would pass for "Les $cs". */
 function endsRun(word: string, slot: string): boolean {
-  if (AMOUNT.test(slot)) return /^\d+$/.test(word);
   return slot !== "$CS" || (word.length > 1 && /s$/i.test(word));
 }
 
@@ -89,13 +80,14 @@ function matches(a: Token[], b: Token[]): boolean {
     const x = a[i];
     const y = b[j];
     if (x.kind === y.kind && x.value.toLocaleLowerCase() === y.value.toLocaleLowerCase()) result = go(i + 1, j + 1);
+    if (!result && x.kind === "amount" && y.kind === "word" && /^\d+$/.test(y.value)) result = go(i + 1, j + 1);
     // A slot on one side stands for a run of words on the other.
     for (const [slotSide, words, at, step] of [
       [x, b, j, (n: number) => go(i + 1, j + n)],
       [y, a, i, (n: number) => go(i + n, j + 1)],
     ] as const) {
       if (result || slotSide.kind !== "slot") continue;
-      for (let n = 1; n <= runLength(slotSide.value) && at + n <= words.length && words[at + n - 1].kind === "word"; n++) {
+      for (let n = 1; n <= SLOT_WORDS && at + n <= words.length && words[at + n - 1].kind === "word"; n++) {
         if (!endsRun(words[at + n - 1].value, slotSide.value)) continue;
         if (step(n)) {
           result = true;
@@ -111,7 +103,8 @@ function matches(a: Token[], b: Token[]): boolean {
 
 /**
  * Whether `contributed` is the corpus line `current`, as the module docstring says: up to
- * spacing, paragraph breaks, the corpus's `$G` choices, and the addon's `$N`/`$C`/`$R` slots.
+ * spacing, paragraph breaks, the corpus's `$G` choices, the addon's `$N`/`$C`/`$R` slots, and the
+ * corpus's `$<n>oa` amounts.
  */
 export function sameLine(current: string, contributed: string): boolean {
   const theirs = tokensOf(contributed);
