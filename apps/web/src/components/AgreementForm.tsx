@@ -81,6 +81,11 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
           licensed under it.
         </p>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <a href="/api/agreement/pdf" download>
+              Download PDF
+            </a>
+          </Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => void copy()}>
             Email me my copy
           </Button>
@@ -124,7 +129,12 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
   return (
     <form onSubmit={submit} className="flex max-w-md flex-col gap-3 text-sm">
       {latest?.withdrawnAt && (
-        <p className="text-muted-foreground">You withdrew on {when(latest.withdrawnAt)}. Accept again to upload.</p>
+        <p className="text-muted-foreground">
+          You withdrew on {when(latest.withdrawnAt)}. Accept again to upload.{" "}
+          <a href="/api/agreement/pdf" download className="text-foreground underline underline-offset-2">
+            Download the copy you signed
+          </a>
+        </p>
       )}
       {latest && !latest.withdrawnAt && (
         <p className="text-muted-foreground">

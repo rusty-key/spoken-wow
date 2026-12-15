@@ -6,13 +6,20 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sent: { to: string; subject: string; text: string }[] = [];
+type Sent = { to: string; subject: string; text: string; files: string[] };
+const sent: Sent[] = [];
 vi.mock("@/lib/email", () => ({
-  sendEmail: async (to: string, subject: string, text: string) => {
-    sent.push({ to, subject, text });
+  sendEmail: async (to: string, subject: string, text: string, _headers: unknown, attachments?: { filename: string }[]) => {
+    sent.push({ to, subject, text, files: attachments?.map((file) => file.filename) ?? [] });
     return true;
   },
 }));
+
+/** The copies go out after the PDF is made, not before accept returns. */
+async function mailed(count: number): Promise<Sent[]> {
+  await vi.waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(count));
+  return sent;
+}
 
 const { closeDb } = await import("@/lib/db");
 const { asSystem } = await import("@/lib/teams/testing");
@@ -67,8 +74,9 @@ describe("acceptAgreement", () => {
     expect(made.shownLang).toBeNull();
     expect(await standingAgreement(USER)).toMatchObject({ id: made.id });
 
-    expect(sent.map((mail) => mail.to).sort()).toEqual([CREATOR.email, `${USER}@example.invalid`].sort());
+    expect((await mailed(2)).map((mail) => mail.to).sort()).toEqual([CREATOR.email, `${USER}@example.invalid`].sort());
     for (const mail of sent) {
+      expect(mail.files).toEqual([expect.stringMatching(/^Spoken-Voice-Acting-Agreement-Erika-.*\.pdf$/)]);
       expect(mail.text).toContain("Erika Mustermann");
       expect(mail.text).toContain(CREATOR.name);
       expect(mail.text).toContain(made.textSha256);
@@ -79,9 +87,16 @@ describe("acceptAgreement", () => {
     const made = await accept({ lang: "deDE" });
     expect(made.shownLang).toBe("deDE");
     expect(made.textSha256).not.toBe(offerSha256(CREATOR, "enUS"));
-    const copy = sent.find((mail) => mail.to === CREATOR.email)!.text;
-    expect(copy).toContain("Volunteer Voice Acting & AI Protection Agreement");
-    expect(copy).toContain("Verbindlich ist der englische Text.");
+    await vi.waitFor(() =>
+      expect(
+        sent.some(
+          (mail) =>
+            mail.to === CREATOR.email &&
+            mail.text.includes("Volunteer Voice Acting & AI Protection Agreement") &&
+            mail.text.includes("Verbindlich ist der englische Text."),
+        ),
+      ).toBe(true),
+    );
   });
 
   it("shows English alone where no translation is checked, and accepts that", async () => {
@@ -128,6 +143,7 @@ describe("acceptAgreement", () => {
 describe("withdrawAgreement", () => {
   it("ends the licence for new uploads and tells the project removal is owed", async () => {
     await accept();
+    await mailed(2);
     sent.length = 0;
     const withdrawn = await withdrawAgreement(USER, "please drop my name");
     expect(withdrawn?.withdrawnAt).not.toBeNull();

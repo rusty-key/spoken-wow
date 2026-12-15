@@ -15,6 +15,7 @@ import { SITE } from "@/lib/site";
 
 import type { Lang } from "@/lib/lang";
 
+import { agreementPdf, agreementPdfName } from "./pdf";
 import { AGREEMENT_VERSION, agreementText, ENGLISH, translationFor, type Creator, type Talent } from "./text";
 
 export type Agreement = {
@@ -129,12 +130,21 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
   const made = rows[0];
   if (!made) return (await standingAgreement(acceptance.userId))!;
 
-  const copy = signedCopy(party, made);
-  // After the row is written: a mail provider that is down must not undo an acceptance. The
-  // page offers the copy again.
-  void sendEmail(made.email, `Your signed copy: ${ENGLISH.title}`, copy);
-  void sendEmail(party.email, `Voice actor agreement accepted by ${made.creditName}`, copy);
+  // Not awaited, after the row is written: a mail provider that is down must not undo an
+  // acceptance. The page offers the copy again.
+  void mailCopy(party, made, made.email, `Your signed copy: ${ENGLISH.title}`);
+  void mailCopy(party, made, party.email, `Voice actor agreement accepted by ${made.creditName}`);
   return made;
+}
+
+/** The signed copy as text, with the PDF attached; without it if the PDF cannot be made. */
+async function mailCopy(party: Creator, agreement: Agreement, to: string, subject: string): Promise<boolean> {
+  const pdf = await agreementPdf(party, agreement).catch((error) => {
+    console.error("agreement: could not make the PDF", error);
+    return null;
+  });
+  const attachments = pdf ? [{ filename: agreementPdfName(agreement), content: pdf }] : undefined;
+  return sendEmail(to, subject, signedCopy(party, agreement), undefined, attachments);
 }
 
 /** The filled agreement with the record of its acceptance, as both sides keep it. */
@@ -157,7 +167,7 @@ export async function resendCopy(userId: string): Promise<boolean> {
   const party = creator();
   const agreement = await latestAgreement(userId);
   if (!party || !agreement) return false;
-  return sendEmail(agreement.email, `Your signed copy: ${ENGLISH.title}`, signedCopy(party, agreement));
+  return mailCopy(party, agreement, agreement.email, `Your signed copy: ${ENGLISH.title}`);
 }
 
 /**

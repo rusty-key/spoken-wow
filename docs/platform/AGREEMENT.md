@@ -26,6 +26,15 @@ covering performances not yet made.
 
 The pack credits a recording under the acceptance's credit name, not the account's display name.
 
+## The signed copy
+
+Each side gets the signed copy by email: the filled text, and the same as a PDF
+(`apps/web/src/lib/agreement/pdf.ts`), laid out like the original PDF with the acceptance record
+where the signatures were. The actor can download the PDF from `/agreement` or have it mailed
+again. Only the current version can be drawn, since older words are not kept in the tree; an
+acceptance of an earlier version keeps the copy mailed at the time. The PDF uses Helvetica, so a
+character it lacks in a typed name prints as `?`; the email text keeps it exactly.
+
 ## Languages
 
 English is the agreement. On a language's pages a checked translation sits beside it, clause by
