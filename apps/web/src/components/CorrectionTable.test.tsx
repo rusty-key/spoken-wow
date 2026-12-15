@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import CorrectionTable, { type CorrectionRow, type CorrectionSpeakers } from "./CorrectionTable";
 import { LangProvider } from "./LangProvider";
+import type { NpcSummary } from "@/lib/contributions/triage";
 
 vi.mock("next/navigation", async (actual) => ({
   ...(await actual<typeof import("next/navigation")>()),
@@ -150,4 +151,58 @@ test("without the admin's speakers a correction offers no speaker controls", () 
   );
   expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
   expect(screen.getByText("Hemet Nesingwary")).toBeTruthy();
+});
+
+const unknownType: NpcSummary = {
+  npcKind: "creature",
+  npcId: 715,
+  npcName: "Hemet Nesingwary",
+  race: null,
+  gender: null,
+  flavor: null,
+  provenance: "none",
+  confirmed: false,
+  doubtful: false,
+  flavorOptions: [],
+  conflict: [],
+};
+
+function renderAdmin(rows: CorrectionRow[], npcs: Record<number, NpcSummary> = {}) {
+  render(
+    <LangProvider lang="enUS">
+      <CorrectionTable source="quests" initial={rows} speakers={{ ...adminSpeakers, npcs }} />
+    </LangProvider>,
+  );
+  return userEvent.setup();
+}
+
+test("a refused type save says why, and one that lands clears the row's refusal", async () => {
+  const user = renderAdmin([row], { [row.id]: unknownType });
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "Set the speaker first -- a line needs a voice." }, { status: 409 }));
+  await user.click(screen.getByRole("button", { name: "Keep both" }));
+  await screen.findByText("Set the speaker first -- a line needs a voice.");
+
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "unknown npc" }, { status: 400 }));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("unknown npc")).toBeTruthy();
+
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ resolution: { ...unknownType, race: "human", gender: "male", provenance: "moderator", confirmed: true } }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText(/human/i);
+  expect(screen.queryByText("unknown npc")).toBeNull();
+});
+
+test("Keep both waits while the row's speaker is saving", async () => {
+  const user = renderAdmin([itemQuest]);
+  let answer!: (response: Response) => void;
+  fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  await user.type(screen.getByPlaceholderText("id"), "268518");
+  await user.type(screen.getByPlaceholderText("name"), "Plague Report");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  expect((screen.getByRole("button", { name: "Keep both" }) as HTMLButtonElement).disabled).toBe(true);
+
+  answer(Response.json({ resolution: null }));
+  await vi.waitFor(() => expect((screen.getByRole("button", { name: "Keep both" }) as HTMLButtonElement).disabled).toBe(false));
 });

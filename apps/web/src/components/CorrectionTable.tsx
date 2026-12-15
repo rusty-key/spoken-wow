@@ -267,7 +267,8 @@ export default function CorrectionTable({
         const diff = wordDiff(wording.before, after);
         const editing = drafts[row.id] !== undefined;
         const classWord = classWordOf(row);
-        const hold = busy.has(row.id);
+        // A speaker still saving would refuse Keep both as unset.
+        const hold = busy.has(row.id) || answers.busyId === row.id;
         const dropping = droppingId === row.id && current === "new";
         const splits = current === "new" ? splitsOf(wording, after) : null;
         // Offered outright where the evidence says which side theirs is.

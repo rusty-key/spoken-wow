@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * Who speaks a quests contribution, and the admin's answers to it -- shared by the new lines
- * (ContributionTable) and the corrections (CorrectionTable), whose Keep both needs a speaker
- * as much as an accept does (accept.ts speakerFor).
+ * Who speaks a quests contribution, and the admin's answers to it: accepting a new line and
+ * keeping a correction as another wording both need a speaker (accept.ts speakerFor).
  */
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
@@ -104,8 +103,13 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
       }).catch(() => null);
       setBusyId(null);
 
-      if (!response?.ok) return;
-      const { resolution } = (await response.json()) as { resolution: NpcResolution };
+      const body = (await response?.json().catch(() => null)) as { resolution?: NpcResolution; error?: unknown } | null;
+      if (!response?.ok || !body?.resolution) {
+        refused(contributionId, body?.error);
+        return;
+      }
+      onRefusal(contributionId, null);
+      const { resolution } = body;
       // A kind-less row's moderator just said which kind it is: record that on the contribution
       // too, so a later answer for the other kind under the same id can never turn this row
       // into a conflict.
@@ -124,7 +128,7 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
       // The waiting reasons and their counts are the server's: read them again.
       router.refresh();
     },
-    [roster, place, router],
+    [roster, place, router, refused, onRefusal],
   );
 
   /**
@@ -141,6 +145,7 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
         refused(contributionId);
         return;
       }
+      onRefusal(contributionId, null);
       setNpcOverrides((current) => ({
         ...current,
         [contributionKey(contributionId)]: {
@@ -158,7 +163,7 @@ export function useNpcAnswers(roster: Roster, onRefusal: (contributionId: number
       }));
       router.refresh();
     },
-    [roster, place, router, refused],
+    [roster, place, router, refused, onRefusal],
   );
 
   /**
