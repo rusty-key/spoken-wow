@@ -50,6 +50,7 @@ const koKR: Dictionary = {
       packs: "팩",
       packsTitle: "커뮤니티 팩",
       downloads: "다운로드",
+      agreements: "계약",
     },
     downloads: {
       lede: "Spoken Manager가 packs.spoken.quest에서 받은 내역입니다. 트래픽이 많은 시간에는 Cloudflare가 표본을 쓰므로 수치는 추정값입니다.",
@@ -597,6 +598,8 @@ const koKR: Dictionary = {
     },
     /** 한 세션의 녹음을 페이지에 끌어다 놓는 일입니다. */
     recording: {
+      agreementNeeded: "첫 업로드 전에 성우 계약을 읽고 동의해 주세요. 녹음이 어떤 AI에도 쓰이지 않도록 지켜 줍니다.",
+      agreementLink: "계약 읽기",
       drop: "세션 녹음을 여기에 끌어다 놓거나,",
       uploading: "올리는 중",
       uploaded: "올림",

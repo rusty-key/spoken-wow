@@ -50,6 +50,7 @@ const esES: Dictionary = {
       packs: "Paquetes",
       packsTitle: "Paquetes de la comunidad",
       downloads: "Descargas",
+      agreements: "Acuerdos",
     },
     downloads: {
       lede: "Lo que los Spoken Manager descargaron de packs.spoken.quest. Cloudflare toma muestras en las horas con más tráfico, así que las cifras son estimaciones.",
@@ -597,6 +598,8 @@ const esES: Dictionary = {
     },
     /** Soltar las grabaciones de una sesión en la página. */
     recording: {
+      agreementNeeded: "Antes de tu primera subida, lee y acepta el acuerdo de actores de voz. Mantiene tus grabaciones fuera de cualquier IA.",
+      agreementLink: "Leer el acuerdo",
       drop: "Suelta aquí las grabaciones de una sesión, o",
       uploading: "Subiendo",
       uploaded: "Subida",

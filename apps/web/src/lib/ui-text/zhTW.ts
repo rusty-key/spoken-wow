@@ -50,6 +50,7 @@ const zhTW: Dictionary = {
       packs: "語音包",
       packsTitle: "社群語音包",
       downloads: "下載",
+      agreements: "協議",
     },
     downloads: {
       lede: "Spoken Manager 從 packs.spoken.quest 取得的內容。Cloudflare 在繁忙時段採用抽樣，因此數字是估計值。",
@@ -591,6 +592,8 @@ const zhTW: Dictionary = {
     },
     /** Dropping a session's recordings onto the page. */
     recording: {
+      agreementNeeded: "首次上傳前，請閱讀並接受配音演員協議。它保證你的錄音不會用於任何 AI。",
+      agreementLink: "閱讀協議",
       drop: "把這次錄製的錄音拖到這裡，或",
       uploading: "正在上傳",
       uploaded: "已上傳",

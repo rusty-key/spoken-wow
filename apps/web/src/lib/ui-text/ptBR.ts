@@ -50,6 +50,7 @@ const ptBR: Dictionary = {
       packs: "Pacotes",
       packsTitle: "Pacotes da comunidade",
       downloads: "Downloads",
+      agreements: "Acordos",
     },
     downloads: {
       lede: "O que os Spoken Manager baixaram de packs.spoken.quest. O Cloudflare usa amostragem nas horas movimentadas, então os números são estimativas.",
@@ -598,6 +599,8 @@ const ptBR: Dictionary = {
     },
     /** Soltar as gravações de uma sessão na página. */
     recording: {
+      agreementNeeded: "Antes do seu primeiro envio, leia e aceite o acordo de dubladores. Ele mantém suas gravações longe de qualquer IA.",
+      agreementLink: "Ler o acordo",
       drop: "Solte as gravações de uma sessão aqui, ou",
       uploading: "Enviando",
       uploaded: "Enviado",

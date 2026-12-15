@@ -50,6 +50,7 @@ const frFR: Dictionary = {
       packs: "Packs",
       packsTitle: "Packs communautaires",
       downloads: "Téléchargements",
+      agreements: "Accords",
     },
     downloads: {
       lede: "Ce que les Spoken Manager ont récupéré sur packs.spoken.quest. Cloudflare échantillonne les heures chargées : les chiffres sont des estimations.",
@@ -597,6 +598,8 @@ const frFR: Dictionary = {
     },
     /** Déposer les enregistrements d'une session sur la page. */
     recording: {
+      agreementNeeded: "Avant ton premier envoi, lis et accepte l'accord des comédiens de doublage. Il protège tes enregistrements de toute IA.",
+      agreementLink: "Lire l'accord",
       drop: "Déposez ici les enregistrements d'une session, ou",
       uploading: "Téléversement",
       uploaded: "Téléversé",

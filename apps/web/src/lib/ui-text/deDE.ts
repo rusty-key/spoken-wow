@@ -50,6 +50,7 @@ const deDE: Dictionary = {
       packs: "Pakete",
       packsTitle: "Community-Pakete",
       downloads: "Downloads",
+      agreements: "Vereinbarungen",
     },
     downloads: {
       lede: "Was Spoken Manager von packs.spoken.quest geladen haben. Cloudflare zieht in vollen Stunden Stichproben, die Zahlen sind also Schätzungen.",
@@ -600,6 +601,8 @@ const deDE: Dictionary = {
     },
     /** Die Aufnahmen einer Sitzung auf die Seite ziehen. */
     recording: {
+      agreementNeeded: "Lies vor deinem ersten Upload die Vereinbarung für Synchronsprecher und nimm sie an. Sie hält deine Aufnahmen von jeder KI fern.",
+      agreementLink: "Vereinbarung lesen",
       drop: "Die Aufnahmen einer Sitzung hier ablegen, oder",
       uploading: "Wird hochgeladen",
       uploaded: "Hochgeladen",

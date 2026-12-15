@@ -81,6 +81,7 @@ export const EN = {
       packs: "Packs",
       packsTitle: "Community packs",
       downloads: "Downloads",
+      agreements: "Agreements",
     },
     downloads: {
       lede: "What Spoken Managers fetched from packs.spoken.quest. Cloudflare samples busy hours, so the counts are estimates.",
@@ -632,6 +633,8 @@ export const EN = {
     },
     /** Dropping a session's recordings onto the page. */
     recording: {
+      agreementNeeded: "Before your first upload, read and accept the voice actor agreement. It keeps your recordings out of any AI.",
+      agreementLink: "Read the agreement",
       drop: "Drop a session's recordings here, or",
       choose: "choose files",
       nameEach: "Name each after its line: {pattern}.",
