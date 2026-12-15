@@ -7,12 +7,14 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
+import { STAGE_LABELS } from "@/components/contribution-chips";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { LiteButton } from "@/components/LiteControls";
 import SpeakerCell, { ProvenanceBadge, type SpeakerAnswer } from "@/components/SpeakerCell";
 import { useUiText } from "@/components/UiTextProvider";
 import { flavorOptionsFor, summaryFromResolution } from "@/lib/contributions/speaker";
 // `import type`: triage.ts is server-only (it pulls in corpus.ts).
+import type { QuestStage } from "@/lib/contributions/query";
 import type { NpcConflictOption, NpcSummary } from "@/lib/contributions/triage";
 import { localeHref, type Place, withLang } from "@/lib/lang";
 // From npc.ts, not npc/store.ts: store.ts imports @/lib/db, and pulling NPC_ROW_KINDS
@@ -21,7 +23,7 @@ import { NPC_ROW_KINDS, type NpcKind, type NpcRowKind } from "@/lib/npc/npc";
 import type { NpcResolution } from "@/lib/npc/store";
 import { fill } from "@/lib/site-text/format";
 import type { Roster } from "@/lib/voices/roster";
-import { wowheadEntityUrl } from "@/lib/wowhead";
+import { wowheadEntityUrl, wowheadQuestUrl } from "@/lib/wowhead";
 
 export type NpcNaming = { npcKind: NpcRowKind; npcId: number; npcName: string };
 
@@ -276,6 +278,22 @@ export function WhoSpeaks({
         />
       )}
     </div>
+  );
+}
+
+/** Which quest and panel a quests row was read off, or that it is gossip. */
+export function QuestLine({ quest }: { quest: { title: string; questId: number; stage: QuestStage | null } | "gossip" | null }) {
+  const lang = useLang();
+  if (quest === null) return null;
+  if (quest === "gossip") return <span className="bs-who-sub">{STAGE_LABELS.gossip}</span>;
+  return (
+    <span className="bs-who-sub">
+      {quest.title}{" "}
+      <a href={wowheadQuestUrl(lang, quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
+        #{quest.questId}
+      </a>
+      {quest.stage ? ` · ${STAGE_LABELS[quest.stage]}` : null}
+    </span>
   );
 }
 

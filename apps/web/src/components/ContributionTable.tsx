@@ -29,10 +29,10 @@ import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "re
 
 import BulkKeepDialog from "@/components/BulkKeepDialog";
 import ClientSelect from "@/components/ClientSelect";
-import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS, STAGE_LABELS } from "@/components/contribution-chips";
+import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS } from "@/components/contribution-chips";
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import MultiFilterChip from "@/components/MultiFilterChip";
-import { useNpcAnswers, WhoSpeaks, type NpcActions } from "@/components/NpcAnswers";
+import { QuestLine, useNpcAnswers, WhoSpeaks, type NpcActions } from "@/components/NpcAnswers";
 import { LiteButton } from "@/components/LiteControls";
 import { Refreshing } from "@/components/Loading";
 import SendersButton from "@/components/SendersButton";
@@ -71,7 +71,7 @@ import { lineDropReasons } from "@/lib/contributions/reasons";
 import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
 import type { Filter } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { wowheadEntityUrl, wowheadQuestUrl } from "@/lib/wowhead";
+import { wowheadEntityUrl } from "@/lib/wowhead";
 
 export type { NpcSummary };
 
@@ -259,7 +259,7 @@ export default function ContributionTable({
   const [refusals, setRefusals] = useState<Record<number, string>>({});
 
   /** A readables row's page match in flight. */
-  const [npcBusy, setNpcBusy] = useState<number | null>(null);
+  const [matchBusy, setMatchBusy] = useState<number | null>(null);
   const refuse = useCallback(
     (id: number, message: string | null) => setRefusals(message === null ? withoutRefusal(id) : withRefusal(id, message)),
     [],
@@ -272,13 +272,13 @@ export default function ContributionTable({
    */
   const matchPage = useCallback(
     async (contributionId: number, answer: MatchAnswer) => {
-      setNpcBusy(contributionId);
+      setMatchBusy(contributionId);
       const response = await fetch(withLang(place, "/api/contributions/page"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: contributionId, ...(answer ?? { clear: true }) }),
       }).catch(() => null);
-      setNpcBusy(null);
+      setMatchBusy(null);
 
       const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
       if (!response?.ok) {
@@ -813,7 +813,7 @@ export default function ContributionTable({
         moved={status === "new" && now !== bucket}
         found={existing[row.id]}
         busy={busy.has(row.id)}
-        npcBusy={npcBusy === row.id || answers.busyId === row.id}
+        npcBusy={matchBusy === row.id || answers.busyId === row.id}
         locked={bulk !== null}
         refusal={refusals[row.id]}
         lineCreated={lineCreated.has(row.id)}
@@ -886,7 +886,6 @@ const ReviewRow = memo(function ReviewRow({
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
 }) {
   const when = useLocalDates();
-  const place = usePlace();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
   const t = useUiText();
   const pageWritten = current === "accepted" && (row.hasLine || lineCreated);
@@ -1008,7 +1007,7 @@ const ReviewRow = memo(function ReviewRow({
           <WhoSpeaks
             contributionId={row.id}
             npc={npc}
-            questLine={<QuestLine row={row} />}
+            questLine={<QuestLine quest={row.quest} />}
             roster={roster}
             canAnswer={canAnswerNpc}
             busy={npcBusy}
@@ -1139,23 +1138,6 @@ const ReviewRow = memo(function ReviewRow({
     </div>
   );
 });
-
-/** Which quest and panel a quests row was read off, or that it is gossip. */
-function QuestLine({ row }: { row: ContributionRow }) {
-  const lang = useLang();
-  const place = usePlace();
-  if (row.quest === null) return null;
-  if (row.quest === "gossip") return <span className="bs-who-sub">{STAGE_LABELS.gossip}</span>;
-  return (
-    <span className="bs-who-sub">
-      {row.quest.title}{" "}
-      <a href={wowheadQuestUrl(lang, row.quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
-        #{row.quest.questId}
-      </a>
-      {row.quest.stage ? ` · ${STAGE_LABELS[row.quest.stage]}` : null}
-    </span>
-  );
-}
 
 /** Which page of the matching rows this is, and the way to the next and previous ones. */
 function Pager({

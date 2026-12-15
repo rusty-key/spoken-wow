@@ -10,8 +10,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { STAGE_LABELS } from "@/components/contribution-chips";
-import { useNpcAnswers, WhoSpeaks } from "@/components/NpcAnswers";
+import { QuestLine, useNpcAnswers, WhoSpeaks } from "@/components/NpcAnswers";
 import SendersButton from "@/components/SendersButton";
 import { useLocalDates } from "@/components/useLocalDates";
 import type { ClientSummary } from "@/lib/contributions/client";
@@ -26,7 +25,6 @@ import { cn } from "@/lib/utils";
 import DropReasons from "@/components/backstage/DropReasons";
 import { correctionDropReasons } from "@/lib/contributions/reasons";
 import { Roster, type RosterData } from "@/lib/voices/roster";
-import { wowheadQuestUrl } from "@/lib/wowhead";
 
 /** One wording of the moment as the corpus has it. */
 export type CorrectionWording = {
@@ -145,7 +143,12 @@ export default function CorrectionTable({
     roster,
     useCallback(
       (id: number, message: string | null) =>
-        setRefusals(({ [id]: _, ...rest }) => (message === null ? rest : { ...rest, [id]: { message } })),
+        setRefusals((current) => {
+          if (message !== null) return { ...current, [id]: { message } };
+          if (!(id in current)) return current;
+          const { [id]: _, ...rest } = current;
+          return rest;
+        }),
       [],
     ),
   );
@@ -278,15 +281,7 @@ export default function CorrectionTable({
         const splitAs = (theirsFor: ReaderGender) =>
           void resolve(row.id, "accepted", { lineId: wording.lineId, variant: wording.variant, split: theirsFor, ...editOf(row) });
         const refusal = refusals[row.id];
-        const questLine = row.quest ? (
-          <span className="bs-who-sub">
-            {row.quest.title}{" "}
-            <a href={wowheadQuestUrl(lang, row.quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
-              #{row.quest.questId}
-            </a>
-            {row.quest.stage ? ` · ${STAGE_LABELS[row.quest.stage]}` : null}
-          </span>
-        ) : null;
+        const questLine = row.quest ? <QuestLine quest={row.quest} /> : null;
         const retry = refusal?.retry;
         return (
           <div key={row.id} id={`contribution-${row.id}`} className="bs-review-row" data-moved={current !== row.status ? "" : undefined}>

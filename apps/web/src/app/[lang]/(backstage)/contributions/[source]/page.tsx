@@ -359,10 +359,10 @@ export default async function Page({
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
   // Keep both on a quest correction needs its speaker, which only the admin can answer: read for
   // them alone, in the same lookup as the new lines' NPCs.
-  const correctionIds = new Set(canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest).map((row) => row.id) : []);
-  const questCorrections = listed.filter((row) => correctionIds.has(row.id));
+  const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
+  const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
   // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
-  const npcs = await npcFor([...contributions, ...questCorrections], roster);
+  const npcs = await npcFor([...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))], roster);
   const anyBuild = contributions
     .filter((row) => matchesClient(clientOf(row.build).family, client))
     .filter((row) => matchesStage(questFor(row), stage))
@@ -545,8 +545,8 @@ export default async function Page({
                     source={source}
                     initial={corrections}
                     speakers={
-                      correctionIds.size > 0
-                        ? { roster: roster.data, npcs: Object.fromEntries([...correctionIds].flatMap((id) => (npcs[id] ? [[id, npcs[id]]] : []))) }
+                      questCorrections.length > 0
+                        ? { roster: roster.data, npcs: Object.fromEntries(questCorrections.flatMap(({ id }) => (npcs[id] ? [[id, npcs[id]]] : []))) }
                         : undefined
                     }
                   />
