@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 
 import { BackHeaderView } from "@/components/AdminHeaderView";
 import { Contained } from "@/components/Width";
-import { REMOVAL_DAYS, withdrawals } from "@/lib/agreement/removals";
+import { withdrawals } from "@/lib/agreement/removals";
+import { REMOVAL_DAYS } from "@/lib/agreement/text";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { cn } from "@/lib/utils";

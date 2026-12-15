@@ -6,7 +6,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { DAY_TIME, useLocalDates } from "@/components/useLocalDates";
 import type { Agreement } from "@/lib/agreement/store";
+import { REMOVAL_DAYS } from "@/lib/agreement/text";
 import type { Lang } from "@/lib/lang";
 import { send } from "@/lib/send";
 
@@ -23,13 +25,12 @@ type Props = {
   next: string | null;
 };
 
-/** In UTC and one locale: the server renders this too, and a browser's own zone would not match it. */
-const when = (iso: string) =>
-  `${new Date(iso).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" })} UTC`;
 
 /** Accepting the agreement, or, once accepted, its record, a fresh copy and withdrawing. */
 export default function AgreementForm({ sha256, lang, email, defaultCredit, standing, latest, next }: Props) {
   const router = useRouter();
+  const format = useLocalDates();
+  const when = (iso: string) => format(iso, DAY_TIME);
   const [legalName, setLegalName] = useState("");
   const [creditName, setCreditName] = useState(defaultCredit);
   const [adult, setAdult] = useState(false);
@@ -99,7 +100,7 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
         <div className="flex flex-col gap-2 rounded-md border p-3">
           <p>
             Withdrawing ends your involvement. You cannot upload again until you accept again. Your recordings are
-            removed and replaced in the next update, or within 30 days. Copies players already downloaded cannot be
+            removed and replaced in the next update, or within {REMOVAL_DAYS} days. Copies players already downloaded cannot be
             recalled.
           </p>
           <textarea

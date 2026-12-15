@@ -10,9 +10,7 @@ import "server-only";
 
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 
-import { langName } from "@/lib/lang";
-import { SITE } from "@/lib/site";
-
+import { acceptanceRecord, recordHeading } from "./record";
 import type { Agreement } from "./store";
 
 const PAGE = { width: 595.28, height: 841.89 };
@@ -56,29 +54,22 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
 /** One column's run of text: a bold heading, then its paragraphs. */
 type Block = { heading?: string; paragraphs: string[] };
 
-/**
- * A block's lines, with a blank line between paragraphs. Blank lines rather than smaller gaps,
- * so every row of a column pair is the same height and neither column shifts the other.
- */
-function blockLines(block: Block, fonts: Fonts, width: number): { text: string; bold: boolean }[] {
-  const lines: { text: string; bold: boolean }[] = [];
-  if (block.heading) {
-    for (const text of wrap(block.heading, fonts.bold, SIZE, width)) lines.push({ text, bold: true });
-  }
-  block.paragraphs.forEach((paragraph, index) => {
-    if (index > 0) lines.push({ text: "", bold: false });
-    for (const text of wrap(paragraph, fonts.regular, SIZE, width)) lines.push({ text, bold: false });
-  });
-  return lines;
-}
+type Style = { size?: number; bold?: boolean; color?: typeof INK };
 
+/**
+ * Lays text out top to bottom, breaking pages. Every string goes through `safe` before it is
+ * measured or drawn, so nothing typed or configured can make pdf-lib throw.
+ */
 class Writer {
   page!: PDFPage;
   y = 0;
+  private readonly safe: (text: string) => string;
+
   constructor(
     readonly pdf: PDFDocument,
     readonly fonts: Fonts,
   ) {
+    this.safe = drawable(fonts.regular);
     this.newPage();
   }
 
@@ -91,45 +82,56 @@ class Writer {
     if (this.y - height < MARGIN) this.newPage();
   }
 
-  line(text: string, options: { x?: number; size?: number; bold?: boolean; color?: typeof INK } = {}) {
-    const size = options.size ?? SIZE;
-    this.room(size + 4);
-    this.page.drawText(text, {
-      x: options.x ?? MARGIN,
-      y: this.y - size,
-      size,
-      font: options.bold ? this.fonts.bold : this.fonts.regular,
-      color: options.color ?? INK,
-    });
-    this.y -= size + 4;
+  private font(bold?: boolean) {
+    return bold ? this.fonts.bold : this.fonts.regular;
   }
 
-  paragraph(text: string, options: { size?: number; bold?: boolean; color?: typeof INK } = {}) {
-    const size = options.size ?? SIZE;
-    const font = options.bold ? this.fonts.bold : this.fonts.regular;
-    for (const line of wrap(text, font, size, PAGE.width - 2 * MARGIN)) this.line(line, options);
+  private lines(text: string, style: Style, width: number): string[] {
+    return wrap(this.safe(text), this.font(style.bold), style.size ?? SIZE, width);
+  }
+
+  private draw(text: string, x: number, style: Style) {
+    const size = style.size ?? SIZE;
+    this.page.drawText(text, { x, y: this.y - size, size, font: this.font(style.bold), color: style.color ?? INK });
+  }
+
+  paragraph(text: string, style: Style = {}) {
+    const size = style.size ?? SIZE;
+    for (const line of this.lines(text, style, PAGE.width - 2 * MARGIN)) {
+      this.room(size + 4);
+      this.draw(line, MARGIN, style);
+      this.y -= size + 4;
+    }
+  }
+
+  /** A bold label and its value, as the acceptance record's rows. */
+  row(label: string, value: string) {
+    this.room(LEADING);
+    this.draw(this.safe(label), MARGIN, { bold: true });
+    this.draw(this.safe(value), MARGIN + 110, {});
+    this.y -= LEADING;
   }
 
   /**
-   * Blocks side by side, a line of each per row, breaking pages between rows. Split across a
-   * page, each column carries on at the top of the next.
+   * Blocks side by side, a line of each per row, breaking pages between rows. A blank line
+   * parts paragraphs, rather than a smaller gap, so every row is the same height and neither
+   * column shifts the other. Split across a page, each carries on at the top of the next.
    */
   columns(blocks: Block[]) {
     const width = (PAGE.width - 2 * MARGIN - GAP * (blocks.length - 1)) / blocks.length;
-    const columns = blocks.map((block) => blockLines(block, this.fonts, width));
+    const columns = blocks.map((block) => [
+      ...(block.heading ? this.lines(block.heading, { bold: true }, width).map((text) => ({ text, bold: true })) : []),
+      ...block.paragraphs.flatMap((paragraph, index) => [
+        ...(index > 0 ? [{ text: "", bold: false }] : []),
+        ...this.lines(paragraph, {}, width).map((text) => ({ text, bold: false })),
+      ]),
+    ]);
     const rows = Math.max(...columns.map((column) => column.length));
     for (let row = 0; row < rows; row++) {
       this.room(LEADING);
       columns.forEach((column, index) => {
         const line = column[row];
-        if (!line?.text) return;
-        this.page.drawText(line.text, {
-          x: MARGIN + index * (width + GAP),
-          y: this.y - SIZE,
-          size: SIZE,
-          font: line.bold ? this.fonts.bold : this.fonts.regular,
-          color: INK,
-        });
+        if (line?.text) this.draw(line.text, MARGIN + index * (width + GAP), { bold: line.bold });
       });
       this.y -= LEADING;
     }
@@ -157,54 +159,24 @@ export async function agreementPdf(agreement: Agreement): Promise<Uint8Array> {
   pdf.setCreationDate(acceptedAt);
   const fonts = { regular: await pdf.embedFont(StandardFonts.Helvetica), bold: await pdf.embedFont(StandardFonts.HelveticaBold) };
   const out = new Writer(pdf, fonts);
-  const safe = drawable(fonts.regular);
-
-  // Everything drawn goes through `safe`: the names typed and the Creator's from the environment
-  // are as likely as the clauses to hold a character Helvetica lacks.
-  const docs = agreement.signed.map((doc) => ({
-    ...doc,
-    title: safe(doc.title),
-    note: doc.note && safe(doc.note),
-    parties: safe(doc.parties),
-    creator: safe(doc.creator),
-    talent: safe(doc.talent),
-    sections: doc.sections.map((section) => ({ title: safe(section.title), body: section.body.map(safe) })),
-  }));
-  const [english, ...translations] = docs;
+  const [english, ...translations] = agreement.signed;
 
   out.paragraph(english.title, { size: 15, bold: true });
   for (const doc of translations) out.paragraph(doc.title, { size: 11, bold: true, color: MUTED });
-  out.line(`Version ${safe(agreement.version)}`, { color: MUTED });
+  out.paragraph(`Version ${agreement.version}`, { color: MUTED });
   for (const doc of translations) if (doc.note) out.paragraph(doc.note, { color: MUTED });
   out.rule();
 
-  out.columns(docs.map((doc) => ({ heading: doc.parties, paragraphs: [doc.creator, doc.talent] })));
-  for (const [index] of english.sections.entries()) {
+  out.columns(agreement.signed.map((doc) => ({ heading: doc.parties, paragraphs: [doc.creator, doc.talent] })));
+  english.sections.forEach((_, index) => {
     out.rule();
-    out.columns(docs.map((doc) => ({ heading: doc.sections[index]?.title, paragraphs: doc.sections[index]?.body ?? [] })));
-  }
+    out.columns(agreement.signed.map((doc) => ({ heading: doc.sections[index]?.title, paragraphs: doc.sections[index]?.body ?? [] })));
+  });
 
   out.rule();
-  out.paragraph(translations.length > 0 ? "Accepted electronically / Elektronisch angenommen" : "Accepted electronically", {
-    bold: true,
-    size: 11,
-  });
+  out.paragraph(recordHeading(agreement), { bold: true, size: 11 });
   out.y -= 4;
-  const record: [string, string][] = [
-    ["Creator", `by publishing this Agreement on ${SITE}`],
-    ["Talent", `${agreement.legalName} <${agreement.email}>, signed in to their account`],
-    ["Accepted at", utc(acceptedAt)],
-    ["Version", agreement.version],
-    ["Shown in", agreement.shownLang ? `English and ${langName(agreement.shownLang)}` : "English"],
-    ["SHA-256 of the offer", agreement.textSha256],
-  ];
-  if (agreement.withdrawnAt) record.push(["Withdrawn at", utc(new Date(agreement.withdrawnAt))]);
-  for (const [label, value] of record) {
-    out.room(LEADING);
-    out.page.drawText(label, { x: MARGIN, y: out.y - SIZE, size: SIZE, font: fonts.bold, color: INK });
-    out.page.drawText(safe(value), { x: MARGIN + 110, y: out.y - SIZE, size: SIZE, font: fonts.regular, color: INK });
-    out.y -= LEADING;
-  }
+  for (const [label, value] of acceptanceRecord(agreement)) out.row(label, value);
 
   const pages = pdf.getPages();
   pages.forEach((page, index) => {
@@ -218,8 +190,6 @@ export async function agreementPdf(agreement: Agreement): Promise<Uint8Array> {
   });
   return pdf.save();
 }
-
-const utc = (when: Date) => `${when.toISOString().replace("T", " ").slice(0, 19)} UTC`;
 
 /** The file name a copy is saved under. */
 export function agreementPdfName(agreement: Agreement): string {

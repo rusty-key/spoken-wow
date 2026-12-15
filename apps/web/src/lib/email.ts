@@ -15,14 +15,11 @@ export type Attachment = { filename: string; content: Uint8Array };
  * unawaited: a mail provider that is down or slow must not turn that act into an error or a
  * wait. A failure is logged by subject only, since the body can carry a credential.
  */
-export function sendEmail(
-  to: string,
-  subject: string,
-  text: string,
-  headers?: Record<string, string>,
-  attachments?: Attachment[],
-): Promise<boolean> {
-  return send(to, subject, text, headers, attachments).then(
+/** What some emails add to the text: list headers, files. */
+export type EmailExtras = { headers?: Record<string, string>; attachments?: Attachment[] };
+
+export function sendEmail(to: string, subject: string, text: string, extras: EmailExtras = {}): Promise<boolean> {
+  return send(to, subject, text, extras).then(
     () => true,
     (error) => {
       console.error(`email: could not send "${subject}"`, error);
@@ -103,17 +100,11 @@ export function sendVoicesChangedEmail(
       "",
       `Stop these emails: ${unsubscribe}`,
     ].join("\n"),
-    { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    { headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } },
   );
 }
 
-async function send(
-  to: string,
-  subject: string,
-  text: string,
-  headers?: Record<string, string>,
-  attachments?: Attachment[],
-): Promise<void> {
+async function send(to: string, subject: string, text: string, { headers, attachments }: EmailExtras): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM;
   if (!apiKey || !from) {

@@ -7,8 +7,7 @@ import "server-only";
 
 import { ALL_TEAMS, queryIn } from "@/lib/db";
 
-/** Clause 4's deadline for removing a withdrawn actor's recordings. */
-export const REMOVAL_DAYS = 30;
+import { REMOVAL_DAYS } from "./text";
 
 export type Withdrawal = {
   userId: string;

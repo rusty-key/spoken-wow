@@ -8,6 +8,9 @@
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
+/** Clause 4's deadline for removing a withdrawn actor's recordings. */
+export const REMOVAL_DAYS = 30;
+
 /** Bump on any change to ENGLISH or to how the text is rendered. */
 export const AGREEMENT_VERSION = "2026-12-15";
 

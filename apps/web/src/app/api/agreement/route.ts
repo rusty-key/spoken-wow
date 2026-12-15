@@ -1,7 +1,7 @@
 /**
  * The signed-in person's voice actor agreement.
  *
- *   GET     { standing, latest }: whether an upload is licensed now, and what their page shows
+ *   GET     { standing }: whether an upload is licensed now
  *   POST    { legalName, creditName, adult, accept, sha256, lang }: accept the current version, as
  *           the page in `lang` showed it
  *   DELETE  { note? }: withdraw (clause 4)
@@ -14,7 +14,6 @@ import {
   acceptAgreement,
   AgreementChangedError,
   AgreementClosedError,
-  latestAgreement,
   standingAgreement,
   withdrawAgreement,
 } from "@/lib/agreement/store";
@@ -29,8 +28,7 @@ const MAX_NOTE = 2000;
 export async function GET() {
   const session = await currentSession();
   if (!session) return Response.json({ error: "not signed in" }, { status: 401 });
-  const [standing, latest] = await Promise.all([standingAgreement(session.user.id), latestAgreement(session.user.id)]);
-  return Response.json({ standing, latest });
+  return Response.json({ standing: await standingAgreement(session.user.id) });
 }
 
 function text(value: unknown): string | null {
@@ -60,13 +58,12 @@ export async function POST(request: Request) {
       // The account's own address, which it proved it can read: the contract names where notice
       // reaches each side, and a typed address could be anybody's.
       email: session.user.email,
-      adult: true,
       ipAddress: request.headers.get("x-real-ip")?.trim() || null,
       userAgent: request.headers.get("user-agent"),
       lang: body.lang,
       shownSha256: body.sha256,
     });
-    return Response.json({ standing: agreement, latest: agreement }, { status: 201 });
+    return Response.json({ agreement }, { status: 201 });
   } catch (error) {
     if (error instanceof AgreementClosedError) return Response.json({ error: error.message }, { status: 503 });
     if (error instanceof AgreementChangedError) return Response.json({ error: error.message }, { status: 409 });
@@ -82,5 +79,5 @@ export async function DELETE(request: Request) {
 
   const withdrawn = await withdrawAgreement(session.user.id, note);
   if (!withdrawn) return Response.json({ error: "you have no agreement to withdraw" }, { status: 404 });
-  return Response.json({ standing: null, latest: withdrawn });
+  return Response.json({ agreement: withdrawn });
 }

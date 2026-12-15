@@ -149,7 +149,7 @@ export type Upload = {
   credit: string;
   createdBy: string;
   /** The standing acceptance this upload is licensed under (migration 0159). */
-  agreementId?: string | null;
+  agreementId: string | null;
 };
 
 /**
@@ -219,7 +219,7 @@ export async function commitRecording(
         upload.credit,
         upload.createdBy,
         sha256,
-        upload.agreementId ?? null,
+        upload.agreementId,
       ],
     );
     await recordActivity(

@@ -4,7 +4,7 @@ import AgreementForm from "@/components/AgreementForm";
 import AgreementText from "@/components/AgreementText";
 import Link from "@/components/LocaleLink";
 import { Contained } from "@/components/Width";
-import { creator, latestAgreement, offerSha256, standingAgreement } from "@/lib/agreement/store";
+import { agreementOf, creator, offerSha256 } from "@/lib/agreement/store";
 import { pageLang } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
 
@@ -34,9 +34,7 @@ export default async function Page({
   const next = nextPath((await searchParams).next);
   const party = creator();
   const session = await currentSession();
-  const [standing, latest] = session
-    ? await Promise.all([standingAgreement(session.user.id), latestAgreement(session.user.id)])
-    : [null, null];
+  const { standing, latest } = session ? await agreementOf(session.user.id) : { standing: null, latest: null };
 
   let action: React.ReactNode;
   if (!party) {

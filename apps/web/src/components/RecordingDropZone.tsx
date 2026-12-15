@@ -46,7 +46,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const uploading = progress !== null && progress.done < progress.total;
-  const agreed = useAgreed();
+  const [agreed, setAgreed] = useAgreed();
 
   async function match(dropped: File[]) {
     if (dropped.length === 0) return;
@@ -83,6 +83,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
         const result = await uploadRecording(place, { source, file: match.file }, current.files.get(match.name)!);
         state.done++;
         if (!result.ok) state.failed.push({ name: match.name, error: result.error });
+        if (!result.ok && result.agreement) setAgreed(false);
         setProgress({ ...state, failed: [...state.failed] });
       }
     }
@@ -195,7 +196,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
  * Whether the actor has a standing agreement; null until known. Asked here so the drop zone says
  * so before a session's files are chosen, rather than refusing each of them after.
  */
-function useAgreed(): boolean | null {
+function useAgreed(): [boolean | null, (agreed: boolean) => void] {
   const [agreed, setAgreed] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
@@ -209,5 +210,5 @@ function useAgreed(): boolean | null {
       live = false;
     };
   }, []);
-  return agreed;
+  return [agreed, setAgreed];
 }

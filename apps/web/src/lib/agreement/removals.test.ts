@@ -9,7 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb } from "@/lib/db";
 import { asSystem, testUser } from "@/lib/teams/testing";
 
-import { REMOVAL_DAYS, withdrawals } from "./removals";
+import { withdrawals } from "./removals";
+import { REMOVAL_DAYS } from "./text";
 
 let actor: Awaited<ReturnType<typeof testUser>>;
 let other: Awaited<ReturnType<typeof testUser>>;

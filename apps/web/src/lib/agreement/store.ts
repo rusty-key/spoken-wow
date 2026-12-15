@@ -16,12 +16,14 @@ import { SITE } from "@/lib/site";
 import type { Lang } from "@/lib/lang";
 
 import { agreementPdf, agreementPdfName } from "./pdf";
+import { acceptanceRecord, recordHeading, utc } from "./record";
 import {
   AGREEMENT_VERSION,
   agreementText,
   docsText,
   ENGLISH,
   filledDocs,
+  REMOVAL_DAYS,
   translationFor,
   type Creator,
   type FilledDoc,
@@ -52,14 +54,11 @@ export function creator(): Creator | null {
   return name && handle && email ? { name, handle, email } : null;
 }
 
+const COPY_SUBJECT = `Your signed copy: ${ENGLISH.title}`;
+
 /** The hash of the offer as a language's page shows it: English, and its translation if any. */
 export function offerSha256(party: Creator, lang: Lang | null): string {
-  return createHash("sha256").update(agreementText(party, shownLang(lang))).digest("hex");
-}
-
-/** The translation a language's page shows, or null for English alone. */
-export function shownLang(lang: Lang | null): Lang | null {
-  return translationFor(lang)?.lang ?? null;
+  return createHash("sha256").update(agreementText(party, lang)).digest("hex");
 }
 
 /** The person's acceptance of the current version that still stands, if any. */
@@ -81,6 +80,16 @@ export async function latestAgreement(userId: string): Promise<Agreement | null>
   return rows[0] ?? null;
 }
 
+/**
+ * The newest acceptance, and whether it is the one that licenses uploads now, in one query: a
+ * standing acceptance is always the newest, since none can be made while one stands.
+ */
+export async function agreementOf(userId: string): Promise<{ standing: Agreement | null; latest: Agreement | null }> {
+  const latest = await latestAgreement(userId);
+  const standing = latest && latest.version === AGREEMENT_VERSION && !latest.withdrawnAt ? latest : null;
+  return { standing, latest };
+}
+
 export class AgreementClosedError extends Error {
   constructor() {
     super("The agreement cannot be accepted on this site yet: the project's details are not set.");
@@ -88,9 +97,9 @@ export class AgreementClosedError extends Error {
   }
 }
 
+/** An adult's: the route refuses anyone else, and the column's check refuses them again. */
 export type Acceptance = Talent & {
   userId: string;
-  adult: boolean;
   ipAddress: string | null;
   userAgent: string | null;
   /** The page's language, which decides the translation shown beside the English. */
@@ -115,10 +124,9 @@ export class AgreementChangedError extends Error {
 export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement> {
   const party = creator();
   if (!party) throw new AgreementClosedError();
-  const shown = shownLang(acceptance.lang);
-  const sha256 = offerSha256(party, shown);
+  const sha256 = offerSha256(party, acceptance.lang);
   if (acceptance.shownSha256 !== sha256) throw new AgreementChangedError();
-  if (!acceptance.adult) throw new Error("only an adult can accept");
+  const shown = translationFor(acceptance.lang)?.lang ?? null;
   const talent = {
     legalName: acceptance.legalName.trim(),
     creditName: acceptance.creditName.trim(),
@@ -128,7 +136,7 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
   const rows = await query<Agreement>(
     `insert into "actor_agreement"
        ("userId", "version", "textSha256", "shownLang", "signed", "legalName", "creditName", "email", "adult", "ipAddress", "userAgent")
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10)
      on conflict ("userId", "version") where "withdrawnAt" is null do nothing
      returning ${COLUMNS}`,
     [
@@ -140,7 +148,6 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
       talent.legalName,
       talent.creditName,
       talent.email,
-      acceptance.adult,
       acceptance.ipAddress,
       acceptance.userAgent,
     ],
@@ -150,19 +157,25 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
 
   // Not awaited, after the row is written: a mail provider that is down must not undo an
   // acceptance. The page offers the copy again.
-  void mailCopy(made, made.email, `Your signed copy: ${ENGLISH.title}`);
-  void mailCopy(made, party.email, `Voice actor agreement accepted by ${made.creditName}`);
+  const pdf = copyPdf(made);
+  void mailCopy(made, made.email, COPY_SUBJECT, pdf);
+  void mailCopy(made, party.email, `Voice actor agreement accepted by ${made.creditName}`, pdf);
   return made;
 }
 
-/** The signed copy as text, with the PDF attached; without it if the PDF cannot be made. */
-async function mailCopy(agreement: Agreement, to: string, subject: string): Promise<boolean> {
-  const pdf = await agreementPdf(agreement).catch((error) => {
+/** The PDF, or null when it cannot be made: the email then goes without it. */
+function copyPdf(agreement: Agreement): Promise<Uint8Array | null> {
+  return agreementPdf(agreement).catch((error) => {
     console.error("agreement: could not make the PDF", error);
     return null;
   });
-  const attachments = pdf ? [{ filename: agreementPdfName(agreement), content: pdf }] : undefined;
-  return sendEmail(to, subject, signedCopy(agreement), undefined, attachments);
+}
+
+/** The signed copy as text, with the PDF attached when there is one. */
+async function mailCopy(agreement: Agreement, to: string, subject: string, pdf: Promise<Uint8Array | null>): Promise<boolean> {
+  const bytes = await pdf;
+  const attachments = bytes ? [{ filename: agreementPdfName(agreement), content: bytes }] : undefined;
+  return sendEmail(to, subject, signedCopy(agreement), { attachments });
 }
 
 /** The filled agreement with the record of its acceptance, as both sides keep it. */
@@ -170,11 +183,8 @@ export function signedCopy(agreement: Agreement): string {
   return [
     docsText(agreement.version, agreement.signed),
     "",
-    "Accepted electronically / Elektronisch angenommen",
-    `Talent: ${agreement.legalName} <${agreement.email}>`,
-    `At / Am: ${new Date(agreement.acceptedAt).toISOString()}`,
-    `Version: ${agreement.version}`,
-    `SHA-256 of the offer / des Angebots: ${agreement.textSha256}`,
+    recordHeading(agreement),
+    ...acceptanceRecord(agreement).map(([label, value]) => `${label}: ${value}`),
     "",
     `Read it again or withdraw: ${SITE}/agreement`,
   ].join("\n");
@@ -184,7 +194,7 @@ export function signedCopy(agreement: Agreement): string {
 export async function resendCopy(userId: string): Promise<boolean> {
   const agreement = await latestAgreement(userId);
   if (!agreement) return false;
-  return mailCopy(agreement, agreement.email, `Your signed copy: ${ENGLISH.title}`);
+  return mailCopy(agreement, agreement.email, COPY_SUBJECT, copyPdf(agreement));
 }
 
 /**
@@ -192,30 +202,32 @@ export async function resendCopy(userId: string): Promise<boolean> {
  * upload is licensed, and the project is told that removal is owed.
  */
 export async function withdrawAgreement(userId: string, note: string | null): Promise<Agreement | null> {
+  const trimmed = note?.trim() || null;
   const rows = await query<Agreement>(
     `update "actor_agreement" set "withdrawnAt" = now(), "withdrawNote" = $2
       where "userId" = $1 and "withdrawnAt" is null
       returning ${COLUMNS}`,
-    [userId, note?.trim() || null],
+    [userId, trimmed],
   );
   const withdrawn = rows[0];
   if (!withdrawn) return null;
 
   const party = creator();
+  const at = utc(withdrawn.withdrawnAt!);
   const lines = [
-    `${withdrawn.creditName} (${withdrawn.legalName}, ${withdrawn.email}) withdrew from the ${ENGLISH.title} on ${new Date(withdrawn.withdrawnAt!).toISOString()}.`,
+    `${withdrawn.creditName} (${withdrawn.legalName}, ${withdrawn.email}) withdrew from the ${ENGLISH.title} on ${at}.`,
     "",
-    "Clause 4: before release, recast the role and do not use their recordings. After release, remove and replace their recordings in the next update or within 30 days, and remove their name from the credits if they ask.",
-    ...(note?.trim() ? ["", `Their note: ${note.trim()}`] : []),
+    `Clause 4: before release, recast the role and do not use their recordings. After release, remove and replace their recordings in the next update or within ${REMOVAL_DAYS} days, and remove their name from the credits if they ask. Track it on ${SITE}/back/agreements.`,
+    ...(trimmed ? ["", `Their note: ${trimmed}`] : []),
   ];
   if (party) void sendEmail(party.email, `Voice actor withdrew: ${withdrawn.creditName}`, lines.join("\n"));
   void sendEmail(
     withdrawn.email,
     `You withdrew from the ${ENGLISH.title}`,
     [
-      `Your withdrawal was recorded on ${new Date(withdrawn.withdrawnAt!).toISOString()}.`,
+      `Your withdrawal was recorded on ${at}.`,
       "",
-      "Your recordings will be removed and replaced in the next update, or within 30 days. Copies players already downloaded cannot be recalled.",
+      `Your recordings will be removed and replaced in the next update, or within ${REMOVAL_DAYS} days. Copies players already downloaded cannot be recalled.`,
       "",
       `To take part again, accept the agreement again: ${SITE}/agreement`,
     ].join("\n"),

@@ -9,8 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 type Sent = { to: string; subject: string; text: string; files: string[] };
 const sent: Sent[] = [];
 vi.mock("@/lib/email", () => ({
-  sendEmail: async (to: string, subject: string, text: string, _headers: unknown, attachments?: { filename: string }[]) => {
-    sent.push({ to, subject, text, files: attachments?.map((file) => file.filename) ?? [] });
+  sendEmail: async (to: string, subject: string, text: string, extras?: { attachments?: { filename: string }[] }) => {
+    sent.push({ to, subject, text, files: extras?.attachments?.map((file) => file.filename) ?? [] });
     return true;
   },
 }));
@@ -22,7 +22,7 @@ async function mailed(count: number): Promise<Sent[]> {
 }
 
 const { closeDb } = await import("@/lib/db");
-const { asSystem } = await import("@/lib/teams/testing");
+const { asSystem, testUser } = await import("@/lib/teams/testing");
 const {
   acceptAgreement,
   AgreementChangedError,
@@ -35,7 +35,8 @@ const {
 } = await import("./store");
 const { AGREEMENT_VERSION } = await import("./text");
 
-const USER = `test-agreement-${Math.random().toString(36).slice(2, 10)}`;
+let user: Awaited<ReturnType<typeof testUser>>;
+let USER: string;
 const CREATOR = { name: "Project Owner", handle: "owner", email: "owner@example.invalid" };
 
 function accept(overrides: Partial<Parameters<typeof acceptAgreement>[0]> = {}) {
@@ -44,7 +45,6 @@ function accept(overrides: Partial<Parameters<typeof acceptAgreement>[0]> = {}) 
     legalName: " Erika Mustermann ",
     creditName: "Erika",
     email: `${USER}@example.invalid`,
-    adult: true,
     ipAddress: "203.0.113.7",
     userAgent: "test",
     lang: "enUS",
@@ -54,10 +54,8 @@ function accept(overrides: Partial<Parameters<typeof acceptAgreement>[0]> = {}) 
 }
 
 beforeAll(async () => {
-  await asSystem.query(`insert into "user" ("id", "name", "email", "emailVerified") values ($1, 'Erika', $2, true)`, [
-    USER,
-    `${USER}@example.invalid`,
-  ]);
+  user = await testUser("test-agreement");
+  USER = user.id;
 });
 
 beforeEach(async () => {
@@ -70,7 +68,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await asSystem.query(`delete from "actor_agreement" where "userId" = $1`, [USER]);
-  await asSystem.query(`delete from "user" where "id" = $1`, [USER]);
+  await user.cleanup();
   await closeDb();
 });
 
