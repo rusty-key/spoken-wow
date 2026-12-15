@@ -3,8 +3,13 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import CorrectionTable, { type CorrectionRow } from "./CorrectionTable";
+import CorrectionTable, { type CorrectionRow, type CorrectionSpeakers } from "./CorrectionTable";
 import { LangProvider } from "./LangProvider";
+
+vi.mock("next/navigation", async (actual) => ({
+  ...(await actual<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const fetchMock = vi.fn();
 
@@ -96,4 +101,53 @@ test("any other refusal offers nothing", async () => {
   await user.click(screen.getByRole("button", { name: "Replace ours" }));
   expect(await screen.findByText("Reload first.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Accept without/ })).toBeNull();
+});
+
+// A quest an item starts: the client names no NPC, and only an admin's answer gives Keep both a speaker.
+const itemQuest: CorrectionRow = {
+  ...row,
+  id: 78651,
+  wordings: [{ ...row.wordings[0], lineId: "q:95250:accept", before: "What do you want, $r?" }],
+  quest: { title: "Abominable Creatures", questId: 95250, stage: "accept", classWord: false },
+  npc: null,
+  locale: "enUS",
+  after: "Ah, a fellow $r.",
+};
+const adminSpeakers: CorrectionSpeakers = { roster: { races: [], flavors: [], voices: [], assignments: [] }, npcs: {} };
+
+test("the admin names the speaker of a correction that names none, and Keep both goes through", async () => {
+  const user = userEvent.setup();
+  render(
+    <LangProvider lang="enUS">
+      <CorrectionTable source="quests" initial={[itemQuest]} speakers={adminSpeakers} />
+    </LangProvider>,
+  );
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "Set the speaker first -- a line needs a voice." }, { status: 409 }));
+  await user.click(screen.getByRole("button", { name: "Keep both" }));
+  expect(await screen.findByText("Set the speaker first -- a line needs a voice.")).toBeTruthy();
+
+  await user.selectOptions(screen.getByRole("combobox"), "item");
+  await user.type(screen.getByPlaceholderText("id"), "268518");
+  await user.type(screen.getByPlaceholderText("name"), "Plague Report");
+  fetchMock.mockResolvedValueOnce(Response.json({ resolution: null }));
+  await user.click(screen.getByRole("button", { name: "Add" }));
+
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/contributions/npc-identity");
+  expect(sent(1)).toEqual({ id: 78651, npcKind: "item", npcId: 268518, npcName: "Plague Report" });
+  expect(screen.queryByText("Set the speaker first -- a line needs a voice.")).toBeNull();
+
+  fetchMock.mockResolvedValueOnce(Response.json({ contribution: { text: itemQuest.after } }));
+  await user.click(screen.getByRole("button", { name: "Keep both" }));
+  expect(sent(2)).toMatchObject({ id: 78651, status: "accepted", as: "wording" });
+  expect(await screen.findByRole("button", { name: "Reopen" })).toBeTruthy();
+});
+
+test("without the admin's speakers a correction offers no speaker controls", () => {
+  render(
+    <LangProvider lang="enUS">
+      <CorrectionTable source="quests" initial={[itemQuest, row]} />
+    </LangProvider>,
+  );
+  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+  expect(screen.getByText("Hemet Nesingwary")).toBeTruthy();
 });
