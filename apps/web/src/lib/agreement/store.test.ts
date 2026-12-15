@@ -32,7 +32,8 @@ function accept(overrides: Partial<Parameters<typeof acceptAgreement>[0]> = {}) 
     adult: true,
     ipAddress: "203.0.113.7",
     userAgent: "test",
-    shownSha256: offerSha256(CREATOR),
+    lang: "enUS",
+    shownSha256: offerSha256(CREATOR, overrides.lang ?? "enUS"),
     ...overrides,
   });
 }
@@ -62,7 +63,8 @@ describe("acceptAgreement", () => {
   it("records what was accepted and mails both sides the filled copy", async () => {
     const made = await accept();
     expect(made).toMatchObject({ version: AGREEMENT_VERSION, legalName: "Erika Mustermann", creditName: "Erika" });
-    expect(made.textSha256).toBe(offerSha256(CREATOR));
+    expect(made.textSha256).toBe(offerSha256(CREATOR, "enUS"));
+    expect(made.shownLang).toBeNull();
     expect(await standingAgreement(USER)).toMatchObject({ id: made.id });
 
     expect(sent.map((mail) => mail.to).sort()).toEqual([CREATOR.email, `${USER}@example.invalid`].sort());
@@ -71,6 +73,26 @@ describe("acceptAgreement", () => {
       expect(mail.text).toContain(CREATOR.name);
       expect(mail.text).toContain(made.textSha256);
     }
+  });
+
+  it("keeps the German shown beside the English, and mails both", async () => {
+    const made = await accept({ lang: "deDE" });
+    expect(made.shownLang).toBe("deDE");
+    expect(made.textSha256).not.toBe(offerSha256(CREATOR, "enUS"));
+    const copy = sent.find((mail) => mail.to === CREATOR.email)!.text;
+    expect(copy).toContain("Volunteer Voice Acting & AI Protection Agreement");
+    expect(copy).toContain("Verbindlich ist der englische Text.");
+  });
+
+  it("shows English alone where no translation is checked, and accepts that", async () => {
+    expect(offerSha256(CREATOR, "frFR")).toBe(offerSha256(CREATOR, "enUS"));
+    expect((await accept({ lang: "frFR" })).shownLang).toBeNull();
+  });
+
+  it("refuses a hash of the English when the page showed German", async () => {
+    await expect(accept({ lang: "deDE", shownSha256: offerSha256(CREATOR, "enUS") })).rejects.toBeInstanceOf(
+      AgreementChangedError,
+    );
   });
 
   it("returns the standing acceptance on a second click instead of a second contract", async () => {

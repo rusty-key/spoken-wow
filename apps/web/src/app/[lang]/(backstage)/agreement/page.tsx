@@ -5,6 +5,7 @@ import AgreementText from "@/components/AgreementText";
 import Link from "@/components/LocaleLink";
 import { Contained } from "@/components/Width";
 import { creator, latestAgreement, offerSha256, standingAgreement } from "@/lib/agreement/store";
+import { pageLang } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Voice actor agreement · Spoken" };
@@ -22,7 +23,14 @@ function nextPath(value: string | string[] | undefined): string | null {
  * send an actor here before their first recording (`/api/recordings`); they can also come on
  * their own, from an invite or their profile.
  */
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[]>> }) {
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ lang: string }>;
+  searchParams: Promise<Record<string, string | string[]>>;
+}) {
+  const lang = await pageLang(params);
   const next = nextPath((await searchParams).next);
   const party = creator();
   const session = await currentSession();
@@ -49,7 +57,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   } else {
     action = (
       <AgreementForm
-        sha256={offerSha256(party)}
+        sha256={offerSha256(party, lang)}
+        lang={lang}
         email={session.user.email}
         defaultCredit={session.user.name ?? ""}
         standing={standing}
@@ -68,7 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           recordings, that it will never use them for AI, and how to leave. Both of you get a copy by email.
         </p>
         {party ? (
-          <AgreementText creator={party} talent={standing ?? undefined} />
+          <AgreementText creator={party} lang={lang} talent={standing ?? undefined} />
         ) : null}
         <div className="mt-6">{action}</div>
       </Contained>

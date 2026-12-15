@@ -26,10 +26,21 @@ covering performances not yet made.
 
 The pack credits a recording under the acceptance's credit name, not the account's display name.
 
+## Languages
+
+English is the agreement. On a language's pages a checked translation sits beside it, clause by
+clause, with a note that the English is binding (clause 5 says so too). A language without one
+shows English alone. German is the only translation so far.
+
+The acceptance keeps which translation was shown (`shownLang`), and its hash covers both texts.
+Add a translation to `TRANSLATIONS` in `apps/web/src/lib/agreement/text.ts` only once a native
+speaker has checked it.
+
 ## Versions
 
-The text lives in `apps/web/src/lib/agreement/text.ts`. Any change to it bumps
-`AGREEMENT_VERSION`. Then every actor accepts again before their next upload. The page refuses an
+The text lives in `apps/web/src/lib/agreement/text.ts`. Any change to the English bumps
+`AGREEMENT_VERSION`. Then every actor accepts again before their next upload. A translation names
+the version it was checked against and is not shown once that is out of date. The page refuses an
 acceptance whose hash is not the current offer's.
 
 ## Withdrawing

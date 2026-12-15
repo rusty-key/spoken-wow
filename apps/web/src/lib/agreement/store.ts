@@ -13,12 +13,15 @@ import { query } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { SITE } from "@/lib/site";
 
-import { AGREEMENT_TITLE, AGREEMENT_VERSION, agreementText, type Creator, type Talent } from "./text";
+import type { Lang } from "@/lib/lang";
+
+import { AGREEMENT_VERSION, agreementText, ENGLISH, translationFor, type Creator, type Talent } from "./text";
 
 export type Agreement = {
   id: string;
   version: string;
   textSha256: string;
+  shownLang: Lang | null;
   legalName: string;
   creditName: string;
   email: string;
@@ -26,7 +29,7 @@ export type Agreement = {
   withdrawnAt: string | null;
 };
 
-const COLUMNS = `"id", "version", "textSha256", "legalName", "creditName", "email", "acceptedAt", "withdrawnAt"`;
+const COLUMNS = `"id", "version", "textSha256", "shownLang", "legalName", "creditName", "email", "acceptedAt", "withdrawnAt"`;
 
 /** The project's side, or null when the site has not been given it: then nobody can accept. */
 export function creator(): Creator | null {
@@ -36,8 +39,14 @@ export function creator(): Creator | null {
   return name && handle && email ? { name, handle, email } : null;
 }
 
-export function offerSha256(party: Creator): string {
-  return createHash("sha256").update(agreementText(party)).digest("hex");
+/** The hash of the offer as a language's page shows it: English, and its translation if any. */
+export function offerSha256(party: Creator, lang: Lang | null): string {
+  return createHash("sha256").update(agreementText(party, shownLang(lang))).digest("hex");
+}
+
+/** The translation a language's page shows, or null for English alone. */
+export function shownLang(lang: Lang | null): Lang | null {
+  return translationFor(lang)?.lang ?? null;
 }
 
 /** The person's acceptance of the current version that still stands, if any. */
@@ -71,6 +80,8 @@ export type Acceptance = Talent & {
   adult: boolean;
   ipAddress: string | null;
   userAgent: string | null;
+  /** The page's language, which decides the translation shown beside the English. */
+  lang: Lang | null;
   /** The hash of the text the page showed. A different one means the words changed under them. */
   shownSha256: string;
 };
@@ -91,20 +102,22 @@ export class AgreementChangedError extends Error {
 export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement> {
   const party = creator();
   if (!party) throw new AgreementClosedError();
-  const sha256 = offerSha256(party);
+  const shown = shownLang(acceptance.lang);
+  const sha256 = offerSha256(party, shown);
   if (acceptance.shownSha256 !== sha256) throw new AgreementChangedError();
   if (!acceptance.adult) throw new Error("only an adult can accept");
 
   const rows = await query<Agreement>(
     `insert into "actor_agreement"
-       ("userId", "version", "textSha256", "legalName", "creditName", "email", "adult", "ipAddress", "userAgent")
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ("userId", "version", "textSha256", "shownLang", "legalName", "creditName", "email", "adult", "ipAddress", "userAgent")
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      on conflict ("userId", "version") where "withdrawnAt" is null do nothing
      returning ${COLUMNS}`,
     [
       acceptance.userId,
       AGREEMENT_VERSION,
       sha256,
+      shown,
       acceptance.legalName.trim(),
       acceptance.creditName.trim(),
       acceptance.email,
@@ -119,7 +132,7 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
   const copy = signedCopy(party, made);
   // After the row is written: a mail provider that is down must not undo an acceptance. The
   // page offers the copy again.
-  void sendEmail(made.email, `Your signed copy: ${AGREEMENT_TITLE.en}`, copy);
+  void sendEmail(made.email, `Your signed copy: ${ENGLISH.title}`, copy);
   void sendEmail(party.email, `Voice actor agreement accepted by ${made.creditName}`, copy);
   return made;
 }
@@ -127,7 +140,7 @@ export async function acceptAgreement(acceptance: Acceptance): Promise<Agreement
 /** The filled agreement with the record of its acceptance, as both sides keep it. */
 export function signedCopy(party: Creator, agreement: Agreement): string {
   return [
-    agreementText(party, agreement),
+    agreementText(party, agreement.shownLang, agreement),
     "",
     "Accepted electronically / Elektronisch angenommen",
     `Talent: ${agreement.legalName} <${agreement.email}>`,
@@ -144,7 +157,7 @@ export async function resendCopy(userId: string): Promise<boolean> {
   const party = creator();
   const agreement = await latestAgreement(userId);
   if (!party || !agreement) return false;
-  return sendEmail(agreement.email, `Your signed copy: ${AGREEMENT_TITLE.en}`, signedCopy(party, agreement));
+  return sendEmail(agreement.email, `Your signed copy: ${ENGLISH.title}`, signedCopy(party, agreement));
 }
 
 /**
@@ -163,7 +176,7 @@ export async function withdrawAgreement(userId: string, note: string | null): Pr
 
   const party = creator();
   const lines = [
-    `${withdrawn.creditName} (${withdrawn.legalName}, ${withdrawn.email}) withdrew from the ${AGREEMENT_TITLE.en} on ${new Date(withdrawn.withdrawnAt!).toISOString()}.`,
+    `${withdrawn.creditName} (${withdrawn.legalName}, ${withdrawn.email}) withdrew from the ${ENGLISH.title} on ${new Date(withdrawn.withdrawnAt!).toISOString()}.`,
     "",
     "Clause 4: before release, recast the role and do not use their recordings. After release, remove and replace their recordings in the next update or within 30 days, and remove their name from the credits if they ask.",
     ...(note?.trim() ? ["", `Their note: ${note.trim()}`] : []),
@@ -171,7 +184,7 @@ export async function withdrawAgreement(userId: string, note: string | null): Pr
   if (party) void sendEmail(party.email, `Voice actor withdrew: ${withdrawn.creditName}`, lines.join("\n"));
   void sendEmail(
     withdrawn.email,
-    `You withdrew from the ${AGREEMENT_TITLE.en}`,
+    `You withdrew from the ${ENGLISH.title}`,
     [
       `Your withdrawal was recorded on ${new Date(withdrawn.withdrawnAt!).toISOString()}.`,
       "",

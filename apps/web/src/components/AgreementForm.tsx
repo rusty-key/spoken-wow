@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { Agreement } from "@/lib/agreement/store";
+import type { Lang } from "@/lib/lang";
 import { send } from "@/lib/send";
 
 type Props = {
   /** The hash of the text on the page, sent back so the server knows which words were read. */
   sha256: string;
+  /** The page's language, which decided the translation shown. */
+  lang: Lang;
   email: string;
   defaultCredit: string;
   standing: Agreement | null;
@@ -23,7 +26,7 @@ type Props = {
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" });
 
 /** Accepting the agreement, or, once accepted, its record, a fresh copy and withdrawing. */
-export default function AgreementForm({ sha256, email, defaultCredit, standing, latest, next }: Props) {
+export default function AgreementForm({ sha256, lang, email, defaultCredit, standing, latest, next }: Props) {
   const router = useRouter();
   const [legalName, setLegalName] = useState("");
   const [creditName, setCreditName] = useState(defaultCredit);
@@ -39,7 +42,7 @@ export default function AgreementForm({ sha256, email, defaultCredit, standing, 
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const result = await send("/api/agreement", "POST", { legalName, creditName, adult, accept, sha256 });
+    const result = await send("/api/agreement", "POST", { legalName, creditName, adult, accept, sha256, lang });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     if (next) return router.push(next);

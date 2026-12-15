@@ -2,7 +2,8 @@
  * The signed-in person's voice actor agreement.
  *
  *   GET     { standing, latest }: whether an upload is licensed now, and what their page shows
- *   POST    { legalName, creditName, adult, accept, sha256 }: accept the current version
+ *   POST    { legalName, creditName, adult, accept, sha256, lang }: accept the current version, as
+ *           the page in `lang` showed it
  *   DELETE  { note? }: withdraw (clause 4)
  *
  * Open to anyone signed in: an actor may accept before anybody grants them `record`, and must be
@@ -17,6 +18,7 @@ import {
   standingAgreement,
   withdrawAgreement,
 } from "@/lib/agreement/store";
+import { isLang } from "@/lib/lang";
 import { currentSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +50,7 @@ export async function POST(request: Request) {
   if (body.adult !== true) return bad("Only someone 18 or older can accept the agreement.");
   if (body.accept !== true) return bad("Tick that you have read and accept the agreement.");
   if (typeof body.sha256 !== "string") return bad("expected the sha256 of the text shown");
+  if (!isLang(body.lang)) return bad("expected the page's language");
 
   try {
     const agreement = await acceptAgreement({
@@ -60,6 +63,7 @@ export async function POST(request: Request) {
       adult: true,
       ipAddress: request.headers.get("x-real-ip")?.trim() || null,
       userAgent: request.headers.get("user-agent"),
+      lang: body.lang,
       shownSha256: body.sha256,
     });
     return Response.json({ standing: agreement, latest: agreement }, { status: 201 });

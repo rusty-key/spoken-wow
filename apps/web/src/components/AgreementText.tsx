@@ -1,48 +1,65 @@
-import { AGREEMENT_TITLE, AGREEMENT_VERSION, SECTIONS, type Creator, type Talent } from "@/lib/agreement/text";
+import {
+  AGREEMENT_VERSION,
+  ENGLISH,
+  translationFor,
+  type Creator,
+  type Document,
+  type Talent,
+} from "@/lib/agreement/text";
+import type { Lang } from "@/lib/lang";
 
-/** The agreement, English beside German, as in the PDF the voice actors first saw. */
-export default function AgreementText({ creator, talent }: { creator: Creator; talent?: Talent | null }) {
-  const blank = <span className="text-muted-foreground">________________</span>;
+const BLANK = "________________";
+
+/**
+ * The agreement in English, with the page language's translation beside it when one is checked,
+ * section by section, so an actor can hold each clause against the binding text.
+ */
+export default function AgreementText({ creator, lang, talent }: { creator: Creator; lang: Lang; talent?: Talent | null }) {
+  const translation = translationFor(lang);
+  const docs: { doc: Document; lang: string }[] = [
+    { doc: ENGLISH, lang: "en" },
+    ...(translation ? [{ doc: translation, lang: translation.lang.slice(0, 2) }] : []),
+  ];
+  const filled = talent ?? { legalName: BLANK, creditName: BLANK, email: BLANK };
+  const columns = translation ? "md:grid-cols-2" : "";
+
   return (
     <article className="max-w-5xl text-sm leading-relaxed">
       <header className="mb-4">
-        <h2 className="text-lg font-semibold">{AGREEMENT_TITLE.en}</h2>
-        <p className="text-muted-foreground font-semibold">{AGREEMENT_TITLE.de}</p>
+        {docs.map(({ doc, lang: code }, index) => (
+          <h2 key={code} lang={code} className={index === 0 ? "text-lg font-semibold" : "text-muted-foreground font-semibold"}>
+            {doc.title}
+          </h2>
+        ))}
         <p className="text-muted-foreground text-xs">Version {AGREEMENT_VERSION}</p>
+        {translation && (
+          <p lang={docs[1].lang} className="text-muted-foreground mt-1 text-xs">
+            {translation.note}
+          </p>
+        )}
       </header>
-      <section className="mb-4 rounded-md border p-3">
-        <h3 className="font-semibold">Parties / Vertragsparteien</h3>
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt className="text-muted-foreground">Creator</dt>
-          <dd>
-            {creator.name}, known online as / online bekannt als {creator.handle}, {creator.email}
-          </dd>
-          <dt className="text-muted-foreground">Talent</dt>
-          <dd>
-            {talent ? talent.legalName : blank}, credited as / genannt als {talent ? talent.creditName : blank},{" "}
-            {talent ? talent.email : blank}
-          </dd>
-        </dl>
-      </section>
       <div className="divide-y rounded-md border">
-        {SECTIONS.map((section) => (
-          <section key={section.title.en} className="grid gap-4 p-3 md:grid-cols-2">
-            <div lang="en">
-              <h3 className="mb-1 font-semibold">{section.title.en}</h3>
-              {section.en.map((paragraph) => (
-                <p key={paragraph} className="mb-2">
-                  {paragraph}
-                </p>
-              ))}
+        <section className={`grid gap-4 p-3 ${columns}`}>
+          {docs.map(({ doc, lang: code }) => (
+            <div key={code} lang={code}>
+              <h3 className="mb-1 font-semibold">{doc.parties}</h3>
+              <p>{doc.creatorLine(creator)}</p>
+              <p>{doc.talentLine(filled)}</p>
             </div>
-            <div lang="de">
-              <h3 className="mb-1 font-semibold">{section.title.de}</h3>
-              {section.de.map((paragraph) => (
-                <p key={paragraph} className="mb-2">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
+          ))}
+        </section>
+        {ENGLISH.sections.map((section, index) => (
+          <section key={section.title} className={`grid gap-4 p-3 ${columns}`}>
+            {docs.map(({ doc, lang: code }) => (
+              <div key={code} lang={code}>
+                <h3 className="mb-1 font-semibold">{doc.sections[index].title}</h3>
+                {doc.sections[index].body.map((paragraph) => (
+                  <p key={paragraph} className="mb-2">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            ))}
           </section>
         ))}
       </div>
