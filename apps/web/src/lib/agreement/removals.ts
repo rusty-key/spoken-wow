@@ -1,7 +1,6 @@
 /**
  * The voice actors who withdrew, and how many of their recordings still ship: the removals
- * clause 4 owes, for site owners on /back/agreements. Without this list, the withdrawal email
- * is the only reminder of a 30-day deadline.
+ * clause 4 owes, so a deadline does not rest on one email.
  */
 import "server-only";
 

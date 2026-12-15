@@ -2,10 +2,8 @@
 -- grants come from default privileges. No row level security: an agreement is between a person
 -- and the project, whichever team they record for.
 --
--- Each row is the evidence of one acceptance, so it keeps the words as they were accepted (the
--- version, the translation shown beside the English, the SHA-256 of what the page showed, and the
--- filled text itself, from which every later copy is drawn) and who accepted them. It outlives the account: a withdrawn or deleted voice actor's acceptance
--- is still the proof of what was licensed.
+-- Each row is the evidence of one acceptance: the words accepted and who accepted them. It
+-- outlives the account, as the proof of what was licensed.
 create table "actor_agreement" (
   "id"          uuid        primary key default gen_random_uuid(),
   "userId"      text        references "user" ("id") on delete set null,

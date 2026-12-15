@@ -5,7 +5,6 @@ import "server-only";
 
 const SEND_TIMEOUT_MS = 10_000;
 
-/** A file sent with an email. */
 export type Attachment = { filename: string; content: Uint8Array };
 
 /**

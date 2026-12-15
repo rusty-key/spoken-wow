@@ -1,10 +1,6 @@
 /**
- * The signed agreement as a PDF: the copy each side keeps, attached to both emails and offered
- * for download on the agreement page.
- *
- * Laid out like the PDF the voice actors first saw: English on the left, the translation shown
- * on the right, clause beside clause, and the acceptance record where the signatures were. Drawn
- * from the text the acceptance kept, so a copy of any version is of the words accepted.
+ * The signed agreement as a PDF, laid out like the one the voice actors first saw: English beside
+ * the translation shown, and the acceptance record where the signatures were.
  */
 import "server-only";
 
@@ -51,7 +47,6 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return lines;
 }
 
-/** One column's run of text: a bold heading, then its paragraphs. */
 type Block = { heading?: string; paragraphs: string[] };
 
 type Style = { size?: number; bold?: boolean; color?: typeof INK };
@@ -104,7 +99,6 @@ class Writer {
     }
   }
 
-  /** A bold label and its value, as the acceptance record's rows. */
   row(label: string, value: string) {
     this.room(LEADING);
     this.draw(this.safe(label), MARGIN, { bold: true });
@@ -150,7 +144,6 @@ class Writer {
   }
 }
 
-/** The agreement as accepted and the record of its acceptance, as a PDF's bytes. */
 export async function agreementPdf(agreement: Agreement): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const acceptedAt = new Date(agreement.acceptedAt);
@@ -191,7 +184,6 @@ export async function agreementPdf(agreement: Agreement): Promise<Uint8Array> {
   return pdf.save();
 }
 
-/** The file name a copy is saved under. */
 export function agreementPdfName(agreement: Agreement): string {
   const who = agreement.creditName.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "talent";
   return `Spoken-Voice-Acting-Agreement-${who}-${new Date(agreement.acceptedAt).toISOString().slice(0, 10)}.pdf`;

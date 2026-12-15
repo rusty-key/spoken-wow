@@ -171,7 +171,6 @@ function copyPdf(agreement: Agreement): Promise<Uint8Array | null> {
   });
 }
 
-/** The signed copy as text, with the PDF attached when there is one. */
 async function mailCopy(agreement: Agreement, to: string, subject: string, pdf: Promise<Uint8Array | null>): Promise<boolean> {
   const bytes = await pdf;
   const attachments = bytes ? [{ filename: agreementPdfName(agreement), content: bytes }] : undefined;

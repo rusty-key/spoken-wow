@@ -1,10 +1,7 @@
 /**
- * The Volunteer Voice Acting & AI Protection Agreement, as the site shows it and mails it.
- *
- * English is the agreement; a translation sits beside it on its language's pages so an actor
- * understands what they accept, and clause 5 makes English prevail. Browser-safe: the page
- * renders these words and the server hashes the same ones, so the acceptance row proves what
- * was read. Any change to the English is a new version, and everybody accepts again.
+ * The Volunteer Voice Acting & AI Protection Agreement. English binds (clause 5); a translation
+ * sits beside it so an actor understands what they accept. Browser-safe: the page renders these
+ * words and the server hashes the same ones, so the acceptance proves what was read.
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
@@ -17,7 +14,6 @@ export const AGREEMENT_VERSION = "2026-12-15";
 /** The project's side. Its details come from the environment, so no name is kept in the tree. */
 export type Creator = { name: string; handle: string; email: string };
 
-/** What the voice actor fills in. */
 export type Talent = { legalName: string; creditName: string; email: string };
 
 export type Document = {
