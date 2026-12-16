@@ -2861,6 +2861,8 @@ const esES: Dictionary = {
     searchPlaceholder: "Buscar huecos, PNJ, prompts y notas",
     collapseAll: "Contraer todo",
     expandAll: "Expandir todo",
+    raceIndex: "Razas",
+    housekeeping: "Limpieza",
     needsElevenLabsKey: "Diseñar, guardar y probar gastan de tu propia cuenta de ElevenLabs, así que hace falta tu clave.",
     needsGeminiKey: "La comparación necesita tu propia clave de Gemini.",
     profileLink: "Añádela en tu perfil",

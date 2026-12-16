@@ -41,7 +41,8 @@ export default async function Page({
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
   const { status, q, players } = await searchParams;
-  const t = (await uiText(await readingLang(lang))).voiceDesign;
+  const ui = await uiText(await readingLang(lang));
+  const t = ui.voiceDesign;
   const session = await currentSession();
   // 404 rather than a redirect, as /voices: a member has no business learning this page exists.
   const viewer = session ? await viewerOf(session) : null;
@@ -127,7 +128,7 @@ export default async function Page({
   }));
 
   return (
-    <BackstagePage title={fill(t.title, { lang: langName(lang) })} description={t.lede} width="wide">
+    <BackstagePage title={fill(t.title, { lang: langName(lang) })} description={t.lede} back={{ href: "/voices", label: ui.menu.voices }} width="wide">
       <Workbench
         groups={groups}
         live={live}

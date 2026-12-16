@@ -2813,6 +2813,8 @@ const zhCN: Dictionary = {
     searchPlaceholder: "搜索槽位、NPC、提示词和备注",
     collapseAll: "全部折叠",
     expandAll: "全部展开",
+    raceIndex: "种族",
+    housekeeping: "整理",
     needsElevenLabsKey: "设计、保存和试音都从你自己的 ElevenLabs 账户扣费，所以需要你的密钥。",
     needsGeminiKey: "比较需要你自己的 Gemini 密钥。",
     profileLink: "在个人资料中添加",

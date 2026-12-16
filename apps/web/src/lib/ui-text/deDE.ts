@@ -2864,6 +2864,8 @@ const deDE: Dictionary = {
     searchPlaceholder: "Stimmplätze, NPCs, Prompts und Notizen durchsuchen",
     collapseAll: "Alle einklappen",
     expandAll: "Alle ausklappen",
+    raceIndex: "Völker",
+    housekeeping: "Aufräumen",
     needsElevenLabsKey: "Entwerfen, Speichern und Probezeilen kosten Guthaben aus deinem eigenen ElevenLabs-Konto, dafür braucht es deinen Schlüssel.",
     needsGeminiKey: "Der Vergleich braucht deinen eigenen Gemini-Schlüssel.",
     profileLink: "Im Profil hinzufügen",

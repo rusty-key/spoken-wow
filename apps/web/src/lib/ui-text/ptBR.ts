@@ -2861,6 +2861,8 @@ const ptBR: Dictionary = {
     searchPlaceholder: "Buscar vagas, NPCs, prompts e notas",
     collapseAll: "Recolher tudo",
     expandAll: "Expandir tudo",
+    raceIndex: "Raças",
+    housekeeping: "Limpeza",
     needsElevenLabsKey: "Criar, salvar e testar gastam da sua própria conta do ElevenLabs, então precisam da sua chave.",
     needsGeminiKey: "A comparação precisa da sua própria chave do Gemini.",
     profileLink: "Adicione no seu perfil",

@@ -2948,6 +2948,8 @@ export const EN = {
     searchPlaceholder: "Search slots, NPCs, prompts and notes",
     collapseAll: "Collapse all",
     expandAll: "Expand all",
+    raceIndex: "Races",
+    housekeeping: "Housekeeping",
     needsElevenLabsKey: "Designing, saving and sampling spend from your own ElevenLabs account, so they need your key.",
     needsGeminiKey: "Analyse needs a Gemini key of yours.",
     profileLink: "Add it on your profile",
