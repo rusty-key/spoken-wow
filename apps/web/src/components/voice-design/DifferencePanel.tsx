@@ -49,7 +49,7 @@ export default function DifferencePanel({
                           {t[MATTERS[aspect.matters]]}
                         </span>
                       ) : null}{" "}
-                      <span className="bs-label">{aspect.aspect}</span> {t.liveTake}: {aspect.live} · {t.newTake}: {aspect.new}
+                      <span className="bs-label">{aspect.aspect}</span> {t.liveTake}: {aspect.live} · {version}: {aspect.new}
                       {aspect.reference ? ` · ${t.differenceReference}: ${aspect.reference}` : ""}
                     </li>
                   ))}
