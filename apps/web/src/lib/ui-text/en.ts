@@ -2564,6 +2564,8 @@ export const EN = {
     alreadyOnFile: "Already on file",
     id: "id",
     name: "name",
+    findSpeaker: "Find by name or id",
+    noSpeakerFound: "Nothing by that name or id. Enter it below.",
     book: "Book",
     page: "page",
     newBook: "None of these: accepting this row starts a new book",

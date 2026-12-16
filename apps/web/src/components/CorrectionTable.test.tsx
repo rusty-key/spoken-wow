@@ -206,3 +206,25 @@ test("Keep both waits while the row's speaker is saving", async () => {
   answer(Response.json({ resolution: null }));
   await vi.waitFor(() => expect((screen.getByRole("button", { name: "Keep both" }) as HTMLButtonElement).disabled).toBe(false));
 });
+
+test("the admin finds the speaker by name, and picking it names it with its own kind", async () => {
+  const user = renderAdmin([itemQuest]);
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ matches: [{ npcKind: "gameobject", npcId: 175084, npcName: "The Sparklematic 5200" }] }),
+  );
+  await user.type(screen.getByPlaceholderText("Find by name or id"), "Sparklematic");
+  const match = await screen.findByRole("button", { name: /The Sparklematic 5200/ });
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/contributions/npc-search?q=Sparklematic");
+
+  fetchMock.mockResolvedValueOnce(Response.json({ resolution: null }));
+  await user.click(match);
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/contributions/npc-identity");
+  expect(sent(1)).toEqual({ id: 78651, npcKind: "gameobject", npcId: 175084, npcName: "The Sparklematic 5200" });
+});
+
+test("a search that finds nothing says to enter the speaker by hand", async () => {
+  const user = renderAdmin([itemQuest]);
+  fetchMock.mockResolvedValueOnce(Response.json({ matches: [] }));
+  await user.type(screen.getByPlaceholderText("Find by name or id"), "Nobody");
+  expect(await screen.findByText("Nothing by that name or id. Enter it below.")).toBeTruthy();
+});
