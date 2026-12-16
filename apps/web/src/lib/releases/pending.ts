@@ -189,7 +189,7 @@ async function shipsRecordings(lang: Lang): Promise<boolean> {
  * retired line, a renamed one, one ignored or let back in. Distinct lines, not edits, and none
  * that has a new take too, since that line is counted with the audio already.
  */
-const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "ignore.set", "ignore.cleared"];
+const TEXT_KINDS = ["text.edited", "text.restored", "text.retired", "line.deleted", "ignore.set", "ignore.cleared"];
 
 /**
  * The name kinds each section's build reads as they stand on the site. A name's activity row has

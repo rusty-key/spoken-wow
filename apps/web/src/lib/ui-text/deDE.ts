@@ -353,6 +353,7 @@ const deDE: Dictionary = {
       addSpeaker: "Weiteren Sprecher hinzufügen",
       replaceSpeaker: "Sprecher ersetzen",
       removeSpeaker: "Diesen Sprecher entfernen",
+      deleteLine: "Diese Zeile löschen",
       contributed: "beigetragen",
       contributedTitle: "Aus dem Beitrag eines Spielers übernommen",
       ignoredMark: "ignoriert",
@@ -424,6 +425,7 @@ const deDE: Dictionary = {
         replaceSpeakerFor:
           "Sprecher ersetzen: einen anderen NPC in dieser Zeile an die Stelle von {name} setzen",
         removeSpeakerFor: "Diesen Sprecher entfernen: {name} von dieser Zeile nehmen",
+        deleteLineFor: "Diese Zeile löschen: {subject}",
         editFor: "Sprechtext von {subject} bearbeiten",
         generateForPlace: "{subject} erzeugen",
         regenerateForPlace: "{subject} neu erzeugen",
@@ -463,6 +465,12 @@ const deDE: Dictionary = {
         revert: "Auf Original zurücksetzen",
         revertTitle: "Zurück zu dem, was der Korpus sagt",
         revertNothing: "Es gibt nichts zum Zurücksetzen",
+      },
+      deleteLine: {
+        title: "Diese Zeile löschen?",
+        body: "Jede Version ihres Texts auf {lang} wird endgültig gelöscht. Ihre Aufnahmen und Meldungen bleiben. Das lässt sich nicht rückgängig machen.",
+        confirm: "Löschen",
+        deleting: "Wird gelöscht…",
       },
       ignore: {
         title: "Diese Zeile nie vertonen?",
@@ -814,6 +822,7 @@ const deDE: Dictionary = {
       textEditedVersion: "bearbeitete den Text (v{version})",
       textRestored: "stellte Text v{version} wieder her",
       textRetired: "zog Text v{version} zurück",
+      lineDeleted: "löschte die Zeile",
       playerWordsChanged: "änderte die Worte, die für den Spieler gesagt werden",
       playerWordsRemoved: "entfernte die Worte, die für den Spieler gesagt werden",
       nameEdited: "benannte um",
