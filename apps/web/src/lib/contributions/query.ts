@@ -135,10 +135,7 @@ export function matchesStage(quest: QuestSummary | null, filter: StageFilter): b
   return quest.stage !== null && filter.includes(quest.stage);
 }
 
-/**
- * The Sent by dropdown's steps: at least this many copies of the same text. More players sending
- * the same words is the confidence a reviewer has in them.
- */
+/** Minimum copies of the same text: more players sending the same words is a reviewer's confidence in them. */
 export const SENT_STEPS = [2, 3, 5, 10] as const;
 
 /** The `sent` query parameter as one of SENT_STEPS, or undefined for every row. */

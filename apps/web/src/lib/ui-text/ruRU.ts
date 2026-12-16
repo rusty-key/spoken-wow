@@ -1213,7 +1213,7 @@ const ruRU: Dictionary = {
     stage: "этап",
     build: "сборка",
     sentFilter: "прислали",
-    sentAtLeast: "{n}+ игроков",
+    sentAtLeast: "от {n} игроков",
     waitingOnAdmin: "Ждёт админа",
     whyItWaits: "Почему ждёт",
     whatAdminDoes: "Что делает админ",

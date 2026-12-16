@@ -217,7 +217,6 @@ export default function ContributionTable({
   /** The section shown: its rows only, and only the columns and filters that apply to it. */
   source: Section;
   stage: StageFilter;
-  /** Copies of the same text a row needs to be shown; undefined is every row. */
   minSent: number | undefined;
   sort: ContributionSort;
   q: string;

@@ -295,7 +295,6 @@ describe("stagesOf", () => {
   });
 });
 
-
 describe("the Sent by filter", () => {
   const filters = { status: "new", bucket: "ready", client: "all", source: "quests", stage: [], sort: DEFAULT_SORT } as const;
 
