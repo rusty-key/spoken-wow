@@ -406,10 +406,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
           {fill(t.madeBy, { who: design.createdByName ?? t.someone, when: day(design.createdAt) })}
         </span>
         {design.voiceName ? (
-          <span className="vd-muted">
+          <span className="vd-muted" title={design.voiceName}>
             {design.voiceDeletedAt
               ? fill(t.voiceDeleted, { name: design.voiceName })
-              : fill(t.voiceIn, { name: design.voiceName, who: holds ? t.yourAccount : fill(t.theirAccount, { who: design.holderName ?? t.someone }) })}
+              : fill(t.voiceSavedIn, { who: holds ? t.yourAccount : fill(t.theirAccount, { who: design.holderName ?? t.someone }) })}
           </span>
         ) : null}
       </header>
@@ -539,7 +539,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       </div>
                       <div className="vd-sample-play">
                         <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
-                          {t.newTake}
+                          {tag}
                         </PlayButton>
                         {now ? (
                           <PlayButton

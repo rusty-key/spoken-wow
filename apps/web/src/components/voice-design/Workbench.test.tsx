@@ -330,7 +330,7 @@ test("plays the game's clip and the corpus line a preview text came from beside 
   );
   const card = within(screen.getByRole("region", { name: "orc-male-shady v1" }));
   expect(card.getByRole("button", { name: "Reference clip" })).toBeTruthy();
-  expect(card.getByRole("button", { name: "Live" })).toBeTruthy();
+  expect(card.getByRole("button", { name: "In game now" })).toBeTruthy();
   expect(card.getByText("Grukk")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Reference clip" })).toHaveLength(1);
 });
@@ -346,7 +346,7 @@ test("lines voiced for the first time show their live takes without a reload", a
   );
   await userEvent.click(screen.getByRole("button", { name: "Voice 3 lines" }));
   expect(await screen.findByText("Lok'tar")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Live" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "In game now" })).toBeTruthy();
 });
 
 test("Delete older voices asks first, then deletes every older version's voice the viewer holds and says which failed", async () => {
@@ -515,4 +515,40 @@ test("says in each slot's header which step comes next", () => {
   expect(within(shady).getByText("Step 2 of 6: save a preview as the voice")).toBeTruthy();
   const standard = screen.getByRole("article", { name: "orc-male-standard" });
   expect(within(standard).queryByText(/^Step/)).toBeNull();
+});
+
+test("names races as the game does, and counts a group's slots by state without plurals", () => {
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[
+          { group: "spirithealer", race: "spirithealer", gender: null, analysis: null, slots: [slot("spirithealer", [])] },
+          { group: "bloodelf-female", race: "bloodelf", gender: "female", analysis: null, slots: [slot("bloodelf-female", [design("bloodelf-female", 1, "good")])] },
+        ]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Spirit healer", "Blood elf"]);
+  const head = screen.getByText("Female").closest(".vd-group-head") as HTMLElement;
+  expect(within(head).getByText("Good 1")).toBeTruthy();
+});
+
+test("counts each filter within the search, and clears both from an empty result", async () => {
+  workbench();
+  const chips = within(screen.getByRole("group", { name: "Show slots" }));
+  await userEvent.type(screen.getByRole("searchbox"), "noble");
+  expect(chips.getByRole("button", { name: /^All\s*1$/ })).toBeTruthy();
+  expect(chips.getByRole("button", { name: /^Good\s*0$/ })).toBeTruthy();
+
+  await userEvent.click(chips.getByRole("button", { name: /^Good/ }));
+  expect(screen.getByText("No slot matches.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+  expect(slotsShown()).toHaveLength(3);
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
+  expect(window.location.search).toBe("");
 });

@@ -60,6 +60,9 @@ const foldsKey = (lang: string) => `spoken.voiceDesign.folds.${lang}`;
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
+/** The game's name for a race or gender where the site has one; a creature type without one reads as its key. */
+const named = (names: Record<string, string>, key: string) => names[key] ?? capital(key);
+
 /** What a search matches: the slot's name and who uses it, and the prompt and notes of each version on the page. */
 function haystack(slot: SlotView): string {
   return [
@@ -103,22 +106,21 @@ function GroupBlock({
   isFolded: (slot: SlotView) => boolean;
   toggleSlot: (slot: SlotView) => void;
 }) {
-  const t = useUiText().voiceDesign;
+  const text = useUiText();
+  const t = text.voiceDesign;
+  const facets = text.catalogue.facets;
   const compare = useCompareBlind(group.group);
   const states = slots.map(doneness);
+  const status: Record<Doneness, string> = { none: t.statusNone, pending: t.statusPending, "needs-work": t.statusNeedsWork, good: t.statusGood };
+  // Worded like the filter chips, label then count, so no language needs a plural form.
+  const counts = DONENESS.map((state) => [state, states.filter((s) => s === state).length] as const).filter(([, n]) => n > 0);
   const headed = group.gender !== null || group.slots.length > 1;
   return (
     <div className="vd-group">
       {headed ? (
         <div className="vd-group-head">
-          <span className="vd-group-title">{capital(group.gender ?? group.race)}</span>
-          <span className="vd-group-counts">
-            {fill(t.groupCounts, {
-              slots: slots.length,
-              good: states.filter((s) => s === "good").length,
-              work: states.filter((s) => s === "needs-work").length,
-            })}
-          </span>
+          <span className="vd-group-title">{group.gender ? named(facets.gender, group.gender) : named(facets.race, group.race)}</span>
+          <span className="vd-group-counts">{counts.map(([state, n]) => `${status[state]} ${n}`).join(" · ")}</span>
           {group.slots.length > 1 ? <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} /> : null}
         </div>
       ) : null}
@@ -154,7 +156,8 @@ export default function Workbench({
   initialQuery?: string;
   initialPlayers?: string;
 }) {
-  const t = useUiText().voiceDesign;
+  const ui = useUiText();
+  const t = ui.voiceDesign;
   const lang = useLang();
   const place = usePlace();
   const [groups, setGroups] = useState(initialGroups);
@@ -230,17 +233,24 @@ export default function Workbench({
   }, [playing]);
 
   const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
+  // Each row of chips counts within the search and the other row's choice, so a count says what pressing it would show.
+  const searched = query.trim().toLowerCase();
   const counts = useMemo(() => {
-    const all = groups.flatMap((group) => group.slots);
+    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle: searched }));
     return Object.fromEntries([["all", all.length], ...DONENESS.map((d) => [d, all.filter((slot) => doneness(slot) === d).length])]) as Record<Filter, number>;
-  }, [groups]);
+  }, [groups, players, searched]);
+  const anyVotes = useMemo(() => groups.some((group) => group.slots.some((slot) => playersSay(slot.designs) !== null)), [groups]);
   const playerCounts = useMemo(() => {
-    const said = groups.flatMap((group) => group.slots).map((slot) => playersSay(slot.designs)).filter((say) => say !== null);
+    const said = groups
+      .flatMap((group) => group.slots)
+      .filter((slot) => matches(slot, { filter, players: "all", needle: searched }))
+      .map((slot) => playersSay(slot.designs))
+      .filter((say) => say !== null);
     return Object.fromEntries([["all", said.length], ...PLAYERS_SAY.map((say) => [say, said.filter((s) => s === say).length])]) as Record<
       PlayersFilter,
       number
     >;
-  }, [groups]);
+  }, [groups, filter, searched]);
 
   const needle = query.trim().toLowerCase();
   const shown = groups
@@ -258,7 +268,7 @@ export default function Workbench({
   const foldShown = () => keepFolds({ ...folds, ...Object.fromEntries(shownSlots.map((slot) => [slot.name, anyOpen])) });
   const raceEntries = [...byRace].map(([race, entries]) => ({
     race,
-    label: capital(race),
+    label: named(ui.catalogue.facets.race, race),
     states: entries.flatMap(({ slots }) => slots.map(doneness)),
   }));
   const allSlots = groups.flatMap((group) => group.slots);
@@ -384,7 +394,7 @@ export default function Workbench({
                 </button>
               ))}
             </div>
-            {playerCounts.all > 0 ? (
+            {anyVotes ? (
               <div className="bs-chips" role="group" aria-label={t.playersLabel}>
                 {(["all", ...PLAYERS_SAY] as PlayersFilter[]).map((value) => (
                   <button
@@ -456,12 +466,31 @@ export default function Workbench({
           ) : null}
           {!viewer.designs ? <p className="vd-note">{t.readOnly}</p> : null}
 
-          {shown.length === 0 ? <p className="vd-empty">{t.nothingMatches}</p> : null}
+          {shown.length === 0 ? (
+            <div className="vd-empty">
+              <p>{t.nothingMatches}</p>
+              {narrowed ? (
+                <button
+                  type="button"
+                  className="bs-btn"
+                  onClick={() => {
+                    setFilter("all");
+                    setPlayers("all");
+                    setQuery("");
+                    setKept(picked(groups, { filter: "all", players: "all", needle: "" }));
+                    window.history.replaceState(null, "", window.location.pathname);
+                  }}
+                >
+                  {t.clearNarrowing}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           {[...byRace].map(([race, entries]) => (
             <section key={race} className="vd-race" aria-labelledby={raceAnchor(race)}>
               <h2 id={raceAnchor(race)} className="vd-race-title">
-                {capital(race)}
+                {named(ui.catalogue.facets.race, race)}
               </h2>
               {entries.map(({ group, slots }) => (
                 <GroupBlock key={group.group} group={group} slots={slots} doneness={doneness} isFolded={isFolded} toggleSlot={toggleSlot} />

@@ -1698,6 +1698,9 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   color: var(--muted-foreground);
   text-align: center;
 }
+.vd-empty p {
+  margin: 0 0 12px;
+}
 .vd-muted {
   color: var(--muted-foreground);
   font-size: 12.5px;
