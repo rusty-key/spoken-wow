@@ -88,6 +88,8 @@ export type ActivityDetail = {
   "text.restored": { version: number; from?: number | null };
   /** An undone first translation: the line has no current version in the language any more. */
   "text.retired": { version: number };
+  /** An admin deleted a line's text in the language, `versions` rows of it. */
+  "line.deleted": { versions: number };
   /** A team's language's player words, each reader's as "name / race"; null where it has none. */
   "text.player_words": { before: string | null; after: string | null };
   "name.edited": { version: number; name?: string; note?: string | null } & ApiAuditDetail;

@@ -175,6 +175,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return { what: fill(t.textRestored, { version }), quote: null };
     case "text.retired":
       return { what: fill(t.textRetired, { version }), quote: null };
+    case "line.deleted":
+      return { what: t.lineDeleted, quote: null };
     case "text.player_words":
       return {
         what: d.after ? t.playerWordsChanged : t.playerWordsRemoved,

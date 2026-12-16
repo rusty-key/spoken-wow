@@ -373,6 +373,7 @@ export const EN = {
       addSpeaker: "Add another speaker",
       replaceSpeaker: "Replace the speaker",
       removeSpeaker: "Remove this speaker",
+      deleteLine: "Delete this line",
       contributed: "contributed",
       contributedTitle: "Accepted from a player's contribution",
       ignoredMark: "ignored",
@@ -443,6 +444,7 @@ export const EN = {
         addSpeakerFor: "Add another speaker: another NPC who says {subject}",
         replaceSpeakerFor: "Replace the speaker: put another NPC in {name}'s place on this line",
         removeSpeakerFor: "Remove this speaker: take {name} off this line",
+        deleteLineFor: "Delete this line: {subject}",
         editFor: "Edit the spoken text of {subject}",
         /** Places and readables name their subject differently from a quest line. */
         generateForPlace: "Generate {subject}",
@@ -483,6 +485,12 @@ export const EN = {
         revert: "Revert to original",
         revertTitle: "Go back to what the corpus says",
         revertNothing: "There is nothing to revert",
+      },
+      deleteLine: {
+        title: "Delete this line?",
+        body: "Every version of its text in {lang} is deleted for good. Its takes and reports stay. This cannot be undone.",
+        confirm: "Delete",
+        deleting: "Deleting…",
       },
       ignore: {
         title: "Never voice this line?",
@@ -1997,6 +2005,7 @@ export const EN = {
       textEditedVersion: "edited the text (v{version})",
       textRestored: "restored text v{version}",
       textRetired: "took back text v{version}",
+      lineDeleted: "deleted the line",
       playerWordsChanged: "changed the words said for the player",
       playerWordsRemoved: "removed the words said for the player",
       nameEdited: "renamed",

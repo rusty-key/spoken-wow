@@ -44,6 +44,7 @@ type Props = {
   onRename: ((line: ResultLine) => void) | null;
   /** Say a take is fine as it stands, despite a pronunciation having moved under it. */
   onClearDirty: (line: ResultLine) => void;
+  onDelete: ((line: ResultLine) => void) | null;
 };
 
 /**
@@ -87,6 +88,7 @@ export function BookList({
   onSelectBook,
   bookHref,
   onClearDirty,
+  onDelete,
   onReport,
   onRestored,
   onEditText,
@@ -153,6 +155,7 @@ export function BookList({
                 onPlay={onPlay}
                 onRegenerate={onRegenerate}
                 onClearDirty={onClearDirty}
+                onDelete={onDelete}
                 onReport={onReport}
                 onRestored={onRestored}
                 onEditText={onEditText}

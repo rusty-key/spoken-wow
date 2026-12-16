@@ -14,6 +14,7 @@ import Key from "./Key";
 import Pagination from "./Pagination";
 import Player from "./Player";
 import AddSpeakerDialog from "./AddSpeakerDialog";
+import { useDeleteLine } from "./DeleteLineDialog";
 import IgnoreDialog from "./IgnoreDialog";
 import ReportDialog from "./ReportDialog";
 import OverrideDialog from "./OverrideDialog";
@@ -479,6 +480,12 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     },
     [place],
   );
+
+  // Every voice's row of the line (`{lineId}~{voice}`) is fetched again: one another language
+  // still has comes back waiting for text, one with nothing left goes.
+  const deleteLine = useDeleteLine((target) => {
+    void refreshRows((row) => row.lineId.split("~")[0] === target.lineId.split("~")[0]);
+  });
 
   /**
    * Take a speaker off a line. Every row of the line and of its file is fetched again: the
@@ -1000,6 +1007,10 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       onAddSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: false }) : null}
                       onReplaceSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: true }) : null}
                       onRemoveSpeaker={canSpeakers ? (l) => void removeSpeaker(l) : null}
+                      onDelete={
+                        deleteLine.open &&
+                        ((l) => deleteLine.open?.({ source: "quests", lineId: l.lineId, subject: l.npcName, text: l.override ?? l.text }))
+                      }
                       onReport={setReporting}
                       onRegenerate={regenerateLine}
                       onRestored={handleRestored}
@@ -1050,6 +1061,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
           if (translating) void refreshRows(translating.touches);
         }}
       />
+
+      {deleteLine.dialog}
 
       <IgnoreDialog
         line={ignoring}
