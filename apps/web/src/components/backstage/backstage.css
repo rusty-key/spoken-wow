@@ -199,6 +199,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   background: rgba(255, 255, 255, 0.05);
   color: var(--foreground);
 }
+.bs-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .bs-chip[aria-current="page"],
 .bs-chip[aria-pressed="true"] {
   background: var(--foreground);
@@ -419,6 +423,13 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   color: var(--foreground);
   font: inherit;
   outline: none;
+}
+/* One ring, on the field: the page's focus ring would draw a second on the input inside. */
+.bs-search input:focus-visible {
+  outline: none;
+}
+.bs-search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ring);
 }
 .bs-textarea {
   width: 100%;
@@ -1683,17 +1694,6 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-search {
   width: min(360px, 100%);
-}
-/* One ring, on the field: the input inside would draw a second. */
-.vd-search input:focus-visible {
-  outline: none;
-}
-.vd-search:focus-within {
-  box-shadow: inset 0 0 0 2px var(--ring);
-}
-.vd-toolbar .bs-chip:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .vd-note {
   margin: 0 0 16px;
