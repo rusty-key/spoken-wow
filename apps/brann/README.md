@@ -28,7 +28,10 @@ roles. Give each language a private channel or category that only its `va-<lang>
   language, and alone can run `/va lead @user language` and `/va unlead @user language`. A new
   lead joins the group too.
 - Brann gives the role `va` to everyone with any `va-*` role and takes it from everyone without
-  one, so `@va` pings every voice actor. He checks everyone at startup and on each role change.
+  one, so `@va` pings every voice actor. He checks everyone at startup and on each member's role
+  change. Renaming or deleting a role changes no member, so its holders catch up at the next
+  restart. Before his first start, make sure nobody holds `va` by hand without a `va-*` role: he
+  would take it away.
 - Leads get no Manage Roles. Discord orders roles in one line, so a lead who could assign roles
   could assign other languages' roles below their own.
 

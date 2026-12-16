@@ -11,6 +11,11 @@ test("a group role is va-<lang>, and neither a lead role nor the parent is one",
   assert.deepEqual(groupLanguages(["va-de", "va-lead-fr", "va", "va-pt-br", "Moderator"]), ["de", "pt-br"]);
 });
 
+test("a role named plain va-lead is neither a group nor a voice actor's role", () => {
+  assert.deepEqual(groupLanguages(["va-lead", "va-de"]), ["de"]);
+  assert.equal(wantsParent(["va-lead"]), false);
+});
+
 test("a lead manages only languages that have a group role", () => {
   const guild = ["va-de", "va-lead-de", "va-lead-fr", "va-en"];
   assert.deepEqual(manageable({ guild, held: ["va-lead-de", "va-lead-fr"], admin: false }), ["de"]);

@@ -9,7 +9,8 @@
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
 
 export const PARENT = "va";
-const GROUP = /^va-(?!lead-)(.+)$/;
+// A role named plain va-lead, tagging every lead, is not a language called "lead".
+const GROUP = /^va-(?!lead(?:-|$))(.+)$/;
 const LEAD = /^va-lead-(.+)$/;
 const SELECT = "brann:va";
 
@@ -101,12 +102,14 @@ async function perform(interaction, action, lang, targetId) {
   }
   if (action === "remove") {
     if (!target.roles.cache.has(group.id)) return `${mention(target.id)} is not in ${group.name}.`;
+    const isLead = !!lead && target.roles.cache.has(lead.id);
     // Leads of one language are peers: only an admin takes one out of the group.
-    if (lead && target.roles.cache.has(lead.id) && !isAdmin(interaction.member)) {
+    if (isLead && !isAdmin(interaction.member)) {
       return `${mention(target.id)} leads ${lang}. Only an admin can remove a lead.`;
     }
-    await target.roles.remove(group, by);
-    return `Removed ${mention(target.id)} from ${group.name}.`;
+    // Leading is read from the lead role alone, so a lead left without the group would still manage it.
+    await target.roles.remove(isLead ? [group, lead] : group, by);
+    return `Removed ${mention(target.id)} from ${group.name}${isLead ? ` and as lead of ${lang}` : ""}.`;
   }
   if (!lead) return `There is no role va-lead-${lang}. Create it first.`;
   if (action === "lead") {
@@ -154,7 +157,8 @@ const quiet = (reply) => ({ ...reply, allowedMentions: { parse: [] } });
 
 /** Handles a /va command, the user menu entry, its dropdown or its autocomplete. False if not ours. */
 export async function onVaInteraction(interaction) {
-  if (!interaction.inGuild()) return false;
+  // An uncached member is the API's raw object, without permissions or roles to read.
+  if (!interaction.inCachedGuild()) return false;
   if (interaction.isAutocomplete() && interaction.commandName === "va") {
     const typed = String(interaction.options.getFocused()).toLowerCase();
     const scope = scopeOf(interaction.member, interaction.options.getSubcommand());
@@ -162,20 +166,24 @@ export async function onVaInteraction(interaction) {
     return true;
   }
   if (interaction.isChatInputCommand() && interaction.commandName === "va") {
+    // Discord drops an interaction not answered within 3 seconds, and rate-limited role changes
+    // can take longer: the change would land while the lead sees "did not respond".
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const action = interaction.options.getSubcommand();
     const reply = await respond(interaction, action, interaction.options.getUser("user")?.id, interaction.options.getString("language"));
-    await interaction.reply(quiet({ ...reply, flags: MessageFlags.Ephemeral }));
+    await interaction.editReply(quiet(reply));
     return true;
   }
   if (interaction.isUserContextMenuCommand() && interaction.commandName === COMMANDS[1].name) {
-    const reply = await respond(interaction, "add", interaction.targetId, null);
-    await interaction.reply(quiet({ ...reply, flags: MessageFlags.Ephemeral }));
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.editReply(quiet(await respond(interaction, "add", interaction.targetId, null)));
     return true;
   }
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith(`${SELECT}:`)) {
+    await interaction.deferUpdate();
     const [, , action, target] = interaction.customId.split(":");
     const reply = await respond(interaction, action, target === "-" ? undefined : target, interaction.values[0]);
-    await interaction.update(quiet({ components: [], ...reply }));
+    await interaction.editReply(quiet({ components: [], ...reply }));
     return true;
   }
   return false;
@@ -196,7 +204,8 @@ export async function syncParent(member) {
  * while he was down would otherwise wait for the member's next role change.
  */
 export async function startVa(guild) {
-  await guild.commands.set(COMMANDS);
+  // A server that refuses the commands still gets its parent roles synced.
+  await guild.commands.set(COMMANDS).catch((error) => console.error(`brann: /va commands in ${guild.name}: ${error.message}`));
   const members = await guild.members.fetch();
   for (const member of members.values()) {
     await syncParent(member).catch((error) => console.error(`brann: va role for ${member.user.username}: ${error.message}`));
