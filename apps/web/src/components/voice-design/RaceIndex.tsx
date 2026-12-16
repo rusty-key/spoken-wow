@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useUiText } from "@/components/UiTextProvider";
 import type { Doneness } from "@/lib/voice-design/groups";
 
+import { donenessLabels } from "./StatusBadge";
+
 /** Most urgent first: a race's dot shows the state of its slot that most needs a designer. */
 const URGENCY: readonly Doneness[] = ["needs-work", "pending", "none", "good"];
 
@@ -17,12 +19,7 @@ export default function RaceIndex({ races }: { races: RaceEntry[] }) {
   const t = useUiText().voiceDesign;
   const [current, setCurrent] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
-  const label: Record<Doneness, string> = {
-    none: t.statusNone,
-    pending: t.statusPending,
-    "needs-work": t.statusNeedsWork,
-    good: t.statusGood,
-  };
+  const label = donenessLabels(t);
 
   const order = races.map((entry) => entry.race).join("\n");
   useEffect(() => {

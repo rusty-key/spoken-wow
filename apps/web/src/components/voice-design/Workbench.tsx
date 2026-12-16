@@ -17,6 +17,8 @@ import DeleteOlder, { olderVoices } from "./DeleteOlder";
 import ImportForm from "./ImportForm";
 import RaceIndex, { raceAnchor } from "./RaceIndex";
 import SlotRow from "./SlotRow";
+import { donenessLabels } from "./StatusBadge";
+import { keepStored, local, readStored } from "./stored";
 import type { PricedSettings } from "@/lib/voice-design/sample-settings";
 
 import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
@@ -193,42 +195,27 @@ export default function Workbench({
   // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    try {
-      const stored: unknown = JSON.parse(window.localStorage?.getItem(foldsKey(lang)) ?? "null");
-      if (stored && typeof stored === "object") {
-        setFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
-      }
-    } catch {
-      // Storage blocked or unreadable: every slot takes the default.
+    const stored = readStored(local, foldsKey(lang));
+    if (stored && typeof stored === "object") {
+      setFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
     }
   }, [lang]);
   const keepFolds = (next: Record<string, boolean>) => {
     setFolds(next);
-    try {
-      window.localStorage?.setItem(foldsKey(lang), JSON.stringify(next));
-    } catch {
-      // Storage blocked: the folds last for this visit.
-    }
+    keepStored(local, foldsKey(lang), next);
   };
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
   // Kept per browser, so a setting that worked carries to the next session; read after mount so
   // the server's render matches the first client one.
   useEffect(() => {
-    try {
-      const kept = parseRemixSettings(JSON.parse(window.localStorage?.getItem(REMIX_KEY) ?? "null"));
-      if (typeof kept !== "string") setRemixSettings({ ...REMIX_DEFAULTS, ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== null)) });
-    } catch {
-      // Storage blocked or a value this release cannot read: the defaults stand.
-    }
+    // A value this release cannot read leaves the defaults standing.
+    const kept = parseRemixSettings(readStored(local, REMIX_KEY));
+    if (typeof kept !== "string") setRemixSettings({ ...REMIX_DEFAULTS, ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== null)) });
   }, []);
   const keepRemixSettings = (settings: RemixSettings) => {
     setRemixSettings(settings);
-    try {
-      window.localStorage?.setItem(REMIX_KEY, JSON.stringify(settings));
-    } catch {
-      // Storage blocked: the settings last for this visit.
-    }
+    keepStored(local, REMIX_KEY, settings);
   };
   const [generatingAll, setGeneratingAll] = useState<{ done: number; total: number } | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
@@ -258,7 +245,8 @@ export default function Workbench({
   const shown = groups
     .map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) }))
     .filter(({ slots }) => slots.length > 0);
-  const races = [...new Set(shown.map(({ group }) => group.race))];
+  const byRace = new Map<string, typeof shown>();
+  for (const entry of shown) byRace.set(entry.group.race, [...(byRace.get(entry.group.race) ?? []), entry]);
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
 
   // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
@@ -267,10 +255,10 @@ export default function Workbench({
   const shownSlots = shown.flatMap(({ slots }) => slots);
   const anyOpen = shownSlots.some((slot) => !isFolded(slot));
   const foldShown = () => keepFolds({ ...folds, ...Object.fromEntries(shownSlots.map((slot) => [slot.name, anyOpen])) });
-  const raceEntries = races.map((race) => ({
+  const raceEntries = [...byRace].map(([race, entries]) => ({
     race,
     label: capital(race),
-    states: shown.filter(({ group }) => group.race === race).flatMap(({ slots }) => slots.map(doneness)),
+    states: entries.flatMap(({ slots }) => slots.map(doneness)),
   }));
   const allSlots = groups.flatMap((group) => group.slots);
   const deletable = viewer.designs && keys.elevenlabs && olderVoices(allSlots, viewer.id).length > 0;
@@ -373,13 +361,7 @@ export default function Workbench({
     "no-votes": t.playersNoVotes,
   };
 
-  const label: Record<Filter, string> = {
-    all: t.filterAll,
-    none: t.statusNone,
-    pending: t.statusPending,
-    "needs-work": t.statusNeedsWork,
-    good: t.statusGood,
-  };
+  const label: Record<Filter, string> = { all: t.filterAll, ...donenessLabels(t) };
 
   return (
     <WorkbenchContext.Provider value={context}>
@@ -479,16 +461,14 @@ export default function Workbench({
 
           {shown.length === 0 ? <p className="vd-empty">{t.nothingMatches}</p> : null}
 
-          {races.map((race) => (
+          {[...byRace].map(([race, entries]) => (
             <section key={race} className="vd-race" aria-labelledby={raceAnchor(race)}>
               <h2 id={raceAnchor(race)} className="vd-race-title">
                 {capital(race)}
               </h2>
-              {shown
-                .filter(({ group }) => group.race === race)
-                .map(({ group, slots }) => (
-                  <GroupBlock key={group.group} group={group} slots={slots} doneness={doneness} isFolded={isFolded} toggleSlot={toggleSlot} />
-                ))}
+              {entries.map(({ group, slots }) => (
+                <GroupBlock key={group.group} group={group} slots={slots} doneness={doneness} isFolded={isFolded} toggleSlot={toggleSlot} />
+              ))}
             </section>
           ))}
 
