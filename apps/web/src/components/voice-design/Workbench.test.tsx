@@ -144,11 +144,12 @@ test("keeps the filter and the search in the URL", async () => {
   await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
   await userEvent.type(screen.getByRole("searchbox"), "noble");
   expect(new URLSearchParams(window.location.search).get("status")).toBe("needs-work");
-  expect(new URLSearchParams(window.location.search).get("q")).toBe("noble");
+  // The search reaches the address once typing pauses.
+  await vi.waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("noble"));
 
   await userEvent.click(chips.getByRole("button", { name: /^All/ }));
   await userEvent.clear(screen.getByRole("searchbox"));
-  expect(window.location.search).toBe("");
+  await vi.waitFor(() => expect(window.location.search).toBe(""));
 });
 
 test("starts from the filter and the search in the URL", () => {
@@ -551,4 +552,28 @@ test("counts each filter within the search, and clears both from an empty result
   expect(slotsShown()).toHaveLength(3);
   expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
   expect(window.location.search).toBe("");
+});
+
+test("fetches a slot the page sent in part the first time it opens", async () => {
+  const whole = { ...design("orc-male-guard", 1, "good"), prompt: "The whole prompt" };
+  const fetchMock = vi.fn(async () => Response.json({ designs: [whole] }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-guard", [design("orc-male-guard", 1, "good")]), partial: true }] }]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  // Folded, as a good slot starts: nothing is fetched until it opens.
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "orc-male-guard" }));
+  expect(String((fetchMock.mock.calls[0] as unknown as [string])[0])).toContain("/api/voices/design?slot=orc-male-guard");
+  expect(await screen.findByText("The whole prompt")).toBeTruthy();
+  vi.unstubAllGlobals();
 });

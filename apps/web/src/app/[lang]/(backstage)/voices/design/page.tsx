@@ -19,6 +19,7 @@ import { slotGroups } from "@/lib/voice-design/groups";
 import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
 import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
+import { forViewer, sentDesigns } from "@/lib/voice-design/sent";
 import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
@@ -88,11 +89,10 @@ export default async function Page({
     return file ? withLang(place, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
   };
 
-  // Players' votes are for the people who design the language's voices, not every viewer of /voices.
   const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
-    const design = designer ? found : { ...found, showings: [], feedbackSummary: null };
+    const design = forViewer(found, designer);
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
@@ -109,6 +109,7 @@ export default async function Page({
       const text = line.text.trim();
       if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
     }
+    const sent = sentDesigns(designed);
     return {
       name: slot.name,
       lineCount: slot.lineCount,
@@ -117,7 +118,8 @@ export default async function Page({
       candidates,
       sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
       previewLines,
-      designs: designed,
+      designs: sent.designs,
+      partial: sent.partial,
       pointedVoiceId: pointers.get(slot.name) ?? null,
     };
   };
