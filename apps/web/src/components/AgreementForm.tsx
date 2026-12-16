@@ -36,7 +36,11 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
   const [creditName, setCreditName] = useState(defaultCredit);
   const [adult, setAdult] = useState(false);
   const [accept, setAccept] = useState(false);
-  const [otherEmail, setOtherEmail] = useState<string | null>(null);
+  // A new version would otherwise name the account's address again, and notices would stop
+  // reaching the one the actor chose before. That address still needs a fresh code.
+  const [otherEmail, setOtherEmail] = useState<string | null>(
+    latest && latest.email.toLowerCase() !== email.toLowerCase() ? latest.email : null,
+  );
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [emailCode, setEmailCode] = useState("");
   const [note, setNote] = useState("");

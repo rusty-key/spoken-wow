@@ -53,8 +53,8 @@ export async function POST(request: Request) {
   if (typeof body.sha256 !== "string") return bad("expected the sha256 of the text shown");
   if (!isLang(body.lang)) return bad("expected the page's language");
 
-  // The contract names where notice reaches each side, so an address goes in only once its
-  // reader has proved it: the account's by signing up, another by the code mailed to it.
+  // The contract names where notice reaches each side, so a typed address goes in only with the
+  // code mailed to it. Sign-up does not verify the account's address, so that one is taken as given.
   const account = session.user.email;
   const other = typeof body.email === "string" && body.email.trim() ? body.email.trim() : null;
   const email = other && normalEmail(other) !== normalEmail(account) ? other : account;

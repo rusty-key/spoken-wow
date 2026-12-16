@@ -18,11 +18,27 @@ const HOUR_MS = 60 * 60_000;
 
 /** Each code mails an address the person typed, so this caps how many strangers one account can mail. */
 export const CODES_PER_HOUR = 5;
+/** Sign-up is open, so new accounts get past the cap above; this keeps them from flooding one inbox. */
+export const CODES_PER_ADDRESS_HOUR = 3;
+/** Past this, even the right code is refused for the hour, so guessing 10^8 codes gets nowhere. */
+export const MISSES_PER_HOUR = 10;
 
-/** Per worker: two workers allow twice this, which still stops a script. */
+// Per worker, and gone on restart: two workers allow twice these, which still stops a script.
 const sentBy = new Map<string, number[]>();
+const sentTo = new Map<string, number[]>();
+const missesBy = new Map<string, number[]>();
 
-/** Eight digits: with no stored count of wrong tries, guessing 10^8 in half an hour is out of reach. */
+function recent(log: Map<string, number[]>, key: string, now: number): number[] {
+  const kept = (log.get(key) ?? []).filter((at) => at > now - HOUR_MS);
+  if (kept.length) log.set(key, kept);
+  else log.delete(key);
+  return kept;
+}
+
+function drop(log: Map<string, number[]>, key: string, at: number) {
+  log.set(key, (log.get(key) ?? []).filter((t) => t !== at));
+}
+
 function codeFor(userId: string, email: string, window: number): string {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("BETTER_AUTH_SECRET must be set to sign agreement email codes");
@@ -33,9 +49,13 @@ function codeFor(userId: string, email: string, window: number): string {
 export function emailCodeMatches(userId: string, email: string, code: unknown, now = Date.now()): boolean {
   const address = normalEmail(email);
   const typed = typeof code === "string" ? code.replace(/\D/g, "") : "";
-  if (!address || typed.length !== 8) return false;
+  if (!address || recent(missesBy, userId, now).length >= MISSES_PER_HOUR) return false;
   const window = Math.floor(now / WINDOW_MS);
-  return [window, window - 1].some((w) => timingSafeEqual(Buffer.from(codeFor(userId, address, w)), Buffer.from(typed)));
+  const matches =
+    typed.length === 8 &&
+    [window, window - 1].some((w) => timingSafeEqual(Buffer.from(codeFor(userId, address, w)), Buffer.from(typed)));
+  if (!matches) missesBy.set(userId, [...recent(missesBy, userId, now), now]);
+  return matches;
 }
 
 export async function sendEmailCode(
@@ -45,9 +65,12 @@ export async function sendEmailCode(
 ): Promise<"sent" | "limited" | "invalid" | "failed"> {
   const address = normalEmail(email);
   if (!address) return "invalid";
-  const recent = (sentBy.get(userId) ?? []).filter((at) => at > now - HOUR_MS);
-  if (recent.length >= CODES_PER_HOUR) return "limited";
-  sentBy.set(userId, [...recent, now]);
+  const byUser = recent(sentBy, userId, now);
+  const toAddress = recent(sentTo, address, now);
+  if (byUser.length >= CODES_PER_HOUR || toAddress.length >= CODES_PER_ADDRESS_HOUR) return "limited";
+  // Counted before the send, so two clicks at once cannot both slip under the cap.
+  sentBy.set(userId, [...byUser, now]);
+  sentTo.set(address, [...toAddress, now]);
 
   const code = codeFor(userId, address, Math.floor(now / WINDOW_MS));
   const sent = await sendEmail(
@@ -56,10 +79,14 @@ export async function sendEmailCode(
     [
       `Your code is ${code}.`,
       "",
-      `Enter it on the agreement page to have this address named in your voice actor agreement. It works for ${CODE_MINUTES} minutes.`,
+      `Enter it on the agreement page to have this address named in your voice actor agreement. It works for at least ${CODE_MINUTES} minutes.`,
       "",
       "If you did not ask for it, ignore this email.",
     ].join("\n"),
   );
-  return sent ? "sent" : "failed";
+  if (sent) return "sent";
+  // A code that never arrived must not use up the hour's allowance.
+  drop(sentBy, userId, now);
+  drop(sentTo, address, now);
+  return "failed";
 }
