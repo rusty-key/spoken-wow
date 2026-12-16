@@ -505,6 +505,8 @@ test("keeps a slot folded across a reload of the page", async () => {
   cleanup();
   workbench();
   expect(within(screen.getByRole("article", { name: "orc-male-shady" })).queryByText("Prompt of orc-male-shady v2")).toBeNull();
+});
+
 test("says in each slot's header which step comes next", () => {
   workbench();
   const shady = screen.getByRole("article", { name: "orc-male-shady" });
