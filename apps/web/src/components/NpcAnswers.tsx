@@ -19,13 +19,12 @@ import type { NpcConflictOption, NpcSummary } from "@/lib/contributions/triage";
 import { localeHref, type Place, withLang } from "@/lib/lang";
 // From npc.ts, not npc/store.ts: store.ts imports @/lib/db, and pulling NPC_ROW_KINDS
 // (values, not just types) out of it would drag Postgres's own node built-ins into this bundle.
-import { NPC_ROW_KINDS, type NpcKind, type NpcRowKind } from "@/lib/npc/npc";
+import { NPC_ROW_KINDS, type NpcKind, type NpcNaming, type NpcRowKind } from "@/lib/npc/npc";
 import type { NpcResolution } from "@/lib/npc/store";
 import { fill } from "@/lib/site-text/format";
 import type { Roster } from "@/lib/voices/roster";
 import { wowheadEntityUrl, wowheadQuestUrl } from "@/lib/wowhead";
 
-export type NpcNaming = { npcKind: NpcRowKind; npcId: number; npcName: string };
 
 /** Kept apart from npcOf and busyId so a memoised row is not redrawn by another row's answer. */
 export type NpcActions = {
@@ -298,7 +297,7 @@ async function recordKind(place: Place, contributionId: number, npcKind: NpcKind
 function MissingNpcForm({ busy, onSave }: { busy: boolean; onSave: (answer: NpcNaming) => void }) {
   return (
     <div className="flex flex-col gap-1">
-      <SpeakerSearch busy={busy} onPick={onSave} />
+      <SpeakerSearch busy={busy} onSave={onSave} />
       <ManualNpcForm busy={busy} onSave={onSave} />
     </div>
   );
@@ -311,7 +310,7 @@ const SEARCH_DELAY_MS = 250;
  * The corpus's creatures, objects and items by name or id. Picking one carries its kind, which
  * is easy to get wrong by hand: an object's id typed as a creature names some other NPC.
  */
-function SpeakerSearch({ busy, onPick }: { busy: boolean; onPick: (answer: NpcNaming) => void }) {
+function SpeakerSearch({ busy, onSave }: { busy: boolean; onSave: (answer: NpcNaming) => void }) {
   const t = useUiText();
   const place = usePlace();
   const [q, setQ] = useState("");
@@ -353,7 +352,7 @@ function SpeakerSearch({ busy, onPick }: { busy: boolean; onPick: (answer: NpcNa
                 type="button"
                 disabled={busy}
                 className="hover:bg-muted w-full rounded px-1 text-left text-xs"
-                onClick={() => onPick(match)}
+                onClick={() => onSave(match)}
               >
                 {match.npcName} <span className="text-muted-foreground">{match.npcKind} #{match.npcId}</span>
               </button>
