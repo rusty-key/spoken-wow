@@ -1222,6 +1222,8 @@ const zhTW: Dictionary = {
     alreadyOnFile: "已有紀錄",
     id: "ID",
     name: "名稱",
+    findSpeaker: "依名稱或 ID 搜尋",
+    noSpeakerFound: "沒有該名稱或 ID 的結果。請在下方輸入。",
     book: "書籍",
     page: "頁碼",
     newBook: "都不是：採納這一列會建立新的一本書",

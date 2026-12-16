@@ -987,6 +987,8 @@ const koKR: Dictionary = {
     alreadyOnFile: "이미 기록됨",
     id: "id",
     name: "이름",
+    findSpeaker: "이름 또는 id로 찾기",
+    noSpeakerFound: "해당 이름이나 id가 없습니다. 아래에 입력하세요.",
     book: "책",
     page: "페이지",
     newBook: "해당 없음: 이 행을 받아들이면 새 책이 시작됩니다",

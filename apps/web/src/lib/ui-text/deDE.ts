@@ -1197,6 +1197,8 @@ const deDE: Dictionary = {
     alreadyOnFile: "Bereits vorhanden",
     id: "ID",
     name: "Name",
+    findSpeaker: "Nach Name oder ID suchen",
+    noSpeakerFound: "Nichts mit diesem Namen oder dieser ID. Unten eingeben.",
     book: "Buch",
     page: "Seite",
     newBook: "Nichts davon: Übernehmen startet ein neues Buch",

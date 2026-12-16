@@ -1193,6 +1193,8 @@ const esES: Dictionary = {
     alreadyOnFile: "Ya registrado",
     id: "id",
     name: "nombre",
+    findSpeaker: "Buscar por nombre o id",
+    noSpeakerFound: "Nada con ese nombre o id. Escríbelo abajo.",
     book: "Libro",
     page: "página",
     newBook: "Ninguna de estas: aceptar esta fila crea un libro nuevo",

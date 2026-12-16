@@ -1229,6 +1229,8 @@ const ruRU: Dictionary = {
     alreadyOnFile: "Уже записано",
     id: "id",
     name: "название",
+    findSpeaker: "Найти по имени или id",
+    noSpeakerFound: "Ничего с таким именем или id. Введите ниже.",
     book: "Книга",
     page: "страница",
     newBook: "Ни одна из них: принятие этой строки начнёт новую книгу",
