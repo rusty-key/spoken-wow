@@ -921,6 +921,13 @@ const ReviewRow = memo(function ReviewRow({
     </button>
   );
 
+  // The popover's trigger toggles it, so the button's own click must not.
+  const dropMenu = (trigger: ReactNode) => (
+    <DropReasons reasons={lineDropReasons(langName(lang))} open={dropping} disabled={hold} onOpenChange={setDropping} onPick={(why) => void drop(why)}>
+      {trigger}
+    </DropReasons>
+  );
+
   let actions: ReactNode;
   if (editing) {
     actions = (
@@ -940,10 +947,7 @@ const ReviewRow = memo(function ReviewRow({
   } else if (current === "new") {
     const keep = (label: string, className: string, extra?: ResolveExtra) =>
       button(label, className, () => void onResolve(row.id, "accepted", extra), !keepable, acceptHold ?? (bucket !== "ready" ? t.contributions.waitsOnAdmin : undefined));
-    const dropAsked = button(t.contributions.dropEllipsis, "bs-btn-text", () => {
-      setDropping((open) => !open);
-      setEditing(false);
-    });
+    const dropAsked = dropMenu(button(t.contributions.dropEllipsis, "bs-btn-text", () => setEditing(false)));
     actions =
       bucket !== "ready" ? (
         dropAsked
@@ -991,7 +995,7 @@ const ReviewRow = memo(function ReviewRow({
             )
           : null}
         {current === "accepted"
-          ? button(t.contributions.dropEllipsis, "bs-btn-text", () => setDropping((open) => !open))
+          ? dropMenu(button(t.contributions.dropEllipsis, "bs-btn-text", () => {}))
           : null}
         {button(t.contributions.reopen, "bs-btn-text", () => void onResolve(row.id, "new"))}
       </>
@@ -1129,10 +1133,6 @@ const ReviewRow = memo(function ReviewRow({
           <p className="bs-label">{t.contributions.alreadyOnFile}</p>
           <p className="bs-text">{found}</p>
         </div>
-      ) : null}
-
-      {dropping ? (
-        <DropReasons reasons={lineDropReasons(langName(lang))} disabled={hold} onPick={(why) => void drop(why)} onCancel={() => setDropping(false)} />
       ) : null}
     </div>
   );
