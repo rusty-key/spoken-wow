@@ -1,8 +1,6 @@
 /**
- * Proof that a voice actor reads an address other than their account's before the agreement
- * names it: the contract sends notices there, so a typo or somebody else's address must not get in.
- *
- * The code is an HMAC of person, address and time, so nothing is stored.
+ * Proof that a voice actor reads an address other than their account's, since the agreement sends
+ * notices there. The code is an HMAC of person, address and time, so nothing is stored.
  */
 import "server-only";
 
@@ -28,11 +26,18 @@ const sentBy = new Map<string, number[]>();
 const sentTo = new Map<string, number[]>();
 const missesBy = new Map<string, number[]>();
 
+/** Keys are addresses anyone signed in can type, so stale ones are swept before the logs grow without end. */
+const SWEEP_AT = 1000;
+
 function recent(log: Map<string, number[]>, key: string, now: number): number[] {
-  const kept = (log.get(key) ?? []).filter((at) => at > now - HOUR_MS);
-  if (kept.length) log.set(key, kept);
-  else log.delete(key);
-  return kept;
+  return (log.get(key) ?? []).filter((at) => at > now - HOUR_MS);
+}
+
+function note(log: Map<string, number[]>, key: string, now: number) {
+  if (log.size >= SWEEP_AT) {
+    for (const stale of log.keys()) if (!recent(log, stale, now).length) log.delete(stale);
+  }
+  log.set(key, [...recent(log, key, now), now]);
 }
 
 function drop(log: Map<string, number[]>, key: string, at: number) {
@@ -54,23 +59,23 @@ export function emailCodeMatches(userId: string, email: string, code: unknown, n
   const matches =
     typed.length === 8 &&
     [window, window - 1].some((w) => timingSafeEqual(Buffer.from(codeFor(userId, address, w)), Buffer.from(typed)));
-  if (!matches) missesBy.set(userId, [...recent(missesBy, userId, now), now]);
+  if (!matches) note(missesBy, userId, now);
   return matches;
 }
 
 export async function sendEmailCode(
   userId: string,
-  email: string,
+  email: unknown,
   now = Date.now(),
 ): Promise<"sent" | "limited" | "invalid" | "failed"> {
-  const address = normalEmail(email);
+  const address = typeof email === "string" ? normalEmail(email) : null;
   if (!address) return "invalid";
-  const byUser = recent(sentBy, userId, now);
-  const toAddress = recent(sentTo, address, now);
-  if (byUser.length >= CODES_PER_HOUR || toAddress.length >= CODES_PER_ADDRESS_HOUR) return "limited";
+  if (recent(sentBy, userId, now).length >= CODES_PER_HOUR || recent(sentTo, address, now).length >= CODES_PER_ADDRESS_HOUR) {
+    return "limited";
+  }
   // Counted before the send, so two clicks at once cannot both slip under the cap.
-  sentBy.set(userId, [...byUser, now]);
-  sentTo.set(address, [...toAddress, now]);
+  note(sentBy, userId, now);
+  note(sentTo, address, now);
 
   const code = codeFor(userId, address, Math.floor(now / WINDOW_MS));
   const sent = await sendEmail(

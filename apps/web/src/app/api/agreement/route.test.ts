@@ -6,8 +6,10 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/email", () => ({ sendEmail: async () => true }));
 
 const accepted = vi.hoisted(() => [] as { email: string }[]);
+const last = vi.hoisted(() => ({ email: null as string | null }));
 vi.mock("@/lib/agreement/store", async (original) => ({
   ...(await original<typeof import("@/lib/agreement/store")>()),
+  latestAgreement: async () => (last.email ? { email: last.email } : null),
   acceptAgreement: async (acceptance: { email: string }) => {
     accepted.push(acceptance);
     return acceptance;
@@ -27,6 +29,7 @@ const acceptWith = (extra: object) =>
 
 beforeEach(() => {
   accepted.length = 0;
+  last.email = null;
 });
 
 describe("the address an agreement names", () => {
@@ -43,6 +46,17 @@ describe("the address an agreement names", () => {
   it("refuses another address without its code", async () => {
     const response = await acceptWith({ email: "contracts@example.org", emailCode: "12345678" });
     expect(response.status).toBe(400);
+    expect(accepted).toHaveLength(0);
+  });
+
+  it("takes the address the last agreement named without a new code", async () => {
+    last.email = "contracts@example.org";
+    expect((await acceptWith({ email: "Contracts@example.org" })).status).toBe(201);
+    expect(accepted[0].email).toBe("contracts@example.org");
+  });
+
+  it("refuses something that is not an address", async () => {
+    expect((await acceptWith({ email: "not an address" })).status).toBe(400);
     expect(accepted).toHaveLength(0);
   });
 

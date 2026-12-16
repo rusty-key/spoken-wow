@@ -8,10 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "not signed in" }, { status: 401 });
-  const email = objectOf(await bodyOf(request))?.email;
-  if (typeof email !== "string") return bad("Enter an email address.");
-
-  const outcome = await sendEmailCode(session.user.id, email);
+  const outcome = await sendEmailCode(session.user.id, objectOf(await bodyOf(request))?.email);
   if (outcome === "invalid") return bad("Enter an email address.");
   if (outcome === "limited") return Response.json({ error: "Too many codes asked for. Try again in an hour." }, { status: 429 });
   if (outcome === "failed") return Response.json({ error: "The code could not be sent. Try again later." }, { status: 502 });

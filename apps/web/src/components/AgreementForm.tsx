@@ -37,10 +37,9 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
   const [adult, setAdult] = useState(false);
   const [accept, setAccept] = useState(false);
   // A new version would otherwise name the account's address again, and notices would stop
-  // reaching the one the actor chose before. That address still needs a fresh code.
-  const [otherEmail, setOtherEmail] = useState<string | null>(
-    latest && latest.email.toLowerCase() !== email.toLowerCase() ? latest.email : null,
-  );
+  // reaching the one the actor chose and proved before.
+  const proven = latest && latest.email.toLowerCase() !== email.toLowerCase() ? latest.email : null;
+  const [otherEmail, setOtherEmail] = useState<string | null>(proven);
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [emailCode, setEmailCode] = useState("");
   const [note, setNote] = useState("");
@@ -96,7 +95,11 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
     setMessage(result.ok ? `A copy is on its way to ${latest?.email ?? email}.` : result.error);
   }
 
-  const emailReady = otherEmail === null || (codeSentTo === otherEmail && emailCode.trim().length > 0);
+  const codeSent = codeSentTo === otherEmail;
+  const emailReady =
+    otherEmail === null ||
+    otherEmail.trim().toLowerCase() === proven?.toLowerCase() ||
+    (codeSent && emailCode.trim().length > 0);
 
   const failure = error && (
     <p role="alert" className="text-destructive text-sm">
@@ -233,7 +236,7 @@ export default function AgreementForm({ sha256, lang, email, defaultCredit, stan
               </button>
             </span>
           </label>
-          {codeSentTo && codeSentTo === otherEmail && (
+          {codeSent && (
             <label className="flex flex-col gap-1">
               <span>Code from the email sent to {codeSentTo}</span>
               <Input

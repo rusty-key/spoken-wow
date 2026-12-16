@@ -16,6 +16,7 @@ import {
   acceptAgreement,
   AgreementChangedError,
   AgreementClosedError,
+  latestAgreement,
   standingAgreement,
   withdrawAgreement,
 } from "@/lib/agreement/store";
@@ -53,13 +54,18 @@ export async function POST(request: Request) {
   if (typeof body.sha256 !== "string") return bad("expected the sha256 of the text shown");
   if (!isLang(body.lang)) return bad("expected the page's language");
 
-  // The contract names where notice reaches each side, so a typed address goes in only with the
-  // code mailed to it. Sign-up does not verify the account's address, so that one is taken as given.
-  const account = session.user.email;
-  const other = typeof body.email === "string" && body.email.trim() ? body.email.trim() : null;
-  const email = other && normalEmail(other) !== normalEmail(account) ? other : account;
-  if (email !== account && !emailCodeMatches(session.user.id, email, body.emailCode)) {
-    return bad(`Enter the code we emailed to ${email}, or ask for a new one.`);
+  // Notices go to this address, so a typed one needs the code mailed to it unless the actor's last
+  // agreement already proved it. Sign-up does not verify the account's address, so that one is taken as given.
+  const typed = typeof body.email === "string" && body.email.trim() ? body.email : null;
+  const other = typed && normalEmail(typed);
+  if (typed && !other) return bad("Enter an email address.");
+  const named = other && other !== normalEmail(session.user.email) ? other : null;
+  if (
+    named &&
+    named !== normalEmail((await latestAgreement(session.user.id))?.email ?? "") &&
+    !emailCodeMatches(session.user.id, named, body.emailCode)
+  ) {
+    return bad(`Enter the code we emailed to ${named}, or ask for a new one.`);
   }
 
   try {
@@ -67,7 +73,7 @@ export async function POST(request: Request) {
       userId: session.user.id,
       legalName,
       creditName,
-      email,
+      email: named ?? session.user.email,
       ipAddress: request.headers.get("x-real-ip")?.trim() || null,
       userAgent: request.headers.get("user-agent"),
       lang: body.lang,
