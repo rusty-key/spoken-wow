@@ -300,6 +300,18 @@ function Contribute:ReplaceWord(text, word, token, strict)
     return table.concat(out)
 end
 
+--- Whether `word` holds a Han character. A name written in Han takes the strict boundary, so a
+--- one-character Forever main name ("风 木") does not take 风 out of 暴风城.
+local function HasHan(word)
+    for i = 1, len(word) do
+        local point = CodePointAt(word, i)
+        if point and InRanges(point, HAN) then
+            return true
+        end
+    end
+    return false
+end
+
 --- `text` in capitals: ASCII, the accented Latin letters (à to þ) and Cyrillic (а to я, ѐ to џ).
 --- string.upper alone knows only ASCII, and a name the client writes in capitals is "ZÖPF".
 local function Upper(text)
@@ -320,12 +332,17 @@ end
 --- The words a text may write the player's name as: the name whole or any one part of it ("Valaas
 --- Dawnsight" is greeted "Valaas"), as written and in capitals, as the client writes it into some
 --- pages ("GRIMBALOR,"). For the caller to swap for $N with ReplaceWord, among its other swaps in
---- order of length.
+--- order of length. A name in Han is Forever's "main sub": the client writes only the main name
+--- into a line, so the sub name is never a swap.
 ---@param name string|nil  UnitName("player")
 ---@return string[]
 function Contribute:NameWords(name)
     local words = {}
     if type(name) ~= "string" or name == "" then
+        return words
+    end
+    if HasHan(name) then
+        words[1] = name:match("%S+") or name
         return words
     end
     for _, form in ipairs({ name, Upper(name) }) do
@@ -399,8 +416,8 @@ end
 --- The text with this character's name, class and race put back as the game's own tokens, for
 --- the keys a line is kept and named under: the same gossip line or page read on two characters is
 --- one. Not what is sent: the site puts the tokens back in the text (ReaderFields).
----@param strict boolean|nil  a class or race takes the strict boundary; a name never does, being
----                           Han itself and set straight against its neighbours
+---@param strict boolean|nil  a class or race takes the strict boundary; a Han name takes its own
+---                           (HasHan), and a Latin name stays loose
 function Contribute:Detemplate(text, strict)
     local swaps = {}
     local function add(word, token, words)
@@ -418,7 +435,7 @@ function Contribute:Detemplate(text, strict)
     local reader = Reader()
     -- Whole or by one part of it, as written or in capitals: a page greets its reader "GRIMBALOR,".
     for _, word in ipairs(self:NameWords(reader.name)) do
-        add(word, "$N")
+        add(word, "$N", HasHan(word))
     end
     addCased(reader.class, "$C", "$c", strict)
     addCased(reader.classMale, "$C", "$c", strict)

@@ -53,8 +53,8 @@ function inRanges(point: number, ranges: readonly Range[]): boolean {
 
 /**
  * ASCII letters and digits only, so "Tester's" and "Tester-like" still hold the name. `strict`
- * makes Han part of the word, so only punctuation ends it. A name never takes it: a Chinese name is
- * Han itself and sits straight against its neighbours.
+ * makes Han part of the word, so only punctuation ends it. A name written in Han takes it, so a
+ * one-character Forever main name ("风 木") does not take 风 out of 暴风城.
  */
 function isWordPoint(point: number | undefined, strict = false): boolean {
   if (point === undefined) return false;
@@ -65,6 +65,13 @@ function isWordPoint(point: number | undefined, strict = false): boolean {
 
 function isHangul(point: number | undefined): boolean {
   return point !== undefined && inRanges(point, HANGUL);
+}
+
+function hasHan(word: string): boolean {
+  for (const ch of word) {
+    if (inRanges(ch.codePointAt(0) ?? 0, HAN)) return true;
+  }
+  return false;
 }
 
 /**
@@ -132,9 +139,17 @@ function readerFact(fields: Record<string, string>, key: string): string | undef
   return value && value.length <= READER_MAX ? value : undefined;
 }
 
-/** The name whole and by any one part ("Valaas Dawnsight" is greeted "Valaas"), as written and in capitals. */
+/**
+ * The name whole and by any one part ("Valaas Dawnsight" is greeted "Valaas"), as written and in
+ * capitals. A name in Han is Forever's "main sub": the client writes only the main name into a
+ * line, so the sub name is never a swap (it would only take itself out of ordinary text).
+ */
 function nameWords(name: string | undefined): string[] {
   if (!name) return [];
+  if (hasHan(name)) {
+    const main = name.trim().split(/\s+/)[0];
+    return main ? [main] : [];
+  }
   return [name, name.toUpperCase()].flatMap((form) => {
     const parts = form.split(/\s+/).filter((part) => part && part !== form);
     return [form, ...parts];
@@ -185,7 +200,9 @@ function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false
     const lowered = word.toLowerCase();
     if (lowered !== word) swaps.push({ word: lowered, token: swapped ? lower : lowered, kind, strict: glued });
   };
-  for (const word of nameWords(readerFact(fields, NAME))) swaps.push({ word, token: "$N", kind: "name" });
+  for (const word of nameWords(readerFact(fields, NAME))) {
+    swaps.push({ word, token: "$N", kind: "name", strict: hasHan(word) });
+  }
   // A locale that names a class by gender ("Kriegerin") may write the other form.
   const classSwapped = tokens && !isClassQuest(fields);
   for (const key of ["readerClass", "readerClassMale", "readerClassFemale"]) {
