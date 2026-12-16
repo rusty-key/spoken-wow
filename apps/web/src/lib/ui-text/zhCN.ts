@@ -1169,6 +1169,8 @@ const zhCN: Dictionary = {
     searchIn: "搜索范围",
     stage: "阶段",
     build: "客户端版本",
+    sentFilter: "提交人数",
+    sentAtLeast: "{n} 位以上玩家",
     waitingOnAdmin: "等待管理员处理",
     whyItWaits: "为什么等待",
     whatAdminDoes: "管理员需要做什么",

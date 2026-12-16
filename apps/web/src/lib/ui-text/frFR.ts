@@ -1176,6 +1176,8 @@ const frFR: Dictionary = {
     searchIn: "chercher dans",
     stage: "étape",
     build: "version du client",
+    sentFilter: "envoyé par",
+    sentAtLeast: "{n}+ joueurs",
     waitingOnAdmin: "En attente d'un administrateur",
     whyItWaits: "Pourquoi l'attente",
     whatAdminDoes: "Ce que fait un administrateur",

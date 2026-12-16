@@ -49,6 +49,7 @@ import {
   type ContributionSort,
   type Bucket,
   type StageFilter,
+  minSentOf,
   isShow,
   type Show,
 } from "@/lib/contributions/query";
@@ -261,6 +262,7 @@ export default async function Page({
     client?: string;
     build?: string;
     stage?: string;
+    sent?: string;
     sort?: string;
     dir?: string;
     page?: string;
@@ -313,6 +315,7 @@ export default async function Page({
     client: rawClient,
     build: rawBuild,
     stage: rawStage,
+    sent: rawSent,
     sort: rawSort,
     dir: rawDir,
     page: rawPage,
@@ -335,6 +338,10 @@ export default async function Page({
   // Which quest panel the text was read off -- accept, progress or complete -- or gossip.
   const stage: StageFilter = source === "quests" ? stagesOf(rawStage) : [];
 
+  // How many copies of the same text a row needs: the reviewer's confidence in it.
+  const minSent = minSentOf(rawSent);
+  const sentEnough = (row: { count: number }) => row.count >= (minSent ?? 0);
+
   // Readables and places name no NPC or quest, so their search is always over the text.
   const q = typeof rawQ === "string" ? rawQ.trim() : "";
   const searchIn = namesSpeaker(source) && isSearchIn(rawFilter) ? rawFilter : "any";
@@ -355,7 +362,8 @@ export default async function Page({
   const build = buildFilterOf(rawBuild);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
-    source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, q, searchIn }) : [];
+    source === "quests" || source === "readables" ? (await correctionRowsFor({ listed, states, source, client, stage, q, searchIn })).filter(sentEnough)
+      : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
   // Only the admin can answer a correction's speaker, so only their page reads it.
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
@@ -365,6 +373,7 @@ export default async function Page({
   const anyBuild = contributions
     .filter((row) => matchesClient(clientOf(row.build).family, client))
     .filter((row) => matchesStage(questFor(row), stage))
+    .filter(sentEnough)
     .filter((row) => matchesSearch({ text: row.text, npc: npcs[row.id], quest: questFor(row) }, q, searchIn));
   // Read before the build narrows the rows, or picking one would empty the dropdown of the others.
   // From whatever the switch shows, so a build only corrections came from can still be picked.
@@ -517,6 +526,7 @@ export default async function Page({
           builds={builds}
           source={source}
           stage={stage}
+          minSent={minSent}
           sort={sort}
           q={q}
           searchIn={searchIn}

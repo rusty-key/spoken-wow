@@ -1180,6 +1180,8 @@ const deDE: Dictionary = {
     searchIn: "suchen in",
     stage: "Phase",
     build: "Spielversion",
+    sentFilter: "Gesendet von",
+    sentAtLeast: "{n}+ Spielern",
     waitingOnAdmin: "Warten auf einen Admin",
     whyItWaits: "Warum es wartet",
     whatAdminDoes: "Was ein Admin tut",

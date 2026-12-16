@@ -1205,6 +1205,8 @@ const zhTW: Dictionary = {
     searchIn: "搜尋範圍",
     stage: "階段",
     build: "客戶端版本",
+    sentFilter: "提交人數",
+    sentAtLeast: "{n} 位以上玩家",
     waitingOnAdmin: "等待管理員處理",
     whyItWaits: "為什麼等待",
     whatAdminDoes: "管理員要做什麼",

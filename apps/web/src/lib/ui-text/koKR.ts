@@ -970,6 +970,8 @@ const koKR: Dictionary = {
     searchIn: "검색 대상",
     stage: "단계",
     build: "빌드",
+    sentFilter: "보낸 플레이어",
+    sentAtLeast: "{n}명 이상",
     waitingOnAdmin: "관리자 대기 중",
     whyItWaits: "대기하는 이유",
     whatAdminDoes: "관리자가 하는 일",

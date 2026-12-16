@@ -971,6 +971,8 @@ const ptBR: Dictionary = {
     searchIn: "buscar em",
     stage: "etapa",
     build: "compilação",
+    sentFilter: "enviado por",
+    sentAtLeast: "{n}+ jogadores",
     waitingOnAdmin: "Aguardando um administrador",
     whyItWaits: "Por que espera",
     whatAdminDoes: "O que um administrador faz",

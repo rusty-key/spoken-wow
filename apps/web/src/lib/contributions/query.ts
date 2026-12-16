@@ -136,6 +136,18 @@ export function matchesStage(quest: QuestSummary | null, filter: StageFilter): b
 }
 
 /**
+ * The Sent by dropdown's steps: at least this many copies of the same text. More players sending
+ * the same words is the confidence a reviewer has in them.
+ */
+export const SENT_STEPS = [2, 3, 5, 10] as const;
+
+/** The `sent` query parameter as one of SENT_STEPS, or undefined for every row. */
+export function minSentOf(value: unknown): number | undefined {
+  const sent = Number(value);
+  return SENT_STEPS.find((step) => step === sent);
+}
+
+/**
  * The columns the table can be ordered by -- only the ones that are columns of the stored row,
  * so the database does the ordering before the page is cut. NPC, quest and client are worked
  * out per row after the query, and paging a list sorted on them would mean resolving every row
@@ -199,6 +211,8 @@ export type ContributionFilters = {
   /** The section, which is the page's path rather than a filter. */
   source: Section;
   stage: StageFilter;
+  /** Copies of the same text a row needs to be shown; absent is every row. */
+  minSent?: number;
   sort: ContributionSort;
   /** Absent or blank searches nothing. */
   q?: string;
@@ -214,6 +228,7 @@ export type FilterChange = {
   client?: ClientFilter;
   build?: string;
   stage?: StageFilter;
+  minSent?: number;
   sort?: ContributionSort;
   q?: string;
   searchIn?: Filter;
@@ -240,6 +255,7 @@ export function nextContributionFilters(
     build: "build" in next ? next.build : current.build,
     source: current.source,
     stage: "stage" in next ? (next.stage ?? []) : current.stage,
+    minSent: "minSent" in next ? next.minSent : current.minSent,
     sort: "sort" in next ? (next.sort ?? DEFAULT_SORT) : current.sort,
     q: "q" in next ? next.q : current.q,
     searchIn: "searchIn" in next ? next.searchIn : current.searchIn,
@@ -271,6 +287,7 @@ export function contributionsHref(current: ContributionFilters, next: FilterChan
   });
   if (filters.build) params.set("build", filters.build);
   if (filters.stage.length) params.set("stage", filters.stage.join(","));
+  if (filters.minSent) params.set("sent", String(filters.minSent));
   if (filters.bucket !== "ready") params.set("bucket", filters.bucket);
   if (filters.q?.trim()) params.set("q", filters.q.trim());
   if (filters.searchIn && filters.searchIn !== "any") params.set("filter", filters.searchIn);
