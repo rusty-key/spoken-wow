@@ -144,11 +144,12 @@ test("keeps the filter and the search in the URL", async () => {
   await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
   await userEvent.type(screen.getByRole("searchbox"), "noble");
   expect(new URLSearchParams(window.location.search).get("status")).toBe("needs-work");
-  expect(new URLSearchParams(window.location.search).get("q")).toBe("noble");
+  // The search reaches the address once typing pauses.
+  await vi.waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("noble"));
 
   await userEvent.click(chips.getByRole("button", { name: /^All/ }));
   await userEvent.clear(screen.getByRole("searchbox"));
-  expect(window.location.search).toBe("");
+  await vi.waitFor(() => expect(window.location.search).toBe(""));
 });
 
 test("starts from the filter and the search in the URL", () => {

@@ -10,13 +10,12 @@ import type { Design } from "./types";
 export const forViewer = (design: Design, designer: boolean): Design => (designer ? design : { ...design, showings: [], feedbackSummary: null });
 
 /**
- * One slot's versions, newest first. Those on the page go whole, and so does the one below the
- * newest, which deleting the newest brings back. Older ones keep only what their ids, voices and
- * version numbers need. A finished slot starts folded, so its notes wait too, and `partial` says
- * to fetch the slot when it opens.
+ * One slot's versions, newest first. Those on the page go whole; older ones keep only what their
+ * ids, voices and version numbers need, and a slot whose newest is deleted fetches itself again.
+ * A finished slot starts folded, so its notes wait too, and `partial` says to fetch it when it opens.
  */
 export function sentDesigns(designs: Design[]): { designs: Design[]; partial: boolean } {
-  const whole = new Set([...onPage(designs), designs[1]].filter((design) => design !== undefined).map((design) => design.id));
+  const whole = new Set(onPage(designs).map((design) => design.id));
   const finished = donenessOf(designs[0] ?? null) === "good";
   let partial = false;
   const sent = designs.map((design) => {

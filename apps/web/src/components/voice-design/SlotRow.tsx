@@ -13,11 +13,10 @@ import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
-import { useWorkbench, useWorkbenchPlace } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
 
-/** `open` is the workbench's, so Collapse all reaches every slot. */
-/** `onToggle` is the workbench's and the same on every render, so a slot redraws only for its own changes. */
+/** `open` and `onToggle` are the workbench's, so Collapse all reaches every slot; `onToggle` stays the same, so a slot redraws only for its own changes. */
 export default function SlotRow({
   slot,
   doneness,
@@ -52,10 +51,9 @@ export default function SlotRow({
   useEffect(() => {
     if (!loading) return;
     let gone = false;
-    fetch(withLang(place, `/api/voices/design?slot=${encodeURIComponent(slot.name)}`), { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { designs?: SlotView["designs"] } | null) => {
-        if (!gone && body?.designs) fillSlot(slot.name, body.designs);
+    send<{ designs: SlotView["designs"] }>(withLang(place, `/api/voices/design?slot=${encodeURIComponent(slot.name)}`), { method: "GET" })
+      .then(({ designs }) => {
+        if (!gone) fillSlot(slot.name, designs);
       })
       .catch(() => {
         // The part the page sent stays: the card shows it without the player notes.

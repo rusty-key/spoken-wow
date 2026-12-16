@@ -68,7 +68,7 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const named = (names: Record<string, string>, key: string) => names[key] ?? capital(key);
 
 /** What a search matches: the slot's name and who uses it, and the prompt and notes of each version on the page. */
-function haystack(slot: SlotView): string {
+function joined(slot: SlotView): string {
   return [
     slot.name,
     ...slot.npcs,
@@ -80,21 +80,28 @@ function haystack(slot: SlotView): string {
 
 type Narrowing = { filter: Filter; players: PlayersFilter; needle: string };
 
-/** Built once per change to the slots, not per keystroke: a search reads every slot's text. */
-type Haystacks = ReadonlyMap<string, string>;
-const haystacks = (groups: GroupView[]): Haystacks => new Map(groups.flatMap((group) => group.slots).map((slot) => [slot.name, haystack(slot)]));
+/**
+ * A slot's search text, built once per slot object: an edit replaces only the slot it touches, so
+ * the rest keep theirs, and a keystroke rebuilds none.
+ */
+const searchText = new WeakMap<SlotView, string>();
+function haystack(slot: SlotView): string {
+  let text = searchText.get(slot);
+  if (text === undefined) searchText.set(slot, (text = joined(slot)));
+  return text;
+}
 
-function matches(slot: SlotView, { filter, players, needle }: Narrowing, hays: Haystacks): boolean {
+function matches(slot: SlotView, { filter, players, needle }: Narrowing): boolean {
   return (
     (filter === "all" || donenessOf(slot.designs[0] ?? null) === filter) &&
     (players === "all" || playersSay(slot.designs) === players) &&
-    (!needle || (hays.get(slot.name) ?? haystack(slot)).includes(needle))
+    (!needle || haystack(slot).includes(needle))
   );
 }
 
 /** The slots a narrowing picks, decided when it is chosen. */
-const picked = (groups: GroupView[], narrowing: Narrowing, hays: Haystacks) =>
-  new Set(groups.flatMap((group) => group.slots).filter((slot) => matches(slot, narrowing, hays)).map((slot) => slot.name));
+const picked = (groups: GroupView[], narrowing: Narrowing) =>
+  new Set(groups.flatMap((group) => group.slots).filter((slot) => matches(slot, narrowing)).map((slot) => slot.name));
 
 const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
 
@@ -179,9 +186,8 @@ export default function Workbench({
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
   // Chosen once per filter or search: a slot reviewed or given a new version stays put, rather than
   // vanishing from under the hand that changed it.
-  const hays = useMemo(() => haystacks(groups), [groups]);
   const needle = toNeedle(query);
-  const [kept, setKept] = useState(() => picked(initialGroups, { filter, players, needle }, haystacks(initialGroups)));
+  const [kept, setKept] = useState(() => picked(initialGroups, { filter, players, needle }));
   // The list follows a keystroke when the browser has time; the field itself never waits for it.
   const [, startTransition] = useTransition();
   // One path for the chips, the search and Clear, so the list and the address always agree.
@@ -190,15 +196,25 @@ export default function Workbench({
     setFilter(next.filter);
     setPlayers(next.players);
     setQuery(next.query);
-    startTransition(() => setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) }, hays)));
+    startTransition(() => setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) })));
     // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
     const url = new URL(window.location.href);
-    for (const [name, value, unset] of [["status", next.filter, "all"], ["players", next.players, "all"], ["q", next.query, ""]] as const) {
+    for (const [name, value, unset] of [["status", next.filter, "all"], ["players", next.players, "all"]] as const) {
       if (value === unset) url.searchParams.delete(name);
       else url.searchParams.set(name, value);
     }
     window.history.replaceState(null, "", url);
   };
+  // The search reaches the address once typing pauses: browsers throttle a history write per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      if (query) url.searchParams.set("q", query);
+      else url.searchParams.delete("q");
+      if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
   const [folds, setFolds] = useState<Record<string, boolean>>({});
@@ -245,21 +261,21 @@ export default function Workbench({
   // Each row of chips counts within the search and the other row's choice, so a count says what pressing it would show.
   const searched = useDeferredValue(needle);
   const counts = useMemo(() => {
-    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle: searched }, hays));
+    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle: searched }));
     return Object.fromEntries([["all", all.length], ...DONENESS.map((d) => [d, all.filter((slot) => doneness(slot) === d).length])]) as Record<Filter, number>;
-  }, [groups, players, searched, hays]);
+  }, [groups, players, searched]);
   const anyVotes = useMemo(() => groups.some((group) => group.slots.some((slot) => playersSay(slot.designs) !== null)), [groups]);
   const playerCounts = useMemo(() => {
     const said = groups
       .flatMap((group) => group.slots)
-      .filter((slot) => matches(slot, { filter, players: "all", needle: searched }, hays))
+      .filter((slot) => matches(slot, { filter, players: "all", needle: searched }))
       .map((slot) => playersSay(slot.designs))
       .filter((say) => say !== null);
     return Object.fromEntries([["all", said.length], ...PLAYERS_SAY.map((say) => [say, said.filter((s) => s === say).length])]) as Record<
       PlayersFilter,
       number
     >;
-  }, [groups, filter, searched, hays]);
+  }, [groups, filter, searched]);
 
   const shown = useMemo(
     () => groups.map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) })).filter(({ slots }) => slots.length > 0),

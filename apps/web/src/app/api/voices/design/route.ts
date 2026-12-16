@@ -16,8 +16,8 @@ export async function GET(request: Request) {
   const slot = new URL(request.url).searchParams.get("slot") ?? "";
   const { session, lang, denied } = await requireVoiceViewer(request, slot);
   if (denied) return denied;
-  const designer = can(await viewerOf(session), "configure", lang);
-  const designs = await listDesigns(lang, slot);
+  const [viewer, designs] = await Promise.all([viewerOf(session), listDesigns(lang, slot)]);
+  const designer = can(viewer, "configure", lang);
   return Response.json({ designs: designs.map((design) => forViewer(design, designer)) });
 }
 

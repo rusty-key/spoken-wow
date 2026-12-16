@@ -17,9 +17,9 @@ const version = (n: number, over: Partial<Design> = {}): Design =>
   }) as unknown as Design;
 
 describe("sentDesigns", () => {
-  it("sends the versions on the page and the one below the newest whole, the rest without their audio and votes", () => {
+  it("sends the versions on the page whole, the rest without their audio and votes", () => {
     const { designs, partial } = sentDesigns([version(4), version(3), version(2, { isPublic: true }), version(1)]);
-    expect(designs.map((design) => design.samples.length)).toEqual([1, 1, 1, 0]);
+    expect(designs.map((design) => design.samples.length)).toEqual([1, 0, 1, 0]);
     expect(designs[3]).toMatchObject({ previews: [], showings: [], feedbackSummary: null });
     // Trimming versions nobody sees does not make the slot fetch itself.
     expect(partial).toBe(false);
