@@ -58,6 +58,8 @@ const REMIX_KEY = "spoken.voiceDesign.remix";
 /** Per language: the slots are a language's own. */
 const foldsKey = (lang: string) => `spoken.voiceDesign.folds.${lang}`;
 
+const toNeedle = (text: string) => text.trim().toLowerCase();
+
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** The game's name for a race or gender where the site has one; a creature type without one reads as its key. */
@@ -111,7 +113,7 @@ function GroupBlock({
   const facets = text.catalogue.facets;
   const compare = useCompareBlind(group.group);
   const states = slots.map(doneness);
-  const status: Record<Doneness, string> = { none: t.statusNone, pending: t.statusPending, "needs-work": t.statusNeedsWork, good: t.statusGood };
+  const status = donenessLabels(t);
   // Worded like the filter chips, label then count, so no language needs a plural form.
   const counts = DONENESS.map((state) => [state, states.filter((s) => s === state).length] as const).filter(([, n]) => n > 0);
   const headed = group.gender !== null || group.slots.length > 1;
@@ -168,32 +170,22 @@ export default function Workbench({
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
   // Chosen once per filter or search: a slot reviewed or given a new version stays put, rather than
   // vanishing from under the hand that changed it.
-  const [kept, setKept] = useState(() =>
-    picked(initialGroups, { filter, players, needle: query.trim().toLowerCase() }),
-  );
-  // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
-  const keepInUrl = (name: string, value: string, unset: string) => {
+  const needle = toNeedle(query);
+  const [kept, setKept] = useState(() => picked(initialGroups, { filter, players, needle }));
+  // One path for the chips, the search and Clear, so the list and the address always agree.
+  const applyNarrowing = (change: { filter?: Filter; players?: PlayersFilter; query?: string }) => {
+    const next = { filter, players, query, ...change };
+    setFilter(next.filter);
+    setPlayers(next.players);
+    setQuery(next.query);
+    setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) }));
+    // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
     const url = new URL(window.location.href);
-    if (value === unset) url.searchParams.delete(name);
-    else url.searchParams.set(name, value);
+    for (const [name, value, unset] of [["status", next.filter, "all"], ["players", next.players, "all"], ["q", next.query, ""]] as const) {
+      if (value === unset) url.searchParams.delete(name);
+      else url.searchParams.set(name, value);
+    }
     window.history.replaceState(null, "", url);
-  };
-  const narrow = (changed: Partial<Narrowing>) =>
-    setKept(picked(groups, { filter, players, needle: query.trim().toLowerCase(), ...changed }));
-  const chooseFilter = (value: Filter) => {
-    setFilter(value);
-    narrow({ filter: value });
-    keepInUrl("status", value, "all");
-  };
-  const choosePlayers = (value: PlayersFilter) => {
-    setPlayers(value);
-    narrow({ players: value });
-    keepInUrl("players", value, "all");
-  };
-  const search = (value: string) => {
-    setQuery(value);
-    narrow({ needle: value.trim().toLowerCase() });
-    keepInUrl("q", value, "");
   };
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
@@ -234,25 +226,23 @@ export default function Workbench({
 
   const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
   // Each row of chips counts within the search and the other row's choice, so a count says what pressing it would show.
-  const searched = query.trim().toLowerCase();
   const counts = useMemo(() => {
-    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle: searched }));
+    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle }));
     return Object.fromEntries([["all", all.length], ...DONENESS.map((d) => [d, all.filter((slot) => doneness(slot) === d).length])]) as Record<Filter, number>;
-  }, [groups, players, searched]);
+  }, [groups, players, needle]);
   const anyVotes = useMemo(() => groups.some((group) => group.slots.some((slot) => playersSay(slot.designs) !== null)), [groups]);
   const playerCounts = useMemo(() => {
     const said = groups
       .flatMap((group) => group.slots)
-      .filter((slot) => matches(slot, { filter, players: "all", needle: searched }))
+      .filter((slot) => matches(slot, { filter, players: "all", needle }))
       .map((slot) => playersSay(slot.designs))
       .filter((say) => say !== null);
     return Object.fromEntries([["all", said.length], ...PLAYERS_SAY.map((say) => [say, said.filter((s) => s === say).length])]) as Record<
       PlayersFilter,
       number
     >;
-  }, [groups, filter, searched]);
+  }, [groups, filter, needle]);
 
-  const needle = query.trim().toLowerCase();
   const shown = groups
     .map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) }))
     .filter(({ slots }) => slots.length > 0);
@@ -387,7 +377,7 @@ export default function Workbench({
                   type="button"
                   className="bs-chip"
                   aria-pressed={filter === value }
-                  onClick={() => chooseFilter(value)}
+                  onClick={() => applyNarrowing({ filter: value })}
                 >
                   {label[value]}{" "}
                   <span className="bs-count">{counts[value]}</span>
@@ -403,7 +393,7 @@ export default function Workbench({
                     className="bs-chip"
                     data-players={value}
                     aria-pressed={players === value }
-                    onClick={() => choosePlayers(value)}
+                    onClick={() => applyNarrowing({ players: value })}
                   >
                     {playersLabel[value]}{" "}
                     <span className="bs-count">{playerCounts[value]}</span>
@@ -417,7 +407,7 @@ export default function Workbench({
             </button>
             <label className="bs-search vd-search">
               <Search size={15} aria-hidden="true" />
-              <input type="search" value={query} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} onChange={(event) => search(event.target.value)} />
+              <input type="search" value={query} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} onChange={(event) => applyNarrowing({ query: event.target.value })} />
             </label>
           </div>
 
@@ -473,13 +463,7 @@ export default function Workbench({
                 <button
                   type="button"
                   className="bs-btn"
-                  onClick={() => {
-                    setFilter("all");
-                    setPlayers("all");
-                    setQuery("");
-                    setKept(picked(groups, { filter: "all", players: "all", needle: "" }));
-                    window.history.replaceState(null, "", window.location.pathname);
-                  }}
+                  onClick={() => applyNarrowing({ filter: "all", players: "all", query: "" })}
                 >
                   {t.clearNarrowing}
                 </button>
