@@ -120,9 +120,9 @@ export function nextStep(
   if (!newest) return "design";
   if (newest.voiceId === null || newest.voiceDeletedAt !== null) return "save";
   if (newest.samples.length === 0) return "sample";
-  const status = newest.reviews.at(-1)?.status;
-  if (!status) return "verdict";
-  if (status === "needs-work") return "revise";
+  const doneness = donenessOf(newest);
+  if (doneness === "pending") return "verdict";
+  if (doneness === "needs-work") return "revise";
   if (!newest.isPublic || newest.playersHearOlderLines) return "show";
   if (pointedVoiceId !== newest.voiceId) return "adopt";
   return "done";
