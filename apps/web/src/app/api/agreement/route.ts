@@ -2,21 +2,25 @@
  * The signed-in person's voice actor agreement.
  *
  *   GET     { standing }: whether an upload is licensed now
- *   POST    { legalName, creditName, adult, accept, sha256, lang }: accept the current version, as
- *           the page in `lang` showed it
+ *   POST    { legalName, creditName, adult, accept, sha256, lang, email?, emailCode? }: accept the
+ *           current version, as the page in `lang` showed it. `email` names another address than
+ *           the account's, proved by the code `/api/agreement/email-code` mailed there
  *   DELETE  { note? }: withdraw (clause 4)
  *
  * Open to anyone signed in: an actor may accept before anybody grants them `record`, and must be
  * able to withdraw after a grant is taken away.
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
+import { emailCodeMatches } from "@/lib/agreement/email-code";
 import {
   acceptAgreement,
   AgreementChangedError,
   AgreementClosedError,
+  latestAgreement,
   standingAgreement,
   withdrawAgreement,
 } from "@/lib/agreement/store";
+import { normalEmail } from "@/lib/invites/store";
 import { isLang } from "@/lib/lang";
 import { currentSession } from "@/lib/session";
 
@@ -50,14 +54,26 @@ export async function POST(request: Request) {
   if (typeof body.sha256 !== "string") return bad("expected the sha256 of the text shown");
   if (!isLang(body.lang)) return bad("expected the page's language");
 
+  // Notices go to this address, so a typed one needs the code mailed to it unless the actor's last
+  // agreement already proved it. Sign-up does not verify the account's address, so that one is taken as given.
+  const typed = typeof body.email === "string" && body.email.trim() ? body.email : null;
+  const other = typed && normalEmail(typed);
+  if (typed && !other) return bad("Enter an email address.");
+  const named = other && other !== normalEmail(session.user.email) ? other : null;
+  if (
+    named &&
+    named !== normalEmail((await latestAgreement(session.user.id))?.email ?? "") &&
+    !emailCodeMatches(session.user.id, named, body.emailCode)
+  ) {
+    return bad(`Enter the code we emailed to ${named}, or ask for a new one.`);
+  }
+
   try {
     const agreement = await acceptAgreement({
       userId: session.user.id,
       legalName,
       creditName,
-      // The account's own address, which it proved it can read: the contract names where notice
-      // reaches each side, and a typed address could be anybody's.
-      email: session.user.email,
+      email: named ?? session.user.email,
       ipAddress: request.headers.get("x-real-ip")?.trim() || null,
       userAgent: request.headers.get("user-agent"),
       lang: body.lang,
