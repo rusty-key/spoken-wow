@@ -6,6 +6,7 @@
 //   talking with the asker.
 // - Issues: files each #bugs post and each message a moderator marks with 🐛 as a
 //   GitHub issue the moment it appears (issues.mjs).
+// - Voice actor groups: leads add and remove their language's voice actors with /va (va.mjs).
 //
 // Environment (deploy/web/ecosystem.config.js passes these from shared/app.env):
 //   BRANN_DISCORD_TOKEN       the bot's token. Required.
@@ -56,6 +57,7 @@ import {
   threadName,
   withoutMention,
 } from "./support.mjs";
+import { onVaInteraction, startVa, syncParent } from "./va.mjs";
 
 const env = process.env;
 const token = env.BRANN_DISCORD_TOKEN;
@@ -93,6 +95,8 @@ function answered(playerId, at) {
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
+    // Privileged, like Message Content: /va list and the parent role need every member's roles.
+    GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     // Privileged: switched on for the bot in the Discord developer portal.
     GatewayIntentBits.MessageContent,
@@ -328,13 +332,14 @@ async function moveToDm(interaction) {
 }
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isButton()) return;
   try {
+    if (await onVaInteraction(interaction)) return;
+    if (!interaction.isButton()) return;
     if (interaction.customId === DM_BUTTON) await moveToDm(interaction);
     else if (interaction.customId === HELPED) await rate(interaction, true);
     else if (interaction.customId === NOT_HELPED) await rate(interaction, false);
   } catch (error) {
-    console.error(`brann: button ${interaction.customId}: ${error.message}`);
+    console.error(`brann: interaction ${interaction.customId ?? interaction.commandName}: ${error.message}`);
   }
 });
 
@@ -348,12 +353,21 @@ client.on(Events.MessageReactionAdd, async (reaction, user) => {
   if (isModerator(member)) filer.onReactionAdd(reaction.message.channelId, reaction.message.id);
 });
 
+client.on(Events.GuildMemberUpdate, (before, after) => {
+  if (before.partial || !before.roles.cache.equals(after.roles.cache)) {
+    syncParent(after).catch((error) => console.error(`brann: va role for ${after.user.username}: ${error.message}`));
+  }
+});
+
 client.once(Events.ClientReady, (ready) => {
   console.log(`brann: logged in as ${ready.user.tag}`);
   console.log(`brann: support ${supportOn ? `${MODE}, ${MODEL}, ${faqEntries(faq).length} FAQ entries` : "off"}`);
   if (TEST_CHANNEL) console.log(`brann: test channel #${TEST_CHANNEL}: moderators count as players, every decision is logged`);
   console.log(`brann: issue filing ${filer ? `on, ${REPO}` : "off (BRANN_GITHUB_TOKEN is not set)"}`);
   filer?.start();
+  for (const guild of ready.guilds.cache.values()) {
+    startVa(guild).catch((error) => console.error(`brann: /va in ${guild.name}: ${error.message}`));
+  }
 });
 
 // pm2 stops the process with SIGINT on a reload.
