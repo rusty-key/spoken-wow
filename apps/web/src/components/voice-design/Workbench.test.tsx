@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
 import type { Design } from "@/lib/voice-design/types";
@@ -15,6 +15,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 afterEach(cleanup);
+
+// Folds are kept in the browser, so each test starts with an empty storage of its own. jsdom's
+// storage carries one test's folds into the next, and under newer Node a global one does nothing.
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, String(value)),
+    removeItem: (key: string) => void kept.delete(key),
+    clear: () => kept.clear(),
+  };
+  Object.defineProperty(window, "localStorage", { value: storage, configurable: true });
+});
 
 function design(slot: string, version: number, review: Design["reviews"][number]["status"] | null, note = ""): Design {
   return {
@@ -484,4 +497,12 @@ test("lists the races to jump to, and gives a lone slot of a type no group heade
   expect(within(nathrezim).queryByRole("button", { name: "Compare blind" })).toBeNull();
   expect(nathrezim.querySelector(".vd-group-head")).toBeNull();
   expect(within(screen.getByRole("region", { name: "Elemental" })).getByRole("button", { name: "Compare blind" })).toBeTruthy();
+});
+
+test("keeps a slot folded across a reload of the page", async () => {
+  workbench();
+  await userEvent.click(within(screen.getByRole("article", { name: "orc-male-shady" })).getByRole("button", { name: "orc-male-shady" }));
+  cleanup();
+  workbench();
+  expect(within(screen.getByRole("article", { name: "orc-male-shady" })).queryByText("Prompt of orc-male-shady v2")).toBeNull();
 });
