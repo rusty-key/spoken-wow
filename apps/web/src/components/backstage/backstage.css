@@ -1780,7 +1780,8 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   font-variant-numeric: tabular-nums;
 }
 @media (min-width: 1280px) {
-  .vd-layout {
+  /* Only beside an index: with one race or none shown there is no index, and the slots take the width. */
+  .vd-layout:has(> .vd-index) {
     grid-template-columns: 176px minmax(0, 1fr);
     gap: 28px;
     align-items: start;
