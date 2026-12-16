@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
@@ -13,9 +13,12 @@ import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSett
 import type { Analysis, Design } from "@/lib/voice-design/types";
 
 import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePanel";
-import DeleteOlder from "./DeleteOlder";
+import DeleteOlder, { olderVoices } from "./DeleteOlder";
 import ImportForm from "./ImportForm";
+import RaceIndex, { raceAnchor } from "./RaceIndex";
 import SlotRow from "./SlotRow";
+import { donenessLabels } from "./StatusBadge";
+import { keepStored, local, readStored } from "./stored";
 import type { PricedSettings } from "@/lib/voice-design/sample-settings";
 
 import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
@@ -51,6 +54,8 @@ const isPlayersFilter = (value: string | undefined): value is PlayersFilter =>
   value === "all" || PLAYERS_SAY.includes(value as PlayersSay);
 
 const REMIX_KEY = "spoken.voiceDesign.remix";
+/** Per language: the slots are a language's own. */
+const foldsKey = (lang: string) => `spoken.voiceDesign.folds.${lang}`;
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
@@ -79,43 +84,50 @@ function matches(slot: SlotView, { filter, players, needle }: Narrowing): boolea
 const picked = (groups: GroupView[], narrowing: Narrowing) =>
   new Set(groups.flatMap((group) => group.slots).filter((slot) => matches(slot, narrowing)).map((slot) => slot.name));
 
+/**
+ * A race-gender's slots. A bare type with one slot has no header: the race's heading already
+ * names it, and one slot has nothing to compare blind.
+ */
 function GroupBlock({
   group,
-  open,
+  slots,
   doneness,
-  folded,
+  isFolded,
   toggleSlot,
 }: {
   group: GroupView;
-  open: boolean;
+  /** The group's slots the narrowing shows; `group.slots` is all of them, which Compare blind hears. */
+  slots: SlotView[];
   doneness: (slot: SlotView) => Doneness;
-  folded: ReadonlySet<string>;
-  toggleSlot: (name: string) => void;
+  isFolded: (slot: SlotView) => boolean;
+  toggleSlot: (slot: SlotView) => void;
 }) {
   const t = useUiText().voiceDesign;
   const compare = useCompareBlind(group.group);
-  const states = group.slots.map(doneness);
+  const states = slots.map(doneness);
+  const headed = group.gender !== null || group.slots.length > 1;
   return (
-    <details className="vd-group" open={open || undefined}>
-      <summary className="vd-group-head">
-        <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
-        <span className="vd-group-title">{capital(group.gender ?? group.race)}</span>
-        <span className="vd-group-counts">
-          {fill(t.groupCounts, {
-            slots: group.slots.length,
-            good: states.filter((s) => s === "good").length,
-            work: states.filter((s) => s === "needs-work").length,
-          })}
-        </span>
-        <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} />
-      </summary>
+    <div className="vd-group">
+      {headed ? (
+        <div className="vd-group-head">
+          <span className="vd-group-title">{capital(group.gender ?? group.race)}</span>
+          <span className="vd-group-counts">
+            {fill(t.groupCounts, {
+              slots: slots.length,
+              good: states.filter((s) => s === "good").length,
+              work: states.filter((s) => s === "needs-work").length,
+            })}
+          </span>
+          {group.slots.length > 1 ? <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} /> : null}
+        </div>
+      ) : null}
       <div className="vd-group-body">
         <AnalysePanel analysis={group.analysis} compare={compare} group={group.group} />
-        {group.slots.map((slot) => (
-          <SlotRow key={slot.name} slot={slot} doneness={doneness(slot)} open={!folded.has(slot.name)} onToggle={() => toggleSlot(slot.name)} />
+        {slots.map((slot) => (
+          <SlotRow key={slot.name} slot={slot} doneness={doneness(slot)} open={!isFolded(slot)} onToggle={() => toggleSlot(slot)} />
         ))}
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -180,33 +192,30 @@ export default function Workbench({
     keepInUrl("q", value, "");
   };
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  // Slots folded to their header, to find one in a long race quickly; every slot starts open.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const toggleSlot = (name: string) =>
-    setFolded((current) => {
-      const next = new Set(current);
-      if (!next.delete(name)) next.add(name);
-      return next;
-    });
+  // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const stored = readStored(local, foldsKey(lang));
+    if (stored && typeof stored === "object") {
+      setFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
+    }
+  }, [lang]);
+  const keepFolds = (next: Record<string, boolean>) => {
+    setFolds(next);
+    keepStored(local, foldsKey(lang), next);
+  };
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
   // Kept per browser, so a setting that worked carries to the next session; read after mount so
   // the server's render matches the first client one.
   useEffect(() => {
-    try {
-      const kept = parseRemixSettings(JSON.parse(window.localStorage?.getItem(REMIX_KEY) ?? "null"));
-      if (typeof kept !== "string") setRemixSettings({ ...REMIX_DEFAULTS, ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== null)) });
-    } catch {
-      // Storage blocked or a value this release cannot read: the defaults stand.
-    }
+    // A value this release cannot read leaves the defaults standing.
+    const kept = parseRemixSettings(readStored(local, REMIX_KEY));
+    if (typeof kept !== "string") setRemixSettings({ ...REMIX_DEFAULTS, ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== null)) });
   }, []);
   const keepRemixSettings = (settings: RemixSettings) => {
     setRemixSettings(settings);
-    try {
-      window.localStorage?.setItem(REMIX_KEY, JSON.stringify(settings));
-    } catch {
-      // Storage blocked: the settings last for this visit.
-    }
+    keepStored(local, REMIX_KEY, settings);
   };
   const [generatingAll, setGeneratingAll] = useState<{ done: number; total: number } | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
@@ -234,13 +243,25 @@ export default function Workbench({
 
   const needle = query.trim().toLowerCase();
   const shown = groups
-    .map((group) => ({
-      ...group,
-      slots: group.slots.filter((slot) => kept.has(slot.name)),
-    }))
-    .filter((group) => group.slots.length > 0);
-  const races = [...new Set(shown.map((group) => group.race))];
+    .map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) }))
+    .filter(({ slots }) => slots.length > 0);
+  const byRace = new Map<string, typeof shown>();
+  for (const entry of shown) byRace.set(entry.group.race, [...(byRace.get(entry.group.race) ?? []), entry]);
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
+
+  // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
+  const isFolded = (slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed);
+  const toggleSlot = (slot: SlotView) => keepFolds({ ...folds, [slot.name]: !isFolded(slot) });
+  const shownSlots = shown.flatMap(({ slots }) => slots);
+  const anyOpen = shownSlots.some((slot) => !isFolded(slot));
+  const foldShown = () => keepFolds({ ...folds, ...Object.fromEntries(shownSlots.map((slot) => [slot.name, anyOpen])) });
+  const raceEntries = [...byRace].map(([race, entries]) => ({
+    race,
+    label: capital(race),
+    states: entries.flatMap(({ slots }) => slots.map(doneness)),
+  }));
+  const allSlots = groups.flatMap((group) => group.slots);
+  const deletable = viewer.designs && keys.elevenlabs && olderVoices(allSlots, viewer.id).length > 0;
 
   const context = {
     lang,
@@ -308,7 +329,7 @@ export default function Workbench({
   };
 
   const toGenerate =
-    filter !== "needs-work" ? [] : shown.flatMap((group) => group.slots).filter((slot) => slot.designs[0] && isRevisable(slot.designs[0]));
+    filter !== "needs-work" ? [] : shownSlots.filter((slot) => slot.designs[0] && isRevisable(slot.designs[0]));
   // Gemini may change the preview text's length; the old one is the estimate Voice Design bills by.
   const allCredits = toGenerate.reduce((sum, slot) => sum + slot.designs[0].previewText.length * PREVIEWS_PER_DESIGN, 0);
   async function generateAll() {
@@ -340,136 +361,128 @@ export default function Workbench({
     "no-votes": t.playersNoVotes,
   };
 
-  const label: Record<Filter, string> = {
-    all: t.filterAll,
-    none: t.statusNone,
-    pending: t.statusPending,
-    "needs-work": t.statusNeedsWork,
-    good: t.statusGood,
-  };
+  const label: Record<Filter, string> = { all: t.filterAll, ...donenessLabels(t) };
 
   return (
     <WorkbenchContext.Provider value={context}>
-      <div className="vd-toolbar">
-        <div className="bs-chips" role="group" aria-label={t.filterLabel}>
-          {(["all", ...DONENESS] as Filter[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="bs-chip"
-              aria-current={filter === value ? "page" : undefined}
-              onClick={() => chooseFilter(value)}
-            >
-              {label[value]}
-              <span className="bs-count">{counts[value]}</span>
-            </button>
-          ))}
-        </div>
-        {playerCounts.all > 0 ? (
-          <div className="bs-chips" role="group" aria-label={t.playersLabel}>
-            {(["all", ...PLAYERS_SAY] as PlayersFilter[]).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="bs-chip"
-                data-players={value}
-                aria-current={players === value ? "page" : undefined}
-                onClick={() => choosePlayers(value)}
-              >
-                {playersLabel[value]}
-                <span className="bs-count">{playerCounts[value]}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <button
-          type="button"
-          className="bs-btn"
-          onClick={() => setFolded(folded.size > 0 ? new Set() : new Set(groups.flatMap((group) => group.slots.map((slot) => slot.name))))}
-        >
-          {folded.size > 0 ? <ChevronsUpDown size={14} aria-hidden="true" /> : <ChevronsDownUp size={14} aria-hidden="true" />}
-          {folded.size > 0 ? t.expandAll : t.collapseAll}
-        </button>
-        <label className="bs-search vd-search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" value={query} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} onChange={(event) => search(event.target.value)} />
-        </label>
-      </div>
-
-      {viewer.designs && filter === "needs-work" ? (
-        <div className="vd-revise-all">
-          {confirmAll ? (
-            <span className="vd-confirm">
-              {fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
-              <button type="button" className="bs-btn vd-btn-go" onClick={() => void generateAll()}>
-                <Wand2 size={14} aria-hidden="true" />
-                {t.generateAllGo}
-              </button>
-              <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmAll(false)}>
-                {t.cancel}
-              </button>
-            </span>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="bs-btn vd-btn-go"
-                disabled={generatingAll !== null || toGenerate.length === 0 || !keys.gemini || !keys.elevenlabs}
-                onClick={() => setConfirmAll(true)}
-              >
-                {generatingAll ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
-                {generatingAll
-                  ? fill(t.generateAllProgress, { n: generatingAll.done + 1, total: generatingAll.total })
-                  : fill(t.generateAll, { n: toGenerate.length })}
-              </button>
-              <span className="vd-cost">{toGenerate.length > 0 ? fill(t.generateAllCost, { credits: allCredits }) : t.generateAllNone}</span>
-            </>
-          )}
-          {generateLog.length > 0 ? (
-            <ul className="vd-import-log" role="alert">
-              {generateLog.map((line, index) => (
-                <li key={index}>{line}</li>
+      <div className="vd-layout">
+        <RaceIndex races={raceEntries} />
+        <div className="vd-main">
+          <div className="vd-toolbar">
+            <div className="bs-chips" role="group" aria-label={t.filterLabel}>
+              {(["all", ...DONENESS] as Filter[]).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="bs-chip"
+                  aria-current={filter === value ? "page" : undefined}
+                  onClick={() => chooseFilter(value)}
+                >
+                  {label[value]}
+                  <span className="bs-count">{counts[value]}</span>
+                </button>
               ))}
-            </ul>
+            </div>
+            {playerCounts.all > 0 ? (
+              <div className="bs-chips" role="group" aria-label={t.playersLabel}>
+                {(["all", ...PLAYERS_SAY] as PlayersFilter[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="bs-chip"
+                    data-players={value}
+                    aria-current={players === value ? "page" : undefined}
+                    onClick={() => choosePlayers(value)}
+                  >
+                    {playersLabel[value]}
+                    <span className="bs-count">{playerCounts[value]}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <button type="button" className="bs-btn" disabled={shownSlots.length === 0} onClick={foldShown}>
+              {anyOpen ? <ChevronsDownUp size={14} aria-hidden="true" /> : <ChevronsUpDown size={14} aria-hidden="true" />}
+              {anyOpen ? t.collapseAll : t.expandAll}
+            </button>
+            <label className="bs-search vd-search">
+              <Search size={15} aria-hidden="true" />
+              <input type="search" value={query} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} onChange={(event) => search(event.target.value)} />
+            </label>
+          </div>
+
+          {viewer.designs && filter === "needs-work" ? (
+            <div className="vd-revise-all">
+              {confirmAll ? (
+                <span className="vd-confirm">
+                  {fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
+                  <button type="button" className="bs-btn vd-btn-go" onClick={() => void generateAll()}>
+                    <Wand2 size={14} aria-hidden="true" />
+                    {t.generateAllGo}
+                  </button>
+                  <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmAll(false)}>
+                    {t.cancel}
+                  </button>
+                </span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="bs-btn vd-btn-go"
+                    disabled={generatingAll !== null || toGenerate.length === 0 || !keys.gemini || !keys.elevenlabs}
+                    onClick={() => setConfirmAll(true)}
+                  >
+                    {generatingAll ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
+                    {generatingAll
+                      ? fill(t.generateAllProgress, { n: generatingAll.done + 1, total: generatingAll.total })
+                      : fill(t.generateAll, { n: toGenerate.length })}
+                  </button>
+                  <span className="vd-cost">{toGenerate.length > 0 ? fill(t.generateAllCost, { credits: allCredits }) : t.generateAllNone}</span>
+                </>
+              )}
+              {generateLog.length > 0 ? (
+                <ul className="vd-import-log" role="alert">
+                  {generateLog.map((line, index) => (
+                    <li key={index}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
+          {viewer.designs && (!keys.elevenlabs || !keys.gemini) ? (
+            <p className="vd-note">
+              {!keys.elevenlabs ? t.needsElevenLabsKey : t.needsGeminiKey}{" "}
+              <Link href={!keys.elevenlabs ? "/profile#elevenlabs-key" : "/profile#gemini-key"} className="vd-link">
+                {t.profileLink}
+              </Link>
+            </p>
+          ) : null}
+          {!viewer.designs ? <p className="vd-note">{t.readOnly}</p> : null}
+
+          {shown.length === 0 ? <p className="vd-empty">{t.nothingMatches}</p> : null}
+
+          {[...byRace].map(([race, entries]) => (
+            <section key={race} className="vd-race" aria-labelledby={raceAnchor(race)}>
+              <h2 id={raceAnchor(race)} className="vd-race-title">
+                {capital(race)}
+              </h2>
+              {entries.map(({ group, slots }) => (
+                <GroupBlock key={group.group} group={group} slots={slots} doneness={doneness} isFolded={isFolded} toggleSlot={toggleSlot} />
+              ))}
+            </section>
+          ))}
+
+          {deletable || viewer.admin ? (
+            <section className="vd-housekeeping" aria-labelledby="vd-housekeeping">
+              <h2 id="vd-housekeeping" className="vd-race-title">
+                {t.housekeeping}
+              </h2>
+              {deletable ? <DeleteOlder slots={allSlots} /> : null}
+              {viewer.admin ? <ImportForm /> : null}
+            </section>
           ) : null}
         </div>
-      ) : null}
-
-      {viewer.designs && keys.elevenlabs ? <DeleteOlder slots={groups.flatMap((group) => group.slots)} /> : null}
-
-      {viewer.designs && (!keys.elevenlabs || !keys.gemini) ? (
-        <p className="vd-note">
-          {!keys.elevenlabs ? t.needsElevenLabsKey : t.needsGeminiKey}{" "}
-          <Link href={!keys.elevenlabs ? "/profile#elevenlabs-key" : "/profile#gemini-key"} className="vd-link">
-            {t.profileLink}
-          </Link>
-        </p>
-      ) : null}
-      {!viewer.designs ? <p className="vd-note">{t.readOnly}</p> : null}
-
-      {shown.length === 0 ? <p className="vd-empty">{t.nothingMatches}</p> : null}
-
-      {races.map((race) => (
-        <section key={race} className="vd-race" aria-labelledby={`race-${race}`}>
-          <h2 id={`race-${race}`} className="vd-race-title">
-            {capital(race)}
-          </h2>
-          {shown
-            .filter((group) => group.race === race)
-            .map((group) => (
-              <GroupBlock
-                key={`${group.group}:${narrowed}`}
-                group={group}
-                open={narrowed || group.slots.some((slot) => slot.designs.length > 0)}
-                doneness={doneness}
-                folded={folded}
-                toggleSlot={toggleSlot}
-              />
-            ))}
-        </section>
-      ))}
-
-      {viewer.admin ? <ImportForm /> : null}
+      </div>
 
       {playing ? (
         <div className="fixed inset-x-0 bottom-0 z-40">

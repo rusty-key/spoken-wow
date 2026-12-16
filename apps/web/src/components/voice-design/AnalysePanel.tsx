@@ -41,7 +41,6 @@ export function useCompareBlind(group: string): CompareBlind {
   return { busy, error, missing, run };
 }
 
-/** Inside the group's summary, where a press would also fold the group. */
 export function CompareBlindButton({ compare, analysis, slots }: { compare: CompareBlind; analysis: Analysis | null; slots: SlotView[] }) {
   const t = useUiText().voiceDesign;
   const { viewer, keys } = useWorkbench();
@@ -54,10 +53,7 @@ export function CompareBlindButton({ compare, analysis, slots }: { compare: Comp
         type="button"
         className="bs-btn"
         disabled={compare.busy || !keys.gemini || withClips < 2}
-        onClick={(event) => {
-          event.preventDefault();
-          void compare.run();
-        }}
+        onClick={() => void compare.run()}
       >
         {compare.busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Ear size={14} aria-hidden="true" />}
         {compare.busy ? t.analysing : analysis ? t.analyseAgain : t.analyse}

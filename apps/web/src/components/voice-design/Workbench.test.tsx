@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
 import type { Design } from "@/lib/voice-design/types";
@@ -15,6 +15,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 afterEach(cleanup);
+
+// Folds are kept in the browser, so each test starts with an empty storage of its own. jsdom's
+// storage carries one test's folds into the next, and under newer Node a global one does nothing.
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, String(value)),
+    removeItem: (key: string) => void kept.delete(key),
+    clear: () => kept.clear(),
+  };
+  Object.defineProperty(window, "localStorage", { value: storage, configurable: true });
+});
 
 function design(slot: string, version: number, review: Design["reviews"][number]["status"] | null, note = ""): Design {
   return {
@@ -426,7 +439,7 @@ test("folds each slot from its header, and every slot at once", async () => {
 
 test("puts Compare blind in the group's header, its explanation in the button's tooltip", async () => {
   workbench();
-  const head = screen.getByText("Male").closest("summary") as HTMLElement;
+  const head = screen.getByText("Male").closest(".vd-group-head") as HTMLElement;
   const button = within(head).getByRole("button", { name: "Compare blind" });
   expect(button.parentElement?.getAttribute("data-tip")).toContain("never clone them");
   expect(screen.queryByRole("region", { name: "Blind comparison" })).toBeNull();
@@ -438,4 +451,58 @@ test("shows only a folded slot's name, not who uses it", async () => {
   expect(within(shady()).getByText(/^Used by/)).toBeTruthy();
   await userEvent.click(within(shady()).getByRole("button", { name: "orc-male-shady" }));
   expect(within(shady()).queryByText(/^Used by/)).toBeNull();
+});
+
+test("folds a good slot to its header until a search or filter looks for it", async () => {
+  workbench();
+  const guard = () => screen.getByRole("article", { name: "orc-male-guard" });
+  expect(within(guard()).queryByText("Prompt of orc-male-guard v1")).toBeNull();
+  expect(within(screen.getByRole("article", { name: "orc-male-shady" })).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+
+  await userEvent.type(screen.getByRole("searchbox"), "guard");
+  expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+});
+
+test("a slot folded or opened by hand stays so whatever the filter", async () => {
+  workbench();
+  const guard = () => screen.getByRole("article", { name: "orc-male-guard" });
+  await userEvent.click(within(guard()).getByRole("button", { name: "orc-male-guard" }));
+  expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+  await userEvent.type(screen.getByRole("searchbox"), "guard");
+  await userEvent.clear(screen.getByRole("searchbox"));
+  expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+});
+
+test("lists the races to jump to, and gives a lone slot of a type no group header of its own", () => {
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[
+          { group: "elemental", race: "elemental", gender: null, analysis: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
+          { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [design("nathrezim", 1, "needs-work")])] },
+        ]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  const index = within(screen.getByRole("navigation", { name: "Races" }));
+  expect(index.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#race-elemental", "#race-nathrezim"]);
+  expect(index.getByRole("link", { name: /Nathrezim/ }).textContent).toContain("Needs work");
+
+  const nathrezim = screen.getByRole("region", { name: "Nathrezim" });
+  expect(within(nathrezim).queryByRole("button", { name: "Compare blind" })).toBeNull();
+  expect(nathrezim.querySelector(".vd-group-head")).toBeNull();
+  expect(within(screen.getByRole("region", { name: "Elemental" })).getByRole("button", { name: "Compare blind" })).toBeTruthy();
+});
+
+test("keeps a slot folded across a reload of the page", async () => {
+  workbench();
+  await userEvent.click(within(screen.getByRole("article", { name: "orc-male-shady" })).getByRole("button", { name: "orc-male-shady" }));
+  cleanup();
+  workbench();
+  expect(within(screen.getByRole("article", { name: "orc-male-shady" })).queryByText("Prompt of orc-male-shady v2")).toBeNull();
 });
