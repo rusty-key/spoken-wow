@@ -277,8 +277,9 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
   expect(slotsShown()).toEqual(["orc-male-shady", "orc-male-grunt"]);
   const chips = within(screen.getByRole("group", { name: "Show slots" }));
   await userEvent.click(chips.getByRole("button", { name: /^Pending/ }));
-  await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
-  expect(slotsShown()).toEqual([]);
+  expect(slotsShown()).toEqual(["orc-male-shady", "orc-male-grunt"]);
+  // Nothing needs work any more, so that filter cannot be chosen into an empty page.
+  expect((chips.getByRole("button", { name: /^Needs work/ }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 test("a clip's button pauses it while it plays and resumes it after", async () => {
@@ -546,7 +547,8 @@ test("counts each filter within the search, and clears both from an empty result
   expect(chips.getByRole("button", { name: /^All\s*1$/ })).toBeTruthy();
   expect(chips.getByRole("button", { name: /^Good\s*0$/ })).toBeTruthy();
 
-  await userEvent.click(chips.getByRole("button", { name: /^Good/ }));
+  await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
+  await userEvent.type(screen.getByRole("searchbox"), "zzz");
   expect(screen.getByText("No slot matches.")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
   expect(slotsShown()).toHaveLength(3);

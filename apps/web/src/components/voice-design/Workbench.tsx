@@ -354,7 +354,10 @@ export default function Workbench({
           return next;
         });
         // The form may open far from the button pressed; it exists once this render lands.
-        if (draft) setTimeout(() => document.getElementById(`design-${slot}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+        if (draft) {
+          const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+          setTimeout(() => document.getElementById(`design-${slot}`)?.scrollIntoView({ behavior, block: "center" }));
+        }
       },
       updateDesign,
       // The version below may have come in part; the slot fetches itself whole again.
@@ -417,6 +420,7 @@ export default function Workbench({
                     type="button"
                     className="bs-chip"
                     aria-pressed={filter === value}
+                    disabled={counts[value] === 0 && filter !== value && value !== "all"}
                     onClick={() => applyNarrowing({ filter: value })}
                   >
                     {label[value]}{" "}
@@ -433,6 +437,7 @@ export default function Workbench({
                       className="bs-chip"
                       data-players={value}
                       aria-pressed={players === value}
+                      disabled={playerCounts[value] === 0 && players !== value && value !== "all"}
                       onClick={() => applyNarrowing({ players: value })}
                     >
                       {playersLabel[value]}{" "}

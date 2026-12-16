@@ -347,6 +347,8 @@ test("lists players' votes per showing, and hides a note as spam", async () => {
     ["off", "Doesn't fit 1"],
     ["skip", "Skipped 0"],
   ]);
+  // Skips are no opinion: 2 of the 4 who answered say it fits.
+  expect(screen.getByText("Fits 50%")).toBeTruthy();
   expect(screen.getByText("too old")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Hide the note from anonymous" }));
   // Asks first: hiding has no undo here.
@@ -702,7 +704,7 @@ test("sets this voice's own sample settings over the voicer's, and goes back to 
   const setSampleSettings = vi.fn();
   const { rerender } = render(card(DESIGN, { setSampleSettings }));
 
-  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await userEvent.click(screen.getByRole("button", { name: /^(Voice|Own) settings$/ }));
   const dialog = await screen.findByRole("dialog");
   // Opened on the voicer's own settings, which can be pinned as they are.
   const save = within(dialog).getByRole("button", { name: "Save for this voice" }) as HTMLButtonElement;
@@ -720,7 +722,7 @@ test("sets this voice's own sample settings over the voicer's, and goes back to 
   // With the slot's own settings, voicing the lines costs and names its model, and it can go back.
   rerender(card(DESIGN, { setSampleSettings, sampleSettings: { [DESIGN.slot]: { modelId: "eleven_v3", voiceSettings: context.own.voiceSettings, rate: 1 } } }));
   expect(screen.getByText(/with eleven_v3, this voice.s own settings/)).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await userEvent.click(screen.getByRole("button", { name: /^(Voice|Own) settings$/ }));
   const saved = await screen.findByRole("dialog");
   // Set, saving again means changing something first.
   expect((within(saved).getByRole("button", { name: "Save for this voice" }) as HTMLButtonElement).disabled).toBe(true);
@@ -740,18 +742,18 @@ test("asks for the models again after a failed ask, rather than offering none un
   // Another language than the other tests', so the shared ask starts afresh.
   render(card(DESIGN, { lang: "frFR" }));
 
-  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await userEvent.click(screen.getByRole("button", { name: /^(Voice|Own) settings$/ }));
   await screen.findByRole("dialog");
   await vi.waitFor(() => expect(calls).toBe(1));
   await userEvent.keyboard("{Escape}");
-  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await userEvent.click(screen.getByRole("button", { name: /^(Voice|Own) settings$/ }));
   expect(await within(await screen.findByRole("dialog")).findByRole("option", { name: "Eleven Turbo" })).toBeTruthy();
   expect(calls).toBe(2);
 });
 
 test("tells someone who is not the voice's holder that the holder's own settings voice it", async () => {
   render(card({ ...DESIGN, holderId: "someone-else" }));
-  const button = screen.getByRole("button", { name: "Voice settings" });
+  const button = screen.getByRole("button", { name: /^(Voice|Own) settings$/ });
   expect(button.getAttribute("title")).toMatch(/holder voices them with their own settings/);
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [] })));
   await userEvent.click(button);
@@ -851,7 +853,7 @@ test("keeps a ticked note in view when its round is folded", async () => {
 test("offers only the voice settings the chosen model takes, as sliders", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [{ id: "eleven_v4", name: "Eleven v4" }, { id: "eleven_v3", name: "Eleven v3" }] })));
   render(card(DESIGN, { lang: "deDE" }));
-  await userEvent.click(screen.getByRole("button", { name: "Voice settings" }));
+  await userEvent.click(screen.getByRole("button", { name: /^(Voice|Own) settings$/ }));
   const dialog = await screen.findByRole("dialog");
   await within(dialog).findByRole("option", { name: "Eleven v3" });
 

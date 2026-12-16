@@ -132,13 +132,16 @@ export default function FeedbackResults({
             {total === 0 ? (
               <p className="vd-muted">{t.feedbackNone}</p>
             ) : (
-              <ul className="vd-feedback-counts" aria-label={t.feedbackCountsLabel}>
-                {VERDICTS.map((key) => (
-                  <li key={key} className="vd-tag" data-verdict={key} data-none={showing.counts[key] === 0 || undefined}>
-                    {verdict[key]} <strong>{showing.counts[key]}</strong>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <VoteShare counts={showing.counts} label={verdict.fits} />
+                <ul className="vd-feedback-counts" aria-label={t.feedbackCountsLabel}>
+                  {VERDICTS.map((key) => (
+                    <li key={key} className="vd-tag" data-verdict={key} data-none={showing.counts[key] === 0 || undefined}>
+                      {verdict[key]} <strong>{showing.counts[key]}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             {showing.notes.length > 0 ? (
               <ol className="vd-feedback-notes">
@@ -217,6 +220,28 @@ export default function FeedbackResults({
         );
       })}
     </section>
+  );
+}
+
+/**
+ * The answers as one bar and the share that fits, so nobody adds up the counts. Skips are no
+ * opinion and stay out of it, as they do in the players filter.
+ */
+function VoteShare({ counts, label }: { counts: Record<"fits" | "close" | "off" | "skip", number>; label: string }) {
+  const answered = counts.fits + counts.close + counts.off;
+  if (answered === 0) return null;
+  const share = (n: number) => `${(n / answered) * 100}%`;
+  return (
+    <div className="vd-vote-share">
+      <span className="vd-vote-bar" aria-hidden="true">
+        <span data-verdict="fits" style={{ width: share(counts.fits) }} />
+        <span data-verdict="close" style={{ width: share(counts.close) }} />
+        <span data-verdict="off" style={{ width: share(counts.off) }} />
+      </span>
+      <strong>
+        {label} {Math.round((counts.fits / answered) * 100)}%
+      </strong>
+    </div>
   );
 }
 
