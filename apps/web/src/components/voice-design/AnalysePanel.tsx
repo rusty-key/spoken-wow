@@ -46,13 +46,16 @@ export function CompareBlindButton({ compare, analysis, slots }: { compare: Comp
   const { viewer, keys } = useWorkbench();
   if (!viewer.designs) return null;
   const withClips = slots.filter((slot) => slot.reference).length;
-  const tip = [withClips >= 2 ? t.analysisNone : t.analysisNeedsClips, t.gameClipNote, t.analyseCost].join("\n\n");
+  // Said beside the button: a disabled button takes no focus, so a tooltip on it reaches nobody by keyboard or touch.
+  const blocked = withClips < 2 ? t.analyseNeedsClips : !keys.gemini ? t.analyseNeedsKey : null;
   return (
-    <span className="vd-tip vd-tip-below vd-group-action" data-tip={tip} tabIndex={0}>
+    <span className="vd-group-action">
+      {blocked ? <span className="vd-muted">{blocked}</span> : null}
       <button
         type="button"
         className="bs-btn"
-        disabled={compare.busy || !keys.gemini || withClips < 2}
+        title={[t.analysisNone, t.gameClipNote, t.analyseCost].join("\n\n")}
+        disabled={compare.busy || blocked !== null}
         onClick={() => void compare.run()}
       >
         {compare.busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Ear size={14} aria-hidden="true" />}

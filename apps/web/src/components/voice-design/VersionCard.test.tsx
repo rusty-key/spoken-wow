@@ -17,6 +17,8 @@ beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve(
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // A review in progress is kept per tab: one test's must not reach the next.
+  window.sessionStorage.clear();
 });
 
 const sample = (position: number, sha: string) => ({ position, sha256: sha.repeat(64), lineId: `q:${position}`, text: `line ${sha}`, npcName: "Grunt", characters: 6, credits: 3 });
@@ -347,6 +349,10 @@ test("lists players' votes per showing, and hides a note as spam", async () => {
     ["skip", "Skipped 0"],
   ]);
   expect(screen.getByText("too old")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Hide the note from anonymous" }));
+  // Asks first: hiding has no undo here.
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getByText("Hide this note? Its vote still counts.")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Hide" }));
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toContain(`/api/voices/design/${DESIGN.id}/feedback`);
@@ -388,9 +394,14 @@ test("voices one line again, or another line in its place, and keeps the marks o
   const { rerender } = render(card(DESIGN));
   const sent = () => JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body));
 
-  await userEvent.click(screen.getAllByRole("button", { name: "Voice this line again" })[1]);
+  // Each choice spends credits, so it sits behind the line's menu with its cost.
+  await userEvent.click(screen.getByRole("button", { name: "Voice line 2 again" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: /^Voice this line again/ }).textContent).toMatch(/About \d+ credits/);
+  await userEvent.click(screen.getByRole("button", { name: /^Voice this line again/ }));
   expect(sent()).toEqual({ lines: "same", position: 1 });
-  await userEvent.click(screen.getAllByRole("button", { name: "Voice another line here" })[0]);
+  await userEvent.click(screen.getByRole("button", { name: "Voice line 1 again" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Voice another line here/ }));
   expect(sent()).toEqual({ lines: "other", position: 0 });
 
   rerender(card({ ...DESIGN, samples: [sample(0, "d"), sample(1, "b"), sample(2, "c")], sampledAt: "2026-11-27T00:00:00Z" }));
@@ -400,7 +411,7 @@ test("voices one line again, or another line in its place, and keeps the marks o
 
 test("offers one line again only to the voice's holder", () => {
   render(card({ ...DESIGN, holderId: "u2" }));
-  expect(screen.queryByRole("button", { name: "Voice this line again" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Voice line 1 again" })).toBeNull();
 });
 
 test("says a picked voice came from ElevenLabs, and offers neither remix nor delete for it", () => {
@@ -409,7 +420,7 @@ test("says a picked voice came from ElevenLabs, and offers neither remix nor del
   expect(screen.queryByText("Prompt")).toBeNull();
   expect(screen.queryByRole("button", { name: "Remix from review" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
-  expect(screen.getAllByRole("button", { name: "Voice this line again" })).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: /^Voice line \d again$/ })).toHaveLength(3);
 });
 
 test("voices the lines with a direction typed before pressing, as long as it stays typed", async () => {
@@ -641,7 +652,8 @@ test("sends the player notes ticked with the verdict, and lists them under it", 
   };
   const { rerender } = render(card({ ...DESIGN, isPublic: true, showings: [showing] }));
 
-  await userEvent.click(screen.getAllByRole("checkbox", { name: "Use for the next version" })[0]);
+  await userEvent.click(screen.getAllByRole("checkbox", { name: /^Use the note from .* for the next version$/ })[0]);
+  await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "too soft");
   await userEvent.click(verdict("Needs work"));
   expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).players).toEqual([{ showingId: 7, voter: "a:x" }]);
 
@@ -656,9 +668,10 @@ test("leaves out a ticked note that was hidden since", async () => {
   const note = (voter: string, text: string) => ({ voter, who: null, verdict: "off" as const, note: text, at: "2026-11-26T00:00:00Z" });
   const showing = (notes: ReturnType<typeof note>[]) => ({ id: 7, createdAt: "2026-11-26T00:00:00Z", createdByName: "Ann", counts: { fits: 0, close: 0, off: 2, skip: 0 }, notes, samples: null, linesChanged: false });
   const { rerender } = render(card({ ...DESIGN, isPublic: true, showings: [showing([note("a:x", "spam"), note("a:y", "too soft")])] }));
-  for (const box of screen.getAllByRole("checkbox", { name: "Use for the next version" })) await userEvent.click(box);
+  for (const box of screen.getAllByRole("checkbox", { name: /^Use the note from .* for the next version$/ })) await userEvent.click(box);
 
   rerender(card({ ...DESIGN, isPublic: true, showings: [showing([note("a:y", "too soft")])] }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "too soft");
   await userEvent.click(verdict("Needs work"));
   expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).players).toEqual([{ showingId: 7, voter: "a:y" }]);
 });
@@ -860,4 +873,29 @@ test("offers only the voice settings the chosen model takes, as sliders", async 
   vi.stubGlobal("fetch", fetchMock);
   await userEvent.click(within(dialog).getByRole("button", { name: "Save for this voice" }));
   expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ modelId: "eleven_v3", voiceSettings: { stability: 0.55 } });
+});
+
+test("asks for a note before Needs work, and says what goes with the verdict until it is given", async () => {
+  render(card(DESIGN));
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
+  expect((verdict("Good") as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.queryByText(/Not saved until you give a verdict/)).toBeNull();
+
+  await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "too noble");
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByText("Not saved until you give a verdict: your note")).toBeTruthy();
+});
+
+test("keeps a review in progress through a reload, but not onto a newer verdict", async () => {
+  render(card(DESIGN));
+  await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "too noble");
+  cleanup();
+
+  render(card(DESIGN));
+  expect((screen.getByRole("textbox", { name: "Note" }) as HTMLInputElement).value).toBe("too noble");
+  cleanup();
+
+  const newer = { ...DESIGN.reviews[0], id: 9 };
+  render(card({ ...DESIGN, reviews: [...DESIGN.reviews, newer] }));
+  expect((screen.getByRole("textbox", { name: "Note" }) as HTMLInputElement).value).toBe("");
 });

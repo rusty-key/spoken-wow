@@ -1,7 +1,7 @@
 "use client";
 
 import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUiText } from "@/components/UiTextProvider";
@@ -14,6 +14,8 @@ import type { JudgedDifference } from "@/lib/voice-design/difference";
 import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
 import DifferencePanel, { type Answer } from "./DifferencePanel";
+import ErrorText from "./ErrorText";
+import InlineConfirm from "./InlineConfirm";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
@@ -67,47 +69,10 @@ function Field({ label, value }: { label: string; value: unknown }) {
 /** Preview marks are left out: nothing here shows them, so they would ride along unseen. */
 const currentMarks = (design: Design): Record<string, ClipMark> => heldSampleMarks(design.reviews.at(-1), design);
 
-function Confirm({
-  question,
-  label,
-  open,
-  working,
-  disabled,
-  onCancel,
-  onConfirm,
-  trigger,
-  Icon = Trash2,
-}: {
-  question: string;
-  label: string;
-  open: boolean;
-  working: boolean;
-  disabled: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-  trigger: ReactNode;
-  Icon?: LucideIcon;
-}) {
-  const t = useUiText().voiceDesign;
-  if (!open) return trigger;
-  return (
-    <span className="vd-confirm">
-      {question}
-      <button type="button" className="bs-btn bs-btn-danger" disabled={disabled} onClick={onConfirm}>
-        {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Icon size={14} aria-hidden="true" />}
-        {label}
-      </button>
-      <button type="button" className="bs-btn bs-btn-text" onClick={onCancel}>
-        {t.cancel}
-      </button>
-    </span>
-  );
-}
-
-function Marks({ value, onChange, disabled }: { value: ClipMark | undefined; onChange: (mark: ClipMark | undefined) => void; disabled: boolean }) {
+function Marks({ line, value, onChange, disabled }: { line: number; value: ClipMark | undefined; onChange: (mark: ClipMark | undefined) => void; disabled: boolean }) {
   const t = useUiText().voiceDesign;
   return (
-    <span className="vd-marks" role="group" aria-label={t.markLabel}>
+    <span className="vd-marks" role="group" aria-label={fill(t.markLabelFor, { n: line })}>
       <button
         type="button"
         className="vd-mark vd-tip"
@@ -204,6 +169,47 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
   const [direction, setDirection] = useState("");
   const [earlierOpen, setEarlierOpen] = useState(false);
+  const [lineMenu, setLineMenu] = useState<number | null>(null);
+
+  // The review in progress survives a reload, but only onto the verdict and takes it was made against.
+  const draftKey = `spoken.voiceDesign.review.${design.id}`;
+  const draftFor = `${last?.id ?? ""}|${design.sampledAt ?? ""}|${takes.join()}`;
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(window.sessionStorage?.getItem(draftKey) ?? "null");
+      if (kept?.for === draftFor) {
+        setNote(kept.note ?? "");
+        setClips(kept.clips ?? {});
+        setPicked(new Set(kept.picked ?? []));
+        setObservations(kept.observations ?? []);
+      }
+    } catch {
+      // Storage blocked or unreadable: the review starts empty.
+    }
+    setDraftLoaded(true);
+    // Read once per card: later changes are this tab's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const saved = currentMarks(design);
+  const changedMarks = new Set([...Object.keys(saved), ...Object.keys(clips)]).size - Object.keys(saved).filter((key) => saved[key] === clips[key]).length;
+  const unsaved = [
+    changedMarks > 0 ? fill(t.unsavedMarks, { n: changedMarks }) : null,
+    picked.size > 0 ? fill(t.unsavedPicked, { n: picked.size }) : null,
+    observations.length > 0 ? fill(t.unsavedObservations, { n: observations.length }) : null,
+    note.trim() ? t.unsavedNote : null,
+  ].filter((part) => part !== null);
+  const pending = unsaved.length > 0;
+  // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
+  useEffect(() => {
+    if (!draftLoaded) return;
+    try {
+      if (pending) window.sessionStorage?.setItem(draftKey, JSON.stringify({ for: draftFor, note, clips, picked: [...picked], observations }));
+      else window.sessionStorage?.removeItem(draftKey);
+    } catch {
+      // Storage blocked: the review lasts for this visit.
+    }
+  }, [draftLoaded, pending, draftKey, draftFor, note, clips, picked, observations]);
   // One button per card is the gold one: the newest version's next step. An older card has none.
   const next = newest ? nextStep(design, slot.pointedVoiceId) : null;
 
@@ -353,7 +359,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   ) : adopted ? (
     <span className="vd-tag vd-tag-state">{t.slotVoiceNow}</span>
   ) : (
-    <Confirm
+    <InlineConfirm
       question={t.adoptConfirm}
       label={t.adopt}
       open={confirmAdopt}
@@ -379,6 +385,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
+      <span className="sr-only" role="status">
+        {busy ? t.busyStatus : ""}
+      </span>
       <header className={cn("vd-version-head", folded && "vd-version-head-fold", !open && "vd-version-head-closed")} onClick={folded ? () => setOpen(!open) : undefined}>
         {folded ? (
           <button
@@ -442,6 +451,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
             <div className="vd-clips">
               <p className="bs-label">{t.previewsLabel}</p>
+              {can && design.isPublic ? <p className="vd-muted">{t.lockedTitle}</p> : null}
               <ul className="vd-cliplist">
                 <li className="vd-clip">
                   <ReferenceClip slot={slot} />
@@ -467,7 +477,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     {!can ? null : !hasVoice ? (
                       saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
                     ) : holds && design.chosenPreview !== index ? (
-                      <Confirm
+                      <InlineConfirm
                         question={fill(t.replaceConfirm, { n: index + 1 })}
                         label={t.replaceVoice}
                         open={confirmReplace === index}
@@ -498,7 +508,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {/* Before a preview is saved, a version whose previews are all wrong can simply go. */}
               {can && newest && (design.voiceId === null || fromAccount) && design.showings.length === 0 && slot.designs[1] ? (
                 <div className="vd-step">
-                  <Confirm
+                  <InlineConfirm
                     question={fill(t.backConfirm, { v: tag, previous: `v${slot.designs[1].version}` })}
                     label={fill(t.backDelete, { v: tag })}
                     open={confirmBack}
@@ -566,27 +576,44 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {t.difference}
                           </button>
                         ) : null}
-                        {can ? <Marks value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
                         {voicesLines ? (
-                          <span className="vd-split">
-                            {(["same", "other"] as const).map((lines) => {
-                              const Icon = busy === `sample-${sample.position}-${lines}` ? Loader2 : lines === "same" ? RefreshCw : Shuffle;
-                              const label = lines === "same" ? t.resampleLine : t.resampleLineOther;
-                              return (
+                          <Popover open={lineMenu === sample.position} onOpenChange={(on) => setLineMenu(on ? sample.position : null)}>
+                            <PopoverTrigger asChild>
+                              <button
+                                type="button"
+                                className="bs-btn vd-line-again"
+                                aria-label={fill(t.lineAgainFor, { n: sample.position + 1 })}
+                                disabled={busy !== null || !keys.elevenlabs}
+                              >
+                                {busy?.startsWith(`sample-${sample.position}-`) ? (
+                                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <RefreshCw size={14} aria-hidden="true" />
+                                )}
+                                {t.lineAgain}
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" side="top" className="vd-more-menu">
+                              {(["same", "other"] as const).map((lines) => (
                                 <button
                                   key={lines}
                                   type="button"
-                                  className="bs-btn"
-                                  aria-label={label}
-                                  title={`${label}. ${fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}`}
-                                  disabled={busy !== null || !keys.elevenlabs}
-                                  onClick={() => void voice(lines, sample.position)}
+                                  onClick={() => {
+                                    setLineMenu(null);
+                                    void voice(lines, sample.position);
+                                  }}
                                 >
-                                  <Icon size={14} className={Icon === Loader2 ? "animate-spin" : undefined} aria-hidden="true" />
+                                  {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
+                                  <span>
+                                    {lines === "same" ? t.resampleLine : t.resampleLineOther}
+                                    <span className="vd-menu-cost">{fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}</span>
+                                  </span>
                                 </button>
-                              );
-                            })}
-                          </span>
+                              ))}
+                            </PopoverContent>
+                          </Popover>
                         ) : null}
                       </div>
                       {differences[sample.position] ? (
@@ -698,7 +725,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     </ul>
                   ) : null}
                   {can ? (
-                    <Confirm
+                    <InlineConfirm
                       question={t.removeReviewConfirm}
                       label={t.removeReview}
                       open={removing === review.id}
@@ -760,10 +787,15 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 className="vd-note-input"
                 value={note}
                 maxLength={2000}
-                placeholder={t.notePlaceholderWork}
+                placeholder={t.notePlaceholder}
                 aria-label={t.noteLabel}
                 onChange={(event) => setNote(event.target.value)}
               />
+              {unsaved.length > 0 ? (
+                <p className="vd-muted vd-unsaved">
+                  {t.unsavedLead} {unsaved.join(" · ")}
+                </p>
+              ) : null}
               <div className="vd-verdict-actions" title={design.reviews.length > 0 ? t.addReviewTitle : undefined}>
                 {(["good", "needs-work"] as const).map((value) => (
                   <button
@@ -771,7 +803,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     type="button"
                     className="bs-btn vd-verdict-option"
                     data-status={value}
-                    disabled={busy !== null}
+                    disabled={busy !== null || (value === "needs-work" && !note.trim())}
                     onClick={async () => {
                       // Only notes still listed: one hidden since it was ticked has no box left to untick.
                       const players = design.showings.flatMap((showing) =>
@@ -900,7 +932,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {adoptControl}
               {hasVoice && holds && !fromAccount && !adopted ? (
                 <span className="vd-push">
-                  <Confirm
+                  <InlineConfirm
                     question={t.deleteConfirm}
                     label={t.deleteVoice}
                     open={confirmDelete}
@@ -923,11 +955,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
             </div>
           ) : null}
 
-          {error ? (
-            <p role="alert" className="vd-error">
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorText message={error} /> : null}
         </>
       ) : null}
     </section>

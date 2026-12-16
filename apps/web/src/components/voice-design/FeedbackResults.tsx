@@ -11,6 +11,7 @@ import { noteKey, notesOf, VERDICTS, type Design, type FeedbackNote, type Feedba
 
 import { designAudioUrl, useWorkbench, useWorkbenchPlace } from "./context";
 import PlayButton from "./PlayButton";
+import InlineConfirm from "./InlineConfirm";
 
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -65,6 +66,7 @@ export default function FeedbackResults({
   const { lang, keys } = useWorkbench();
   const place = useWorkbenchPlace();
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  const [hiding, setHiding] = useState<string | null>(null);
   if (design.showings.length === 0) return null;
   const verdict = verdictLabels(t);
   const summary = design.feedbackSummary;
@@ -149,7 +151,7 @@ export default function FeedbackResults({
                     {can ? (
                       <Checkbox
                         className="vd-pick"
-                        aria-label={t.pickNote}
+                        aria-label={fill(t.pickNoteFor, { who: note.who ?? t.anonymous })}
                         title={t.pickNoteTitle}
                         checked={picked.has(noteKey(showing.id, note.voter))}
                         disabled={disabled}
@@ -164,17 +166,32 @@ export default function FeedbackResults({
                     </span>
                     <span className="vd-review-note">{note.note}</span>
                     {summary ? <PlacementTag placement={placementOf(summary, themes!, noteKey(showing.id, note.voter), note)} /> : null}
+                    {/* Hiding cannot be undone from here, so it asks first, the same as removing a verdict. */}
                     {can ? (
-                      <button
-                        type="button"
-                        className="vd-mark vd-review-remove"
-                        title={t.hideNoteTitle}
+                      <InlineConfirm
+                        question={t.hideNoteConfirm}
+                        label={t.hideNote}
+                        open={hiding === noteKey(showing.id, note.voter)}
                         disabled={disabled}
-                        onClick={() => onHide(showing.id, note.voter)}
-                      >
-                        <X size={14} aria-hidden="true" />
-                        <span className="sr-only">{t.hideNote}</span>
-                      </button>
+                        Icon={X}
+                        onCancel={() => setHiding(null)}
+                        onConfirm={() => {
+                          setHiding(null);
+                          onHide(showing.id, note.voter);
+                        }}
+                        trigger={
+                          <button
+                            type="button"
+                            className="vd-mark vd-review-remove"
+                            title={t.hideNoteTitle}
+                            disabled={disabled}
+                            onClick={() => setHiding(noteKey(showing.id, note.voter))}
+                          >
+                            <X size={14} aria-hidden="true" />
+                            <span className="sr-only">{fill(t.hideNoteFor, { who: note.who ?? t.anonymous })}</span>
+                          </button>
+                        }
+                      />
                     ) : null}
                   </li>
                 ))}

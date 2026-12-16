@@ -437,11 +437,13 @@ test("folds each slot from its header, and every slot at once", async () => {
   expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
 });
 
-test("puts Compare blind in the group's header, its explanation in the button's tooltip", async () => {
+test("puts Compare blind in the group's header, and says beside it why it cannot run", async () => {
   workbench();
   const head = screen.getByText("Male").closest(".vd-group-head") as HTMLElement;
-  const button = within(head).getByRole("button", { name: "Compare blind" });
-  expect(button.parentElement?.getAttribute("data-tip")).toContain("never clone them");
+  const button = within(head).getByRole("button", { name: "Compare blind" }) as HTMLButtonElement;
+  expect(button.title).toContain("never clone them");
+  expect(button.disabled).toBe(true);
+  expect(within(head).getByText("Needs reference clips for two flavors")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Blind comparison" })).toBeNull();
 });
 
