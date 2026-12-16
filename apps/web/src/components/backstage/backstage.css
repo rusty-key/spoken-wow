@@ -36,7 +36,8 @@
   --bs-blue: #8cb8f5;
   --bs-line: rgba(255, 255, 255, 0.08);
   --wrap: 1200px;
-
+}
+main.bs {
   min-height: calc(100vh - 64px);
   background: var(--background);
   color: var(--foreground);
@@ -531,6 +532,22 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   margin: 0;
   color: var(--bs-text-2);
   font-size: 13px;
+}
+/* Portalled out of the page, so it carries the page's tokens itself. */
+.bs-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.bs-drop p {
+  margin: 0 0 2px;
+  color: var(--bs-text-2);
+  font-size: 12.5px;
+}
+.bs-drop .bs-reason {
+  text-align: left;
+  border-radius: 8px;
 }
 .bs-reason {
   min-height: 30px;

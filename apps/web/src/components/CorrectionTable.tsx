@@ -421,9 +421,23 @@ export default function CorrectionTable({
                   >
                     {editing ? t.corrections.cancelEdit : t.corrections.editText}
                   </button>
-                  <button type="button" className="bs-btn bs-btn-text" disabled={hold} onClick={() => setDroppingId(dropping ? null : row.id)}>
-                    {t.contributions.dropEllipsis}
-                  </button>
+                  <DropReasons
+                    reasons={correctionDropReasons(langName(lang))}
+                    open={dropping}
+                    disabled={hold}
+                    onOpenChange={(open) => setDroppingId(open ? row.id : null)}
+                    onPick={(why) => {
+                      void resolve(row.id, "rejected", { reason: why }).then((ok) => {
+                        if (!ok) return;
+                        setDroppingId(null);
+                        setReasonsOf((all) => ({ ...all, [row.id]: why }));
+                      });
+                    }}
+                  >
+                    <button type="button" className="bs-btn bs-btn-text" disabled={hold}>
+                      {t.contributions.dropEllipsis}
+                    </button>
+                  </DropReasons>
                 </>
               ) : (
                 <button type="button" className="bs-btn bs-btn-text" disabled={hold} onClick={() => void resolve(row.id, "new")}>
@@ -490,20 +504,6 @@ export default function CorrectionTable({
                   {t.common.cancel}
                 </button>
               </div>
-            ) : null}
-            {dropping ? (
-              <DropReasons
-                reasons={correctionDropReasons(langName(lang))}
-                disabled={hold}
-                onPick={(why) => {
-                  void resolve(row.id, "rejected", { reason: why }).then((ok) => {
-                    if (!ok) return;
-                    setDroppingId(null);
-                    setReasonsOf((all) => ({ ...all, [row.id]: why }));
-                  });
-                }}
-                onCancel={() => setDroppingId(null)}
-              />
             ) : null}
           </div>
         );
