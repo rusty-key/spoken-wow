@@ -1958,6 +1958,13 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   justify-content: flex-end;
   gap: 8px;
 }
+.vd-next {
+  color: var(--bs-text-2);
+  font-size: 12.5px;
+}
+.vd-earlier {
+  margin: 0 14px 4px;
+}
 .vd-npcs {
   grid-column: 1 / -1;
   margin: 0;
@@ -2190,9 +2197,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   font-size: 11px;
   font-weight: 500;
 }
-.vd-tag-gold {
-  background: rgba(240, 194, 90, 0.14);
-  color: var(--bs-gold);
+/* A state the version is in, not a step to take: neutral, so gold stays the next step's. */
+.vd-tag-state {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--foreground);
 }
 .vd-measures {
   color: var(--muted-foreground);
@@ -2578,20 +2586,6 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   right: auto;
   left: 0;
 }
-.vd-btn-go {
-  background: rgba(95, 207, 79, 0.18);
-  color: var(--bs-green-text);
-}
-.vd-btn-go:hover {
-  background: rgba(95, 207, 79, 0.28);
-}
-.vd-btn-remix {
-  background: rgba(140, 184, 245, 0.16);
-  color: var(--bs-blue);
-}
-.vd-btn-remix:hover {
-  background: rgba(140, 184, 245, 0.26);
-}
 .vd-split {
   display: inline-flex;
   gap: 2px;
@@ -2653,16 +2647,8 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   margin: 0;
   font-size: 12px;
 }
-.vd-btn-again {
-  background: rgba(240, 194, 90, 0.16);
-  color: var(--bs-gold);
-}
 .vd-btn-own {
-  box-shadow: inset 0 0 0 1px var(--bs-gold);
-  color: var(--bs-gold);
-}
-.vd-btn-again:hover {
-  background: rgba(240, 194, 90, 0.26);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
 }
 .vd-marks-hint {
   margin: 2px 0 8px;

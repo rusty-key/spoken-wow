@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { donenessOf, flavorOf, groupOf, playersSay, slotGroups } from "./groups";
+import { donenessOf, flavorOf, groupOf, nextStep, playersSay, slotGroups, stepNumber } from "./groups";
 
 // As the roster holds them: a type with no gender names one-word voices and flavors without a gender.
 const slot = (name: string, race: string, gender: string | null) => ({ name, race, gender });
@@ -71,5 +71,35 @@ describe("playersSay", () => {
   it("has nothing to say about a slot players do not hear", () => {
     expect(playersSay([])).toBeNull();
     expect(playersSay([{ isPublic: false, showings: [{ counts: { fits: 5, close: 0, off: 0, skip: 0 } }] }])).toBeNull();
+  });
+});
+
+describe("nextStep", () => {
+  const version = {
+    voiceId: "v1",
+    voiceDeletedAt: null,
+    samples: [{}],
+    reviews: [{ status: "good" as const }],
+    isPublic: true,
+    playersHearOlderLines: false,
+  };
+
+  it("walks a version from saving a preview to becoming the slot's voice", () => {
+    expect(nextStep(null, null)).toBe("design");
+    expect(nextStep({ ...version, voiceId: null }, null)).toBe("save");
+    expect(nextStep({ ...version, voiceDeletedAt: "2026-12-01" }, null)).toBe("save");
+    expect(nextStep({ ...version, samples: [] }, null)).toBe("sample");
+    expect(nextStep({ ...version, reviews: [] }, null)).toBe("verdict");
+    expect(nextStep({ ...version, isPublic: false }, null)).toBe("show");
+    expect(nextStep({ ...version, playersHearOlderLines: true }, "v1")).toBe("show");
+    expect(nextStep(version, "other")).toBe("adopt");
+    expect(nextStep(version, "v1")).toBe("done");
+  });
+
+  it("sends a version that needs work back to the start, by its newest verdict", () => {
+    const step = nextStep({ ...version, reviews: [{ status: "good" }, { status: "needs-work" }] }, null);
+    expect(step).toBe("revise");
+    expect(stepNumber(step)).toBe(1);
+    expect(stepNumber("show")).toBe(5);
   });
 });

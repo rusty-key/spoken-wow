@@ -506,3 +506,11 @@ test("keeps a slot folded across a reload of the page", async () => {
   workbench();
   expect(within(screen.getByRole("article", { name: "orc-male-shady" })).queryByText("Prompt of orc-male-shady v2")).toBeNull();
 });
+
+test("says in each slot's header which step comes next", () => {
+  workbench();
+  const shady = screen.getByRole("article", { name: "orc-male-shady" });
+  expect(within(shady).getByText("Step 2 of 6: save a preview as the voice")).toBeTruthy();
+  const standard = screen.getByRole("article", { name: "orc-male-standard" });
+  expect(within(standard).queryByText(/^Step/)).toBeNull();
+});

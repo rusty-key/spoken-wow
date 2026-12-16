@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { onPage, type Doneness } from "@/lib/voice-design/groups";
+import { nextStep, onPage, STEPS, stepNumber, type Doneness, type NextStep } from "@/lib/voice-design/groups";
 
 import DesignForm from "./DesignForm";
 import PickVoice from "./PickVoice";
@@ -21,6 +21,15 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
   const { viewer, drafts, setDraft } = useWorkbench();
   const draft = drafts[slot.name];
   const [newest, heard] = onPage(slot.designs);
+  const step = nextStep(newest ?? null, slot.pointedVoiceId);
+  const stepLabel: Record<Exclude<NextStep, "design" | "done">, string> = {
+    save: t.stepSave,
+    sample: t.stepSample,
+    verdict: t.stepVerdict,
+    revise: t.stepRevise,
+    show: t.stepShow,
+    adopt: t.stepAdopt,
+  };
   const [designing, setDesigning] = useState(false);
   const formOpen = designing || draft !== undefined;
   // An open form stays in view: a draft from Revise or Generate all lands in it.
@@ -47,6 +56,12 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
             {slot.name}
           </h3>
           <StatusBadge doneness={doneness} />
+          {/* No line before v1: Design v1 beside it already says what comes first. */}
+          {step === "done" ? (
+            <span className="vd-next">{t.stepDone}</span>
+          ) : step !== "design" ? (
+            <span className="vd-next">{fill(t.stepOf, { n: stepNumber(step), total: STEPS.length, step: stepLabel[step] })}</span>
+          ) : null}
         </div>
         <div className="vd-slot-actions">
           {/* A version's card plays the clip beside its previews. */}
