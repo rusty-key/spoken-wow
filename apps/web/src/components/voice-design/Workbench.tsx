@@ -15,6 +15,7 @@ import type { Analysis, Design } from "@/lib/voice-design/types";
 import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePanel";
 import DeleteOlder, { olderVoices } from "./DeleteOlder";
 import ImportForm from "./ImportForm";
+import InlineConfirm from "./InlineConfirm";
 import RaceIndex, { raceAnchor } from "./RaceIndex";
 import SlotRow from "./SlotRow";
 import { donenessLabels } from "./StatusBadge";
@@ -375,10 +376,10 @@ export default function Workbench({
                   key={value}
                   type="button"
                   className="bs-chip"
-                  aria-current={filter === value ? "page" : undefined}
+                  aria-pressed={filter === value }
                   onClick={() => chooseFilter(value)}
                 >
-                  {label[value]}
+                  {label[value]}{" "}
                   <span className="bs-count">{counts[value]}</span>
                 </button>
               ))}
@@ -391,10 +392,10 @@ export default function Workbench({
                     type="button"
                     className="bs-chip"
                     data-players={value}
-                    aria-current={players === value ? "page" : undefined}
+                    aria-pressed={players === value }
                     onClick={() => choosePlayers(value)}
                   >
-                    {playersLabel[value]}
+                    {playersLabel[value]}{" "}
                     <span className="bs-count">{playerCounts[value]}</span>
                   </button>
                 ))}
@@ -412,19 +413,15 @@ export default function Workbench({
 
           {viewer.designs && filter === "needs-work" ? (
             <div className="vd-revise-all">
-              {confirmAll ? (
-                <span className="vd-confirm">
-                  {fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
-                  <button type="button" className="bs-btn bs-btn-primary" onClick={() => void generateAll()}>
-                    <Wand2 size={14} aria-hidden="true" />
-                    {t.generateAllGo}
-                  </button>
-                  <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmAll(false)}>
-                    {t.cancel}
-                  </button>
-                </span>
-              ) : (
-                <>
+              <InlineConfirm
+                question={fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
+                label={t.generateAllGo}
+                open={confirmAll}
+                danger={false}
+                Icon={Wand2}
+                onCancel={() => setConfirmAll(false)}
+                onConfirm={() => void generateAll()}
+                trigger={
                   <button
                     type="button"
                     className="bs-btn"
@@ -436,9 +433,9 @@ export default function Workbench({
                       ? fill(t.generateAllProgress, { n: generatingAll.done + 1, total: generatingAll.total })
                       : fill(t.generateAll, { n: toGenerate.length })}
                   </button>
-                  <span className="vd-cost">{toGenerate.length > 0 ? fill(t.generateAllCost, { credits: allCredits }) : t.generateAllNone}</span>
-                </>
-              )}
+                }
+              />
+              <span className="vd-cost">{toGenerate.length > 0 ? fill(t.generateAllCost, { credits: allCredits }) : t.generateAllNone}</span>
               {generateLog.length > 0 ? (
                 <ul className="vd-import-log" role="alert">
                   {generateLog.map((line, index) => (

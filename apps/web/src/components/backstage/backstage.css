@@ -197,7 +197,8 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   background: rgba(255, 255, 255, 0.05);
   color: var(--foreground);
 }
-.bs-chip[aria-current="page"] {
+.bs-chip[aria-current="page"],
+.bs-chip[aria-pressed="true"] {
   background: var(--foreground);
   box-shadow: none;
   color: #101216;
@@ -2492,6 +2493,34 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   padding: 8px 14px;
   box-shadow: inset 0 1px 0 var(--bs-line);
 }
+.vd-line-again {
+  margin-left: 12px;
+}
+.vd-menu-cost {
+  display: block;
+  color: #a3a5ab;
+  font-size: 12px;
+}
+.vd-more-menu button:has(.vd-menu-cost) {
+  align-items: flex-start;
+  height: auto;
+  padding: 6px 10px;
+}
+.vd-more-menu button:has(.vd-menu-cost) > svg {
+  margin-top: 3px;
+}
+.vd-error-detail {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.vd-unsaved {
+  margin: 0;
+}
+.vd-confirm-slot {
+  display: contents;
+}
 .vd-confirm {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2576,11 +2605,6 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   pointer-events: none;
 }
 /* For a tip with no room above it. */
-.vd-tip-below[data-tip]:hover::after,
-.vd-tip-below[data-tip]:focus-visible::after {
-  top: calc(100% + 6px);
-  bottom: auto;
-}
 .vd-clip .vd-tip[data-tip]:hover::after,
 .vd-clip .vd-tip[data-tip]:focus-visible::after {
   right: auto;

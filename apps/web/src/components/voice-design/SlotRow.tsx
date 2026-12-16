@@ -72,7 +72,7 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
               {t.firstVersion}
             </button>
           ) : null}
-          {viewer.designs ? <PickVoice slot={slot.name} /> : null}
+          {viewer.designs ? <PickVoice slot={slot.name} quiet={newest !== undefined} /> : null}
         </div>
         {/* Folded, a slot is just its name: the header is for finding it. */}
         {shown ? (
