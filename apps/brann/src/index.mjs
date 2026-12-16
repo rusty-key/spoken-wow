@@ -354,9 +354,7 @@ client.on(Events.MessageReactionAdd, async (reaction, user) => {
 });
 
 client.on(Events.GuildMemberUpdate, (before, after) => {
-  if (before.partial || !before.roles.cache.equals(after.roles.cache)) {
-    syncParent(after).catch((error) => console.error(`brann: va role for ${after.user.username}: ${error.message}`));
-  }
+  if (!before.roles.cache.equals(after.roles.cache)) syncParent(after);
 });
 
 client.once(Events.ClientReady, (ready) => {
