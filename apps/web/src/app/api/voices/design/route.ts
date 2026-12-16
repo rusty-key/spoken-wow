@@ -1,10 +1,25 @@
 /** Design a new version of a slot: three Voice Design previews, spent from the caller's ElevenLabs key. */
 import { requireApiKey } from "@/lib/generation/authz";
+import { viewerOf } from "@/lib/grants/store";
+import { can } from "@/lib/permissions";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { designVersion } from "@/lib/voice-design/design";
+import { forViewer } from "@/lib/voice-design/sent";
+import { listDesigns } from "@/lib/voice-design/store";
+import { requireVoiceViewer } from "@/lib/voices/authz";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
+
+/** One slot's versions in full: the page sends a folded slot in part and fetches the rest when it opens. */
+export async function GET(request: Request) {
+  const slot = new URL(request.url).searchParams.get("slot") ?? "";
+  const { session, lang, denied } = await requireVoiceViewer(request, slot);
+  if (denied) return denied;
+  const designer = can(await viewerOf(session), "configure", lang);
+  const designs = await listDesigns(lang, slot);
+  return Response.json({ designs: designs.map((design) => forViewer(design, designer)) });
+}
 
 export async function POST(request: Request) {
   const { session, lang, denied } = await requireDesigner(request);
