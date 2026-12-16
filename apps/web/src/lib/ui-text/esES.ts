@@ -1176,6 +1176,8 @@ const esES: Dictionary = {
     searchIn: "buscar en",
     stage: "etapa",
     build: "versión del cliente",
+    sentFilter: "enviado por",
+    sentAtLeast: "{n}+ jugadores",
     waitingOnAdmin: "Esperando a un administrador",
     whyItWaits: "Por qué espera",
     whatAdminDoes: "Qué hace un administrador",

@@ -54,7 +54,9 @@ import { Roster, type RosterData } from "@/lib/voices/roster";
 import {
   bucketOf,
   contributionsHref,
+  minSentOf,
   namesSpeaker,
+  SENT_STEPS,
   type Bucket,
   type WaitingKind,
   type WaitingReason,
@@ -184,6 +186,7 @@ export default function ContributionTable({
   builds,
   source,
   stage,
+  minSent,
   sort,
   q,
   searchIn,
@@ -214,6 +217,7 @@ export default function ContributionTable({
   /** The section shown: its rows only, and only the columns and filters that apply to it. */
   source: Section;
   stage: StageFilter;
+  minSent: number | undefined;
   sort: ContributionSort;
   q: string;
   searchIn: Filter;
@@ -428,7 +432,7 @@ export default function ContributionTable({
   const keepConfirmed = undecided(confirmAll);
   const keepAllShown = cleanToKeep.length > 1 && rows.some((row) => row.check.verdict === "clean");
   const dropConfirmed = undecided(confirmDrop);
-  const [showFilters, setShowFilters] = useState(Boolean(build || stage.length > 0 || searchIn !== "any"));
+  const [showFilters, setShowFilters] = useState(Boolean(build || stage.length > 0 || minSent || searchIn !== "any"));
 
   /**
    * Move one dropdown and keep the other, then push it -- a soft navigation, not a state
@@ -436,7 +440,7 @@ export default function ContributionTable({
    * ReportTable.tsx's own `go`; the mapping itself is contributionsHref, pulled out to
    * lib/contributions/query.ts so it can be tested without rendering FilterChip or this table.
    */
-  const filters = { status, bucket, client, build, source, stage, sort, q, searchIn, show };
+  const filters = { status, bucket, client, build, source, stage, minSent, sort, q, searchIn, show };
   const waitingTab = status === "new" && bucket === "blocked";
   function go(next: FilterChange, toPage = 1) {
     push(localeHref(place, contributionsHref(filters, next, toPage)));
@@ -581,6 +585,12 @@ export default function ContributionTable({
               onChange={(next) => go({ stage: next as StageFilter | undefined })}
             />
           ) : null}
+          <FilterChip
+            label={t.contributions.sentFilter}
+            value={minSent === undefined ? undefined : String(minSent)}
+            options={SENT_STEPS.map((step) => ({ value: String(step), label: fill(t.contributions.sentAtLeast, { n: step }) }))}
+            onChange={(next) => go({ minSent: minSentOf(next) })}
+          />
           <FilterChip label={t.contributions.build} value={build} options={builds} onChange={(next) => go({ build: next })} />
           {/* The build goes with it: a build belongs to one client, so it would match nothing. */}
           <ClientSelect value={client} onChange={(next) => go({ client: next, build: undefined })} />

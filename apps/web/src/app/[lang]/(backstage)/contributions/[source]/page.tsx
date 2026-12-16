@@ -49,6 +49,7 @@ import {
   type ContributionSort,
   type Bucket,
   type StageFilter,
+  minSentOf,
   isShow,
   type Show,
 } from "@/lib/contributions/query";
@@ -261,6 +262,7 @@ export default async function Page({
     client?: string;
     build?: string;
     stage?: string;
+    sent?: string;
     sort?: string;
     dir?: string;
     page?: string;
@@ -313,6 +315,7 @@ export default async function Page({
     client: rawClient,
     build: rawBuild,
     stage: rawStage,
+    sent: rawSent,
     sort: rawSort,
     dir: rawDir,
     page: rawPage,
@@ -335,6 +338,8 @@ export default async function Page({
   // Which quest panel the text was read off -- accept, progress or complete -- or gossip.
   const stage: StageFilter = source === "quests" ? stagesOf(rawStage) : [];
 
+  const minSent = minSentOf(rawSent);
+
   // Readables and places name no NPC or quest, so their search is always over the text.
   const q = typeof rawQ === "string" ? rawQ.trim() : "";
   const searchIn = namesSpeaker(source) && isSearchIn(rawFilter) ? rawFilter : "any";
@@ -349,13 +354,15 @@ export default async function Page({
     loadRoster(lang),
     hasObservedNames(lang) ? countObservedNames(lang) : undefined,
   ]);
-  const contributions = listed.filter((row, index) => tabOf(row.status, states[index]) === "contributions");
+  const contributions = listed.filter(
+    (row, index) => tabOf(row.status, states[index]) === "contributions" && row.count >= (minSent ?? 0),
+  );
   const canAnswerNpc = isAdmin(session.user.role);
 
   const build = buildFilterOf(rawBuild);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
-    source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, q, searchIn }) : [];
+    source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, minSent, q, searchIn }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
   // Only the admin can answer a correction's speaker, so only their page reads it.
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
@@ -517,6 +524,7 @@ export default async function Page({
           builds={builds}
           source={source}
           stage={stage}
+          minSent={minSent}
           sort={sort}
           q={q}
           searchIn={searchIn}

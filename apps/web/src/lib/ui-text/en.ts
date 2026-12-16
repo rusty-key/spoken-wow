@@ -2547,6 +2547,8 @@ export const EN = {
     searchIn: "search in",
     stage: "stage",
     build: "build",
+    sentFilter: "sent by",
+    sentAtLeast: "{n}+ players",
     waitingOnAdmin: "Waiting on an admin",
     whyItWaits: "Why it waits",
     whatAdminDoes: "What an admin does",

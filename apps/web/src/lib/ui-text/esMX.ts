@@ -1176,6 +1176,8 @@ const esMX: Dictionary = {
     searchIn: "buscar en",
     stage: "etapa",
     build: "compilación",
+    sentFilter: "enviado por",
+    sentAtLeast: "{n}+ jugadores",
     waitingOnAdmin: "Espera a un administrador",
     whyItWaits: "Por qué espera",
     whatAdminDoes: "Qué hace un administrador",

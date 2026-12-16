@@ -1212,6 +1212,8 @@ const ruRU: Dictionary = {
     searchIn: "искать в",
     stage: "этап",
     build: "сборка",
+    sentFilter: "прислали",
+    sentAtLeast: "от {n} игроков",
     waitingOnAdmin: "Ждёт админа",
     whyItWaits: "Почему ждёт",
     whatAdminDoes: "Что делает админ",
