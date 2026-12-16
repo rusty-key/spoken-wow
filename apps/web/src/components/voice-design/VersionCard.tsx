@@ -8,7 +8,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
-import { isPicked, isRevisable } from "@/lib/voice-design/groups";
+import { isPicked, isRevisable, nextStep } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
@@ -203,6 +203,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [menuOpen, setMenuOpen] = useState(false);
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
   const [direction, setDirection] = useState("");
+  const [earlierOpen, setEarlierOpen] = useState(false);
+  // One button per card is the gold one: the newest version's next step. An older card has none.
+  const next = newest ? nextStep(design, slot.pointedVoiceId) : null;
 
   const audio = (sha: string) => designAudioUrl(place, sha);
   const holds = design.holderId === viewer.id;
@@ -348,7 +351,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const adoptControl = !hasVoice ? null : !holds ? (
     last?.status === "good" ? <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span> : null
   ) : adopted ? (
-    <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
+    <span className="vd-tag vd-tag-state">{t.slotVoiceNow}</span>
   ) : (
     <Confirm
       question={t.adoptConfirm}
@@ -362,7 +365,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       trigger={
         <button
           type="button"
-          className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
+          className={cn("bs-btn", next === "adopt" && "bs-btn-primary")}
           title={t.adoptTitle}
           disabled={busy !== null || !keys.elevenlabs}
           onClick={() => setConfirmAdopt(true)}
@@ -395,7 +398,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         <span className="vd-version-tag">{tag}</span>
         <StatusBadge doneness={last?.status ?? "pending"} />
         {design.isPublic ? (
-          <span className="vd-tag vd-tag-gold" title={t.publicTagTitle}>
+          <span className="vd-tag vd-tag-state" title={t.publicTagTitle}>
             {t.publicTag}
           </span>
         ) : null}
@@ -462,7 +465,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       {previewName(index)}
                     </PlayButton>
                     {!can ? null : !hasVoice ? (
-                      saveButton(index, recommended === index, () => void save(index))
+                      saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
                     ) : holds && design.chosenPreview !== index ? (
                       <Confirm
                         question={fill(t.replaceConfirm, { n: index + 1 })}
@@ -484,7 +487,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       </span>
                     ) : null}
                     {design.chosenPreview === index && hasVoice ? (
-                      <span className="vd-tag vd-tag-gold" title={t.savedTitle}>
+                      <span className="vd-tag vd-tag-state" title={t.savedTitle}>
                         {t.saved}
                       </span>
                     ) : null}
@@ -573,7 +576,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                                 <button
                                   key={lines}
                                   type="button"
-                                  className="bs-btn vd-btn-again"
+                                  className="bs-btn"
                                   aria-label={label}
                                   title={`${label}. ${fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}`}
                                   disabled={busy !== null || !keys.elevenlabs}
@@ -611,7 +614,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       <span className={cn(again && "vd-split")}>
                         <button
                           type="button"
-                          className={cn("bs-btn", again && "vd-btn-again")}
+                          className={cn("bs-btn", next === "sample" && "bs-btn-primary")}
                           title={design.isPublic ? t.resampleShownTitle : undefined}
                           disabled={busy !== null || !keys.elevenlabs}
                           onClick={() => void voice("same")}
@@ -622,7 +625,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         {again ? (
                           <Popover open={linesMenuOpen} onOpenChange={setLinesMenuOpen}>
                             <PopoverTrigger asChild>
-                              <button type="button" className="bs-btn vd-btn-again" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
+                              <button type="button" className="bs-btn" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
                                 <ChevronDown size={14} aria-hidden="true" />
                               </button>
                             </PopoverTrigger>
@@ -652,7 +655,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 <div className="vd-step">
                   <button
                     type="button"
-                    className={cn("bs-btn", (!design.isPublic || design.playersHearOlderLines) && "bs-btn-primary")}
+                    className={cn("bs-btn", next === "show" && "bs-btn-primary")}
                     title={t.showToPlayersTitle}
                     disabled={busy !== null}
                     onClick={() => void show()}
@@ -666,27 +669,14 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
             </div>
           </div>
 
-          <FeedbackResults
-            design={design}
-            can={can}
-            disabled={busy !== null}
-            onHide={(showingId, voter) => void act("hide", `/api/voices/design/${design.id}/feedback`, { method: "DELETE", body: { showingId, voter } })}
-            picked={picked}
-            onPick={(key, on) =>
-              setPicked((current) => {
-                const next = new Set(current);
-                if (on) next.add(key);
-                else next.delete(key);
-                return next;
-              })
-            }
-            summarising={busy === "summarise"}
-            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
-          />
-
           {design.reviews.length > 0 ? (
             <ol className="vd-reviews" aria-label={t.reviewsLabel}>
-              {design.reviews.map((review) => (
+              {/* The newest verdict decides the status, so it leads; the ones before it wait behind a toggle. */}
+              {design.reviews
+                .slice()
+                .reverse()
+                .slice(0, earlierOpen ? undefined : 1)
+                .map((review) => (
                 <li key={review.id} className="vd-review">
                   <StatusBadge doneness={review.status} />
                   <span className="vd-muted">
@@ -737,6 +727,29 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               ))}
             </ol>
           ) : null}
+          {design.reviews.length > 1 ? (
+            <button type="button" className="bs-btn bs-btn-text vd-earlier" aria-expanded={earlierOpen} onClick={() => setEarlierOpen(!earlierOpen)}>
+              {earlierOpen ? t.hideEarlierVerdicts : fill(t.earlierVerdicts, { n: design.reviews.length - 1 })}
+            </button>
+          ) : null}
+
+          <FeedbackResults
+            design={design}
+            can={can}
+            disabled={busy !== null}
+            onHide={(showingId, voter) => void act("hide", `/api/voices/design/${design.id}/feedback`, { method: "DELETE", body: { showingId, voter } })}
+            picked={picked}
+            onPick={(key, on) =>
+              setPicked((current) => {
+                const next = new Set(current);
+                if (on) next.add(key);
+                else next.delete(key);
+                return next;
+              })
+            }
+            summarising={busy === "summarise"}
+            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
+          />
 
           {can ? (
             <div className="vd-review-form">
@@ -785,7 +798,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {newest && revisable ? (
                 <button
                   type="button"
-                  className="bs-btn vd-btn-go"
+                  className={cn("bs-btn", next === "revise" && "bs-btn-primary")}
                   title={t.generateCost}
                   disabled={busy !== null || !keys.gemini || !keys.elevenlabs}
                   onClick={() => void generate()}
@@ -798,7 +811,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 <span className="vd-split">
                   <button
                     type="button"
-                    className="bs-btn vd-btn-remix"
+                    className="bs-btn"
                     title={t.remixCost}
                     disabled={busy !== null || !keys.gemini || !keys.elevenlabs}
                     onClick={() => void remixFromReview()}
@@ -808,7 +821,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   </button>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <button type="button" className="bs-btn vd-btn-remix" aria-label={t.remixSettings} title={t.remixSettings}>
+                      <button type="button" className="bs-btn" aria-label={t.remixSettings} title={t.remixSettings}>
                         <SlidersHorizontal size={14} aria-hidden="true" />
                       </button>
                     </PopoverTrigger>
@@ -821,7 +834,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {newest && revisable && remixable ? (
                 <button
                   type="button"
-                  className="bs-btn vd-btn-remix"
+                  className="bs-btn"
                   title={t.bothCost}
                   disabled={busy !== null || !keys.gemini || !keys.elevenlabs}
                   onClick={() => void bothFromReview()}

@@ -295,7 +295,34 @@ test("shows a sampled version to players, and still voices it again while they h
   expect(screen.getByText(/Players still hear the earlier lines/)).toBeTruthy();
   expect(screen.getByText("Lines players heard")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Line 1" })).toBeTruthy();
+  // The verdict comes first: until the version is good, showing it again is not the next step.
+  expect(screen.getByRole("button", { name: "Show again" }).classList.contains("bs-btn-primary")).toBe(false);
+  const good = { ...DESIGN.reviews[0], id: 2, status: "good" as const };
+  rerender(card({ ...DESIGN, isPublic: true, playersHearOlderLines: true, showings: [round], reviews: [...DESIGN.reviews, good] }));
   expect(screen.getByRole("button", { name: "Show again" }).classList.contains("bs-btn-primary")).toBe(true);
+});
+
+test("makes only the next step's button the gold one", () => {
+  render(card(DESIGN));
+  const gold = () => [...document.querySelectorAll(".bs-btn-primary")].map((button) => button.textContent);
+  expect(gold()).toEqual(["Generate from review"]);
+  cleanup();
+  const good = { ...DESIGN.reviews[0], status: "good" as const };
+  render(card({ ...DESIGN, reviews: [good] }));
+  expect(gold()).toEqual(["Show to players"]);
+  cleanup();
+  render(card({ ...DESIGN, reviews: [good], isPublic: true }));
+  expect(gold()).toEqual(["Make it the slot's voice"]);
+});
+
+test("leads with the newest verdict and keeps the earlier ones behind a toggle", async () => {
+  const older = { ...DESIGN.reviews[0], id: 1, status: "good" as const, note: "first take" };
+  const newer = { ...DESIGN.reviews[0], id: 2, status: "needs-work" as const, note: "too noble" };
+  render(card({ ...DESIGN, reviews: [older, newer] }));
+  const notes = () => [...document.querySelectorAll(".vd-review-note")].map((note) => note.textContent);
+  expect(notes()).toEqual(["too noble"]);
+  await userEvent.click(screen.getByRole("button", { name: "Earlier verdicts (1)" }));
+  expect(notes()).toEqual(["too noble", "first take"]);
 });
 
 test("lists players' votes per showing, and hides a note as spam", async () => {

@@ -415,7 +415,7 @@ export default function Workbench({
               {confirmAll ? (
                 <span className="vd-confirm">
                   {fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
-                  <button type="button" className="bs-btn vd-btn-go" onClick={() => void generateAll()}>
+                  <button type="button" className="bs-btn bs-btn-primary" onClick={() => void generateAll()}>
                     <Wand2 size={14} aria-hidden="true" />
                     {t.generateAllGo}
                   </button>
@@ -427,7 +427,7 @@ export default function Workbench({
                 <>
                   <button
                     type="button"
-                    className="bs-btn vd-btn-go"
+                    className="bs-btn"
                     disabled={generatingAll !== null || toGenerate.length === 0 || !keys.gemini || !keys.elevenlabs}
                     onClick={() => setConfirmAll(true)}
                   >

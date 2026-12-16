@@ -96,3 +96,37 @@ export function playersSay(
 export function sameLines(a: readonly { sha256: string }[], b: readonly { sha256: string }[]): boolean {
   return a.length === b.length && a.every((line, i) => line.sha256 === b[i].sha256);
 }
+
+/**
+ * Where a slot's newest version is in the work, so the page can make that one step the loud one.
+ * Needs work goes back to the start: the fix is a new version.
+ */
+export type NextStep = "design" | "save" | "sample" | "verdict" | "revise" | "show" | "adopt" | "done";
+
+/** The steps a version goes through, in order; "revise" starts the next version, so it counts as the first. */
+export const STEPS: readonly NextStep[] = ["design", "save", "sample", "verdict", "show", "adopt"];
+
+export function nextStep(
+  newest: {
+    voiceId: string | null;
+    voiceDeletedAt: string | null;
+    samples: readonly unknown[];
+    reviews: readonly { status: ReviewStatus }[];
+    isPublic: boolean;
+    playersHearOlderLines: boolean;
+  } | null,
+  pointedVoiceId: string | null,
+): NextStep {
+  if (!newest) return "design";
+  if (newest.voiceId === null || newest.voiceDeletedAt !== null) return "save";
+  if (newest.samples.length === 0) return "sample";
+  const status = newest.reviews.at(-1)?.status;
+  if (!status) return "verdict";
+  if (status === "needs-work") return "revise";
+  if (!newest.isPublic || newest.playersHearOlderLines) return "show";
+  if (pointedVoiceId !== newest.voiceId) return "adopt";
+  return "done";
+}
+
+/** The step's place in STEPS, from 1. */
+export const stepNumber = (step: NextStep): number => (step === "revise" ? 1 : STEPS.indexOf(step) + 1);

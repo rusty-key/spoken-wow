@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { cn } from "@/lib/utils";
 import type { Weight } from "@/lib/voice-design/judging";
 import { noteKey, notesOf, VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
 
@@ -80,7 +79,7 @@ export default function FeedbackResults({
         {can && notes.length > 0 ? (
           <button
             type="button"
-            className={cn("bs-btn vd-tip", unread > 0 && "bs-btn-primary")}
+            className="bs-btn vd-tip"
             data-tip={keys.anthropic ? t.summariseTitle : t.summariseNoKey}
             disabled={disabled || !keys.anthropic}
             onClick={onSummarise}
