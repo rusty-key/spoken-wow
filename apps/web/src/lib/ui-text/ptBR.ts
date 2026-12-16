@@ -3051,7 +3051,6 @@ const ptBR: Dictionary = {
     analysisLabel: "Comparação às cegas",
     analysedBy: "Por {who}, {when}. O Gemini ouviu as variantes como letras, sem os nomes.",
     analysisNone: "O Gemini ouve o clipe de referência de cada variante como A, B, C, sem os nomes, e escreve um prompt e um texto de prévia para cada uma.",
-    analysisNeedsClips: "Uma comparação precisa de clipes de referência de duas variantes. Adicione clipes em Vozes.",
     analysisMissing: "Nenhum clipe de referência para {slots}, então ficaram de fora.",
     analyse: "Comparar às cegas",
     analyseAgain: "Comparar de novo",

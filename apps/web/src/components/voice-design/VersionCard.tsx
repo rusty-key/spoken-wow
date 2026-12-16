@@ -15,6 +15,7 @@ import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark,
 
 import DifferencePanel, { type Answer } from "./DifferencePanel";
 import ErrorText from "./ErrorText";
+import { keepStored, readStored, session } from "./stored";
 import InlineConfirm from "./InlineConfirm";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
@@ -176,23 +177,19 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const draftFor = `${last?.id ?? ""}|${design.sampledAt ?? ""}|${takes.join()}`;
   const [draftLoaded, setDraftLoaded] = useState(false);
   useEffect(() => {
-    try {
-      const kept = JSON.parse(window.sessionStorage?.getItem(draftKey) ?? "null");
-      if (kept?.for === draftFor) {
-        setNote(kept.note ?? "");
-        setClips(kept.clips ?? {});
-        setPicked(new Set(kept.picked ?? []));
-        setObservations(kept.observations ?? []);
-      }
-    } catch {
-      // Storage blocked or unreadable: the review starts empty.
+    const kept = readStored(session, draftKey) as Partial<{ for: string; note: string; clips: Record<string, ClipMark>; picked: string[]; observations: Observation[] }> | null;
+    if (kept?.for === draftFor) {
+      setNote(kept.note ?? "");
+      setClips(kept.clips ?? {});
+      setPicked(new Set(kept.picked ?? []));
+      setObservations(kept.observations ?? []);
     }
     setDraftLoaded(true);
     // Read once per card: later changes are this tab's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const saved = currentMarks(design);
-  const changedMarks = new Set([...Object.keys(saved), ...Object.keys(clips)]).size - Object.keys(saved).filter((key) => saved[key] === clips[key]).length;
+  const changedMarks = [...new Set([...Object.keys(saved), ...Object.keys(clips)])].filter((key) => saved[key] !== clips[key]).length;
   const unsaved = [
     changedMarks > 0 ? fill(t.unsavedMarks, { n: changedMarks }) : null,
     picked.size > 0 ? fill(t.unsavedPicked, { n: picked.size }) : null,
@@ -202,13 +199,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const pending = unsaved.length > 0;
   // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
   useEffect(() => {
-    if (!draftLoaded) return;
-    try {
-      if (pending) window.sessionStorage?.setItem(draftKey, JSON.stringify({ for: draftFor, note, clips, picked: [...picked], observations }));
-      else window.sessionStorage?.removeItem(draftKey);
-    } catch {
-      // Storage blocked: the review lasts for this visit.
-    }
+    if (draftLoaded) keepStored(session, draftKey, pending ? { for: draftFor, note, clips, picked: [...picked], observations } : null);
   }, [draftLoaded, pending, draftKey, draftFor, note, clips, picked, observations]);
   // One button per card is the gold one: the newest version's next step. An older card has none.
   const next = newest ? nextStep(design, slot.pointedVoiceId) : null;
@@ -791,7 +782,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 aria-label={t.noteLabel}
                 onChange={(event) => setNote(event.target.value)}
               />
-              {unsaved.length > 0 ? (
+              {pending ? (
                 <p className="vd-muted vd-unsaved">
                   {t.unsavedLead} {unsaved.join(" · ")}
                 </p>

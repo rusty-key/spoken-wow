@@ -3138,7 +3138,6 @@ export const EN = {
     analysisLabel: "Blind comparison",
     analysedBy: "By {who}, {when}. Gemini heard the flavors as letters, without their names.",
     analysisNone: "Gemini listens to every flavor's reference clip as A, B, C, without names, and drafts a prompt and preview text for each.",
-    analysisNeedsClips: "A comparison needs reference clips for two flavors. Add clips on Voices.",
     analysisMissing: "No reference clip for {slots}, so they were left out.",
     analyse: "Compare blind",
     analyseAgain: "Compare again",

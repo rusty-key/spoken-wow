@@ -7,6 +7,7 @@ import { fill } from "@/lib/site-text/format";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import type { Weight } from "@/lib/voice-design/judging";
 import { JUDGES, type Judge } from "@/lib/voice-design/types";
+import ErrorText from "./ErrorText";
 
 const MATTERS = { high: "mattersHigh", medium: "mattersMedium", low: "mattersLow" } as const satisfies Record<Weight, string>;
 const HEADING = { gemini: "differenceGemini", claude: "differenceClaude" } as const satisfies Record<Judge, string>;
@@ -36,9 +37,7 @@ export default function DifferencePanel({
           <section key={judge} className="vd-difference-judge" aria-label={heading}>
             <p className="bs-label">{heading}</p>
             {"error" in answer ? (
-              <p role="alert" className="vd-error">
-                {answer.error}
-              </p>
+              <ErrorText message={answer.error} />
             ) : (
               <>
                 <p className="bs-text">{answer.difference.summary}</p>

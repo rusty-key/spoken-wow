@@ -3052,7 +3052,6 @@ const frFR: Dictionary = {
     analysisLabel: "Comparaison à l'aveugle",
     analysedBy: "Par {who}, {when}. Gemini a entendu les variantes sous forme de lettres, sans leurs noms.",
     analysisNone: "Gemini écoute le clip de référence de chaque variante sous les noms A, B, C, sans leurs vrais noms, et rédige un prompt et un texte d'aperçu pour chacune.",
-    analysisNeedsClips: "Une comparaison demande des clips de référence pour deux variantes. Ajoute des clips dans Voix.",
     analysisMissing: "Aucun clip de référence pour {slots}, elles ont donc été laissées de côté.",
     analyse: "Comparer à l'aveugle",
     analyseAgain: "Comparer à nouveau",

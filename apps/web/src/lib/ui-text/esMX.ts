@@ -3051,7 +3051,6 @@ const esMX: Dictionary = {
     analysisLabel: "Comparación a ciegas",
     analysedBy: "Por {who}, {when}. Gemini oyó las variantes como letras, sin sus nombres.",
     analysisNone: "Gemini escucha el clip de referencia de cada variante como A, B, C, sin nombres, y redacta un prompt y un texto de vista previa para cada una.",
-    analysisNeedsClips: "Una comparación necesita clips de referencia de dos variantes. Agrega clips en Voces.",
     analysisMissing: "No hay clip de referencia para {slots}, así que se dejaron fuera.",
     analyse: "Comparar a ciegas",
     analyseAgain: "Comparar de nuevo",

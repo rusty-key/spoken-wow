@@ -11,6 +11,7 @@ import type { Analysis } from "@/lib/voice-design/types";
 
 import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
+import ErrorText from "./ErrorText";
 
 const one = (value: number) => value.toFixed(1);
 const RANKINGS = ["deepest_to_highest", "roughest_to_smoothest", "most_to_least_menacing", "most_to_least_authoritative"] as const;
@@ -109,9 +110,7 @@ export default function AnalysePanel({
 
       {missing.length > 0 ? <p className="vd-muted">{fill(t.analysisMissing, { slots: missing.join(", ") })}</p> : null}
       {error ? (
-        <p role="alert" className="vd-error">
-          {error}
-        </p>
+        <ErrorText message={error} />
       ) : null}
 
       {analysis ? (

@@ -3041,7 +3041,6 @@ const zhTW: Dictionary = {
     analysisLabel: "盲聽比較",
     analysedBy: "{who}，{when}。Gemini 聽到的變體只有字母，沒有名稱。",
     analysisNone: "Gemini 把每個變體的參考片段當作 A、B、C 來聽，不知道名稱，並為每個變體起草提示詞和預覽文字。",
-    analysisNeedsClips: "比較需要兩個變體的參考片段。請在語音頁面新增片段。",
     analysisMissing: "{slots} 沒有參考片段，已略過。",
     analyse: "盲聽比較",
     analyseAgain: "再比較一次",

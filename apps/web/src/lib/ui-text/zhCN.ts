@@ -3003,7 +3003,6 @@ const zhCN: Dictionary = {
     analysisLabel: "盲听比较",
     analysedBy: "{who}，{when}。Gemini 听到的变体只有字母，没有名称。",
     analysisNone: "Gemini 把每个变体的参考片段当作 A、B、C 来听，不知道名称，并为每个变体起草提示词和预览文本。",
-    analysisNeedsClips: "比较需要两个变体的参考片段。请在语音页面添加片段。",
     analysisMissing: "{slots} 没有参考片段，已略过。",
     analyse: "盲听比较",
     analyseAgain: "再比较一次",

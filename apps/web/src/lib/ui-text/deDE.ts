@@ -3054,7 +3054,6 @@ const deDE: Dictionary = {
     analysisLabel: "Blindvergleich",
     analysedBy: "Von {who}, {when}. Gemini hörte die Varianten als Buchstaben, ohne ihre Namen.",
     analysisNone: "Gemini hört den Referenzclip jeder Variante als A, B, C ohne Namen und schreibt für jede einen Prompt und einen Vorschautext.",
-    analysisNeedsClips: "Ein Vergleich braucht Referenzclips für zwei Varianten. Füge Clips unter Stimmen hinzu.",
     analysisMissing: "Kein Referenzclip für {slots}, daher ausgelassen.",
     analyse: "Blind vergleichen",
     analyseAgain: "Erneut vergleichen",

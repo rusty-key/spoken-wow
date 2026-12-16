@@ -3049,7 +3049,6 @@ const koKR: Dictionary = {
     analysisLabel: "블라인드 비교",
     analysedBy: "{who}, {when}. Gemini는 변형을 이름 없이 문자로만 들었습니다.",
     analysisNone: "Gemini가 각 변형의 참고 클립을 이름 없이 A, B, C로 듣고, 각각의 프롬프트와 미리 듣기 텍스트 초안을 씁니다.",
-    analysisNeedsClips: "비교하려면 두 변형의 참고 클립이 필요합니다. 음성 페이지에서 클립을 추가하세요.",
     analysisMissing: "{slots}에는 참고 클립이 없어 제외했습니다.",
     analyse: "블라인드 비교",
     analyseAgain: "다시 비교",
