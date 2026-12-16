@@ -1186,6 +1186,8 @@ const zhCN: Dictionary = {
     alreadyOnFile: "已有记录",
     id: "ID",
     name: "名称",
+    findSpeaker: "按名称或 ID 查找",
+    noSpeakerFound: "没有该名称或 ID 的结果。请在下方输入。",
     book: "书籍",
     page: "页码",
     newBook: "都不是：采纳这一行会新建一本书",

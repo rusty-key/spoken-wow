@@ -988,6 +988,8 @@ const ptBR: Dictionary = {
     alreadyOnFile: "Já registrado",
     id: "id",
     name: "nome",
+    findSpeaker: "Buscar por nome ou id",
+    noSpeakerFound: "Nada com esse nome ou id. Digite abaixo.",
     book: "Livro",
     page: "página",
     newBook: "Nenhum destes: aceitar esta linha começa um livro novo",

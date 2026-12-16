@@ -1193,6 +1193,8 @@ const esMX: Dictionary = {
     alreadyOnFile: "Ya está registrado",
     id: "id",
     name: "nombre",
+    findSpeaker: "Buscar por nombre o id",
+    noSpeakerFound: "No hay nada con ese nombre o id. Escríbelo abajo.",
     book: "Libro",
     page: "página",
     newBook: "Ninguna de estas: aceptar esta fila inicia un libro nuevo",

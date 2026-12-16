@@ -1193,6 +1193,8 @@ const frFR: Dictionary = {
     alreadyOnFile: "Déjà enregistré",
     id: "id",
     name: "nom",
+    findSpeaker: "Chercher par nom ou id",
+    noSpeakerFound: "Rien sous ce nom ou cet id. Saisissez-le ci-dessous.",
     book: "Livre",
     page: "page",
     newBook: "Aucun de ces choix : accepter cette ligne ouvre un nouveau livre",
