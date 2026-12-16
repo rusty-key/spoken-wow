@@ -5,7 +5,7 @@
  * keeping a correction as another wording both need a speaker.
  */
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { STAGE_LABELS } from "@/components/contribution-chips";
 import { useLang, usePlace } from "@/components/LangProvider";
@@ -296,6 +296,77 @@ async function recordKind(place: Place, contributionId: number, npcKind: NpcKind
  * an id with no name, or a name with no id, is not an answer (migration 0048's check).
  */
 function MissingNpcForm({ busy, onSave }: { busy: boolean; onSave: (answer: NpcNaming) => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <SpeakerSearch busy={busy} onPick={onSave} />
+      <ManualNpcForm busy={busy} onSave={onSave} />
+    </div>
+  );
+}
+
+/** Waits this long after the last keystroke, so typing a name is one request, not one per letter. */
+const SEARCH_DELAY_MS = 250;
+
+/**
+ * The corpus's creatures, objects and items by name or id. Picking one carries its kind, which
+ * is easy to get wrong by hand: an object's id typed as a creature names some other NPC.
+ */
+function SpeakerSearch({ busy, onPick }: { busy: boolean; onPick: (answer: NpcNaming) => void }) {
+  const t = useUiText();
+  const place = usePlace();
+  const [q, setQ] = useState("");
+  const [matches, setMatches] = useState<NpcNaming[] | null>(null);
+
+  useEffect(() => {
+    const text = q.trim();
+    if (!text) {
+      setMatches(null);
+      return;
+    }
+    let live = true;
+    const timer = setTimeout(async () => {
+      const response = await fetch(withLang(place, `/api/contributions/npc-search?q=${encodeURIComponent(text)}`)).catch(() => null);
+      const body = (await response?.json().catch(() => null)) as { matches?: NpcNaming[] } | null;
+      if (live) setMatches(response?.ok ? (body?.matches ?? []) : []);
+    }, SEARCH_DELAY_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, place]);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <input
+        type="search"
+        placeholder={t.contributions.findSpeaker}
+        value={q}
+        onChange={(event) => setQ(event.target.value)}
+        className="h-7 w-56 rounded border bg-transparent px-1.5 text-xs"
+      />
+      {matches?.length === 0 ? <span className="bs-who-sub">{t.contributions.noSpeakerFound}</span> : null}
+      {matches?.length ? (
+        <ul className="flex flex-col">
+          {matches.map((match) => (
+            <li key={`${match.npcKind}:${match.npcId}`}>
+              <button
+                type="button"
+                disabled={busy}
+                className="hover:bg-muted w-full rounded px-1 text-left text-xs"
+                onClick={() => onPick(match)}
+              >
+                {match.npcName} <span className="text-muted-foreground">{match.npcKind} #{match.npcId}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** For a speaker the corpus does not name: kind, id and name typed by hand. */
+function ManualNpcForm({ busy, onSave }: { busy: boolean; onSave: (answer: NpcNaming) => void }) {
   const t = useUiText();
   const [npcKind, setNpcKind] = useState<NpcRowKind>("creature");
   const [npcId, setNpcId] = useState("");
