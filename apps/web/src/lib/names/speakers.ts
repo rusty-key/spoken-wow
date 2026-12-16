@@ -1,7 +1,4 @@
-/**
- * Who could speak a quest line, found by English name or by id: the creatures, objects and items
- * the corpus names, for an admin answering a contribution that named nobody.
- */
+/** Speakers by English name or id, from the creatures, objects and items the corpus names. */
 import "server-only";
 
 import { containsPattern, query } from "@/lib/db";

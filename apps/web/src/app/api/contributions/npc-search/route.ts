@@ -1,7 +1,4 @@
-/**
- * Creatures, objects and items by name or id, for naming a quest contribution's speaker.
- * Admin only, as ../npc-identity is: the list exists to answer it.
- */
+/** Admin only: who speaks a line decides its voice in every language. */
 import type { NextRequest } from "next/server";
 
 import { requireAdminSession } from "@/lib/generation/authz";

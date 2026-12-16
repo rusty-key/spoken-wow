@@ -22,7 +22,7 @@ export type NpcKind = (typeof NPC_KINDS)[number];
 export const NPC_ROW_KINDS = [...NPC_KINDS, "item"] as const;
 export type NpcRowKind = (typeof NPC_ROW_KINDS)[number];
 
-/** An NPC named by hand or picked from a search: what a contribution's missing speaker is answered with. */
+/** The answer to a contribution's missing speaker. */
 export type NpcNaming = { npcKind: NpcRowKind; npcId: number; npcName: string };
 
 // The ceiling of the `integer` columns an NPC id lands in (migrations 0030 and 0048). Past it
