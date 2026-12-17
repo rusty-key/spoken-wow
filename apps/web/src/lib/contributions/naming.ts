@@ -37,10 +37,17 @@ export function isBarkLineId(lineId: string): boolean {
 
 export type BarkKey = { gameFile: number; race: string; gender: string; flavor: string | null };
 
+/** The race, gender and flavor a type names ('orc-male-thrall'), or null for anything else. */
+export function parseBarkType(type: string): Omit<BarkKey, "gameFile"> | null {
+  const match = /^([a-z0-9]+)-(male|female)(?:-([a-z0-9]+))?$/.exec(type);
+  return match ? { race: match[1], gender: match[2], flavor: match[3] ?? null } : null;
+}
+
 /** The game file and type an `n:` id names, or null for any other id. */
 export function parseBarkLineId(lineId: string): BarkKey | null {
-  const match = /^n:(-?\d+):([a-z0-9]+)-(male|female)(?:-([a-z0-9]+))?$/.exec(lineId);
-  return match ? { gameFile: Number(match[1]), race: match[2], gender: match[3], flavor: match[4] ?? null } : null;
+  const match = /^n:(-?\d+):(.+)$/.exec(lineId);
+  const type = match && parseBarkType(match[2]);
+  return match && type ? { gameFile: Number(match[1]), ...type } : null;
 }
 
 /**

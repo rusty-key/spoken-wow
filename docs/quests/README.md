@@ -123,7 +123,14 @@ as `npc-sounds.json` lists them, each with the NPC type that reads it; a set wit
 files all belong to one typed set takes that set's type, or muting the typed set would silence
 its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
 by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
-an NPC, so it has no speakers.
+an NPC, so it has no speakers. `npc_bark_clip` (migration 0162) keeps every clip's transcript,
+whether a type reads it yet or not.
+
+A set the game names no type for, a named NPC's own such as Thrall's, keeps the game's voice
+until it is given one under Voice sets on `/barks` (`configure` holders). Its type is any
+race-gender-flavor the roster has, so a new flavor added at `/npcs` → Types (`orc-male-thrall`)
+gives that NPC a voice of its own. Saving writes the set's barks from `npc_bark_clip` at once,
+ready to voice, and marks the set `typeEdited`, which an import never replaces.
 
 ```bash
 make quests-import-barks TRANSCRIPTS=~/.cache/npc-greetings/transcripts-enUS.json
@@ -145,9 +152,13 @@ creature's type and each race-gender's default flavor. `package-audio` exports i
 English build. The build turns it and the bark audio the pack carries into tables (`tts_cli/bark_tables.py`):
 each muted set's pools and each creature's set, which the addon plays by; each type's pools, each
 type-known creature and the default flavors, for a creature whose set is unknown; and the game's
-files to mute. A race-gender is muted only when each kind each of its sets plays
-has a bark with audio, because a mute is global: an NPC the pack does not know then still has its
-race-gender's barks to play, and a race-gender with a gap keeps the game's voice whole.
+files to mute. A mute is global, silencing a file for every NPC whose set holds it, so a set is
+taken, its files muted and its NPCs given ours, only when each kind it plays has a bark with
+audio, every other set holding one of its files is taken too, and its race-gender is whole: every
+set of it the game types is taken, because an NPC the pack does not know is matched by its body
+alone and plays its race-gender's default. A set typed on `/barks` is exempt from that last rule,
+since the game has no unknown NPC of its type to guess, so Thrall's set is muted as soon as his
+clips are voiced, whatever the orc males' state.
 
 ## Usage
 

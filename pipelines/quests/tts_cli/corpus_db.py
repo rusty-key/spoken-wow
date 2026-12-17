@@ -1230,9 +1230,10 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
 
 
 def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
-    """The game's voice sets into npc_bark_set, and a bark per clip per voiced type into npc_bark.
-    Rerunnable: an unchanged transcript writes nothing, a changed one becomes a new version, and an
-    edited bark is never replaced."""
+    """The game's voice sets into npc_bark_set, every clip's transcript into npc_bark_clip, and a
+    bark per clip per voiced type into npc_bark. Rerunnable: an unchanged transcript writes nothing,
+    a changed one becomes a new version, and neither an edited bark nor a type given to a set on
+    the site is ever replaced."""
     import psycopg2.extras
 
     from tts_cli.barks import bark_rows, decide_bark, set_rows
@@ -1242,7 +1243,7 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
     with open(transcripts_path, encoding="utf-8") as f:
         transcripts = json.load(f)
     sets = set_rows(sounds["sets"])
-    counts = {"sets": len(sets), "typed sets": sum(1 for row in sets if row["race"]),
+    counts = {"sets": len(sets), "typed sets": 0, "clips": len(transcripts),
               "inserted": 0, "versioned": 0, "skipped": 0}
 
     conn = connect()
@@ -1252,12 +1253,27 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                 cur, """insert into "npc_bark_set" ("setId", "race", "gender", "flavor",
                           "greeting", "farewell", "pissed", "build") values %s
                         on conflict ("setId") do update set
-                          "race" = excluded."race", "gender" = excluded."gender",
-                          "flavor" = excluded."flavor", "greeting" = excluded."greeting",
+                          "race" = case when "npc_bark_set"."typeEdited" then "npc_bark_set"."race"
+                                        else excluded."race" end,
+                          "gender" = case when "npc_bark_set"."typeEdited" then "npc_bark_set"."gender"
+                                          else excluded."gender" end,
+                          "flavor" = case when "npc_bark_set"."typeEdited" then "npc_bark_set"."flavor"
+                                          else excluded."flavor" end,
+                          "greeting" = excluded."greeting",
                           "farewell" = excluded."farewell", "pissed" = excluded."pissed",
                           "build" = excluded."build" """,
                 [(row["setId"], row["race"], row["gender"], row["flavor"], row["greeting"],
                   row["farewell"], row["pissed"], sounds["build"]) for row in sets])
+            psycopg2.extras.execute_values(
+                cur, """insert into "npc_bark_clip" ("gameFile", "lang", "text") values %s
+                        on conflict ("gameFile", "lang") do update set "text" = excluded."text" """,
+                [(int(game_file), LANG, text) for game_file, text in sorted(transcripts.items())])
+            # Read back: a type given on the site wins over the game's.
+            cur.execute("""select "setId", "race", "gender", "flavor", "greeting", "farewell", "pissed"
+                             from "npc_bark_set" order by "setId" """)
+            sets = [{"setId": i, "race": r, "gender": g, "flavor": f, "greeting": gr, "farewell": fw,
+                     "pissed": p} for i, r, g, f, gr, fw, p in cur.fetchall()]
+            counts["typed sets"] = sum(1 for row in sets if row["race"])
 
             types = sorted({(row["race"], row["gender"], row["flavor"]) for row in sets
                             if row["race"]}, key=str)
@@ -1358,10 +1374,12 @@ def read_barks(cur) -> dict:
                     order by "race", "gender", "flavor" nulls first, "gameFile" """, (LANG,))
     barks = [{"gameFile": g, "race": r, "gender": s, "flavor": f, "kind": k, "text": t, "voice": v}
              for g, r, s, f, k, t, v in cur.fetchall() if v]
-    cur.execute("""select "setId", "race", "gender", "flavor", "greeting", "farewell", "pissed"
+    cur.execute("""select "setId", "race", "gender", "flavor", "greeting", "farewell", "pissed",
+                          "typeEdited"
                      from "npc_bark_set" order by "setId" """)
     sets = [{"setId": i, "race": r, "gender": s, "flavor": f, "greeting": g, "farewell": fw,
-             "pissed": p} for i, r, s, f, g, fw, p in cur.fetchall()]
+             "pissed": p, **({"named": True} if named else {})}
+            for i, r, s, f, g, fw, p, named in cur.fetchall()]
     cur.execute("""select "npcId", "race", "gender", "flavor" from "npc"
                     where "npcKind" = 'creature' and "race" is not null and "gender" is not null
                     order by "npcId" """)
