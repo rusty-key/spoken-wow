@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BarkSets } from "@/components/barks/BarkSets";
 import { BarksExplorer } from "@/components/barks/BarksExplorer";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
 import { barkCatalogue, barkTypes } from "@/lib/barks/catalogue";
@@ -36,7 +35,6 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
       <Suspense>
         <BarksExplorer key={team ?? ""} types={types} ai={await aiAllowedIn(lang)} />
       </Suspense>
-      <BarkSets />
     </AudioPage>
   );
 }

@@ -123,14 +123,15 @@ as `npc-sounds.json` lists them, each with the NPC type that reads it; a set wit
 files all belong to one typed set takes that set's type, or muting the typed set would silence
 its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
 by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
-an NPC, so it has no speakers. `npc_bark_clip` (migration 0162) keeps every clip's transcript,
-whether a type reads it yet or not.
+an NPC, so it has no speakers.
 
-A set the game names no type for, a named NPC's own such as Thrall's, keeps the game's voice
-until it is given one under Voice sets on `/barks` (`configure` holders). Its type is any
-race-gender-flavor the roster has, so a new flavor added at `/npcs` → Types (`orc-male-thrall`)
-gives that NPC a voice of its own. Saving writes the set's barks from `npc_bark_clip` at once,
-ready to voice, and marks the set `typeEdited`, which an import never replaces.
+An NPC's barks follow its type, as its quest lines do (migration 0162). `npc_bark_pair` lists the
+types each set wants: the one the set is read by (the game's, or else the type most of its
+creatures have, as for a named NPC's own set), and each type its creatures have besides. Changing
+an NPC's type anywhere, on `/npcs` or by an import, makes the database write barks of the new type
+for its set's clips (`npc_bark_fill`, from the transcripts in `npc_bark_clip`), ready to voice on
+`/barks`; a type no NPC of the set has any more keeps its rows but leaves the list. Until the new
+type's barks are voiced, the NPC plays its set's.
 
 ```bash
 make quests-import-barks TRANSCRIPTS=~/.cache/npc-greetings/transcripts-enUS.json
@@ -138,8 +139,9 @@ make quests-import-npc-types    # needs the vmangos MySQL
 ```
 
 The transcript is each clip's text by file id, made locally from the game's audio; the audio
-never enters the repo or the database. `import-barks` reruns safely: unchanged text is skipped, a
-changed transcript becomes a new version, and an edited bark is never replaced.
+never enters the repo or the database, the text goes into `npc_bark_clip`. `import-barks` reruns
+safely: unchanged text is skipped, a changed transcript becomes a new version of the barks read
+from it, and an edited bark is never replaced.
 `import-npc-types` gives every one-body creature of the world database that `npc` lacks its type
 from its displays, as provenance `display`, and never changes a row that exists: the vendors,
 guards and trainers with no lines greet the player too. It also writes `npc_bark_creature`, the
@@ -154,11 +156,12 @@ each muted set's pools and each creature's set, which the addon plays by; each t
 type-known creature and the default flavors, for a creature whose set is unknown; and the game's
 files to mute. A mute is global, silencing a file for every NPC whose set holds it, so a set is
 taken, its files muted and its NPCs given ours, only when each kind it plays has a bark with
-audio, every other set holding one of its files is taken too, and its race-gender is whole: every
-set of it the game types is taken, because an NPC the pack does not know is matched by its body
-alone and plays its race-gender's default. A set typed on `/barks` is exempt from that last rule,
-since the game has no unknown NPC of its type to guess, so Thrall's set is muted as soon as his
-clips are voiced, whatever the orc males' state.
+audio in the type it is read by, every other set holding one of its files is taken too, and its
+race-gender is whole: every set of it the game types is taken, because an NPC the pack does not
+know is matched by its body alone and plays its race-gender's default. A set its creatures name
+the type of is exempt from that last rule, since the game has no unknown NPC of it to guess. An
+NPC of a taken set whose own type differs plays its own type's barks once each kind has one with
+audio (`BarkSetByNPCID` then names `{setId}:{type}`), and the set's until then.
 
 ## Usage
 

@@ -29,12 +29,14 @@ local VO = stub.LoadQuests(QUESTS, SPOKEN)
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
     SoundLengthLookupByFileName = { ["gossip-hash"] = 3, ["n1-orc-v1"] = 1.5, ["n2-orc-v1"] = 1,
-        ["n3-orc-v1"] = 1, ["n5-orc-v1"] = 1 },
+        ["n3-orc-v1"] = 1, ["n5-orc-v1"] = 1, ["n1-nathrezim-v1"] = 1 },
     GossipLookupByNPCID = { [3052] = { ["Hail."] = "gossip-hash" } },
     BarkPoolsBySet = { [124] = { greeting = { "n1-orc-v1", "n5-orc-v1" }, farewell = { "n2-orc-v1" },
-        pissed = { "n3-orc-v1" } } },
+        pissed = { "n3-orc-v1" } },
+        -- An NPC of its own type in set 124 plays that type's barks of the set's clips.
+        ["124:nathrezim-male"] = { greeting = { "n1-nathrezim-v1" }, farewell = {}, pissed = {} } },
     -- Jayka plays a shopkeeper's set; 3776 is a named NPC's own, never muted.
-    BarkSetByNPCID = { [3052] = 124, [4100] = 3776 },
+    BarkSetByNPCID = { [3052] = 124, [4100] = 3776, [2425] = "124:nathrezim-male" },
     BarkPoolsByType = { ["orc-female-standard"] = { greeting = { "n1-orc-v1" }, shop = { "n5-orc-v1" },
         farewell = { "n2-orc-v1" }, pissed = { "n3-orc-v1" } } },
     BarkMuteFiles = { 557764, 557771 },
@@ -206,6 +208,19 @@ _G.ImmersionFrame = { IsVisible = function() return false end }
 stub.Advance(1)
 Expect("a fading dialog still ends the visit with a goodbye", Bark("n2-orc-v1"), true)
 _G.ImmersionFrame = nil
+stub.Advance(15)
+
+-- An NPC whose type differs from its set's greets in its own type's voice.
+Reset()
+world.npcName, world.npcGUID = "Varimathras", "Creature-0-0-0-0-2425-0"
+VO.Addon.db.profile.Audio.GreetingFirst = true
+stub.ShowGossip("Hail.")
+stub.FireEvent("GOSSIP_SHOW")
+stub.Advance(0.1)
+Expect("an NPC of its own type plays its own type's bark", Bark("n1-nathrezim-v1"), true)
+VO.Addon.db.profile.Audio.GreetingFirst = false
+Spoken:StopAll()
+CloseAll()
 stub.Advance(15)
 
 -- A named NPC greets in a set of its own, which is never muted.

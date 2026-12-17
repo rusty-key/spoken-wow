@@ -2,11 +2,10 @@
 
 Inputs are voice/npc-sounds.json (make npc-sounds: every NPCSounds row's clips by kind, and the
 type that reads the row) and a transcript of the clips by file id, made locally from the game's
-audio, which never enters the repo or the database. corpus_db.import_barks writes the result.
+audio, which never enters the repo or the database. corpus_db.import_barks writes both, and the
+database writes the barks each type wants (npc_bark_fill, migration 0162).
 """
 from __future__ import annotations
-
-from typing import Callable
 
 from tts_cli.naming import parse_bark_type
 
@@ -32,37 +31,3 @@ def set_rows(sets: dict) -> list[dict]:
         rows.append({"setId": int(set_id), "race": race, "gender": gender, "flavor": flavor,
                      **{kind: sorted(row[kind]) for kind in KINDS}})
     return sorted(rows, key=lambda row: row["setId"])
-
-
-def bark_rows(sets: list[dict], transcripts: dict,
-              voiced: Callable[[str, str, str | None], bool]) -> list[dict]:
-    """One bark per game file per type, for every typed set whose type a voice reads and every
-    file with a transcript. A file two sets of a type share is one bark, of its first kind."""
-    barks = {}
-    for row in sets:
-        type_ = (row["race"], row["gender"], row["flavor"])
-        if not row["race"] or not voiced(*type_):
-            continue
-        for kind in KINDS:
-            for game_file in row[kind]:
-                text = transcripts.get(str(game_file))
-                key = (game_file, *type_)
-                if text is None:
-                    continue
-                if key in barks and barks[key]["kind"] != kind:
-                    print(f"  {game_file} is a {barks[key]['kind']} and a {kind} of "
-                          f"{'-'.join(filter(None, type_))}; kept as {barks[key]['kind']}")
-                barks.setdefault(key, {"gameFile": game_file, "race": type_[0],
-                                       "gender": type_[1], "flavor": type_[2], "kind": kind,
-                                       "text": text})
-    return list(barks.values())
-
-
-def decide_bark(current: dict | None, text: str) -> str:
-    """'insert' a new bark, 'skip' it, or record a new 'version'. An edited bark is never replaced:
-    an import that could overwrite a correction is one nobody dares run."""
-    if current is None:
-        return "insert"
-    if current["origin"] == "edited" or current["originalText"] == text:
-        return "skip"
-    return "version"
