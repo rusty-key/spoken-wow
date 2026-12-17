@@ -24,10 +24,14 @@ const A_SHA = "a".repeat(64);
 const B_SHA = "b".repeat(64);
 const C_SHA = "c".repeat(64);
 const OGG_SHA = "e".repeat(64);
+const R_SHA = "9".repeat(64);
+const OLD_SHA = "8".repeat(64);
+const GONE_SHA = "7".repeat(64);
 const ROOT = join(dirname(SOUNDS), "../..");
 let lang;
 let a;
 let b;
+let actors;
 
 before(() => {
   if (!seed) return;
@@ -35,12 +39,17 @@ before(() => {
   lang = seed.language();
   a = seed.team(lang);
   b = seed.team(lang, { packName: "slug" });
+  actors = seed.team(lang, { packName: "slug", kind: "va" });
   seed.onCleanup(`delete from "entity_name" where "lang" = ${lit(lang)}`);
   seed.onCleanup(`delete from "quest_line" where "lang" = ${lit(lang)}`);
 
+  // And the voice actors' newest recording of it, an older one and a newer one removed beside it.
   const both = (take) => {
     seed.take({ ...take, team: a.id, sha256: A_SHA });
     seed.take({ ...take, team: b.id, sha256: B_SHA });
+    seed.recording({ ...take, team: actors.id, sha256: OLD_SHA, credit: "Old", version: 1 });
+    seed.recording({ ...take, team: actors.id, sha256: R_SHA, credit: "Ada", version: 2 });
+    seed.recording({ ...take, team: actors.id, sha256: GONE_SHA, credit: "Gone", version: 3, deleted: true });
   };
   both({ source: "readables", lang, file: "b-1", lineId: "b:1" });
 
@@ -95,7 +104,53 @@ for (const section of ["readables", "quests", "bosses"]) {
   test(`a ${section} build outside a release lists the plain team's take`, { skip }, () => {
     assert.deepEqual(listing(section, null), [`blobs/takes/${A_SHA}`]);
   });
+
+  test(`a voice actor team's ${section} release lists its newest recording not removed`, { skip }, () => {
+    assert.deepEqual(listing(section, actors), [`blobs/recordings/${R_SHA}`]);
+  });
 }
+
+test("a voice actor team's release points each recorded line at its recording's Ogg", { skip }, async () => {
+  const archive = createServer((_request, response) => response.writeHead(200, { "content-length": "10" }).end());
+  await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));
+  const selected = join(mkdtempSync(join(tmpdir(), "selected-")), "takes.json");
+  encoded("readables", R_SHA);
+  try {
+    const env = {
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: actors.id,
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, SPOKEN_SELECTED_TAKES: selected,
+    };
+    await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], { env });
+    assert.deepEqual(JSON.parse(readFileSync(selected, "utf8")), { "b-1": { version: 2, sha256: R_SHA } });
+    const sounds = join(ROOT, "build", "readables", lang, "Sounds");
+    assert.equal(readFileSync(join(sounds, "b-1.ogg"), "utf8"), `spoken-clip-pointer encodings/${OGG_SHA} 7\n`);
+  } finally {
+    archive.close();
+    removeBuild("readables");
+  }
+});
+
+test("a release whose recordings are in a team's own bucket needs a site's archive route", { skip }, async () => {
+  const { sql, lit } = seed;
+  const [backend] = sql(`insert into "storage_backend" ("teamId", "label", "provider", "endpoint", "bucket", "accessKeyId", "secretSealed")
+    values (${lit(actors.id)}, 'test', 'r2', 'https://bucket.invalid', 'team-test', 'key', 'sealed') returning "id"`)[0];
+  sql(`insert into "archive_object" ("prefix", "sha256", "backendId", "teamId") values ('recordings', ${lit(R_SHA)}, ${lit(backend)}, ${lit(actors.id)})`);
+  encoded("readables", R_SHA);
+  const env = {
+    PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: actors.id,
+    SPOKEN_ARCHIVE_URL: "https://archive.invalid/",
+  };
+  try {
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], { env }),
+      (error) => /kept in their team's own bucket/.test(error.stderr),
+    );
+  } finally {
+    sql(`delete from "archive_object" where "backendId" = ${lit(backend)}`);
+    sql(`delete from "storage_backend" where "id" = ${lit(backend)}`);
+    removeBuild("readables");
+  }
+});
 
 test("a release's pointers record the takes they hold, by version and hash", { skip }, async () => {
   // The archive's address, answering every take's size, as the bucket would.
@@ -281,5 +336,41 @@ test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, it
       // Another run's lengths are still there.
     }
     removeBuild("readables");
+  }
+});
+
+test("a quests line whose team deleted a piece from its own bucket ships whole, though its clip is in ours", { skip }, async () => {
+  const { sql, lit } = seed;
+  const encoded = "d".repeat(64);
+  const [first, second] = ["3".repeat(64), "4".repeat(64)];
+  sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', ${lit(encoded)}, 10, 9)`);
+  sql(`insert into "take_pieces" ("source", "sha256", "profile", "method", "encodedSha256s", "bytes", "lengthsSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', 'times', array[${lit(first)}, ${lit(second)}], '{6, 4}', '{5.25, 3.75}')`);
+  // The pieces were cut after the team brought its bucket; the whole clip stayed in ours.
+  const [backend] = sql(`insert into "storage_backend" ("teamId", "label", "provider", "endpoint", "bucket", "accessKeyId", "secretSealed")
+    values (${lit(b.id)}, 'test', 'r2', 'https://bucket.invalid', 'team-test', 'key', 'sealed') returning "id"`)[0];
+  sql(`insert into "archive_object" ("prefix", "sha256", "backendId", "teamId") values ('encodings', ${lit(second)}, ${lit(backend)}, ${lit(b.id)})`);
+  // The team deleted the second piece: the site answers 404 for it alone.
+  const archive = createServer((request, response) =>
+    response.writeHead(request.url.endsWith(second) ? 404 : 200, { "content-length": "10" }).end());
+  await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));
+  const out = join(ROOT, "build", "quests", lang, "audio");
+  try {
+    const env = {
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id, SPOKEN_PIECES: "1",
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/api/archive/`,
+    };
+    await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
+    const [stem] = Object.keys(JSON.parse(readFileSync(join(out, "durations.json"), "utf8")));
+    assert.match(readFileSync(join(out, `${stem}.ogg`), "utf8"), new RegExp(`encodings/${encoded} 10`));
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "pieces.json"), "utf8")), {});
+  } finally {
+    archive.close();
+    sql(`delete from "archive_object" where "backendId" = ${lit(backend)}`);
+    sql(`delete from "storage_backend" where "id" = ${lit(backend)}`);
+    sql(`delete from "take_pieces" where "sha256" = ${lit(B_SHA)}`);
+    sql(`delete from "take_encoding" where "sha256" = ${lit(B_SHA)}`);
+    removeBuild("quests");
   }
 });

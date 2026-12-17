@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { S } from '../strings'
 import { IconChevron } from './Icons'
 
@@ -39,16 +39,18 @@ export function Switch({
   checked,
   onChange,
   label,
-  text
+  text,
+  disabled = false
 }: {
   checked: boolean
   onChange: (value: boolean) => void
   label: string
   text?: string
+  disabled?: boolean
 }): ReactNode {
   return (
     <label className="switch">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className="switch-track" aria-hidden="true" />
       <span className="switch-copy">
         <span className="switch-label">{label}</span>
@@ -56,6 +58,21 @@ export function Switch({
       </span>
     </label>
   )
+}
+
+/** Closes an open popover on a click outside `root`. */
+export function useDismiss(root: RefObject<HTMLElement | null>, open: boolean, close: () => void): void {
+  // Read at click time: an inline `close` is new each render and would re-subscribe the listener every time.
+  const latest = useRef(close)
+  latest.current = close
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent): void => {
+      if (!root.current?.contains(e.target as Node)) latest.current()
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open, root])
 }
 
 export interface MenuItem {
@@ -72,15 +89,9 @@ export function Menu({ label, icon, items, className = '' }: { label: string; ic
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
 
+  useDismiss(root, open, () => setOpen(false))
   useEffect(() => {
-    if (!open) return
-    const first = root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
-    first?.focus()
-    const onDown = (e: MouseEvent): void => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    if (open) root.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
   }, [open])
 
   const onKey = (e: React.KeyboardEvent): void => {

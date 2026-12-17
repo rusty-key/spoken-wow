@@ -113,7 +113,7 @@ export default function PlayerWordsEditor({
     setBusy(true);
     setError(null);
     const body = next && { m: formsOf(next, "m"), f: formsOf(next, "f"), quantity: next.quantity };
-    const result = await send(withLang(lang, "/api/languages/player-words"), "PUT", { words: body });
+    const result = await send(withLang({ lang, team: null }, "/api/languages/player-words"), "PUT", { words: body });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     if (!next) setWords(draftOf(defaults));

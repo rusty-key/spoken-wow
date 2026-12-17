@@ -23,7 +23,7 @@ export default function FollowBox({ lang, initial }: { lang: Lang; initial: Foll
     setBusy(true);
     setError(null);
     try {
-      const next = await send<FollowState & { outcome?: string }>(withLang(lang, "/api/listen/follow"), { method, body });
+      const next = await send<FollowState & { outcome?: string }>(withLang({ lang, team: null }, "/api/listen/follow"), { method, body });
       setWaiting(next.outcome === "wait");
       setState(next);
     } catch (err) {

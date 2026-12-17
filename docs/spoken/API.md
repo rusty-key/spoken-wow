@@ -55,7 +55,7 @@ A player with an older Spoken then sees your addon without the feature rather th
 | `feature` | |
 |---|---|
 | `"story:<kind>"` | A kind of story whose module is installed and has registered: `"story:instance"`, `"story:boss"`, `"story:quest"`. |
-| `"stories"`, `"captions"`, `"callbacks"`, `"log"`, `"narrators"`, `"text-packs"`, `"interface-packs"` | The sections of this page. |
+| `"stories"`, `"captions"`, `"callbacks"`, `"log"`, `"narrators"`, `"text-packs"`, `"interface-packs"`, `"content-packs"` | The sections of this page. |
 
 and false for anything else, a name it does not know included. `"log"` means the log calls
 exist; `HasLog()` says whether the log does, with Spoken Developer installed. A name, once listed, is never
@@ -63,17 +63,18 @@ taken away.
 
 ### Mistakes
 
-A registration with the wrong kind of value (`RegisterCallback`, `AddLogSource`,
+A registration with the wrong kind of value (`RegisterCallback`, `AddGate`, `AddLogSource`,
 `AddDiagnostics`) raises an error at your line, so you find it while writing the addon rather
 than when Spoken later calls what you handed it. A query with the wrong kind of value answers
-false or nil and never raises. `RegisterText` and `RegisterInterfaceStrings` are the exception:
+false or nil and never raises. `RegisterText`, `RegisterInterfaceStrings` and `RegisterContent` are the exception:
 they answer false, so a pack never breaks a login.
 
 ### Tables Spoken hands out
 
 `GetCaption`, `GetNowPlaying` and the events hand you Spoken's own tables, the same ones the
 queue and the captions use, because they are read every frame or compared by identity. Read
-them and never change them. `SplitCaption` and `CaptionWords` return new tables, yours to keep.
+them and never change them. `GetQueue` returns a new table holding those same clips.
+`SplitCaption`, `CaptionWords` and `WordMarks` return new tables, yours to keep.
 `Spoken.ADDON_VERSION` is Spoken's release (`"3.13.1"`), for a log line; never compare it to
 decide what to call.
 
@@ -155,22 +156,49 @@ To mark the same words in your own copy of the line, split it with `SplitCaption
 ([DIALOGUEUI-BRIDGE.md](../quests/DIALOGUEUI-BRIDGE.md)), and [CAPTIONS.md](CAPTIONS.md) says how
 the captions time the words.
 
+### Marking the line in your own window
+
+`Spoken:WordMarks()` returns the matching the captions use, in a new table of the calls below
+(call it once and keep the table), for a window that shows the line in
+its own words, with a name in front or a hint after. You hand it the window's paragraphs, draw
+what it returns, and put your text back when the line ends. A paragraph is `{ text, words }`:
+its text as your window shows it, and its words from `SplitCaption(text)` passed through
+`MarkLinks`.
+
+| Call | Returns |
+|---|---|
+| `Marks.MarkLinks(text, words)` | `words`, those inside a link flagged so they are never lit or cut. |
+| `Marks.Align(words, paragraphs)` | `map, span`: the caption's `words` matched to the paragraphs, and the paragraphs matched, `{ first, last }`. `nil` where too few words match: the window shows something else. Keep `map` as it is, for the calls below. |
+| `Marks.Pick(map, index)` | `lit, neighbor`: the pair to light for caption word `index`. `nil` where the window has no word for it. |
+| `Marks.Cut(caption, map, span, paragraphs)` | `p, byte`: how far the line is typed out, paragraph and last byte shown. `nil` for all of it. |
+| `Marks.Spans(map, paragraphs, lit, neighbor)` | The lit words, by paragraph, for `Want`. |
+| `Marks.Want(para, p, span, cutP, cutByte, spans, color)` | The text paragraph `p` should show: typed out to `cutByte` of `cutP`, its lit words in `color`. `cutP` nil shows it whole. |
+| `Marks.ColorFor(r, g, b)` | The mark's colour on text drawn in `r, g, b`: gold on pale text, deep red on dark. |
+| `Marks.ON_DARK`, `Marks.ON_LIGHT` | The mark's colour on a dark background and on a light one, for a window that knows its page rather than its text colour. |
+
 ## The queue
 
 | Call | Returns |
 |---|---|
 | `Spoken:GetNowPlaying()` | The clip speaking or paused, or `nil`. A line held at the head, waiting on a gate such as combat, makes no sound and is not returned. |
+| `Spoken:GetQueue()` | The lines queued, head first, in a new table: changing it changes nothing. The clips are Spoken's own. |
 | `Spoken:GetQueueSize()` | `integer`: lines queued, the head included. |
 | `Spoken:IsPlaying(clip?)` | `boolean`: whether a line is speaking; with `clip`, whether that one is. |
 | `Spoken:IsPaused()` | `boolean`: whether the player paused. It stays paused across a reload. |
 | `Spoken:Pause()` | `boolean`: false where already paused. The client has no seek, so the line stops and `Resume` replays it from the start. |
 | `Spoken:Resume()` | `boolean`: false where not paused. |
+| `Spoken:GetSentences(clip)` | A queued line's sentences, in order, as `{ start, finish }` shares of the line on the scale of the caption's `progress`; `nil` where its pack does not keep it as sentences, so Resume can only replay it from its start. |
+| `Spoken:PlayFromSentence(clip, index)` | `boolean`: plays the line speaking or paused from its sentence `index`, as for a page of your window turned to before the voice reached it, or back to. False where the line has no sentences, `index` is not one of them, or `clip` is not the line at the head or a gate holds it. |
+| `Spoken:HoldAfter(clip, index)` | `boolean`: pauses the line once its sentence `index` has been spoken, so `Resume` plays on from the next, as for a page of your window that ends there. One hold per line, used once; `nil` takes it off. False where the line has no sentences, `index` is its last or not one of them, or the voice is past it. |
 | `Spoken:Skip()` | `boolean`: ends the line at the head, speaking or held, and goes on. False where nothing was skipped, and for a line the client gave no handle to stop, which plays on. |
+| `Spoken:Remove(clip)` | `boolean`: takes `clip` out of the queue, as the player does from the queue menu; a line speaking stops and the next plays. False where `clip` is not queued, and for a line speaking that the client gave no handle to stop, which plays on. |
 | `Spoken:Previous()` | `boolean`: replays the line before the current one, or the last line heard once the queue is empty. False where there is none. |
 | `Spoken:CanPrevious()` | `boolean`: whether `Previous` has a line to go back to. |
 | `Spoken:GetWaitingCount()` | `integer`: lines waiting behind the head. |
 | `Spoken:GetHeldReason(clip)` | Why `clip` waits at the head without speaking, such as combat, in the player's language; nil where nothing holds it. |
 | `Spoken:StopAll()` | Stops and clears every line of every source, and unpauses. A line speaking that the client gave no handle to stop stays and plays to its end. |
+| `Spoken:AddGate(fn)` | Holds a queued line while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. Asked about every queued line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for the session. Any other true value reads as "waiting", and a gate that raises holds nothing. |
+| `Spoken:Recheck(gate)` | `boolean`: asks your `gate`, the function you gave `AddGate`, again after it changed its mind; gates are otherwise asked only before a line starts. A line speaking that it now holds stops and waits at the head while one no gate holds plays; a line it let go plays if nothing is speaking and the player has not paused. Other gates are not asked about the line speaking. True where a speaking line was stopped; false for anything but a function. |
 
 ### Clips
 
@@ -179,7 +207,7 @@ Spoken's own clip tables; read them, never change them. These fields are Public:
 
 | Field | |
 |---|---|
-| `key` | `string`, unique within its source (`"q:33:accept"`). |
+| `key` | `string`, unique within its source. On a `quests` line it is the name of the sound file that plays, without its extension (`"33-accept"`), the name voice packs list the line under. A recording made for the player's sex or the giver's own voice has its own name (`"f-33-accept"`). |
 | `source.key` | `"quests"`, `"places"`, `"readables"` or `"bosses"`. |
 | `source.title` | The part's name as Spoken's page shows it. |
 | `length` | Seconds, or nil. |
@@ -189,6 +217,7 @@ Spoken's own clip tables; read them, never change them. These fields are Public:
 | `present.transcript` | The words read. May be nil. |
 | `present.portrait.creatureID` | The creature speaking, where the line has one. May be nil. |
 | `story` | `{ kind, id }` as on the caption. |
+| `book` | On a `readables` line, `{ id, page }`: the book and the page number the line starts on. With Read Book as One Line on, one line reads on to the end of the book. |
 
 Every other field belongs to the module that queued the clip.
 
@@ -198,6 +227,28 @@ Every other field belongs to the module that queued the clip.
 `"readables"` or `"bosses"`) switched on in Spoken's settings. A part never switched off is on,
 whether its module is installed or not, so check `HasStory` before offering a story. Anything
 but a string answers false.
+
+`Spoken:ShowsPlayButtons(place)` is whether the player wants Play buttons in `place`:
+`"tracker"` (any quest tracker) or `"quest-log"`, as chosen under Show Play Button on the
+Quests page. A tracker or quest log that draws its own Play button for Spoken's quest lines
+checks it as well as `IsPartOn("quests")`, and redraws on `PLAY_BUTTONS_SWITCHED`. A place the
+player never switched off is shown, Spoken Quests installed or not. Anything but a string
+answers false.
+
+## Books
+
+For an addon with its own book window or library, over the game's book window or apart from it.
+Spoken Readables answers these; without it they answer `nil`, `0` or nothing. A book's id is a
+number, or a string (`"n…"`) for a book only players' clients have shown.
+
+| Call | Returns |
+|---|---|
+| `Spoken:GetBookPage()` | The page on the game's book window: `{ book, page, pages, title, reading }`, `reading` being whether a page of this book is queued or speaking. A new table each call. `nil` with no book open or a page Spoken does not know. |
+| `Spoken:ReadBookFrom(page, book?)` | Reads `book` (the open one by default) from its page number `page` on, as its Play button does from there: behind the line speaking, what was queued of it taken out first. Returns how many pages are queued, `0` where nothing can be read. |
+| `Spoken:StopBook(book?)` | Takes `book`'s pages out of the queue, or every book's with `nil`. Other lines stay. |
+| `Spoken:FindBook(title, firstPage?)` | The id of the book Spoken knows by `title` (case and outer spaces aside) as the game's book window shows it in the player's language, for a book you keep by its title and words, as a library does; `nil` where Spoken has none. Where several share the title, the one whose first page is `firstPage`, its text as the book window showed it. |
+| `Spoken:IsReadingBook(book)` | Whether a page of `book` is queued or speaking. |
+| `Spoken:SetBookButtonsHidden(hidden)` | Hides Spoken's Play and Open in the Compendium on the game's book window while your window covers it; `false` gives them back, and so does the book window closing, so hide them each time a book opens. |
 
 ## Events
 
@@ -220,6 +271,7 @@ not a handle.
 | `CLIP_DROPPED` | `clip, reason` | Spoken took a queued line out itself, unheard. `reason` is `"queue-limit"`, `"outranked"`, `"missing"` (the client could not play the file), `"refused"`, or a module's own word. |
 | `QUEUE_EMPTY` | none | The last line left the queue. |
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
+| `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |
 | `SPEAKER_CHANGED` | `clip` | Spoken knows more of who speaks a queued line (`GetSpeaker`). |
 
 Spoken fires other events for its modules (`SOURCE_REGISTERED`, `CONTRIBUTE_SETTINGS_CHANGED`,
@@ -279,16 +331,19 @@ your rows with them only:
 If the player removes your addon, Spoken shows its Small Window. Their choice is kept and comes
 back with the addon.
 
-## Text packs and interface packs
+## Text, interface and content packs
 
 | Call | Returns |
 |---|---|
 | `Spoken:RegisterText(code, section, data)` | `boolean`: whether the words were kept. A text pack's words of `section` (`"quests"`, `"readables"`, `"bosses"` or `"places"`) in the language `code`. Kept only where `code` is the player's Text Language; English is never kept. |
 | `Spoken:RegisterInterfaceStrings(code, module, strings)` | `boolean`: whether they were kept. An interface pack's strings for `module` (`"Spoken"`, `"Quests"`, `"Places"`, `"Readables"`, `"Bosses"` or `"Developer"`), keyed as that module's English. Kept only where `code` is the session's Interface Language. |
 
-Both return false, and raise nothing, for a value of the wrong kind, so a pack never breaks a
-login. What the tables hold is in [TEXT-PACKS.md](../contributors/TEXT-PACKS.md) and
-[INTERFACE-PACKS.md](../contributors/INTERFACE-PACKS.md).
+| `Spoken:RegisterContent(section, data)` | `boolean`: whether any of it was taken. A content pack's tables of `section` (`"dungeons"`, `"bosses"`, `"readables"` or `"places"`), merged by id over Spoken's own and every other pack's. |
+
+All three return false, and raise nothing, for a value of the wrong kind, so a pack never breaks a
+login. What the tables hold is in [TEXT-PACKS.md](../contributors/TEXT-PACKS.md),
+[INTERFACE-PACKS.md](../contributors/INTERFACE-PACKS.md) and
+[CONTENT-PACKS.md](../contributors/CONTENT-PACKS.md).
 
 ## The debug log
 

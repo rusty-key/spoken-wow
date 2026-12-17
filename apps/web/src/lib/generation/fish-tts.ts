@@ -5,15 +5,12 @@
  * transcript, so nothing has to exist in the spending account first. That is also why the
  * body is msgpack -- fish.audio takes inline references only as msgpack, never JSON.
  *
- * Several speakers are one request, not several: the turns are joined with fish.audio's
- * `<|speaker:N|>` tags and it returns one file.
- *
- * Several paragraphs are several requests. fish.audio's S2 models fill a paragraph break
- * with a sound nobody wrote -- a laugh, a moan, a mumble -- in roughly a third of takes, and
- * flattening the break removes the sound and the pause with it: fish.audio pauses no longer
- * there than at any full stop, and neither [pause] nor [long pause] changes that. So each
- * paragraph is spoken on its own and the parts are joined with a silence of our choosing
- * (stitch.ts, which re-encodes, so the result measures right).
+ * Each paragraph of each voice is its own request. fish.audio's S2 models fill a paragraph
+ * break or a `<|speaker:N|>` change with a sound nobody wrote: a laugh, a sob or a moan.
+ * Flattening a break drops its pause too, and no [pause] tag brings it back, so the parts are
+ * joined with a silence of our choosing (stitch.ts re-encodes, so the result measures right).
+ * The S3 models pause at a paragraph break as a reader would, so only a change of voice cuts
+ * their requests.
  *
  * Every request goes to the timed endpoint, which says when each word starts at no extra cost.
  */
@@ -22,17 +19,32 @@ import { encode } from "@msgpack/msgpack";
 import { fishConfig, type FishOptions } from "@/lib/voices/fish";
 
 import { classifyFish, failure, fishMessage, type Failure } from "./errors";
+import { isS3FishModel } from "./layout";
 import { PARAGRAPH_BREAK } from "./speakers/shape";
 import { stitchMp3 } from "./stitch";
 import { wordStarts, type WordStart } from "./word-times";
 
 /**
- * The silence between two paragraphs, in seconds.
+ * The silence between two parts on the S2 models, in seconds, which cut at every paragraph break
+ * and every change of voice. It is a paragraph's pause too, so it stays well over the 0.47 s a
+ * full stop inside a paragraph pauses.
  *
  * fish.audio leaves about 0.06 s of silence at the start of a take and none at the end, so
- * this is very nearly the pause heard. A full stop inside a paragraph pauses about 0.47 s.
+ * this is very nearly the pause heard.
  */
-export const PARAGRAPH_PAUSE_SEC = 0.9;
+export const JOIN_PAUSE_SEC = 0.9;
+
+/**
+ * The silence at a change of voice on the S3 models. S3 reads a paragraph break itself, so this
+ * is only ever a change of voice. Chosen by ear on three NPC-and-narrator lines: 0.9 s dragged,
+ * 0.5 s marked the hand-over. Separate requests rather than one with `<|speaker:N|>`, which S3
+ * also speaks cleanly, because a pause tag there sets no length.
+ */
+export const S3_JOIN_PAUSE_SEC = 0.5;
+
+function joinPause(settings: FishSettings): number {
+  return isS3FishModel(settings.model) ? S3_JOIN_PAUSE_SEC : JOIN_PAUSE_SEC;
+}
 
 /** 10-30 seconds of one voice, and exactly what is said in it. */
 export type FishReference = { audio: Buffer; text: string };
@@ -101,25 +113,46 @@ export type FishSpeechResult =
     }
   | { ok: false; failure: Failure };
 
+type Turn<S> = { text: string; speaker: S };
+
 /**
- * The request as one request per paragraph, in order.
- *
- * A turn with a break in it is cut there, so a paragraph may hold the ends of several turns.
- * Each part carries only the references its own turns use, renumbered from 0, because
- * fish.audio reads `<|speaker:N|>` against the references it is sent, and a part spoken by
- * one voice is then sent bare, as a single-speaker line always is.
+ * Cut at every change of speaker and, unless `whole` (the S3 models), every paragraph break, so
+ * one turn may span several parts.
  */
-export function paragraphs(request: FishSpeechRequest): FishSpeechRequest[] {
-  const parts: FishSpeechRequest["turns"][] = [[]];
-  for (const turn of request.turns) {
-    turn.text.split(PARAGRAPH_BREAK).forEach((piece, i) => {
-      if (i > 0) parts.push([]);
+function splitTurns<S>(turns: Turn<S>[], whole = false): Turn<S>[][] {
+  const parts: Turn<S>[][] = [[]];
+  for (const turn of turns) {
+    (whole ? [turn.text] : turn.text.split(PARAGRAPH_BREAK)).forEach((piece, i) => {
+      const current = parts[parts.length - 1];
+      const last = current[current.length - 1];
+      if (i > 0 || (last && last.speaker !== turn.speaker)) parts.push([]);
       const text = piece.trim();
       if (text) parts[parts.length - 1].push({ text, speaker: turn.speaker });
     });
   }
-  return parts
-    .filter((turns) => turns.length > 0)
+  return parts.filter((part) => part.length > 0);
+}
+
+/**
+ * A request that ends in a colon is read as more to come, and fish.audio speaks words nobody
+ * wrote after it ("¿Qué?").
+ */
+const CLOSING_COLON = /[:：]$/;
+
+export function endsPartWithColon<S>(turns: Turn<S>[]): boolean {
+  return splitTurns(turns).some((part) => CLOSING_COLON.test(part[part.length - 1].text));
+}
+
+function closed<S>(part: Turn<S>[]): Turn<S>[] {
+  const last = part[part.length - 1];
+  const text = last.text.replace(CLOSING_COLON, (colon) => (colon === ":" ? "." : "。"));
+  return [...part.slice(0, -1), { ...last, text }];
+}
+
+/** Each part carries only its own voice's reference, renumbered from 0, so it is sent bare. */
+export function requestParts(request: FishSpeechRequest): FishSpeechRequest[] {
+  return splitTurns(request.turns, isS3FishModel(request.settings.model))
+    .map(closed)
     .map((turns) => {
       const used = [...new Set(turns.map((turn) => turn.speaker))];
       return {
@@ -131,7 +164,7 @@ export function paragraphs(request: FishSpeechRequest): FishSpeechRequest[] {
 }
 
 /**
- * The line, spoken: one request per paragraph, one after another, joined into one mp3.
+ * The line, spoken one part after another and joined into one mp3.
  *
  * In turn rather than at once, because fish.audio limits the requests an account has in
  * flight and the batch's concurrency is already set to that limit. Any part failing fails the
@@ -145,8 +178,9 @@ export async function fishSpeech(
   request: FishSpeechRequest,
   options: FishOptions & { stitch?: typeof stitchMp3 } = {},
 ): Promise<FishSpeechResult> {
-  const parts = paragraphs(request);
+  const parts = requestParts(request);
   if (parts.length <= 1) return speakOnce(parts[0] ?? request, options);
+  const pause = joinPause(request.settings);
 
   const audio: Buffer[] = [];
   let bytes = 0;
@@ -157,7 +191,7 @@ export async function fishSpeech(
     audio.push(spoken.audio);
     bytes += spoken.bytes;
     if (timing && spoken.timing) {
-      const offset = timing.durationSec + (i > 0 ? PARAGRAPH_PAUSE_SEC : 0);
+      const offset = timing.durationSec + (i > 0 ? pause : 0);
       for (const word of spoken.timing.words) timing.words.push({ word: word.word, start: word.start + offset });
       timing.durationSec = offset + spoken.timing.durationSec;
     } else {
@@ -165,7 +199,7 @@ export async function fishSpeech(
     }
   }
   try {
-    const joined = await (options.stitch ?? stitchMp3)(audio, PARAGRAPH_PAUSE_SEC);
+    const joined = await (options.stitch ?? stitchMp3)(audio, pause);
     return { ok: true, audio: joined, bytes, timing };
   } catch (error) {
     return {

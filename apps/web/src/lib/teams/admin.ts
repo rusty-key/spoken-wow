@@ -9,10 +9,11 @@ import { recordActivities, recordActivity, type ActivityEvent } from "@/lib/acti
 import { addGrants, OtherTeamError, userByEmail } from "@/lib/grants/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { setEnabledOn } from "@/lib/languages/store";
-import type { Capability } from "@/lib/permissions";
+import type { Capability, TeamKind } from "@/lib/permissions";
 
 import type { Settings } from "./found";
 
+import { addressable } from "./place";
 import { isSlug } from "./slug";
 import { forgetTeams, plainTeamOf, TEAM_ORDER, type TeamId } from "./store";
 
@@ -24,6 +25,8 @@ export type TeamSummary = {
   ownStorage: boolean;
   /** Its releases need no review and its packs carry no team label (docs/platform/TEAMS.md). */
   official: boolean;
+  /** `va` for voice actors, who record their own lines; `ai` for a team that voices with generated audio. */
+  kind: TeamKind;
   /** The languages it voices, beside any other team of each. */
   langs: Lang[];
   /** English's first team, with its plain packs: every other team starts from it, so it is never deleted. */
@@ -52,16 +55,24 @@ export function checkSlug(slug: string): void {
   if (!isSlug(slug)) throw new TeamError("A team's slug is lowercase letters, digits and dashes, starting with a letter.");
 }
 
+/** For a team that may be a language's second: its slug is in its address, `/slug/lang/...`. */
+export function checkAddressable(slug: string): void {
+  checkSlug(slug);
+  if (!addressable(slug)) {
+    throw new TeamError(`A team's slug cannot be a page's name, so ${slug} will not do.`);
+  }
+}
+
 export async function listTeams(only?: TeamId): Promise<TeamSummary[]> {
   const id = [only ?? null];
   const [teams, langs, members, base] = await Promise.all([
     // Across teams: a team's runs are its own (row-level security).
     queryIn<{
-      id: TeamId; slug: string; name: string; ownStorage: boolean; official: boolean;
+      id: TeamId; slug: string; name: string; ownStorage: boolean; official: boolean; kind: TeamKind;
       deletingAt: Date | null; deleteError: string | null; delisted: number; delists: number;
     }>(
       ALL_TEAMS,
-      `select t."id", t."slug", t."name", t."ownStorage", t."official", t."deletingAt", t."deleteError",
+      `select t."id", t."slug", t."name", t."ownStorage", t."official", t."kind", t."deletingAt", t."deleteError",
               d."delisted", d."delists"
          from "team" t
          left join lateral (
@@ -109,14 +120,19 @@ export async function resolveAdmin(adminEmail: string | null): Promise<string | 
  * a language, and only their id is returned.
  */
 export async function createTeam(
-  input: { slug: string; name: string; adminEmail: string | null },
+  input: { slug: string; name: string; adminEmail: string | null; kind?: TeamKind },
   actorId: string,
 ): Promise<{ id: TeamId; adminId: string | null }> {
-  checkSlug(input.slug);
+  // It has no language yet, so it may join one as its second team.
+  checkAddressable(input.slug);
   const adminId = await resolveAdmin(input.adminEmail);
   const id = await withTeam(ALL_TEAMS, async (client) => {
     try {
-      const { rows } = await client.query<{ id: TeamId }>(`select new_team($1, $2) as "id"`, [input.slug, input.name]);
+      // Inserted with its kind: a team's kind is frozen once it exists.
+      const { rows } = await client.query<{ id: TeamId }>(
+        `insert into "team" ("slug", "name", "kind") values ($1, $2, $3) returning "id"`,
+        [input.slug, input.name, input.kind ?? "ai"],
+      );
       // Its audio goes to its own bucket, never our archive, unless a site admin lifts that. A site
       // owner made it, so it is official.
       await client.query(`update "team" set "ownStorage" = true, "official" = true where "id" = $1`, [rows[0].id]);
@@ -132,7 +148,7 @@ export async function createTeam(
 
 /** A refusal part way keeps the team and the languages it already joined, so its message says which. */
 export async function createTeamWithLangs(
-  input: { slug: string; name: string; adminEmail: string | null; langs: readonly Lang[] },
+  input: { slug: string; name: string; adminEmail: string | null; langs: readonly Lang[]; kind?: TeamKind },
   actorId: string,
 ): Promise<{ team: TeamSummary; joined: Lang[] }> {
   const { id, adminId } = await createTeam(input, actorId);
@@ -250,15 +266,23 @@ export async function joinLanguage(
   settings: Settings = "fresh",
   source?: TeamId,
 ): Promise<{ first: boolean; from: string | null; switchedOn: boolean }> {
-  const { rows: teams } = await client.query<{ teamId: TeamId; slug: string }>(
-    `select tl."teamId", t."slug" from "team_language" tl join "team" t on t."id" = tl."teamId"
+  const { rows: kinds } = await client.query<{ kind: TeamKind }>(`select "kind" from "team" where "id" = $1`, [team]);
+  // Voice actors record their own lines, so there are no voices, roster or settings to start from.
+  const voiced = kinds[0]?.kind !== "va";
+  const { rows: teams } = await client.query<{ teamId: TeamId; slug: string; kind: TeamKind }>(
+    `select tl."teamId", t."slug", t."kind" from "team_language" tl join "team" t on t."id" = tl."teamId"
       where tl."lang" = $1
       order by ${TEAM_ORDER}`,
     [lang],
   );
   if (teams.some((row) => row.teamId === team)) throw new TeamError(`That team already voices ${lang}.`, 409);
-  const from = settings === "copy" ? ((source ? teams.find((row) => row.teamId === source) : teams[0]) ?? null) : null;
-  if (settings === "copy" && source && !from) {
+  // Joining first switches the language on, and players would get packs holding only the lines
+  // somebody recorded.
+  if (!voiced && teams.length === 0) throw new TeamError("A voice actor team joins a language that already has a team.");
+  // A voice actor team has no voices or settings to start from; without an AI team the roster is English's.
+  const copyable = teams.filter((row) => row.kind !== "va");
+  const from = settings === "copy" && voiced ? ((source ? copyable.find((row) => row.teamId === source) : copyable[0]) ?? null) : null;
+  if (settings === "copy" && voiced && source && !from) {
     throw new TeamError(`The team to start from no longer voices ${lang}; reload and choose again.`, 409);
   }
   await client.query(`insert into "team_language" ("teamId", "lang") values ($1, $2)`, [team, lang]);
@@ -267,7 +291,7 @@ export async function joinLanguage(
   await client.query(`select pg_notify('spoken_team_language', $1)`, [lang]);
   if (from) {
     await client.query(`select copy_team_settings($1, $2, $3)`, [from.teamId, team, lang]);
-  } else {
+  } else if (voiced) {
     await client.query(`select copy_team_roster(team_of_lang($1), $2)`, [BASE_LANG, team]);
   }
   const first = teams.length === 0;

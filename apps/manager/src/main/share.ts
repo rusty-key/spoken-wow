@@ -168,6 +168,7 @@ export interface SendOptions {
   ledger?: ShareLedger
   games: GameInstall[]
   appVersion: string
+  contributionName?: string
   fetchImpl?: typeof fetch
   url?: string
   signal?: AbortSignal
@@ -275,7 +276,7 @@ export async function sendPending(opts: SendOptions): Promise<SendResult> {
       res = await doFetch(opts.url ?? SHARE_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'user-agent': `SpokenManager/${opts.appVersion}` },
-        body: JSON.stringify({ envelopes: chunk, installId: ledger.installId }),
+        body: JSON.stringify({ envelopes: chunk, installId: ledger.installId, name: opts.contributionName || undefined }),
         signal
       })
     } catch (err) {

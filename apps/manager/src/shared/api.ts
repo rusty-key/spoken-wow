@@ -9,6 +9,7 @@ export const CHANNELS = {
   removeGame: 'manager:games:remove',
   refreshCatalog: 'manager:catalog:refresh',
   refreshCommunity: 'manager:community:refresh',
+  packIcon: 'manager:pack-icon',
   statuses: 'manager:statuses',
   install: 'manager:install',
   uninstall: 'manager:uninstall',
@@ -17,12 +18,14 @@ export const CHANNELS = {
   pickFolder: 'manager:pick-folder',
   openPath: 'manager:open-path',
   openExternal: 'manager:open-external',
+  openDonation: 'manager:open-donation',
   openLogs: 'manager:open-logs',
   checkManagerUpdate: 'manager:updater:check',
   restartManager: 'manager:updater:restart',
   clearDownloads: 'manager:downloads:clear',
   shareNow: 'manager:sharing:send',
   resetShareId: 'manager:sharing:reset-id',
+  contributorStartView: 'manager:contributor:start-view',
   contributorView: 'manager:contributor:view',
   contributorSignIn: 'manager:contributor:sign-in',
   contributorSignOut: 'manager:contributor:sign-out',
@@ -98,6 +101,8 @@ export interface ManagerApi {
   /** Reads the community registry (ETag-cached). A pack installs, updates and uninstalls through
    *  the ordinary `install`/`uninstall`/`statuses` with the product id `community/<pack id>`. */
   refreshCommunity(force?: boolean): Promise<CommunityCatalog>
+  /** A voice pack's icon, by the hash its product carries, as a PNG data URL; null when there is none to show. */
+  packIcon(sha256: string): Promise<string | null>
   /** What is installed and what is new, for each product, on one game. */
   statuses(gameId: string): Promise<ProductStatus[]>
   /** Starts a download and install; the progress comes through `onJob`. Returns the job id. */
@@ -110,6 +115,8 @@ export interface ManagerApi {
   pickFolder(): Promise<string | null>
   openPath(path: string): Promise<void>
   openExternal(url: string): Promise<void>
+  /** Opens the donation page the channel lists for a voice pack, by its product id. */
+  openDonation(productId: string): Promise<void>
   openLogs(): Promise<void>
   /**
    * Asks for a newer manager now. Progress and failures come through `onUpdater`.
@@ -128,6 +135,8 @@ export interface ManagerApi {
   /** Gives this manager a new random id. */
   resetShareId(): Promise<void>
   /** The signed-in account and the stores' settings, with no secret in it. */
+  /** Reads no secret, so it cannot raise the keyring's dialog. */
+  contributorStartView(): Promise<ContributorView>
   contributorView(): Promise<ContributorView>
   contributorSignIn(email: string, password: string): Promise<ContributorView>
   contributorSignOut(): Promise<ContributorView>

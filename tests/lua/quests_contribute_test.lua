@@ -326,6 +326,17 @@ do
         SpokenEnv.Spoken.Contribute:Detemplate("尊贵的德鲁伊。"), "尊贵的$C。")
     Expect("gossip keeps the loose boundary it always had",
         SpokenEnv.Spoken.Contribute:Detemplate("你好，德鲁伊。"), "你好，$C。")
+    world.playerName = "风 木"
+    Expect("a Forever main name is swapped between punctuation, not inside a word",
+        SpokenEnv.Spoken.Contribute:Detemplate("暴风城的木头和死木部族。你好，风。"),
+        "暴风城的木头和死木部族。你好，$N。")
+    Expect("a page that writes the Forever name whole takes all of it",
+        SpokenEnv.Spoken.Contribute:Detemplate("你好，风 木！"), "你好，$N！")
+    world.playerName = "風 木"
+    Expect("...in 繁體 too",
+        SpokenEnv.Spoken.Contribute:Detemplate("暴風城的木頭。你好，風。"),
+        "暴風城的木頭。你好，$N。")
+    world.playerName = "小明"
     Expect("a Chinese client is what takes the strict boundary",
         SpokenEnv.Spoken.Contribute:StrictClass(), true)
     stub.SetLocale("enUS")

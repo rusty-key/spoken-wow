@@ -17,8 +17,9 @@ local function Variant(interface, project, season)
     _G.C_Seasons = season ~= nil and { GetActiveSeason = function() return season end } or nil
     _G.SpokenEnv = setmetatable({}, { __index = _G })
     dofile(VERSION)
-    return _G.SpokenEnv.Version.Variant
+    return _G.SpokenEnv.Version.Variant, _G.SpokenEnv.Version.ModernEngine
 end
+local function Modern(interface, project) return select(2, Variant(interface, project)) end
 
 Expect("Forever with its own project id is forever", Variant(16001, 18), "forever")
 Expect("...and when it answers the Mainline project", Variant(16001, 1), "forever")
@@ -28,6 +29,13 @@ Expect("...with no season active too", Variant(11509, 2, 0), "era")
 Expect("...a Hardcore realm too", Variant(11509, 2, HARDCORE), "era")
 Expect("Era's client on a Season of Discovery realm is sod", Variant(11509, 2, SOD), "sod")
 Expect("TBC Anniversary is anniversary", Variant(20506, 5), "anniversary")
+Expect("Retail on Midnight is retail", Variant(120105, 1), "retail")
+Expect("...and on a later expansion too", Variant(130001, 1), "retail")
+
+Expect("Forever runs the modern engine", Modern(16001, 18), true)
+Expect("...and so does Retail", Modern(120105, 1), true)
+Expect("Classic Era does not", Modern(11509, 2), false)
+Expect("...nor TBC Anniversary", Modern(20506, 5), false)
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll client variant tests passed")

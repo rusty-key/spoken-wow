@@ -5,12 +5,30 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import type { Lang } from "@/lib/lang";
 
+const jar = vi.hoisted(() => ({ page: undefined as string | undefined, rest: "" }));
+
+// Outside a request without a page, as Next refuses it, so acting stays asActor's.
+vi.mock("next/headers", () => ({
+  headers: async () => {
+    if (jar.page === undefined) throw new Error("`headers` was called outside a request scope");
+    return new Headers({ "x-spoken-page": jar.page, "x-spoken-rest": jar.rest });
+  },
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
+  notFound: () => {
+    throw new Error("not found");
+  },
+}));
+
 const { closeDb, db } = await import("@/lib/db");
-const { teamLivePath, teamLiveTakes } = await import("@/lib/takes/store");
 const { asActor } = await import("./acting");
 const { everyTeamOf, forgetTeams, plainTeamOf, sharedLangs } = await import("./store");
 const { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } = await import("./testing");
-const { teamLiveOverrides, teamsVoicing, teamView, viewedTeam } = await import("./viewing");
+const { maySeeTeam, refuseUnseenTeam, teamLiveOverrides, teamsVoicing } = await import("./viewing");
+const { requireSeenTeam } = await import("@/lib/lang-server");
 
 let lang: Lang;
 let otherLang: Lang;
@@ -40,6 +58,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  jar.page = undefined;
+  jar.rest = "";
   for (const table of ["take", "text_override"]) {
     await asSystem.query(`delete from "${table}" where "teamId" = any($1)`, [[a, b, c, d]]);
   }
@@ -66,7 +86,6 @@ describe("teamsVoicing", () => {
     const x = await newTeamIn(bare, false, "test-view-x");
     try {
       expect((await teamsVoicing(bare)).map((team) => team.id)).toEqual([x, y]);
-      expect(await viewedTeam(bare, null)).toMatchObject({ team: x, own: false });
     } finally {
       await dropTeam(x);
       await dropTeam(y);
@@ -82,96 +101,88 @@ describe("teamsVoicing", () => {
     const connects = vi.spyOn(pool, "connect");
 
     expect(await teamsVoicing(otherLang)).toEqual([]);
-    const viewed = await viewedTeam(otherLang, null);
-    expect(viewed).toMatchObject({ team: await plainTeamOf(otherLang), own: true });
-    expect(viewed?.slug).toBeTruthy();
 
     expect(queries).not.toHaveBeenCalled();
     expect(connects).not.toHaveBeenCalled();
   });
 });
 
-describe("viewedTeam in a single-team language", () => {
-  it("takes the team's own slug, from the memo alone", async () => {
+describe("maySeeTeam in a single-team language", () => {
+  it("lets everybody see it, from the memo alone", async () => {
     const team = (await plainTeamOf(otherLang))!;
     const [row] = await systemRows<{ slug: string }>(`select "slug" from "team" where "id" = $1`, [team]);
     const pool = db();
     const queries = vi.spyOn(pool, "query");
     const connects = vi.spyOn(pool, "connect");
 
-    expect(await viewedTeam(otherLang, row.slug)).toMatchObject({ team: team, slug: row.slug, own: true });
+    expect(await maySeeTeam(otherLang, row.slug)).toBe(true);
     expect(queries).not.toHaveBeenCalled();
     expect(connects).not.toHaveBeenCalled();
   });
 });
 
-describe("viewedTeam", () => {
-  it("is the acting team when no slug is named", async () => {
-    expect(await asActor(user.id, () => viewedTeam(lang, null))).toEqual({
-      team: b, slug: slugs.get(b), name: slugs.get(b), own: true,
-    });
+describe("maySeeTeam", () => {
+  it("lets a member see their own team", async () => {
+    expect(await asActor(user.id, () => maySeeTeam(lang, slugs.get(b)!))).toBe(true);
   });
 
-  it("is the first team, not one's own, for somebody in none of them", async () => {
-    expect(await viewedTeam(lang, null)).toMatchObject({ team: a, own: false });
+  it("refuses a member another team, the core one included", async () => {
+    expect(await asActor(user.id, () => maySeeTeam(lang, null))).toBe(false);
+    expect(await asActor(user.id, () => maySeeTeam(lang, slugs.get(a)!))).toBe(false);
+    expect(await asActor(user.id, () => maySeeTeam(lang, slugs.get(d)!))).toBe(false);
   });
 
-  it("is the named team, not one's own", async () => {
-    expect(await asActor(user.id, () => viewedTeam(lang, slugs.get(a)!))).toMatchObject({ team: a, own: false });
+  it("refuses somebody in none of the teams", async () => {
+    expect(await maySeeTeam(lang, null)).toBe(false);
+    expect(await maySeeTeam(lang, slugs.get(b)!)).toBe(false);
   });
 
-  it("is null for a team of another language", async () => {
-    expect(await viewedTeam(lang, slugs.get(c)!)).toBeNull();
-    expect(await viewedTeam(lang, "no-such-team")).toBeNull();
+  it("refuses a slug naming no team of the language", async () => {
+    expect(await asActor(user.id, () => maySeeTeam(lang, slugs.get(c)!))).toBe(false);
+    expect(await asActor(user.id, () => maySeeTeam(lang, "no-such-team"))).toBe(false);
   });
 });
 
-describe("teamView", () => {
-  it("is no view at all in a single-team language, from the memo alone", async () => {
-    const single = await uniqueLang();
-    const team = await newTeamIn(single, true, "test-view-single");
-    try {
-      await sharedLangs();
-      const pool = db();
-      const queries = vi.spyOn(pool, "query");
-      const connects = vi.spyOn(pool, "connect");
+describe("refuseUnseenTeam", () => {
+  const ask = (team?: string) => refuseUnseenTeam(new URLSearchParams(team ? { team } : {}), lang);
 
-      expect(await teamView(single, "anything")).toEqual({ teams: [], viewed: null, home: null });
-      expect(queries).not.toHaveBeenCalled();
-      expect(connects).not.toHaveBeenCalled();
-    } finally {
-      vi.restoreAllMocks();
-      await dropTeam(team);
-      await dropLang(single);
-    }
+  it("lets a member ask for their own team, and refuses the rest with a 404", async () => {
+    expect(await asActor(user.id, () => ask(slugs.get(b)))).toBeNull();
+    expect((await asActor(user.id, () => ask(slugs.get(a))))?.status).toBe(404);
+    // No team named is the core team, which is not theirs.
+    expect((await asActor(user.id, () => ask()))?.status).toBe(404);
   });
 
-  it("is no view in a language nobody owns", async () => {
-    const unowned = await uniqueLang();
-    try {
-      expect(await teamView(unowned, null)).toEqual({ teams: [], viewed: null, home: null });
-    } finally {
-      await dropLang(unowned);
-    }
+  it("refuses somebody in none of the teams", async () => {
+    expect((await ask())?.status).toBe(404);
+  });
+});
+
+describe("requireSeenTeam", () => {
+  const open = (page: string, rest: string) => {
+    jar.page = page;
+    jar.rest = rest;
+    return asActor(user.id, () => requireSeenTeam(lang));
+  };
+
+  it("sends a member from another team's page to the same page of their own, query kept", async () => {
+    // The front page's Backstage button and the addons' links name no team: the core one's.
+    await expect(open(`/${lang}/quests`, `/${lang}/quests?q=1`)).rejects.toThrow(
+      `redirect /${slugs.get(b)}/${lang}/quests?q=1`,
+    );
+    await expect(open(`/${slugs.get(d)}/${lang}/quests`, `/${lang}/quests`)).rejects.toThrow(
+      `redirect /${slugs.get(b)}/${lang}/quests`,
+    );
   });
 
-  it("is the acting team without a slug, and the named one with", async () => {
-    const own = await asActor(user.id, () => teamView(lang, null));
-    expect(own.teams.map((team) => team.id)).toEqual([a, d, b]);
-    expect(own.viewed).toMatchObject({ team: b, own: true });
-    expect(own.home).toBe(slugs.get(b));
-
-    const other = await asActor(user.id, () => teamView(lang, slugs.get(a)!));
-    expect(other.viewed).toMatchObject({ team: a, slug: slugs.get(a), own: false });
-    expect(other.home).toBe(slugs.get(b));
+  it("lets a member stay on their own team's page", async () => {
+    await expect(open(`/${slugs.get(b)}/${lang}/quests`, `/${lang}/quests`)).resolves.toBeUndefined();
   });
 
-  it("falls back to the default for a slug naming no team of the language", async () => {
-    for (const slug of ["no-such-team", slugs.get(c)!]) {
-      const view = await asActor(user.id, () => teamView(lang, slug));
-      expect(view.viewed).toMatchObject({ team: b, own: true });
-    }
-    expect(await teamView(lang, "no-such-team")).toMatchObject({ viewed: { team: a, own: false }, home: slugs.get(a) });
+  it("answers 404 to somebody in none of the teams", async () => {
+    jar.page = `/${lang}/quests`;
+    jar.rest = `/${lang}/quests`;
+    await expect(requireSeenTeam(lang)).rejects.toThrow("not found");
   });
 });
 
@@ -184,7 +195,7 @@ describe("everyTeamOf", () => {
   });
 });
 
-describe("another team's live takes", () => {
+describe("a team's live overrides", () => {
   beforeEach(async () => {
     await asSystem.query(
       `insert into "take" ("teamId", "source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes",
@@ -198,29 +209,6 @@ describe("another team's live takes", () => {
        values ($1, $2, 'places', $3, 'Their words', 'hash')`,
       [b, lang, `p:${tag}`],
     );
-  });
-
-  it("reads the team's takes, without what they cost or where they are kept", async () => {
-    const takes = await teamLiveTakes(b, "places", lang);
-    expect(takes).toEqual([
-      {
-        lineId: `p:${tag}`,
-        file: `places/${tag}.mp3`,
-        version: 1,
-        spokenHash: "hash",
-        characters: null,
-        durationSec: 1.5,
-        bytes: 100,
-        createdAt: new Date("2026-01-02T00:00:00Z"),
-      },
-    ]);
-    expect(takes[0]).not.toHaveProperty("credits");
-    expect(await teamLiveTakes(a, "places", lang)).toEqual([]);
-  });
-
-  it("finds a live take's bytes, and none for a file the team has not voiced", async () => {
-    expect(await teamLivePath(b, "places", `places/${tag}.mp3`, lang)).toMatchObject({ kind: "file" });
-    expect(await teamLivePath(a, "places", `places/${tag}.mp3`, lang)).toEqual({ kind: "none" });
   });
 
   it("reads the override the take speaks", async () => {

@@ -25,7 +25,7 @@ import {
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, isCapability, removesOwnAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
-import { ownerOf } from "@/lib/teams/store";
+import { actingTeamRow, ownerOf, teamKindOf } from "@/lib/teams/store";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 export const dynamic = "force-dynamic";
@@ -63,15 +63,20 @@ export async function PUT(request: Request) {
   }
   const address = normalEmail(email);
   if (!address) return Response.json({ error: `${email} is not an email address` }, { status: 400 });
-  if (await refusedGrant(who.viewer, capabilities, lang)) return notAllowed();
-
   // By email, not by id: a language admin cannot list the users, and an address is what
   // a translator gives somebody when asking to be let in.
   const user = await userByEmail(address);
+  // A site owner's grant lands in the target person's team, else the team the site owner acts
+  // in, the one they picked included.
+  const landing = isAdmin(who.viewer.role) && user ? ((await teamIn(user.id, lang)) ?? (await ownerOf(lang))) : undefined;
+  // The kind that decides is the landing team's, which the acting team is not for a site owner.
+  const kind = landing
+    ? await teamKindOf(landing)
+    : (await actingTeamRow(lang))?.kind;
+  if (await refusedGrant(who.viewer, capabilities, lang, kind)) return notAllowed();
+
   if (user) {
-    // A site owner's grant lands in the target person's team, else the team the site owner acts
-    // in, the one they picked included.
-    const team = isAdmin(who.viewer.role) ? ((await teamIn(user.id, lang)) ?? (await ownerOf(lang))) : undefined;
+    const team = landing;
     try {
       await addGrants(user.id, lang, capabilities, who.userId, {
         team,
@@ -125,7 +130,10 @@ export async function DELETE(request: Request) {
   if (!userId || !lang || !isCapability(capability)) {
     return Response.json({ error: "userId, lang and capability are required" }, { status: 400 });
   }
-  if (await refusedGrant(who.viewer, [capability], lang)) return notAllowed();
+  // A site owner works on the target's team, not the one they act in.
+  const theirTeam = isAdmin(who.viewer.role) ? await teamIn(userId, lang) : undefined;
+  const kind = theirTeam ? await teamKindOf(theirTeam) : (await actingTeamRow(lang))?.kind;
+  if (await refusedGrant(who.viewer, [capability], lang, kind)) return notAllowed();
   if (removesOwnAdmin(who.viewer, who.userId, userId, capability)) {
     return Response.json({ error: "you cannot remove your own admin" }, { status: 403 });
   }

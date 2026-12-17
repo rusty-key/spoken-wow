@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { currentProductId } from '../shared/products'
-import { cleanVoiceAuthors, DEFAULT_SETTINGS, SETTING_CHOICES, type Settings } from '../shared/types'
+import { cleanVoiceAuthors, CONTRIBUTION_NAME_MAX_LENGTH, DEFAULT_SETTINGS, SETTING_CHOICES, type Settings } from '../shared/types'
 import { normalizeProxy } from './proxy'
 
 // ---------------------------------------------------------------- files
@@ -63,6 +63,10 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS
     const want = typeof DEFAULT_SETTINGS[key]
     if (typeof v !== want) continue
     if (typeof v === 'string' && v.length > 2000) continue
+    if (key === 'contributionName' && typeof v === 'string') {
+      out.contributionName = v.trim().slice(0, CONTRIBUTION_NAME_MAX_LENGTH)
+      continue
+    }
     if (SETTING_CHOICES[key] && !SETTING_CHOICES[key].includes(v)) continue
     ;(out as unknown as Record<string, unknown>)[key] = v
   }

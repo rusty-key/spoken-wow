@@ -782,6 +782,11 @@ async function contributedPageExists(contributionId: number, client: PoolClient)
   return (rowCount ?? 0) > 0;
 }
 
+/** One writer of readables' pages at a time. The key keeps the old section name a previous release still takes. */
+export async function lockReadables(client: PoolClient): Promise<void> {
+  await client.query(`select pg_advisory_xact_lock(hashtext('books.accept'))`);
+}
+
 /**
  * A readables contribution, in any language: what the matcher says it is, written.
  *
@@ -806,8 +811,7 @@ async function acceptBookContribution(
   const title = contribution.meta.book?.trim() || null;
   // One readables accept at a time, in any language: two rows of one new page or book may be in
   // different languages, or shown under different titles.
-  // The key keeps the section's old name: a release being replaced still takes that one.
-  await client.query(`select pg_advisory_xact_lock(hashtext('books.accept'))`);
+  await lockReadables(client);
 
   const corpus = await loadBookCorpus(client);
   const match = matchBook(contribution, corpus);

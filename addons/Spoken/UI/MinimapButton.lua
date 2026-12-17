@@ -31,6 +31,8 @@ local PLAYER_ENTRIES = {
         end,
         onClick = function() _G.SpokenCompendium:Toggle() end },
     { id = "Settings",  words = "SETTINGS",     order = 6, onClick = function() Options:Open() end },
+    -- Last, under the settings: a player reaching for it is looking for what just played.
+    { id = "History",   words = "OPT_HISTORY",  order = 7, onClick = function() History:Show() end },
 }
 
 --- entry = { id, text, icon, order, onClick(button), tooltip(GameTooltip), visible() }

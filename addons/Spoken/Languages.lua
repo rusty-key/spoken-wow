@@ -109,6 +109,30 @@ local function VoiceCode(lang, team)
     return team and (lang .. "_" .. team) or lang
 end
 
+-- The donation services the site lets a team name. A pack's .toc is not checked by anyone else,
+-- so a page anywhere else is not shown beside Spoken's own links.
+local DONATION_HOSTS = {
+    ["buymeacoffee.com"] = true, ["ko-fi.com"] = true, ["patreon.com"] = true, ["paypal.me"] = true,
+    ["paypal.com"] = true, ["liberapay.com"] = true, ["opencollective.com"] = true, ["boosty.to"] = true,
+    ["github.com"] = true,
+}
+
+--- A plain https page on one of DONATION_HOSTS; on GitHub, a Sponsors page. A `|` would start one
+--- of the game's text escapes where it is shown.
+local function IsDonation(url)
+    if type(url) ~= "string" or #url > 200 then return false end
+    local host, path = url:match("^https://([%w%.%-]+)(/[^%s|]+)$")
+    if not host then return false end
+    host = host:lower():gsub("^www%.", "")
+    if not DONATION_HOSTS[host] or path == "/" then return false end
+    return host ~= "github.com" or path:find("^/sponsors/") ~= nil
+end
+
+--- A name with no `|`, which would start one of the game's text escapes; nil for any other.
+local function PlainName(name)
+    if type(name) == "string" and not name:find("|", 1, true) then return name end
+end
+
 --- Whether the player switched the addon off in the AddOns list for this character.
 local function SwitchedOff(i, getInfo)
     local _, _, _, loadable, reason = getInfo(i)
@@ -116,7 +140,8 @@ local function SwitchedOff(i, getInfo)
 end
 
 --- A pack declares its language. `meta` is what its .toc says of it: `name`, `native`, `font` (a
---- full path), `lore`, and for a team's pack `team` (its slug) and `teamName`, which make its voice. The built-in entry's names stand and, for any other, the first pack to
+--- full path), `lore`, its team's `donation` page and `donationName`, and for a team's pack `team`
+--- (its slug) and `teamName`, which make its voice. The built-in entry's names stand and, for any other, the first pack to
 --- declare one is kept, so two packs of one language never fight over what it is called. A courtesy
 --- name (see COURTESY) is read only where no pack gave one.
 --- A code that is not shaped like one is English: a mistyped key must not mint a language.
@@ -147,6 +172,9 @@ function Languages:Declare(code, folder, meta, list)
         end
         -- The first pack to name its team names it, as for a language.
         known.teamName = known.teamName or (team and meta.teamName) or nil
+        if not known.donation and meta and IsDonation(meta.donation) then
+            known.donation, known.donationName = meta.donation, PlainName(meta.donationName)
+        end
         table.insert(known.folders, folder)
         voiceOf[folder] = voiceOf[folder] or { first = voice }
         voiceOf[folder][code] = voice
@@ -204,6 +232,8 @@ function Languages:Scan()
                 -- slug is no team, and its pack is the plain voice's.
                 team = Value(getMeta, i, "X-Spoken-Team"),
                 teamName = Value(getMeta, i, "X-Spoken-TeamName"),
+                donation = Value(getMeta, i, "X-Spoken-Donation"),
+                donationName = Value(getMeta, i, "X-Spoken-DonationName"),
             }
             for list, code in pairs(words) do self:Declare(code, folder, meta, list) end
             if isPack then
@@ -262,6 +292,21 @@ function Languages:Voices()
     return list
 end
 
+--- The donation pages of the teams whose voices are installed, in Voices order, each `{ name, url }`
+--- once: `name` is the team's, or its language's where the pack names none.
+function Languages:Donations()
+    local list, seen = {}, {}
+    for _, voice in ipairs(self:Voices()) do
+        local url = voice.donation
+        if url and not seen[url] then
+            seen[url] = true
+            local entry = self:Get(voice.lang)
+            table.insert(list, { name = voice.donationName or entry.name or voice.lang, url = url })
+        end
+    end
+    return list
+end
+
 --- The voice an installed pack `folder` is in: in `lang` where given, else in the first language it
 --- declared. A folder no pack declared is `lang`'s plain voice.
 function Languages:VoiceOf(folder, lang)
@@ -280,6 +325,11 @@ function Languages:Client()
     return "enUS"
 end
 
+-- The Russian client's font has no "·", and the Chinese clients' fonts have no "•".
+local client = Languages:Client()
+SEPARATOR = (client == "zhCN" or client == "zhTW") and "·" or "•"
+Spoken.SEPARATOR = SEPARATOR
+
 --- Whether the client's own fonts draw `entry`'s language as they are: a Latin language, or one in
 --- the client's script.
 function Languages:DrawnLikeClient(entry)
@@ -292,11 +342,14 @@ end
 --- addon, saying in the developer's log under `tag` which did not load.
 function Languages:LoadPacks(code, list, tag)
     local entry = self:Get(code)
-    for _, folder in ipairs(entry and entry[list] or {}) do
-        local ok, loaded, reason = pcall(LoadAddOn, folder)
-        if not ok or not loaded then
-            Developer:Log(tag, "%s pack %s did not load: %s", tag, folder, tostring(ok and reason or loaded))
-        end
+    for _, folder in ipairs(entry and entry[list] or {}) do self:LoadPack(folder, tag) end
+end
+
+--- Load the LoadOnDemand pack `folder`, saying in the developer's log under `tag` if it did not.
+function Languages:LoadPack(folder, tag)
+    local ok, loaded, reason = pcall(LoadAddOn, folder)
+    if not ok or not loaded then
+        Developer:Log(tag, "%s pack %s did not load: %s", tag, folder, tostring(ok and reason or loaded))
     end
 end
 

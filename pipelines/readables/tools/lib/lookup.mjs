@@ -22,7 +22,7 @@ import pg from "pg";
 
 import { isClientLocale } from "../../../lib/locales.mjs";
 import { onDiskAsPieces, readPieceLengths } from "../../../lib/pieces.mjs";
-import { releaseTeamSql } from "../../../lib/release-team.mjs";
+import { releaseClipsSql } from "../../../lib/release-team.mjs";
 import { packTimes } from "../../../lib/word-times.mjs";
 import { canBeHad, compareIds, indexLua, luaId, luaTableId, pageIndex, quote } from "./lua.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows } from "../../../lib/player-words.mjs";
@@ -177,14 +177,11 @@ export async function buildLookup({ lang = LANG, out = lookupPath(lang) } = {}) 
        select distinct on (t."lineId")
               case when p."pageTextId" is not null then p."pageTextId"::text else substr(p."lineId", 3) end as "pageId",
               p."pageTextId" is not null as "numeric", p."pageTextId", p."lineId", p."bookId", b."title", b."text",
-              t."file", t."durationSec", t."wordTimes", t."shownText"
-         from "take" t
-         join "book_line" b on b."lineId" = t."lineId" and b."lang" = t."lang" and b."isCurrent"
+              t."file", t."durationSec", t."wordTimes", t."shownText" #>> '{}' as "shownText"
+         from ${releaseClipsSql("'readables'", "$1")} t
+         join "book_line" b on b."lineId" = t."lineId" and b."lang" = $1 and b."isCurrent"
          join "book_page" p on p."lineId" = t."lineId" and p."aliasOf" is null
-        where t."source" = 'readables' and t."isCurrent" and t."lang" = $1
-          -- the release's team, else the one with plain packs, so a build outside a release reads what it always did
-          and t."teamId" = ${releaseTeamSql("$1")}
-        order by t."lineId", t."id" desc) c
+        order by t."lineId", t."createdAt" desc, t."file") c
         order by c."pageTextId" nulls last, c."lineId"`,
       [lang],
     );

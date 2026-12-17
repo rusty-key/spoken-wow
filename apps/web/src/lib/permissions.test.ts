@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { allLangs } from "./lang";
 import {
   can,
+  administersText,
   canGrant,
   langsWhere,
   spendsCredits,
@@ -220,5 +221,36 @@ describe("canGrant text", () => {
     expect(canGrant(admin, "text", "xqAA", true)).toBe(true);
     expect(canGrant(admin, "text", "xqAA", false)).toBe(false);
     expect(canGrant(admin, "text", "xqBB", true)).toBe(false);
+  });
+});
+
+describe("team kind", () => {
+  const vaAdmin = { role: null, grants: [{ lang: "enUS", capability: "admin" as const, teamKind: "va" as const }] };
+  const aiAdmin = { role: null, grants: [{ lang: "enUS", capability: "admin" as const, teamKind: "ai" as const }] };
+
+  it("keeps regenerate and configure from a voice actor team's admin", () => {
+    expect(can(vaAdmin, "regenerate", "enUS")).toBe(false);
+    expect(can(vaAdmin, "configure", "enUS")).toBe(false);
+    for (const capability of ["record", "ignore", "edit"] as const) expect(can(vaAdmin, capability, "enUS")).toBe(true);
+    expect(can(aiAdmin, "regenerate", "enUS")).toBe(true);
+  });
+
+  it("refuses to grant them in a voice actor team, to a site admin too", () => {
+    const lead = { role: null, grants: [{ lang: "enUS", capability: "admin" as const }] };
+    const site = { role: "admin", grants: [] };
+    for (const viewer of [lead, site]) {
+      expect(canGrant(viewer, "regenerate", "enUS", false, "va")).toBe(false);
+      expect(canGrant(viewer, "configure", "enUS", false, "va")).toBe(false);
+      expect(canGrant(viewer, "record", "enUS", false, "va")).toBe(true);
+      expect(canGrant(viewer, "regenerate", "enUS", false)).toBe(true);
+    }
+  });
+
+  it("keeps text maintainers from a voice actor team's admin, where the language's teams appoint them", () => {
+    expect(administersText(vaAdmin, "enUS")).toBe(false);
+    expect(canGrant(vaAdmin, "text", "enUS", true, "va")).toBe(false);
+    expect(administersText(aiAdmin, "enUS")).toBe(true);
+    expect(canGrant(aiAdmin, "text", "enUS", true)).toBe(true);
+    expect(administersText({ role: "admin", grants: [] }, "enUS")).toBe(true);
   });
 });

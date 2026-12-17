@@ -18,8 +18,9 @@ import { closeDb, db, POOL_MAX, withTeam } from "@/lib/db";
 import * as queue from "./queue";
 import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { clampToPool } from "./concurrency";
+import type { Provider } from "./providers";
 import type { RegenerateResult } from "./regenerate";
-import { backoffFor, startWorker, type Worker } from "./worker";
+import { backoffFor, currentBudget, startWorker, type Worker } from "./worker";
 import type { Source } from "@/lib/sections";
 import { commitTake } from "@/lib/takes/commit";
 import { asTeams } from "@/lib/teams/acting";
@@ -63,7 +64,7 @@ const OK: RegenerateResult = {
 async function seed(
   count: number,
   source: Source = "quests",
-  provider: "elevenlabs" | "fish" = "elevenlabs",
+  provider: Provider = "elevenlabs",
 ): Promise<string> {
   const id = await createBatch("test", null as unknown as string, source);
   batches.push(id);
@@ -743,27 +744,27 @@ describe("per-owner queues", () => {
 });
 
 describe("stop()", () => {
-  it("hands a claim already in flight back to the queue rather than starting it", async () => {
-    const batch = await seed(1);
-
-    // Holds the real claimNext round trip in flight so the test can land stop() in the
-    // exact window the fix closes: after a claim has started, before it has resolved.
+  /** Holds the real claimNext round trip in flight, so a test can act after a claim has started and before it resolves. */
+  function holdClaim(): { claimStarted: Promise<void>; releaseClaim: () => void } {
     let resolveClaimStarted!: () => void;
     const claimStarted = new Promise<void>((resolve) => {
       resolveClaimStarted = resolve;
     });
-    let releaseClaim!: () => void;
+    let release!: () => void;
     const realClaimNext = queue.claimNext;
     vi.spyOn(queue, "claimNext").mockImplementation(async (leaseMs) => {
       resolveClaimStarted();
       await new Promise<void>((resolve) => {
-        releaseClaim = resolve;
+        release = resolve;
       });
       return realClaimNext(leaseMs);
     });
+    return { claimStarted, releaseClaim: () => release() };
+  }
 
+  function countingWorker(isLeader: () => boolean): { worker: ReturnType<typeof startWorker>; calls: () => number } {
     let regenerateCalls = 0;
-    const worker = startWorker(() => true, {
+    const worker = startWorker(isLeader, {
       apiKeyFor: KEYED,
       budget: async () => 1,
       regenerate: { quests: async () => {
@@ -771,6 +772,13 @@ describe("stop()", () => {
         return OK;
       } },
     });
+    return { worker, calls: () => regenerateCalls };
+  }
+
+  it("hands a claim already in flight back to the queue rather than starting it", async () => {
+    const batch = await seed(1);
+    const { claimStarted, releaseClaim } = holdClaim();
+    const { worker, calls } = countingWorker(() => true);
 
     await claimStarted;
     // running is still empty here - the claim has not resolved - so stop() has nothing
@@ -785,7 +793,23 @@ describe("stop()", () => {
     await until(async () => (await statesOf(batch)).pending === 1);
 
     expect(worker.inFlight()).toBe(0);
-    expect(regenerateCalls).toBe(0);
+    expect(calls()).toBe(0);
+  });
+
+  it("hands back a claim that resolves after the lead has passed on", async () => {
+    const batch = await seed(1);
+    const { claimStarted, releaseClaim } = holdClaim();
+    let leading = true;
+    const { worker, calls } = countingWorker(() => leading);
+
+    await claimStarted;
+    leading = false;
+    releaseClaim();
+
+    await until(async () => (await statesOf(batch)).pending === 1);
+    await worker.stop();
+
+    expect(calls()).toBe(0);
   });
 
   it("awaits a job whose regenerate call is genuinely in flight before resolving", async () => {
@@ -889,6 +913,24 @@ describe("a fish.audio batch", () => {
     );
     expect(rows[0].error).toMatch(/no usable fish\.audio key/);
     expect((await statesOf(batch)).cancelled).toBeUndefined();
+  });
+
+  it("fails as a credential, asking for it again, when a VoiceStudio connection no longer validates", async () => {
+    const batch = await seed(2, "quests", "voicestudio");
+    const worker = startWorker(() => true, {
+      apiKeyFor: async () => JSON.stringify({ baseUrl: "http://voice.example.com", model: "omnivoice" }),
+      budget: async () => 1,
+      regenerate: { quests: async () => OK },
+    });
+    await until(async () => (await statesOf(batch)).failed === 2);
+    await worker.stop();
+
+    const { rows } = await asSystem.query<{ error: string; errorKind: string }>(
+      `select "error", "errorKind" from "regeneration_job" where "batchId" = $1 and "state" = 'failed'`,
+      [batch],
+    );
+    expect(rows[0].error).toMatch(/connect it again/i);
+    expect(rows[0].errorKind).toBe("auth");
   });
 
   it("sizes a lane by its owner's provider and model", async () => {
@@ -1098,5 +1140,16 @@ describe("a job's team", () => {
       }
       await german?.restore();
     }
+  });
+});
+
+describe("a VoiceStudio lane's width", () => {
+  const connection = (maxConcurrency: number) =>
+    JSON.stringify({ baseUrl: "https://voice.example.com", apiKey: "", model: "omnivoice", maxConcurrency });
+
+  // A line regenerated by hand must not push the collaborator's machine past what they set.
+  it("keeps one of the collaborator's slots back, and never goes below one", async () => {
+    expect(await currentBudget(connection(3), "voicestudio", "omnivoice")).toBe(2);
+    expect(await currentBudget(connection(1), "voicestudio", "omnivoice")).toBe(1);
   });
 });

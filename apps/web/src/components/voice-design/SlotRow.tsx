@@ -1,29 +1,67 @@
 "use client";
 
 import { ChevronRight, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
+import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
-import { onPage, type Doneness } from "@/lib/voice-design/groups";
+import { nextStep, onPage, STEPS, stepNumber, type Doneness, type NextStep } from "@/lib/voice-design/groups";
 
 import DesignForm from "./DesignForm";
+import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
-import { useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
 
-/** `open` is the workbench's, so Collapse all reaches every slot. */
-export default function SlotRow({ slot, doneness, open, onToggle }: { slot: SlotView; doneness: Doneness; open: boolean; onToggle: () => void }) {
+/** `open` and `onToggle` are the workbench's, so Collapse all reaches every slot; `onToggle` stays the same, so a slot redraws only for its own changes. */
+export default function SlotRow({
+  slot,
+  doneness,
+  open,
+  onToggle,
+}: {
+  slot: SlotView;
+  doneness: Doneness;
+  open: boolean;
+  onToggle: (slot: string, fold: boolean) => void;
+}) {
   const t = useUiText().voiceDesign;
-  const { viewer, drafts, setDraft } = useWorkbench();
+  const { viewer, drafts, setDraft, fillSlot } = useWorkbench();
+  const place = useWorkbenchPlace();
   const draft = drafts[slot.name];
   const [newest, heard] = onPage(slot.designs);
+  const step = nextStep(newest ?? null, slot.pointedVoiceId);
+  const stepLabel: Record<Exclude<NextStep, "design" | "done">, string> = {
+    save: t.stepSave,
+    sample: t.stepSample,
+    verdict: t.stepVerdict,
+    revise: t.stepRevise,
+    show: t.stepShow,
+    adopt: t.stepAdopt,
+  };
   const [designing, setDesigning] = useState(false);
   const formOpen = designing || draft !== undefined;
   // An open form stays in view: a draft from Revise or Generate all lands in it.
   const shown = open || formOpen;
+  // A slot the page sent in part (a finished one, folded) loads the rest the first time it opens.
+  const loading = shown && slot.partial === true;
+  useEffect(() => {
+    if (!loading) return;
+    let gone = false;
+    send<{ designs: SlotView["designs"] }>(withLang(place, `/api/voices/design?slot=${encodeURIComponent(slot.name)}`), { method: "GET" })
+      .then(({ designs }) => {
+        if (!gone) fillSlot(slot.name, designs);
+      })
+      .catch(() => {
+        // The part the page sent stays: the card shows it without the player notes.
+      });
+    return () => {
+      gone = true;
+    };
+  }, [loading, place, slot.name, fillSlot]);
   const close = () => {
     setDesigning(false);
     setDraft(slot.name, null);
@@ -35,17 +73,23 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
         className="vd-slot-head vd-slot-head-fold"
         // The header's own buttons, the reference clip and First version, do their own thing.
         onClick={(event) => {
-          if (!(event.target as HTMLElement).closest("button, a, input")) onToggle();
+          if (!(event.target as HTMLElement).closest("button, a, input")) onToggle(slot.name, open);
         }}
       >
         <div className="vd-slot-name">
-          <button type="button" className="vd-fold-toggle" aria-expanded={shown} aria-label={slot.name} onClick={onToggle}>
+          <button type="button" className="vd-fold-toggle" aria-expanded={shown} aria-label={slot.name} onClick={() => onToggle(slot.name, open)}>
             <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
           </button>
           <h3 id={`slot-${slot.name}-title`} className="vd-slot-title">
             {slot.name}
           </h3>
           <StatusBadge doneness={doneness} />
+          {/* No line before v1: Design v1 beside it already says what comes first. */}
+          {step === "done" ? (
+            <span className="vd-next">{t.stepDone}</span>
+          ) : step !== "design" ? (
+            <span className="vd-next">{fill(t.stepOf, { n: stepNumber(step), total: STEPS.length, step: stepLabel[step] })}</span>
+          ) : null}
         </div>
         <div className="vd-slot-actions">
           {/* A version's card plays the clip beside its previews. */}
@@ -56,6 +100,7 @@ export default function SlotRow({ slot, doneness, open, onToggle }: { slot: Slot
               {t.firstVersion}
             </button>
           ) : null}
+          {viewer.designs ? <PickVoice slot={slot.name} quiet={newest !== undefined} /> : null}
         </div>
         {/* Folded, a slot is just its name: the header is for finding it. */}
         {shown ? (

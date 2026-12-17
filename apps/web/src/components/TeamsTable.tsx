@@ -21,6 +21,7 @@ import { type Lang } from "@/lib/lang";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import type { TeamSummary } from "@/lib/teams/admin";
+import type { SplitResult } from "@/lib/teams/split";
 import type { UiText } from "@/lib/ui-text/en";
 
 type Props = {
@@ -68,11 +69,15 @@ export default function TeamsTable({ initial, languages }: Props) {
     setOwnStorage({});
     setOfficial({});
   }, [initial]);
-  const [form, setForm] = useState({ slug: "", name: "", adminEmail: "", langs: [] as Lang[] });
+  const [form, setForm] = useState({ slug: "", name: "", adminEmail: "", langs: [] as Lang[], voiceActors: false });
   const [newLanguage, setNewLanguage] = useState(false);
   const [fresh, setFresh] = useState<NewLanguage>({ code: "", name: "", native: "" });
   const [joining, setJoining] = useState<{ lang: Lang; team: TeamSummary } | null>(null);
   const [deleting, setDeleting] = useState<TeamSummary | null>(null);
+  const [splitting, setSplitting] = useState<{ lang: Lang; team: TeamSummary } | null>(null);
+  const [split, setSplit] = useState<SplitResult | null>(null);
+  const emailOf = (userId: string) =>
+    initial.flatMap((team) => team.members).find((member) => member.userId === userId)?.email ?? userId;
   const underway = initial.some((team) => team.deleting && !team.deleting.error);
   useEffect(() => {
     if (!underway) return;
@@ -109,19 +114,32 @@ export default function TeamsTable({ initial, languages }: Props) {
   }
 
 
+  function moveVoiceActors() {
+    if (!splitting) return;
+    const { lang, team } = splitting;
+    setSplitting(null);
+    setSplit(null);
+    void run(async () => {
+      const result = await send(`/api/teams/${team.id}/split?lang=${lang}`, "POST");
+      if (result.ok) setSplit(result.body as SplitResult);
+      return result;
+    });
+  }
+
   async function create(event: React.FormEvent) {
     event.preventDefault();
     await run(async () => {
       const result = await send("/api/teams", "POST", {
         slug: form.slug.trim(),
         name: form.name,
+        ...(form.voiceActors ? { kind: "va" } : {}),
         ...(newLanguage
           ? { newLanguage: { code: fresh.code.trim(), name: fresh.name.trim(), native: fresh.native.trim() } }
           : { langs: form.langs }),
         ...(form.adminEmail.trim() ? { adminEmail: form.adminEmail.trim() } : {}),
       });
       if (result.ok) {
-        setForm({ slug: "", name: "", adminEmail: "", langs: [] });
+        setForm({ slug: "", name: "", adminEmail: "", langs: [], voiceActors: false });
         setFresh({ code: "", name: "", native: "" });
         setNewLanguage(false);
       }
@@ -136,11 +154,37 @@ export default function TeamsTable({ initial, languages }: Props) {
           {error}
         </p>
       )}
+      {split && (
+        <div role="status" className="flex flex-col gap-1 text-sm">
+          <p>
+            {fill(words.movedSummary, {
+              moved: split.moved.length,
+              recordings: split.recordings,
+              overrides: split.overrides,
+              ignores: split.ignores,
+            })}
+          </p>
+          {split.kept.length > 0 && (
+            <>
+              <p>{words.keptHeading}</p>
+              <ul className="list-disc pl-5">
+                {split.kept.map((member) => (
+                  <li key={member.userId}>
+                    {emailOf(member.userId)}
+                    <span className="text-muted-foreground text-xs"> {member.capabilities.map(capability).join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       <table className="w-full text-sm">
         <thead>
           <tr className="text-muted-foreground border-b text-left text-xs">
             <th className="py-2 pr-3 font-normal">{words.slug}</th>
             <th className="py-2 pr-3 font-normal">{words.name}</th>
+            <th className="py-2 pr-3 font-normal">{words.kind}</th>
             <th className="py-2 pr-3 font-normal">{words.languages}</th>
             <th className="py-2 pr-3 font-normal">{words.members}</th>
             <th className="py-2 pr-3 font-normal" title={words.ownStorageHint}>
@@ -168,11 +212,24 @@ export default function TeamsTable({ initial, languages }: Props) {
                   onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
                 />
               </td>
+              <td className="py-2 pr-3 text-xs">{team.kind === "va" ? words.kindVa : words.kindAi}</td>
               <td className="py-2 pr-3">
                 <ul className="flex flex-col gap-1">
                   {team.langs.map((lang) => (
                     <li key={lang} className="font-mono text-xs">
                       {lang}
+                      {team.kind === "va" && (
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto px-2 py-0 font-sans text-xs"
+                          aria-label={fill(words.moveVoiceActorsFor, { lang, slug: team.slug })}
+                          disabled={busy}
+                          onClick={() => setSplitting({ lang, team })}
+                        >
+                          {words.moveVoiceActors}
+                        </Button>
+                      )}
                     </li>
                   ))}
                   {team.langs.length === 0 && <li className="text-muted-foreground text-xs">{words.none}</li>}
@@ -306,7 +363,23 @@ export default function TeamsTable({ initial, languages }: Props) {
           ))}
         </select>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={newLanguage} onChange={(event) => setNewLanguage(event.target.checked)} />
+          <input
+            type="checkbox"
+            checked={form.voiceActors}
+            onChange={(event) => {
+              setForm({ ...form, voiceActors: event.target.checked });
+              if (event.target.checked) setNewLanguage(false);
+            }}
+          />
+          {words.voiceActorsOption}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={newLanguage}
+            disabled={form.voiceActors}
+            onChange={(event) => setNewLanguage(event.target.checked)}
+          />
           {words.newLanguageOption}
         </label>
         {newLanguage && <NewLanguageFields value={fresh} onChange={setFresh} />}
@@ -332,6 +405,23 @@ export default function TeamsTable({ initial, languages }: Props) {
           router.refresh();
         }}
       />
+
+      <Dialog open={splitting !== null} onOpenChange={(open) => !open && setSplitting(null)}>
+        {splitting && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{fill(words.moveVoiceActorsTitle, { team: splitting.team.name, lang: splitting.lang })}</DialogTitle>
+              <DialogDescription>{fill(words.moveVoiceActorsBody, { lang: splitting.lang })}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setSplitting(null)}>
+                {words.cancel}
+              </Button>
+              <Button onClick={moveVoiceActors}>{words.move}</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <Dialog open={joining !== null} onOpenChange={(open) => !open && setJoining(null)}>
         {joining && (

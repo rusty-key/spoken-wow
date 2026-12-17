@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,16 +14,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useUiText } from "@/components/UiTextProvider";
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 
 /**
  * Clone one voice's clips into the caller's own ElevenLabs account. Null on success, or why
  * it failed.
  */
-export async function cloneVoice(lang: Lang, voice: string, replace: boolean): Promise<string | null> {
+export async function cloneVoice(place: Place, voice: string, replace: boolean): Promise<string | null> {
   try {
-    const response = await fetch(withLang(lang, `/api/voices/${voice}/clone`), {
+    const response = await fetch(withLang(place, `/api/voices/${voice}/clone`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ replace }),
@@ -72,7 +72,7 @@ export default function PopulateDialog({
   slotLimit: number | null;
   onCloned: (voice: string) => void;
 }) {
-  const lang = useLang();
+  const place = usePlace();
   const t = useUiText();
   const words = t.voices;
   const [run, setRun] = useState<Run | null>(null);
@@ -87,7 +87,7 @@ export default function PopulateDialog({
     let current: Run = { mode, done: [], left: targets, error: null, running: true };
     setRun(current);
     for (const voice of targets) {
-      const error = await cloneVoice(lang, voice, mode === "all");
+      const error = await cloneVoice(place, voice, mode === "all");
       if (error) {
         current = { ...current, error: `${voice}: ${error}`, running: false };
         setRun(current);

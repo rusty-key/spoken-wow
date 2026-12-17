@@ -1,5 +1,5 @@
 /**
- * Sample: three corpus lines in a designed voice, made the way regeneration would make them for
+ * Sample: the first sentence of three corpus lines in a designed voice, made the way regeneration would make them for
  * the caller (their ElevenLabs settings, the language's accent tags and shaping), so a version is
  * judged by what it would really sound like. Kept beside the version, never committed as takes.
  */
@@ -7,6 +7,7 @@ import "server-only";
 
 import type { CorpusLine } from "@/lib/corpus";
 import { shapedText } from "@/lib/generation/files";
+import { sentVoiceSettings } from "@/lib/generation/config";
 import { npcDirections } from "@/lib/generation/npc-direction";
 import { readPreference, speakingConfig, type ElevenLabsSettings } from "@/lib/generation/preference";
 import { elevenLabsSpeaker } from "@/lib/generation/speakers/elevenlabs";
@@ -21,12 +22,14 @@ import { DesignError } from "./access";
 import { keepDesignAudio } from "./audio";
 import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
-import { otherSampleLines, sameSampleLines } from "./lines";
-import { readDesign, replaceSamples } from "./store";
+import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines, sampleText } from "./lines";
+import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
+import { listDesigns, readDesign, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
+  slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   lines: (lang: Lang) => Promise<readonly CorpusLine[]>;
   /**
    * What the caller's request would send for a line, shaped as regeneration shapes it, with
@@ -34,6 +37,7 @@ export type SampleDeps = {
    */
   shaper: (lang: Lang, settings: ElevenLabsSettings, direction?: string) => Promise<(line: CorpusLine) => string>;
   settings: (userId: string, lang: Lang) => Promise<ElevenLabsSettings>;
+  override: (lang: Lang, slot: string) => Promise<SampleSettings | null>;
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
@@ -43,7 +47,7 @@ export type SampleDeps = {
 async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: string): Promise<(line: CorpusLine) => string> {
   const [config, overrides, npcDirectionOf] = await Promise.all([speakingConfig(settings, lang), readOverrides(lang), npcDirections(lang)]);
   return (line) => {
-    const source = overrideOf(overrides, audioRelPath(line))?.text ?? line.text;
+    const source = sampleText(overrideOf(overrides, audioRelPath(line))?.text ?? line.text);
     const npc = [npcDirectionOf(line), direction].filter(Boolean).join(" ") || undefined;
     return shapedText(source, lang, line, "elevenlabs", config.raceTags, npc);
   };
@@ -51,9 +55,11 @@ async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: stri
 
 const LIVE: SampleDeps = {
   read: readDesign,
+  slotDesigns: listDesigns,
   lines: async (lang) => (await corpus(lang)).lines,
   shaper,
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
+  override: readSampleSettings,
   speak: ({ text, voiceId, lang, apiKey, settings }) =>
     elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
   keepAudio: keepDesignAudio,
@@ -70,6 +76,8 @@ type SampleInput = {
   userId: string;
   apiKey: string;
   lines?: SampleLines;
+  /** One line alone, by its position: the others are kept as they are. */
+  position?: number;
   /** A direction to try on top of what regeneration would send, in its stored, bracketed form. */
   direction?: string;
 };
@@ -79,21 +87,51 @@ export async function sampleDesign(input: SampleInput, deps: SampleDeps = LIVE):
   return deps.lock(input.id, () => sampleLocked(input, deps));
 }
 
+/**
+ * The slot's latest version before `design` that has sample lines, so a new version is heard on the
+ * lines the last was judged on. Optional: unreadable, the default lines do.
+ */
+async function previousVoiced(design: Design, lang: Lang, deps: SampleDeps): Promise<Pick<Design, "samples">> {
+  const versions = await deps.slotDesigns(lang, design.slot).catch((error: unknown) => {
+    console.warn(`[voice-design] ${design.slot}'s earlier sample lines:`, error);
+    return [];
+  });
+  const earlier = versions.filter((other) => other.version < design.version && other.samples.length > 0);
+  return earlier.sort((a, b) => b.version - a.version)[0] ?? { samples: [] };
+}
+
+type Chosen = { line: CorpusLine; position: number };
+
+async function allLines(design: Design, corpusLines: readonly CorpusLine[], input: SampleInput, deps: SampleDeps): Promise<Chosen[]> {
+  const heard = (design.samples.length > 0 ? design : await previousVoiced(design, input.lang, deps)).samples.map((sample) => sample.lineId);
+  // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
+  const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
+  if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);
+  return chosen.map((line, position) => ({ line, position }));
+}
+
+function oneLine(design: Design, corpusLines: readonly CorpusLine[], position: number, lines: SampleLines = "same"): Chosen[] {
+  const old = design.samples.find((sample) => sample.position === position);
+  if (!old) throw new DesignError(`v${design.version} has no sample line ${position + 1}`, 400);
+  const heard = design.samples.map((sample) => sample.lineId);
+  const line = lines === "other" ? otherSampleLine(corpusLines, design.slot, old.lineId, heard) : sameSampleLine(corpusLines, design.slot, old.lineId);
+  if (!line) throw new DesignError(lines === "other" ? `${design.slot} has no other line to voice` : `${old.lineId} is no longer one of ${design.slot}'s lines`, 409);
+  return [{ line, position }];
+}
+
 async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
 
   const corpusLines = await deps.lines(input.lang);
-  const heard = design.samples.map((sample) => sample.lineId);
-  // Lines picked by "other" stay for the next "same": a new take of lines just found worth hearing.
-  const chosen = input.lines === "other" ? otherSampleLines(corpusLines, design.slot, heard) : sameSampleLines(corpusLines, design.slot, heard);
-  if (chosen.length === 0) throw new DesignError(`${design.slot} has no line to sample`, 409);
+  const chosen = input.position === undefined ? await allLines(design, corpusLines, input, deps) : oneLine(design, corpusLines, input.position, input.lines);
 
-  const settings = await deps.settings(input.userId, input.lang);
+  const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
+  const settings = withOverride(own, override);
   const shape = await deps.shaper(input.lang, settings, input.direction);
-  const samples: DesignSample[] = await Promise.all(
-    chosen.map(async (line, position) => {
+  const voiced = await Promise.all(
+    chosen.map(async ({ line, position }): Promise<DesignSample> => {
       const text = shape(line);
       const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
       if (!spoken.ok) throw new Error(`voicing ${line.lineId}: ${spoken.failure.message}`);
@@ -108,6 +146,8 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
       };
     }),
   );
-  await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: settings.voiceSettings as Record<string, unknown> });
+  const kept = input.position === undefined ? [] : design.samples.filter((sample) => sample.position !== input.position);
+  const samples = [...kept, ...voiced].sort((a, b) => a.position - b.position);
+  await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: sentVoiceSettings(settings.modelId, settings.voiceSettings) });
   return (await deps.read(input.lang, input.id))!;
 }

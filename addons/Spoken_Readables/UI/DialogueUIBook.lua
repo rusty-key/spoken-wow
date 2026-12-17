@@ -337,8 +337,11 @@ local TICK = 0.05
 -- marked; want[p]: what paragraph p shows where that is not its own text.
 local words = { want = {} }
 
+-- Kept: Mark runs on every watch tick, and WordMarks hands out a new table each call.
+local wordMarks
 local function Marks()
-	return Spoken.WordMarks and Spoken:WordMarks()
+	wordMarks = wordMarks or (Spoken.WordMarks and Spoken:WordMarks())
+	return wordMarks
 end
 
 local function Scroll()

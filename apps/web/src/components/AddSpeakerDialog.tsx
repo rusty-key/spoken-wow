@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -68,7 +68,7 @@ function Choice({
  * nobody has answered is answered here, as /npcs would, since a speaker needs a voice.
  */
 export default function AddSpeakerDialog({ line, replace = false, onSaved, onCancel }: Props) {
-  const lang = useLang();
+  const place = usePlace();
   const words = useUiText().npc;
   const [npcType, setNpcType] = useState<NpcRowKind>("creature");
   const [npcId, setNpcId] = useState("");
@@ -101,7 +101,7 @@ export default function AddSpeakerDialog({ line, replace = false, onSaved, onCan
 
   /** A request's body, or null once its error is shown. */
   async function request<T>(url: string, init?: RequestInit): Promise<T | null> {
-    const response = await fetch(withLang(lang, url), init);
+    const response = await fetch(withLang(place, url), init);
     const body = (await response.json().catch(() => ({}))) as T & { error?: string };
     if (response.ok) return body;
     setError(body.error ?? fill(words.requestFailed, { status: response.status }));

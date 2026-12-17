@@ -33,6 +33,7 @@ export function buildArgs(lang, plan, { changelogVersion = null, localeText = nu
       ...(title === null ? [] : ["--module-title", title, "--language", lang]),
       ...(plan.badgeOptional && !badge ? ["--icon-language", BASE_LOCALE] : []),
       ...extra,
+      ...(plan.toc.author ? ["--author", plan.toc.author] : []),
       // The gossip text is --language's.
       ...(title !== null && localeText && pack === "gossip" ? ["--locale-text", localeText] : []),
     ],

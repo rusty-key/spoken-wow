@@ -108,6 +108,8 @@ end
 function SpokenReadables:OnTextClosed()
 	local book = self:PlaceOf(self.lastPage)
 	self.lastPage = nil
+	-- An addon that hid them and never gave them back would leave every later book without Play.
+	self.buttonsHidden = nil
 	if book and SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
 		self:StopReading(book)
 	end
@@ -165,6 +167,11 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 	elseif name == "ADDON_LOADED" then
 		-- Every addon's load fires this; only this addon's own restores SpokenReadablesSettings.
 		if payload == ADDON_NAME then
+			local data, places = _G.SpokenReadablesData or {}, _G.SpokenReadablesPlaces or {}
+			if Spoken and Spoken.ApplyContent then
+				Spoken:ApplyContent("readables", { index = data.index, loose = data.loose, pages = data.pages,
+					books = data.books, owners = data.owners, places = places.books })
+			end
 			SpokenReadables:InitDB()
 			frame:UnregisterEvent("ADDON_LOADED")
 		end

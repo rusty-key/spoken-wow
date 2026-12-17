@@ -123,7 +123,7 @@ export async function requestFollow(
     );
     return wait ? ({ kind: "wait" } as const) : ({ kind: "sent", token: kept.rows[0].confirmToken } as const);
   });
-  if (outcome.kind === "sent") await send(email, `${SITE}${withLang(lang, `/api/listen/confirm?token=${outcome.token}`)}`);
+  if (outcome.kind === "sent") await send(email, `${SITE}${withLang({ lang, team: null }, `/api/listen/confirm?token=${outcome.token}`)}`);
   return outcome.kind;
 }
 

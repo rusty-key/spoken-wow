@@ -84,7 +84,7 @@ describe("releasesClosedFor", () => {
 });
 
 describe("startDropletRun", () => {
-  const run = { id: "run-1", kind: "release" as const, section: "bosses", lang: "enUS", teamSlug: "english", bump: "minor" as const, stage: false, staged: null };
+  const run = { id: "run-1", kind: "release" as const, section: "bosses", lang: "enUS", teamSlug: "english", bump: "minor" as const, stage: false, notes: "Fixed the *Deadmines*.", staged: null };
 
   beforeEach(() => {
     mkdirSync(join(shared, "release-tools"));
@@ -101,16 +101,21 @@ describe("startDropletRun", () => {
     expect(args).toContain(join(realpathSync(shared), "release-tools/scripts/manager/release-job.mjs"));
     expect(args.at(-1)).toBe(join(shared, "release-runs/run-1"));
     expect(JSON.parse(readFileSync(join(shared, "release-runs/run-1/job.json"), "utf8"))).toEqual({
-      kind: "release", section: "bosses", lang: "enUS", bump: "minor", team: "english", stage: false, input: null,
+      kind: "release", section: "bosses", lang: "enUS", bump: "minor", team: "english", stage: false, notes: "Fixed the *Deadmines*.", icon: null, input: null,
     });
     expect(Object.keys(options.env).sort()).toEqual(["HOME", "NODE_ENV", "PATH", "SPOKEN_RELEASE_ENV"]);
+  });
+
+  it("hands a release the icon it recorded, base64", () => {
+    expect(jobOf({ ...run, icon: Buffer.from("team icon") }).icon).toBe(Buffer.from("team icon").toString("base64"));
   });
 
   it("stages a release that asks to, and hands a promotion its entries", async () => {
     expect(jobOf({ ...run, stage: true })).toMatchObject({ kind: "release", stage: true, input: null });
     const staged = { version: "1.0.0", packs: { SpokenBossesAudio_x: { rev: "r" } }, languages: {} };
     await startDropletRun({ ...run, kind: "promote", staged }, fakeSpawn(0));
-    expect(JSON.parse(readFileSync(join(shared, "release-runs/run-1/job.json"), "utf8"))).toMatchObject({ kind: "promote", input: staged });
+    // A promotion lists the staged entries, which carry the notes already.
+    expect(JSON.parse(readFileSync(join(shared, "release-runs/run-1/job.json"), "utf8"))).toMatchObject({ kind: "promote", notes: null, input: staged });
   });
 
   it("refuses when the fork could not start", async () => {

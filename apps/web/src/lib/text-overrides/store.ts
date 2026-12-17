@@ -115,8 +115,8 @@ export async function writeTextOverride(args: {
 }): Promise<{ override: TextOverride; wrote: boolean }> {
   const { source, lang, lineId, text, original, userId, audit } = args;
   // Imported late: the catalogues read overrides through this module.
-  const { overrideSpokenHash } = await import("./spoken");
-  const said = await overrideSpokenHash(source, lang, lineId, text);
+  const { overrideSpokenHashes } = await import("./spoken");
+  const said = await overrideSpokenHashes(source, lang, lineId, text);
   // "before" is read in the same statement, from the snapshot the upsert started with, so
   // the log says what this write replaced and not what a concurrent one did. Keeping the same
   // text over a changed original is no rewrite, so it leaves who rewrote it and when.
@@ -124,8 +124,8 @@ export async function writeTextOverride(args: {
     lang,
     `with "was" as (select "text" from "text_override"
                      where "lang" = $1 and "source" = $2 and "lineId" = $3)
-     insert into "text_override" ("lang", "source", "lineId", "text", "updatedBy", "originalHash", "spokenHash")
-     values ($1, $2, $3, $4, $5, $6, $7)
+     insert into "text_override" ("lang", "source", "lineId", "text", "updatedBy", "originalHash", "spokenHash", "spokenHashes")
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
      on conflict ("teamId", "lang", "source", "lineId") do update
         set "text" = excluded."text",
             "updatedAt" = case when "text_override"."text" is distinct from excluded."text"
@@ -133,10 +133,11 @@ export async function writeTextOverride(args: {
             "updatedBy" = case when "text_override"."text" is distinct from excluded."text"
                                then excluded."updatedBy" else "text_override"."updatedBy" end,
             "originalHash" = excluded."originalHash",
-            "spokenHash" = excluded."spokenHash"
+            "spokenHash" = excluded."spokenHash",
+            "spokenHashes" = excluded."spokenHashes"
      returning "lineId", "text", "updatedAt", "updatedBy", "originalHash",
                (select "text" from "was") as "before"`,
-    [lang, source, lineId, text, userId, spokenHash(original), said],
+    [lang, source, lineId, text, userId, spokenHash(original), said[0] ?? null, said.length > 0 ? said : null],
   );
   forgetTextOverrides(source);
   const { before, ...row } = rows[0];
@@ -154,6 +155,30 @@ export async function writeTextOverride(args: {
     });
   }
   return { override: toOverride(row), wrote };
+}
+
+/**
+ * Adds a take's hash to the override it spoke. A save predicts both a page's hashes, but an
+ * override saved before the line-kept one existed holds only the flowing one, so without this
+ * its S3 take never publishes it. Only while the override still holds `text`: a save during
+ * generation replaced it with words this take does not say.
+ */
+export async function markTextOverrideSpoken(args: {
+  source: NarratedSource;
+  lang: Lang;
+  lineId: string;
+  text: string;
+  hash: string;
+}): Promise<void> {
+  const { source, lang, lineId, text, hash } = args;
+  const { rowCount } = await queryAs(
+    lang,
+    `update "text_override" set "spokenHashes" = array_append(coalesce("spokenHashes", '{}'), $5)
+      where "lang" = $1 and "source" = $2 and "lineId" = $3 and "text" = $4
+        and not ($5 = any(coalesce("spokenHashes", '{}')))`,
+    [lang, source, lineId, text, hash],
+  );
+  if (rowCount) forgetTextOverrides(source);
 }
 
 /** `by` is who reverted it, for the activity log: the delete leaves nothing else behind. */

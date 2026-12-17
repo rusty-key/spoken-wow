@@ -1,6 +1,6 @@
 import { viewerOf } from "@/lib/grants/store";
 import { BASE_LANG } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, readingLang, requireSeenTeam } from "@/lib/lang-server";
 import { uiText } from "@/lib/ui-text";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -13,6 +13,7 @@ import { readLexicon } from "@/lib/generation/dictionary";
 import { previewCache, voicePicker } from "@/lib/generation/preview";
 import { generationRoster } from "@/lib/generation/status";
 import { can } from "@/lib/permissions";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { readGenerationSettings, speakingConfig } from "@/lib/generation/preference";
 import { Contained, Wide } from "@/components/Width";
 
@@ -30,7 +31,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // 404 rather than a redirect, matching /voices and /admin: a member has no business
   // learning that this page exists. Per language: each has its own lexicon, looked after by
   // whoever configures it.
-  if (!session || !can(await viewerOf(session), "configure", lang)) notFound();
+  if (!session || !can(await viewerOf(session), "configure", lang) || !(await aiAllowedIn(lang))) notFound();
+  await requireSeenTeam(lang);
   const english = lang === BASE_LANG;
 
   // The admin's own key: which voices the account has decides which one each preview would
@@ -40,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // Started before anything else is awaited, and not awaited here: the editor draws at once
   // and the cache markers stream in after it. English only: the preview sentences are
   // English's (see the preview route). No key, no account, and every marker stays off.
-  const roster = english && apiKey ? generationRoster({ apiKey }, lang) : null;
+  const roster = english && apiKey ? generationRoster({ apiKey, userId: session.user.id }, lang) : null;
 
   const [lexicon, preference] = await Promise.all([
     readLexicon(lang),

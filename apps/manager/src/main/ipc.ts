@@ -151,6 +151,7 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
   handle(CHANNELS.removeGame, (_e, gameId) => service.removeGame(id(gameId, 'game id')))
   handle(CHANNELS.refreshCatalog, (_e, force) => service.refreshCatalog(force === true))
   handle(CHANNELS.refreshCommunity, (_e, force) => service.refreshCommunity(force === true))
+  handle(CHANNELS.packIcon, (_e, sha) => service.packIcon(String(sha)))
   handle(CHANNELS.statuses, (_e, gameId) => service.statuses(id(gameId, 'game id')))
   handle(CHANNELS.install, (_e, gameId, pid, options) =>
     service.install(id(gameId, 'game id'), productId(pid), installOptions(options))
@@ -160,6 +161,7 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
   handle(CHANNELS.setSettings, (_e, patch) => service.setSettings(settingsPatch(patch)))
 
   // Sign-in and the store form carry secrets: handle() logs the thrown error and never the arguments.
+  handle(CHANNELS.contributorStartView, () => service.contributor.startView())
   handle(CHANNELS.contributorView, () => service.contributor.view())
   handle(CHANNELS.contributorSignIn, (_e, email, password) =>
     service.contributor.signIn(text(email, 'email', 320), text(password, 'password', 1024))
@@ -192,6 +194,12 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
     const target = await openableDirectory(text(p, 'path'), roots)
     const problem = await shell.openPath(target)
     if (problem) log('Could not open a folder:', problem)
+  })
+
+  // Only an address the signed index lists: the window names the pack, not the page.
+  handle(CHANNELS.openDonation, async (_e, id) => {
+    const url = service.donationOf(String(id))
+    if (url) await shell.openExternal(url)
   })
 
   handle(CHANNELS.openExternal, async (_e, url) => {
