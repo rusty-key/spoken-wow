@@ -15,10 +15,12 @@ const post = 990_000_002;
 let clock = Date.now();
 // confirmedSightings keeps a minute; each read here is a minute after the last.
 const fresh = () => (clock += 120_000);
-const sighting = (npcId: number, zones: number[]) => ({ npcType: "creature" as const, npcId, zones, locale: null, name: null });
+const sighting = (npcId: number, zones: number[], body: { race: string; gender: string } | null = null) =>
+  ({ npcType: "creature" as const, npcId, zones, locale: null, name: null, body });
 
 afterEach(async () => {
   await db().query(`delete from "npc_sighting" where "npcId" in ($1, $2)`, [thork, post]);
+  await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" in ($1, $2)`, [thork, post]);
 });
 
 afterAll(async () => {
@@ -51,6 +53,16 @@ describe("sightings", () => {
     expect((await confirmedSightings(fresh())).get(`creature:${thork}`)).toEqual([1450]);
     expect(zones).toContainEqual({ uiMapID: 1450, name: "Moonglade" });
     expect(zones.map((zone) => zone.name)).toEqual([...zones.map((zone) => zone.name)].sort((a, b) => a.localeCompare(b)));
+  });
+});
+
+describe("an NPC met with its body", () => {
+  it("becomes a client npc row, and never over one that exists", async () => {
+    await recordSightings([sighting(thork, [1411], { race: "orc", gender: "female" })], "a");
+    await db().query(`update "npc" set "provenance" = 'moderator', "flavor" = 'shaman' where "npcId" = $1`, [thork]);
+    await recordSightings([sighting(thork, [1411], { race: "troll", gender: "male" })], "b");
+    const { rows } = await db().query(`select "race", "gender", "flavor", "provenance" from "npc" where "npcId" = $1`, [thork]);
+    expect(rows).toEqual([{ race: "orc", gender: "female", flavor: "shaman", provenance: "moderator" }]);
   });
 });
 

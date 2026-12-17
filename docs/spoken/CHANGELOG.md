@@ -2,6 +2,10 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **NPCs greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Turn it off under Gossip. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.15.0 — 2026-12-17
 
 - **Voice Only shows playback buttons, as the subtitles do, while a line plays.** Drag them anywhere,

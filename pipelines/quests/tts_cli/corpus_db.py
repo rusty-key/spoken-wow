@@ -1369,9 +1369,10 @@ def read_barks(cur) -> dict:
     defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
     cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
     creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
-    # A creature whose own set is known plays from it, so its type is never read.
-    creatures = {str(npc_id): bark_type(race, gender, flavor) for npc_id, race, gender, flavor in npcs
-                 if str(npc_id) not in creature_sets}
+    # A creature whose own set is known plays from it, so its type is never read. A player's client
+    # answers race and gender only; such an NPC barks in its race-gender's default.
+    creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(body_name(race, gender)))
+                 for npc_id, race, gender, flavor in npcs if str(npc_id) not in creature_sets}
     return {"barks": barks, "sets": sets, "creatures": creatures,
             "defaults": dict(sorted(defaults.items())), "creatureSets": creature_sets}
 
