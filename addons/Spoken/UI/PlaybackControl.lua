@@ -60,6 +60,11 @@ function PlaybackControl:IsOn()
     return Settings().Enabled ~= false
 end
 
+--- Whether the player chose Voice Only with these controls on, whatever is queued or previewed.
+function PlaybackControl:Chosen()
+    return Addon:PlayerStyle() == "none" and self:IsOn()
+end
+
 function PlaybackControl:RefreshBackground()
     local dark = Addon:Profile("Frame").MinimalBackground == "dark"
     if self.backgroundMask then
@@ -232,8 +237,8 @@ end
 
 function PlaybackControl:RefreshConfig()
     if not self.frame then return end
-    -- On a host it keeps the host's strata, or it draws under the dialog it sits over.
-    if not self.frame.spokenHosted then self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata) end
+    self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
+    Addon:ApplyHost(self.frame)
     self:RefreshBackground()
     self:RefreshTint()
     self:Update()

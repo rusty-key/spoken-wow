@@ -486,7 +486,7 @@ local function Build()
         return style == "minimal" or style == "classic" or style == "dialogueui"
     end
     local function Small() return Style() == "minimal" end
-    local function Controls() return Style() == "none" and PlaybackControl:IsOn() end
+    local function Controls() return PlaybackControl:Chosen() end
     -- The controls keep their theme under EllesmereUI's look, which skins only the windows.
     local function ThemeBackground() return (Small() and not Ellesmere:On()) or Controls() end
     local function Subtitles() return Style() == "subtitle" end
