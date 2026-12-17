@@ -13,13 +13,11 @@ local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
 -- At full colour the ring outshines the buttons' rims.
 local RING_TINT = .72
 
--- The buttons a player can hide, in the order Spoken's settings list them. Report has no switch
--- here: Hide Report Buttons already covers it on every style.
-PlaybackControl.BUTTONS = {
-    { key = "previous", label = function() return L.BIND_SKIP_BACKWARD end, offset = { -RADIUS, 0 } },
-    { key = "stop", label = function() return L.BIND_STOP_REPLAY end, offset = { 0, 0 } },
-    { key = "skip", label = function() return L.BIND_SKIP_FORWARD end, offset = { RADIUS, 0 } },
-    { key = "stopall", label = function() return L.BIND_EJECT end, offset = { 0, RADIUS } },
+local BUTTONS = {
+    { key = "previous", offset = { -RADIUS, 0 } },
+    { key = "stop", offset = { 0, 0 } },
+    { key = "skip", offset = { RADIUS, 0 } },
+    { key = "stopall", offset = { 0, RADIUS } },
 }
 local REPORT_OFFSET = { 0, -RADIUS }
 
@@ -27,11 +25,6 @@ local REPORT_OFFSET = { 0, -RADIUS }
 --- PLAYER_LOGOUT, and the frame goes on updating while the UI is torn down after that.
 local function Settings()
     return Addon:Profile("Frame").PlaybackControl or Defaults.profile.Frame.PlaybackControl
-end
-
-local function ButtonShown(key)
-    local buttons = Settings().Buttons or Defaults.profile.Frame.PlaybackControl.Buttons
-    return buttons[key] ~= false
 end
 
 local function Locked() return Addon:IsFrameLocked() end
@@ -88,7 +81,6 @@ function PlaybackControl:Update()
     if action then report.glyph:SetTexture(action.icon) end
     report:SetShown(action ~= nil)
 
-    for _, entry in ipairs(self.BUTTONS) do self[entry.key]:SetShown(ButtonShown(entry.key)) end
     self:UpdateControls()
     self:UpdateProgress()
 end
@@ -165,7 +157,7 @@ function PlaybackControl:Initialize()
     self.skip = Actions.SkipButton(frame)
     self.stopall = Actions.EjectButton(frame)
     self.buttons = {}
-    for _, entry in ipairs(self.BUTTONS) do
+    for _, entry in ipairs(BUTTONS) do
         Place(self[entry.key], entry.offset, entry.key == "stop" and CENTRE_SIZE or BUTTON_SIZE)
         table.insert(self.buttons, self[entry.key])
     end

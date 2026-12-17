@@ -48,11 +48,6 @@ frame.PlaybackControl.Enabled = false
 Controls:RefreshConfig()
 Expect("Show Playback Controls off hides them", Controls.frame:IsShown(), false)
 frame.PlaybackControl.Enabled = true
-frame.PlaybackControl.Buttons.previous = false
-Controls:RefreshConfig()
-Expect("a button switched off is hidden", Controls.previous:IsShown(), false)
-Expect("...and the others stay", Controls.skip:IsShown(), true)
-frame.PlaybackControl.Buttons.previous = true
 
 env.SoundQueue:RemoveAllSoundsFromQueue()
 source:Enqueue(Clip("reported", { report }))

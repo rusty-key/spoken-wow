@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Voice Only shows round playback buttons while a line plays.** Drag them anywhere, or choose which
-  show in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
+- **Voice Only shows round playback buttons while a line plays.** Drag them anywhere, or turn them off
+  under Voice Only in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
 - **Subtitles Only types in step with the voice and highlights words as it types.** Turn off
   Highlight Words to hide the highlight. *([anon1231823](https://github.com/anon1231823))*
 - **Playback History lists every line this session played, and a click copies its report link.**

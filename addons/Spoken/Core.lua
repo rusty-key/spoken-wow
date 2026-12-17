@@ -34,10 +34,7 @@ Defaults = {
             MinimalBackground = "parchment",
             -- Per action id, for the ones an addon declared optional. Absent means shown.
             HiddenActions = {},
-            PlaybackControl = {
-                Enabled = true,
-                Buttons = { previous = true, stop = true, skip = true, stopall = true },
-            },
+            PlaybackControl = { Enabled = true },
             DialogueUI = {
                 -- Parchment or dark, as DialogueUI is set, changing when it does.
                 FollowTheme = true,

@@ -564,17 +564,9 @@ local function Build()
     layout:Section(nil)
     -- Search names these rows' section as the tiles' own.
     layout.section = L.OPT_PLAYER_STYLE
-    local controls = function() return Addon.db.profile.Frame.PlaybackControl end
     Only(layout:Checkbox(L.OPT_PLAYBACK_CONTROLS, nil,
-        function() return controls().Enabled ~= false end,
-        function(v) controls().Enabled = v end, refresh), function() return Style() == "none" end)
-    layout:Indent()
-    for _, entry in ipairs(PlaybackControl.BUTTONS) do
-        Only(layout:Checkbox(entry.label(), nil,
-            function() return controls().Buttons[entry.key] ~= false end,
-            function(v) controls().Buttons[entry.key] = v end, refresh), Controls)
-    end
-    layout:Outdent()
+        function() return cfg().PlaybackControl.Enabled ~= false end,
+        function(v) cfg().PlaybackControl.Enabled = v end, refresh), function() return Style() == "none" end)
     Only(layout:Slider(L.OPT_SCALE, SIZES.FrameScale[1], SIZES.FrameScale[2], SIZES.FrameScale[3],
         function() return cfg().FrameScale end, function(v) cfg().FrameScale = v end, refresh), InWindow)
     -- With Show Narrator off there are no subtitles to size.
