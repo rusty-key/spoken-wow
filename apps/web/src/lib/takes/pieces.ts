@@ -109,12 +109,18 @@ export async function cutPieces(
     const duration = wavDurationSec(await fs.readFile(wav));
     let method: Method = "times";
     let cuts = words.shownText && words.wordTimes ? chooseTimedCuts(words.shownText, words.wordTimes, duration) : null;
+    let pauses: [number, number][] | undefined;
     if (cuts?.length) {
       // Word times can be a little off, so each cut is checked against the audio itself.
-      cuts = snapToPauses(cuts, await measurePauses(wav, tools, SNAP_PAUSE), duration);
-    } else if (cuts === null) {
+      pauses = await measurePauses(wav, tools, SNAP_PAUSE);
+      cuts = snapToPauses(cuts, pauses, duration);
+      // Times too far off for any cut to snap would leave the take whole for good: its row is final.
+      if (cuts.length === 0) cuts = null;
+    }
+    if (cuts === null) {
       method = "pauses";
-      cuts = chooseCuts(await measurePauses(wav, tools, Math.min(CUTS.minPause, CUTS.fallbackPause || CUTS.minPause)), duration);
+      pauses ??= await measurePauses(wav, tools, Math.min(CUTS.minPause, CUTS.fallbackPause || CUTS.minPause));
+      cuts = chooseCuts(pauses, duration);
     }
     if (cuts.length === 0) return { method: "whole", oggs: [] };
     const bounds = [0, ...cuts, duration];
