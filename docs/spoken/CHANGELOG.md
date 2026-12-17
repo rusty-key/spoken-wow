@@ -18,6 +18,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can dress their windows as Spoken's and keep its window beside them:**
+  `Spoken:GetPlayerOptions` and `PLAYER_OPTIONS_CHANGED`, and `Spoken:SetPlayerDefaultPlace`,
+  `Spoken:IsPlayerPlaced` and `Spoken:ResetPlayerPlaces`. A window the player placed stays there.
+  *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 
