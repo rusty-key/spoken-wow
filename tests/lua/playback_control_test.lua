@@ -27,12 +27,12 @@ end
 
 source:Enqueue(Clip("control-line"))
 Expect("they show while Voice Only has a line", Controls.frame:IsShown(), true)
-Expect("Previous sits on the left", Controls.previous.anchor.x, -44)
-Expect("Next sits on the right", Controls.skip.anchor.x, 44)
-Expect("Stop sits in the middle", Controls.stop.anchor.x .. "," .. Controls.stop.anchor.y, "0,0")
-Expect("Stop All sits above it", Controls.stopall.anchor.y, 44)
-Expect("Report sits below it", Controls.report.anchor.y, -44)
+Expect("Previous leads the row", Controls.previous.anchor.point, "TOPLEFT")
+Expect("...then Stop", Controls.stop.anchor.relativeTo, Controls.previous)
+Expect("...then Next", Controls.skip.anchor.relativeTo, Controls.stop)
+Expect("...then Stop All", Controls.stopall.anchor.relativeTo, Controls.skip)
 Expect("Report is hidden for a line without one", Controls.report:IsShown(), false)
+local narrow = Controls.frame:GetWidth()
 
 -- Every other style has its own buttons, and Voice Only's are gone with them.
 Addon:SetPlayerStyle("minimal")
@@ -52,6 +52,8 @@ frame.PlaybackControl.Enabled = true
 env.SoundQueue:RemoveAllSoundsFromQueue()
 source:Enqueue(Clip("reported", { report }))
 Expect("Report shows for a line that has it", Controls.report:IsShown(), true)
+Expect("...at the end of the row", Controls.report.anchor.relativeTo, Controls.stopall)
+Expect("...and the panel widens for it", Controls.frame:GetWidth() - narrow, 34)
 Expect("...with the action's icon", Controls.report.glyph.texture, "bug")
 frame.HiddenActions.report = true
 env.Callbacks:Fire("REPORT_SETTINGS_CHANGED")
@@ -59,32 +61,34 @@ Expect("Hide Report Buttons hides it here too", Controls.report:IsShown(), false
 frame.HiddenActions.report = nil
 env.Callbacks:Fire("REPORT_SETTINGS_CHANGED")
 
--- A shadow, not a themed plate: Voice Only is chosen for an empty screen.
-Expect("the controls sit on a soft shadow", Controls.shadow.texture,
-    [[Interface\AddOns\Spoken\Textures\PlaybackControlShadow]])
-local function Rim()
-    local c = Controls.rim.vertexColor
+-- The Small Window's paper and border, in Bronze Border's colour.
+frame.MinimalBackground = "dark"
+Controls:RefreshConfig()
+Expect("the dark theme paints the rock", Controls.paper.texture,
+    [[Interface\AddOns\Spoken\Textures\MinimalBackground]])
+frame.MinimalBackground = "parchment"
+Controls:RefreshConfig()
+Expect("parchment paints the parchment", Controls.paper.texture,
+    [[Interface\AddOns\Spoken\Textures\MinimalParchment]])
+local function Edge()
+    local c = Controls.frame.backdropBorderColor
     return string.format("%.2f %.2f %.2f", c[1], c[2], c[3])
 end
 frame.BronzeTint = true
 Controls:RefreshConfig()
-Expect("their ring follows Bronze Border", Rim(), "0.68 0.49 0.25")
-env.PlayerFrame:RefreshConfig()
-Expect("...and keeps its brightness when the round buttons are retinted", Rim(), "0.68 0.49 0.25")
+Expect("the border follows Bronze Border", Edge(), "0.95 0.68 0.35")
 frame.BronzeTint = false
 Controls:RefreshConfig()
-Expect("without Bronze Border it is silver", Rim(), "0.72 0.72 0.72")
+Expect("...and is the dialog's own without it", Edge(), "1.00 1.00 1.00")
 
+local short = Controls.frame:GetHeight()
 Addon.db.profile.Transcript.SubtitleProgress = true
-Controls:SetProgress(.5)
-local lit = 0
-for _, segment in ipairs(Controls.progressSegments) do
-    if segment:IsShown() then lit = lit + 1 end
-end
-Expect("half a line lights half the ring", lit, 24)
+Controls:RefreshConfig()
+Expect("Show Progress Bar adds a progress line", Controls.progress.track:IsShown(), true)
+Expect("...under the buttons, the panel taller for it", Controls.frame:GetHeight() > short, true)
 Addon.db.profile.Transcript.SubtitleProgress = false
-Controls:UpdateProgress()
-Expect("Show Progress Bar off clears the ring", Controls.progressCount, 0)
+Controls:RefreshConfig()
+Expect("...and takes it away", Controls.progress.track:IsShown(), false)
 
 -- Dragging it, and Lock Position holding it.
 local control = Controls.frame
@@ -101,7 +105,7 @@ Expect("Lock Position keeps it still", env.Snap.Active(), nil)
 frame.LockFrame = false
 env.Options:ResetPositions()
 Expect("Reset Positions forgets its place", Addon:Layout().PlaybackControl, nil)
-Expect("...and puts it back in the corner", control.anchor.point, "BOTTOMRIGHT")
+Expect("...and puts it back above the action bars", control.anchor.point, "BOTTOM")
 
 -- Whether the head can be stopped changes without AUDIO_CHANGED; the buttons follow it anyway.
 local canBePaused, pausable = env.SoundQueue.CanBePaused, false

@@ -808,7 +808,7 @@ local function Build()
     Only(layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
         function() return cfg().MinimalBackground end, function(v) cfg().MinimalBackground = v end, refresh,
         function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end),
-        function() return Small() and not Ellesmere:On() end)
+        function() return (Small() and not Ellesmere:On()) or Controls() end)
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,
