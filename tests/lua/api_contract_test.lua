@@ -47,6 +47,7 @@ local PUBLIC = {
     "GetQueue", "AddGate", "WordMarks",
     "GetSentences", "HoldAfter", "PlayFromSentence",
     "Remove", "Recheck",
+    "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
 }
 do
     local marked, pending = {}, false
@@ -108,6 +109,8 @@ local METHODS = {
     "CreateDialogueUIRow",
     -- a dungeon's or a boss's story, for another addon's Play button
     "RegisterStoryTeller", "HasStory", "PlayStory", "IsPlayingStory", "StopStory",
+    -- books, read by Spoken Readables
+    "RegisterBookReader", "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
     -- the voices the player hears, in order, and the voice a pack is in
     "GetLanguageChoice", "GetVoiceOrder", "SetVoiceOrder", "VoiceOf", "SplitVoice", "VoiceName",
     -- the controls the modules' windows draw
