@@ -164,8 +164,18 @@ describe("a Chinese class or race word on a page", () => {
     expect(detemplated(page("年轻的德鲁伊。"))).toBe("年轻的德鲁伊。");
   });
 
-  it("leaves a name its loose boundary: 做法小明。", () => {
-    expect(detemplated(page("做法小明。"))).toBe("做法$N。");
+  it("keeps a Chinese name out of a longer Chinese word: 做法小明。", () => {
+    expect(detemplated(page("做法小明。"))).toBe("做法小明。");
+  });
+
+  it("swaps a Forever main name between punctuation, not inside a word", () => {
+    const reader = { reader: "风 木" };
+    expect(detemplated(shown("暴风城的木头和死木部族。你好，风。", reader))).toBe("暴风城的木头和死木部族。你好，$N。");
+    expect(detemplated(shown("暴風城的木頭。你好，風。", { locale: "zhTW", reader: "風 木" }))).toBe(
+      "暴風城的木頭。你好，$N。",
+    );
+    expect(detemplated(shown("你好，风。", { reader: " 风 木 " }))).toBe("你好，$N。");
+    expect(detemplated(shown("你好，风 木！", reader))).toBe("你好，$N！");
   });
 
   it("takes the strict boundary on a zhTW page too", () => {
