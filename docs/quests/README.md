@@ -1218,7 +1218,8 @@ text as the client showed it, marked `shown=1`, with the reader beside it: `read
 character's name), `readerClass` and its gendered forms, `readerClassID`, `readerRace`,
 `readerSex`, and on a quest the Compendium knows, `questClasses`. Intake puts the name, class and
 race back as `$N`, `$C` and `$R` (`lib/contributions/reader.ts`), the name whole, by either part
-and in capitals, so a contributed line is a template like an extracted one: stored as
+and in capitals, and a name in Han as only its main name, with a strict boundary so 风 in 暴风城
+stays, so a contributed line is a template like an extracted one: stored as
 `originalText`, stored with its tokens as the extract stores its own (`$B` as a line break), and hashed on the
 template when it is gossip. The name is not kept: `raw`, `meta` and a report's context hold the
 text with the name as `$N` and the class and race as shown, so the rule can run again. An older
@@ -1683,8 +1684,10 @@ turns to the part being read, found by matching the caption's words to the parts
 `Spoken:WordMarks()`. When the line ends or is stopped, Immersion's timer goes on as before. A part
 the player clicks ahead to stays until the voice reaches it, and Immersion's repeat starts the page
 over, so the next frame turns back to the part being read. With Immersion's **Disable automatic text
-progress** on, and for its toasts and books, nothing changes. The bridge relies on Immersion
-internals: `ImmersionFrame.playbackEvent` and the talk box text's `storedText`, `CreateLineData`,
+progress** on, and for its toasts and books, nothing changes. While its window shows a quest page,
+Stop When Window Closes counts the dialog as open, so a progress line plays on over the reward page
+after Continue. A window fading out counts as closed. The bridge relies on Immersion internals:
+`ImmersionFrame.playbackEvent` and `fadeState`, and the talk box text's `storedText`, `CreateLineData`,
 `ForceNext`, `PauseTimer`, `ResumeTimer`, `GetNumTexts` and `GetNumRemaining`. Without one of the
 methods it records `immersion-unknown` and leaves Immersion alone. Immersion's own Text To Speech
 still speaks each part over the voice, so leave it off. `tests/lua/quests_immersion_test.lua` covers it.

@@ -21,17 +21,22 @@
  * in an s. Only `$cs` is read this way: the corpus's other glued forms, `$rs` and `$Ns`, still
  * split into a slot and a stray "s", and never match.
  *
+ * `$2oa`, an objective's amount, stands for one number, and only on the corpus side: a client
+ * that sends it unfilled sent a broken line, which still needs review.
+ *
  * Node-free, so the corrections tab's client component can split a line the same way.
  */
 
 import { otherGender, type ReaderGender } from "./gender";
 
-export type Token = { kind: "word" | "mark" | "slot"; value: string };
+export type Token = { kind: "word" | "mark" | "slot" | "amount"; value: string };
 
 /** The most words a `$N`/`$C`/`$R` slot stands for. */
 const SLOT_WORDS = 3;
 
-const TOKEN = /\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
+const TOKEN = /\$\d+oa(?![\p{L}\p{N}\p{M}])|\$[cC][sS](?![\p{L}\p{N}\p{M}])|\$[nNcCrR]|[\p{L}\p{N}\p{M}]+(?:['’\-][\p{L}\p{N}\p{M}]+)*|[^\s\p{L}\p{N}\p{M}]/gu;
+
+const AMOUNT = /^\$\d+oa$/;
 
 const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 
@@ -39,11 +44,13 @@ const GENDER = /\$[gGuU]\s*([^:;]*?)\s*:\s*([^;]*?)\s*;/g;
 export function tokensOf(text: string): Token[] {
   const flat = text.replace(/\$[bB]/g, " ");
   return Array.from(flat.matchAll(TOKEN), ([value]) =>
-    value.startsWith("$")
-      ? { kind: "slot", value: value.toUpperCase() }
-      : /^[\p{L}\p{N}\p{M}]/u.test(value)
-        ? { kind: "word", value }
-        : { kind: "mark", value },
+    AMOUNT.test(value)
+      ? { kind: "amount", value }
+      : value.startsWith("$")
+        ? { kind: "slot", value: value.toUpperCase() }
+        : /^[\p{L}\p{N}\p{M}]/u.test(value)
+          ? { kind: "word", value }
+          : { kind: "mark", value },
   );
 }
 
@@ -73,6 +80,7 @@ function matches(a: Token[], b: Token[]): boolean {
     const x = a[i];
     const y = b[j];
     if (x.kind === y.kind && x.value.toLocaleLowerCase() === y.value.toLocaleLowerCase()) result = go(i + 1, j + 1);
+    if (!result && x.kind === "amount" && y.kind === "word" && /^\d+$/.test(y.value)) result = go(i + 1, j + 1);
     // A slot on one side stands for a run of words on the other.
     for (const [slotSide, words, at, step] of [
       [x, b, j, (n: number) => go(i + 1, j + n)],
@@ -95,7 +103,8 @@ function matches(a: Token[], b: Token[]): boolean {
 
 /**
  * Whether `contributed` is the corpus line `current`, as the module docstring says: up to
- * spacing, paragraph breaks, the corpus's `$G` choices, and the addon's `$N`/`$C`/`$R` slots.
+ * spacing, paragraph breaks, the corpus's `$G` choices, the addon's `$N`/`$C`/`$R` slots, and the
+ * corpus's `$<n>oa` amounts.
  */
 export function sameLine(current: string, contributed: string): boolean {
   const theirs = tokensOf(contributed);

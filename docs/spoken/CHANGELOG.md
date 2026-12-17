@@ -10,6 +10,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
 - **Places only the minimap names, such as Crusader's Outpost in Tirisfal Glades, play their story and count as found.**
   *([AstroCat00](https://github.com/AstroCat00))*
+- **With MapUtils' One map zoomed in, clicking an area on the world map opens its story and the right area lights up.**
+  *([AstroCat00](https://github.com/AstroCat00))*
 - **Spoken tells you in chat when a guildmate or groupmate has a newer voice pack.**
   Hide it under Contribute & Report.
   *([anon1231823](https://github.com/anon1231823))*
@@ -18,6 +20,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
+- **With Stop When Window Closes on, a quest's progress text keeps reading on the reward page in
+  DialogueUI and Immersion.** *([vlex26](https://github.com/vlex26))*
 - **Other addons can take a line out of the queue, and have the gates asked again,** with
   `Spoken:Remove` and `Spoken:Recheck`. *([Nearyn](https://github.com/Nearyn))*
 

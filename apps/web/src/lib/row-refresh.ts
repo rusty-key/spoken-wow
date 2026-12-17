@@ -10,7 +10,8 @@
 
 /**
  * Each id's rows, asked for one id at a time (every search route takes `line=`). An id whose
- * request failed or came back empty is left out, so its rows keep what they showed.
+ * request failed is left out, so its rows keep what they showed. One that came back empty maps
+ * to no rows, so a deleted line's rows go.
  */
 export async function fetchRows<T>(url: (id: string) => string, ids: Iterable<string>): Promise<Map<string, T[]>> {
   const fresh = new Map<string, T[]>();
@@ -18,7 +19,7 @@ export async function fetchRows<T>(url: (id: string) => string, ids: Iterable<st
     [...new Set(ids)].map(async (id) => {
       const response = await fetch(url(id)).catch(() => null);
       const body = response?.ok ? ((await response.json().catch(() => null)) as { lines?: T[] } | null) : null;
-      if (body?.lines?.length) fresh.set(id, body.lines);
+      if (body?.lines) fresh.set(id, body.lines);
     }),
   );
   return fresh;

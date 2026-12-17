@@ -44,7 +44,7 @@ local function Part() return math.min(fs:GetNumTexts(), fs:GetNumTexts() - fs:Ge
 local Immersion = stub.Widget("Frame")
 Immersion.TalkBox = { TextFrame = { Text = fs } }
 local function Show(event, text)
-    Immersion.playbackEvent = event
+    Immersion.playbackEvent, Immersion.fadeState = event, "in"
     fs:SetText(text)
 end
 
@@ -65,7 +65,7 @@ Bridge:Setup()
 local driver = Bridge.driver
 Expect("with Immersion's talk box the bridge is built", driver ~= nil, true)
 VO.DataModules:Register("TestPack", {
-    SoundLengthLookupByFileName = { ["101-accept"] = 12 },
+    SoundLengthLookupByFileName = { ["101-accept"] = 12, ["101-progress"] = 12 },
     GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
 })
 stub.Advance(2)
@@ -160,6 +160,41 @@ VO.Addon:QUEST_DETAIL()
 Tick(0.1)
 driver.scripts.OnHide(driver)
 Expect("Immersion closing gives its timer back", fs.ticking, true)
+
+---------------------------------------------------------------- the reward page
+-- Continue fires QUEST_FINISHED between the progress and reward pages. Immersion keeps the game's
+-- quest frame hidden, so its window is the only sign the dialog is still open.
+do
+    local audio = VO.Addon.db.profile.Audio
+    audio.StopAudioOnDisengage = true
+    Spoken:StopAll()
+    Immersion:Show()
+    world.questID = 101
+    world.progressText = "Have you thinned out the wolves yet?"
+    Show("QUEST_PROGRESS", world.progressText)
+    stub.FireEvent("QUEST_PROGRESS")
+    for _ = 1, 20 do
+        Tick(0.05)
+    end
+    local progress = Spoken:GetCurrent()
+    Expect("Continue on a progress page: the page reads its line", progress and progress.fileName, "101-progress")
+    -- Immersion starts fading out on every QUEST_FINISHED; the next page fades it back in.
+    Immersion.fadeState = "out"
+    stub.FireEvent("QUEST_FINISHED")
+    world.rewardText = "You have done well."
+    Show("QUEST_COMPLETE", world.rewardText)
+    stub.FireEvent("QUEST_COMPLETE")
+    Tick(0.6)
+    Expect("...which plays on over the reward page", Spoken:GetCurrent(), progress)
+    -- The window hides only after a half-second fade, so it is still shown when the close timer runs.
+    Immersion.fadeState = "out"
+    world.questID = 0
+    stub.FireEvent("QUEST_FINISHED")
+    Tick(0.6)
+    Expect("...and stops once the window closes, though it is still fading", Spoken:GetCurrent(), nil)
+    Immersion:Hide()
+    audio.StopAudioOnDisengage = false
+end
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll Immersion tests passed")

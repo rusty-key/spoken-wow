@@ -1,0 +1,222 @@
+/**
+ * An admin deleting a line's text in one language, in each section.
+ *
+ * Needs DATABASE_URL and migrations applied. Every line, page, place and boss here is this run's
+ * own, numbered far outside anything the game files.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { closeDb } from "@/lib/db";
+import { asSystem, systemRows } from "@/lib/teams/testing";
+
+const ADMIN = "test-lines-delete-route";
+let admin = true;
+
+vi.mock("@/lib/generation/authz", () => ({
+  requireAdminSession: async () =>
+    admin
+      ? { session: { user: { id: ADMIN } }, denied: null }
+      : { session: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) },
+}));
+vi.mock("@/lib/lang-server", () => ({
+  langParam: async (request: Request) => ({
+    lang: new URL(request.url).searchParams.get("lang") || "enUS",
+    denied: null,
+  }),
+}));
+
+import { DELETE } from "./route";
+
+const base = 990_000_000 + Math.floor(Math.random() * 9_000_000);
+const QUEST = `q:${base}:accept`;
+const PAGE = `b:n00000000-0000-4000-8000-${String(base).padStart(12, "0")}`;
+const PLACE = `s:${base}:test-delete`;
+const BOSS_MAP = base;
+const BOSS = `boss:${BOSS_MAP}:test-delete`;
+
+function remove(source: string, lineId: string, lang = "enUS"): Promise<Response> {
+  const params = new URLSearchParams({ source, lineId, lang });
+  return DELETE(new Request(`http://localhost/api/lines?${params}`, { method: "DELETE" }));
+}
+
+async function count(sql: string, params: unknown[]): Promise<number> {
+  const [row] = await systemRows<{ n: number }>(`select count(*)::int as n from ${sql}`, params);
+  return row.n;
+}
+
+beforeAll(async () => {
+  await asSystem.query(
+    `insert into "user" ("id", "name", "email", "emailVerified") values ($1, 'Test Lines Admin', $2, false)
+     on conflict ("id") do nothing`,
+    [ADMIN, `${ADMIN}@example.invalid`],
+  );
+});
+
+afterEach(async () => {
+  admin = true;
+  await asSystem.query(`delete from "quest_line_speaker" where "lineId" = $1`, [QUEST]);
+  await asSystem.query(`delete from "line_ignore" where "lineId" = $1`, [QUEST]);
+  await asSystem.query(`delete from "line_override" where "lineId" like $1`, [`${QUEST}%`]);
+  await asSystem.query(`delete from "gossip_broadcast" where "lineId" = $1`, [QUEST]);
+  await asSystem.query(`delete from "quest_line" where "lineId" = $1`, [QUEST]);
+  await asSystem.query(`delete from "book_line" where "lineId" = $1`, [PAGE]);
+  await asSystem.query(`delete from "book_page" where "lineId" = $1`, [PAGE]);
+  await asSystem.query(`delete from "lore_line" where "lineId" = $1`, [PLACE]);
+  await asSystem.query(`delete from "text_override" where "lineId" = any($1::text[])`, [[PAGE, PLACE, BOSS]]);
+  await asSystem.query(`delete from "boss_line" where "bossId" = $1`, [base]);
+  await asSystem.query(`delete from "boss" where "id" = $1`, [base]);
+  await asSystem.query(`delete from "boss_instance" where "map" = $1`, [BOSS_MAP]);
+  await asSystem.query(`delete from "activity" where "actorId" = $1`, [ADMIN]);
+});
+
+afterAll(async () => {
+  await asSystem.query(`delete from "user" where "id" = $1`, [ADMIN]);
+  await closeDb();
+});
+
+async function seedQuest(lang: string, { speaker = true } = {}): Promise<void> {
+  for (const version of [1, 2]) {
+    await asSystem.query(
+      `insert into "quest_line" ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+                                 "fileName", "text", "originalText")
+       values ($1, 0, $2, $3, $4, 'contributed', 'accept', $5, $6, 'Words.', 'Words.')`,
+      [QUEST, lang, version, version === 2, base, `quests/${base}-accept`],
+    );
+  }
+  if (!speaker) return;
+  await asSystem.query(
+    `insert into "quest_line_speaker" ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName",
+                                       "race", "gender", "flavor", "voice")
+     values ($1, 0, $2, $3, 'creature', $4, 'Test Giver', 'human', 'male', null, 'human_male')`,
+    [QUEST, lang, 1_900_000_000 + (lang === "enUS" ? 0 : 1) + (base % 1_000_000) * 2, base],
+  );
+}
+
+describe("DELETE /api/lines", () => {
+  it("refuses anybody but an admin", async () => {
+    admin = false;
+    await seedQuest("enUS");
+    expect((await remove("quests", QUEST)).status).toBe(403);
+    expect(await count(`"quest_line" where "lineId" = $1`, [QUEST])).toBe(2);
+  });
+
+  it("answers 404 for a line with no text in the language", async () => {
+    await seedQuest("enUS");
+    expect((await remove("quests", QUEST, "deDE")).status).toBe(404);
+    expect((await remove("nonsense", QUEST)).status).toBe(400);
+  });
+
+  it("deletes a quest line's every version, speaker and ignore in one language, and no other", async () => {
+    await seedQuest("enUS");
+    await seedQuest("deDE");
+    await asSystem.query(`insert into "line_ignore" ("lineId", "lang", "reason") values ($1, 'deDE', 'bad')`, [QUEST]);
+    await asSystem.query(
+      `insert into "gossip_broadcast" ("lineId", "broadcastTextId", "matchedBy") values ($1, $2, 'text')`,
+      [QUEST, base],
+    );
+
+    // A voice's row names the line by its own id.
+    const response = await remove("quests", `${QUEST}~human_male`, "deDE");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ lineId: QUEST, versions: 2 });
+
+    expect(await count(`"quest_line" where "lineId" = $1 and "lang" = 'deDE'`, [QUEST])).toBe(0);
+    expect(await count(`"quest_line_speaker" where "lineId" = $1 and "lang" = 'deDE'`, [QUEST])).toBe(0);
+    expect(await count(`"line_ignore" where "lineId" = $1`, [QUEST])).toBe(0);
+    expect(await count(`"quest_line" where "lineId" = $1 and "lang" = 'enUS'`, [QUEST])).toBe(2);
+    expect(await count(`"quest_line_speaker" where "lineId" = $1 and "lang" = 'enUS'`, [QUEST])).toBe(1);
+    // English still has the line, so its broadcast link holds.
+    expect(await count(`"gossip_broadcast" where "lineId" = $1`, [QUEST])).toBe(1);
+
+    const [activity] = await systemRows<{ kind: string; source: string; detail: unknown }>(
+      `select "kind", "source", "detail" from "activity" where "actorId" = $1`,
+      [ADMIN],
+    );
+    expect(activity).toEqual({ kind: "line.deleted", source: "quests", detail: { versions: 2 } });
+
+    expect((await remove("quests", QUEST)).status).toBe(200);
+    expect(await count(`"gossip_broadcast" where "lineId" = $1`, [QUEST])).toBe(0);
+  });
+
+  it("keeps English's speakers while another language, which reads them, still has the line", async () => {
+    await seedQuest("enUS");
+    await seedQuest("deDE", { speaker: false });
+
+    expect((await remove("quests", QUEST)).status).toBe(200);
+    expect(await count(`"quest_line" where "lineId" = $1`, [QUEST])).toBe(2);
+    expect(await count(`"quest_line_speaker" where "lineId" = $1 and "lang" = 'enUS'`, [QUEST])).toBe(1);
+
+    expect((await remove("quests", QUEST, "deDE")).status).toBe(200);
+    expect(await count(`"quest_line_speaker" where "lineId" = $1`, [QUEST])).toBe(0);
+  });
+
+  it("deletes an override made on a voice's row of the line", async () => {
+    await seedQuest("deDE");
+    await asSystem.query(
+      `insert into "line_override" ("teamId", "file", "lineId", "lang", "text")
+       select "id", $1, $2, 'deDE', 'Said.' from "team" limit 1`,
+      [`quests/${base}-accept-human_male.mp3`, `${QUEST}~human_male`],
+    );
+    expect((await remove("quests", QUEST, "deDE")).status).toBe(200);
+    expect(await count(`"line_override" where "lineId" like $1`, [`${QUEST}%`])).toBe(0);
+  });
+
+  it("deletes a page's text, and the page once no language has any", async () => {
+    await asSystem.query(
+      `insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $2, 1)`,
+      [PAGE, `n${base}`],
+    );
+    for (const lang of ["enUS", "frFR"]) {
+      await asSystem.query(
+        `insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+         values ($1, $2, 1, true, 'contributed', 'A Test Tome', 'Page words.')`,
+        [PAGE, lang],
+      );
+    }
+    await asSystem.query(
+      `insert into "text_override" ("teamId", "lang", "source", "lineId", "text")
+       select "id", 'frFR', 'readables', $1, 'Said.' from "team" limit 1`,
+      [PAGE],
+    );
+
+    expect((await remove("readables", PAGE, "frFR")).status).toBe(200);
+    expect(await count(`"book_line" where "lineId" = $1`, [PAGE])).toBe(1);
+    expect(await count(`"text_override" where "lineId" = $1`, [PAGE])).toBe(0);
+    expect(await count(`"book_page" where "lineId" = $1`, [PAGE])).toBe(1);
+
+    expect((await remove("readables", PAGE)).status).toBe(200);
+    expect(await count(`"book_page" where "lineId" = $1`, [PAGE])).toBe(0);
+  });
+
+  it("deletes a place's lore in one language", async () => {
+    for (const lang of ["enUS", "esMX"]) {
+      await asSystem.query(
+        `insert into "lore_line" ("lineId", "lang", "version", "isCurrent", "origin", "mapID", "kind", "key", "name", "full", "short")
+         values ($1, $2, 1, true, 'scraped', $3, 'subzone', 'test-delete', 'Test Dell', 'Lore.', 'Lore.')`,
+        [PLACE, lang, base],
+      );
+    }
+    expect((await remove("places", PLACE, "esMX")).status).toBe(200);
+    expect(await count(`"lore_line" where "lineId" = $1 and "lang" = 'esMX'`, [PLACE])).toBe(0);
+    expect(await count(`"lore_line" where "lineId" = $1 and "lang" = 'enUS'`, [PLACE])).toBe(1);
+  });
+
+  it("deletes a boss's story in one language and keeps the boss", async () => {
+    await asSystem.query(
+      `insert into "boss_instance" ("map", "kind", "zone", "position") values ($1, 'dungeon', 0, -2)`,
+      [BOSS_MAP],
+    );
+    await asSystem.query(
+      `insert into "boss" ("id", "map", "key", "position", "encounterIds") values ($1, $2, 'test-delete', 0, $3)`,
+      [base, BOSS_MAP, [base]],
+    );
+    await asSystem.query(
+      `insert into "boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text")
+       values ($1, 'enUS', 1, true, 'rewritten', 'Story.')`,
+      [base],
+    );
+    expect((await remove("bosses", BOSS)).status).toBe(200);
+    expect(await count(`"boss_line" where "bossId" = $1`, [base])).toBe(0);
+    expect(await count(`"boss" where "id" = $1`, [base])).toBe(1);
+  });
+});
