@@ -52,7 +52,7 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
 
   for (const line of corpusLines) {
     if (hasNarration(line.text) && line.voice !== NARRATOR_VOICE) count(NARRATOR_VOICE, line.npcId);
-    if (line.generatable) count(line.voice, line.npcId);
+    if (line.generatable || awaitsTranslation(line)) count(line.voice, line.npcId);
   }
 
   return roster.voiceNames.map((name) => {
@@ -61,17 +61,28 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * A line this language has yet to translate is not generatable, yet its voice will speak it once
+ * it is. One whose NPC has no type has no voice to speak it.
+ */
+function awaitsTranslation(line: CorpusLine): boolean {
+  return line.skipReason === "untranslated" && line.race !== "";
+}
+
 const slotsKey = Symbol.for("spoken.voice-slots");
 
 /**
+ * The language's own corpus, not English's: it voices every line with this language's roster,
+ * splits a moment the way this language's text does, and lists a line once however many
+ * content patches English keeps it for.
+ *
  * Tied to the catalogue's own array rather than memoised forever: the counts come from the
  * lines, and the lines are a table now -- an edit that moves a line to another voice moves
  * the counts with it. Per roster too, as each team's is its own instance.
  */
 export async function slots(lang: Lang): Promise<VoiceSlot[]> {
-  const lines = (await corpus()).lines;
   // A voice an admin just added is a slot before any line speaks in it.
-  const roster = await loadRoster(lang);
+  const [{ lines }, roster] = await Promise.all([corpus(lang), loadRoster(lang)]);
   const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
   let value = perRoster.get(roster);
   if (!value) perRoster.set(roster, (value = voiceSlots(lines, roster)));
