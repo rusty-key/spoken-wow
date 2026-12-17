@@ -23,4 +23,14 @@ select (select coalesce(max("id"), 0) || ':' || count(*) || ':'
           from "take" where "source" = :'source')
        || ' / recordings ' ||
        (select coalesce(max("id"), 0) || ':' || count(*) filter (where "deletedAt" is null)
-          from "recording" where "source" = :'source');
+          from "recording" where "source" = :'source')
+       -- The quests packs also carry barks and every creature's type: an edit to either would
+       -- otherwise ship from a laptop that never synced it. npc is not in quests-sync (npc_body,
+       -- npc_sex and npc_direction_locale reference it), so a stale one shows here instead.
+       || case when :'source' = 'quests' then
+            ' / barks ' ||
+            (select coalesce(max("id"), 0) || ':' || count(*) || ':'
+                    || coalesce(sum("id") filter (where "isCurrent"), 0) from "npc_bark")
+            || ' / npc ' ||
+            (select count(*) || ':' || coalesce(max("updatedAt")::text, '') from "npc")
+          else '' end;
