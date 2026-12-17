@@ -95,6 +95,27 @@ local function TextPackLore(code)
 	return Spoken and Spoken.TextSection and Spoken:TextSection(code, "places") or nil
 end
 
+-- The places a content pack brings in this language, by kind, or nil.
+local function ContentLore(code, kind)
+	local byCode = Spoken and Spoken.ContentIn and Spoken:ContentIn("places", kind)
+	return byCode and byCode[code] or nil
+end
+
+-- `entries` laid over `data`, map by map; a subzone map's areas one by one, so a pack can add
+-- areas to a zone Spoken already tells. With `keep`, only what `data` has not got: a text pack's
+-- translation is never overwritten by the content it translates.
+local function LayOver(data, kind, entries, keep)
+	for mapID, entry in pairs(entries) do
+		if kind == "subzones" and type(data[mapID]) == "table" then
+			for key, area in pairs(entry) do
+				if not (keep and data[mapID][key] ~= nil) then data[mapID][key] = area end
+			end
+		elseif not (keep and data[mapID] ~= nil) then
+			data[mapID] = entry
+		end
+	end
+end
+
 -- Whether lore can exist in this language at all: built in, or brought by a pack that says it
 -- carries some, or by a text pack. Lore is offered whole, with no line falling back to another
 -- language, so a language whose packs carry only voices would be a menu entry that opens on empty
@@ -407,19 +428,17 @@ function SpokenPlaces:RegisterLoreData(code, kind, data)
 	if not self:ShouldLoadLanguage(code) then
 		return
 	end
-	-- A text pack's places are registered before the data files run, so the language's own file
-	-- comes after them: their entries are laid over its, place by place, and win.
+	-- Content and text packs are registered before the data files run, so the language's own file
+	-- comes after them: their entries are laid over its, place by place, and win. A text pack's
+	-- translation goes last, over a content pack's places too.
 	local packed = TextPackLore(code)
 	packed = packed and packed[kind]
-	if packed and packed ~= data then
-		for mapID, entry in pairs(packed) do
-			if kind == "subzones" and type(data[mapID]) == "table" then
-				for key, area in pairs(entry) do data[mapID][key] = area end
-			else
-				data[mapID] = entry
-			end
-		end
+	local content = ContentLore(code, kind)
+	if content and content ~= data then
+		-- Given the text pack's own table, as when a language has only a text pack's places.
+		LayOver(data, kind, content, data == packed)
 	end
+	if packed and packed ~= data then LayOver(data, kind, packed) end
 	self.CaptionLore = self.CaptionLore or {}
 	self.CaptionLore[code] = self.CaptionLore[code] or {}
 	self.CaptionLore[code][kind] = data

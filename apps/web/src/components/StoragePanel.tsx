@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePlace } from "@/components/LangProvider";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DAY_TIME, useLocalDates } from "@/components/useLocalDates";
 import { useUiText } from "@/components/UiTextProvider";
-import { langName, type Lang } from "@/lib/lang";
+import { langName, type Lang, withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import type { BackendView, Provider } from "@/lib/storage/backends";
 import type { CloudflareAccount } from "@/lib/storage/cloudflare";
@@ -48,6 +49,7 @@ export default function StoragePanel({
   initial: StorageView;
   cloudflare: CloudflareReturn;
 }) {
+  const place = usePlace();
   const t = useUiText();
   const words = t.storage;
   const [view, setView] = useState(initial);
@@ -59,9 +61,9 @@ export default function StoragePanel({
   const moving = view.moves.find((move) => move.state === "queued" || move.state === "running") ?? null;
 
   const refresh = useCallback(async () => {
-    const res = await fetch(`/api/storage?lang=${lang}`).catch(() => null);
+    const res = await fetch(withLang(place, `/api/storage`)).catch(() => null);
     if (res?.ok) setView((await res.json()) as StorageView);
-  }, [lang]);
+  }, [place]);
 
   // A move advances on the server a chunk a minute; its count is worth watching.
   useEffect(() => {
@@ -72,7 +74,7 @@ export default function StoragePanel({
 
   const move = async (from: string | null, to: string | null) => {
     setError(null);
-    const answer = await call(`/api/storage/moves?lang=${lang}`, { method: "POST", body: JSON.stringify({ from, to }) }, words);
+    const answer = await call(withLang(place, `/api/storage/moves`), { method: "POST", body: JSON.stringify({ from, to }) }, words);
     if (answer.error) return setError(answer.error);
     // Shown at once, and the polling that follows it starts, even if the refresh is slow.
     if (answer.move) setView((current) => ({ ...current, moves: [answer.move!, ...current.moves] }));
@@ -80,7 +82,7 @@ export default function StoragePanel({
   };
 
   const stopMove = async (id: string) => {
-    const answer = await call(`/api/storage/moves/${id}?lang=${lang}`, { method: "DELETE" }, words);
+    const answer = await call(withLang(place, `/api/storage/moves/${id}`), { method: "DELETE" }, words);
     if (answer.error) return setError(answer.error);
     await refresh();
   };
@@ -104,7 +106,7 @@ export default function StoragePanel({
   const act = async (id: string, init: RequestInit, label: string): Promise<boolean> => {
     setBusy({ id, action: label });
     setError(null);
-    const answer = await call(`/api/storage/${id}?lang=${lang}`, init, words);
+    const answer = await call(withLang(place, `/api/storage/${id}`), init, words);
     setBusy(null);
     if (answer.test) setTests((current) => ({ ...current, [id]: answer.test! }));
     else if (label === "test" || label === "rekey") {
@@ -398,6 +400,7 @@ function CloudflareSetup({
   /** Told while a request runs, so the card around it holds still: a remount could send it twice. */
   onBusy: (busy: boolean) => void;
 }) {
+  const place = usePlace();
   const words = useUiText().storage;
   /** The grant waiting in the cookie: the accounts it reaches, and whether it may make the key. */
   const [grant, setGrant] = useState<{ accounts: CloudflareAccount[]; mintsKeys: boolean } | null>(null);
@@ -412,7 +415,7 @@ function CloudflareSetup({
     setWorkingHere(busy);
     onBusy(busy);
   };
-  const url = `/api/storage/cloudflare?lang=${lang}`;
+  const url = withLang(place, `/api/storage/cloudflare`);
 
   // The query said where the grant stands once; a reload must not say it again.
   useEffect(() => {
@@ -482,7 +485,7 @@ function CloudflareSetup({
         </ul>
         <div>
           <Button asChild size="sm">
-            <a href={`/api/storage/cloudflare/start?lang=${lang}`}>{words.connectCloudflareButton}</a>
+            <a href={withLang(place, `/api/storage/cloudflare/start`)}>{words.connectCloudflareButton}</a>
           </Button>
         </div>
         {error && <p className="text-destructive">{error}</p>}
@@ -585,6 +588,7 @@ function NewBackend({
   cloudflare: CloudflareReturn | null;
   onConnected: (backend: BackendView, test: ProbeResult | null) => void;
 }) {
+  const place = usePlace();
   const words = useUiText().storage;
   const [provider, setProvider] = useState<Provider>("r2");
   const [byHand, setByHand] = useState(false);
@@ -604,7 +608,7 @@ function NewBackend({
     event.preventDefault();
     setSaving(true);
     setError(null);
-    const answer = await call(`/api/storage?lang=${lang}`, {
+    const answer = await call(withLang(place, `/api/storage`), {
       method: "POST",
       body: JSON.stringify({ ...form, provider, endpoint: form.endpoint || preset.endpoint, region: form.region || preset.region }),
     }, words);

@@ -230,7 +230,7 @@ function Options:LanguageName(code)
 end
 
 --- A voice's name: its language's, as `LanguageName` gives it ("Deutsch"), or for a team's voice
---- with the team's name after it ("Deutsch · Stimmen"). `menu` names the language as
+--- with the team's name after it ("Deutsch • Stimmen"). `menu` names the language as
 --- `MenuLanguageName` does, for a row drawn in `LanguageFace`.
 function Options:VoiceName(code, menu)
     local lang, team = Languages:SplitVoice(code)
@@ -238,7 +238,7 @@ function Options:VoiceName(code, menu)
     local name = menu and self:MenuLanguageName(lang) or self:LanguageName(lang)
     if not team then return name end
     local voice = Languages:Voice(code)
-    return format(L.OPT_VOICE_TEAM_FMT, name, voice and voice.teamName or team)
+    return name .. " " .. SEPARATOR .. " " .. (voice and voice.teamName or team)
 end
 
 --- The name a menu entry shows, for a menu that draws it in `LanguageFace`: its own where only the
@@ -290,6 +290,7 @@ function Options:Preview(style)
     Addon.previewStyle = style
     PlayerFrame:RefreshConfig()
     Transcript:RefreshConfig()
+    PlaybackControl:Update()
     Subtitle:ShowSample(style == "subtitle")
     PlayerFrame:ShowSample(style == "minimal" or style == "classic" or style == "dialogueui"
         or Narrators.byId[style] ~= nil)
@@ -336,12 +337,18 @@ local LINKS = {
 }
 Options.LINKS = LINKS
 
+local DONATION_ICON = [[Interface\Icons\INV_Misc_Coin_01]]
+
 function Options:AddLinks(layout)
     layout:Section(L.OPT_LINKS_TITLE)
     local frames = {}
     for _, link in ipairs(LINKS) do
         table.insert(frames, layout:Link({ icon = link.icon, title = link.name or L[link.nameKey], url = link.url,
             tooltip = L.OPT_LINKS_TIP }))
+    end
+    for _, donation in ipairs(Languages:Donations()) do
+        table.insert(frames, layout:Link({ icon = DONATION_ICON, title = L.OPT_LINKS_DONATE:format(donation.name),
+            url = donation.url, tooltip = L.OPT_LINKS_TIP }))
     end
     return frames
 end
@@ -386,6 +393,7 @@ Options.STYLE_LABELS, Options.STYLE_TEXTS = STYLE_LABELS, STYLE_TEXTS
 function Options:ResetPositions()
     PlayerFrame:Reset()
     Subtitle:Reset()
+    PlaybackControl:Reset()
 end
 
 --- Open Azeroth's Compendium, or close it.
@@ -422,7 +430,7 @@ function Options:StyleCard(style)
     local narrator = Narrators.byId[style]
     if narrator then
         local picture = narrator.picture
-        return { value = style, title = format(L.NARRATOR_CARD_FMT, narrator.title, Narrators:Source(style)),
+        return { value = style, title = narrator.title .. " |cff8a8a8a" .. SEPARATOR .. " " .. Narrators:Source(style) .. "|r",
             text = narrator.description,
             art = picture and function(art, w, h)
                 local texture = art:CreateTexture(nil, "ARTWORK")
@@ -478,10 +486,15 @@ local function Build()
         return style == "minimal" or style == "classic" or style == "dialogueui"
     end
     local function Small() return Style() == "minimal" end
+    local function Controls() return PlaybackControl:Chosen() end
     local function Subtitles() return Style() == "subtitle" end
     local function DUI() return Style() == "dialogueui" end
     local function Narrator() return transcript().Enabled end
-    local refresh = function() PlayerFrame:RefreshConfig(); Options:UpdateRows() end
+    local refresh = function()
+        PlayerFrame:RefreshConfig()
+        PlaybackControl:RefreshConfig()
+        Options:UpdateRows()
+    end
     local refreshTranscript = function() Transcript:RefreshConfig(); Options:UpdateRows() end
     -- The subtitle's own: redrawing it is enough, on every step of a drag, without the captions'
     -- full refresh and every row's.
@@ -501,7 +514,7 @@ local function Build()
     -- instead, saying which switch -- seeing it there is how a player learns it exists.
     local function Requires(row, applies, reason) return layout:Requires(row, applies, reason) end
     local function Only(row, applies) return layout:ShowWhen(row, applies) end
-    local function Shown() return Style() ~= "none" end
+    local function Shown() return Style() ~= "none" or PlaybackControl:IsOn() end
     -- DialogueUI's own quest text follows Show Narrator, Highlight Words and Type Words Out, so with
     -- DialogueUI installed they matter under Voice Only too.
     local function MarksWords() return DialogueUIOptions:WordRowsShown(Style()) end
@@ -551,6 +564,9 @@ local function Build()
     layout:Section(nil)
     -- Search names these rows' section as the tiles' own.
     layout.section = L.OPT_PLAYER_STYLE
+    Only(layout:Checkbox(L.OPT_PLAYBACK_CONTROLS, nil,
+        function() return PlaybackControl:IsOn() end,
+        function(v) cfg().PlaybackControl.Enabled = v end, refresh), function() return Style() == "none" end)
     Only(layout:Slider(L.OPT_SCALE, SIZES.FrameScale[1], SIZES.FrameScale[2], SIZES.FrameScale[3],
         function() return cfg().FrameScale end, function(v) cfg().FrameScale = v end, refresh), InWindow)
     -- With Show Narrator off there are no subtitles to size.
@@ -773,6 +789,7 @@ local function Build()
         rows:Section(L.OPT_FIX_TITLE)
         rows:Columns(2)
         rows:Button(L.OPT_DIAGNOSTICS, 200, function() Options:ShowDiagnostics() end)
+        rows:Button(L.OPT_HISTORY, 200, function() History:Show() end)
         -- For what belongs to no one line; each line has its own Report. The game cannot open a
         -- link, so it hands over the address to copy.
         if Spoken.ShowContribution then
@@ -795,9 +812,10 @@ local function Build()
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,
-        function(v) transcript().SubtitleShadow = v end, refreshSubtitle)
-    Only(shadow, Subtitles)
-    Requires(shadow, Narrator, L.REASON_NARRATOR)
+        function(v) transcript().SubtitleShadow = v end, function() refreshSubtitle(); PlaybackControl:RefreshConfig() end)
+    -- Voice Only's controls sit on the subtitles' band, words or none.
+    Only(shadow, function() return Subtitles() or Controls() end)
+    Requires(shadow, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     Only(layout:Checkbox(L.OPT_SUBTITLE_NAME, nil,
         function() return transcript().SubtitleName ~= false end,
         function(v) transcript().SubtitleName = v end, function() refreshSubtitle(); Options:UpdateRows() end),
@@ -819,7 +837,7 @@ local function Build()
     local progress = layout:Checkbox(L.OPT_SUBTITLE_PROGRESS, nil,
         function() return transcript().SubtitleProgress ~= false end,
         function(v) transcript().SubtitleProgress = v end, function() refreshSubtitle(); refresh() end)
-    Only(progress, function() return Subtitles() or InWindow() end)
+    Only(progress, function() return Subtitles() or InWindow() or Controls() end)
     Requires(progress, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     -- Forever only, where it matches the game's own frames: every frame Spoken draws, whatever
     -- the style.
@@ -870,7 +888,6 @@ local function Build()
         function(v) transcript().HighlightWord = v end, refreshTranscript)
     Only(highlight, MarksWords)
     Requires(highlight, Narrator, L.REASON_NARRATOR)
-    Requires(highlight, function() return not (Subtitles() and transcript().Typewriter) end, L.REASON_UNTYPED)
     local typewriter = layout:Checkbox(L.TRANSCRIPT_TYPEWRITER, nil,
         function() return transcript().Typewriter end,
         function(v) transcript().Typewriter = v end, refreshTranscript)
@@ -967,6 +984,9 @@ local function Build()
         rows:Checkbox(L.OPT_HIDE_FEEDBACK, nil,
             function() return Addon.db.profile.Contribute.HideFeedback end,
             function(v) Addon.db.profile.Contribute.HideFeedback = v end)
+        rows:Checkbox(L.OPT_HIDE_PACK_UPDATES, nil,
+            function() return Addon.db.profile.Contribute.HidePackUpdates end,
+            function(v) Addon.db.profile.Contribute.HidePackUpdates = v end)
     end
     BuildContributePage(function(rows)
         ContributeRows(rows)
@@ -1701,11 +1721,15 @@ function Options:Setup()
     -- under it (Options:RegisterPage).
     FitScroller()
     self.category = Settings.RegisterCanvasLayoutCategory(panel, "Spoken")
-    -- Only a mouse can click the game's + that unfolds an entry, so Spoken's pages start listed.
-    self.category:SetExpanded(true)
     ForController(panel, panel.layout)
-    if _G.SettingsPanel and _G.SettingsPanel.FocusContainer then
-        hooksecurefunc(_G.SettingsPanel, "FocusContainer", SelectFirstRow)
+    local settings = _G.SettingsPanel
+    if settings then
+        if settings.FocusContainer then hooksecurefunc(settings, "FocusContainer", SelectFirstRow) end
+        -- The controller cannot press the game's + that unfolds an entry, so under its UI Spoken's
+        -- pages start listed. Checked as the window opens: the controller UI can be turned on in play.
+        settings:HookScript("OnShow", function()
+            if Layout.IsGamepadUI() then self.category:SetExpanded(true) end
+        end)
     end
     Settings.RegisterAddOnCategory(self.category)
     if not pagesHeld then self:ReleasePages() end

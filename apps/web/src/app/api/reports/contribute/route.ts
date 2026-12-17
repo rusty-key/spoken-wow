@@ -1,7 +1,8 @@
 /**
  * A report's text as a contribution (lib/reports/contribute.ts): GET says what the corpus makes
  * of it, POST accepts it. A correction's accept takes what the corrections tab's does:
- * `as: "wording"`, or the `lineId` and `variant` of the wording it fixes.
+ * `as: "wording"`, or the `lineId` and `variant` of the wording it fixes, and `drops`, the player
+ * tokens a refusal named (`dropped`) that the moderator says the line has wrongly.
  *
  * Gated on the report's queue, then on the language the text is written into: the reporter's
  * client may be in another one. Accepting writes original text, so it takes `text` there even for
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     as?: unknown;
     lineId?: unknown;
     variant?: unknown;
+    drops?: unknown;
   };
   const found = await guarded(body.id, true);
   if ("denied" in found) return found.denied;
@@ -39,18 +41,19 @@ export async function POST(request: Request) {
     typeof body.lineId === "string" && Number.isInteger(body.variant)
       ? { lineId: body.lineId, variant: body.variant as number }
       : undefined;
+  const drops = Array.isArray(body.drops) ? body.drops.filter((token) => typeof token === "string") : [];
   const outcome = await contributeReport(
     found.report,
     found.lang,
     found.submission,
     found.userId,
-    body.as === "wording" ? { as: "wording" } : { pick },
+    body.as === "wording" ? { as: "wording" } : { pick, drops },
   );
   if (!outcome.ok) {
     if (outcome.reason === "not-found") {
       return Response.json({ error: "unknown report" }, { status: 404 });
     }
-    return Response.json({ error: outcome.message }, { status: 409 });
+    return Response.json({ error: outcome.message, dropped: outcome.dropped }, { status: 409 });
   }
   return Response.json({ report: outcome.report, contribution: outcome.contribution });
 }

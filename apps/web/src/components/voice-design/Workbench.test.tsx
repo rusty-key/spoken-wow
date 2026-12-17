@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { LangProvider } from "@/components/LangProvider";
 import type { Design } from "@/lib/voice-design/types";
@@ -15,6 +15,19 @@ vi.mock("next/navigation", () => ({
 }));
 
 afterEach(cleanup);
+
+// Folds are kept in the browser, so each test starts with an empty storage of its own. jsdom's
+// storage carries one test's folds into the next, and under newer Node a global one does nothing.
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, String(value)),
+    removeItem: (key: string) => void kept.delete(key),
+    clear: () => kept.clear(),
+  };
+  Object.defineProperty(window, "localStorage", { value: storage, configurable: true });
+});
 
 function design(slot: string, version: number, review: Design["reviews"][number]["status"] | null, note = ""): Design {
   return {
@@ -37,19 +50,22 @@ function design(slot: string, version: number, review: Design["reviews"][number]
     analysis: null,
     samples: [],
     sampledAt: null,
-    reviews: review ? [{ id: version, status: review, note, bestPreview: null, clips: {}, players: [], createdBy: null, createdByName: "Ann", createdAt: "2026-11-26T00:00:00Z" }] : [],
+    reviews: review ? [{ id: version, status: review, note, bestPreview: null, clips: {}, players: [], observations: [], createdBy: null, createdByName: "Ann", createdAt: "2026-11-26T00:00:00Z" }] : [],
     isPublic: false,
     playersHearOlderLines: false,
     showings: [],
+    feedbackSummary: null,
     createdBy: null,
     createdByName: "Ann",
     createdAt: "2026-11-26T00:00:00Z",
   };
 }
 
+const OWN = { modelId: "eleven_v4", voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true }, rate: 0.5 };
+const KEYS = { elevenlabs: true, gemini: true, anthropic: false };
+
 const slot = (name: string, designs: Design[]): SlotView => ({
   name,
-  group: name.split("-").slice(0, 2).join("-"),
   lineCount: 10,
   npcs: ["Grunt"],
   reference: null,
@@ -57,11 +73,14 @@ const slot = (name: string, designs: Design[]): SlotView => ({
   previewLines: {},
   sampleChars: 300,
   designs,
+  pointedVoiceId: null,
 });
+
+const ORC_MALE = { group: "orc-male", race: "orc", gender: "male" };
 
 const groups: GroupView[] = [
   {
-    group: "orc-male",
+    ...ORC_MALE,
     analysis: null,
     slots: [
       slot("orc-male-guard", [design("orc-male-guard", 1, "good")]),
@@ -74,7 +93,7 @@ const groups: GroupView[] = [
 const workbench = (url: { initialFilter?: string; initialQuery?: string } = {}) =>
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={groups} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" {...url} />
+      <Workbench groups={groups} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} {...url} />
     </LangProvider>,
   );
 
@@ -92,6 +111,26 @@ test("filters by how far each slot's newest version has got, with counts", async
   expect(slotsShown()).toEqual(["orc-male-standard"]);
 });
 
+test("shows a type with no gender under its own name, its flavors beside its own voice", () => {
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[
+          { group: "elemental", race: "elemental", gender: null, analysis: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
+          { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [])] },
+        ]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Elemental", "Nathrezim"]);
+  expect(slotsShown()).toEqual(["elemental", "elemental-earth", "nathrezim"]);
+});
+
 test("searches prompts and the notes of the versions on the page", async () => {
   workbench();
   await userEvent.type(screen.getByRole("searchbox"), "too noble");
@@ -105,11 +144,12 @@ test("keeps the filter and the search in the URL", async () => {
   await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
   await userEvent.type(screen.getByRole("searchbox"), "noble");
   expect(new URLSearchParams(window.location.search).get("status")).toBe("needs-work");
-  expect(new URLSearchParams(window.location.search).get("q")).toBe("noble");
+  // The search reaches the address once typing pauses.
+  await vi.waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("noble"));
 
   await userEvent.click(chips.getByRole("button", { name: /^All/ }));
   await userEvent.clear(screen.getByRole("searchbox"));
-  expect(window.location.search).toBe("");
+  await vi.waitFor(() => expect(window.location.search).toBe(""));
 });
 
 test("starts from the filter and the search in the URL", () => {
@@ -132,7 +172,7 @@ test("keeps the version players hear on the page, folded, until a newer one is s
   const heard = { ...design("orc-male-shady", 1, null), isPublic: true };
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), heard])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), heard])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   const shady = screen.getByRole("article", { name: "orc-male-shady" });
@@ -150,7 +190,7 @@ test("keeps the version players hear on the page, folded, until a newer one is s
 test("searches only the versions on the page", async () => {
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), design("orc-male-shady", 1, null)])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), design("orc-male-shady", 1, null)])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.type(screen.getByRole("searchbox"), "orc-male-shady v1");
@@ -159,12 +199,12 @@ test("searches only the versions on the page", async () => {
 
 test("Revise puts Gemini's draft into a form that was already open", async () => {
   const sampled = { ...design("orc-male-shady", 2, "needs-work", "too noble"), samples: [{ position: 0, sha256: "a".repeat(64), lineId: "q:1", text: "t", npcName: null, characters: 1, credits: 1 }] };
-  const revisable: GroupView[] = [{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [sampled])] }];
+  const revisable: GroupView[] = [{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [sampled])] }];
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ revision: { heard: "h", prompt: "Gemini's new prompt", preview_text: "y".repeat(120), archetype: "a" } })));
   Element.prototype.scrollIntoView = () => {};
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={revisable} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={revisable} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -185,7 +225,7 @@ test("Generate opens the new version with an empty note and closes a draft left 
   Element.prototype.scrollIntoView = () => {};
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [v2])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [v2])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -220,7 +260,7 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
   );
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [shady]), slot("orc-male-grunt", [grunt])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [shady]), slot("orc-male-grunt", [grunt])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(within(screen.getByRole("group", { name: "Show slots" })).getByRole("button", { name: /^Needs work/ }));
@@ -237,8 +277,9 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
   expect(slotsShown()).toEqual(["orc-male-shady", "orc-male-grunt"]);
   const chips = within(screen.getByRole("group", { name: "Show slots" }));
   await userEvent.click(chips.getByRole("button", { name: /^Pending/ }));
-  await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
-  expect(slotsShown()).toEqual([]);
+  expect(slotsShown()).toEqual(["orc-male-shady", "orc-male-grunt"]);
+  // Nothing needs work any more, so that filter cannot be chosen into an empty page.
+  expect((chips.getByRole("button", { name: /^Needs work/ }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 test("a clip's button pauses it while it plays and resumes it after", async () => {
@@ -259,7 +300,7 @@ test("a clip's button pauses it while it plays and resumes it after", async () =
   const voiced = { ...design("orc-male-shady", 1, null), previews: [{ generatedVoiceId: "g", sha256: "a".repeat(64), measures: null }] };
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [voiced])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [voiced])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   const preview = screen.getByRole("button", { name: "Preview 1" });
@@ -280,18 +321,18 @@ test("plays the game's clip and the corpus line a preview text came from beside 
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ group: "orc-male", analysis: null, slots: [{ ...slot("orc-male-shady", [picked]), reference: "/ref.mp3", previewLines: { [picked.previewText]: line } }] }]}
+        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [picked]), reference: "/ref.mp3", previewLines: { [picked.previewText]: line } }] }]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false }}
-        keys={{ elevenlabs: true, gemini: true }}
-        rate={0.5}
-        model="eleven_v4"
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
       />
     </LangProvider>,
   );
   const card = within(screen.getByRole("region", { name: "orc-male-shady v1" }));
   expect(card.getByRole("button", { name: "Reference clip" })).toBeTruthy();
-  expect(card.getByRole("button", { name: "Live" })).toBeTruthy();
+  expect(card.getByRole("button", { name: "In game now" })).toBeTruthy();
   expect(card.getByText("Grukk")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Reference clip" })).toHaveLength(1);
 });
@@ -302,19 +343,19 @@ test("lines voiced for the first time show their live takes without a reload", a
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ design: { ...saved, samples: [line], sampledAt: "2026-11-26T01:00:00Z" }, live: { "q:9:accept": "/api/quests/audio/q9.mp3" } })));
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ group: "orc-male", analysis: null, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Voice 3 lines" }));
   expect(await screen.findByText("Lok'tar")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Live" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "In game now" })).toBeTruthy();
 });
 
 test("Delete older voices asks first, then deletes every older version's voice the viewer holds and says which failed", async () => {
   const held = (d: Design, holderId = "u1"): Design => ({ ...d, voiceId: `voice-${d.id}`, voiceName: d.id, holderId, holderName: "Ann" });
   const slots: GroupView[] = [
     {
-      group: "orc-male",
+      ...ORC_MALE,
       analysis: null,
       slots: [
         slot("orc-male-shady", [held(design("orc-male-shady", 3, null)), held(design("orc-male-shady", 2, "needs-work")), held(design("orc-male-shady", 1, "needs-work"))]),
@@ -330,7 +371,7 @@ test("Delete older voices asks first, then deletes every older version's voice t
   vi.stubGlobal("fetch", fetch);
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={slots} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={{ elevenlabs: true, gemini: true }} rate={0.5} model="eleven_v4" />
+      <Workbench groups={slots} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
 
@@ -354,7 +395,7 @@ test("narrows to the slots players say mostly don't fit, and keeps it in the URL
       <Workbench
         groups={[
           {
-            group: "orc-male",
+            ...ORC_MALE,
             analysis: null,
             slots: [
               slot("orc-male-guard", [voted("orc-male-guard", { fits: 4, close: 0, off: 1, skip: 0 })]),
@@ -365,9 +406,9 @@ test("narrows to the slots players say mostly don't fit, and keeps it in the URL
         ]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false }}
-        keys={{ elevenlabs: true, gemini: true }}
-        rate={0.5}
-        model="eleven_v4"
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
       />
     </LangProvider>,
   );
@@ -398,11 +439,13 @@ test("folds each slot from its header, and every slot at once", async () => {
   expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
 });
 
-test("puts Compare blind in the group's header, its explanation in the button's tooltip", async () => {
+test("puts Compare blind in the group's header, and says beside it why it cannot run", async () => {
   workbench();
-  const head = screen.getByText("Male").closest("summary") as HTMLElement;
-  const button = within(head).getByRole("button", { name: "Compare blind" });
-  expect(button.parentElement?.getAttribute("data-tip")).toContain("never clone them");
+  const head = screen.getByText("Male").closest(".vd-group-head") as HTMLElement;
+  const button = within(head).getByRole("button", { name: "Compare blind" }) as HTMLButtonElement;
+  expect(button.title).toContain("never clone them");
+  expect(button.disabled).toBe(true);
+  expect(within(head).getByText("Needs reference clips for two flavors")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Blind comparison" })).toBeNull();
 });
 
@@ -412,4 +455,127 @@ test("shows only a folded slot's name, not who uses it", async () => {
   expect(within(shady()).getByText(/^Used by/)).toBeTruthy();
   await userEvent.click(within(shady()).getByRole("button", { name: "orc-male-shady" }));
   expect(within(shady()).queryByText(/^Used by/)).toBeNull();
+});
+
+test("folds a good slot to its header until a search or filter looks for it", async () => {
+  workbench();
+  const guard = () => screen.getByRole("article", { name: "orc-male-guard" });
+  expect(within(guard()).queryByText("Prompt of orc-male-guard v1")).toBeNull();
+  expect(within(screen.getByRole("article", { name: "orc-male-shady" })).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+
+  await userEvent.type(screen.getByRole("searchbox"), "guard");
+  expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+});
+
+test("a slot folded or opened by hand stays so whatever the filter", async () => {
+  workbench();
+  const guard = () => screen.getByRole("article", { name: "orc-male-guard" });
+  await userEvent.click(within(guard()).getByRole("button", { name: "orc-male-guard" }));
+  expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+  await userEvent.type(screen.getByRole("searchbox"), "guard");
+  await userEvent.clear(screen.getByRole("searchbox"));
+  expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+});
+
+test("lists the races to jump to, and gives a lone slot of a type no group header of its own", () => {
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[
+          { group: "elemental", race: "elemental", gender: null, analysis: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
+          { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [design("nathrezim", 1, "needs-work")])] },
+        ]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  const index = within(screen.getByRole("navigation", { name: "Races" }));
+  expect(index.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#race-elemental", "#race-nathrezim"]);
+  expect(index.getByRole("link", { name: /Nathrezim/ }).textContent).toContain("Needs work");
+
+  const nathrezim = screen.getByRole("region", { name: "Nathrezim" });
+  expect(within(nathrezim).queryByRole("button", { name: "Compare blind" })).toBeNull();
+  expect(nathrezim.querySelector(".vd-group-head")).toBeNull();
+  expect(within(screen.getByRole("region", { name: "Elemental" })).getByRole("button", { name: "Compare blind" })).toBeTruthy();
+});
+
+test("keeps a slot folded across a reload of the page", async () => {
+  workbench();
+  await userEvent.click(within(screen.getByRole("article", { name: "orc-male-shady" })).getByRole("button", { name: "orc-male-shady" }));
+  cleanup();
+  workbench();
+  expect(within(screen.getByRole("article", { name: "orc-male-shady" })).queryByText("Prompt of orc-male-shady v2")).toBeNull();
+});
+
+test("says in each slot's header which step comes next", () => {
+  workbench();
+  const shady = screen.getByRole("article", { name: "orc-male-shady" });
+  expect(within(shady).getByText("Step 2 of 6: save a preview as the voice")).toBeTruthy();
+  const standard = screen.getByRole("article", { name: "orc-male-standard" });
+  expect(within(standard).queryByText(/^Step/)).toBeNull();
+});
+
+test("names races as the game does, and counts a group's slots by state without plurals", () => {
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[
+          { group: "spirithealer", race: "spirithealer", gender: null, analysis: null, slots: [slot("spirithealer", [])] },
+          { group: "bloodelf-female", race: "bloodelf", gender: "female", analysis: null, slots: [slot("bloodelf-female", [design("bloodelf-female", 1, "good")])] },
+        ]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Spirit healer", "Blood elf"]);
+  const head = screen.getByText("Female").closest(".vd-group-head") as HTMLElement;
+  expect(within(head).getByText("Good 1")).toBeTruthy();
+});
+
+test("counts each filter within the search, and clears both from an empty result", async () => {
+  workbench();
+  const chips = within(screen.getByRole("group", { name: "Show slots" }));
+  await userEvent.type(screen.getByRole("searchbox"), "noble");
+  expect(chips.getByRole("button", { name: /^All\s*1$/ })).toBeTruthy();
+  expect(chips.getByRole("button", { name: /^Good\s*0$/ })).toBeTruthy();
+
+  await userEvent.click(chips.getByRole("button", { name: /^Needs work/ }));
+  await userEvent.type(screen.getByRole("searchbox"), "zzz");
+  expect(screen.getByText("No slot matches.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+  expect(slotsShown()).toHaveLength(3);
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
+  expect(window.location.search).toBe("");
+});
+
+test("fetches a slot the page sent in part the first time it opens", async () => {
+  const whole = { ...design("orc-male-guard", 1, "good"), prompt: "The whole prompt" };
+  const fetchMock = vi.fn(async () => Response.json({ designs: [whole] }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-guard", [design("orc-male-guard", 1, "good")]), partial: true }] }]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  // Folded, as a good slot starts: nothing is fetched until it opens.
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "orc-male-guard" }));
+  expect(String((fetchMock.mock.calls[0] as unknown as [string])[0])).toContain("/api/voices/design?slot=orc-male-guard");
+  expect(await screen.findByText("The whole prompt")).toBeTruthy();
+  vi.unstubAllGlobals();
 });

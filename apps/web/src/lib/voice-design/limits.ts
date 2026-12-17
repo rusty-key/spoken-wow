@@ -60,50 +60,24 @@ export function designName(design: { slot: string; version: number }): string {
   return `design-${design.slot}-v${design.version}`;
 }
 
-/**
- * Every prompt ends with this. Measured on 45 slots: with the old "dry close-mic studio recording"
- * ending and consonant wording, s sounds were four times harsher than the live takes; with this
- * ending, softer than them.
- */
-export const PROMPT_ENDING =
-  "Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied, no harshness, no room echo.";
-
 /** Wording that makes s sounds harsh. */
 export const SIBILANT_WORDS = ["crisp", "sharp", "hissing", "sibilant", "snappy consonants"] as const;
 /** Effects Voice Design renders badly: a clean voice is designed, not a processed one. */
 export const EFFECT_WORDS = ["reverb", "echo", "pitch shift"] as const;
 const HARSH_WORDS = [...SIBILANT_WORDS, ...EFFECT_WORDS];
 
-/** The ending round one used, which made s sounds harsh: replaced wherever a draft still has it. */
-const OLD_ENDING = "Perfect audio quality, dry close-mic studio recording, no reverb or effects.";
-
-/** The prompt with the required ending, replacing the old studio sentence where a draft still has it. */
-export function withEnding(prompt: string): string {
-  const body = prompt.replace(OLD_ENDING, " ").replace(/\s+/g, " ").trim();
-  if (!body.replace(PROMPT_ENDING, "").trim()) return body;
-  return body.endsWith(PROMPT_ENDING) ? body : `${body.replace(PROMPT_ENDING, "").trim()} ${PROMPT_ENDING}`;
-}
-
-/**
- * Why Voice Design would refuse the prompt, or null. The minimum is on what was written, since the
- * ending alone would pass it; the maximum is on what is sent, ending included.
- */
+/** Why Voice Design would refuse the prompt, or null. */
 export function promptLengthProblem(prompt: string): string | null {
   const { promptMin, promptMax } = DESIGN_LIMITS;
-  const written = withEnding(prompt).replace(PROMPT_ENDING, "").trim().length;
-  const sent = withEnding(prompt).length;
-  if (written < promptMin) return `the prompt needs at least ${promptMin} characters of description`;
-  if (sent > promptMax) return `the prompt is ${sent} characters with its ending; the limit is ${promptMax}`;
+  const length = prompt.trim().length;
+  if (length < promptMin) return `the prompt needs at least ${promptMin} characters of description`;
+  if (length > promptMax) return `the prompt is ${length} characters; the limit is ${promptMax}`;
   return null;
 }
 
-export function promptProblems(prompt: string): { missingEnding: boolean; words: string[] } {
-  const trimmed = prompt.trim();
-  const body = trimmed.replace(PROMPT_ENDING, "").toLowerCase();
-  return {
-    missingEnding: !trimmed.endsWith(PROMPT_ENDING),
-    words: HARSH_WORDS.filter((word) => new RegExp(`\\b${word}`).test(body)),
-  };
+export function promptProblems(prompt: string): { words: string[] } {
+  const body = prompt.trim().toLowerCase();
+  return { words: HARSH_WORDS.filter((word) => new RegExp(`\\b${word}`).test(body)) };
 }
 
 /** What a preview was measured at: s-level (`ess`), room tail (`decay`, dB) and speech level (dBFS). */

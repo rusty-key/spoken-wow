@@ -6,7 +6,7 @@ import TeamRequestForm from "@/components/TeamRequestForm";
 import TeamRequestList from "@/components/TeamRequestList";
 import { Contained } from "@/components/Width";
 import { languageOptions, localeHref } from "@/lib/lang";
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
 import { listRequests } from "@/lib/teams/requests";
 import { uiText } from "@/lib/ui-text";
@@ -18,9 +18,10 @@ export const dynamic = "force-dynamic";
 /** Signed-out visitors are sent to sign in. */
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const words = await uiText(await readingLang(lang));
   const session = await currentSession();
-  if (!session) redirect(localeHref(lang, "/login"));
+  if (!session) redirect(localeHref(place, "/login"));
 
   const requests = await listRequests({ userId: session.user.id });
   const languages = languageOptions();

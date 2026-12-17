@@ -8,7 +8,7 @@
  * The model is harmless, but the author is a person's name against every line they made,
  * and a visitor has no use for either.
  */
-import type { Provider } from "@/lib/generation/providers";
+import type { Provider, TakeProvider } from "@/lib/generation/providers";
 
 export type MadeBy = {
   /** "eleven:v3", "fish:2.1-pro-free". Also the filter's value, so a link reads the same. */
@@ -26,7 +26,18 @@ export type MadeByFacets = {
   authors: { id: string; name: string }[];
 };
 
-const SHORT: Record<Provider, string> = { elevenlabs: "eleven", fish: "fish" };
+const SHORT: Record<Provider, string> = {
+  elevenlabs: "eleven",
+  fish: "fish",
+  voicestudio: "voice",
+};
+
+const MODEL_PREFIX: Record<Provider, RegExp | null> = {
+  elevenlabs: /^eleven_/,
+  // fish names its generations s1, s2, s2.1; the letter is the family, not the model.
+  fish: /^s(?=\d)/,
+  voicestudio: null,
+};
 
 /**
  * A model as the column names it: the provider, and the model without the prefix that
@@ -35,18 +46,16 @@ const SHORT: Record<Provider, string> = { elevenlabs: "eleven", fish: "fish" };
  * `unknown` when the take recorded none, which is every clip the CLI imported: saying
  * nothing would read as "the provider's only model", which ElevenLabs has never had.
  */
-export function modelLabel(provider: Provider, modelId: string | null): string {
+export function modelLabel(provider: TakeProvider, modelId: string | null): string {
+  // A pack's clips came with no model: "import:unknown" would promise one.
+  if (provider === "import") return "import";
   if (!modelId) return `${SHORT[provider]}:unknown`;
-  const model =
-    provider === "elevenlabs"
-      ? modelId.replace(/^eleven_/, "")
-      : // fish names its generations s1, s2, s2.1; the letter is the family, not the model.
-        modelId.replace(/^s(?=\d)/, "");
-  return `${SHORT[provider]}:${model}`;
+  const prefix = MODEL_PREFIX[provider];
+  return `${SHORT[provider]}:${prefix ? modelId.replace(prefix, "") : modelId}`;
 }
 
 export function madeByOf(row: {
-  provider: Provider;
+  provider: TakeProvider;
   modelId: string | null;
   createdBy: string | null;
   createdByName: string | null;

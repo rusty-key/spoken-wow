@@ -35,6 +35,21 @@ describe("checkLine", () => {
     expect(de("Gut gemacht, Krieger.", "Well done, $c.").findings[0].message).toMatch(/class \(\$C\)/);
   });
 
+  it("notes a class quest beside the missing $C, without moving the line", () => {
+    const check = checkLine({ text: "검이 필요하시오, 성기사|1이여;여;?", english: "Are you in need of a blade, $c?", locale: "koKR", classQuest: "성기사" });
+    expect(check.verdict).toBe("fix");
+    expect(check.findings.map((finding) => finding.message)).toEqual([
+      expect.stringMatching(/class \(\$C\)/),
+      "Class quest: only 성기사 characters can take it, so the class is kept as written.",
+    ]);
+    expect(checkLine({ text: "Danke, Paladin.", english: "Thank you, $c.", locale: "deDE" }).findings).toHaveLength(1);
+  });
+
+  it("notes a class quest only where the line misses the English $C", () => {
+    const check = checkLine({ text: "부품을 가져오시오.", english: "Bring me the parts.", locale: "koKR", classQuest: "성기사" });
+    expect(check.findings).toEqual([]);
+  });
+
   it("flags a placeholder English does not have", () => {
     expect(de("Danke, $N.", "Thank you.").findings[0].message).toMatch(/has \$N, which the English line does not/);
   });
@@ -111,5 +126,12 @@ describe("checkLine", () => {
     expect(checkLine({ text: "A plain line.", english: null, locale: "enUS" }).verdict).toBe("clean");
     expect(de("", "Hello.").verdict).toBe("drop");
     expect(de(null, "Hello.").verdict).toBe("drop");
+  });
+
+  it("notes a sound an English cue would voice better, without making the line a fix", () => {
+    // q:3542:progress, as the game writes it.
+    const result = checkLine({ text: "어이구... <딸꾹>... 모험가로군.", english: "Well... <hic>... an adventurer.", locale: "koKR" });
+    expect(result.verdict).toBe("clean");
+    expect(result.findings).toEqual([expect.objectContaining({ tone: "info", message: expect.stringContaining("<딸꾹>") })]);
   });
 });

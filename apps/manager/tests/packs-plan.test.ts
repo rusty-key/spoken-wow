@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { estimatePack, listLocal, planPack, type LocalFile } from '../src/main/packs-plan'
+import { estimatePack, lineChanges, listLocal, planPack, type LocalFile } from '../src/main/packs-plan'
 import { loadPackState, savePackState, type PackState } from '../src/main/packs-state'
 import type { ChannelManifest } from '../src/main/packs-remote'
 import { makeGame, sha256, tmpDir, write } from './helpers'
@@ -66,6 +66,36 @@ describe('estimatePack', () => {
     const m = manifest([f('a.toc', 'toc'), f('s/1.ogg', 'one')])
     const state: PackState = { packId: m.packId, rev: 'old', files: { 'a.toc': { sha256: m.files[0]!.sha256, size: 3, mtimeMs: 1 } } }
     expect(estimatePack(m, state)).toEqual({ files: 1, bytes: 3 })
+  })
+})
+
+describe('lineChanges', () => {
+  const stateOf = (files: ReturnType<typeof f>[]): PackState => ({
+    packId: 'SpokenPlacesAudio_deDE', rev: 'old', files: Object.fromEntries(files.map((x) => [x.path, { sha256: x.sha256, size: x.size, mtimeMs: 1 }]))
+  })
+
+  it('counts lines, not files, and leaves out what is not audio', () => {
+    const had = stateOf([f('a.toc', 'v1'), f('Lookup.lua', 'old'), f('s/1/01.ogg', 'a'), f('s/1/02.ogg', 'b'), f('s/2.ogg', 'two'), f('s/3.ogg', 'three')])
+    const next = manifest([f('a.toc', 'v2'), f('Lookup.lua', 'new'), f('s/1/01.ogg', 'a'), f('s/1/02.ogg', 'b2'), f('s/3.ogg', 'three'), f('s/4/01.ogg', 'x'), f('s/4/02.ogg', 'y')])
+    expect(lineChanges(next, had)).toEqual({ added: 1, updated: 1, removed: 1 })
+  })
+
+  it('counts a line cut into more pieces as changed, not as new', () => {
+    expect(lineChanges(manifest([f('s/1/01.ogg', 'a'), f('s/1/02.ogg', 'b')]), stateOf([f('s/1.ogg', 'ab')]))).toEqual({ added: 0, updated: 1, removed: 0 })
+  })
+
+  it('keeps whole clips named by two-digit ids apart', () => {
+    const had = stateOf([f('s/12.ogg', 'a'), f('s/34.ogg', 'b')])
+    expect(lineChanges(manifest([f('s/12.ogg', 'a'), f('s/34.ogg', 'b2'), f('s/56.ogg', 'c'), f('s/78.ogg', 'd')]), had)).toEqual({ added: 2, updated: 1, removed: 0 })
+  })
+
+  it('counts a line of 100 pieces as one', () => {
+    const pieces = Array.from({ length: 100 }, (_, i) => f(`s/9/${String(i + 1).padStart(2, '0')}.ogg`, `p${i}`))
+    expect(lineChanges(manifest(pieces), stateOf([]))).toEqual({ added: 1, updated: 0, removed: 0 })
+  })
+
+  it('finds nothing in an update that changes no line', () => {
+    expect(lineChanges(manifest([f('a.toc', 'v2'), f('s/1.ogg', 'one')]), stateOf([f('a.toc', 'v1'), f('s/1.ogg', 'one')]))).toEqual({ added: 0, updated: 0, removed: 0 })
   })
 })
 

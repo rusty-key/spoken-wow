@@ -16,6 +16,15 @@ vi.mock("@/lib/storage/probe", () => probed);
 
 // Work after the response runs at once, so the revoke is seen when the route returns.
 vi.mock("next/server", () => ({ after: (task: () => unknown) => void task() }));
+// The address the middleware hands a call: none, as outside a request, unless a test names a team.
+const address = vi.hoisted(() => ({ page: null as string | null }));
+vi.mock("next/headers", async (original) => ({
+  ...(await original<typeof import("next/headers")>()),
+  headers: async () => {
+    if (address.page === null) throw new Error("`headers` was called outside a request scope");
+    return new Headers({ "x-spoken-page": address.page });
+  },
+}));
 
 // The account's endpoint is a real Cloudflare host: no lookup leaves the test.
 vi.mock("@/lib/storage/host", () => ({ assertPublicHost: async () => {}, PrivateHostError: class extends Error {} }));
@@ -84,7 +93,7 @@ const post = (cookie: string, body: object) =>
 async function grantedCookie(): Promise<string> {
   const started = await start();
   const back = await callback(started, `code=c&state=${stateOf(started)}`);
-  expect(back.headers.get("location")).toBe("/admin/storage?lang=frFR&cloudflare=connected");
+  expect(back.headers.get("location")).toBe("/frFR/admin/storage?cloudflare=connected");
   return cookieOf(back);
 }
 
@@ -133,6 +142,18 @@ const connect = () =>
   connectCloudflare(fr.team, user.id, "cf-access", { accountId: ACCOUNT, bucket: "spoken-frfr", label: "spoken-frfr", key: null }, { mintsKeys: true, pauseMs: 0 });
 
 describe("connecting Cloudflare", () => {
+  it("returns to the Storage page of the team the connection was started from", async () => {
+    address.page = "/crew-2/frFR";
+    try {
+      const started = await start();
+      address.page = null;
+      const back = await callback(started, `code=c&state=${stateOf(started)}`);
+      expect(back.headers.get("location")).toBe("/crew-2/frFR/admin/storage?cloudflare=connected");
+    } finally {
+      address.page = null;
+    }
+  });
+
   it("lets only the language's admins start", async () => {
     expect((await start(BASE_LANG)).status).toBe(403);
   });
@@ -157,7 +178,7 @@ describe("connecting Cloudflare", () => {
     expect(calls).not.toContain("POST /oauth2/token");
 
     const real = await callback(started, `code=c&state=${stateOf(started)}`);
-    expect(real.headers.get("location")).toBe("/admin/storage?lang=frFR&cloudflare=connected");
+    expect(real.headers.get("location")).toBe("/frFR/admin/storage?cloudflare=connected");
   });
 
   it("says when the admin declined at Cloudflare", async () => {

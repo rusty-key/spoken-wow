@@ -6,7 +6,7 @@
  * TypeScript twin of subfolder_from_line_id in tts_cli/naming.py.
  */
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { memoByLang } from "@/lib/memo";
+import { memoOn } from "@/lib/memo";
 import type { Corpus, CorpusLine } from "./corpus";
 import { corpus } from "./quests/catalogue";
 
@@ -46,16 +46,16 @@ export function audioRelPath(line: Pick<CorpusLine, "lineId" | "fileName">): str
  * Memoised on the corpus's identity: 17,507 entries built once rather than per request, and
  * rebuilt exactly when the catalogue is.
  */
-const fileIndexKey = Symbol.for("wow-voiceover.file-index.by-lang");
+const fileIndexKey = Symbol.for("spoken.file-index");
 
 /** Per language, since a file is the same in every one but the line's text is not. */
 export async function fileIndex(lang: Lang = BASE_LANG): Promise<Map<string, CorpusLine>> {
-  return fileIndexOf(await corpus(lang), lang);
+  return fileIndexOf(await corpus(lang));
 }
 
 /** fileIndex of a corpus the caller already read, which saves the stamp check that read costs. */
-export function fileIndexOf({ lines }: Corpus, lang: Lang = BASE_LANG): Map<string, CorpusLine> {
-  return memoByLang(fileIndexKey, lang, lines, () => {
+export function fileIndexOf({ lines }: Corpus): Map<string, CorpusLine> {
+  return memoOn(fileIndexKey, lines, () => {
     const index = new Map<string, CorpusLine>();
     for (const line of lines) {
       const file = audioRelPath(line);

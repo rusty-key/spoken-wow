@@ -54,6 +54,22 @@ describe("sameLine", () => {
     expect(sameLine("Hello, $N!", "Hello, friend, you!")).toBe(false);
   });
 
+  it("lets an objective's amount stand for the number the client printed", () => {
+    const writ = "<Penned in faded ink, the note is requesting $2oa Draught of Water Breathing.>";
+    expect(sameLine(writ, "<Penned in faded ink, the note is requesting 1 Draught of Water Breathing.>")).toBe(true);
+    expect(sameLine(writ, "<Penned in faded ink, the note is requesting 20 Draught of Water Breathing.>")).toBe(true);
+    expect(sameLine(writ, "<Penned in faded ink, the note is requesting some Draught of Water Breathing.>")).toBe(false);
+    expect(sameLine(writ, "<Penned in faded ink, the note is requesting 1 2 Draught of Water Breathing.>")).toBe(false);
+  });
+
+  it("does not let a client's unfilled amount pass for our number", () => {
+    expect(sameLine("Bring me 20 Draught of Water Breathing.", "Bring me $2oa Draught of Water Breathing.")).toBe(false);
+  });
+
+  it("still tells a changed fixed number apart", () => {
+    expect(sameLine("Bring me 10 pelts.", "Bring me 12 pelts.")).toBe(false);
+  });
+
   it("lets frFR's $cs stand for the class plural the client printed", () => {
     expect(sameLine("Les $cs de la Main d'argent.", "Les paladins de la Main d'argent.")).toBe(true);
     expect(sameLine("Les $cs de la Main d'argent.", "Les démonistes de la Main d'argent.")).toBe(true);

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cuesIn } from "@/lib/contributions/text-hints";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { OverrideError, rewriteHasInvalidChars, validateRewrite } from "@/lib/quests/override";
 import { dropOverride, saveOverride } from "@/lib/quests/override-client";
@@ -24,6 +25,8 @@ import { isModelVoice } from "@/lib/voices/voices";
 type Props = {
   /** The line being rewritten, or null when the dialog is closed. */
   line: ResultLine | null;
+  /** The viewer generates with a fish.audio S3 model, the one that performs a cue as written. */
+  s3?: boolean;
   onSaved: (file: string, text: string | null) => void;
   /** Text with a `$G` branch was written to the moment's lines rather than this file's override. */
   onRewritten: () => void;
@@ -41,10 +44,11 @@ type Props = {
  * question while editing is "what did it say before", and because the corpus text is the thing
  * this can always be reverted to.
  */
-export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }: Props) {
+export default function OverrideDialog({ line, s3 = false, onSaved, onRewritten, onCancel }: Props) {
   const words = useUiText().catalogue.dialogs;
   const t = words.override;
   const lang = useLang();
+  const place = usePlace();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,8 +86,8 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
       }
 
       const response = await (method === "PUT"
-        ? saveOverride(lang, line.audioPath, line.lineId, draft)
-        : dropOverride(lang, line.audioPath));
+        ? saveOverride(place, line.audioPath, line.lineId, draft)
+        : dropOverride(place, line.audioPath));
 
       const body = (await response.json().catch(() => ({}))) as { error?: string; files?: string[] };
       if (!response.ok) {
@@ -144,6 +148,12 @@ export default function OverrideDialog({ line, onSaved, onRewritten, onCancel }:
             {line.playerGender ? t.genderedChild : t.genderedParent}
           </p>
         )}
+
+        {s3 && cuesIn(draft, lang).map((cue) => (
+          <p key={cue} className="text-muted-foreground text-xs">
+            {fill(t.cue, { cue })}
+          </p>
+        ))}
 
         {error && (
           <p role="alert" className="text-destructive text-xs">

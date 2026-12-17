@@ -18,7 +18,7 @@ import { capabilityLabel, isAdmin, isCapability, type Capability } from "@/lib/p
 import { hashSecret as hashOf, mintSecret as newToken } from "@/lib/secret-token";
 import { SITE } from "@/lib/site";
 import { teamIn } from "@/lib/teams/acting";
-import type { TeamId } from "@/lib/teams/store";
+import { teamKindOf, type TeamId } from "@/lib/teams/store";
 
 export const INVITE_DAYS = 14;
 export const INVITES_PER_DAY = 20;
@@ -414,7 +414,7 @@ export async function acceptInvite(
   const { lang, capabilities } = invite;
   const inviterName = invite.invitedByName;
   const viewer = await viewerById(invite.invitedById);
-  const refused = (await knownLang(lang)) ? await refusedGrant(viewer, capabilities, lang) : capabilities[0];
+  const refused = (await knownLang(lang)) ? await refusedGrant(viewer, capabilities, lang, await teamKindOf(invite.teamId)) : capabilities[0];
   if (refused) return { ok: false, reason: "inviter-cannot-grant", inviterName, capability: refused };
 
   // `text` joins no team, so only the team capabilities can meet another team.

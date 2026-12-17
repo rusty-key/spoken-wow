@@ -52,6 +52,26 @@ test("a language admin is offered every capability but text; a site admin text t
   expect(within(screen.getByRole("form", { name: /Add someone/ })).getByLabelText("text maintainer")).toBeTruthy();
 });
 
+test("a voice actor team has no regenerate or configure column", () => {
+  render(
+    <TeamMatrix lang="deDE" grants={[]} invites={[]} viewer={SITE_ADMIN} textByTeam={false} currentUserId="me" teamKind="va" />,
+  );
+  const form = screen.getByRole("form", { name: /Add someone/ });
+  expect(within(form).getByLabelText("voice actor")).toBeTruthy();
+  expect(within(form).queryByLabelText("regenerate")).toBeNull();
+  expect(within(form).queryByLabelText("configure")).toBeNull();
+  expect(screen.queryAllByRole("columnheader").length).toBe(6);
+});
+
+test("a voice actor team's admin sees no text maintainers", () => {
+  const vaAdmin: Viewer = { role: null, grants: [{ lang: "deDE", capability: "admin", teamKind: "va" }] };
+  render(
+    <TeamMatrix lang="deDE" grants={[]} invites={[]} viewer={vaAdmin} textByTeam currentUserId="me" teamKind="va" />,
+  );
+  expect(within(screen.getByRole("form", { name: /Add someone/ })).queryByLabelText("text maintainer")).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: /text maintainer/ })).toBeNull();
+});
+
 test("submitting sends the chosen capabilities, and an invite is toasted as one", async () => {
   fetchMock.mockResolvedValue(reply({ grants: [], invites: [invite()], invited: true }));
   const user = userEvent.setup();

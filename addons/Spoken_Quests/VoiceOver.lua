@@ -381,13 +381,22 @@ local function GetVisibleQuestEvent()
     return lastQuestEvent
 end
 
---- Whether `questID`'s own dialog is still open in one of the given panels. QUEST_FINISHED also
---- fires as one panel gives way to the next, so a window that is still up after the grace period
+local QUEST_PANELS = { QUEST_DETAIL = "QuestFrameDetailPanel", QUEST_PROGRESS = "QuestFrameProgressPanel",
+    QUEST_COMPLETE = "QuestFrameRewardPanel" }
+
+-- Replacement quest windows keep the game's panels hidden, so the page they show counts as open.
+local function IsPageOpen(event, windowPage)
+    return event == windowPage or IsFrameVisible(_G[QUEST_PANELS[event]])
+end
+
+--- Whether `questID`'s own dialog is still open on one of the given pages. QUEST_FINISHED also
+--- fires as one page gives way to the next, so a window that is still up after the grace period
 --- only keeps a line if it shows the same quest; another quest's window means the player left.
 local function IsQuestDialogOpen(questID, ...)
+    local windowPage = Utils:QuestWindowPage()
     local open = false
     for i = 1, select("#", ...) do
-        if IsFrameVisible(select(i, ...)) then
+        if IsPageOpen(select(i, ...), windowPage) then
             open = true
             break
         end
@@ -740,7 +749,8 @@ function Addon:OnInitialize()
     -- A character Spoken put on the profile chosen for new characters starts on it here too, so the
     -- two stay one profile. AceDB uses it only where these settings have not seen the character.
     local profile = Spoken and Spoken.NewCharacterStartProfile and Spoken:NewCharacterStartProfile()
-    self.db = LibStub("AceDB-3.0"):New("SpokenQuestsSettings", defaults, profile)
+    self.db = Spoken and Spoken.NewSettingsDB and Spoken:NewSettingsDB("SpokenQuestsSettings", defaults, profile)
+        or LibStub("AceDB-3.0"):New("SpokenQuestsSettings", defaults, profile)
     -- A Started Only saved off before it was on by default would read as the player's choice:
     -- cleared once behind this marker, as unset reads as on. An off set after that is kept.
     local global = self.db.global
@@ -761,7 +771,9 @@ function Addon:OnInitialize()
         end
     end
     self.db.RegisterCallback(self, "OnProfileChanged", "RefreshConfig")
+    self.db.RegisterCallback(self, "OnProfileCopied", "RefreshConfig")
     self.db.RegisterCallback(self, "OnProfileReset", "RefreshConfig")
+    self:ReportPlayButtons()
 
     StaticPopupDialogs["VOICEOVER_ERROR"] =
     {
@@ -1406,8 +1418,17 @@ function Addon:OnInitialize()
     end
 end
 
+--- Tells Spoken the player's choice, so another addon's tracker or quest log can follow it.
+function Addon:ReportPlayButtons()
+    if not (Spoken and Spoken.SetPlayButtonsShown) then return end
+    local profile = self.db.profile
+    Spoken:SetPlayButtonsShown("quest-log", profile.QuestLogPlayButton ~= false)
+    Spoken:SetPlayButtonsShown("tracker", profile.TrackerPlayButton ~= false)
+end
+
 function Addon:RefreshConfig()
     Player:RefreshConfig()
+    self:ReportPlayButtons()
     QuestOverlayUI:RefreshQuestLog()
     QuestOverlayUI.UpdateTrackerButtons()
 end
@@ -2126,7 +2147,7 @@ function Addon:QUEST_FINISHED()
         offer.stopOnClose = waitForAccept
         offer.closeTimer = self:ScheduleTimer(function()
             offer.closeTimer = nil
-            if IsQuestDialogOpen(offer.questID, QuestFrameDetailPanel) then
+            if IsQuestDialogOpen(offer.questID, "QUEST_DETAIL") then
                 return
             end
             if not offer.accepted and offer.stopOnClose and offer.soundData then
@@ -2163,7 +2184,7 @@ function Addon:QUEST_FINISHED()
             retainedTurnIn.stopOnClose = audio.StopAudioOnDisengage
             retainedTurnIn.closeTimer = self:ScheduleTimer(function()
                 retainedTurnIn.closeTimer = nil
-                if IsQuestDialogOpen(retainedTurnIn.questID, QuestFrameProgressPanel, QuestFrameRewardPanel) then
+                if IsQuestDialogOpen(retainedTurnIn.questID, "QUEST_PROGRESS", "QUEST_COMPLETE") then
                     return
                 end
                 if not retainedTurnIn.turnedIn and retainedTurnIn.stopOnClose then

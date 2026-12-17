@@ -38,6 +38,14 @@ local BULLETS = {
     [Enums.SoundEvent.NPCChatter]    = "gossip",
 }
 
+-- A quest is offered, asked after and turned in in three texts under one title; a list of what
+-- played names the same title three times without these.
+local MOMENTS = {
+    [Enums.SoundEvent.QuestAccept]   = "QUEST_PART_ACCEPT",
+    [Enums.SoundEvent.QuestProgress] = "QUEST_PART_PROGRESS",
+    [Enums.SoundEvent.QuestComplete] = "QUEST_PART_COMPLETE",
+}
+
 --------------------------------------------------------------------------------
 -- Reading the queue back
 --------------------------------------------------------------------------------
@@ -259,6 +267,7 @@ function Player:Prepare(soundData)
         label = soundData.title or (event == Enums.SoundEvent.QuestGreeting and L.OPT_GREETING
             or (gossip and L.OPT_PACK_GOSSIP or (chatter and L.OPT_CHATTER_PAGE_TITLE or ""))),
         bullet = BULLETS[event],
+        moment = MOMENTS[event] and L[MOMENTS[event]],
         tint = (gossip or chatter) and { 1, 1, 1 } or nil,
         portrait = PortraitFor(soundData),
         actions = ACTIONS,

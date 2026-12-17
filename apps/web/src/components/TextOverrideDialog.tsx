@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +32,7 @@ type Props = {
  * a removal goes back to.
  */
 export default function TextOverrideDialog({ source, line, onSaved, onCancel }: Props) {
-  const lang = useLang();
+  const place = usePlace();
   const words = useUiText();
   const t = words.catalogue.dialogs.teamOverride;
   const [draft, setDraft] = useState("");
@@ -68,8 +68,8 @@ export default function TextOverrideDialog({ source, line, onSaved, onCancel }: 
     setError(null);
     try {
       const response = await (method === "PUT"
-        ? saveTextOverride(lang, source, line.lineId, draft)
-        : dropTextOverride(lang, source, line.lineId));
+        ? saveTextOverride(place, source, line.lineId, draft)
+        : dropTextOverride(place, source, line.lineId));
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as { error?: string };
         setError(body.error ?? `request failed (${response.status})`);

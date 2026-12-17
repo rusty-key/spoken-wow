@@ -35,7 +35,8 @@ function SpokenReadables:ReadOrExplain()
 	elseif not self:IsQueued(pageId) and not self:IsComing(pageId) then
 		Print("Spoken did not take this page")
 	elseif Spoken:IsPaused() then
-		Print("this page is waiting -- Spoken is stopped; press Replay to carry on")
+		-- Paused at a sentence, the windows show Play; stopped, Replay.
+		Print("this page is waiting -- Spoken is paused or stopped; press Play or Replay to carry on")
 	elseif self:IsComing(pageId) then
 		Print("already reading this book -- this page is still to come")
 	else

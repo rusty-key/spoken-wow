@@ -147,7 +147,7 @@ do
     Expect("/spw read on the page being read says so", said and said:find("already reading") ~= nil, true)
     Spoken:Pause()
     SlashCmdList["SPOKENREADABLES"]("read")
-    Expect("...and on a stopped one, that Spoken is stopped", said and said:find("Spoken is stopped") ~= nil, true)
+    Expect("...and on a stopped one, that Spoken is paused or stopped", said and said:find("Spoken is paused or stopped") ~= nil, true)
     Spoken:Resume()
     stub.ShowPage({ title = "Hillsbrad Town Registry", number = 2, text = REGISTRY_2, hasNext = true })
     stub.FireEvent("ITEM_TEXT_READY")
@@ -263,6 +263,70 @@ stub.FireEvent("ITEM_TEXT_BEGIN")
 Expect("the interact key's object is a candidate when the frame opens", B.openedBy and B.openedBy[1].id, 175685)
 stub.FireEvent("ITEM_TEXT_CLOSED")
 Expect("...and forgotten when it closes", B.openedBy, nil)
+
+---------------------------------------------------------------- Spoken's Public book calls
+B:StopReading()
+stub.ShowPage({ title = "Hillsbrad Town Registry", number = 1, text = REGISTRY_1, hasNext = true })
+stub.FireEvent("ITEM_TEXT_READY")
+B:StopReading()
+local open = Spoken:GetBookPage()
+local registry = B:PlaceOf(261)
+Expect("GetBookPage: the book and page on the book window", open and (tostring(open.book == registry) .. " " .. open.page .. "/" .. open.pages), "true 1/4")
+Expect("...and whether it is being read", open and open.reading, false)
+Expect("ReadBookFrom reads from that page on", Spoken:ReadBookFrom(2) > 0 and QueuedPages()[1], 262)
+Expect("...the book's lines say their book and page", Spoken:GetQueue()[1].book and (tostring(Spoken:GetQueue()[1].book.id == registry) .. " " .. Spoken:GetQueue()[1].book.page), "true 2")
+Expect("...and the open book reads as being read", Spoken:GetBookPage().reading, true)
+Expect("ReadBookFrom answers 0 for a page the book has not", Spoken:ReadBookFrom(9), 0)
+Spoken:StopBook(registry)
+Expect("StopBook takes that book out", #QueuedPages(), 0)
+B:RefreshPlayButton()
+Expect("Play is on the book window", button:IsShown(), true)
+Spoken:SetBookButtonsHidden(true)
+Expect("SetBookButtonsHidden hides it", button:IsShown(), false)
+B:RefreshPlayButton()
+Expect("...and it stays hidden when Spoken refreshes it", button:IsShown(), false)
+Spoken:SetBookButtonsHidden(false)
+Expect("...and comes back when given back", button:IsShown(), true)
+Spoken:SetBookButtonsHidden(true)
+stub.ClosePage()
+stub.FireEvent("ITEM_TEXT_CLOSED")
+Expect("GetBookPage: nil with no book open", Spoken:GetBookPage(), nil)
+stub.ShowPage({ title = "Hillsbrad Town Registry", number = 1, text = REGISTRY_1, hasNext = true })
+stub.FireEvent("ITEM_TEXT_READY")
+Expect("...and comes back on the next book when the window closed hidden", button:IsShown(), true)
+B:StopReading()
+stub.ClosePage()
+stub.FireEvent("ITEM_TEXT_CLOSED")
+
+-- Another addon's library: a book it keeps by its title and words, no book window open.
+Expect("FindBook finds a book by its title", Spoken:FindBook("Hillsbrad Town Registry"), registry)
+Expect("...case and outer spaces aside", Spoken:FindBook("  hillsbrad town registry "), registry)
+Expect("...nil for a title Spoken has not", Spoken:FindBook("A Book Nobody Wrote"), nil)
+Expect("IsReadingBook: not yet", Spoken:IsReadingBook(registry), false)
+Expect("ReadBookFrom reads a book named, none open", Spoken:ReadBookFrom(1, registry) > 0 and QueuedPages()[1], 261)
+Expect("IsReadingBook: now", Spoken:IsReadingBook(registry), true)
+Spoken:StopBook(registry)
+Expect("...and not once stopped", Spoken:IsReadingBook(registry), false)
+
+-- A book only players' clients have shown: a pack's own, its id a string.
+local MINTED = "n0b8f4e2a-1c1d-4f7e-9a51-2a0c9d6c7e11"
+local NOTE = "Whoever finds this: the registry lies."
+local pack = _G.SpokenReadablesAudioPacks.SpokenReadablesAudio
+pack.pages[MINTED] = { file = MINTED, len = 4 }
+pack.places = { [MINTED] = { book = "nnote", number = 1 } }
+pack.books = { nnote = { pages = { MINTED } } }
+pack.extraIndex = {
+    ["Wanderer's Note"] = { [1] = { [B:ChecksumOf(NOTE)] = MINTED } },
+    ["Hillsbrad Town Registry"] = { [1] = { [B:ChecksumOf(NOTE)] = MINTED } },
+}
+Expect("FindBook finds a book only a pack has", Spoken:FindBook("wanderer's note"), "nnote")
+Expect("ReadBookFrom reads it by its string id", Spoken:ReadBookFrom(1, "nnote") > 0 and QueuedPages()[1], MINTED)
+Expect("IsReadingBook: it is being read", Spoken:IsReadingBook("nnote"), true)
+Spoken:StopBook("nnote")
+Expect("StopBook stops it", Spoken:IsReadingBook("nnote"), false)
+Expect("FindBook: of two books of one title, the lowest id, numbers first", Spoken:FindBook("Hillsbrad Town Registry"), registry)
+Expect("...and the one whose first page is firstPage", Spoken:FindBook("Hillsbrad Town Registry", NOTE), "nnote")
+Expect("...the corpus's book by its own first page", Spoken:FindBook("Hillsbrad Town Registry", REGISTRY_1), registry)
 
 print(Failures() == 0 and "All readables event tests passed" or (Failures() .. " failed"))
 os.exit(Failures() == 0 and 0 or 1)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CorpusLine } from "@/lib/corpus";
-import { scanCasings } from "./casings";
+import { graphemeCasings, scanCasings } from "./casings";
 
 function line(text: string, generatable = true): CorpusLine {
   return { text, generatable, lineId: "x", voice: "v" } as unknown as CorpusLine;
@@ -53,5 +53,11 @@ describe("scanCasings", () => {
     expect(new Set(scanCasings(["Aku'mai"], lines)["Aku'mai"])).toEqual(
       new Set(["Aku'mai", "Aku'Mai"]),
     );
+  });
+});
+
+describe("graphemeCasings", () => {
+  it("scans a name an object already has as a property", async () => {
+    expect(await graphemeCasings(["constructor"])).toEqual({ constructor: [] });
   });
 });

@@ -1,11 +1,14 @@
-// The Ogg every sound pack ships: ffmpeg decodes to mono, oggenc -q 0 encodes (ogg-q0-44k).
-// The site's encoder (apps/web/src/lib/takes/encode.ts) uses the same two settings, so a clip
-// encoded here sounds the same as the site's; the bytes differ, as oggenc's do every run.
+// The Ogg a sound pack ships: ffmpeg decodes to mono, through the profile's filters
+// (./encodings.mjs), and oggenc -q 0 encodes. The site's encoder (apps/web/src/lib/takes/encode.ts)
+// uses the same recipe, so a clip encoded here sounds the same as the site's; the bytes differ, as
+// oggenc's do every run.
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+
+import { filterArgs, PLAIN } from "./encodings.mjs";
 
 function run(child, what) {
   return new Promise((done, fail) => {
@@ -14,13 +17,14 @@ function run(child, what) {
   });
 }
 
-/** `from` (any format ffmpeg reads) encoded into `to`, which only appears once it is complete. */
-export async function encodeOgg(from, to) {
+/** `from` (any format ffmpeg reads) encoded in `profile` into `to`, which only appears once it is complete. */
+export async function encodeOgg(from, to, profile = PLAIN) {
   await mkdir(dirname(to), { recursive: true });
+  const filter = await filterArgs(profile, ["-i", from]);
   // Unique, so two encodes of one clip, in this build or another sharing the cache, never write
   // into the same scratch file.
   const part = `${to}.${randomUUID()}.part`;
-  const ffmpeg = spawn("ffmpeg", ["-nostdin", "-loglevel", "error", "-i", from, "-ac", "1", "-map_metadata", "-1", "-bitexact", "-f", "wav", "-"], {
+  const ffmpeg = spawn("ffmpeg", ["-nostdin", "-loglevel", "error", "-i", from, ...filter, "-ac", "1", "-map_metadata", "-1", "-bitexact", "-f", "wav", "-"], {
     stdio: ["ignore", "pipe", "inherit"],
   });
   const oggenc = spawn("oggenc", ["-Q", "-q", "0", "-o", part, "-"], { stdio: ["pipe", "inherit", "inherit"] });
@@ -48,15 +52,15 @@ async function sha256Of(file) {
 const encoding = new Map();
 
 /**
- * `master` encoded, from `cache` when it was encoded before. Keyed by the master's SHA-256 (the
- * take's own hash when the caller has it), so a re-cut line misses rather than reusing a stale
- * encode. Returns the cached file.
+ * `master` encoded in `profile`, from `cache` when it was encoded before. Keyed by the master's
+ * SHA-256 (the take's own hash when the caller has it), so a re-cut line misses rather than reusing
+ * a stale encode; `cache` is the profile's own folder (archives.mjs encodesOf). Returns the cached file.
  */
-export async function cachedOgg(master, cache, sha256 = null) {
+export async function cachedOgg(master, cache, sha256 = null, profile = PLAIN) {
   const cached = join(cache, `${sha256 || (await sha256Of(master))}.ogg`);
   // Two live takes can share a master, and so a cache entry: the second waits for the first's encode.
   if (!encoding.has(cached)) {
-    encoding.set(cached, stat(cached).catch(() => encodeOgg(master, cached)).finally(() => encoding.delete(cached)));
+    encoding.set(cached, stat(cached).catch(() => encodeOgg(master, cached, profile)).finally(() => encoding.delete(cached)));
   }
   await encoding.get(cached);
   return cached;

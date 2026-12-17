@@ -140,6 +140,15 @@ Expect("...the visit recorded in Alterac Mountains, where it is found",
     "true|true")
 Expect("...which finds Alterac Mountains too", Z:IsFound(ALTERAC), true)
 
+-- Where Forever names the place on the minimap only.
+Z = Boot({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
+Z:Set("autoplayExplored", true)
+stub.Advance(2)
+stub.FireEvent("ZONE_CHANGED")
+clip = Spoken:GetCurrent()
+Expect("standing where only the minimap names Strahnbrad plays its story", clip and clip.key, "s:1424:strahnbrad")
+Expect("...and records the visit", SpokenPlacesCharacter.visited["1416/strahnbrad"], true)
+
 Z = Boot(STRAHNBRAD)
 SlashCmdList["SPOKENPLACES"]("play")
 clip = Spoken:GetCurrent()
@@ -210,6 +219,8 @@ end
 _G.UISpecialFrames = _G.UISpecialFrames or {}
 _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
 _G.GetSubZoneText = function() return "" end
+-- A world left standing in an area would hand the minimap fallback a stale name.
+stub.SetZone({})
 _G.tinsert = _G.tinsert or table.insert
 _G.GameFontHighlight = _G.GameFontHighlight or { GetFont = function() return "font.ttf", 12 end }
 _G.hooksecurefunc = _G.hooksecurefunc or function() end
@@ -254,7 +265,8 @@ Z.PlaceAbove = audio.PlaceAbove
 local core = setmetatable({}, { __index = Z })
 assert(loadfile(PLACES .. "Core.lua"))("Spoken_Places", core)
 Z.Aliases = {}
-for _, name in ipairs({ "StoryPlace", "AreaZone", "FoundOn", "AreasIn", "GetSubzoneLore", "ResolveAreaKey", "NormaliseAreaKey" }) do
+for _, name in ipairs({ "StoryPlace", "AreaZone", "FoundOn", "AreasIn", "GetSubzoneLore", "ResolveAreaKey", "NormaliseAreaKey",
+    "CurrentSubZone" }) do
     Z[name] = core[name]
 end
 function Z:ClearSubzone() self.selected = nil; self:RefreshPanel() end
@@ -283,6 +295,27 @@ local function RowFor(label)
 end
 local function Click(label) local row = RowFor(label); row.scripts.OnClick(row); return Shown() end
 local function Total(label) return RowFor(label).count.text:match("/(%d+)") end
+
+-- Forever names some places on the minimap and in the zone text only: the subzone is blank there.
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
+Z.GetPlayerMapID = function() return ALTERAC end
+Z:ToggleLoreWindow(); Shown()
+Expect("standing where only the minimap names Strahnbrad the tab opens on its row",
+    tostring(RowFor("Strahnbrad") and RowFor("Strahnbrad").selected) .. "|" .. page.title.text, "true|Strahnbrad")
+Z:ToggleLoreWindow()
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", subzone = "" })
+Expect("...but the minimap naming the zone itself is no area", Z:CurrentSubZone(), "")
+stub.SetZone({ map = ALTERAC, zone = "Hillsbrad Foothills", subzone = "" })
+Expect("...nor is the neighbouring zone the minimap names at the map's edge", Z:CurrentSubZone(), "")
+stub.SetZone({ map = ALTERAC, zone = "Alterac Mountains", zoneText = "Strahnbrad", subzone = "", minimap = "Strahnbrad" })
+stub.world.inInstance = true
+Expect("...nor is its name inside an instance, where it names the instance", Z:CurrentSubZone(), "")
+stub.world.inInstance = nil
+local mapID = Z.GetPlayerMapID
+Z.GetPlayerMapID = function() return nil end
+Expect("...nor is it guessed with no map, as in combat", Z:CurrentSubZone(), "")
+Z.GetPlayerMapID = mapID
+stub.SetZone({})
 
 -- Standing in Strahnbrad, the tab opens on its row.
 Z.GetPlayerMapID = function() return ALTERAC end
@@ -347,10 +380,10 @@ WorldMapFrame:Show()
 Z.GetDisplayedMapID = function() return HILLSBRAD end
 Z:RefreshPanel()
 local mapPage = Z.panel.page
-Expect("Hillsbrad Foothills' map: its panel counts its own areas only", mapPage.sub.text.text, "In Eastern Kingdoms · 0 of 1 discovered")
+Expect("Hillsbrad Foothills' map: its panel counts its own areas only", mapPage.sub.text.text, "In Eastern Kingdoms • 0 of 1 discovered")
 Z.GetDisplayedMapID = function() return ALTERAC end
 Z:RefreshPanel()
-Expect("Alterac Mountains' map: its panel counts Strahnbrad", mapPage.sub.text.text, "In Eastern Kingdoms · 0 of 2 discovered")
+Expect("Alterac Mountains' map: its panel counts Strahnbrad", mapPage.sub.text.text, "In Eastern Kingdoms • 0 of 2 discovered")
 Z.selected = { mapID = ALTERAC, areaName = "Strahnbrad", entry = Z.Subzones[HILLSBRAD].strahnbrad }
 Z:RefreshPanel()
 Expect("Strahnbrad clicked on Alterac Mountains' map: its story, in Alterac Mountains",

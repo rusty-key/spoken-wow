@@ -444,7 +444,7 @@ describe("queues", () => {
         [lang, ip],
       );
       const listed = await asTeam(lang, team, () => listReports("open", "all", "all", null, lang, ["text"]));
-      expect(listed.map((report) => String(report.id))).toEqual([id]);
+      expect(listed.map((report) => String(report.id))).toEqual([String(id)]);
       expect((await asTeam(lang, team, () => setStatus(Number(id), "minor", RESOLVER, lang)))?.status).toBe("minor");
       expect((await asTeam(lang, team, () => setQueue(Number(id), "audio", RESOLVER, lang)))?.queue).toBe("audio");
       expect(await systemRows(`select "teamId" from "report" where "id" = $1`, [id])).toEqual([{ teamId: team }]);

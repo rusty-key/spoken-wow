@@ -55,7 +55,7 @@ store: ## Print the /mnt/voice setup (run it on the droplet as root)
 	@cat deploy/web/store.sh
 
 deploy-scripts: require-droplet ## Install deploy/web/bin + ecosystem.config.js on the droplet
-	$(RSYNC) -a -e "$(SSH)" deploy/web/bin/ $(DROPLET):$(REMOTE_ROOT)/bin/
+	$(RSYNC) -a --exclude "*.test.mjs" -e "$(SSH)" deploy/web/bin/ $(DROPLET):$(REMOTE_ROOT)/bin/
 	$(RSYNC) -a -e "$(SSH)" deploy/web/ecosystem.config.js $(DROPLET):$(REMOTE_ROOT)/shared/
 	$(SSH) $(DROPLET) 'chmod +x $(REMOTE_ROOT)/bin/*.sh'
 	@echo "==> installed"
@@ -120,7 +120,7 @@ db-pull: require-droplet ## Copy the whole droplet database into a local one (TA
 	  && read a && [ "$$a" = y ] || { echo aborted; exit 1; }
 	@dropdb --if-exists $(TARGET_DB)
 	@createdb $(TARGET_DB)
-	@$(SSH) $(DROPLET) 'set -a; . $(REMOTE_ROOT)/shared/app.env; set +a; pg_dump --no-owner --no-acl "$$DATABASE_URL"' \
+	@$(DB_ENV) bash scripts/db/remote.sh 'pg_dump --no-owner --no-acl "$$DATABASE_URL"' \
 	  | $(UNRESTRICT) \
 	  | psql "postgres:///$(TARGET_DB)" -v ON_ERROR_STOP=1 -q
 	@echo "==> copied. Tables:"
@@ -156,7 +156,7 @@ migrate-readables: require-droplet ## Copy the local readables corpus onto the d
 	@psql "$(LOCAL_DB)" -c 'select count(*) as rows, count(*) filter (where "isCurrent") as live from "book_line"' \
 	  -c 'select count(*) as pages, count(*) filter (where "aliasOf" is null) as live, count(distinct "bookId") as books from "book_page"'
 	@echo "droplet:"
-	@$(SSH) $(DROPLET) 'set -a; . $(REMOTE_ROOT)/shared/app.env; set +a; psql "$$DATABASE_URL" \
+	@$(DB_ENV) bash scripts/db/remote.sh 'psql "$$DATABASE_URL" \
 		-c "select count(*) as rows, count(*) filter (where \"isCurrent\") as live from \"book_line\"" \
 		-c "select count(*) as pages, count(*) filter (where \"aliasOf\" is null) as live, count(distinct \"bookId\") as books from \"book_page\""'
 	@printf 'Replace the droplet book_page and book_line with the local ones? [y/N] ' && read a && [ "$$a" = y ] || { echo aborted; exit 1; }
@@ -165,7 +165,7 @@ migrate-readables: require-droplet ## Copy the local readables corpus onto the d
 	   pg_dump "$(LOCAL_DB)" --data-only --table=book_page --table=book_line | $(UNRESTRICT); \
 	   echo 'select setval(pg_get_serial_sequence('"'"'public.book_line'"'"', '"'"'id'"'"'), coalesce(max("id"), 1)) from public."book_line";'; \
 	   echo 'commit;' ) \
-	  | $(SSH) $(DROPLET) 'set -a; . $(REMOTE_ROOT)/shared/app.env; set +a; psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -q'
+	  | $(DB_ENV) bash scripts/db/remote.sh 'psql "$$DATABASE_URL" -v ON_ERROR_STOP=1 -q'
 	@echo "==> pushed"
 
 # The sequence is reset in the same transaction, because --data-only does not carry it and

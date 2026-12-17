@@ -128,8 +128,6 @@ const EN = {
   'upload.noReleaseId': "GitHub's answer names no release id.",
 
   'store.duplicateProject': '{other} and {folder} have the same CurseForge project id, {id}. Each pack needs its own project.',
-  'store.cannotKeep':
-    'Spoken Manager cannot keep secrets on this computer right now. If your system asked for access, allow it and try again.',
   'store.digitsOnly': 'The CurseForge project id for {lang} must be digits only.',
 
   'updater.installFailed': 'Could not install the update. Try again, or close the manager and open it again.',
@@ -252,7 +250,6 @@ const ZH_CN: Record<MessageKey, string> = {
   'upload.noReleaseId': 'GitHub 的响应中没有发布 id。',
 
   'store.duplicateProject': '{other} 和 {folder} 使用了同一个 CurseForge 项目 id：{id}。每个语音包需要各自的项目。',
-  'store.cannotKeep': 'Spoken 管理器目前无法在此电脑上保存密钥。如果你的系统询问了访问权限，请允许后重试。',
   'store.digitsOnly': '{lang} 的 CurseForge 项目 id 只能包含数字。',
 
   'updater.installFailed': '无法安装更新。请重试，或关闭管理器后重新打开。',
@@ -374,7 +371,6 @@ const DE: Record<MessageKey, string> = {
   'upload.noReleaseId': 'Die Antwort von GitHub enthält keine Veröffentlichungs-ID.',
 
   'store.duplicateProject': '{other} und {folder} verwenden dieselbe CurseForge-Projekt-ID, {id}. Jedes Paket benötigt ein eigenes Projekt.',
-  'store.cannotKeep': 'Spoken Manager kann derzeit keine Geheimnisse auf diesem Computer speichern. Wenn dein System nach Zugriff gefragt hat, erlaube ihn und versuche es erneut.',
   'store.digitsOnly': 'Die CurseForge-Projekt-ID für {lang} darf nur aus Ziffern bestehen.',
 
   'updater.installFailed': 'Das Update konnte nicht installiert werden. Versuche es erneut oder schließe den Manager und öffne ihn wieder.',
@@ -493,7 +489,6 @@ const ES: Record<MessageKey, string> = {
   'upload.noReleaseId': 'La respuesta de GitHub no contiene un id de publicación.',
 
   'store.duplicateProject': '{other} y {folder} tienen el mismo id de proyecto de CurseForge, {id}. Cada paquete necesita su propio proyecto.',
-  'store.cannotKeep': 'Spoken Manager no puede guardar secretos en este ordenador ahora mismo. Si el sistema pidió acceso, concédelo e inténtalo de nuevo.',
   'store.digitsOnly': 'El id de proyecto de CurseForge para {lang} solo puede contener dígitos.',
 
   'updater.installFailed': 'No se pudo instalar la actualización. Inténtalo de nuevo o cierra y vuelve a abrir el administrador.',
@@ -612,7 +607,6 @@ const FR: Record<MessageKey, string> = {
   'upload.noReleaseId': 'La réponse de GitHub ne contient aucun id de publication.',
 
   'store.duplicateProject': '{other} et {folder} utilisent le même id de projet CurseForge, {id}. Chaque pack doit avoir son propre projet.',
-  'store.cannotKeep': 'Spoken Manager ne peut pas conserver de secrets sur cet ordinateur pour le moment. Si ton système a demandé l’accès, autorise-le et réessaie.',
   'store.digitsOnly': 'L’id de projet CurseForge pour {lang} ne doit contenir que des chiffres.',
 
   'updater.installFailed': 'Impossible d’installer la mise à jour. Réessaie ou ferme puis rouvre le Manager.',
@@ -731,7 +725,6 @@ const KO: Record<MessageKey, string> = {
   'upload.noReleaseId': 'GitHub의 응답에 출시 id가 없습니다.',
 
   'store.duplicateProject': '{other}와(과) {folder}이(가) 같은 CurseForge 프로젝트 id {id}를 사용합니다. 각 팩에는 고유한 프로젝트가 필요합니다.',
-  'store.cannotKeep': '현재 Spoken Manager가 이 컴퓨터에 비밀 정보를 저장할 수 없습니다. 시스템에서 접근을 요청했다면 허용한 후 다시 시도하세요.',
   'store.digitsOnly': '{lang}의 CurseForge 프로젝트 id는 숫자만 포함해야 합니다.',
 
   'updater.installFailed': '업데이트를 설치할 수 없습니다. 다시 시도하거나 Manager를 닫았다가 다시 여세요.',
@@ -850,7 +843,6 @@ const PT: Record<MessageKey, string> = {
   'upload.noReleaseId': 'A resposta do GitHub não informa um id de lançamento.',
 
   'store.duplicateProject': '{other} e {folder} têm o mesmo id de projeto do CurseForge, {id}. Cada pacote precisa de seu próprio projeto.',
-  'store.cannotKeep': 'O Spoken Manager não consegue guardar segredos neste computador agora. Se o sistema pediu acesso, permita-o e tente novamente.',
   'store.digitsOnly': 'O id do projeto do CurseForge para {lang} deve conter apenas dígitos.',
 
   'updater.installFailed': 'Não foi possível instalar a atualização. Tente novamente ou feche e abra o Manager.',
@@ -969,7 +961,6 @@ const RU: Record<MessageKey, string> = {
   'upload.noReleaseId': 'В ответе GitHub нет id выпуска.',
 
   'store.duplicateProject': '{other} и {folder} используют один и тот же id проекта CurseForge: {id}. Для каждого пакета нужен отдельный проект.',
-  'store.cannotKeep': 'Spoken Manager сейчас не может хранить секреты на этом компьютере. Если система запросила доступ, разрешите его и повторите попытку.',
   'store.digitsOnly': 'Id проекта CurseForge для {lang} должен содержать только цифры.',
 
   'updater.installFailed': 'Не удалось установить обновление. Повторите попытку или закройте и снова откройте менеджер.',
@@ -1088,7 +1079,6 @@ const ZH_TW: Record<MessageKey, string> = {
   'upload.noReleaseId': 'GitHub 的回應沒有發佈 id。',
 
   'store.duplicateProject': '{other} 和 {folder} 使用相同的 CurseForge 專案 id：{id}。每個語音包都需要自己的專案。',
-  'store.cannotKeep': 'Spoken Manager 目前無法在這台電腦上保存機密資料。如果系統要求存取權限，請允許後重試。',
   'store.digitsOnly': '{lang} 的 CurseForge 專案 id 只能包含數字。',
 
   'updater.installFailed': '無法安裝更新。請重試，或關閉管理器後重新開啟。',

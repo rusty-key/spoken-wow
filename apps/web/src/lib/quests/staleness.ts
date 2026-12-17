@@ -17,16 +17,16 @@ import { BASE_LANG, type Lang } from "../lang";
 import { fileIndex } from "../audio";
 import type { CorpusLine } from "../corpus";
 import { readAs } from "../teams/store";
-import { shapedText } from "../generation/files";
-import { spokenHash } from "../generation/spoken-hash";
+import { shapedText, takeHash } from "../generation/files";
+import { layoutOf } from "../generation/layout";
 import { npcDirections } from "../generation/npc-direction";
 import { currentConfig } from "../generation/settings";
 import { overrideOf } from "./override";
 import type { LineOverride } from "./override";
 import { readOverrides } from "./overrides";
-import type { Provider } from "../generation/providers";
+import type { TakeProvider } from "../generation/providers";
 
-type Row = { file: string; spokenHash: string | null; provider: Provider };
+type Row = { file: string; spokenHash: string | null; provider: TakeProvider; modelId: string | null };
 
 /**
  * Of these files, the ones whose live take was made from different text.
@@ -49,13 +49,13 @@ export async function staleFiles(
   const rows = files
     ? await readAs<Row>(
         lang,
-        `select "file", "spokenHash", "provider" from "take"
+        `select "file", "spokenHash", "provider", "modelId" from "take"
           where "source" = 'quests' and "lang" = $2 and "isCurrent" and "file" = any($1::text[])`,
         [files, lang],
       )
     : await readAs<Row>(
         lang,
-        `select "file", "spokenHash", "provider" from "take"
+        `select "file", "spokenHash", "provider", "modelId" from "take"
           where "source" = 'quests' and "lang" = $1 and "isCurrent"`,
         [lang],
       );
@@ -80,16 +80,19 @@ export async function staleAmong(
 
   const stale = new Set<string>();
   for (const row of rows) {
-    if (!row.spokenHash) continue;
+    // An imported take has no hash: nothing recorded what text it was voiced from.
+    if (!row.spokenHash || row.provider === "import") continue;
     const line = lines.get(row.file);
     if (!line) continue;
     const text = overrideOf(overrides, row.file)?.text ?? line.text;
     // The string regenerate.ts sends, so a take of "[hic]" is compared against "[hic]" and not
     // "<hic>", and a dwarf take against its accent direction and its NPC's - otherwise every
     // dwarf line reads as stale forever rather than once. By the provider that made the take:
-    // what it would be sent now is its question.
-    const shaped = shapedText(text, lang, line, row.provider, raceTags, npcDirectionOf(line));
-    if (spokenHash(shaped) !== row.spokenHash) {
+    // what it would be sent now is its question. Its model too, where that changes the layout.
+    const npc = npcDirectionOf(line);
+    const layout = layoutOf(row.provider, row.modelId);
+    const shaped = shapedText(text, lang, line, layout, raceTags, npc);
+    if (takeHash(shaped, layout, line.voice, raceTags, npc) !== row.spokenHash) {
       stale.add(row.file);
     }
   }

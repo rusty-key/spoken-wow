@@ -10,6 +10,10 @@
     "legashi encampment": {
       "key": "legash encampment",
       "why": "AreaTable 1219 in Azshara: Legash Encampment on Era, Legashi Encampment on Forever. One place; its lines, clip and picture are frozen under the Era key."
+    },
+    "crusaders outpost": {
+      "key": "crusader outpost",
+      "why": "Tirisfal Glades: Crusader Outpost in the lore, Crusader's Outpost on Forever's minimap. One place; its lines, clip and picture are frozen under the lore's key."
     }
   },
   "notOnForever": {

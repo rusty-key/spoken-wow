@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { seedDatabase } from "../../pipelines/lib/test-db.mjs";
-import { englishFolder, loadPacks } from "../lib/packs.mjs";
+import { DEVELOPER_LIST, englishFolder, loadPacks } from "../lib/packs.mjs";
 import { buildArgs } from "./quests-pack.mjs";
 import { needsTeamReleases, releasePlan } from "./release-pack.mjs";
 import { stagePack } from "./stage-pack.mjs";
@@ -23,7 +23,7 @@ const ICONS = {
 };
 
 const plain = (lang) => ({
-  id: "0b7e6a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d", slug: "x", name: "X", official: true, packName: "plain",
+  id: "0b7e6a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d", slug: "x", name: "X", official: true, packName: "plain", authors: ["Ada", "Bo"],
   language: { code: lang, name: "X", native: "X", client: true },
 });
 
@@ -32,6 +32,7 @@ async function stagedToc(section, lang, plan) {
   const root = mkdtempSync(join(tmpdir(), "golden-"));
   const source = englishFolder(section);
   cpSync(join(REPO, "addons", source, `${source}.toc`), join(root, "addons", source, `${source}.toc`));
+  cpSync(join(REPO, DEVELOPER_LIST), join(root, DEVELOPER_LIST));
   const work = lang === "enUS" ? join(root, "addons", source) : join(root, "build", section, lang);
   mkdirSync(join(work, "Sounds"), { recursive: true });
   mkdirSync(join(work, "Data"), { recursive: true });
@@ -48,6 +49,7 @@ test("every page pack stages as it did before teams released", async () => {
   for (const was of GOLDEN) {
     const plan = releasePlan(was.section, was.lang, plain(was.lang));
     assert.deepEqual(plan.folders.map((p) => p.team), plan.folders.map(() => null), `${was.section} ${was.lang}`);
+    assert.deepEqual(plan.folders.map((p) => p.authors), plan.folders.map(() => ["Ada", "Bo"]), `${was.section} ${was.lang}`);
     assert.deepEqual(plan.toc, {}, `${was.section} ${was.lang}`);
     assert.deepEqual(plan.folders.map(({ folder, section, lang }) => ({ folder, section, lang })), was.folders, `${was.section} ${was.lang}`);
     if (was.section === "quests") {
@@ -79,6 +81,7 @@ test("a pack carrying its team's slug is derived from English's folders, with th
     folders: [{
       folder: "SpokenPlacesAudio_deDE_stimmen", section: "places", lang: "deDE", pack: null,
       title: "Spoken German Audio: Places (Stimmen)", version: "1.0.0", team: { slug: "stimmen", name: "Stimmen", official: false },
+      authors: ["Ada", "Bo"],
     }],
     toc: { team: "stimmen", teamName: "Stimmen" },
     readmePage: null,
@@ -111,6 +114,16 @@ test("a page pack of a team with plain packs that is not official lists its team
     assert.equal(needsTeamReleases(plan), true, section);
   }
   assert.equal(needsTeamReleases(releasePlan("places", "deDE", plain("deDE"))), false);
+});
+
+test("a team's donation link goes into the .toc of its page packs and its derived ones alike", async () => {
+  const donation = "https://ko-fi.com/stimmen";
+  const page = releasePlan("places", "deDE", { ...plain("deDE"), donation });
+  assert.deepEqual(page.toc, { donation, donationName: "X" });
+  assert.match((await stagedToc("places", "deDE", page)).toc, /^## Version: .+\n## X-Spoken-Donation: https:\/\/ko-fi\.com\/stimmen\n## X-Spoken-DonationName: X$/m);
+  const derived = releasePlan("places", "deDE", { ...plain("deDE"), slug: "stimmen", name: "Stimmen", packName: "slug", donation });
+  assert.deepEqual(derived.toc, { team: "stimmen", teamName: "Stimmen", donation, donationName: "Stimmen" });
+  assert.deepEqual(releasePlan("places", "deDE", { ...plain("deDE"), donation: null }).toc, {});
 });
 
 test("an official team whose packs carry its slug still lists its team, for its suffixed folder", () => {
@@ -153,7 +166,7 @@ import { appendFileSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 const child = createRequire(import.meta.url)("node:child_process");
 child.spawnSync = (command, args, { env }) => {
-  appendFileSync(process.env.STEP_LOG, JSON.stringify({ args, LOCAL_DB: env.LOCAL_DB, DATABASE_URL: env.DATABASE_URL }) + "\\n");
+  appendFileSync(process.env.STEP_LOG, JSON.stringify({ args, LOCAL_DB: env.LOCAL_DB, DATABASE_URL: env.DATABASE_URL, SPOKEN_DEVELOPER_LIST: env.SPOKEN_DEVELOPER_LIST }) + "\\n");
   return { status: 0 };
 };
 syncBuiltinESMExports();
@@ -176,7 +189,8 @@ test("the team and every step come from one database when LOCAL_DB and DATABASE_
     encoding: "utf8",
   });
   // The team was read, so from LOCAL_DB: nothing listens where DATABASE_URL points.
-  assert.match(run.stdout, /==> step 1\/5: clip pointers/, run.stderr);
+  assert.match(run.stdout, /==> step 1\/6: developer list/, run.stderr);
+  assert.match(run.stdout, /==> step 2\/6: clip pointers/, run.stderr);
   const steps = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   assert.deepEqual(steps.map(({ args }) => args[0].slice(REPO.length + 1)), [
     "scripts/audio/sounds.mjs",
@@ -185,4 +199,6 @@ test("the team and every step come from one database when LOCAL_DB and DATABASE_
     "pipelines/places/tools/voice/validate-audio.mjs",
   ]);
   for (const step of steps) assert.deepEqual([step.LOCAL_DB, step.DATABASE_URL], [seed.url, seed.url], step.args[0]);
+  // The team's list, which every builder copies into its pack.
+  for (const step of steps) assert.equal(step.SPOKEN_DEVELOPER_LIST, join(REPO, "build", "Developers.lua"), step.args[0]);
 });

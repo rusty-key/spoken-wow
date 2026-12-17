@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -46,6 +46,7 @@ type Props = {
 export function PageTextDialog({ line, onClose, onSaved }: Props) {
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const dialog = useRef<HTMLDialogElement | null>(null);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
@@ -74,7 +75,7 @@ export function PageTextDialog({ line, onClose, onSaved }: Props) {
     let cancelled = false;
     const params = new URLSearchParams({ lineId: line.id });
 
-    fetch(withLang(lang, `/api/readables/text?${params}`))
+    fetch(withLang(place, `/api/readables/text?${params}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("could not load history"))))
       .then((data: { versions: Version[] }) => {
         if (cancelled) return;
@@ -95,7 +96,7 @@ export function PageTextDialog({ line, onClose, onSaved }: Props) {
     setBusy(true);
     setError(null);
 
-    const res = await fetch(withLang(lang, "/api/readables/text"), {
+    const res = await fetch(withLang(place, "/api/readables/text"), {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -126,7 +127,7 @@ export function PageTextDialog({ line, onClose, onSaved }: Props) {
       setBusy(true);
       setError(null);
 
-      const res = await fetch(withLang(lang, "/api/readables/text"), {
+      const res = await fetch(withLang(place, "/api/readables/text"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ lineId: line.id, version }),

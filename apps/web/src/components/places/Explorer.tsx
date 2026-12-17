@@ -2,8 +2,9 @@
 
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
+import { useDeleteLine } from "@/components/DeleteLineDialog";
 import { useHistoryMode } from "@/components/useHistoryMode";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +24,6 @@ import { Player } from "@/components/places/Player";
 import TextOverrideDialog from "@/components/TextOverrideDialog";
 import ReportDialog from "@/components/ReportDialog";
 import { SearchBar } from "@/components/places/SearchBar";
-import TeamPicker from "@/components/TeamPicker";
 import { totals as estimateTotals, LIST_RATE } from "@/lib/generation/billing";
 import {
   fetchGenerationStatus,
@@ -49,7 +49,6 @@ import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { withTextOverride } from "@/lib/text-overrides/rows";
 import * as echo from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import { forTeam, isOwn, keepTeam, otherTeam, type TeamView } from "@/lib/teams/view";
 
 // Long enough to hold a whole typed word: the timer restarts on every keystroke, so this
 // is the pause after the last one, not a rate limit. Anyone who wants results before it
@@ -58,18 +57,19 @@ const DEBOUNCE_MS = 500;
 
 type Batch = PendingBatch & { lineIds: string[] };
 
+/** `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing. */
 export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   section,
-  teams,
-  viewed,
-  home,
+  ai,
 }: {
   section: ExplorerSection<L, F>;
-} & TeamView) {
+  ai: boolean;
+}) {
   const { source, api, nameOf } = section;
   const { narrated } = section;
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -86,15 +86,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // In the page's language: a translator may write this language's lore without being able
   // to regenerate it, so editing and regenerating are asked separately. Triage goes with
   // editing -- reading a report and fixing the text it is about are one job.
-  //
-  // Team-specific writes target the acting team, so another team's view hides them. The
-  // original text is shared, so its pencil stays.
   const may = useCan();
-  const own = isOwn(viewed);
-  const team = otherTeam(viewed);
-  const canRegenerate = own && may("regenerate");
+  const canRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canEdit = may("text");
-  const canTriage = own && triages(may);
+  const canTriage = triages(may);
   // A line's name in this language, written as its own version in entity_name, and the line
   // to refresh once it is saved: a boss is named by its id, not by its line's.
   const [naming, setNaming] = useState<{ subject: TranslateSubject; lineId: string } | null>(null);
@@ -230,13 +227,13 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const merge = useCallback((next: Partial<ExplorerFilters>) => ({ ...filters, ...next }) as F, [filters]);
 
   const updateFilters = useCallback(
-    (next: Partial<ExplorerFilters>) => writeQuery(keepTeam(toParams(merge(next)), params)),
+    (next: Partial<ExplorerFilters>) => writeQuery(toParams(merge(next))),
     [merge, params, toParams, writeQuery],
   );
 
   const filtersHref = useCallback(
     (next: Partial<ExplorerFilters>) => {
-      const query = keepTeam(toParams(merge(next)), params).toString();
+      const query = toParams(merge(next)).toString();
       return query ? `${pathname}?${query}` : pathname;
     },
     [merge, params, pathname, toParams],
@@ -263,7 +260,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     const search = new URLSearchParams(filterQuery);
     if (page > 1) search.set("page", String(page));
 
-    fetch(withLang(lang, forTeam(`${api}/search?${search}`, team)), { signal: controller.signal })
+    fetch(withLang(place, `${api}/search?${search}`), { signal: controller.signal })
       .then(async (response) => {
         // An error body is no result: a team renamed since the page loaded answers 404.
         setResult(response.ok ? ((await response.json()) as ExplorerResult<L>) : null);
@@ -274,7 +271,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       });
 
     return () => controller.abort();
-  }, [api, filterQuery, page, lang, team]);
+  }, [api, filterQuery, page, place]);
 
   //----------------------------------------------------------------------------
   // Pronunciation marks
@@ -289,11 +286,11 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   // -- so the state moves with the text rather than waiting for a refetch.
   /** Every dirty line the current filter matches, not just this page's. */
   const clearAllDirty = useCallback(() => {
-    fetch(withLang(lang, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
       .then(({ dirtyFiles }: { dirtyFiles?: string[] }) => clearDirty(dirtyFiles ?? []))
       .catch(() => {});
-  }, [api, clearDirty, lang]);
+  }, [api, clearDirty, place]);
 
   const withEdits = useCallback(
     (line: L): L => {
@@ -324,12 +321,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const refetch = useCallback(() => {
     const search = new URLSearchParams(filterQueryRef.current);
     if (pageRef.current > 1) search.set("page", String(pageRef.current));
-    fetch(withLang(lang, forTeam(`${api}/search?${search}`, team)))
+    fetch(withLang(place, `${api}/search?${search}`))
       .then(async (response) => {
         if (response.ok) setResult((await response.json()) as ExplorerResult<L>);
       })
       .catch(() => {});
-  }, [api, lang, team]);
+  }, [api, place]);
 
   /**
    * Fetch these rows again by id and swap them in where they sit, so a row the change moved
@@ -338,15 +335,18 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const refreshRows = useCallback(
     async (ids: string[]) => {
       const fresh = await fetchRows<L>(
-        (id) => withLang(lang, forTeam(`${api}/search?${new URLSearchParams({ line: id })}`, team)),
+        (id) => withLang(place, `${api}/search?${new URLSearchParams({ line: id })}`),
         ids,
       );
       setResult((current) =>
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.id, (row) => row.id) },
       );
     },
-    [api, lang, team],
+    [api, place],
   );
+
+  // Fetched again: an untranslated place shows English's text, a boss with no story stays.
+  const deleteLine = useDeleteLine((target) => void refreshRows([target.lineId]));
 
   // Laid over the row at once, then fetched again for the server's view of it.
   const overridden = useCallback(
@@ -369,9 +369,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   useEffect(() => {
     if (!canRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, lang).then(setStatus);
+    void fetchGenerationStatus(place, controller.signal).then(setStatus);
     return () => controller.abort();
-  }, [canRegenerate, lang]);
+  }, [canRegenerate, place]);
 
   /**
    * One line, awaited.
@@ -383,7 +383,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     (line: L) => {
       setRowStates((current) => ({ ...current, [line.id]: { phase: "busy" } }));
 
-      fetch(withLang(lang, `${api}/regenerate`), {
+      fetch(withLang(place, `${api}/regenerate`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lineId: line.id }),
@@ -430,7 +430,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
           }));
         });
     },
-    [api, refreshRows, lang],
+    [api, refreshRows, place],
   );
 
   /**
@@ -454,7 +454,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     const settle = (next: (open: Batch) => Batch) =>
       setPendingBatch((open) => (open && request === batchRequest.current ? next(open) : open));
 
-    fetch(withLang(lang, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
+    fetch(withLang(place, `${api}/search?${new URLSearchParams(filterQueryRef.current)}&ids=1`))
       .then((response) => response.json())
       .then(({ ids, totalChars }: { ids: string[]; totalChars: number }) => {
         const rate = status?.rate ?? { rate: LIST_RATE, samples: 0, modelId: null };
@@ -471,7 +471,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         }));
       })
       .catch(() => settle((open) => ({ ...open, failed: true })));
-  }, [api, result, status, lang]);
+  }, [api, result, status, place]);
 
   /**
    * Hand the batch to the queue.
@@ -486,7 +486,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     setPendingBatch(null);
     setQueueNote(null);
 
-    const queued = await queueBatch({ source, lineIds }, pendingBatch.label, lang);
+    const queued = await queueBatch({ source, lineIds }, pendingBatch.label, place);
 
     if (!queued) {
       // No reason offered because none was given: the route refused for a cause this
@@ -500,12 +500,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       setQueueNote(`${queued.skipped.toLocaleString()} already queued`);
     }
 
-    const snapshot = await fetchQueue(cursor.current);
+    const snapshot = await fetchQueue(place, cursor.current);
     if (snapshot) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, lang, source]);
+  }, [pendingBatch, place, source]);
 
   /**
    * The queue, polled.
@@ -528,7 +528,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     const controller = new AbortController();
 
     async function poll() {
-      const snapshot = await fetchQueue(cursor.current, controller.signal);
+      const snapshot = await fetchQueue(place, cursor.current, controller.signal);
       if (cancelled) return;
 
       if (snapshot) {
@@ -643,17 +643,14 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
 
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1;
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
-  const showMadeBy = result?.madeBy !== undefined;
-  const showRecordings = own && result?.recordable === true;
+  // A voice actor team's lines have recordings, not takes, so no take state and no voice.
+  const showTakes = ai;
+  const showMadeBy = ai && result?.madeBy !== undefined;
+  const showRecordings = result?.recordable === true;
 
   return (
     <div className="pb-24">
       <div className="bs-wide">
-        <TeamPicker
-          teams={teams}
-          viewed={viewed}
-          home={home}
-        />
 
         <SearchBar
           section={section}
@@ -669,7 +666,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
           onQueryChange={setQuery}
           onQuerySubmit={submitQuery}
           onChange={updateFilters}
-          onClearAll={() => writeQuery(keepTeam(new URLSearchParams(), params))}
+          onClearAll={() => writeQuery(new URLSearchParams())}
         />
 
         {showRecordings && <RecordingDropZone source={source} onUploaded={refetch} />}
@@ -726,7 +723,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
               <col className="w-12" />
               <col />
               <col className="w-64" />
-              <col className="w-36" />
+              {showTakes && <col className="w-36" />}
               {showMadeBy && <col className="w-36" />}
               {showRecordings && <col className="w-28" />}
               <col className="w-48" />
@@ -738,7 +735,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 </th>
                 <th>{section.labels.text}</th>
                 <th>{section.labels.name}</th>
-                <th>{t.catalogue.columns.audio}</th>
+                {showTakes && <th>{t.catalogue.columns.audio}</th>}
                 {showMadeBy && <th>{t.catalogue.columns.madeBy}</th>}
                 {showRecordings && <th>{t.catalogue.columns.voiceActor}</th>}
                 <th>
@@ -756,7 +753,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                   <GroupHeader
                     section={section}
                     line={line}
-                    columns={5 + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
+                    columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                     onNarrow={(l) => updateFilters({ mapID: l.mapID })}
                     href={(l) => filtersHref({ mapID: l.mapID })}
                   />
@@ -765,10 +762,12 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                 section={section}
                 line={withEdits(line)}
                 current={line.id === current?.id}
+                showTakes={showTakes}
                 showMadeBy={showMadeBy}
                 showRecordings={showRecordings}
                 onRecordingChanged={(l) => void refreshRows([l.id])}
                 canRegenerate={canRegenerate}
+                canOverride={canOverride}
                 canEdit={canEdit}
                 canTriage={canTriage}
                 onPlay={play}
@@ -780,7 +779,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                   setVersions((current) => ({ ...current, [l.id]: version }));
                   void refreshRows([l.id]);
                 }}
-                onReport={own && narrated ? setReportFor : null}
+                onReport={narrated ? setReportFor : null}
                 onEditText={(l) => setEditFor(withEdits(l))}
                 onOverride={setOverriding}
                 onOverrideAnswered={(l) => void refreshRows([l.id])}
@@ -800,6 +799,10 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                     : null
                 }
                 onRegenerate={regenerateOne}
+                onDelete={
+                  deleteLine.open &&
+                  ((l) => deleteLine.open?.({ source, lineId: l.id, subject: l.name, text: withEdits(l).text }))
+                }
               />
               </Fragment>
             ))}
@@ -825,6 +828,8 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         onClose={() => setEditFor(null)}
         onSaved={(line, full) => setRewritten((current) => ({ ...current, [line.id]: full }))}
       />
+
+      {deleteLine.dialog}
 
       {narrated && (
       <TextOverrideDialog
@@ -869,12 +874,11 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         <RegenerationPanel
           queue={queue}
           note={queueNote}
-          onStop={() => void stopQueue()}
+          onStop={() => void stopQueue(place)}
           onDismiss={() => setQueueNote(null)}
         />
         <Player
           section={section}
-          team={team}
           line={current}
           version={current ? (versions[current.id] ?? current.take?.version) : undefined}
           audioRef={audio}

@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import Link from "@/components/LocaleLink";
@@ -18,7 +18,7 @@ const ORDER: readonly Source[] = ["quests", "readables", "places", "bosses"];
 
 export default function SortPicker({ counts }: { counts: Record<Source, { left: number; skipped: number }> }) {
   const t = useUiText();
-  const lang = useLang();
+  const place = usePlace();
   const router = useRouter();
   const [busy, setBusy] = useState<Source | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export default function SortPicker({ counts }: { counts: Record<Source, { left: 
   async function reset(source: Source) {
     setBusy(source);
     setError(null);
-    const response = await fetch(withLang(lang, `/api/reports/skip?source=${source}`), { method: "DELETE" }).catch(
+    const response = await fetch(withLang(place, `/api/reports/skip?source=${source}`), { method: "DELETE" }).catch(
       () => null,
     );
     setBusy(null);

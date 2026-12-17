@@ -1,8 +1,8 @@
 /**
  * Talking to ElevenLabs about voices.
  *
- * listVoices resolves the roster by name, and the name filter is the whole contract: a
- * voice this app creates is only usable if it passes.
+ * listVoices resolves the roster by name, and the name filter is the whole contract for a
+ * voice this app creates; a slot pointed at a voice by its id needs no name.
  *
  * `fetch` and the base URL are both injectable: no test should need an ElevenLabs account,
  * and none should ever spend money.
@@ -19,6 +19,8 @@ export type ElevenLabsOptions = {
   fetchImpl?: Fetch;
   /** For tests: how long an account read may take (ACCOUNT_READ_TIMEOUT_MS otherwise). */
   timeoutMs?: number;
+  /** The key's owner, whose slot pointers the roster follows; without one, voices go by name. */
+  userId?: string;
 };
 
 function config(options: ElevenLabsOptions = {}) {
@@ -86,17 +88,17 @@ async function readAccount(
  * generationStatus picks one language's out.
  */
 export async function listVoices(options: ElevenLabsOptions = {}): Promise<Map<string, string>> {
-  const body = (await readAccount(options, "/v1/voices", "listing ElevenLabs voices")) as {
-    voices?: { name?: string; voice_id?: string }[];
-  };
+  return slotNamed(await listAccountVoices(options));
+}
 
-  const named = (body.voices ?? []).flatMap((voice) =>
-    voice.name && voice.voice_id ? [{ name: voice.name, id: voice.voice_id }] : [],
-  );
-  // Stock voices are skipped rather than reported: their names ("Roger - Laid-Back,
-  // Casual, Resonant") cannot express a race-gender mapping, so they are not candidates.
-  const slotted = await slotClones(named.map((voice) => voice.name));
-  return new Map(named.filter((voice) => slotted.has(voice.name)).map((voice) => [voice.name, voice.id]));
+/**
+ * The account's voices named for a slot, as clone name -> voice id. Stock voices are skipped
+ * rather than reported: their names ("Roger - Laid-Back, Casual, Resonant") cannot express a
+ * race-gender mapping, so they are not candidates.
+ */
+export async function slotNamed(account: readonly AccountVoice[]): Promise<Map<string, string>> {
+  const slotted = await slotClones(account.map((voice) => voice.name));
+  return new Map(account.filter((voice) => slotted.has(voice.name)).map((voice) => [voice.name, voice.voiceId]));
 }
 
 /** A voice in the account, whatever it is called: what the picker offers to fill a slot with. */
@@ -111,7 +113,7 @@ export type AccountVoice = {
  * Every voice in the account, slot-named or not, by name.
  *
  * listVoices is the roster; this is the account as the ElevenLabs dashboard shows it, so a
- * voice designed or added from the library there can be adopted into a slot (renameVoice).
+ * voice designed or added from the library there can be made a slot's voice.
  */
 export async function listAccountVoices(options: ElevenLabsOptions = {}): Promise<AccountVoice[]> {
   const body = (await readAccount(options, "/v1/voices", "listing ElevenLabs voices")) as {
@@ -124,33 +126,6 @@ export async function listAccountVoices(options: ElevenLabsOptions = {}): Promis
         : [],
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/**
- * Premade voices are ElevenLabs' own and cannot be edited, so they cannot take a slot's name.
- * Their ids are shared by every account, which is what binding one would need instead.
- */
-export function isRenamable(voice: AccountVoice): boolean {
-  return voice.category !== "premade";
-}
-
-/** Rename a voice in the account. Only the name changes: samples and settings stay. */
-export async function renameVoice(
-  voiceId: string,
-  name: string,
-  options: ElevenLabsOptions = {},
-): Promise<void> {
-  const { apiKey, baseUrl, fetchImpl } = config(options);
-
-  // The edit endpoint takes multipart only, even with no files in it.
-  const form = new FormData();
-  form.append("name", name);
-  const response = await fetchImpl(`${baseUrl}/v1/voices/${voiceId}/edit`, {
-    method: "POST",
-    headers: { "xi-api-key": apiKey },
-    body: form,
-  });
-  if (!response.ok) throw await failure(response, `renaming voice ${voiceId} to "${name}"`);
 }
 
 /**

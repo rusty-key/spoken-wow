@@ -29,7 +29,7 @@ describe("slots", () => {
     );
     try {
       const slot = (await slots("enUS")).find((s) => s.name === type);
-      expect(slot).toEqual({ name: type, lineCount: 0, npcCount: 0 });
+      expect(slot).toEqual({ name: type, race: type, gender: null, lineCount: 0, npcCount: 0 });
     } finally {
       await asSystem.query(`delete from "voice" where "name" = $1`, [type]);
       await asSystem.query(`delete from "race" where "key" = $1`, [type]);
@@ -46,6 +46,64 @@ describe("slots", () => {
   it("orders alphabetically", async () => {
     const names = (await slots("enUS")).map((s) => s.name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it("counts the lines only that language has, and the ones it has yet to translate", async () => {
+    // A type of its own, on koKR's roster alone, speaking a line English never had and an
+    // English line koKR has not translated, which English keeps for a second content patch.
+    // A third line koKR has translated but cannot voice counts nowhere, though English can.
+    const type = "tkokronly";
+    const npcId = 2_090_000_001;
+    const lineId = `q:${npcId}:accept`;
+    const untranslated = `q:${npcId}:complete`;
+    const unvoiceable = `q:${npcId}:progress`;
+    const lineIds = [lineId, untranslated, unvoiceable];
+    // `ord` is unique per language, so each speaker row takes its own.
+    let ord = npcId;
+    const addLine = (id: string, variant: number, lang: string, source: string, text: string, generatable = true) =>
+      asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+            "questTitle", "fileName", "text", "originalText", "generatable")
+         values ($1, $2, $3, 1, true, $4, $5, $6, 'A Test Quest', $7, $8, $8, $9)`,
+        [id, variant, lang, lang === "enUS" ? "extracted" : "contributed", source, npcId, `${npcId}-${source}`, text, generatable],
+      );
+    const addSpeaker = (id: string, variant: number, lang: string) =>
+      asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+         values ($1, $2, $3, $4, 'creature', $5, 'Test Speaker', $6, '', null, $6)`,
+        [id, variant, lang, ord++, npcId, type],
+      );
+    try {
+      await asSystem.query(`insert into "race" ("key") values ($1)`, [type]);
+      await asSystem.query(
+        `insert into "voice" ("name", "race", "gender", "teamId") values ($1, $1, '', team_of_lang('koKR'))`,
+        [type],
+      );
+      await asSystem.query(
+        `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed")
+         values ('creature', $1, $2, null, null, 'moderator', true)`,
+        [npcId, type],
+      );
+      await addLine(lineId, 0, "koKR", "accept", "늑대 가죽 여섯 장을 가져오게.");
+      await addSpeaker(lineId, 0, "koKR");
+      for (const variant of [0, 1]) {
+        await addLine(untranslated, variant, "enUS", "complete", "Well done.");
+        await addSpeaker(untranslated, variant, "enUS");
+      }
+      await addLine(unvoiceable, 0, "enUS", "progress", "Any luck?");
+      await addLine(unvoiceable, 0, "koKR", "progress", "$X 찾았나?", false);
+      await addSpeaker(unvoiceable, 0, "enUS");
+      const slot = (await slots("koKR")).find((s) => s.name === type);
+      expect(slot).toEqual({ name: type, race: type, gender: null, lineCount: 2, npcCount: 1 });
+    } finally {
+      await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [lineIds]);
+      await asSystem.query(`delete from "quest_line" where "lineId" = any($1)`, [lineIds]);
+      await asSystem.query(`delete from "npc" where "npcId" = $1`, [npcId]);
+      await asSystem.query(`delete from "voice" where "name" = $1`, [type]);
+      await asSystem.query(`delete from "race" where "key" = $1`, [type]);
+    }
   });
 
   it("counts only generatable lines", async () => {

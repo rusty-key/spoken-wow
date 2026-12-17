@@ -24,6 +24,12 @@ beforeAll(async () => {
   second = await newTeamIn(lang, false, "second");
   forgetTeams();
   user = await testUser("voice-listen");
+  // The roster rows /listen reads race and gender from; a team made here has none of its own.
+  await asSystem.query(
+    `insert into "voice" ("teamId", "name", "race", "gender")
+     values ($1, 'orc-male-shady', 'orc', 'male'), ($1, 'orc-male-guard', 'orc', 'male'), ($1, 'elemental-earth', 'elemental', '')`,
+    [main],
+  );
 });
 
 afterAll(async () => {
@@ -105,6 +111,14 @@ describe("the Listen page's voices", () => {
     expect(await pub.isPublicClip(lang, SHA(20))).toBe(true);
     expect(await pub.isPublicClip(lang, SHA(10))).toBe(false);
     expect(await pub.isPublicClip(lang, SHA(2))).toBe(false);
+  });
+
+  it("reads a flavor of a type with no gender as a flavor, not a gender", async () => {
+    await shown(main, "elemental-earth", 7);
+
+    const voice = (await asTeam(lang, main, () => pub.publicVoices(lang))).find((found) => found.slot === "elemental-earth");
+
+    expect(voice).toMatchObject({ race: "elemental", gender: "", flavor: "earth" });
   });
 
   it("plays the lines a version had when shown, after it is voiced again, until it is shown again", async () => {
