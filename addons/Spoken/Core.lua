@@ -34,6 +34,7 @@ Defaults = {
             MinimalBackground = "parchment",
             -- Per action id, for the ones an addon declared optional. Absent means shown.
             HiddenActions = {},
+            PlaybackControl = { Enabled = true },
             DialogueUI = {
                 -- Parchment or dark, as DialogueUI is set, changing when it does.
                 FollowTheme = true,
@@ -450,6 +451,7 @@ end
 function Addon:ApplyProfile()
     if not self.enabled then return end
     if PlayerFrame and PlayerFrame.RefreshConfig then PlayerFrame:RefreshConfig() end
+    PlaybackControl:RefreshConfig()
     if Transcript and Transcript.RefreshConfig then Transcript:RefreshConfig() end
     Subtitle:Update()
     -- Hands LibDBIcon the new profile's table: it keeps the one it was given.
@@ -594,6 +596,7 @@ function Addon:SetPlayerHost(host)
     self:ApplyHost(PlayerFrame.frame)
     self:ApplyHost(MinimalPlayer.frame)
     if DialogueUIPlayer then self:ApplyHost(DialogueUIPlayer.frame) end
+    self:ApplyHost(PlaybackControl.frame)
     -- The subtitles go over the host too, and pass its clicks through.
     if Subtitle.frame then
         self:ApplyHost(Subtitle.frame)
@@ -627,6 +630,7 @@ end
 
 function Addon:SetPlayerStyle(style)
     self.db.profile.Frame.Style = style
+    PlaybackControl:Update()
 end
 
 --- What Spoken itself says for a report: its version, the queue, the window and the modules
@@ -779,6 +783,7 @@ function Addon:Enable()
     self.enabled = true
     PlayerFrame:Initialize()
     Transcript:Initialize()
+    PlaybackControl:Initialize()
     -- Redraw in the new art when DialogueUI's theme or window size changes.
     DialogueUITheme:Watch(function()
         if Addon:DisplayStyle() == "dialogueui" then PlayerFrame:RefreshConfig() end
@@ -790,13 +795,15 @@ function Addon:Enable()
 end
 
 -- Said the first time a line waits behind a stop with nothing on screen to show it: with voice
--- only, or Show Narrator off for the line, a stopped queue looks like a broken addon. Not for a
--- source whose words the game shows itself: its silence is not a missing window.
+-- only and its controls off, or Show Narrator off for the line, a stopped queue looks like a
+-- broken addon. Not for a source whose words the game shows itself: its silence is not a
+-- missing window.
 local pauseReminded = false
 -- Registered at login, not at load: this file loads before Callbacks.lua does.
 local function WatchPausedQueue()
     Callbacks:Register("CLIP_QUEUED", function(clip)
         if pauseReminded or not SoundQueue:IsPaused() or (clip.source and clip.source.noNarrator) then return end
+        if PlaybackControl:Chosen() and not Actions.DialogCovers() then return end
         if Addon:PlayerStyle() == "none" or not Addon:ShowsNarrator(clip) then
             pauseReminded = true
             print("|cff66bbffSpoken:|r " .. L.STOPPED_REMINDER)

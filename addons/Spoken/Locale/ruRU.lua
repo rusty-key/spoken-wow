@@ -71,6 +71,7 @@ L.HISTORY_HINT = "Нажмите на реплику, чтобы скопиро�
 L.HISTORY_EMPTY = "В этом сеансе ещё ни одна реплика не звучала."
 L.OPT_AUDIO_TITLE = "Звук"
 L.OPT_PLAYBACK_TITLE = "Воспроизведение"
+L.OPT_PLAYBACK_CONTROLS = "Показывать кнопки воспроизведения"
 L.OPT_WHILE_READING_TITLE = "Пока Spoken читает"
 L.OPT_CHANNEL = "Ползунок громкости"
 L.OPT_MUTE_DIALOGUE = "Заглушать голоса НИП"

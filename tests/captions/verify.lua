@@ -65,6 +65,7 @@ E.SoundUtils={WhyInaudible=function() end,IsMutedByPlayer=function() return fals
 E.StaticPortrait={Configure=function() return false end,Release=function() end,Resolved=function() return false end}
 E.Portrait={Configure=function(_,frame) frame.active='mock-model' end}
 dofile(addons .. 'Spoken/UI/Actions.lua')
+dofile(addons .. 'Spoken/UI/PlaybackControl.lua')
 dofile(addons .. 'Spoken/UI/Snap.lua')
 dofile(addons .. 'Spoken/UI/Face.lua')
 dofile(addons .. 'Spoken/UI/Narrators.lua')

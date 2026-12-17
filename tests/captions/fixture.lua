@@ -168,7 +168,7 @@ for _,method in ipairs({'SetClampedToScreen','SetMovable','SetResizable',
     'SetJustifyH','SetJustifyV','SetSpacing','StartSizing','SetClipsChildren',
     'SetColorTexture','RegisterEvent','SetUserPlaced','SetTexCoord','SetVertexColor',
     'SetStatusBarTexture','SetMinMaxValues','SetValue','SetStatusBarColor','AddLine',
-    'SetBlendMode'}) do Widget[method]=function() end end
+    'SetBlendMode','SetClampRectInsets'}) do Widget[method]=function() end end
 CreateFrame=function(kind,name,parent)
     local w=New(parent,kind); if name then _G[name]=w end; return w
 end
