@@ -1374,13 +1374,17 @@ function Spoken:AddGate(fn)
     SoundQueue:AddGate(fn)
 end
 
---- Public. Ask the gates again, after yours changed its mind. They are otherwise asked only before
---- a line starts, so the line speaking talks on through a gate that closes. A line speaking that a
---- gate now holds stops and waits at the head while one no gate holds plays; a line a gate let go
---- plays if nothing is speaking. Returns whether a speaking line was stopped.
+--- Public. Ask your gate, the function you gave AddGate, again after it changed its mind. Gates are
+--- otherwise asked only before a line starts, so the line speaking talks on through a gate that
+--- closes. A line speaking that it now holds stops and waits at the head while one no gate holds
+--- plays; a line it let go plays if nothing is speaking and the player has not paused. Other gates
+--- are not asked about the line speaking. Returns whether a speaking line was stopped; false for
+--- anything but a function.
+---@param gate fun(clip: SpokenClip): string?
 ---@return boolean
-function Spoken:Recheck()
-    return SoundQueue:Recheck()
+function Spoken:Recheck(gate)
+    if type(gate) ~= "function" then return false end
+    return SoundQueue:Recheck(gate)
 end
 
 --------------------------------------------------------------------------------

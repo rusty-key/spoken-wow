@@ -198,22 +198,41 @@ do
     Expect("Remove of the line speaking stops it and the next plays",
         tostring(Spoken:Remove(first)) .. " " .. tostring(Spoken:GetNowPlaying() == third), "true true")
 
-    local holding = false
-    Spoken:AddGate(function(clip) if holding and clip == third then return "a page is open" end end)
-    Expect("Recheck leaves a line no gate holds speaking", Spoken:Recheck(), false)
+    local holding, combat = false, false
+    local gate = function(clip) if holding and clip == third then return "a page is open" end end
+    Spoken:AddGate(gate)
+    -- Another addon's gate, which lets a line already speaking play on.
+    Spoken:AddGate(function() if combat then return "in combat" end end)
+    Expect("Recheck leaves a line no gate holds speaking", Spoken:Recheck(gate), false)
     Expect("...still speaking", Spoken:IsPlaying(third), true)
+    Expect("...false for no gate", Spoken:Recheck(), false)
+    combat = true
+    Expect("Recheck asks only its own gate about the line speaking", Spoken:Recheck(gate), false)
+    Expect("...so another's gate lets it play on", Spoken:IsPlaying(third), true)
+    combat = false
     local fourth = H.Clip()
     src:Enqueue(fourth)
+    local told
+    third.stopCallback = function() told = true end
     holding = true
-    Expect("Recheck stops the line speaking that a gate now holds", Spoken:Recheck(), true)
+    Expect("Recheck stops the line speaking that a gate now holds", Spoken:Recheck(gate), true)
+    Expect("...without telling its module it ended, since it stays queued", told, nil)
     Expect("...and the line no gate holds plays meanwhile, the held one behind it",
         tostring(Spoken:GetNowPlaying() == fourth) .. " " .. tostring(Spoken:GetQueue()[2] == third), "true true")
     Spoken:Remove(fourth)
     Expect("...the held line waits at the head, silent", tostring(Spoken:GetQueue()[1] == third) .. " "
         .. tostring(Spoken:GetNowPlaying()), "true nil")
     holding = false
-    Spoken:Recheck()
+    Spoken:Recheck(gate)
     Expect("Recheck plays a line its gate let go, at once", Spoken:IsPlaying(third), true)
+    third.stopCallback = nil
+    local handle = third.handle
+    third.handle = nil
+    holding = true
+    Expect("Recheck cannot stop a line the client gave no handle to stop", Spoken:Recheck(gate), false)
+    Expect("...which plays on", Spoken:IsPlaying(third), true)
+    third.handle = handle
+    holding = false
     Spoken:StopAll()
 end
 

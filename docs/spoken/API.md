@@ -198,7 +198,7 @@ its text as your window shows it, and its words from `SplitCaption(text)` passed
 | `Spoken:GetHeldReason(clip)` | Why `clip` waits at the head without speaking, such as combat, in the player's language; nil where nothing holds it. |
 | `Spoken:StopAll()` | Stops and clears every line of every source, and unpauses. A line speaking that the client gave no handle to stop stays and plays to its end. |
 | `Spoken:AddGate(fn)` | Holds a queued line while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. Asked about every queued line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for the session. Any other true value reads as "waiting", and a gate that raises holds nothing. |
-| `Spoken:Recheck()` | `boolean`: asks the gates again, after yours changed its mind; they are otherwise asked only before a line starts. A line speaking that a gate now holds stops and waits at the head while one no gate holds plays; a line a gate let go plays if nothing is speaking. True where a speaking line was stopped. |
+| `Spoken:Recheck(gate)` | `boolean`: asks your `gate`, the function you gave `AddGate`, again after it changed its mind; gates are otherwise asked only before a line starts. A line speaking that it now holds stops and waits at the head while one no gate holds plays; a line it let go plays if nothing is speaking and the player has not paused. Other gates are not asked about the line speaking. True where a speaking line was stopped; false for anything but a function. |
 
 ### Clips
 

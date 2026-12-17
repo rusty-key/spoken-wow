@@ -865,16 +865,23 @@ function SoundQueue:RecheckGates(source)
     return self:Recheck()
 end
 
---- Ask the gates again about the clip speaking, whoever queued it, then let a clip they let go
---- play. For an addon whose gate changed its mind: it knows that, not which source is speaking.
+--- Ask `gate`, or every gate without one, about the clip speaking, then let a clip they let go
+--- play. Only the caller's gate for another addon: the others promised a line already speaking
+--- that it plays on.
+---@param gate function?
 ---@return boolean stopped  whether a speaking clip was cut off
-function SoundQueue:Recheck()
+function SoundQueue:Recheck(gate)
     local head = self.sounds[1]
-    if not head or not head.nextSoundTimer or not self:GetHeldReason(head) then
+    local held = head and head.nextSoundTimer
+        and (gate and Ask(gate, head) or not gate and self:GetHeldReason(head))
+    -- A clip the client gave no handle to stop talks on, and the next would start over it.
+    if not held or not self:CanBePaused() then
         self:Advance()
         return false
     end
-    StopKeeping(head)
+    -- Quiet: the clip stays queued, and a source told it stopped ends what follows it, such as
+    -- a book's pages still to come.
+    StopKeeping(head, true)
     -- Nothing of ours is speaking now. Advance mutes again if something else starts.
     self:MuteGameDialogue(nil)
     self:Advance()
