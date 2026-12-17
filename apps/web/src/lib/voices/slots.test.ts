@@ -96,7 +96,7 @@ describe("slots", () => {
       await addLine(unvoiceable, 0, "koKR", "progress", "$X 찾았나?", false);
       await addSpeaker(unvoiceable, 0, "enUS");
       const slot = (await slots("koKR")).find((s) => s.name === type);
-      expect(slot).toEqual({ name: type, lineCount: 2, npcCount: 1 });
+      expect(slot).toEqual({ name: type, race: type, gender: null, lineCount: 2, npcCount: 1 });
     } finally {
       await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [lineIds]);
       await asSystem.query(`delete from "quest_line" where "lineId" = any($1)`, [lineIds]);
