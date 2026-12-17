@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { closeDb } from "@/lib/db";
 import type { Grant } from "@/lib/permissions";
-import { asSystem } from "@/lib/teams/testing";
+import { asSystem, dropLang, dropTeam, newTeamIn, uniqueLang } from "@/lib/teams/testing";
 
 const viewer = vi.hoisted(() => ({ id: "", role: null as string | null, grants: [] as Grant[] }));
 
@@ -109,6 +109,20 @@ describe("generate tokens", () => {
     const response = await post({ ...VALID(), access: "write" });
     expect(response.status).toBe(200);
     expect(((await response.json()) as { row: { access: string } }).row.access).toBe("write");
+  });
+
+  it("lets a record-only owner make a write token in a voice actor team, not in an AI team", async () => {
+    const lang = await uniqueLang();
+    const va = await newTeamIn(lang, true, "tokens-va", "va");
+    try {
+      viewer.grants = [{ lang, capability: "record" }, { lang: "deDE", capability: "record" }];
+      expect((await post({ ...VALID(), lang })).status).toBe(200);
+      expect((await post(VALID())).status).toBe(403);
+    } finally {
+      await asSystem.query(`delete from "api_token" where "lang" = $1`, [lang]);
+      await dropTeam(va);
+      await dropLang(lang);
+    }
   });
 
   it("403 for a read token where the owner holds neither text nor regenerate", async () => {

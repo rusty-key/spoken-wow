@@ -18,6 +18,7 @@ const BY_LANG = [
   "recording",
   "take_ack",
   "voice_clone",
+  "voice_pointer",
   "fish_reference",
   "generation_setting_locale",
   "npc_direction_locale",

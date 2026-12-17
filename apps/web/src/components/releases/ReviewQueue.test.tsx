@@ -8,7 +8,7 @@ import type { WaitingVersion } from "@/lib/releases/sections";
 
 import ReviewQueue from "./ReviewQueue";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/" }));
 
 const version: WaitingVersion = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -20,11 +20,14 @@ const version: WaitingVersion = {
   pressedAt: "2026-11-18T10:00:00Z",
   error: null,
   approving: false,
+  notes: null,
+  icon: null,
   pending: {
     since: "2026-11-01T10:00:00Z",
     count: 2,
     restored: 0,
     textChanges: 1,
+    icon: false,
     people: [{ id: "u1", name: "Ana", count: 2 }],
     changes: [],
   },
@@ -49,7 +52,7 @@ test("lists a waiting version with its team, counts and a link to the team's tak
   expect(screen.getByText("Stimmen")).toBeTruthy();
   expect(screen.getByText("2 lines")).toBeTruthy();
   expect(screen.getByText(/1 text changes/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open in the explorer" }).getAttribute("href")).toContain("team=stimmen");
+  expect(screen.getByRole("link", { name: "Open in the explorer" }).getAttribute("href")).toBe("/stimmen/deDE/places");
 });
 
 test("rejecting needs a reason before it can be sent, and sends it", async () => {

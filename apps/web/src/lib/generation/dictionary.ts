@@ -379,20 +379,29 @@ export async function dictionaryFor(
 
   const account = accountOf(options.apiKey);
   const team = await lexiconTeam(lang);
-  const mine = await readAccountDictionary(team, lang, account);
-  if (mine && (!row.inForce || mine.syncedDigest === row.digest)) {
-    return locatorOf(mine);
-  }
-
   const key = `${team}:${lang}:${account}`;
   const running = bringing.get(key);
   if (running) return running;
 
-  const work = bringAccountUpToDate(team, lang, account, row, mine, options).finally(() =>
-    bringing.delete(key),
-  );
+  const work = readOrBring(team, lang, account, row, options).finally(() => bringing.delete(key));
   bringing.set(key, work);
   return work;
+}
+
+/**
+ * Reads the account's dictionary inside the shared work: read before it, a line could see no
+ * dictionary, then find the work that created one already finished, and create a second.
+ */
+async function readOrBring(
+  team: TeamId,
+  lang: Lang,
+  account: string,
+  row: UploadedRow,
+  options: ElevenLabsOptions,
+): Promise<DictionaryLocator> {
+  const mine = await readAccountDictionary(team, lang, account);
+  if (mine && (!row.inForce || mine.syncedDigest === row.digest)) return locatorOf(mine);
+  return bringAccountUpToDate(team, lang, account, row, mine, options);
 }
 
 /**

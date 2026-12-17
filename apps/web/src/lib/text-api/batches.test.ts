@@ -16,6 +16,7 @@ import { keepLanguage } from "@/lib/quests/keep-language";
 import { saveQuestText } from "@/lib/quests/text";
 import { saveBookText } from "@/lib/readables/text";
 import { asActor } from "@/lib/teams/acting";
+import { canOverride } from "@/lib/teams/kind";
 import { forgetTeams, type TeamId } from "@/lib/teams/store";
 import { addMember, asSystem, dropLang, dropTeam, newTeamIn, testUser, uniqueLang } from "@/lib/teams/testing";
 import { createToken } from "@/lib/tokens/store";
@@ -275,8 +276,10 @@ describe("restoreBatch on overrides", () => {
   let otherQuestLine: string;
   const people: Record<"u" | "owner" | "p", { id: string; cleanup: () => Promise<void> }> = {} as never;
 
-  const layersOf = async (userId: string) =>
-    backedScopes(await viewerOf({ user: { id: userId, role: null } }), lang, "write", false).layers;
+  const layersOf = async (userId: string) => {
+    const viewer = await viewerOf({ user: { id: userId, role: null } });
+    return backedScopes(viewer, lang, "write", false, await canOverride(viewer, lang)).layers;
+  };
 
   async function contextOf(userId: string): Promise<TokenContext> {
     const { row } = await createToken({

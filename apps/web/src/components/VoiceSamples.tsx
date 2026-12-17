@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
 import { useRef, useState } from "react";
 import { Combine, Download, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
@@ -54,7 +54,7 @@ export default function VoiceSamples({
   onChange,
   onCloned,
 }: Props) {
-  const lang = useLang();
+  const place = usePlace();
   const t = useUiText();
   const words = t.voices.samples;
   const input = useRef<HTMLInputElement>(null);
@@ -89,7 +89,7 @@ export default function VoiceSamples({
     for (const file of files) body.append("files", file);
 
     const payload = await request("upload", () =>
-      fetch(withLang(lang, `/api/voices/${voice}/samples`), { method: "POST", body }),
+      fetch(withLang(place, `/api/voices/${voice}/samples`), { method: "POST", body }),
     );
     if (payload) onChange(payload.samples);
     // Clearing the input is what lets the same file be re-picked after a failure.
@@ -98,7 +98,7 @@ export default function VoiceSamples({
 
   async function importSeedClips() {
     const payload = await request("import", () =>
-      fetch(withLang(lang, `/api/voices/${voice}/samples/import`), {
+      fetch(withLang(place, `/api/voices/${voice}/samples/import`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ replace: samples.length > 0 }),
@@ -109,7 +109,7 @@ export default function VoiceSamples({
 
   async function remove(file: string) {
     const payload = await request("delete", () =>
-      fetch(withLang(lang, `/api/voices/${voice}/samples/${file}`), { method: "DELETE" }),
+      fetch(withLang(place, `/api/voices/${voice}/samples/${file}`), { method: "DELETE" }),
     );
     if (!payload) return;
     onChange(samples.filter((sample) => sample.file !== file));
@@ -122,7 +122,7 @@ export default function VoiceSamples({
 
   async function merge() {
     const payload = await request("merge", () =>
-      fetch(withLang(lang, `/api/voices/${voice}/samples/merge`), {
+      fetch(withLang(place, `/api/voices/${voice}/samples/merge`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -139,7 +139,7 @@ export default function VoiceSamples({
 
   async function clone() {
     const payload = await request("clone", () =>
-      fetch(withLang(lang, `/api/voices/${voice}/clone`), {
+      fetch(withLang(place, `/api/voices/${voice}/clone`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ replace: exists }),
@@ -200,7 +200,7 @@ export default function VoiceSamples({
                 <audio
                   controls
                   preload="metadata"
-                  src={withLang(lang, `/api/voices/${voice}/samples/${sample.file}`)}
+                  src={withLang(place, `/api/voices/${voice}/samples/${sample.file}`)}
                   onLoadedMetadata={(event) => {
                     // Read before the state updater, which runs after the handler returns —
                     // React nulls currentTarget once dispatch ends. A stream whose length is

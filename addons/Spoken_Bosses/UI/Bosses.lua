@@ -13,6 +13,7 @@
 local _, Bosses = ...
 
 local L = Bosses.L
+local SEPARATOR = Spoken.SEPARATOR
 
 local C = SpokenCompendium
 local CONTINENTS, CITY_IN = C.CONTINENTS, C.CITY_IN
@@ -508,7 +509,7 @@ local function Count(found, total)
 end
 
 local function CountLine(where, found, total)
-	return L.BOSS_IN_FMT:format(where) .. " · " .. Count(found, total)
+	return L.BOSS_IN_FMT:format(where) .. " " .. SEPARATOR .. " " .. Count(found, total)
 end
 
 -- One table for each picture, so the page draws a portrait again only for another one.
@@ -547,7 +548,7 @@ function Bosses:Where(map, key)
 	if zone and Index().world[map] then return L.BOSS_IN_FMT:format(MapName(zone)) end
 	if not dungeon then return "" end
 	local where = L.BOSS_IN_FMT:format(dungeon)
-	return zone and (where .. " · " .. MapName(zone)) or where
+	return zone and (where .. " " .. SEPARATOR .. " " .. MapName(zone)) or where
 end
 
 --- A boss's page header, the same in the Compendium and on the map panel: { title, subtitle, icon,

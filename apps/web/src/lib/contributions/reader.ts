@@ -23,7 +23,7 @@ function isShown(envelope: Envelope): boolean {
   return envelope.fields.shown === "1";
 }
 
-type Swap = { word: string; token: string; strict?: boolean };
+type Swap = { word: string; token: string; kind: "name" | "class" | "race"; strict?: boolean };
 
 type Range = readonly [number, number];
 
@@ -53,8 +53,8 @@ function inRanges(point: number, ranges: readonly Range[]): boolean {
 
 /**
  * ASCII letters and digits only, so "Tester's" and "Tester-like" still hold the name. `strict`
- * makes Han part of the word, so only punctuation ends it. A name never takes it: a Chinese name is
- * Han itself and sits straight against its neighbours.
+ * makes Han part of the word, so only punctuation ends it. A name written in Han takes it, so a
+ * one-character Forever main name ("风 木") does not take 风 out of 暴风城.
  */
 function isWordPoint(point: number | undefined, strict = false): boolean {
   if (point === undefined) return false;
@@ -65,6 +65,10 @@ function isWordPoint(point: number | undefined, strict = false): boolean {
 
 function isHangul(point: number | undefined): boolean {
   return point !== undefined && inRanges(point, HANGUL);
+}
+
+function hasHan(word: string): boolean {
+  return [...word].some((ch) => inRanges(ch.codePointAt(0) as number, HAN));
 }
 
 /**
@@ -81,30 +85,43 @@ function pointBefore(text: string, index: number): number | undefined {
   return unit >= 0xdc00 && unit <= 0xdfff && index >= 2 ? text.codePointAt(index - 2) : unit;
 }
 
+type Found = Swap & { start: number; end: number };
+
 /**
- * Every whole-word occurrence of each swap's word replaced by its token, in one pass over the
- * text, longest word first at each place. One pass, so a part of the name inside a longer class
+ * One pass, longest word first at each place, so a part of the name inside a longer class
  * ("Hunter" in "Demon Hunter") cannot take it before the class does.
  */
-function swapWords(text: string, swaps: readonly Swap[]): string {
+function findWords(text: string, swaps: readonly Swap[]): Found[] {
   // Most lines hold none of the reader's words, and a batch upload is hundreds of lines.
   const present = swaps.filter(({ word }) => text.includes(word));
-  if (present.length === 0) return text;
-  let out = "";
-  let kept = 0;
+  const found: Found[] = [];
   let index = 0;
-  next: while (index < text.length) {
-    for (const { word, token, strict } of present) {
-      const end = index + word.length;
-      if (text.startsWith(word, index) && isWholeWord(pointBefore(text, index), text.codePointAt(end), strict)) {
-        out += text.slice(kept, index) + token;
-        index = kept = end;
+  next: while (present.length > 0 && index < text.length) {
+    for (const swap of present) {
+      const end = index + swap.word.length;
+      if (text.startsWith(swap.word, index) && isWholeWord(pointBefore(text, index), text.codePointAt(end), swap.strict)) {
+        found.push({ ...swap, start: index, end });
+        index = end;
         continue next;
       }
     }
     index += 1;
   }
+  return found;
+}
+
+function replaced(text: string, found: readonly Found[], tokenOf: (word: Found, at: number) => string): string {
+  let out = "";
+  let kept = 0;
+  found.forEach((word, at) => {
+    out += text.slice(kept, word.start) + tokenOf(word, at);
+    kept = word.end;
+  });
   return out + text.slice(kept);
+}
+
+function swapWords(text: string, swaps: readonly Swap[]): string {
+  return replaced(text, findWords(text, swaps), (word) => word.token);
 }
 
 /**
@@ -119,9 +136,18 @@ function readerFact(fields: Record<string, string>, key: string): string | undef
   return value && value.length <= READER_MAX ? value : undefined;
 }
 
-/** The name whole and by any one part ("Valaas Dawnsight" is greeted "Valaas"), as written and in capitals. */
+/**
+ * The name whole and by any one part ("Valaas Dawnsight" is greeted "Valaas"), as written and in
+ * capitals. A name in Han is Forever's "main sub": a line writes the main name, a page may write
+ * it whole, and the sub name alone would only take itself out of ordinary text.
+ */
 function nameWords(name: string | undefined): string[] {
   if (!name) return [];
+  if (hasHan(name)) {
+    const whole = name.trim();
+    const main = whole.split(/\s+/)[0];
+    return main === whole ? [whole] : [whole, main];
+  }
   return [name, name.toUpperCase()].flatMap((form) => {
     const parts = form.split(/\s+/).filter((part) => part && part !== form);
     return [form, ...parts];
@@ -132,6 +158,11 @@ function nameWords(name: string | undefined): string[] {
 function isClassQuest(fields: Record<string, string>): boolean {
   const id = Number(fields.readerClassID);
   return Number.isInteger(id) && id > 0 && Number(fields.questClasses) === 2 ** (id - 1);
+}
+
+/** The reader's class where the quest is one only that class can take, null elsewhere. */
+export function classQuestOf(envelope: Envelope): string | null {
+  return isClassQuest(envelope.fields) ? (readerFact(envelope.fields, "readerClass") ?? null) : null;
 }
 
 /**
@@ -165,30 +196,32 @@ const RACE_WORDS = new Map<string, readonly string[]>([
  */
 function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false): Swap[] {
   const swaps: Swap[] = [];
-  const addCased = (word: string | undefined, upper: string, lower: string, swapped: boolean) => {
+  const addCased = (word: string | undefined, kind: "class" | "race", upper: string, lower: string, swapped: boolean) => {
     if (!word) return;
     const glued = swapped && strict;
-    swaps.push({ word, token: swapped ? upper : word, strict: glued });
+    swaps.push({ word, token: swapped ? upper : word, kind, strict: glued });
     const lowered = word.toLowerCase();
-    if (lowered !== word) swaps.push({ word: lowered, token: swapped ? lower : lowered, strict: glued });
+    if (lowered !== word) swaps.push({ word: lowered, token: swapped ? lower : lowered, kind, strict: glued });
   };
-  for (const word of nameWords(readerFact(fields, NAME))) swaps.push({ word, token: "$N" });
+  const name = readerFact(fields, NAME);
+  const hanName = name !== undefined && hasHan(name);
+  for (const word of nameWords(name)) swaps.push({ word, token: "$N", kind: "name", strict: hanName });
   // A locale that names a class by gender ("Kriegerin") may write the other form.
   const classSwapped = tokens && !isClassQuest(fields);
   for (const key of ["readerClass", "readerClassMale", "readerClassFemale"]) {
-    addCased(readerFact(fields, key), "$C", "$c", classSwapped);
+    addCased(readerFact(fields, key), "class", "$C", "$c", classSwapped);
   }
-  addCased(readerFact(fields, "readerRace"), "$R", "$r", tokens);
+  addCased(readerFact(fields, "readerRace"), "race", "$R", "$r", tokens);
   // The word the game's own lines say for that race, only where this client answers the long name.
   // Boundary as the class word takes it: a page is prose where 天裔精灵 is the race's own people,
   // and quest text and gossip are where Blizzard glues the address to a modifier.
   const race = readerFact(fields, "readerRace");
   const words = tokens ? RACE_WORDS.get(race ?? "") : undefined;
   if (words) {
-    for (const word of words) swaps.push({ word, token: "$R", strict });
+    for (const word of words) swaps.push({ word, token: "$R", kind: "race", strict });
     // The other branch's name holds one of these words too, and the loose boundary would take the
     // rest of it as the reader: 塑风者天裔的长老 is one name, not 塑风者$R的长老.
-    for (const name of RACE_WORDS.keys()) if (name !== race) swaps.push({ word: name, token: name, strict });
+    for (const name of RACE_WORDS.keys()) if (name !== race) swaps.push({ word: name, token: name, kind: "race", strict });
   }
   // Each word once, the first swap given for it kept: a name part said twice is one swap.
   const seen = new Set<string>();
@@ -211,4 +244,34 @@ export function nameless<S extends string>(envelope: Envelope<S>): Envelope<S> {
 export function detemplated(envelope: Envelope): string | null {
   if (!isShown(envelope) || envelope.text === null) return envelope.text;
   return swapWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)));
+}
+
+export type ReaderWord = { kind: "class" | "race"; word: string; token: string; start: number; end: number };
+
+/**
+ * None for an envelope that is not `shown`. A word intake keeps as written (the class on a quest
+ * only that class can take) is left out: there is nothing to decide.
+ */
+export function readerWords(envelope: Envelope): ReaderWord[] {
+  if (!isShown(envelope) || envelope.text === null) return [];
+  return findWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)))
+    .filter((found) => found.kind !== "name" && found.token !== found.word)
+    .map(({ kind, word, token, start, end }) => ({ kind: kind as ReaderWord["kind"], word, token, start, end }));
+}
+
+/** `kept` holds indexes into `readerWords`. */
+export function detemplatedKeeping(envelope: Envelope, kept: ReadonlySet<number>): string | null {
+  if (!isShown(envelope) || envelope.text === null) return envelope.text;
+  const found = findWords(envelope.text, swapsOf(envelope.fields, true, strictClass(envelope)));
+  let at = -1;
+  return replaced(envelope.text, found, (word) => {
+    if (word.kind === "name" || word.token === word.word) return word.token;
+    at += 1;
+    return kept.has(at) ? word.word : word.token;
+  });
+}
+
+/** The words a client answering `race` shows for it: the answer, and the shorter word the game's own lines use. */
+export function raceWordsOf(race: string): string[] {
+  return [race, ...(RACE_WORDS.get(race) ?? [])];
 }

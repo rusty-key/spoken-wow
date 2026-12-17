@@ -16,7 +16,7 @@ import { isUuid } from "@/lib/uuid";
 
 import type { PackRelease, PackVersions } from "@/lib/reports/context";
 
-import { isSettled, type ReleaseBump, type ReleaseKind, type ReleaseSection, type ReleaseState } from "./sections";
+import { isSettled, RELEASE_SECTIONS, type ReleaseBump, type ReleaseKind, type ReleaseSection, type ReleaseState } from "./sections";
 
 /**
  * What a staged release put on the channel without listing it, as publish.mjs returns it
@@ -45,6 +45,8 @@ export type ReleaseRun = {
   bump: ReleaseBump | null;
   /** A release that uploads but lists nothing, for a site owner to review. */
   stage: boolean;
+  /** What the release tells players, markdown; null when the press wrote none. */
+  notes: string | null;
   /** A staged release's entries once it reaches review, and a promote run's copy of them. */
   staged: StagedRelease | null;
   /** A promote run's staged run. */
@@ -78,7 +80,7 @@ export class RunGoneError extends Error {
 }
 
 export const COLUMNS = `"id", "kind", "teamId", (select t."slug" from "team" t where t."id" = "release_run"."teamId") as "teamSlug",
-                 "section", "lang", "state", "bump", "stage", "staged", "promotes", "reviewedBy", "reviewedAt", "reviewNote",
+                 "section", "lang", "state", "bump", "stage", "notes", "staged", "promotes", "reviewedBy", "reviewedAt", "reviewNote",
                  "githubRunId"::float8 as "githubRunId", "githubUrl",
                  "step", "error", "version", "requestedBy", "createdAt", "startedAt", "finishedAt"`;
 const ACTIVE = `"state" in ('dispatching', 'running')`;
@@ -125,6 +127,7 @@ export type NewRun = {
   requestedBy: string | null;
   bump?: ReleaseBump | null;
   stage?: boolean;
+  notes?: string | null;
   staged?: ReleaseRun["staged"];
   promotes?: string | null;
   /** Whether it may wait for another run; without, a press while one is active is refused. */
@@ -138,10 +141,10 @@ export type NewRun = {
 export async function insertRun(client: PoolClient, run: NewRun): Promise<ReleaseRun> {
   const insert = (state: ReleaseState) =>
     client.query<ReleaseRun>(
-      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "requestedBy", "bump", "stage", "staged", "promotes", "startedAt")
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, case when $5 = 'dispatching' then now() end) returning ${COLUMNS}`,
+      `insert into "release_run" ("kind", "teamId", "section", "lang", "state", "requestedBy", "bump", "stage", "staged", "promotes", "notes", "startedAt")
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $5 = 'dispatching' then now() end) returning ${COLUMNS}`,
       [run.kind ?? "release", run.teamId, run.section, run.lang, state, run.requestedBy, run.bump ?? null,
-       run.stage ?? false, run.staged ? JSON.stringify(run.staged) : null, run.promotes ?? null],
+       run.stage ?? false, run.staged ? JSON.stringify(run.staged) : null, run.promotes ?? null, run.notes ?? null],
     );
   const queue = run.queue ?? true;
   const { rowCount: waiting } = queue
@@ -167,11 +170,16 @@ export async function startRun(
   section: string,
   lang: Lang,
   userId: string,
-  { bump = "patch", stage = false, queue = true }: { bump?: ReleaseBump; stage?: boolean; queue?: boolean } = {},
+  {
+    bump = "patch",
+    stage = false,
+    queue = true,
+    notes = null,
+  }: { bump?: ReleaseBump; stage?: boolean; queue?: boolean; notes?: string | null } = {},
 ): Promise<ReleaseRun> {
   const teamId = await teamOf(lang);
   return withTeam(ALL_TEAMS, async (client) => {
-    const run = await insertRun(client, { teamId, section, lang, requestedBy: userId, bump, stage, queue });
+    const run = await insertRun(client, { teamId, section, lang, requestedBy: userId, bump, stage, queue, notes });
     await recordActivity({ kind: "release.started", lang, actorId: userId, detail: { section }, team: teamId }, client);
     return run;
   });
@@ -294,6 +302,22 @@ type RunPatch = Partial<Pick<ReleaseRun, "state" | "githubRunId" | "githubUrl" |
   takes?: SelectedTakes | null;
 };
 
+/**
+ * Records the icon the team set for the run's section as the one its build uses, and returns it;
+ * null for the default. Taken here, not at the press: a queued run builds with what is set when it starts.
+ */
+export async function recordIcon(run: Pick<ReleaseRun, "id" | "teamId" | "lang" | "section">): Promise<Buffer | null> {
+  return withTeam(ALL_TEAMS, async (client) => {
+    const { rows } = await client.query<{ icon: Buffer | null }>(
+      `update "release_run" set "icon" = (
+         select "tga" from "pack_icon" where "teamId" = $2 and "lang" = $3 and "section" = $4
+       ) where "id" = $1 returning "icon"`,
+      [run.id, run.teamId, run.lang, run.section],
+    );
+    return rows[0]?.icon ?? null;
+  });
+}
+
 export async function updateRun(id: string, patch: RunPatch): Promise<ReleaseRun> {
   return (await applyUpdate(id, patch)).run;
 }
@@ -368,6 +392,24 @@ export async function lastReleasedAt(lang: Lang): Promise<Map<string, Date>> {
     [lang],
   );
   return new Map(rows.map((row) => [row.section, row.at]));
+}
+
+/**
+ * The sections whose icon the team has changed since the newest release that brought players up
+ * to date: a new icon is something to release even when no line changed.
+ */
+export async function iconChangedSections(lang: Lang): Promise<ReleaseSection[]> {
+  const rows = await readAs<{ section: ReleaseSection }>(
+    lang,
+    `select s."section" from unnest($2::text[]) s("section")
+      where (select md5("tga") from "pack_icon" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section")
+        is distinct from
+            (select md5("icon") from "release_run" where "teamId" = spoken_team() and "lang" = $1 and "section" = s."section"
+                and "kind" = 'release' and "state" in ('done', 'unchanged')
+              order by coalesce("startedAt", "createdAt") desc limit 1)`,
+    [lang, RELEASE_SECTIONS],
+  );
+  return rows.map((row) => row.section);
 }
 
 /**

@@ -42,11 +42,11 @@ Takes never leave the site through the API. Nothing downloads audio, English or 
   requester the team's admin.
 - **Reject** closes the request; the requester can see it was rejected.
 - **Appoints text maintainers** for languages that already have them, as today.
-- **Creates a team for a new language directly** from the New team form on `/admin/teams`: a
+- **Creates a team for a new language directly** from the New team form on `/back/teams`: a
   "New language…" choice takes the code, English name and native name, and creating the team
   adds the language and the team in one step (user, 2026-11-13). It runs the same step approval
   runs.
-- **Deletes a team** from its row on `/admin/teams`, any team but English's first, after a dialog that
+- **Deletes a team** from its row on `/back/teams`, any team but English's first, after a dialog that
   lists what goes and asks for its slug (`TEAMS.md`, *Deleting a team*). Its packs come off the
   channel first, then its rows go, its log with them: the log was the team's alone, and a row with
   no team would be everyone's to read. The site log keeps one `team.deleted` row naming its
@@ -239,4 +239,4 @@ site. The rest of phase 2 is distribution and stays out.
 
 - A later migration sets language `name`, `native`, `bcp47` and `provider` NOT NULL once no pre-0109 release runs.
 - The CLI `apps/web/scripts/seed-voice-sources.mts` knows only the built-in languages; it does not load the registry.
-- The queue panel's counts, failures and cursor still cut at the latest dismissal mark of any team, so one team's dismissal clears another's counts.
+- A site admin's queue panel still cuts its counts, failures and cursor at the latest dismissal mark of any team. Everyone else's panel shows only their own teams' work, cut at those teams' marks.

@@ -5,7 +5,8 @@ recordings are only inspiration. ElevenLabs never receives them, only a written 
 
 **Reference clips (recordings from the game) are for comparison and inspiration only.** Never clone one, remix one, or upload one to
 ElevenLabs (Voice Clone, Voice Remix or design-from-audio). The page says so wherever a reference clip
-appears; the only places they go are Gemini's blind comparison and openSMILE. Voice Remix is used only
+appears; the only places they go are Gemini (the blind comparison and Revise), openSMILE, and the
+picture Claude reads in What's different. Voice Remix is used only
 on our own designed voices, by their ID; no recording goes with it.
 
 All of it happens on `/voices/design` (Backstage, "Design new voices" on `/voices`). Anyone with
@@ -17,6 +18,8 @@ Every version belongs to the team, so the whole team sees, reviews and builds on
 - Add your **ElevenLabs** key on your profile. Designing, saving and sampling spend from it.
 - Add a **Gemini** key on your profile (Google AI Studio, API keys) to use the blind comparison.
   It costs a few cents a run.
+- Add an **Anthropic** key on your profile (Claude Console, API keys) for Claude's opinion in
+  **What's different?**. It is optional; a few cents a run.
 - The comparison listens to each slot's reference clip: its fish.audio reference window, else the first
   30 seconds of its first stored clip on `/voices`. A slot with neither is left out.
 
@@ -48,20 +51,23 @@ from vN** under **⋯** at the foot of a version. The form opens under the newes
 Unmistakably [masculine/feminine], [pitch], [timbre], [texture].
 Speaks [pace], [energy], [attitude]. [What it is NOT, if needed.]
 [Accent].
-Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied, no harshness, no room echo.
 ```
 
-The last sentence is required, verbatim; the form offers to add it, and Gemini's drafts always end
-with it. Lessons from rounds one and two:
+Nothing is added to the prompt: what you write is what Voice Design gets. Lessons from rounds one
+and two:
 
-- **Soft s sounds come from the ending and from what you leave out (measured).** Round one's designed
-  voices had s sounds far harsher than the live takes: the 95th percentile of the 5-10 kHz energy
-  share was 0.40 in their sample lines against 0.09 in the live takes. Two things caused it. The old
-  ending ("Perfect audio quality, dry close-mic studio recording, no reverb or effects") and any
-  wording about consonants or sibilants ("crisp", "sharp", "hissing", "sibilant", "snappy
-  consonants"). With the new ending and no such words, the median s-level over 45 slots fell from
-  0.495 to 0.018 (live takes: 0.065). Voice settings do not fix it: speaker boost off and similarity
-  0.4 left it unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
+- **Leave out wording about consonants (measured).** Round one's designed voices had s sounds far
+  harsher than the live takes: the 95th percentile of the 5-10 kHz energy share was 0.40 in their
+  sample lines against 0.09 in the live takes. Two things caused it: the old ending ("Perfect audio
+  quality, dry close-mic studio recording, no reverb or effects") and wording about consonants or
+  sibilants ("crisp", "sharp", "hissing", "sibilant", "snappy consonants"). A soft-recording ending
+  ("Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio
+  microphone, natural and full-bodied, no harshness, no room echo.") brought the median s-level over
+  45 slots from 0.495 to 0.018 (live takes: 0.065), but it smoothed rough voices such as orcs and
+  undead and made lines sound sterile, so do not use it. Where s sounds come out harsh, end with
+  the short form instead ("Soft, gentle s sounds, recorded close to the microphone, no room echo."),
+  or de-ess the voice. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
+  them unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
   more room echo.
 - **Words can shift the perceived gender.** "Higher than most", "slightly nasal", "wiry" and "tight"
   made a male orc sound female. Say "unmistakably masculine" (or feminine) and get attitude from the
@@ -81,9 +87,8 @@ Example (orc-male-guard, accepted on the first try):
 A battle-hardened older male orc soldier, hulking and scarred. Low, dark, hollow voice with
 heavy guttural gravel and an audible throat growl, rough and breathy at the edges. Speaks in
 short, clipped, barked phrases with a slow, simmering menace between them; gruff, impatient
-and intimidating, a guard who expects to be obeyed. General American accent. Soft, gentle s sounds.
-Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied,
-no harshness, no room echo.
+and intimidating, a guard who expects to be obeyed. General American accent. Soft, gentle s sounds,
+recorded close to the microphone, no room echo.
 ```
 
 ## 3. Design, pick and save
@@ -103,12 +108,66 @@ no harshness, no room echo.
   then save the other one; the old voice's sample lines go with it.
   Its verdicts stay: remove those that judged the old voice.
 
+### Or use a voice you already have
+
+**Use an ElevenLabs voice** in a slot's header lists the voices in your ElevenLabs account: ones
+designed on the ElevenLabs dashboard, added from the library, or the slot's live voice. The one you
+pick becomes the slot's next version, held by you, with no prompt and no previews; voice its lines
+and review it like any other. Nothing is spent. The site never deletes a picked voice from your
+account, nor a designed voice that a picked version of your team uses, and never remixes a picked
+voice: it may be a clone of somebody's real voice. **Back to vN** removes a picked version until
+players are shown it. Re-cloning a slot on `/voices` still replaces its live voice, even when a
+picked version uses it.
+
 ## 4. Hear it on real lines
 
 **Voice 3 lines** voices three lines of NPCs using the slot (a long quest text, a short bark, a
 gossip line) the way regeneration would for you: your model and voice settings for the language,
 and its accent tags. Play each **New** beside **Live**, what players hear now. Judge against that,
-not only against the reference clip. **Voice the lines again** replaces them. Samples are kept with the version and never become takes.
+not only against the reference clip. **Voice the lines again** replaces them; **Voice other lines** under its arrow picks
+three others. A version is first voiced on the lines of the slot's latest earlier version that has some, so the two are
+heard side by side. Samples are kept with the version and never become takes. The two buttons
+beside a line voice that line alone: again, or another line of its kind in its place. The other two
+lines stay as they were, with their marks.
+
+The settings button beside **Voice 3 lines** opens the voice's own model and voice settings,
+as sliders: stability and similarity for v4 and v4 Turbo, which take nothing else, and style and
+speaker boost too for older models. Only what the model takes is sent, here and everywhere lines are
+voiced. Until someone sets them, sample lines use the
+voicer's own settings for the language, as on `/voices`. Saved there, they hold for every version
+of that voice (its race-gender-flavor slot) and for the whole team, and the cost beside the button
+says so. **Use my settings** goes back to each voicer's own. A sample line keeps the model and
+settings it was voiced with.
+
+**What's different?** beside a line asks two judges at once, each on your own key, and shows their
+answers side by side. Without a key, that judge is left out.
+
+Both judge the version against the **live take**, which is the target: what the character should
+sound like. The game reference only says what kind of character it is, and neither judge will call
+the live take lacking or ask the version for something the live take does not have.
+
+- **Gemini** hears the game reference, the live take and the version's take, and goes through what a
+  director listens for, one by one: accent (which, how strong, whether it holds), pronunciation of
+  names, cadence and phrasing, intonation, emphasis, emotional tone, persona, delivery style, then
+  gender, age, timbre, body, pace and recording quality. For each it says how the three sound and how
+  much the difference matters. A slot without a reference clip gets the two takes alone.
+- **Claude** cannot hear. The site draws a picture of the game reference (its first 7 seconds), the
+  live take and the version's take: a spectrogram with the pitch track for each, then their
+  long-term spectra. Claude reads it beside their measurements (pitch, pace, formants, breathiness,
+  roughness, brightness, s-level, room, level, the version's duration over the live take's, and for
+  cadence and intonation: pauses, pitch movement, whether phrases end rising or falling, and the
+  loudness swing of emphasis), the slot's users, the version's prompt and the reviewers' notes. It
+  says what differs by how much, and which prompt words to change. Accent, emotion, persona and
+  delivery need ears, so it leaves those to Gemini. In the first trial this was more precise than listening:
+  scourge-male-standard v2 was 136 Hz against the reference's 89, 10-15 dB louder at 1-4 kHz and far
+  less breathy, an articulate elf rather than an undead. Look at the picture under its answer.
+
+**Add to review** under an answer keeps it with your next verdict as an *observation*: how the
+version sounds next to the live take, labelled with who observed it. It is never your note. Its
+opposite goes into your note as a wish ("slower, breathier" observed puts "faster, less breathy" in
+the note); edit it before you give the verdict. Revise reads observations as the version's state,
+never as an instruction. Verdicts given before observations existed hold What's different's notes
+as plain notes; they were left as they were.
 
 ## 5. Review and iterate
 
@@ -123,11 +182,16 @@ not only against the reference clip. **Voice the lines again** replaces them. Sa
   and change the preview text if it pulled the voice the wrong way. Then **New version from vN** under **⋯**.
   Old versions stay, folded under the newest. Usually 1–3 rounds per voice.
 - Or choose **Revise from review** under **⋯** (needs your Gemini key and the version's
-  sample lines). Gemini hears the reference clip and the sample line marked wrong (else the first), reads the verdict and its note, the notes on the
-  race's other flavors, and the old prompt and preview text, and fills in the next version's form
-  with what it heard and a rewritten prompt. Notes travel across a race: write "trolls need a
-  Jamaican accent" on one troll and every troll's revision reads it. It also works on a version
-  nobody has reviewed yet, from its siblings' notes. Edit the draft, then **Design 3 previews**.
+  sample lines). Gemini hears the reference clip, the live take of the sample line marked wrong (else
+  the first) and that line in the version, with their measurements when the site has the helper. It
+  reads the slot's whole history: every version's prompt and every verdict's note, picked players'
+  notes and observations, and which notes a later version marked good satisfied. It must satisfy
+  every open note; when notes conflict, the newer wins; and it must not bring back a problem an
+  earlier note fixed. It also reads the newest note on each of the race's other flavors, labelled
+  with its slot. Only race-wide points carry over: write "trolls need a Jamaican accent" on one troll
+  and every troll's revision reads it, but "too slow" on one stays with it. It also works on a version
+  nobody has reviewed yet, from its siblings' notes. It fills in the next version's form with what it
+  heard and a rewritten prompt. Edit the draft, then **Design 3 previews**.
 - **Remix from review** keeps the voice and changes only what the review asks for: Gemini writes the
   changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix
   makes the next version from this version's voice. Gemini also rewrites the whole prompt, which the
@@ -184,6 +248,7 @@ own decision.
 - **Designing:** about the preview text's length in credits for each of the three previews.
 - **Sampling:** the three lines' characters at your model's rate; the page shows both before you press.
 - **Comparing and revising:** a few cents of Gemini each. Measuring is free.
+- **Claude in What's different:** a few cents of Anthropic each.
 - Everything spends through the site with the presser's own keys. Nothing in the repo spends credits.
 
 ## openSMILE on the droplet
@@ -191,9 +256,10 @@ own decision.
 Measurements come from `apps/web/scripts/voice_measure.py`, run by the site with the interpreter in
 `VOICE_ANALYSIS_PYTHON` (set in `shared/app.env`; the script path comes from `VOICE_ANALYSIS_SCRIPT`,
 which `deploy/web/ecosystem.config.js` points at the release). That Python needs `opensmile` for
-pitch, roughness and brightness, `librosa` and `numpy` for s-level, room and level, and ffmpeg on
-the path for mp3. Each part runs when its library is there; unset or failing, the page works
-without measurements. Test the helper with `python -m pytest apps/web/scripts/test_voice_measure.py`.
+pitch, roughness, brightness and formants, `librosa` and `numpy` for s-level, room, level,
+duration, pauses and intonation, `matplotlib` for the picture Claude reads, and ffmpeg on the path for mp3. Each part runs
+when its library is there; unset or failing, the page works without measurements, and Claude asks
+with whichever of the picture and the numbers it has, or not at all. Test the helper with `python -m pytest apps/web/scripts/test_voice_measure.py`.
 
 ## Designs made before this page
 

@@ -2,7 +2,7 @@
 
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { isTypingTarget } from "@/lib/keyboard";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
 import { clientFilterOf, DEFAULT_CLIENT_FILTER } from "@/lib/contributions/client";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,13 +14,13 @@ import Key from "./Key";
 import Pagination from "./Pagination";
 import Player from "./Player";
 import AddSpeakerDialog from "./AddSpeakerDialog";
+import { useDeleteLine } from "./DeleteLineDialog";
 import IgnoreDialog from "./IgnoreDialog";
 import ReportDialog from "./ReportDialog";
 import OverrideDialog from "./OverrideDialog";
 import RegenerateDialog, { type PendingBatch } from "./RegenerateDialog";
 import RegenerationPanel from "./RegenerationPanel";
 import SearchBar from "./SearchBar";
-import TeamPicker from "./TeamPicker";
 import { Loading, Refreshing } from "@/components/Loading";
 import { useUiText } from "@/components/UiTextProvider";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import type { Facets } from "@/lib/facets";
 import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
 import { NARRATOR_VOICE } from "@/lib/generation/narration";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
+import { isS3FishModel } from "@/lib/generation/layout";
 import {
   fetchBatchJobs,
   fetchGenerationStatus,
@@ -55,7 +56,6 @@ import type { Filter, LineFilters, ResultLine, SearchResult } from "@/lib/search
 import { fetchRows, patchRows } from "@/lib/row-refresh";
 import { type Pending, receive, target, write } from "@/lib/url-echo";
 import { triages } from "@/lib/reports/reports";
-import { forTeam, isOwn, keepTeam, otherTeam, type TeamView } from "@/lib/teams/view";
 
 /** What a line's Regenerate button is doing, keyed by lineId. */
 export type LineState =
@@ -106,6 +106,17 @@ function filterParams(filters: LineFilters): URLSearchParams {
  * Stormwind City Guard, gameobject 68 is a Wanted Poster - so the id alone would pull in a
  * stranger.
  */
+/** A voice pinned to fish.audio is spoken there whatever this collaborator chose. */
+function pinOf(status: GenerationStatusResponse | null, voice: string) {
+  return status?.pinned?.voices.includes(voice) ? status.pinned : null;
+}
+
+function speaksS3(status: GenerationStatusResponse | null, voice: string): boolean {
+  const pin = pinOf(status, voice);
+  if (pin) return isS3FishModel(pin.rate.modelId);
+  return status?.provider === "fish" && isS3FishModel(status.rate.modelId);
+}
+
 function npcNarrowing(line: ResultLine) {
   return { q: String(line.npcId), filter: "npc", type: line.npcType };
 }
@@ -114,31 +125,33 @@ function questNarrowing(line: ResultLine) {
   return { q: String(line.questId), filter: "quest", type: undefined };
 }
 
-export default function Explorer({ facets, teams, viewed, home }: { facets: Facets } & TeamView) {
+/**
+ * `ai`: whether the team worked in may use AI tools; a voice actor team regenerates nothing and
+ * sets no speakers.
+ */
+export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }) {
   const router = useRouter();
   const t = useUiText().catalogue;
   const lang = useLang();
+  const place = usePlace();
   const params = useSearchParams();
   const pathname = usePathname();
   const { data: session } = useSession();
 
   // Read once here and drilled down, rather than a hook per row: a page renders fifty
   // LineRows and the answer is the same for all of them.
-  //
-  // Team-specific writes target the acting team, so another team's view hides them. Names
-  // and speakers are shared.
   const may = useCan();
-  const own = isOwn(viewed);
-  const team = otherTeam(viewed);
-  const showRegenerate = own && may("regenerate");
+  const showRegenerate = ai && may("regenerate");
+  // A voice actor team has no regenerate; its members override text under record.
+  const canOverride = may(ai ? "regenerate" : "record");
   const canName = may("text");
-  const canTriage = own && triages(may);
+  const canTriage = triages(may);
   // Ignoring hides a line from everyone and takes it out of the module, which is the reach
   // the generation settings have rather than the reach a rewrite has. Same gate as the API.
   const canConfigure = canConfigureGeneration(session?.user.role);
-  const canIgnore = own && may("ignore");
+  const canIgnore = may("ignore");
   // Who speaks a line holds in every language, as an NPC's answer does: admins only, as the API.
-  const canSpeakers = isAdmin(session?.user.role);
+  const canSpeakers = ai && isAdmin(session?.user.role);
 
   // The URL is the source of truth for a search, so a result is linkable and survives a
   // reload; `query` is the uncommitted keystroke state in front of it.
@@ -361,9 +374,8 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
   const clearAll = useCallback(() => {
     setQuery("");
     pending.current = write(pending.current, "");
-    const kept = keepTeam(new URLSearchParams(), params).toString();
-    router[historyMode(false)](kept ? `${pathname}?${kept}` : pathname, { scroll: false });
-  }, [historyMode, params, pathname, router]);
+    router[historyMode(false)](pathname, { scroll: false });
+  }, [historyMode, pathname, router]);
 
   // Held in a ref so the debounce below restarts on keystrokes only. `updateUrl` changes
   // identity on every param change, and letting that reset the timer would let a filter
@@ -392,7 +404,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
     if (page > 1) search.set("page", String(page));
 
     setLoading(true);
-    fetch(withLang(lang, forTeam(`/api/quests/search?${search}`, team)), { signal: controller.signal })
+    fetch(withLang(place, `/api/quests/search?${search}`), { signal: controller.signal })
       .then(async (r) => {
         // An error body is no result: a team renamed since the page loaded answers 404.
         setResult(r.ok ? ((await r.json()) as SearchResult) : null);
@@ -403,14 +415,14 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
       });
 
     return () => controller.abort();
-  }, [filterQuery, page, refreshKey, lang, team]);
+  }, [filterQuery, page, refreshKey, place]);
 
   useEffect(() => {
     if (!showRegenerate) return;
     const controller = new AbortController();
-    void fetchGenerationStatus(controller.signal, lang).then(setStatus);
+    void fetchGenerationStatus(place, controller.signal).then(setStatus);
     return () => controller.abort();
-  }, [showRegenerate, lang]);
+  }, [showRegenerate, place]);
 
   /**
    * Adopt a rewritten line.
@@ -458,7 +470,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
         (id) => {
           const search = new URLSearchParams({ line: id });
           if (ignored.has(id)) search.set("ignored", "1");
-          return withLang(lang, forTeam(`/api/quests/search?${search}`, team));
+          return withLang(place, `/api/quests/search?${search}`);
         },
         rows.map((row) => row.lineId),
       );
@@ -466,8 +478,14 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
         current && { ...current, lines: patchRows(current.lines, fresh, (row) => row.lineId, (row) => row.key) },
       );
     },
-    [lang, team],
+    [place],
   );
+
+  // Every voice's row of the line (`{lineId}~{voice}`) is fetched again: one another language
+  // still has comes back waiting for text, one with nothing left goes.
+  const deleteLine = useDeleteLine((target) => {
+    void refreshRows((row) => row.lineId.split("~")[0] === target.lineId.split("~")[0]);
+  });
 
   /**
    * Take a speaker off a line. Every row of the line and of its file is fetched again: the
@@ -476,7 +494,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
   const removeSpeaker = useCallback(
     async (line: ResultLine) => {
       const params = new URLSearchParams({ lineId: line.lineId, npcType: line.npcType, npcId: String(line.npcId) });
-      const response = await fetch(withLang(lang, `/api/quests/lines/speakers?${params}`), { method: "DELETE" }).catch(
+      const response = await fetch(withLang(place, `/api/quests/lines/speakers?${params}`), { method: "DELETE" }).catch(
         () => null,
       );
       if (!response?.ok) {
@@ -486,7 +504,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
       }
       void refreshRows((row) => row.lineId === line.lineId || row.audioPath === line.audioPath);
     },
-    [lang, refreshRows],
+    [place, refreshRows],
   );
 
   /**
@@ -553,21 +571,22 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
       // otherwise be blocked for the wrong reason - "no voice named orc-male-shady" when
       // the truth is that nothing has been asked.
       if (!status) return null;
-      // A voice pinned to fish.audio is spoken there whatever this collaborator chose, so it
-      // is fish.audio's key and references that decide, exactly as the server will.
-      const pinned = status.pinned?.voices.includes(line.voice) ? status.pinned : null;
-      const fish = pinned !== null || status.provider === "fish";
+      // fish.audio's key and references decide for a pinned voice, exactly as the server will.
+      const pinned = pinOf(status, line.voice);
+      const target = pinned ? "fish" : status.provider;
       // Named for the generator this line goes to, not always ElevenLabs: someone on
       // fish.audio with a key and references was otherwise told to go and set up a provider
       // they do not use.
-      const provider = PROVIDER_NAME[fish ? "fish" : status.provider];
+      const provider = PROVIDER_NAME[target];
       const voices = pinned ? pinned.references : status.voices;
       const missing = (voice: string) =>
-        fish
+        target === "fish"
           ? `No fish.audio reference for "${voice}" in this language yet — cut one on /voices`
-          : `No ElevenLabs voice named "${voice}" yet — create it on /voices`;
+          : target === "voicestudio"
+            ? `No VoiceStudio profile for "${voice}" in this language — create it in VoiceStudio`
+            : `No ElevenLabs voice named "${voice}" yet — create it on /voices`;
       if (pinned ? pinned.noApiKey : status.noApiKey) {
-        return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} key on your account — set one in your profile`;
+        return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} ${target === "voicestudio" ? "connection" : "key"} on your account — set one in your profile`;
       }
       if (!voices.includes(line.voice)) {
         return missing(line.voice);
@@ -621,7 +640,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
     const controller = new AbortController();
 
     async function poll() {
-      const snapshot = await fetchQueue(cursor.current, controller.signal);
+      const snapshot = await fetchQueue(place, cursor.current, controller.signal);
       if (cancelled) return;
 
       if (snapshot) {
@@ -659,7 +678,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
   const regenerateLine = useCallback(async (line: ResultLine) => {
     setLineStates((current) => ({ ...current, [line.lineId]: { phase: "busy" } }));
 
-    const response = await regenerate(line.lineId, undefined, lang);
+    const response = await regenerate(place, line.lineId);
 
     if (!response.ok) {
       setLineStates((current) => ({
@@ -670,7 +689,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
     }
 
     applySuccess(response.file, response.version, line.lineId);
-  }, [applySuccess, lang]);
+  }, [applySuccess, place]);
 
   /**
    * Clear every dirty file the current search matches, not just this page's.
@@ -682,11 +701,11 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
   const clearAllDirty = useCallback(async () => {
     const params = new URLSearchParams(filterQuery);
     params.set("ids", "1");
-    const response = await fetch(withLang(lang, `/api/quests/search?${params}`)).catch(() => null);
+    const response = await fetch(withLang(place, `/api/quests/search?${params}`)).catch(() => null);
     if (!response?.ok) return;
     const { dirtyFiles } = (await response.json()) as { dirtyFiles?: string[] };
     clearDirty(dirtyFiles ?? []);
-  }, [filterQuery, clearDirty, lang]);
+  }, [filterQuery, clearDirty, place]);
 
   /**
    * Ask to regenerate everything the current search matches.
@@ -700,7 +719,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
     const quoted = filterQuery;
     // Open on the click: on the whole corpus the set takes seconds to come back.
     setPendingBatch({ label: "every line this search matches", filters: quoted, estimate: null });
-    const batch = await fetchBatchJobs(new URLSearchParams(quoted), undefined, lang);
+    const batch = await fetchBatchJobs(place, new URLSearchParams(quoted));
 
     // Only into the dialog this request opened, which may have been cancelled, or replaced
     // by a later click, while the set was on its way.
@@ -714,7 +733,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
       // Pinned voices' lines are priced apart, in fish.audio's dollars: credits and dollars
       // are never added together.
       const pinned = status?.pinned ?? null;
-      const isPinned = (job: (typeof batch.jobs)[number]) => pinned?.voices.includes(job.voice) ?? false;
+      const isPinned = (job: (typeof batch.jobs)[number]) => pinOf(status, job.voice) !== null;
       const priced = (jobs: typeof batch.jobs) =>
         jobs.map((job) => ({ file: job.audioPath, characters: job.characters }));
       const fishJobs = batch.jobs.filter(isPinned);
@@ -727,7 +746,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
           pinned && fishJobs.length > 0 ? estimateBatch(priced(fishJobs), pinned.rate) : null,
       };
     });
-  }, [filterQuery, status, lang]);
+  }, [filterQuery, status, place]);
 
   /**
    * Hand the confirmed batch to the server.
@@ -745,7 +764,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
     const result = await queueBatch(
       { source: "quests", filters: new URLSearchParams(pendingBatch.filters) },
       pendingBatch.label,
-      lang,
+      place,
     );
     if (!result) {
       // No reason offered because none was given: the route refused for a cause this
@@ -761,12 +780,12 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
     // the poll effect's own fetch harmlessly: applySuccess is idempotent and the cursor only
     // advances, so whichever answer lands first, adopting it twice or out of order changes
     // nothing.
-    const snapshot = await fetchQueue(cursor.current);
+    const snapshot = await fetchQueue(place, cursor.current);
     if (snapshot) {
       cursor.current = snapshot.cursor;
       setQueue(snapshot);
     }
-  }, [pendingBatch, lang]);
+  }, [pendingBatch, place]);
 
   const play = useCallback((line: ResultLine) => {
     setCurrent(line);
@@ -851,17 +870,14 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
   ).size;
 
   // The search sends facets only to somebody working in the language; see MadeBy.tsx.
-  const showMadeBy = result?.madeBy !== undefined;
-  const showRecordings = own && result?.recordable === true;
+  // A voice actor team's lines have recordings, not takes, so no take state and no voice.
+  const showTakes = ai;
+  const showMadeBy = ai && result?.madeBy !== undefined;
+  const showRecordings = result?.recordable === true;
 
   return (
     <>
       <div className="bs-wide">
-        <TeamPicker
-          teams={teams}
-          viewed={viewed}
-          home={home}
-        />
 
         <SearchBar
           ref={searchInput}
@@ -871,7 +887,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
           onQuery={setQuery}
           onFilters={updateFilters}
           onClearAll={clearAll}
-          canTriage={showRegenerate}
+          canTriage={canTriage}
           madeBy={result?.madeBy}
           recordable={showRecordings}
           counts={result?.counts}
@@ -931,7 +947,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
                 <col className="w-12" />
                 <col />
                 <col className="w-56" />
-                <col className="w-36" />
+                {showTakes && <col className="w-36" />}
                 {showMadeBy && <col className="w-36" />}
                 {showRecordings && <col className="w-28" />}
                 <col className="w-48" />
@@ -943,7 +959,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
                   </th>
                   <th>{t.columns.line}</th>
                   <th>{t.columns.quest}</th>
-                  <th>{t.columns.audio}</th>
+                  {showTakes && <th>{t.columns.audio}</th>}
                   {showMadeBy && <th>{t.columns.madeBy}</th>}
                   {showRecordings && <th>{t.columns.voiceActor}</th>}
                   <th>
@@ -957,7 +973,7 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
                     {newSpeaker(line, result.lines[index - 1]) && (
                       <SpeakerHeader
                         line={line}
-                        columns={5 + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
+                        columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
                         onRename={lang !== BASE_LANG && canName ? rename : null}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
@@ -967,10 +983,12 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
                     <LineRow
                       line={line}
                       current={line.key === current?.key}
+                      showTakes={showTakes}
                       showMadeBy={showMadeBy}
                       showRecordings={showRecordings}
                       onRecordingChanged={(l) => void refreshRows((row) => row.audioPath === l.audioPath)}
                       canRegenerate={showRegenerate}
+                      canOverride={canOverride}
                       canTriage={canTriage}
                       onOverrideAnswered={(l) =>
                         void refreshRows((row) => row.driftedOverride?.file === l.driftedOverride?.file)
@@ -989,7 +1007,11 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
                       onAddSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: false }) : null}
                       onReplaceSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: true }) : null}
                       onRemoveSpeaker={canSpeakers ? (l) => void removeSpeaker(l) : null}
-                      onReport={own ? setReporting : null}
+                      onDelete={
+                        deleteLine.open &&
+                        ((l) => deleteLine.open?.({ source: "quests", lineId: l.lineId, subject: l.npcName, text: l.override ?? l.text }))
+                      }
+                      onReport={setReporting}
                       onRegenerate={regenerateLine}
                       onRestored={handleRestored}
                       onNarrowToQuest={narrowToQuest}
@@ -1020,6 +1042,8 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
 
       <OverrideDialog
         line={editing}
+        // A cue is S3's alone to perform; the S2 models leave it to the narrator.
+        s3={editing !== null && speaksS3(status, editing.voice)}
         onSaved={handleOverrideSaved}
         onRewritten={() => {
           const file = editing?.audioPath;
@@ -1037,6 +1061,8 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
           if (translating) void refreshRows(translating.touches);
         }}
       />
+
+      {deleteLine.dialog}
 
       <IgnoreDialog
         line={ignoring}
@@ -1074,13 +1100,12 @@ export default function Explorer({ facets, teams, viewed, home }: { facets: Face
         <RegenerationPanel
           queue={queue}
           note={queueNote}
-          onStop={() => void stopQueue()}
+          onStop={() => void stopQueue(place)}
           onDismiss={() => setQueueNote(null)}
         />
 
         <Player
           ref={audio}
-          team={team}
           line={current}
           version={current ? (versions[current.audioPath] ?? current.take?.version) : undefined}
         />

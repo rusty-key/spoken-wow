@@ -54,6 +54,7 @@ function upload(data: Buffer, createdBy = ACTOR) {
     originalName: "1-accept.x",
     credit: createdBy === ACTOR ? "Actor One" : "Actor Two",
     createdBy,
+    agreementId: null,
   });
 }
 

@@ -118,7 +118,7 @@ greeting holds the plain greetings and the shop lines together. A row's `voice` 
 reads it, where `apps/web/src/lib/npc/display-voices.json` names one; the rows without one are the
 named NPCs' own sets and the Skybourne ones. A file missing from the list plays the game's voice.
 
-Our text for those clips lives in two tables (migration 0142). `npc_bark_set` is the game's sets
+Our text for those clips lives in two tables (migration 0160). `npc_bark_set` is the game's sets
 as `npc-sounds.json` lists them, each with the NPC type that reads it; a set with no type whose
 files all belong to one typed set takes that set's type, or muting the typed set would silence
 its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
@@ -688,13 +688,13 @@ Registration at `/register` is open and needs no email confirmation. Everyone st
 | Role | Can |
 |---|---|
 | `member` | browse and play, like a signed-out visitor, plus whatever their language grants say |
-| `admin` | everything in every language, plus `/admin` to change anyone's role and grants, `/voices` to manage voices and the global generation settings, and `/issues` to work through what the corpus scan found |
+| `admin` | everything in every language, plus `/back` to change anyone's role and grants, `/voices` to manage voices and the global generation settings, and `/issues` to work through what the corpus scan found |
 
 Everything between the two is granted one language at a time, English included, on the
-same `/admin` page (“Users”): `edit` a language's text, `regenerate` its takes, `configure`
+site's `/back` page (“Users”), or a team's own `/admin` page: `edit` a language's text, `regenerate` its takes, `configure`
 its lexicon, `ignore` lines in it, or `admin` there, which is all of those plus letting
-others edit and regenerate in it. A language admin sees `/admin` too, narrowed to the
-people working in their languages. What used to be the `collaborator` role is English
+others edit and regenerate in it. A language admin sees `/admin`, the Team page of the language
+and team in its address. What used to be the `collaborator` role is English
 `edit` and `regenerate`; migration 0045 converted every holder.
 
 **A grant is only half of it.** Everything that reaches ElevenLabs — regenerating, cloning a
@@ -705,7 +705,7 @@ route asked to spend without one answers `428 no_api_key` rather than reaching f
 somebody else's plan. So "who paid for this line" always has an answer, and granting
 `regenerate` does not quietly grant the deployer's bill along with it.
 
-An admin can see which accounts hold a key on `/admin`, and clear one — the counterpart of
+An admin can see which accounts hold a key on `/back`, and clear one — the counterpart of
 handing out `regenerate`. Neither they nor anyone else can read one back: what any surface ever
 shows is the last four characters.
 
@@ -946,7 +946,7 @@ inherited voices it could not reproduce, so `make pull-voices` them somewhere sa
 Merging needs `ffmpeg` on the server. Uploading and cloning do not.
 
 There is no way to create the first admin through the UI, by design. Promote yourself once,
-directly against the database, and hand out every later role from `/admin`:
+directly against the database, and hand out every later role from `/back`:
 
 ```sql
 UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
@@ -1251,7 +1251,8 @@ text as the client showed it, marked `shown=1`, with the reader beside it: `read
 character's name), `readerClass` and its gendered forms, `readerClassID`, `readerRace`,
 `readerSex`, and on a quest the Compendium knows, `questClasses`. Intake puts the name, class and
 race back as `$N`, `$C` and `$R` (`lib/contributions/reader.ts`), the name whole, by either part
-and in capitals, so a contributed line is a template like an extracted one: stored as
+and in capitals, and a name in Han as only its main name, with a strict boundary so 风 in 暴风城
+stays, so a contributed line is a template like an extracted one: stored as
 `originalText`, stored with its tokens as the extract stores its own (`$B` as a line break), and hashed on the
 template when it is gossip. The name is not kept: `raw`, `meta` and a report's context hold the
 text with the name as `$N` and the class and race as shown, so the rule can run again. An older
@@ -1261,7 +1262,11 @@ line from two characters is kept once. Class and race are swapped wherever they 
 whole words, so a warrior's "a warrior's discipline" arrives as "a `$c`'s discipline"; that
 false positive is accepted over voicing one player's class at everyone, except on a quest only
 that class can take (`questClasses` is that one class), where the class is left as
-written. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
+written. The review page reads such a word against the other rows of the same key and language,
+whatever their status (`lib/contributions/reader-copies.ts`): where a player of another race or
+class saw the same word in the same place, the word is the line's own, and the row is offered
+with it put back; where copies disagree, the row asks for a look. Gossip keys a whole NPC, so a
+row counts as a copy only where its text matches with the reader words as gaps. A zhCN client answers a race by its full name (`高阶会天裔`, `塑风者天裔`) where the
 game's own lines say the short one (`天裔`), so intake swaps that word too, for the languages
 whose client answer names it (`RACE_WORDS` in `lib/contributions/reader.ts`). A quest whose text
 names a class as a word of its own ("There's a priest out in the
@@ -1712,8 +1717,10 @@ turns to the part being read, found by matching the caption's words to the parts
 `Spoken:WordMarks()`. When the line ends or is stopped, Immersion's timer goes on as before. A part
 the player clicks ahead to stays until the voice reaches it, and Immersion's repeat starts the page
 over, so the next frame turns back to the part being read. With Immersion's **Disable automatic text
-progress** on, and for its toasts and books, nothing changes. The bridge relies on Immersion
-internals: `ImmersionFrame.playbackEvent` and the talk box text's `storedText`, `CreateLineData`,
+progress** on, and for its toasts and books, nothing changes. While its window shows a quest page,
+Stop When Window Closes counts the dialog as open, so a progress line plays on over the reward page
+after Continue. A window fading out counts as closed. The bridge relies on Immersion internals:
+`ImmersionFrame.playbackEvent` and `fadeState`, and the talk box text's `storedText`, `CreateLineData`,
 `ForceNext`, `PauseTimer`, `ResumeTimer`, `GetNumTexts` and `GetNumRemaining`. Without one of the
 methods it records `immersion-unknown` and leaves Immersion alone. Immersion's own Text To Speech
 still speaks each part over the voice, so leave it off. `tests/lua/quests_immersion_test.lua` covers it.
@@ -2202,7 +2209,9 @@ own, which is what `SetPlayButtonState` calls instead of swapping the icon.
 
 Play is also on each quest in the objective tracker. The Quests page's Show Play Button section
 switches the two places apart: Quest Log (`QuestLogPlayButton`, which also takes away the log's
-Contribute buttons) and Tracker (`TrackerPlayButton`). Trackers come in two shapes, so
+Contribute buttons) and Tracker (`TrackerPlayButton`). Spoken passes both on as the Public
+`Spoken:ShowsPlayButtons("quest-log" | "tracker")`, for addons that draw their own Play button,
+such as Questie's tracker. Trackers come in two shapes, so
 `Compatibility.lua` has an adapter for each, registered with `RegisterTrackerUpdater`.
 `QuestOverlayUI.UpdateTrackerButtons` sweeps them all at login, when a pack loads, when Quests is
 switched and when the setting changes, and a profile change redraws the quest log and the trackers.

@@ -5,11 +5,13 @@ export const DRAIN_MS = 20_000;
  * Background work on a timer: `round` every `everyMs`, never over a round still running, and
  * never keeping the process alive. A failed round is logged with `failure` and the next tries
  * again. stop() starts no more rounds and resolves once the one running ends, or after `waitMs`.
+ * With `now`, the first round starts at once rather than after `everyMs`.
  */
 export function every(
   everyMs: number,
   failure: string,
   round: () => Promise<unknown>,
+  { now = false }: { now?: boolean } = {},
 ): { stop: (waitMs?: number) => Promise<void> } {
   let running: Promise<void> | null = null;
   let stopped = false;
@@ -26,6 +28,7 @@ export function every(
   };
   const timer = setInterval(tick, everyMs);
   timer.unref();
+  if (now) tick();
   return {
     stop: async (waitMs = DRAIN_MS) => {
       stopped = true;

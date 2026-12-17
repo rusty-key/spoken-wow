@@ -43,6 +43,11 @@ fi
 PREVIOUS=$(readlink -f "$ROOT/current" 2>/dev/null || echo "(none)")
 echo "activate: $PREVIOUS -> $TARGET"
 
+# A worker pm2 lost track of survives every reload with its old release. Swept before the swap
+# and the reload: while `current` still names the healthy workers' release one of them may lead,
+# and this deploy's own outgoing workers cannot be mistaken for strays.
+PM2="$PM2" node "$ROOT/bin/pm2-strays.mjs" spoken || echo "activate: could not check for stray workers" >&2
+
 # Migrate before the swap, so a migration that fails leaves the previous release serving
 # rather than pointing `current` at code whose schema was never applied. `set -e` makes a
 # non-zero exit here abort the deploy.

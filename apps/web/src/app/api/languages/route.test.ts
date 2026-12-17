@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { closeDb } from "@/lib/db";
 import { registerLanguages } from "@/lib/lang";
 import { forgetLanguages } from "@/lib/languages/catalogue";
-import { asSystem, systemRows, testUser } from "@/lib/teams/testing";
+import { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 import { forgetTeams } from "@/lib/teams/store";
 
 const who = vi.hoisted(() => ({ role: null as string | null, id: "" }));
@@ -63,6 +63,45 @@ function post(body: unknown): Promise<Response> {
     }),
   );
 }
+
+describe("GET /api/languages", () => {
+  it("offers a site owner every team of a language with several, with its kind, a member theirs, anybody else none", async () => {
+    const lang = await uniqueLang();
+    const a = await newTeamIn(lang, true, "test-languages-a");
+    const b = await newTeamIn(lang, false, "test-languages-b", "va");
+    const member = await testUser("test-languages-member");
+    try {
+      await addMember(b, member.id, lang, "edit");
+      // Switched on, so somebody who is not an admin is offered it at all.
+      await asSystem.query(`update "language" set "enabled" = true where "code" = $1`, [lang]);
+      forgetTeams();
+      const [[coreSlug], [otherSlug]] = await Promise.all(
+        [a, b].map((team) => systemRows<{ slug: string; name: string }>(`select "slug", "name" from "team" where "id" = $1`, [team])),
+      );
+      const entry = async () =>
+        ((await (await GET()).json()) as { languages: { code: string; teams?: unknown }[] }).languages.find(
+          (language) => language.code === lang,
+        );
+      expect((await entry())?.teams).toEqual([
+        { ...coreSlug, core: true, kind: "ai" },
+        { ...otherSlug, core: false, kind: "va" },
+      ]);
+
+      who.role = "member";
+      who.id = member.id;
+      expect((await entry())?.teams).toEqual([{ ...otherSlug, core: false, kind: "va" }]);
+
+      who.id = admin.id;
+      expect((await entry())?.teams).toEqual([]);
+    } finally {
+      who.id = admin.id;
+      await dropTeam(a);
+      await dropTeam(b);
+      await member.cleanup();
+      await dropLang(lang);
+    }
+  });
+});
 
 describe("POST /api/languages", () => {
   it("adds a language, switched off, with one official team to hold its work", async () => {

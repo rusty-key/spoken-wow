@@ -1,6 +1,7 @@
 "use client";
 
 import { Chips } from "@/components/backstage/Tabs";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import type { PendingCounts } from "@/lib/contributions/pending";
 import { SECTIONS, type Section } from "@/lib/contributions/query";
@@ -23,6 +24,7 @@ export default function ContributionsTabs({
   names?: number;
 }) {
   const t = useUiText().pages;
+  const place = usePlace();
   return (
     <Chips
       label={t.sections}
@@ -31,7 +33,7 @@ export default function ContributionsTabs({
         ...SECTIONS.map((key) => ({
           value: key,
           label: t.tabs[key],
-          href: localeHref(lang, `/contributions/${key}`),
+          href: localeHref(place, `/contributions/${key}`),
           count: pending?.sections[key],
         })),
         ...(!hasObservedNames(lang)
@@ -40,7 +42,7 @@ export default function ContributionsTabs({
               {
                 value: "names",
                 label: t.tabs.names,
-                href: localeHref(lang, "/contributions/names"),
+                href: localeHref(place, "/contributions/names"),
                 count: names,
               },
             ]),

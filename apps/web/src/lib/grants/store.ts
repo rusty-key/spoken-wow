@@ -17,34 +17,38 @@ import { deleteMember, insertMembers } from "@/lib/teams/members";
 import { ownerOrAll, sharedLangs, teamOf, type TeamId } from "@/lib/teams/store";
 import { isLang, langName, type Lang } from "@/lib/lang";
 import { textByTeam } from "@/lib/languages/store";
-import { canGrant, isCapability, type Capability, type Grant, type Viewer } from "@/lib/permissions";
+import { canGrant, isCapability, type Capability, type Grant, type TeamKind, type Viewer } from "@/lib/permissions";
 
 /**
  * A team being deleted is left out: its members may do nothing in it while its packs come off
  * the channel. On the caller's client when given.
  */
 export async function grantsOf(userId: string, client?: Pick<ClientBase, "query">): Promise<Grant[]> {
-  const { rows } = await (client ?? db()).query<{ lang: string; capability: string }>(
-    `select "lang", 'text' as "capability" from "language_grant" where "userId" = $1
+  const { rows } = await (client ?? db()).query<{ lang: string; capability: string; kind: TeamKind | null }>(
+    `select "lang", 'text' as "capability", null as "kind" from "language_grant" where "userId" = $1
      union all
-     select m."lang", m."capability" from "team_member" m join "team" t on t."id" = m."teamId"
+     select m."lang", m."capability", t."kind" from "team_member" m join "team" t on t."id" = m."teamId"
       where m."userId" = $1 and t."deletingAt" is null
      order by "lang", "capability"`,
     [userId],
   );
-  return rows.flatMap(({ lang, capability }) => (isCapability(capability) ? [{ lang, capability }] : []));
+  return rows.flatMap(({ lang, capability, kind }) =>
+    isCapability(capability) ? [kind ? { lang, capability, teamKind: kind } : { lang, capability }] : [],
+  );
 }
 
 /** `userId`'s grants in `lang` that `team` holds, with `text`, which is in no team. */
 export async function grantsInTeam(userId: string, lang: Lang, team: TeamId | null): Promise<Grant[]> {
-  const rows = await query<{ capability: string }>(
-    `select 'text' as "capability" from "language_grant" where "userId" = $1 and "lang" = $2
+  const rows = await query<{ capability: string; kind: TeamKind | null }>(
+    `select 'text' as "capability", null as "kind" from "language_grant" where "userId" = $1 and "lang" = $2
      union all
-     select m."capability" from "team_member" m join "team" t on t."id" = m."teamId"
+     select m."capability", t."kind" from "team_member" m join "team" t on t."id" = m."teamId"
       where m."userId" = $1 and m."lang" = $2 and m."teamId" = $3 and t."deletingAt" is null`,
     [userId, lang, team],
   );
-  return rows.flatMap(({ capability }) => (isCapability(capability) ? [{ lang, capability }] : []));
+  return rows.flatMap(({ capability, kind }) =>
+    isCapability(capability) ? [kind ? { lang, capability, teamKind: kind } : { lang, capability }] : [],
+  );
 }
 
 /** Keyed on the user id, a string, which is what lets React's cache find it again. */
@@ -212,10 +216,11 @@ export async function refusedGrant(
   viewer: Viewer | null,
   capabilities: readonly Capability[],
   lang: Lang,
+  teamKind: TeamKind = "ai",
 ): Promise<Capability | null> {
   // canGrant reads whose text it is only for `text`.
   const byTeam = capabilities.includes("text") && (await textByTeam(lang));
-  return capabilities.find((capability) => !canGrant(viewer, capability, lang, byTeam)) ?? null;
+  return capabilities.find((capability) => !canGrant(viewer, capability, lang, byTeam, teamKind)) ?? null;
 }
 
 /**

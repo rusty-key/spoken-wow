@@ -73,6 +73,11 @@ export function db(): Pool {
  * rows are the whole answer, and it exists so code moved here from the zones app keeps
  * reading the way it did rather than growing a `.rows` at every call site.
  */
+/** A LIKE pattern for text containing `text`, its `%`, `_` and `\` matched as themselves. */
+export function containsPattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[],

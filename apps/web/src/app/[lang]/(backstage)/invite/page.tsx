@@ -58,11 +58,24 @@ export default async function Page() {
       </>
     );
   }
+  // Voice actors meet the agreement here, before anything is asked of them. Uploads still refuse
+  // without it, for actors who arrived any other way.
+  const records = invite && invite.state !== "revoked" && invite.state !== "expired" && invite.capabilities.includes("record");
   return (
     <main className="pt-6 pb-36">
       <Contained>
         <h1 className="mb-4 text-xl font-semibold">Invitation</h1>
         {body}
+        {records && (
+          <p className="text-muted-foreground mt-6 max-w-xl text-sm">
+            As a voice actor, you accept the{" "}
+            <Link href={localeHref(invite.lang, "/agreement")} className="text-foreground underline underline-offset-4">
+              voice actor agreement
+            </Link>{" "}
+            before your first upload. It says what the project may do with your recordings, that it never uses them for
+            AI, and how to leave.
+          </p>
+        )}
       </Contained>
     </main>
   );

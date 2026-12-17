@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { withLang, type Lang } from "@/lib/lang";
@@ -244,6 +244,7 @@ function Editor({
 }) {
   const t = useUiText().lexicon;
   const lang = useLang();
+  const place = usePlace();
   const [saved, setSaved] = useState<Saved>(initial);
   const [draft, setDraft] = useState<LexiconEntry[]>(initial.entries);
   // Identified by position, not by grapheme. A grapheme is editable, so keying the open row
@@ -424,7 +425,7 @@ function Editor({
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(withLang(lang, "/api/generation/lexicon"), {
+      const response = await fetch(withLang(place, "/api/generation/lexicon"), {
         method,
         headers: method === "PUT" ? { "Content-Type": "application/json" } : undefined,
         body: method === "PUT" ? JSON.stringify(draft) : undefined,

@@ -7,7 +7,7 @@ import InviteAccept from "./InviteAccept";
 
 const refresh = vi.fn();
 const signOut = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }), usePathname: () => "/" }));
 vi.mock("@/lib/auth-client", () => ({ signOut: (...args: unknown[]) => signOut(...args) }));
 
 const fetchMock = vi.fn();

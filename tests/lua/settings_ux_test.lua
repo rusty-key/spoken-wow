@@ -61,8 +61,8 @@ Expect("...and back down when subtitles return", typing.layoutY, subtitlesTop)
 local lit = Row(home, "Highlight Words")
 local words = env.Addon.db.profile.Transcript
 words.Typewriter = true; Options:UpdateRows()
-Expect("subtitles have Highlight Words, waiting while their words are typed out", tostring(Shown(lit)) .. " "
-    .. tostring(lit.layoutReason), "true " .. tostring(L.REASON_UNTYPED))
+Expect("subtitles keep Highlight Words while their words are typed out", tostring(Shown(lit)) .. " "
+    .. tostring(lit.layoutReason), "true nil")
 words.Typewriter = false; Options:UpdateRows()
 Expect("...and live with them shown whole", lit.layoutReason, nil)
 words.Typewriter = true; Options:UpdateRows()
@@ -157,7 +157,11 @@ Expect("voice only is a way of showing lines", env.Addon:PlayerStyle(), "none")
 Expect("...hides the window's settings", Shown(size), false)
 Expect("...and does not count as subtitles", Shown(Row(home, "Subtitle Size")), false)
 Expect("...nor shows words to type out", Shown(Row(home, "Type Words Out")), false)
-Expect("...nor leaves anything to lock in place", Shown(Row(home, "Lock Position")), false)
+Expect("...but its playback controls can be locked in place", Shown(Row(home, "Lock Position")), true)
+env.Addon.db.profile.Frame.PlaybackControl.Enabled = false; Options:UpdateRows()
+Expect("...and with them off nothing is left to lock", Shown(Row(home, "Lock Position")), false)
+Expect("...while the switch to turn them back on stays", Shown(Row(home, L.OPT_PLAYBACK_CONTROLS)), true)
+env.Addon.db.profile.Frame.PlaybackControl.Enabled = true; Options:UpdateRows()
 env.Addon:SetPlayerStyle("minimal"); Options:UpdateRows()
 Expect("choosing a window shows it again", env.Addon:PlayerStyle(), "minimal")
 
@@ -199,7 +203,7 @@ do
         subtitle = "Subtitle Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, subtitles' wheel note, Shadow Behind Words, "
             .. "Show Name and Title, Hide Portrait, Show Progress Bar, Sentences at Once, Auto-Scroll (subtitles), "
             .. "Highlight Words, Type Words Out, Type Out By",
-        none = "",
+        none = "Show Playback Controls, Lock Position, Shadow Behind Words, Show Progress Bar",
     }
     for _, style in ipairs({ "minimal", "classic", "subtitle", "none" }) do
         env.Addon:SetPlayerStyle(style); Options:UpdateRows()
@@ -214,13 +218,15 @@ do
         "Window Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, wheel note, Theme, Show Progress Bar, "
         .. "Rows at Once, Fit Window to Words, Auto-Scroll, Highlight Words, Type Words Out, Type Out By")
     chosen = "none"; Options:UpdateRows()
-    Expect("voice only shows no words' rows without DialogueUI: nothing of Spoken's is on screen", StyleRows(), "")
+    Expect("voice only shows its playback controls' rows without DialogueUI", StyleRows(),
+        "Show Playback Controls, Lock Position, Shadow Behind Words, Show Progress Bar")
     -- DialogueUI's own quest text is marked by them, whatever the style.
     local installed = Theme.Installed
     Theme.Installed = function() return true end
     Options:UpdateRows()
-    Expect("voice only, with DialogueUI installed, keeps the rows that mark DialogueUI's text", StyleRows(),
-        "Show Narrator, Quests, Gossip, Highlight Words, Type Words Out, Type Out By")
+    Expect("voice only, with DialogueUI installed, keeps its controls' rows and the rows that mark DialogueUI's text",
+        StyleRows(), "Show Playback Controls, Show Narrator, Quests, Gossip, Lock Position, Shadow Behind Words, Show Progress Bar, "
+        .. "Highlight Words, Type Words Out, Type Out By")
     Theme.Installed = installed
     Theme.Available, env.Addon.PlayerStyle = available, playerStyle
     words.Enabled, words.Typewriter, words.SubtitleScroll = saved[1], saved[2], saved[3]
@@ -950,6 +956,21 @@ do
         box.handlers.OnTextChanged(box)
         Expect("...which cannot be typed over", box:GetText(), "https://spoken.quest/discord")
     end
+end
+
+-- A team's donation page, from a pack the player has, follows Spoken's own links.
+do
+    env.Languages:Declare("deDE", "SpokenPlacesAudio_deDE_stimmen", { team = "stimmen", teamName = "Stimmen",
+        donation = "https://ko-fi.com/stimmen", donationName = "Stimmen" })
+    local rows = {}
+    env.Options:AddLinks({
+        Section = function() end,
+        Link = function(_, link) table.insert(rows, link); return {} end,
+    })
+    local last = rows[#rows]
+    Expect("a team's donation page is a link after Buy Me a Coffee", #rows == 7 and rows[6].title, "Buy Me a Coffee")
+    Expect("...named for the team", last and last.title, "Support Stimmen")
+    Expect("...holding its address", last and last.url, "https://ko-fi.com/stimmen")
 end
 
 ---------------------------------------------------------------- Classic Era

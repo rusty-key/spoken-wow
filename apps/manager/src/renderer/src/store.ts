@@ -338,8 +338,8 @@ export const StoreContext = Ctx
 
 /**
  * Loads the first snapshot and follows the main process's events; gives back the call that stops following them. A
- * catalog sent once the snapshot is in hand, while the statuses are still on their way, is newer than the snapshot's,
- * so the last such one is applied after it.
+ * catalog or sharing status sent once the snapshot is in hand, while the statuses are still on their way, is newer than
+ * the snapshot's, so the last such one is applied after it.
  */
 export function connect(
   a: ManagerApi,
@@ -349,6 +349,7 @@ export function connect(
   let alive = true
   let starting = false
   let late: CatalogUpdate | null = null
+  let lateSharing: SharingStatus | null = null
   const refetch = (gameId: string): void => {
     a.statuses(gameId)
       .then((list) => alive && dispatch({ type: 'statuses', gameId, list }))
@@ -374,6 +375,8 @@ export function connect(
         late = null
         snap.games.forEach((g) => refetch(g.id))
       }
+      // The start-up send often ends meanwhile when it finds nothing new; the snapshot's would leave it sending.
+      if (lateSharing) dispatch({ type: 'sharing', status: lateSharing })
       opts.ready()
     } catch (e) {
       starting = false
@@ -397,7 +400,10 @@ export function connect(
     }),
     a.onCommunityChanged((community) => dispatch({ type: 'community', community })),
     a.onUpdater((u) => dispatch({ type: 'updater', state: u })),
-    a.onSharing((status) => dispatch({ type: 'sharing', status })),
+    a.onSharing((status) => {
+      if (starting) lateSharing = status
+      dispatch({ type: 'sharing', status })
+    }),
     a.onContributorChanged((view) => dispatch({ type: 'contributor', view }))
   ]
   return () => {
@@ -416,7 +422,11 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     const disconnect = connect(api(), dispatch, {
       games: () => ref.current.games,
       route: parseHash,
-      ready: () => void actions.refreshContributor()
+      ready: () =>
+        void api()
+          .contributorStartView()
+          .then((view) => dispatch({ type: 'contributor', view }))
+          .catch((e: unknown) => dispatch({ type: 'contributorError', message: errorText(e) }))
     })
     const onHash = (): void => {
       const route = parseHash()

@@ -1,0 +1,27 @@
+/**
+ * A global admin's alone, in any language, AI or not: nothing brings the text back, and a team's
+ * grants cover editing its words, not erasing them.
+ */
+import { requireAdminSession } from "@/lib/generation/authz";
+import { langParam } from "@/lib/lang-server";
+import { deleteLine } from "@/lib/lines/delete";
+import { isSource } from "@/lib/sections";
+
+export const dynamic = "force-dynamic";
+
+export async function DELETE(request: Request) {
+  const { lang, denied: badLang } = await langParam(request);
+  if (badLang) return badLang;
+  const { session, denied } = await requireAdminSession();
+  if (denied) return denied;
+
+  const params = new URL(request.url).searchParams;
+  const source = params.get("source");
+  const lineId = params.get("lineId");
+  if (!isSource(source)) return Response.json({ error: "unknown source" }, { status: 400 });
+  if (!lineId) return Response.json({ error: "unknown line" }, { status: 404 });
+
+  const deleted = await deleteLine({ source, lineId, lang, by: session.user.id });
+  if (!deleted) return Response.json({ error: "unknown line" }, { status: 404 });
+  return Response.json(deleted);
+}

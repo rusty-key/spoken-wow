@@ -512,7 +512,7 @@ do
     Expect("V. team first: the team's pack is active", V:GetActiveAudioPack().addon, "SpokenPlacesAudio_deDE_stimmen")
     Expect("V. ...and plays its take", File(BOTH), "SpokenPlacesAudio_deDE_stimmen:st-valley")
     Expect("V. an area the team lacks comes from the plain pack", File(ONLY_ENGLISH), "SpokenPlacesAudio_deDE:de-senjin")
-    Expect("V. the team's pack is named for its team", V:GetAudioPackLabel(STIMMEN), "Deutsch · Stimmen")
+    Expect("V. the team's pack is named for its team", V:GetAudioPackLabel(STIMMEN), "Deutsch • Stimmen")
     Spoken:SetVoiceOrder({ "deDE" })
     Expect("V. plain German: the plain pack", File(BOTH), "SpokenPlacesAudio_deDE:de-valley")
     Expect("V. plain German: never the team's, even where only it has the area", File(SECOND), nil)

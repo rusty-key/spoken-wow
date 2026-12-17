@@ -108,6 +108,30 @@ export function spokenText(text) {
     .replace(ENTITY, (_, name) => ENTITIES[name]);
 }
 
+/** Where an aside opens or closes, until the line breaks are settled. Never in page text. */
+const ASIDE_EDGE = "\u0000";
+
+/**
+ * Narration form for a model that reads a page whole (fish.audio's S3): the page's own breaks
+ * kept, a blank line between paragraphs and a single newline where it breaks a line, so a
+ * heading, a salutation or a list item is heard to end. Any other whitespace is one space.
+ *
+ * An aside sits on a line of its own. Beside a break the page already has, the longer one
+ * stands, so an aside never turns a line break into a paragraph.
+ */
+export function spokenLines(text) {
+  return normaliseText(text)
+    .replace(NAME_PLACEHOLDER, " ")
+    .replace(ASIDE, (_, aside) => `${ASIDE_EDGE}${aside}${ASIDE_EDGE}`)
+    .replace(/[\s\u0000]+/g, (run) => {
+      const newlines = run.split("\n").length - 1;
+      if (newlines >= 2) return "\n\n";
+      return newlines === 1 || run.includes(ASIDE_EDGE) ? "\n" : " ";
+    })
+    .trim()
+    .replace(ENTITY, (_, name) => ENTITIES[name]);
+}
+
 /** Paragraphs kept, because spokenText's single flowing line reads badly on screen. */
 export function shownPage(text, lang) {
   return normaliseText(speakPlayerTokens(text, lang))
@@ -152,10 +176,12 @@ function wordsOf(text) {
  *
  * A page that already opens with its title (a gravestone's name, a treatise's <H1>) is left
  * as it is: prepending would read the same words twice in a row.
+ *
+ * `form` is spokenText or spokenLines, whichever the page is sent as.
  */
-export function spokenWithTitle(title, text) {
+export function spokenWithTitle(title, text, form = spokenText) {
   const heading = spokenText(title);
-  const page = spokenText(text);
+  const page = form(text);
   if (wordsOf(page).startsWith(wordsOf(heading))) return page;
   return `${heading}${SENTENCE_END.test(heading) ? "" : "."}\n${page}`;
 }

@@ -12,14 +12,14 @@ import { recordActivity } from "@/lib/activity/store";
 import { db, inTransaction, query } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { isOtherTeam } from "@/lib/grants/store";
-import { langName } from "@/lib/lang";
+import { langName, localeHref, type Lang } from "@/lib/lang";
 import { adminEmails, SITE } from "@/lib/site";
 import { isUuid } from "@/lib/uuid";
 
 import { TeamError } from "./admin";
 import { requestLangName as nameOf } from "./branch-text";
 import { afterFounded, foundTeam, languageBranch, memberRefusal, type Branch, type Settings } from "./found";
-import type { TeamId } from "./store";
+import { teamPlace, type TeamId } from "./store";
 
 export type RequestState = "pending" | "approved" | "rejected" | "withdrawn";
 
@@ -99,7 +99,7 @@ export async function createRequest(userId: string, input: NewRequest): Promise<
     `${request.email} asked for a team called ${request.teamName} in ${language} (${request.lang}).`,
     ...(request.note ? ["", `Their note: ${request.note}`] : []),
     "",
-    `Review it here: ${SITE}/admin/teams`,
+    `Review it here: ${SITE}/back/teams`,
   ].join("\n");
   // The request is saved by now: a failed lookup costs the admins their email, not the requester the request.
   const addresses = await adminEmails().catch((error: unknown) => {
@@ -219,7 +219,7 @@ export async function approveRequest(
     [
       `Your request for the team ${row.teamName} in ${nameOf(row)} was approved. You are its admin.`,
       "",
-      `Start here: ${SITE}/admin?lang=${row.lang}`,
+      `Start here: ${SITE}${localeHref(await teamPlace(row.lang as Lang, founded.teamId), "/admin")}`,
     ].join("\n"),
   );
   return withBranch((await read(id))!);

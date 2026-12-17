@@ -10,7 +10,7 @@
  * readables have `id`, `file` and a `state` - so the reading is done once, here, rather than in
  * a row that would silently render an empty panel if it reached for the wrong pair.
  */
-import { BASE_LANG, withLang, type Lang } from "@/lib/lang";
+import { withLang, type Place } from "@/lib/lang";
 import { noApiKeyMessage } from "@/lib/no-api-key";
 import type { ResultLine as BookLine } from "@/lib/readables/search";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
@@ -82,12 +82,12 @@ export function reportTargetOf(source: Source, line: SourceLine): string | null 
 }
 
 /** The section's search, narrowed to the one line a report is about. */
-export function searchPath(source: Source, lineId: string, lang: Lang = BASE_LANG): string {
-  return withLang(lang, `/api/${source}/search?${new URLSearchParams({ line: lineId, limit: "1" })}`);
+export function searchPath(place: Place, source: Source, lineId: string): string {
+  return withLang(place, `/api/${source}/search?${new URLSearchParams({ line: lineId, limit: "1" })}`);
 }
 
-export function regeneratePath(source: Source, lang: Lang = BASE_LANG): string {
-  return withLang(lang, `/api/${source}/regenerate`);
+export function regeneratePath(place: Place, source: Source): string {
+  return withLang(place, `/api/${source}/regenerate`);
 }
 
 /**
@@ -97,11 +97,11 @@ export function regeneratePath(source: Source, lang: Lang = BASE_LANG): string {
  * those words rather than reading as a failure of the line.
  */
 export async function regenerateLine(
+  place: Place,
   source: Source,
   lineId: string,
-  lang: Lang = BASE_LANG,
 ): Promise<{ version: number } | { error: string }> {
-  const response = await fetch(regeneratePath(source, lang), {
+  const response = await fetch(regeneratePath(place, source), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ lineId }),
@@ -140,15 +140,15 @@ export function fileOf(source: Source, line: SourceLine): string {
  * change - and without this the browser replays the take that was just overwritten.
  */
 export function detailOf(
+  place: Place,
   source: Source,
   line: SourceLine,
   version?: number,
-  lang: Lang = BASE_LANG,
 ): LineDetail {
-  if (source === "quests") return questDetail(line as QuestLine, version, lang);
-  if (source === "places") return zoneDetail(line as ZoneLine, version, lang);
-  if (source === "bosses") return bossDetail(line as BossLine, version, lang);
-  return bookDetail(line as BookLine, version, lang);
+  if (source === "quests") return questDetail(line as QuestLine, version, place);
+  if (source === "places") return zoneDetail(line as ZoneLine, version, place);
+  if (source === "bosses") return bossDetail(line as BossLine, version, place);
+  return bookDetail(line as BookLine, version, place);
 }
 
 /** The live take was made from text that has since changed. */
@@ -156,8 +156,8 @@ export function isStale(source: Source, line: SourceLine): boolean {
   return source === "quests" ? (line as QuestLine).stale : (line as ZoneLine | BookLine | BossLine).state === "stale";
 }
 
-function audio(source: Source, path: string, version: number | undefined, lang: Lang): string {
-  return withLang(lang, `/api/${source}/audio/${path}${version === undefined ? "" : `?v=${version}`}`);
+function audio(source: Source, path: string, version: number | undefined, place: Place): string {
+  return withLang(place, `/api/${source}/audio/${path}${version === undefined ? "" : `?v=${version}`}`);
 }
 
 /**
@@ -180,7 +180,7 @@ export function speakerOf(
   };
 }
 
-function questDetail(line: QuestLine, version: number | undefined, lang: Lang): LineDetail {
+function questDetail(line: QuestLine, version: number | undefined, place: Place): LineDetail {
   return {
     heading: line.questTitle ?? line.npcName,
     headingHref:
@@ -191,12 +191,12 @@ function questDetail(line: QuestLine, version: number | undefined, lang: Lang): 
     // The override when there is one: it is what the next take will say, and a panel that
     // showed the corpus text would report a rewrite as having changed nothing.
     text: line.override ?? line.text,
-    audioSrc: line.hasAudio ? audio("quests", line.audioPath, version, lang) : null,
+    audioSrc: line.hasAudio ? audio("quests", line.audioPath, version, place) : null,
     lineId: line.lineId,
   };
 }
 
-function zoneDetail(line: ZoneLine, version: number | undefined, lang: Lang): LineDetail {
+function zoneDetail(line: ZoneLine, version: number | undefined, place: Place): LineDetail {
   return {
     heading: line.name,
     headingHref: null,
@@ -205,12 +205,12 @@ function zoneDetail(line: ZoneLine, version: number | undefined, lang: Lang): Li
     aside: line.zoneName,
     stale: isStale("places", line),
     text: line.text,
-    audioSrc: line.state === "missing" ? null : audio("places", `${line.file}.mp3`, version, lang),
+    audioSrc: line.state === "missing" ? null : audio("places", `${line.file}.mp3`, version, place),
     lineId: line.id,
   };
 }
 
-function bookDetail(line: BookLine, version: number | undefined, lang: Lang): LineDetail {
+function bookDetail(line: BookLine, version: number | undefined, place: Place): LineDetail {
   return {
     heading: line.title,
     headingHref: null,
@@ -219,12 +219,12 @@ function bookDetail(line: BookLine, version: number | undefined, lang: Lang): Li
     aside: `page ${line.pageNumber} of ${line.pageCount}`,
     stale: isStale("readables", line),
     text: line.text,
-    audioSrc: line.state === "missing" ? null : audio("readables", `${line.file}.mp3`, version, lang),
+    audioSrc: line.state === "missing" ? null : audio("readables", `${line.file}.mp3`, version, place),
     lineId: line.id,
   };
 }
 
-function bossDetail(line: BossLine, version: number | undefined, lang: Lang): LineDetail {
+function bossDetail(line: BossLine, version: number | undefined, place: Place): LineDetail {
   return {
     heading: line.name,
     headingHref: null,
@@ -235,7 +235,7 @@ function bossDetail(line: BossLine, version: number | undefined, lang: Lang): Li
     text: line.text,
     // A take of a story since withdrawn would play words the panel no longer shows.
     audioSrc:
-      line.text === null || line.state === "missing" ? null : audio("bosses", `${line.file}.mp3`, version, lang),
+      line.text === null || line.state === "missing" ? null : audio("bosses", `${line.file}.mp3`, version, place),
     lineId: line.id,
   };
 }

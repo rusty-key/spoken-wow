@@ -2,6 +2,68 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## 3.15.0 — 2026-12-17
+
+- **Voice Only shows playback buttons, as the subtitles do, while a line plays.** Drag them anywhere,
+  or turn them off under Voice Only in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
+- **Play resumes a paused line from its sentence,** in the Compendium and the quest log, and Skip
+  Backward replays the line it cut from its start. *([rusty-key](https://github.com/rusty-key))*
+- **Subtitles Only types in step with the voice and highlights words as it types.** Turn off
+  Highlight Words to hide the highlight. *([anon1231823](https://github.com/anon1231823))*
+- **Playback History lists every line this session played, and a click copies its report link.**
+  Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
+- **Places only the minimap names, such as Crusader's Outpost in Tirisfal Glades, play their story and count as found.**
+  *([AstroCat00](https://github.com/AstroCat00))*
+- **With MapUtils' One map zoomed in, clicking an area on the world map opens its story and the right area lights up.**
+  *([AstroCat00](https://github.com/AstroCat00))*
+- **Spoken tells you in chat when a guildmate or groupmate has a newer voice pack.**
+  Hide it under Contribute & Report.
+  *([anon1231823](https://github.com/anon1231823))*
+- **Other addons can pause a line after a sentence and play it from one,** with
+  `Spoken:GetSentences`, `Spoken:HoldAfter` and `Spoken:PlayFromSentence`.
+  *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
+  Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
+- **With Stop When Window Closes on, a quest's progress text keeps reading on the reward page in
+  DialogueUI and Immersion.** *([vlex26](https://github.com/vlex26))*
+- **Other addons can take a line out of the queue, and have the gates asked again,** with
+  `Spoken:Remove` and `Spoken:Recheck`. *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can follow, read and stop a book from their own book window or library,** with
+  `Spoken:GetBookPage`, `Spoken:ReadBookFrom` and `Spoken:FindBook`. *([Nearyn](https://github.com/Nearyn))*
+
+## 3.14.0 — 2026-12-08
+
+- **NPCs you have talked to stay quiet after a login without the realm's name,** and the greetings
+  heard and settings changed since are kept. *([ThoWie187](https://github.com/ThoWie187))*
+- **Subtitles no longer turn the page at three dots (...) mid-sentence.**
+  *([Golden007-prog](https://github.com/Golden007-prog))*
+- **Book pages with your name in them, such as page 1 of Trevan's Weapon Notes, are read aloud.**
+  *([AstroCat00](https://github.com/AstroCat00))*
+- **Spoken loads on Retail (Midnight):** the player, its settings and the minimap button. No Retail
+  voice packs exist yet. *([rusty-key](https://github.com/rusty-key))*
+- **The game's Toggle Sound key (Ctrl+S) mutes Spoken too,** and pressing it again brings Spoken back.
+  *([rusty-key](https://github.com/rusty-key))*
+- **A team's voice pack you haven't added is named once in chat,** with a link to Language in Spoken's
+  settings, where adding it makes it play. *([rusty-key](https://github.com/rusty-key))*
+- **Spoken starts folded in Settings, AddOns, like other addons.** With the controller UI on, its pages
+  are still listed under it. *([anon1231823](https://github.com/anon1231823))*
+- **Links in Spoken's settings include the donation page of each team whose voice packs you have,**
+  after Buy Me a Coffee. *([rusty-key](https://github.com/rusty-key))*
+- **The dots between names in Spoken's windows show on Russian clients again.**
+  *([anon1231823](https://github.com/anon1231823))*
+- **In DialogueUI's book view, the dots before Stopped and the waiting count show again.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **The Compendium's list shows the professions window's background on Forever.**
+  *([Nucabe](https://github.com/Nucabe))*
+- **Addon authors can ship content packs:** an addon marked `X-Spoken-Content` brings dungeons, bosses, books
+  and places through `Spoken:RegisterContent(section, data)`, merged with Spoken's own. *([rusty-key](https://github.com/rusty-key))*
+- **Other addons' quest trackers and quest logs can follow Show Play Button,** through
+  `Spoken:ShowsPlayButtons(place)` and `PLAY_BUTTONS_SWITCHED`. *([rusty-key](https://github.com/rusty-key))*
+- For feature addons: `Spoken:GetQueue`, `Spoken:AddGate` and `Spoken:WordMarks` are now Public.
+  *([Nearyn](https://github.com/Nearyn))*
+- For feature addons: `Spoken:NewSettingsDB` sets up AceDB settings that stay under the character's
+  realm. *([ThoWie187](https://github.com/ThoWie187))*
+
 ## 3.13.2 — 2026-11-27
 
 - **Help choose the next English voices:** Spoken links to spoken.quest/listen in chat when you log in.

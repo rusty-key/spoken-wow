@@ -9,7 +9,8 @@
  * The accepts are the matching tab's own: a contribution's Accept, or a correction's Accept (a
  * fix of the wording picked, the closest until another is) and Accept as new line (another
  * wording beside them). Each stores the text as a contribution, and the report is answered
- * Fixed with it.
+ * Fixed with it. A fix refused only for the player tokens it drops offers the corrections tab's
+ * Accept without them, for a line that has them where the game prints words of its own.
  */
 import Link from "@/components/LocaleLink";
 import { useEffect, useState } from "react";
@@ -21,6 +22,7 @@ import { Marked } from "@/components/CorrectionTable";
 import { LiteButton } from "@/components/LiteControls";
 import { wordDiff } from "@/lib/contributions/compare";
 import { explorerHref } from "@/lib/links";
+import type { WordingPick } from "@/lib/contributions/correction";
 import type { CorrectionAccept, ReportContribution as Answer } from "@/lib/reports/contribute";
 import { contributeReport, reportContribution } from "@/lib/reports/client";
 import type { Report } from "@/lib/reports/reports";
@@ -33,12 +35,16 @@ export default function ReportContribution({
   report: Report;
   onFixed: (report: Report) => void;
 }) {
-  const t = useUiText().reports;
+  const ui = useUiText();
+  const t = ui.reports;
   const [answer, setAnswer] = useState<Answer | { error: string } | null>(null);
   /** The wording a correction is set against, where one other than the closest was picked. */
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  /** Why the last accept was refused, and the fix to send again without the tokens it would drop. */
+  const [refusal, setRefusal] = useState<{ message: string; retry?: { pick: WordingPick; drops: string[] } } | null>(
+    null,
+  );
 
   useEffect(() => {
     let live = true;
@@ -56,7 +62,9 @@ export default function ReportContribution({
     const outcome = await contributeReport(report.id, how);
     setBusy(false);
     if ("error" in outcome) {
-      setRefusal(outcome.error);
+      const pick = "as" in how ? undefined : how.pick;
+      const retry = pick && outcome.dropped.length > 0 ? { pick, drops: outcome.dropped } : undefined;
+      setRefusal({ message: outcome.error, retry });
       return;
     }
     setRefusal(null);
@@ -70,6 +78,11 @@ export default function ReportContribution({
   const chosen = state.kind === "changed" ? (picked ?? state.closest) : 0;
   const wording = state.kind === "changed" ? state.wordings[chosen] : null;
   const diff = wording ? wordDiff(wording.before, answer.text) : null;
+  // Only for the wording on show: the tokens a fix drops depend on which one it replaces.
+  const retry =
+    refusal?.retry && wording && refusal.retry.pick.lineId === wording.lineId && refusal.retry.pick.variant === wording.variant
+      ? refusal.retry
+      : undefined;
 
   return (
     <div className="mt-2 flex flex-col gap-2 rounded border p-2">
@@ -143,6 +156,16 @@ export default function ReportContribution({
               >
                 {t.accept}
               </LiteButton>
+              {retry ? (
+                <LiteButton
+                  variant="accept"
+                  disabled={busy}
+                  title={fill(ui.corrections.acceptWithoutHow, { tokens: retry.drops.join(", ") })}
+                  onClick={() => void accept({ pick: retry.pick, drops: retry.drops })}
+                >
+                  {fill(ui.corrections.acceptWithout, { tokens: retry.drops.join(", ") })}
+                </LiteButton>
+              ) : null}
               {wording && report.source === "quests" ? (
                 <LiteButton
                   variant="accept"
@@ -158,7 +181,7 @@ export default function ReportContribution({
         </div>
       ) : null}
 
-      {refusal ? <p className="text-destructive">{refusal}</p> : null}
+      {refusal ? <p className="text-destructive">{refusal.message}</p> : null}
     </div>
   );
 }

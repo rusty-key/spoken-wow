@@ -105,10 +105,10 @@ export default function UserTable({
   }
 
   const grant = (userId: string, email: string, lang: Lang, capabilities: Capability[]) =>
-    saving(userId, () => giveGrants(email, lang, capabilities));
+    saving(userId, () => giveGrants({ lang, team: null }, email, capabilities));
 
   const revoke = (userId: string, lang: Lang, capability: Capability) =>
-    void saving(userId, () => takeGrant(userId, lang, capability));
+    void saving(userId, () => takeGrant({ lang, team: null }, userId, capability));
 
   async function changeRole(userId: string, role: Role) {
     setPendingId(userId);

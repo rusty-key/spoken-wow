@@ -1,10 +1,8 @@
 // A line kept as sentence pieces: a folder, <file>/01.ogg, 02.ogg ..., where its clip would be
-// <file>.ogg, played back to back so a paused line resumes from its sentence
-// (apps/web/src/lib/takes/pieces.ts cuts them, addons/Spoken/SoundQueue.lua plays them).
+// <file>.ogg, played back to back so a paused line resumes from its sentence.
 //
-// scripts/audio/sounds.mjs writes the folders and, beside the pack rather than in it, the pieces'
-// lengths. A lookup lists `pieces` for a line only where its folder is on disk, so a line the
-// release shipped whole (no pieces, or a team-deleted piece) never names pieces it lacks.
+// Piece lengths go beside the pack, not in it. A lookup lists `pieces` for a line only where its
+// folder is on disk, so a line the release shipped whole never names pieces it lacks.
 
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";

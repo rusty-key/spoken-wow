@@ -187,6 +187,25 @@ local NOTE = "Many tribes claim that it is a gift to be blessed with the aptitud
 stub.ShowPage({ title = "Simple Note", number = 1, text = NOTE })
 Expect("a class letter with the reader's class in it is found", B:PageOnScreen(), 2441)
 
+-- A page only a sound pack has, with the reader's name in it: the pack keys it on the page with
+-- its tokens, and the corpus has no copy for the words around the name to be found by.
+local NOTES = "%s,\nOld Fire-Eye is a magical creature of the night, and as such, we require a magical weapon that is also of the night."
+local NOTES_PAGE = "nd75d5efa-790e-4682-a477-1199f6ec2c3a"
+_G.SpokenReadablesAudioPacks = { SpokenReadablesAudio = { version = 1, addon = "SpokenReadablesAudio",
+    language = "enUS", pages = { [NOTES_PAGE] = { file = NOTES_PAGE, len = 2 } },
+    extraIndex = { ["Trevan's Weapon Notes"] = { [1] = { [B:ChecksumOf(string.format(NOTES, "$N"))] = NOTES_PAGE } } } } }
+world.playerName = "Torno"
+stub.ShowPage({ title = "Trevan's Weapon Notes", number = 1, text = string.format(NOTES, "Torno") })
+Expect("a pack's own page with the reader's name in it is found", B:PageOnScreen(), NOTES_PAGE)
+local ORDERS = "Greetings, %s. The Shattered Hand wants you, as a %s, to watch the road."
+local ORDERS_PAGE = "n0b6c1f9e-3a52-4c1d-9e07-6f2a8d4b7c11"
+SpokenReadablesAudioPacks.SpokenReadablesAudio.pages[ORDERS_PAGE] = { file = ORDERS_PAGE, len = 2 }
+SpokenReadablesAudioPacks.SpokenReadablesAudio.extraIndex["Orders"] = { [1] = { [B:ChecksumOf(string.format(ORDERS, "$N", "$c"))] = ORDERS_PAGE } }
+world.playerClass = "Warrior"
+stub.ShowPage({ title = "Orders", number = 1, text = string.format(ORDERS, "Torno", "warrior") })
+Expect("...and one with the name and the class in lower case", B:PageOnScreen(), ORDERS_PAGE)
+_G.SpokenReadablesAudioPacks = nil
+
 world.playerName, world.playerClass, world.playerRace, world.unitSex = "Torno", "Warrior", "Orc", 3
 Expect("a caption filled in for this character, as the page shows it",
     B:FillPlayerTokens("Greetings, $gbrother:sister;. Tell me, $c, have you met $N the $r?"),

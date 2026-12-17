@@ -12,6 +12,20 @@ _G.SpokenPlaces = SpokenPlaces
 -- A value the game hands over as a secret, in an instance or in combat, reads as nil.
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
+--- The area the player stands in, or "". Forever leaves GetSubZoneText() blank in places only
+--- its minimap names (Crusader's Outpost). Elsewhere the minimap names the zone, the neighbouring
+--- zone at its edge, or the instance, so only a name this map's lore lists counts.
+function SpokenPlaces:CurrentSubZone()
+	local sub = NotSecret(GetSubZoneText())
+	if (sub and sub ~= "") or not GetMinimapZoneText then return sub end
+	local inside = IsInInstance and NotSecret((IsInInstance()))
+	if inside ~= false then return sub end
+	local mini = NotSecret(GetMinimapZoneText())
+	local mapID = self:GetPlayerMapID()
+	if not mini or mini == "" or not mapID or not self:GetSubzoneLore(mapID, mini) then return sub end
+	return mini
+end
+
 -- C_AddOns is the modern home of GetAddOnMetadata; the global is the older one.
 -- Reading through whichever exists costs a line and removes a whole class of
 -- load-time failure on a client this addon has not been run on.
@@ -239,7 +253,15 @@ function SpokenPlaces:Picture(mapID, key)
 	local picture = pictures and pictures[key or ""]
 	if not picture or self:Get("showPictures") == false then return nil end
 	local folder = [[Interface\AddOns\Spoken_Places\Textures\Pictures\]]
-	return folder .. picture[1], folder .. "Mask" .. picture[2]
+	-- A content pack's picture is in its own folder; the masks are always Places' own.
+	return (picture.folder or folder) .. picture[1], folder .. "Mask" .. picture[2]
+end
+
+--- A content pack's pictures, laid over Places' own once its data files have run.
+function SpokenPlaces:TakeContentPictures()
+	if not (Spoken and Spoken.ApplyContent) then return end
+	self.pictures = self.pictures or {}
+	Spoken:ApplyContent("places", { pictures = self.pictures })
 end
 
 function SpokenPlaces:GetLore(mapID)
@@ -697,6 +719,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == ADDON_NAME then
 			InitConfig()
+			SpokenPlaces:TakeContentPictures()
 			self:UnregisterEvent("ADDON_LOADED")
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" then
@@ -839,7 +862,7 @@ local function CmdStatus()
 	-- Report the subzone the player is standing in. This exercises the same
 	-- name-keyed lookup the map click uses, without needing the map open, so a
 	-- name mismatch can be spotted just by walking around.
-	local subZone = NotSecret(GetSubZoneText())
+	local subZone = SpokenPlaces:CurrentSubZone()
 	if subZone and subZone ~= "" then
 		local subEntry, key = SpokenPlaces:GetSubzoneLore(playerMap, subZone)
 		local raw = SpokenPlaces:NormaliseAreaKey(subZone)
@@ -883,7 +906,7 @@ local function CurrentAudioTarget()
 		return nil, nil
 	end
 
-	local subZone = NotSecret(GetSubZoneText())
+	local subZone = SpokenPlaces:CurrentSubZone()
 	if subZone and subZone ~= "" then
 		local entry, key, storyMapID = SpokenPlaces:GetSubzoneLore(resolved, subZone)
 		if entry then
@@ -1176,7 +1199,7 @@ SlashCmdList["SPOKENPLACES"] = function(msg)
 		-- ever and is otherwise untestable without rolling a fresh alt.
 		local areaName = (msg or ""):match("^%s*%S+%s+(.-)%s*$")
 		if not areaName or areaName == "" then
-			areaName = NotSecret(GetSubZoneText())
+			areaName = SpokenPlaces:CurrentSubZone()
 			if not areaName or areaName == "" then
 				areaName = NotSecret(GetZoneText())
 			end

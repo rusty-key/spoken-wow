@@ -47,18 +47,19 @@ import { execFileSync } from "node:child_process";
 import { constants, existsSync, readdirSync } from "node:fs";
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mjs";
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
-import { archiveOf, encodesOf, ENCODING_PROFILE, sourceOf } from "../lib/archives.mjs";
+import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
-import { releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
+import { recordedDir } from "./acted.mjs";
+import { packProfile, releaseClipsSql } from "../../pipelines/lib/release-team.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
 import { CURRENT_TEXT_SQL, NAMED_QUESTS_SQL, currentLines, currentTextFor, namedBy } from "./relevant.mjs";
 
@@ -101,11 +102,13 @@ if (!database) {
   console.error("LOCAL_DB is not set");
   process.exit(1);
 }
+// The team's: its encodings are the ones a pointer names, and the ones a local encode makes.
+const profile = packProfile(database, lang);
 
 function psql(sql) {
   return execFileSync(
     "psql",
-    [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${ENCODING_PROFILE}`, "-f", "-"],
+    [database, "-tA", "-F", "\t", "-v", `source=${section}`, "-v", `lang=${lang}`, "-v", `profile=${profile}`, "-f", "-"],
     { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   )
     .split("\n")
@@ -129,41 +132,47 @@ if (pieces && psql(`select to_regclass('take_pieces') is not null`)[0] !== "t") 
 }
 const piecesColumns = pieces
   ? `coalesce(array_to_json(p."encodedSha256s")::text, ''), coalesce(array_to_json(p."bytes")::text, ''),
-     coalesce(array_to_json(p."lengthsSec")::text, '')`
-  : `'', '', ''`;
+     coalesce(array_to_json(p."lengthsSec")::text, ''),
+     ${inTeamBucket("encodings", `any(p."encodedSha256s")`)}`
+  : `'', '', '', 'false'`;
+// Only a take is cut into pieces; a recording sharing its hash would otherwise take them.
 const piecesJoin = pieces
-  ? `left join "take_pieces" p on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = :'profile'`
+  ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = :'profile'`
   : "";
 
 // A quests file carries its extension and the other two do not; the archive directory is the file
 // without it either way.
 const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
-                             coalesce(array_to_json(t."wordTimes")::text, ''), coalesce(t."sha256", ''),
+                             coalesce(t."wordTimes"::text, ''), coalesce(t."sha256", ''),
                              coalesce(e."encodedSha256", ''), coalesce(e."bytes"::text, ''), coalesce(e."durationSec"::text, ''),
-                             coalesce(to_json(t."shownText")::text, ''),
-                             ${inTeamBucket("takes", `t."sha256"`)}, ${inTeamBucket("encodings", `e."encodedSha256"`)},
-                             t."version", ${piecesColumns}
-                        from "take" t
+                             coalesce(t."shownText"::text, ''),
+                             case when t."recorded" then ${inTeamBucket("recordings", `t."sha256"`)} else ${inTeamBucket("takes", `t."sha256"`)} end,
+                             ${inTeamBucket("encodings", `e."encodedSha256"`)},
+                             t."version", ${piecesColumns}, t."recorded"
+                        from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
                         left join "take_encoding" e
-                          on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = :'profile'
+                          on e."source" = :'source' and e."sha256" = t."sha256" and e."profile" = :'profile'
                         ${piecesJoin}
-                       where t."source" = :'source' and t."lang" = :'lang' and t."isCurrent"
-                         -- the release's team, else the one with plain packs, so a build outside a release reads what it always did
-                         and t."teamId" = ${releaseTeamSql(`:'lang'`)}
                        order by t."file"`);
 
-// A live take's archive path: its bucket object, or the take's own directory (its file without
-// the extension) holding the archive file. Blank when the take's clip was never kept.
+// A live clip's archive path: its bucket object, or its own directory (a take's file without the
+// extension, a recording's recordedDir) holding the archive file. Blank when the take's clip was
+// never kept.
 const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
-    pieceShas, pieceBytes, pieceLengths] = row.split("\t");
+    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
   // Two or more: a take recorded "whole" has none, and ships as one file.
   const split = pieceShas ? JSON.parse(pieceShas) : [];
+  const archived = recorded === "t"
+    ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
+    : sourceOf("takes", sha256, name ? join(prefix, stem, name) : "");
   return {
-    file, stem, sha256, archived: sourceOf("takes", sha256, name ? join(prefix, stem, name) : ""), times,
+    file, stem, sha256, archived, times,
     encodedSha256, bytes, durationSec, shownText: shownText ? JSON.parse(shownText) : null,
     teamTake: teamTake === "true", teamEncoding: teamEncoding === "true", version: Number(version),
+    // Kept apart from the whole clip's: a team's bucket can hold pieces cut after it was encoded in ours.
+    teamPieces: teamPieces === "true",
     pieces: split.length >= 2
       ? split.map((sha, i) => ({ sha, bytes: JSON.parse(pieceBytes)[i], length: Number(JSON.parse(pieceLengths)[i]) }))
       : null,
@@ -182,12 +191,9 @@ async function placesShipped() {
 // Bosses carry the live bosses' takes only, the ones bosses/build-lookup.mjs lists: a retired
 // boss keeps its take, and shipping it would be a clip no entry points at.
 function bossesShipped() {
-  const files = new Set(psql(`select t."file" from "take" t
+  const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
                                 join "boss" b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
-                               where t."source" = :'source' and t."lang" = :'lang' and t."isCurrent"
-                                 -- the release's team, else the one with plain packs, so a build outside a release reads what it always did
-                                 and t."teamId" = ${releaseTeamSql(`:'lang'`)}
-                                 and not b."retired"`));
+                               where not b."retired"`));
   return (stem) => files.has(stem);
 }
 const relevant =
@@ -323,7 +329,7 @@ async function writeEncodingPointers(pointed) {
   if (gone.size) console.warn(`  ${gone.size} live takes left out: their team deleted the Ogg from its bucket, e.g. ${[...gone][0]}`);
   // A team-kept piece its team deleted ships its line whole, as it was before it was cut.
   const whole = new Set();
-  await eachParallel(pointed.filter((take) => take.pieces && take.teamEncoding && !gone.has(take.file)), async (take) => {
+  await eachParallel(pointed.filter((take) => take.pieces && take.teamPieces && !gone.has(take.file)), async (take) => {
     for (const { sha } of take.pieces) {
       const res = await fetchRetrying(`${archiveBase(process.env.SPOKEN_ARCHIVE_URL)}encodings/${sha}`, (u) => fetch(u, { method: "HEAD" }));
       if (res.status === 404) return void whole.add(take.file);
@@ -375,7 +381,7 @@ if (process.env.SPOKEN_CLIP_POINTERS) {
   // A take kept in its team's own bucket is reached only through a site's /api/archive/, which
   // finds each object wherever it is kept. Our bucket's own address answers 404 for it, which reads
   // as the team's deletion: Places, Readables and Bosses would stop on it, and quests ship it silent.
-  const teamKept = live.filter((take) => take.teamTake || take.teamEncoding);
+  const teamKept = live.filter((take) => take.teamTake || take.teamEncoding || take.teamPieces);
   if (teamKept.length && !throughSite(process.env.SPOKEN_ARCHIVE_URL)) {
     console.error(
       `error: ${teamKept.length} live takes are kept in their team's own bucket, e.g. ${teamKept[0].file}, which only a ` +
@@ -402,7 +408,7 @@ if (process.env.SPOKEN_CLIP_POINTERS) {
   process.exit(0);
 }
 
-const encodes = section === "quests" ? null : encodesOf(section);
+const encodes = section === "quests" ? null : encodesOf(section, lang, profile);
 const kept = live.filter((take) => take.archived);
 if (encodes && kept.length && !(await haveEncoders())) {
   console.error("error: encoding the clips needs ffmpeg and oggenc on PATH (brew install ffmpeg vorbis-tools)");
@@ -426,7 +432,7 @@ await eachParallel(kept, async ({ stem, archived, sha256 }) => {
     return;
   }
   try {
-    await copyFile(await cachedOgg(source, encodes, sha256), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
+    await copyFile(await cachedOgg(source, encodes, sha256, profile), join(paths.out, `${stem}.ogg`), constants.COPYFILE_FICLONE);
   } catch (error) {
     // Collected rather than thrown, so the other encoders finish and every bad master is named.
     failed.push(`${stem} (${sha256 || source}): ${error.message}`);
@@ -438,6 +444,8 @@ await eachParallel(kept, async ({ stem, archived, sha256 }) => {
 if (section === "quests") {
   await writeWordTimes();
   await writeTakeText();
+  // package-audio.sh encodes quests' clips, in the profile named here unless told another.
+  await writeFile(join(paths.out, "encoding.txt"), `${profile}\n`);
 }
 
 console.log(`${section}: ${copied} clips in ${paths.out.slice(ROOT.length + 1)}`);

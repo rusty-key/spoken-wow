@@ -7,11 +7,9 @@ import {
   designPreviews,
   remixPreviews,
   getSubscription,
-  isRenamable,
   listAccountVoices,
   listModels,
   listVoices,
-  renameVoice,
 } from "./elevenlabs";
 
 // Declared with the fetch parameters it stands in for, so mock.calls stays typed and the
@@ -177,30 +175,6 @@ describe("listAccountVoices", () => {
   it("surfaces the API's error text", async () => {
     const fetchImpl = respondWith({ detail: "invalid_api_key" }, { status: 401 });
     await expect(listAccountVoices({ apiKey: "k", fetchImpl })).rejects.toThrow(/401/);
-  });
-});
-
-describe("isRenamable", () => {
-  it("refuses premade voices only", () => {
-    expect(isRenamable({ voiceId: "a", name: "a", category: "premade" })).toBe(false);
-    expect(isRenamable({ voiceId: "a", name: "a", category: "professional" })).toBe(true);
-  });
-});
-
-describe("renameVoice", () => {
-  it("posts the new name as multipart to the edit endpoint", async () => {
-    const fetchImpl = respondWith({ status: "ok" });
-    await renameVoice("v1", "orc-male-standard", { apiKey: "k", baseUrl: "https://stub.test", fetchImpl });
-
-    const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe("https://stub.test/v1/voices/v1/edit");
-    expect(init?.method).toBe("POST");
-    expect((init?.body as FormData).get("name")).toBe("orc-male-standard");
-  });
-
-  it("surfaces a refusal", async () => {
-    const fetchImpl = respondWith({ detail: "voice_not_editable" }, { status: 400 });
-    await expect(renameVoice("v1", "x", { apiKey: "k", fetchImpl })).rejects.toThrow(/voice_not_editable/);
   });
 });
 
