@@ -859,10 +859,31 @@ end
 ---@return boolean stopped  whether a speaking clip was cut off
 function SoundQueue:RecheckGates(source)
     local head = self.sounds[1]
-    if not head or head.source ~= source or not head.nextSoundTimer or not self:GetHeldReason(head) then
+    if not head or head.source ~= source then
         return false
     end
-    StopKeeping(head)
+    return self:Recheck()
+end
+
+--- Ask `gate`, or every gate without one, about the clip speaking, then let a clip they let go
+--- play. Only the caller's gate for another addon: the others promised a line already speaking
+--- that it plays on.
+---@param gate function?
+---@return boolean stopped  whether a speaking clip was cut off
+function SoundQueue:Recheck(gate)
+    local head = self.sounds[1]
+    local held
+    if head and head.nextSoundTimer then
+        if gate then held = Ask(gate, head) else held = self:GetHeldReason(head) end
+    end
+    -- A clip the client gave no handle to stop talks on, and the next would start over it.
+    if not held or not self:CanBePaused() then
+        self:Advance()
+        return false
+    end
+    -- Quiet: the clip stays queued, and a source told it stopped ends what follows it, such as
+    -- a book's pages still to come.
+    StopKeeping(head, true)
     -- Nothing of ours is speaking now. Advance mutes again if something else starts.
     self:MuteGameDialogue(nil)
     self:Advance()
