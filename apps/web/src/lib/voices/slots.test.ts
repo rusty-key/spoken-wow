@@ -50,51 +50,83 @@ describe("slots", () => {
 
   it("counts the lines only that language has, and the ones it has yet to translate", async () => {
     // A type of its own, on koKR's roster alone, speaking a line English never had and an
-    // English line koKR has not translated.
+    // English line koKR has not translated, which English keeps for a second content patch.
+    // A third line koKR has translated but cannot voice counts nowhere, though English can.
     const type = "tkokronly";
     const npcId = 2_090_000_001;
     const lineId = `q:${npcId}:accept`;
     const untranslated = `q:${npcId}:complete`;
-    await asSystem.query(`insert into "race" ("key") values ($1)`, [type]);
-    await asSystem.query(
-      `insert into "voice" ("name", "race", "gender", "teamId") values ($1, $1, '', team_of_lang('koKR'))`,
-      [type],
-    );
-    await asSystem.query(
-      `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed")
-       values ('creature', $1, $2, null, null, 'moderator', true)`,
-      [npcId, type],
-    );
-    await asSystem.query(
-      `insert into "quest_line"
-         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
-          "questTitle", "fileName", "text", "originalText", "generatable")
-       values ($1, 0, 'koKR', 1, true, 'contributed', 'accept', $2, '시험 퀘스트', $3, '늑대 가죽 여섯 장을 가져오게.',
-               '늑대 가죽 여섯 장을 가져오게.', true)`,
-      [lineId, npcId, `${npcId}-accept`],
-    );
-    await asSystem.query(
-      `insert into "quest_line_speaker"
-         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
-       values ($1, 0, 'koKR', $2, 'creature', $2, '시험 화자', $3, '', null, $3)`,
-      [lineId, npcId, type],
-    );
-    await asSystem.query(
-      `insert into "quest_line"
-         ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
-          "questTitle", "fileName", "text", "originalText", "generatable")
-       values ($1, 0, 'enUS', 1, true, 'extracted', 'complete', $2, 'A Test Quest', $3, 'Well done.',
-               'Well done.', true)`,
-      [untranslated, npcId, `${npcId}-complete`],
-    );
-    await asSystem.query(
-      `insert into "quest_line_speaker"
-         ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
-       values ($1, 0, 'enUS', $2, 'creature', $2, 'Test Speaker', $3, '', null, $3)`,
-      [untranslated, npcId, type],
-    );
-    const lineIds = [lineId, untranslated];
+    const unvoiceable = `q:${npcId}:progress`;
+    const lineIds = [lineId, untranslated, unvoiceable];
     try {
+      await asSystem.query(`insert into "race" ("key") values ($1)`, [type]);
+      await asSystem.query(
+        `insert into "voice" ("name", "race", "gender", "teamId") values ($1, $1, '', team_of_lang('koKR'))`,
+        [type],
+      );
+      await asSystem.query(
+        `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed")
+         values ('creature', $1, $2, null, null, 'moderator', true)`,
+        [npcId, type],
+      );
+      await asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+            "questTitle", "fileName", "text", "originalText", "generatable")
+         values ($1, 0, 'koKR', 1, true, 'contributed', 'accept', $2, '시험 퀘스트', $3, '늑대 가죽 여섯 장을 가져오게.',
+                 '늑대 가죽 여섯 장을 가져오게.', true)`,
+        [lineId, npcId, `${npcId}-accept`],
+      );
+      await asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+         values ($1, 0, 'koKR', $2, 'creature', $2, '시험 화자', $3, '', null, $3)`,
+        [lineId, npcId, type],
+      );
+      await asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+            "questTitle", "fileName", "text", "originalText", "generatable")
+         values ($1, 0, 'enUS', 1, true, 'extracted', 'complete', $2, 'A Test Quest', $3, 'Well done.',
+                 'Well done.', true)`,
+        [untranslated, npcId, `${npcId}-complete`],
+      );
+      await asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+         values ($1, 0, 'enUS', $2, 'creature', $2, 'Test Speaker', $3, '', null, $3)`,
+        [untranslated, npcId, type],
+      );
+      await asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+            "questTitle", "fileName", "text", "originalText", "generatable")
+         values ($1, 1, 'enUS', 1, true, 'extracted', 'complete', $2, 'A Test Quest', $3, 'Well done.',
+                 'Well done.', true)`,
+        [untranslated, npcId, `${npcId}-complete`],
+      );
+      await asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+         values ($1, 1, 'enUS', $2 + 1, 'creature', $2, 'Test Speaker', $3, '', null, $3)`,
+        [untranslated, npcId, type],
+      );
+      await asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+            "questTitle", "fileName", "text", "originalText", "generatable")
+         values ($1, 0, 'enUS', 1, true, 'extracted', 'progress', $2, 'A Test Quest', $3, 'Any luck?',
+                 'Any luck?', true),
+                ($1, 0, 'koKR', 1, true, 'contributed', 'progress', $2, '시험 퀘스트', $3, '$X 찾았나?',
+                 '$X 찾았나?', false)`,
+        [unvoiceable, npcId, `${npcId}-progress`],
+      );
+      await asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+         values ($1, 0, 'enUS', $2 + 2, 'creature', $2, 'Test Speaker', $3, '', null, $3)`,
+        [unvoiceable, npcId, type],
+      );
       const slot = (await slots("koKR")).find((s) => s.name === type);
       expect(slot).toEqual({ name: type, lineCount: 2, npcCount: 1 });
     } finally {

@@ -10,7 +10,7 @@
  * a path segment. Same reasoning as isSafeAudioPath in range.ts.
  */
 import type { CorpusLine } from "@/lib/corpus";
-import { BASE_LANG, type Lang } from "@/lib/lang";
+import type { Lang } from "@/lib/lang";
 import { memoOn } from "@/lib/memo";
 import { corpus } from "@/lib/quests/catalogue";
 import { hasNarration, NARRATOR_VOICE } from "@/lib/generation/narration";
@@ -49,7 +49,7 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
 
   for (const line of corpusLines) {
     if (hasNarration(line.text) && line.voice !== NARRATOR_VOICE) count(NARRATOR_VOICE, line.npcId);
-    if (line.generatable) count(line.voice, line.npcId);
+    if (line.generatable || awaitsTranslation(line)) count(line.voice, line.npcId);
   }
 
   return roster.voiceNames.map((name) => ({
@@ -59,29 +59,32 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * A line this language has yet to translate is not generatable, yet its voice will speak it once
+ * it is. One whose NPC has no type has no voice to speak it.
+ */
+function awaitsTranslation(line: CorpusLine): boolean {
+  return line.skipReason === "untranslated" && line.race !== "";
+}
+
 const slotsKey = Symbol.for("spoken.voice-slots");
 
 /**
- * English's lines, translated or not, and the lines only this language has. The language's own
- * corpus alone would drop every line it has yet to translate, as none of them is generatable.
+ * The language's own corpus, not English's: it voices every line with this language's roster,
+ * splits a moment the way this language's text does, and lists a line once however many
+ * content patches English keeps it for.
  *
- * Tied to the catalogues' own arrays rather than memoised forever: the counts come from the
+ * Tied to the catalogue's own array rather than memoised forever: the counts come from the
  * lines, and the lines are a table now -- an edit that moves a line to another voice moves
  * the counts with it. Per roster too, as each team's is its own instance.
  */
 export async function slots(lang: Lang): Promise<VoiceSlot[]> {
-  const english = (await corpus()).lines;
-  const own = lang === BASE_LANG ? english : (await corpus(lang)).lines;
+  const lines = (await corpus(lang)).lines;
   // A voice an admin just added is a slot before any line speaks in it.
   const roster = await loadRoster(lang);
-  const perEnglish = memoOn(slotsKey, own, () => new WeakMap<readonly CorpusLine[], WeakMap<Roster, VoiceSlot[]>>());
-  let perRoster = perEnglish.get(english);
-  if (!perRoster) perEnglish.set(english, (perRoster = new WeakMap()));
+  const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
   let value = perRoster.get(roster);
-  if (!value) {
-    const lines = own === english ? english : [...english, ...own.filter((line) => !line.english)];
-    perRoster.set(roster, (value = voiceSlots(lines, roster)));
-  }
+  if (!value) perRoster.set(roster, (value = voiceSlots(lines, roster)));
   return value;
 }
 
