@@ -169,6 +169,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @spoken/web typecheck
+      - run: node --test deploy/web/bin/*.test.mjs
       # Without them the encoding, reference and recording suites skip themselves.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg vorbis-tools
       # Several suites run against a real Postgres on purpose: the invariants they protect

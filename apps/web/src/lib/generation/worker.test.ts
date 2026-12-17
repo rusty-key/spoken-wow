@@ -744,27 +744,27 @@ describe("per-owner queues", () => {
 });
 
 describe("stop()", () => {
-  it("hands a claim already in flight back to the queue rather than starting it", async () => {
-    const batch = await seed(1);
-
-    // Holds the real claimNext round trip in flight so the test can land stop() in the
-    // exact window the fix closes: after a claim has started, before it has resolved.
+  /** Holds the real claimNext round trip in flight, so a test can act after a claim has started and before it resolves. */
+  function holdClaim(): { claimStarted: Promise<void>; releaseClaim: () => void } {
     let resolveClaimStarted!: () => void;
     const claimStarted = new Promise<void>((resolve) => {
       resolveClaimStarted = resolve;
     });
-    let releaseClaim!: () => void;
+    let release!: () => void;
     const realClaimNext = queue.claimNext;
     vi.spyOn(queue, "claimNext").mockImplementation(async (leaseMs) => {
       resolveClaimStarted();
       await new Promise<void>((resolve) => {
-        releaseClaim = resolve;
+        release = resolve;
       });
       return realClaimNext(leaseMs);
     });
+    return { claimStarted, releaseClaim: () => release() };
+  }
 
+  function countingWorker(isLeader: () => boolean): { worker: ReturnType<typeof startWorker>; calls: () => number } {
     let regenerateCalls = 0;
-    const worker = startWorker(() => true, {
+    const worker = startWorker(isLeader, {
       apiKeyFor: KEYED,
       budget: async () => 1,
       regenerate: { quests: async () => {
@@ -772,6 +772,13 @@ describe("stop()", () => {
         return OK;
       } },
     });
+    return { worker, calls: () => regenerateCalls };
+  }
+
+  it("hands a claim already in flight back to the queue rather than starting it", async () => {
+    const batch = await seed(1);
+    const { claimStarted, releaseClaim } = holdClaim();
+    const { worker, calls } = countingWorker(() => true);
 
     await claimStarted;
     // running is still empty here - the claim has not resolved - so stop() has nothing
@@ -786,7 +793,23 @@ describe("stop()", () => {
     await until(async () => (await statesOf(batch)).pending === 1);
 
     expect(worker.inFlight()).toBe(0);
-    expect(regenerateCalls).toBe(0);
+    expect(calls()).toBe(0);
+  });
+
+  it("hands back a claim that resolves after the lead has passed on", async () => {
+    const batch = await seed(1);
+    const { claimStarted, releaseClaim } = holdClaim();
+    let leading = true;
+    const { worker, calls } = countingWorker(() => leading);
+
+    await claimStarted;
+    leading = false;
+    releaseClaim();
+
+    await until(async () => (await statesOf(batch)).pending === 1);
+    await worker.stop();
+
+    expect(calls()).toBe(0);
   });
 
   it("awaits a job whose regenerate call is genuinely in flight before resolving", async () => {
