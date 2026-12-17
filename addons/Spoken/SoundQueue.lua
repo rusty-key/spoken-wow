@@ -1076,6 +1076,11 @@ function SoundQueue:PlayNow(clip, source)
     if not clip then
         return false
     end
+    -- Play on the line paused at its sentence goes on from it, as Resume does, even where a new
+    -- line would be refused: the player paused it, so it was allowed to play.
+    if self:IsPaused() and clip == self:GetCurrentSound() then
+        return self:ResumeQueue()
+    end
     -- A reason, so a Play button clicked by hand says why nothing happened.
     local refused = WhyRefused(source, clip)
     if refused then

@@ -668,6 +668,17 @@ Q:StopQueue()
 Expect("...and Replay once stopped", Q:PlayState(line), "replay")
 
 Fresh()
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+stub.Advance(3.0)
+Q:PauseQueue()
+-- What WhyRefused reads, set alone: switching the part off for real would drop its lines.
+env.Addon.db.profile.Parts[quests.key] = false
+Expect("Play on a line paused at its sentence goes on from it, though a new line would be refused",
+    tostring(Q:PlayNow(line, quests)) .. " " .. world.played[#world.played], "true " .. Piece(line, 2))
+env.Addon.db.profile.Parts[quests.key] = nil
+
+Fresh()
 stub.FireEvent("PLAYER_LOGIN")
 line = H.Clip({ pieces = "2 3 1.5" })
 quests:Enqueue(line)
@@ -676,9 +687,12 @@ Q:PauseQueue()
 local printed = {}
 local print0 = _G.print
 _G.print = function(text) printed[#printed + 1] = text end
-env.Addon:SetPlayerStyle("none")
-quests:Enqueue(H.Clip())
+local queued = pcall(function()
+    env.Addon:SetPlayerStyle("none")
+    quests:Enqueue(H.Clip())
+end)
 _G.print = print0
+Expect("...queued without an error", queued, true)
 Expect("a line queued while paused names /sp resume, not Replay",
     tostring((printed[#printed] or ""):find(env.L.PAUSED_REMINDER, 1, true) ~= nil), "true")
 

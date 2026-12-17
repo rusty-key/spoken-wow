@@ -150,7 +150,7 @@ local LOG_LOOK = { top = 28, right = 28, titleSize = 20, oneLine = true, backpla
 	noFace = true }
 
 -- What Play does on a story's page: the story `target` ({ mapID, key }) where a pack reads it, Stop
--- while it is read and Replay once stopped, as every Play of the Compendium's (SpokenCompendium.PlayState).
+-- while it is read, Play while paused and Replay once stopped.
 local PLAY = {
 	has = function(target) return SpokenPlaces:IsVoiceEnabled() and SpokenPlaces:HasAudio(target[1], target[2]) end,
 	find = function(target) return SpokenPlaces:LoreClip(target[1], target[2]) end,
