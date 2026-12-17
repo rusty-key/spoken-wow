@@ -155,9 +155,8 @@ Z.selected = nil
 Click()
 Expect("without OpenMap the panel already tells the zone shown: nothing is chosen", Z.selected, nil)
 
--- MapUtils' One map, zoomed: it scales the canvas itself and the ScrollContainer still divides by
--- the scale it last knew, so its normalized cursor points elsewhere. As the client: the canvas's left
--- edge is in its own scaled units, and the container's cursor is in the map's.
+-- MapUtils' One map, zoomed: it scales the canvas itself, and the ScrollContainer still divides by
+-- the scale it last knew. As in the client, the canvas's edges are in its own scaled units.
 local canvas = { scale = 2, width = 1000, height = 700, left = 50, top = 400 }
 container.currentScale = 1
 container.Child = {
@@ -188,6 +187,8 @@ local _, hx = Z:CursorArea()
 Expect("...and the highlight finds the same spot", hx, 0.15)
 canvas.scale, container.currentScale, canvas.left = 1, 1, 100
 Expect("not zoomed, the same spot as the client's", select(2, Z:CursorArea()), (container:GetNormalizedCursorPosition()))
+canvas.scale, container.currentScale = 2, 2
+Expect("zoomed by the client itself, the same spot as the client's", select(2, Z:CursorArea()), (container:GetNormalizedCursorPosition()))
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll places map click tests passed")

@@ -12,29 +12,18 @@ local _, SpokenPlaces = ...
 -- about half the view.
 local MIN_ZOOM = 4.5
 
--- MapUtils' One map zooms by scaling the canvas (ScrollContainer.Child:SetScale) without telling the
--- ScrollContainer, and its GetNormalizedCursorPosition divides by the scale it was told. Zoomed in,
--- the highlight lit another area and a click opened the wrong one or none. The canvas's own scale
--- is right whoever zoomed it.
-local function CanvasScale(container)
-	local ok, scale = pcall(container.Child.GetScale, container.Child)
-	if ok and type(scale) == "number" and not (issecretvalue and issecretvalue(scale)) and scale > 0 then
-		return scale
-	end
-	return nil
-end
-
 local function Clamp01(v)
 	return v < 0 and 0 or (v > 1 and 1 or v)
 end
 
---- The cursor on the world map's canvas (0..1), as the ScrollContainer's
---- GetNormalizedCursorPosition but with the scale the canvas is drawn at.
+--- The cursor on the world map's canvas (0..1). MapUtils' One map zooms by scaling the canvas
+--- without telling the ScrollContainer, whose GetNormalizedCursorPosition then divides by a stale
+--- scale and points at another area. The canvas's own scale is right whoever zoomed it.
 function SpokenPlaces:NormalizedCursor(container)
-	local child = container and container.Child
-	local scale = child and container.GetCursorPosition and CanvasScale(container)
+	local child = container.Child
+	local scale = child and child:GetScale()
 	local left, top = child and child:GetLeft(), child and child:GetTop()
-	if not (scale and left and top) then
+	if not (scale and scale > 0 and left and top) then
 		return container:GetNormalizedCursorPosition()
 	end
 	local cx, cy = container:GetCursorPosition()
