@@ -21,6 +21,7 @@ import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 
 import { LOCK_NAMESPACE } from "./lock";
+import { builtFor, newerMigrations } from "./migrations";
 
 export const QUEUE_LOCK_KEY = "regeneration-queue";
 
@@ -63,6 +64,26 @@ export async function release(client: PoolClient, key: string): Promise<void> {
   await client.query("select pg_advisory_unlock($1, hashtext($2))", [LOCK_NAMESPACE, key]);
 }
 
+let warned: string | null = null;
+
+/**
+ * Whether this build is as new as the database. A worker pm2 has lost track of keeps its old
+ * release through every reload, and leading the queue it fails every job that newer data breaks
+ * for it. A build that cannot say what it ships counts as stale.
+ */
+export async function buildIsCurrent(client: PoolClient): Promise<boolean> {
+  const newest = builtFor();
+  const newer = newest ? await newerMigrations(client, newest) : [];
+  const why = !newest
+    ? "this build does not say which migrations it ships"
+    : newer.length > 0
+      ? `the database has ${newer.at(-1)}, newer than this build's ${newest}`
+      : null;
+  if (why && why !== warned) console.error(`regeneration queue: not leading, ${why}`);
+  warned = why;
+  return why === null;
+}
+
 export type Leader = {
   /** Whether this process currently leads. Read by the worker before every claim. */
   held(): boolean;
@@ -79,9 +100,15 @@ export type Leader = {
  * already draining.
  */
 export function startLeader(
-  options: { key?: string; retryMs?: number; heartbeatMs?: number } = {},
+  options: {
+    key?: string;
+    retryMs?: number;
+    heartbeatMs?: number;
+    current?: (client: PoolClient) => Promise<boolean>;
+  } = {},
 ): Leader {
   const key = options.key ?? QUEUE_LOCK_KEY;
+  const current = options.current ?? buildIsCurrent;
   const retryMs = options.retryMs ?? 5_000;
   const heartbeatMs = options.heartbeatMs ?? 10_000;
 
@@ -108,13 +135,14 @@ export function startLeader(
     const gen = generation;
     try {
       if (leading) {
-        const stillOk = await stillHeld(client!, key);
+        // Checked while leading too: a deploy migrates under a leader that pm2 may never replace.
+        const stillOk = (await stillHeld(client!, key)) && (await current(client!));
         if (gen !== generation) return;
         if (!stillOk) await standDown();
       } else {
         if (!client) client = await db().connect();
         if (gen !== generation) return;
-        const acquired = await tryAcquire(client, key);
+        const acquired = (await current(client)) && (await tryAcquire(client, key));
         if (gen !== generation) return;
         leading = acquired;
         // Holding an idle connection out of the pool to lose the race every five seconds is

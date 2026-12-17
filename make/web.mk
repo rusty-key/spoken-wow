@@ -55,7 +55,7 @@ store: ## Print the /mnt/voice setup (run it on the droplet as root)
 	@cat deploy/web/store.sh
 
 deploy-scripts: require-droplet ## Install deploy/web/bin + ecosystem.config.js on the droplet
-	$(RSYNC) -a -e "$(SSH)" deploy/web/bin/ $(DROPLET):$(REMOTE_ROOT)/bin/
+	$(RSYNC) -a --exclude "*.test.mjs" -e "$(SSH)" deploy/web/bin/ $(DROPLET):$(REMOTE_ROOT)/bin/
 	$(RSYNC) -a -e "$(SSH)" deploy/web/ecosystem.config.js $(DROPLET):$(REMOTE_ROOT)/shared/
 	$(SSH) $(DROPLET) 'chmod +x $(REMOTE_ROOT)/bin/*.sh'
 	@echo "==> installed"

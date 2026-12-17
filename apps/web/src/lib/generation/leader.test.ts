@@ -121,6 +121,39 @@ describe("startLeader", () => {
     expect([a.held(), b.held()].filter(Boolean)).toHaveLength(1);
   });
 
+  describe("a build older than the database", () => {
+    const newer = "9999_newer_than_this_build.sql";
+
+    async function migrateAhead(): Promise<void> {
+      await db().query(`insert into "schema_migrations" ("name") values ($1) on conflict do nothing`, [newer]);
+    }
+
+    afterEach(async () => {
+      await db().query(`delete from "schema_migrations" where "name" = $1`, [newer]);
+    });
+
+    it("does not lead", async () => {
+      await migrateAhead();
+      const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50 });
+      leaders.push(leader);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(leader.held()).toBe(false);
+      expect(await tryAcquire(await contender(), key)).toBe(true);
+    });
+
+    it("stands down when a deploy migrates past it", async () => {
+      const leader = startLeader({ key, retryMs: 20, heartbeatMs: 20 });
+      leaders.push(leader);
+      await until(() => leader.held());
+
+      await migrateAhead();
+      await until(() => !leader.held());
+
+      expect(await tryAcquire(await contender(), key)).toBe(true);
+    });
+  });
+
   it("releases the lock on stop so a new contender can take it", async () => {
     const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50 });
     leaders.push(leader);

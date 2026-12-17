@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { discordRedirects } from "./src/lib/discord";
+import { newestMigrationIn } from "./src/lib/generation/migrations";
 import { localeRedirects, localeRewrites } from "./src/lib/locale-routes";
 import { pageSections } from "./src/lib/page-sections";
 import { sectionRedirects } from "./src/lib/section-routes";
@@ -39,10 +40,19 @@ const spokenVersion = fs.existsSync(spokenToc)
   ? (fs.readFileSync(spokenToc, "utf8").match(/^## Version:\s*(\S+)/m)?.[1] ?? "")
   : "";
 
+// The newest migration this build was made for: a process the database has moved past must not
+// lead the regeneration queue (lib/generation/leader.ts), and a pruned release has no
+// migrations/ left to read.
+const newestMigration = newestMigrationIn(path.join(__dirname, "migrations")) ?? "";
+
 const config: NextConfig = {
   // The page sections are baked in: the standalone bundle has no src/app/[lang] to read, and
   // the languages route refuses a code that a case-insensitive rewrite would take for a section.
-  env: { NEXT_PUBLIC_SPOKEN_VERSION: spokenVersion, SPOKEN_PAGE_SECTIONS: pageSections().join(",") },
+  env: {
+    NEXT_PUBLIC_SPOKEN_VERSION: spokenVersion,
+    SPOKEN_PAGE_SECTIONS: pageSections().join(","),
+    SPOKEN_NEWEST_MIGRATION: newestMigration,
+  },
 
   // The corpus and the audio store are read at runtime through node:fs, never bundled,
   // so they need no asset config. See src/lib/paths.ts for how they are located.

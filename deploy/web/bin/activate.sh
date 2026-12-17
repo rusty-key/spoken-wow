@@ -59,6 +59,10 @@ ln -s "$TARGET" "$ROOT/current.new"
 mv -T "$ROOT/current.new" "$ROOT/current" 2>/dev/null \
   || mv -h "$ROOT/current.new" "$ROOT/current"
 
+# A worker pm2 lost track of survives every reload with its old release (bin/pm2-strays.mjs).
+# Before the reload, so this deploy's own outgoing workers are not mistaken for one.
+PM2="$PM2" node "$ROOT/bin/pm2-strays.mjs" spoken || echo "activate: could not check for stray workers" >&2
+
 # startOrReload covers both the first deploy and the steady state. --update-env forces pm2
 # to re-read the config instead of reusing its cached resolution of the old symlink target.
 #

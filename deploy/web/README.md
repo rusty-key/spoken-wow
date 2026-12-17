@@ -285,8 +285,8 @@ names the host.
 3. **Boot that exact artifact in CI** and hit `/api/search`, the stylesheet, and a real
    sign-up. This catches a broken bundle before it can replace a working release.
 4. `rsync` it to `releases/<utc-stamp>-<sha>/`.
-5. `activate.sh` — `migrate.sh`, then the atomic symlink swap, then
-   `pm2 startOrReload --update-env`.
+5. `activate.sh` — `migrate.sh`, then the atomic symlink swap, then a sweep for stray workers
+   (`bin/pm2-strays.mjs`), then `pm2 startOrReload --update-env`.
 6. Smoke check on the droplet; **on failure it rolls back automatically** and fails the job.
 7. `prune.sh 5`.
 
@@ -904,6 +904,11 @@ lazily. The release queue's tick is apart from it: at boot on the droplet, in pm
   a `next start` someone is poking at is likely to be the explorer page's own poll. The
   advisory lock is what makes this safe — one leader, whichever it is — but nothing confines
   the queue to the droplet except custody of the database URL.
+- **A process older than the database never leads.** Each build records its newest migration
+  (`next.config.ts`), and a process whose database has applied a newer one stands down
+  (`src/lib/generation/leader.ts`), logging `regeneration queue: not leading`. A worker pm2
+  lost track of once led for six hours on a release that predated the evening's deploys, and
+  failed 3,684 jobs (#1431).
 
 To see what it is doing without the UI:
 
@@ -962,5 +967,10 @@ interrupted batch waits.
   `Cannot find module 'styled-jsx/package.json'`.
 - **The droplet is the only copy of the audio, not a backup.** Keep the real backup
   wherever it is today.
+- **pm2 can lose a worker and leave it running.** When a reload or a memory restart cannot
+  kill the outgoing worker, pm2 drops it from its list while it keeps serving its old release,
+  and `pm2.log` repeats `AXM MONITOR Unknown id _old_<n>` every second. `activate.sh` stops
+  such a worker before each reload; between deploys, look for that log line. The script reaches
+  the droplet through `make web-deploy-scripts`, not through a deploy.
 - **`pm2 save` runs on every activate**, which is what lets pm2's systemd unit resurrect the
   app after a reboot. Nothing is saved until the first successful deploy.
