@@ -141,14 +141,15 @@ function readerFact(fields: Record<string, string>, key: string): string | undef
 
 /**
  * The name whole and by any one part ("Valaas Dawnsight" is greeted "Valaas"), as written and in
- * capitals. A name in Han is Forever's "main sub": the client writes only the main name into a
- * line, so the sub name is never a swap (it would only take itself out of ordinary text).
+ * capitals. A name in Han is Forever's "main sub": a line writes the main name, a page may write
+ * it whole, and the sub name alone would only take itself out of ordinary text.
  */
 function nameWords(name: string | undefined): string[] {
   if (!name) return [];
   if (hasHan(name)) {
-    const main = name.trim().split(/\s+/)[0];
-    return main ? [main] : [];
+    const whole = name.trim();
+    const main = whole.split(/\s+/)[0];
+    return main === whole ? [whole] : [whole, main];
   }
   return [name, name.toUpperCase()].flatMap((form) => {
     const parts = form.split(/\s+/).filter((part) => part && part !== form);

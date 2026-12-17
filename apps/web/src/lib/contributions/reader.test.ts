@@ -172,6 +172,7 @@ describe("a Chinese class or race word on a page", () => {
       "暴風城的木頭。你好，$N。",
     );
     expect(detemplated(shown("你好，风。", { reader: " 风 木 " }))).toBe("你好，$N。");
+    expect(detemplated(shown("你好，风 木！", reader))).toBe("你好，$N！");
   });
 
   it("takes the strict boundary on a zhTW page too", () => {

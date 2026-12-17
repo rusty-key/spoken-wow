@@ -332,8 +332,8 @@ end
 --- The words a text may write the player's name as: the name whole or any one part of it ("Valaas
 --- Dawnsight" is greeted "Valaas"), as written and in capitals, as the client writes it into some
 --- pages ("GRIMBALOR,"). For the caller to swap for $N with ReplaceWord, among its other swaps in
---- order of length. A name in Han is Forever's "main sub": the client writes only the main name
---- into a line, so the sub name is never a swap.
+--- order of length. A name in Han is Forever's "main sub": a line writes the main name, a page may
+--- write it whole, and the sub name alone would only take itself out of ordinary text.
 ---@param name string|nil  UnitName("player")
 ---@return string[]
 function Contribute:NameWords(name)
@@ -342,7 +342,12 @@ function Contribute:NameWords(name)
         return words
     end
     if HasHan(name) then
-        words[1] = name:match("%S+") or name
+        local whole = name:match("^%s*(.-)%s*$")
+        local main = whole:match("%S+")
+        words[1] = whole
+        if main and main ~= whole then
+            words[2] = main
+        end
         return words
     end
     for _, form in ipairs({ name, Upper(name) }) do

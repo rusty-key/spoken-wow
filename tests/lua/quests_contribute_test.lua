@@ -330,6 +330,8 @@ do
     Expect("a Forever main name is swapped between punctuation, not inside a word",
         SpokenEnv.Spoken.Contribute:Detemplate("暴风城的木头和死木部族。你好，风。"),
         "暴风城的木头和死木部族。你好，$N。")
+    Expect("a page that writes the Forever name whole takes all of it",
+        SpokenEnv.Spoken.Contribute:Detemplate("你好，风 木！"), "你好，$N！")
     world.playerName = "風 木"
     Expect("...in 繁體 too",
         SpokenEnv.Spoken.Contribute:Detemplate("暴風城的木頭。你好，風。"),
