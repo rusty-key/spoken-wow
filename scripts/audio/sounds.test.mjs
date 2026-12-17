@@ -256,7 +256,7 @@ test("a release whose takes are in a team's own bucket needs a site's archive ro
   }
 });
 
-test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a folder of pointers", { skip }, async () => {
+test("a release ships a quests line cut into pieces as a folder of pointers, and SPOKEN_PIECES=0 ships it whole", { skip }, async () => {
   const { sql, lit } = seed;
   const encoded = "d".repeat(64);
   const [first, second] = ["e".repeat(64), "f".repeat(64)];
@@ -270,7 +270,7 @@ test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a fol
   const build = (pieces) => {
     const env = {
       PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
-      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, ...(pieces ? { SPOKEN_PIECES: "1" } : {}),
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, ...(pieces ? {} : { SPOKEN_PIECES: "0" }),
     };
     return promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
   };
@@ -278,7 +278,7 @@ test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a fol
     await build(false);
     const [stem] = Object.keys(JSON.parse(readFileSync(join(out, "durations.json"), "utf8")));
     assert.match(readFileSync(join(out, `${stem}.ogg`), "utf8"), new RegExp(`encodings/${encoded} 10`));
-    assert.throws(() => readFileSync(join(out, "pieces.json")), "no pieces unless asked for");
+    assert.throws(() => readFileSync(join(out, "pieces.json")), "no pieces when turned off");
 
     await build(true);
     assert.throws(() => readFileSync(join(out, `${stem}.ogg`)), "the line's file is a folder");
@@ -301,7 +301,7 @@ test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a fol
   }
 });
 
-test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, its lengths beside the pack", { skip }, async () => {
+test("a readables page cut into pieces ships as a folder, its lengths beside the pack", { skip }, async () => {
   const { sql, lit } = seed;
   const [first, second] = ["1".repeat(64), "2".repeat(64)];
   encoded("readables", B_SHA);
@@ -312,7 +312,7 @@ test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, it
   const sounds = join(ROOT, "build", "readables", lang, "Sounds");
   try {
     const env = {
-      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id, SPOKEN_PIECES: "1",
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
       SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`,
     };
     await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], { env });
@@ -321,8 +321,8 @@ test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, it
     assert.equal(readFileSync(join(sounds, "b-1", "02.ogg"), "utf8"), `spoken-clip-pointer encodings/${second} 3\n`);
     assert.deepEqual(readPieceLengths("readables", lang), { "b-1": "1 .4" });
 
-    // Without SPOKEN_PIECES the page is one clip again, and the last run's lengths are gone.
-    delete env.SPOKEN_PIECES;
+    // With SPOKEN_PIECES=0 the page is one clip again, and the last run's lengths are gone.
+    env.SPOKEN_PIECES = "0";
     await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], { env });
     assert.deepEqual(readdirSync(sounds).sort(), [".from-takes", "b-1.ogg"]);
     assert.deepEqual(readPieceLengths("readables", lang), {});
@@ -358,7 +358,7 @@ test("a quests line whose team deleted a piece from its own bucket ships whole, 
   const out = join(ROOT, "build", "quests", lang, "audio");
   try {
     const env = {
-      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id, SPOKEN_PIECES: "1",
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
       SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/api/archive/`,
     };
     await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });

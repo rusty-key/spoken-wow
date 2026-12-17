@@ -33,12 +33,11 @@
 // pack built without its clips on this machine. A pointer names the take's encoding, the Ogg its
 // pack ships. For quests, durations.json carries what the build would otherwise read from the clips.
 //
-// SPOKEN_PIECES=1, with SPOKEN_CLIP_POINTERS, ships a take cut into sentence pieces (take_pieces,
-// apps/web/src/lib/takes/pieces.ts) as a folder of pointers, <stem>/01.ogg, 02.ogg ..., so a paused
-// line resumes from its sentence. Their lengths go in the quests store's pieces.json, and for the
-// other sections beside the pack (pipelines/lib/pieces.mjs), where its lookup reads them. Off by default: the
-// line's file becomes a folder, which every player downloads again and only a Spoken that plays
-// pieces finds, so turning it on is a release decision (raise the section's MIN_SPOKEN with it).
+// With SPOKEN_CLIP_POINTERS, a take cut into sentence pieces (take_pieces) ships as a folder of
+// pointers, <stem>/01.ogg, 02.ogg ..., so a paused line resumes from its sentence. Their lengths go in
+// the quests store's pieces.json, and for the other sections beside the pack, where its lookup reads
+// them. Only a Spoken that plays pieces finds such a line, which MIN_SPOKEN (scripts/lib/packs.mjs)
+// holds the packs to. SPOKEN_PIECES=0 ships every line whole, as one file.
 //
 // SPOKEN_SELECTED_TAKES=<file> writes there, once the folder is made, the takes it holds, as
 // { <take file>: { version, sha256 } }: what a staged release built from, which its review plays
@@ -123,7 +122,7 @@ const inTeamBucket = (prefix, sha) =>
   teamBuckets ? `exists (select 1 from "archive_object" a where a."prefix" = '${prefix}' and a."sha256" = ${sha} and not a."pending")::text` : `'false'`;
 
 // Sentence pieces, where asked for: only pointers carry them.
-const pieces = process.env.SPOKEN_PIECES === "1" && Boolean(process.env.SPOKEN_CLIP_POINTERS);
+const pieces = process.env.SPOKEN_PIECES !== "0" && Boolean(process.env.SPOKEN_CLIP_POINTERS);
 // The last run's lengths would otherwise reach a lookup that finds the same folders.
 if (section !== "quests" && !list) await writePieceLengths(section, lang, {});
 if (pieces && psql(`select to_regclass('take_pieces') is not null`)[0] !== "t") {

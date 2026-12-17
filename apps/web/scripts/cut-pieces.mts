@@ -6,8 +6,10 @@
  *     scripts/cut-pieces.mts [--dry-run] [--jobs=<n>] [--team=<slug> --profile=<profile>] [quests places readables bosses]
  *
  * Takes are cut at commit; this cuts the ones committed before that, and any whose cut failed. A
- * take with word times that fit its words is cut at them, any other at its measured pauses. Run it
- * on the droplet with the site's app.env: it reads and writes the archive as the site does.
+ * take with word times that fit its words is cut at them, any other at its measured pauses. A
+ * release does not ship this script: run it from a checkout with production's app.env, its
+ * database through a tunnel and SPOKEN_ARCHIVE_STORE=r2, so it reads and writes the archive as the
+ * site does.
  * DATABASE_URL is never read from .env, so it is aimed at a database on purpose. A take that fails
  * is logged and left without pieces, so its line ships whole; a second run tries it again.
  *

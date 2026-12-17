@@ -375,12 +375,14 @@ encoder reads:
 Only the packs change: the site keeps and plays the takes as they were voiced. Encodings are kept
 per profile, so a team's switch re-encodes its live takes, and its players download every clip once
 more. A release stops on a live take with no encoding in its team's profile, so encode first, then
-switch, on the droplet with the site's `app.env`:
+switch. The scripts are not in a deployed release, so run them from a checkout with production's
+`app.env` and its `DATABASE_URL` reaching production's database (through an ssh tunnel), with
+`SPOKEN_ARCHIVE_STORE=r2`; `--jobs=<n>` cuts n takes at once:
 
 ```sh
 cd apps/web
 npx tsx --conditions=react-server scripts/encode-takes.mts --team=<slug> --profile=ogg-q0-44k-soft quests places readables bosses
-npx tsx --conditions=react-server scripts/cut-pieces.mts --team=<slug> --profile=ogg-q0-44k-soft
+npx tsx --conditions=react-server scripts/cut-pieces.mts --jobs=12 --team=<slug> --profile=ogg-q0-44k-soft
 psql "$DATABASE_URL" -c "update team set \"packProfile\" = 'ogg-q0-44k-soft' where slug = '<slug>'"
 ```
 

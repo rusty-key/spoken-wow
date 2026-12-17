@@ -7,7 +7,9 @@
  *
  * A release stops on a live take without an Ogg, and a press encodes for only 30 seconds, so
  * takes committed before their section's packs shipped Ogg are encoded here with no time limit.
- * Run it on the droplet with the site's app.env: it reads and writes the archive as the site does.
+ * A release does not ship this script: run it from a checkout with production's app.env, its
+ * database through a tunnel and SPOKEN_ARCHIVE_STORE=r2, so it reads and writes the archive as the
+ * site does.
  * DATABASE_URL is never read from .env, so it is aimed at a database on purpose. A take that
  * fails is in its language's activity log, and a second run tries it again.
  *
