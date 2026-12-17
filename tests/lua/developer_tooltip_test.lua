@@ -66,11 +66,11 @@ for _, mode in ipairs({ "modern", "legacy" }) do
     Expect(mode .. ": the native tooltip pipeline is used, even where Classic exposes the processor",
         callback ~= nil, mode == "modern")
     Clear()
-    Expect(mode .. ": first developer character is tagged", Show("Player-6921-001E5110"), ICON .. "Spoken Developer")
-    Expect(mode .. ": repeated updates do not duplicate the label", Show("Player-6921-001E5110"), ICON .. "Spoken Developer")
+    Expect(mode .. ": first developer character is tagged", Show("Player-6921-071A59E1"), ICON .. "Spoken Developer")
+    Expect(mode .. ": repeated updates do not duplicate the label", Show("Player-6921-071A59E1"), ICON .. "Spoken Developer")
     Clear()
     Expect(mode .. ": the second character is tagged after clearing", Show("Player-6921-02CAC851"), ICON .. "Spoken Developer")
-    for _, character in ipairs({ "04564413", "04987F43" }) do
+    for _, character in ipairs({ "04564413" }) do
         Clear()
         Expect(mode .. ": realm 5149 developer is tagged: " .. character,
             Show("Player-5149-" .. character), ICON .. "Spoken Developer")
@@ -81,11 +81,11 @@ for _, mode in ipairs({ "modern", "legacy" }) do
         Expect("the tooltip's unit identifies a developer without data.guid", table.concat(tooltip.lines, "|"), ICON .. "Spoken Developer")
         Clear()
         tooltip.SetNoUnit()
-        callback(tooltip, { guid = "Player-6921-001E5110" })
+        callback(tooltip, { guid = "Player-6921-071A59E1" })
         Expect("data.guid identifies a developer without a unit token", table.concat(tooltip.lines, "|"), ICON .. "Spoken Developer")
     end
     local readGUID = UnitGUID
-    _G.UnitGUID = function(unit) if unit == "mouseover" then return "Player-6921-001E5110" end end
+    _G.UnitGUID = function(unit) if unit == "mouseover" then return "Player-6921-071A59E1" end end
     Clear()
     Expect(mode .. ": a unit without a GUID is not tagged from the mouseover", Show(nil, "target"), "")
     _G.UnitGUID = readGUID
@@ -96,23 +96,23 @@ for _, mode in ipairs({ "modern", "legacy" }) do
     Clear()
     Expect(mode .. ": a missing GUID has no label", Show(nil), "")
     tooltip.forbidden = true
-    Expect(mode .. ": forbidden tooltips are left alone", Show("Player-6921-001E5110"), "")
+    Expect(mode .. ": forbidden tooltips are left alone", Show("Player-6921-071A59E1"), "")
     tooltip.forbidden = false
-    stub.Secrets("Player-6921-001E5110")
-    Expect(mode .. ": secret GUIDs are left alone", Show("Player-6921-001E5110"), "")
+    stub.Secrets("Player-6921-071A59E1")
+    Expect(mode .. ": secret GUIDs are left alone", Show("Player-6921-071A59E1"), "")
     stub.Secrets()
     stub.Secrets("Developer")
-    Expect(mode .. ": a secret name still shows the label", Show("Player-6921-001E5110"), ICON .. "Spoken Developer")
+    Expect(mode .. ": a secret name still shows the label", Show("Player-6921-071A59E1"), ICON .. "Spoken Developer")
     stub.Secrets()
     if not callback then
         Clear()
         stub.Secrets("mouseover")
-        Expect(mode .. ": secret unit tokens are left alone", Show("Player-6921-001E5110", "mouseover"), "")
+        Expect(mode .. ": secret unit tokens are left alone", Show("Player-6921-071A59E1", "mouseover"), "")
         stub.Secrets()
     end
     if callback then
         local other = stub.Widget("GameTooltip")
-        callback(other, { guid = "Player-6921-001E5110" })
+        callback(other, { guid = "Player-6921-071A59E1" })
         Expect("other tooltip frames are left alone", other.lines, nil)
         local restricted = setmetatable({}, { __index = function() error("restricted tooltip data") end })
         _G.issecrettable = function(data) return data == restricted end
@@ -127,7 +127,7 @@ _G.SpokenDeveloperCharacters = { ["Player-1111-00000001"] = true }
 do
     local _, Clear, Show = Boot("modern")
     dofile(SPOKEN .. "Data/DeveloperList.lua")
-    for _, guid in ipairs({ "Player-1111-00000001", "Player-6921-001E5110" }) do
+    for _, guid in ipairs({ "Player-1111-00000001", "Player-6921-071A59E1" }) do
         Clear()
         Expect("every loaded copy of the list tags its developers: " .. guid, Show(guid), ICON .. "Spoken Developer")
     end
@@ -137,7 +137,7 @@ _G.SpokenDeveloperCharacters = nil
 for _, mode in ipairs({ "modern", "legacy" }) do
     local _, Clear, Show = Boot(mode, "enUS", true)
     Clear()
-    Expect(mode .. ": Spoken appears below the target row", Show("Player-6921-001E5110"),
+    Expect(mode .. ": Spoken appears below the target row", Show("Player-6921-071A59E1"),
         "Target: You|" .. ICON .. "Spoken Developer")
 end
 
@@ -151,7 +151,7 @@ local translations = {
 for locale, label in pairs(translations) do
     local _, Clear, Show = Boot("modern", locale)
     Clear()
-    Expect(locale .. ": the tooltip uses Questie's translated wording with Spoken", Show("Player-6921-001E5110"), ICON .. label)
+    Expect(locale .. ": the tooltip uses Questie's translated wording with Spoken", Show("Player-6921-071A59E1"), ICON .. label)
 end
 
 if Failures() > 0 then os.exit(1) end
