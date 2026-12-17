@@ -67,18 +67,14 @@ export async function release(client: PoolClient, key: string): Promise<void> {
 }
 
 /**
- * Whether the deployed release this process started in is the one `current` names. A worker pm2
- * has lost track of keeps its old release through every reload, and leading the queue it fails
- * every job that newer data breaks for it. Off the droplet there is no release to be stale.
+ * Whether this process's release is the one `current` names. A worker pm2 lost track of keeps
+ * its old release through every reload, and leading the queue it fails what newer data breaks.
  */
 export function isLiveRelease(cwd = process.cwd()): boolean {
-  let release = cwd;
-  while (path.basename(path.dirname(release)) !== "releases") {
-    if (release === path.dirname(release)) return true;
-    release = path.dirname(release);
-  }
+  const match = cwd.match(/^(.*)\/releases\/[^/]+/);
+  if (!match) return true;
   try {
-    return fs.realpathSync(path.join(path.dirname(path.dirname(release)), "current")) === release;
+    return fs.realpathSync(path.join(match[1], "current")) === match[0];
   } catch {
     return true;
   }
@@ -147,11 +143,11 @@ export function startLeader(
         const stillOk = await stillHeld(client!, key);
         if (gen !== generation) return;
         if (!stillOk) await standDown();
-      } else {
+      } else if (live()) {
+        // Only before taking the lock: a leader keeps it until its in-flight takes finish.
         if (!client) client = await db().connect();
         if (gen !== generation) return;
-        // Only before taking the lock: a leader keeps it until its in-flight takes finish.
-        const acquired = live() && (await tryAcquire(client, key));
+        const acquired = await tryAcquire(client, key);
         if (gen !== generation) return;
         leading = acquired;
         // Holding an idle connection out of the pool to lose the race every five seconds is

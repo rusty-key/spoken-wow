@@ -3,10 +3,8 @@
 //
 // Usage: pm2-strays.mjs <app>     (PM2 and PM2_HOME as activate.sh sets them)
 //
-// A reload or a memory restart renames the outgoing worker _old_<id> and kills it. When the
-// kill does not land, pm2 forgets the worker while it stays in the cluster: it keeps serving
-// requests and can lead the regeneration queue with the release it started on, through every
-// later reload.
+// When a reload or memory restart fails to kill the outgoing worker, pm2 forgets it while it
+// stays in the cluster, serving requests on its old release through every later reload.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,7 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 /** Longer than ecosystem.config.js's kill_timeout, so a worker pm2 is still stopping is not taken for a stray. */
-export const SETTLE_MS = 45_000;
+const SETTLE_MS = 45_000;
 const TERM_GRACE_MS = 10_000;
 
 /** The children of pm2's daemon that run `app` and are missing from its process list. */
@@ -69,10 +67,11 @@ async function main(app) {
   await sleep(SETTLE_MS);
   const found = sample().filter((pid) => first.includes(pid));
 
-  const stopping = found.filter((pid) => {
+  const stopping = [];
+  for (const pid of found) {
     console.log(`pm2-strays: ${app} worker ${pid} is not in pm2's list; stopping it`);
-    return signal(pid, "SIGTERM");
-  });
+    if (signal(pid, "SIGTERM")) stopping.push(pid);
+  }
   if (stopping.length === 0) return;
   await sleep(TERM_GRACE_MS);
   for (const pid of stopping) signal(pid, "SIGKILL");
