@@ -736,6 +736,7 @@ const deDE: Dictionary = {
       bosses: "Bosse",
       readables: "Lesetexte",
       names: "Namen",
+      barks: "Ausrufe",
     },
     ledes: {
       quests:
@@ -746,6 +747,7 @@ const deDE: Dictionary = {
         "Die Geschichte, die erzählt wird, wenn ein Boss in einer Instanz fällt. Für Spoken geschrieben, also hier korrigierbar.",
       readables:
         "Jedes Buch, jeder Brief und jede Tafel, Seite für Seite. Blizzards Worte, nur dort korrigiert, wo ein Sprecher stolpern würde.",
+      barks: "Was NPCs sagen, wenn du ihr Fenster öffnest, schließt oder sie immer wieder anklickst, damit unsere Stimmen die des Spiels ersetzen können.",
     },
   },
   /** Das Aktivitätsprotokoll: seine Filter, sein Leerzustand und seine Leiste. */
@@ -1952,6 +1954,13 @@ const deDE: Dictionary = {
       ownLine: "Zonenzeile",
       search: "Lore, Namen, Zonen durchsuchen…",
       text: "Lore",
+    },
+    barks: {
+      facet: "NPC-Typ",
+      name: "Art",
+      text: "Text",
+      search: "Ausrufe und NPC-Typen durchsuchen…",
+      ownLine: "Typzeile",
     },
   },
   voices: {

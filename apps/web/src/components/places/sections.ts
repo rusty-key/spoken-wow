@@ -18,6 +18,7 @@ export type PlacesSection = ExplorerSection<ResultLine, LineFilters>;
 export function placesSection(zones: ZoneFacet[] = [], words: SectionWords): PlacesSection {
   return {
     source: "places",
+    narrated: "places",
     api: "/api/places",
     textApi: "lore",
     facetLabel: words.facet,

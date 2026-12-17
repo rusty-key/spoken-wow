@@ -42,6 +42,7 @@ import {
   type ExplorerResult,
   type ExplorerSection,
 } from "@/components/explorer/section";
+import type { SourceLine } from "@/lib/reports/detail";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { useClearDirty } from "@/lib/generation/use-clear-dirty";
 import { fetchRows, patchRows } from "@/lib/row-refresh";
@@ -65,6 +66,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   ai: boolean;
 }) {
   const { source, api, nameOf } = section;
+  const { narrated } = section;
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
@@ -777,7 +779,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                   setVersions((current) => ({ ...current, [l.id]: version }));
                   void refreshRows([l.id]);
                 }}
-                onReport={setReportFor}
+                onReport={narrated ? setReportFor : null}
                 onEditText={(l) => setEditFor(withEdits(l))}
                 onOverride={setOverriding}
                 onOverrideAnswered={(l) => void refreshRows([l.id])}
@@ -829,8 +831,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
 
       {deleteLine.dialog}
 
+      {narrated && (
       <TextOverrideDialog
-        source={source}
+        source={narrated}
         line={
           overriding && {
             lineId: overriding.id,
@@ -841,6 +844,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         onSaved={overridden}
         onCancel={() => setOverriding(null)}
       />
+      )}
 
       <TranslateDialog
         subject={naming?.subject ?? null}
@@ -851,7 +855,8 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       />
 
       <ReportDialog
-        subject={reportFor && { source, line: reportFor }}
+        // A section with nothing narrated is never reported, so the line is a zone's or a boss's.
+        subject={reportFor && narrated && { source: narrated, line: reportFor as SourceLine }}
         onClose={() => setReportFor(null)}
       />
 

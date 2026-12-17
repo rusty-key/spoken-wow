@@ -6,6 +6,8 @@
 
 import type { ReactNode } from "react";
 
+import type { LineFilters as BarkFilters } from "@/lib/barks/filters";
+import type { ResultLine as BarkLine } from "@/lib/barks/search";
 import type { LineFilters as BossFilters } from "@/lib/bosses/filters";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
 import type { LineFilters as PlaceFilters } from "@/lib/places/filters";
@@ -15,7 +17,7 @@ import type { ResultLine as ZoneLine, SearchResult as ZoneResult } from "@/lib/p
  * A line of either section. The places-only fields are optional on a boss line, which never
  * carries them, so the components read them without asking which section a line came from.
  */
-export type ExplorerLine = (ZoneLine | BossLine) &
+export type ExplorerLine = (ZoneLine | BossLine | BarkLine) &
   Partial<Pick<ZoneLine, "english" | "translated" | "nameMissing" | "zoneNameMissing" | "englishName">>;
 
 /**
@@ -23,7 +25,9 @@ export type ExplorerLine = (ZoneLine | BossLine) &
  * the fields and kinds its section lists, so what it writes is always that section's own.
  * `kind` is places' alone.
  */
-export type ExplorerFilters = Omit<PlaceFilters, "field"> & { field?: PlaceFilters["field"] | BossFilters["field"] };
+export type ExplorerFilters = Omit<PlaceFilters, "field"> & {
+  field?: PlaceFilters["field"] | BossFilters["field"] | BarkFilters["field"];
+};
 
 /** Either search's answer: the two differ only in the lines they carry. */
 export type ExplorerResult<L extends ExplorerLine> = Omit<ZoneResult, "lines"> & { lines: L[] };
@@ -38,11 +42,22 @@ export type SectionWords = {
 };
 
 export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends ExplorerFilters = ExplorerFilters> = {
-  source: "places" | "bosses";
-  /** "/api/places" | "/api/bosses". */
+  /** Whose takes the lines are: barks are quests takes with no corpus line. */
+  source: "places" | "bosses" | "quests";
+  /**
+   * The section a team may rewrite text in and a listener may report a line to, or null where
+   * neither is offered: a bark's report or rewrite would address a quest line.
+   */
+  narrated: "places" | "bosses" | null;
+  /** "/api/places" | "/api/bosses" | "/api/barks". */
   api: string;
+  /**
+   * Where a line's audio is served, as `{route}/audio/{path}`: by default `api` and the file
+   * plus ".mp3". Barks are quests takes, whose files already carry the extension.
+   */
+  audio?: { route: string; path(line: L): string };
   /** The edit route's name under `api`. */
-  textApi: "lore" | "story";
+  textApi: "lore" | "story" | "text";
   /** "Zone" | "Instance": the first column and the dropdown that narrows to one. */
   facetLabel: string;
   facets: { value: number; label: string }[];

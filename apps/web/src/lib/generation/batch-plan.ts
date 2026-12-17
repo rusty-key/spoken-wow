@@ -11,6 +11,7 @@ import { broadcastStatuses } from "@/lib/broadcast/store";
 import { baseLineId } from "@/lib/contributions/naming";
 import type { CorpusLine } from "@/lib/corpus";
 import type { Lang } from "@/lib/lang";
+import { barkCatalogue } from "@/lib/barks/catalogue";
 import { catalogue as bossCatalogue } from "@/lib/bosses/catalogue";
 import { catalogue as zoneCatalogue } from "@/lib/places/catalogue";
 import { catalogue as bookCatalogue } from "@/lib/readables/catalogue";
@@ -286,6 +287,23 @@ export async function planCatalogue(
         };
       });
   }
+}
+
+/** Barks by id: a type with no voice yet has nothing to queue. */
+export async function planBarks(ids: string[], lang: Lang): Promise<Plan> {
+  return planEntries(await barkCatalogue(lang), ids, (entry) => {
+    if (!entry.voice || !entry.file) return { drop: "no-voice" };
+    if (entry.text.trim() === "") return { drop: "no-text" };
+    return {
+      job: {
+        lineId: entry.id,
+        file: entry.file,
+        npcName: `${entry.type} ${entry.kind}`,
+        preview: entry.text.slice(0, 120),
+        characters: entry.text.length,
+      },
+    };
+  });
 }
 
 /**
