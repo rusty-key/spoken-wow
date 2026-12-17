@@ -70,15 +70,8 @@ export async function release(client: PoolClient, key: string): Promise<void> {
  * Whether this process's release is the one `current` names. A worker pm2 lost track of keeps
  * its old release through every reload, and leading the queue it fails what newer data breaks.
  */
-export function isLiveRelease(cwd: () => string = () => process.cwd()): boolean {
-  let dir: string;
-  try {
-    dir = cwd();
-  } catch {
-    // The directory is gone: prune.sh removed this process's release long after `current` moved on.
-    return false;
-  }
-  const match = dir.match(/^(.*)\/releases\/[^/]+/);
+export function isLiveRelease(cwd = process.cwd()): boolean {
+  const match = cwd.match(/^(.*)\/releases\/[^/]+/);
   if (!match) return true;
   try {
     return fs.realpathSync(path.join(match[1], "current")) === match[0];
@@ -119,6 +112,8 @@ export function startLeader(
     live?: () => boolean;
     /** Whether this process has no takes in flight; a leader no longer live keeps the lock until then. */
     drained?: () => boolean;
+    /** Past a reload's kill_timeout: a take that never settles must not hold the queue forever. */
+    maxDrainMs?: number;
   } = {},
 ): Leader {
   const key = options.key ?? QUEUE_LOCK_KEY;
@@ -126,10 +121,11 @@ export function startLeader(
   const retryMs = options.retryMs ?? 5_000;
   const heartbeatMs = options.heartbeatMs ?? 10_000;
   const drained = options.drained ?? (() => true);
+  const maxDrainMs = options.maxDrainMs ?? 60_000;
 
   let client: PoolClient | null = null;
   let leading = false;
-  let draining = false;
+  let drainingSince: number | null = null;
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   // Bumped by stop(). A tick that resumes from an await after stop() has landed checks this
@@ -139,7 +135,7 @@ export function startLeader(
 
   async function standDown(): Promise<void> {
     leading = false;
-    draining = false;
+    drainingSince = null;
     if (!client) return;
     const held = client;
     client = null;
@@ -155,8 +151,9 @@ export function startLeader(
         const stillOk = await stillHeld(client!, key);
         if (gen !== generation) return;
         // Re-read every beat: a rollback can make this release live again mid-drain.
-        draining = stillOk && !live();
-        if (!stillOk || (draining && drained())) await standDown();
+        drainingSince = stillOk && !live() ? (drainingSince ?? Date.now()) : null;
+        const drainOver = drainingSince !== null && (drained() || Date.now() - drainingSince >= maxDrainMs);
+        if (!stillOk || drainOver) await standDown();
       } else if (live()) {
         if (!client) client = await db().connect();
         if (gen !== generation) return;
@@ -186,7 +183,8 @@ export function startLeader(
   let inFlight: Promise<void> = tick();
 
   return {
-    held: () => leading && !draining,
+    // live() too, so claiming stops at the swap rather than at the next heartbeat.
+    held: () => leading && drainingSince === null && live(),
     async stop() {
       stopped = true;
       generation++;

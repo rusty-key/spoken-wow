@@ -13,7 +13,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 // Every wait runs past the app's kill_timeout: a worker pm2 is still stopping is not taken for a
-// stray, and a stray leading the queue finishes its in-flight takes before SIGKILL.
+// stray, and a stray gets as long to finish its takes as a reload gives a worker. A longer take is
+// cut, as a reload would cut it.
 const MARGIN_MS = 5_000;
 
 /** The children of pm2's daemon that run `app` and are missing from its process list. */
