@@ -133,7 +133,7 @@ if (pieces && psql(`select to_regclass('take_pieces') is not null`)[0] !== "t") 
 const piecesColumns = pieces
   ? `coalesce(array_to_json(p."encodedSha256s")::text, ''), coalesce(array_to_json(p."bytes")::text, ''),
      coalesce(array_to_json(p."lengthsSec")::text, ''),
-     ${teamBuckets ? `exists (select 1 from "archive_object" a where a."prefix" = 'encodings' and a."sha256" = any(p."encodedSha256s") and not a."pending")::text` : `'false'`}`
+     ${inTeamBucket("encodings", `any(p."encodedSha256s")`)}`
   : `'', '', '', 'false'`;
 // Only a take is cut into pieces; a recording sharing its hash would otherwise take them.
 const piecesJoin = pieces

@@ -266,6 +266,11 @@ function SoundQueue:Resumes(clip)
     return clip ~= nil and not clip.textOnly and PieceLengths(clip) ~= nil
 end
 
+--- From its first piece again, the next time it plays.
+local function ResetPiece(clip)
+    clip.piece, clip.pieceEndsAt = nil, nil
+end
+
 local function KeepPlace(clip)
     local pieces = PieceLengths(clip)
     if pieces and clip.piece and clip.pieceEndsAt and clip.piece < #pieces
@@ -1018,7 +1023,8 @@ function SoundQueue:Add(clip, source, front)
 
     -- Only once admitted: a refused add of a line already queued must not lose its place.
     -- A hold that never fired belongs to a page no longer shown: heard again, the line plays through.
-    clip.piece, clip.pieceEndsAt, clip.holdAfter = nil, nil, nil
+    ResetPiece(clip)
+    clip.holdAfter = nil
     self.soundIdCounter = self.soundIdCounter + 1
     clip.id = self.soundIdCounter
     clip.source = source
@@ -1053,7 +1059,8 @@ end
 function SoundQueue:PlayState(clip)
     if clip and self:GetCurrentSound() == clip then
         -- Paused at a sentence, Play goes on from it: Replay would promise the start.
-        if self:IsPaused() then return self:HaltedBy() == "pause" and "play" or "replay" end
+        local halt = self:HaltedBy()
+        if halt then return halt == "pause" and "play" or "replay" end
         if self:GetNowPlaying() == clip then return "stop" end
         return "play"
     end
@@ -1140,7 +1147,7 @@ function SoundQueue:Previous()
             StopKeeping(head, true)
         end
         -- Kept to speak again from its start, not from the sentence it was cut in.
-        head.piece, head.pieceEndsAt = nil, nil
+        ResetPiece(head)
         for index, queued in ipairs(self.sounds) do
             if queued == previous then
                 MoveToFront(index)
@@ -1317,7 +1324,7 @@ end
 function SoundQueue:ReplayQueue()
     local head = self:GetCurrentSound()
     if head then
-        head.piece, head.pieceEndsAt = nil, nil
+        ResetPiece(head)
     end
     if self:IsPaused() then
         return self:ResumeQueue()
