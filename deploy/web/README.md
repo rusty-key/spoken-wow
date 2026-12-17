@@ -904,11 +904,10 @@ lazily. The release queue's tick is apart from it: at boot on the droplet, in pm
   a `next start` someone is poking at is likely to be the explorer page's own poll. The
   advisory lock is what makes this safe — one leader, whichever it is — but nothing confines
   the queue to the droplet except custody of the database URL.
-- **A process older than the database never leads.** Each build records its newest migration
-  (`next.config.ts`), and a process whose database has applied a newer one stands down
-  (`src/lib/generation/leader.ts`), logging `regeneration queue: not leading`. A worker pm2
-  lost track of once led for six hours on a release that predated the evening's deploys, and
-  failed 3,684 jobs (#1431).
+- **Only the live release leads.** A process whose release is no longer the one `current`
+  names does not take the lock (`src/lib/generation/leader.ts`), and logs
+  `regeneration queue: not leading`. A worker pm2 lost track of once led for six hours on a
+  release that predated the evening's deploys, and failed 3,684 jobs (#1431).
 
 To see what it is doing without the UI:
 

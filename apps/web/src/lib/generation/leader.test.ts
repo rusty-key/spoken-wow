@@ -9,12 +9,16 @@
  * Needs DATABASE_URL and migrations applied:
  *   docker compose up -d postgres && deploy/bin/migrate.sh "$PWD/web"
  */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import type { PoolClient } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
 
-import { release, startLeader, stillHeld, tryAcquire } from "./leader";
+import { isLiveRelease, release, startLeader, stillHeld, tryAcquire } from "./leader";
 import type { Leader } from "./leader";
 
 /**
@@ -121,37 +125,13 @@ describe("startLeader", () => {
     expect([a.held(), b.held()].filter(Boolean)).toHaveLength(1);
   });
 
-  describe("a build older than the database", () => {
-    const newer = "9999_newer_than_this_build.sql";
+  it("does not lead from a release that is no longer live", async () => {
+    const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50, live: () => false });
+    leaders.push(leader);
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
-    async function migrateAhead(): Promise<void> {
-      await db().query(`insert into "schema_migrations" ("name") values ($1) on conflict do nothing`, [newer]);
-    }
-
-    afterEach(async () => {
-      await db().query(`delete from "schema_migrations" where "name" = $1`, [newer]);
-    });
-
-    it("does not lead", async () => {
-      await migrateAhead();
-      const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50 });
-      leaders.push(leader);
-      await new Promise((resolve) => setTimeout(resolve, 300));
-
-      expect(leader.held()).toBe(false);
-      expect(await tryAcquire(await contender(), key)).toBe(true);
-    });
-
-    it("stands down when a deploy migrates past it", async () => {
-      const leader = startLeader({ key, retryMs: 20, heartbeatMs: 20 });
-      leaders.push(leader);
-      await until(() => leader.held());
-
-      await migrateAhead();
-      await until(() => !leader.held());
-
-      expect(await tryAcquire(await contender(), key)).toBe(true);
-    });
+    expect(leader.held()).toBe(false);
+    expect(await tryAcquire(await contender(), key)).toBe(true);
   });
 
   it("releases the lock on stop so a new contender can take it", async () => {
@@ -185,5 +165,31 @@ describe("startLeader", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(leader.held()).toBe(false);
+  });
+});
+
+describe("isLiveRelease", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spoken-root-")));
+    for (const stamp of ["old", "new"]) fs.mkdirSync(path.join(root, "releases", stamp, "apps", "web"), { recursive: true });
+    fs.symlinkSync(path.join(root, "releases", "new"), path.join(root, "current"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("is true inside the release current names", () => {
+    expect(isLiveRelease(path.join(root, "releases", "new", "apps", "web"))).toBe(true);
+  });
+
+  it("is false inside a release current has moved on from", () => {
+    expect(isLiveRelease(path.join(root, "releases", "old", "apps", "web"))).toBe(false);
+  });
+
+  it("is true outside any release, as in a checkout", () => {
+    expect(isLiveRelease(path.join(root, "apps", "web"))).toBe(true);
   });
 });

@@ -47,12 +47,14 @@ function processes() {
   });
 }
 
-function alive(pid) {
+/** False when `pid` is already gone: a stray may exit on its own between the sample and the kill. */
+function signal(pid, sig) {
   try {
-    process.kill(pid, 0);
+    process.kill(pid, sig);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error.code === "ESRCH") return false;
+    throw error;
   }
 }
 
@@ -67,12 +69,13 @@ async function main(app) {
   await sleep(SETTLE_MS);
   const found = sample().filter((pid) => first.includes(pid));
 
-  for (const pid of found) {
+  const stopping = found.filter((pid) => {
     console.log(`pm2-strays: ${app} worker ${pid} is not in pm2's list; stopping it`);
-    process.kill(pid, "SIGTERM");
-  }
-  await sleep(found.length ? TERM_GRACE_MS : 0);
-  for (const pid of found.filter(alive)) process.kill(pid, "SIGKILL");
+    return signal(pid, "SIGTERM");
+  });
+  if (stopping.length === 0) return;
+  await sleep(TERM_GRACE_MS);
+  for (const pid of stopping) signal(pid, "SIGKILL");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
