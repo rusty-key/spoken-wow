@@ -134,6 +134,21 @@ describe("startLeader", () => {
     expect(await tryAcquire(await contender(), key)).toBe(true);
   });
 
+  it("stops claiming once its release is replaced, and hands the lock over after draining", async () => {
+    let live = true;
+    const leader = startLeader({ key, retryMs: 20, heartbeatMs: 20, drainMs: 200, live: () => live });
+    leaders.push(leader);
+    await until(() => leader.held());
+
+    live = false;
+    await until(() => !leader.held());
+    const next = await contender();
+    expect(await tryAcquire(next, key)).toBe(false);
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await tryAcquire(next, key)).toBe(true);
+  });
+
   it("releases the lock on stop so a new contender can take it", async () => {
     const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50 });
     leaders.push(leader);

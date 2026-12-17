@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Kill workers of a pm2 app that pm2 itself no longer tracks.
 //
-// Usage: pm2-strays.mjs <app>     (PM2 and PM2_HOME as activate.sh sets them)
+// Usage: pm2-strays.mjs <app>     (PM2 from activate.sh; PM2_HOME defaults to ~/.pm2)
 //
 // When a reload or memory restart fails to kill the outgoing worker, pm2 forgets it while it
 // stays in the cluster, serving requests on its old release through every later reload.
@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 
 /** Longer than ecosystem.config.js's kill_timeout, so a worker pm2 is still stopping is not taken for a stray. */
 const SETTLE_MS = 45_000;
-const TERM_GRACE_MS = 10_000;
+// Longer than kill_timeout too: a stray leading the queue finishes its in-flight takes.
+const TERM_GRACE_MS = 35_000;
 
 /** The children of pm2's daemon that run `app` and are missing from its process list. */
 export function strays({ app, daemonPid, tracked, processes }) {
@@ -74,7 +75,9 @@ async function main(app) {
   }
   if (stopping.length === 0) return;
   await sleep(TERM_GRACE_MS);
-  for (const pid of stopping) signal(pid, "SIGKILL");
+  // Sampled again: a pid freed by a stray that exited may already belong to another process.
+  const left = sample();
+  for (const pid of stopping.filter((pid) => left.includes(pid))) signal(pid, "SIGKILL");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

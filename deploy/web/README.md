@@ -285,8 +285,8 @@ names the host.
 3. **Boot that exact artifact in CI** and hit `/api/search`, the stylesheet, and a real
    sign-up. This catches a broken bundle before it can replace a working release.
 4. `rsync` it to `releases/<utc-stamp>-<sha>/`.
-5. `activate.sh` — `migrate.sh`, then the atomic symlink swap, then a sweep for stray workers
-   (`bin/pm2-strays.mjs`), then `pm2 startOrReload --update-env`.
+5. `activate.sh` — a sweep for stray workers (`bin/pm2-strays.mjs`), then `migrate.sh`, then
+   the atomic symlink swap, then `pm2 startOrReload --update-env`.
 6. Smoke check on the droplet; **on failure it rolls back automatically** and fails the job.
 7. `prune.sh 5`.
 
@@ -905,7 +905,8 @@ lazily. The release queue's tick is apart from it: at boot on the droplet, in pm
   advisory lock is what makes this safe — one leader, whichever it is — but nothing confines
   the queue to the droplet except custody of the database URL.
 - **Only the live release leads.** A process whose release is no longer the one `current`
-  names does not take the lock (`src/lib/generation/leader.ts`), and logs
+  names stops claiming jobs, hands the lock over after its in-flight takes finish, and never
+  takes it again (`src/lib/generation/leader.ts`), and logs
   `regeneration queue: not leading`. A worker pm2 lost track of once led for six hours on a
   release that predated the evening's deploys, and failed 3,684 jobs (#1431).
 
