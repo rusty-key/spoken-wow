@@ -644,6 +644,63 @@ for _, case in ipairs({ { "deDE", "Pausiert" }, { "frFR", "En pause" }, { "zhCN"
     Expect(case[1] .. ": paused reads in the client's language, and resumes from the sentence",
         word .. " " .. tostring(world.played[#world.played] == Piece(line, 2)), case[2] .. " true")
 end
+
+---------------------------------------------------------------- Previous, the Play buttons and the reminder
+Fresh()
+local earlier = H.Clip({ length = 1 })
+quests:Enqueue(earlier)
+stub.Advance(1.6)
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+stub.Advance(5.5)
+Q:Previous()
+Expect("Previous plays the line heard before", world.played[#world.played], earlier.path)
+stub.Advance(1.6)
+Expect("...and the line it cut speaks again from its start, not its sentence", world.played[#world.played], Piece(line, 1))
+
+Fresh()
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+stub.Advance(3.0)
+Q:PauseQueue()
+Expect("a line paused at a sentence shows Play, which goes on from it", Q:PlayState(line), "play")
+Q:StopQueue()
+Expect("...and Replay once stopped", Q:PlayState(line), "replay")
+
+Fresh()
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+stub.Advance(3.0)
+Q:PauseQueue()
+-- What WhyRefused reads, set alone: switching the part off for real would drop its lines.
+env.Addon.db.profile.Parts[quests.key] = false
+Expect("Play on a line paused at its sentence goes on from it, though a new line would be refused",
+    tostring(Q:PlayNow(line, quests)) .. " " .. world.played[#world.played], "true " .. Piece(line, 2))
+env.Addon.db.profile.Parts[quests.key] = nil
+
+Fresh()
+stub.FireEvent("PLAYER_LOGIN")
+line = H.Clip({ pieces = "2 3 1.5" })
+quests:Enqueue(line)
+stub.Advance(3.0)
+Q:PauseQueue()
+local printed = {}
+local print0 = _G.print
+_G.print = function(text) printed[#printed + 1] = text end
+-- Voice Only with its playback controls off: no button on screen says what to press.
+local frame = env.Addon.db.profile.Frame
+frame.PlaybackControl = frame.PlaybackControl or {}
+frame.PlaybackControl.Enabled = false
+local queued = pcall(function()
+    env.Addon:SetPlayerStyle("none")
+    quests:Enqueue(H.Clip())
+end)
+frame.PlaybackControl.Enabled = nil
+_G.print = print0
+Expect("...queued without an error", queued, true)
+Expect("a line queued while paused names /sp resume, not Replay",
+    tostring((printed[#printed] or ""):find(env.L.PAUSED_REMINDER, 1, true) ~= nil), "true")
+
 stub.SetLocale("enUS")
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

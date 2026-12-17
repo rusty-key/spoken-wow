@@ -147,7 +147,7 @@ do
     Expect("/spw read on the page being read says so", said and said:find("already reading") ~= nil, true)
     Spoken:Pause()
     SlashCmdList["SPOKENREADABLES"]("read")
-    Expect("...and on a stopped one, that Spoken is stopped", said and said:find("Spoken is stopped") ~= nil, true)
+    Expect("...and on a stopped one, that Spoken is paused or stopped", said and said:find("Spoken is paused or stopped") ~= nil, true)
     Spoken:Resume()
     stub.ShowPage({ title = "Hillsbrad Town Registry", number = 2, text = REGISTRY_2, hasNext = true })
     stub.FireEvent("ITEM_TEXT_READY")

@@ -177,7 +177,7 @@ function PlayerFrame:InitHeader()
     self.controls:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -CORNER_X, -CORNER_Y)
     self.pauseButton = Actions.PauseButton(self.controls, function() return self:Current() ~= nil end,
         function() self:UpdateControls() end)
-    -- Shown by ConfigureActions, for a line kept as pieces.
+    -- Hidden until a line kept as pieces is shown: on any other it would only stop.
     self.pauseButton:Hide()
     self.play = Actions.StopButton(self.controls, function() return self:Current() ~= nil end,
         function() self:UpdateControls() end)

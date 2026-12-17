@@ -266,6 +266,10 @@ function SoundQueue:Resumes(clip)
     return clip ~= nil and not clip.textOnly and PieceLengths(clip) ~= nil
 end
 
+local function ResetPiece(clip)
+    clip.piece, clip.pieceEndsAt = nil, nil
+end
+
 local function KeepPlace(clip)
     local pieces = PieceLengths(clip)
     if pieces and clip.piece and clip.pieceEndsAt and clip.piece < #pieces
@@ -1018,7 +1022,8 @@ function SoundQueue:Add(clip, source, front)
 
     -- Only once admitted: a refused add of a line already queued must not lose its place.
     -- A hold that never fired belongs to a page no longer shown: heard again, the line plays through.
-    clip.piece, clip.pieceEndsAt, clip.holdAfter = nil, nil, nil
+    ResetPiece(clip)
+    clip.holdAfter = nil
     self.soundIdCounter = self.soundIdCounter + 1
     clip.id = self.soundIdCounter
     clip.source = source
@@ -1052,7 +1057,9 @@ end
 --- goes on, a click queues it or already has.
 function SoundQueue:PlayState(clip)
     if clip and self:GetCurrentSound() == clip then
-        if self:IsPaused() then return "replay" end
+        -- Paused at a sentence, Play goes on from it: Replay would promise the start.
+        local halt = self:HaltedBy()
+        if halt then return halt == "pause" and "play" or "replay" end
         if self:GetNowPlaying() == clip then return "stop" end
         return "play"
     end
@@ -1068,6 +1075,10 @@ end
 function SoundQueue:PlayNow(clip, source)
     if not clip then
         return false
+    end
+    -- Paused, the line goes on even where a new one would be refused: it was already let play.
+    if self:IsPaused() and clip == self:GetCurrentSound() then
+        return self:ResumeQueue()
     end
     -- A reason, so a Play button clicked by hand says why nothing happened.
     local refused = WhyRefused(source, clip)
@@ -1138,6 +1149,8 @@ function SoundQueue:Previous()
         if head.nextSoundTimer then
             StopKeeping(head, true)
         end
+        -- Kept to speak again from its start, not from the sentence it was cut in.
+        ResetPiece(head)
         for index, queued in ipairs(self.sounds) do
             if queued == previous then
                 MoveToFront(index)
@@ -1314,7 +1327,7 @@ end
 function SoundQueue:ReplayQueue()
     local head = self:GetCurrentSound()
     if head then
-        head.piece, head.pieceEndsAt = nil, nil
+        ResetPiece(head)
     end
     if self:IsPaused() then
         return self:ResumeQueue()

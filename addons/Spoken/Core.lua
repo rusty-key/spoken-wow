@@ -806,7 +806,7 @@ local function WatchPausedQueue()
         if PlaybackControl:Chosen() and not Actions.DialogCovers() then return end
         if Addon:PlayerStyle() == "none" or not Addon:ShowsNarrator(clip) then
             pauseReminded = true
-            print("|cff66bbffSpoken:|r " .. L.STOPPED_REMINDER)
+            print("|cff66bbffSpoken:|r " .. (SoundQueue:HaltedBy() == "pause" and L.PAUSED_REMINDER or L.STOPPED_REMINDER))
         end
     end)
 end

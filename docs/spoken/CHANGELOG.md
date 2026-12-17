@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Voice Only shows playback buttons, as the subtitles do, while a line plays.** Drag them anywhere,
   or turn them off under Voice Only in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
+- **Play resumes a paused line from its sentence,** in the Compendium and the quest log, and Skip
+  Backward replays the line it cut from its start. *([rusty-key](https://github.com/rusty-key))*
 - **Subtitles Only types in step with the voice and highlights words as it types.** Turn off
   Highlight Words to hide the highlight. *([anon1231823](https://github.com/anon1231823))*
 - **Playback History lists every line this session played, and a click copies its report link.**
