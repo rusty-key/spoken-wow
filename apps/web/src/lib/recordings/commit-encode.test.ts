@@ -68,6 +68,7 @@ const upload = () =>
       originalName: null,
       credit: "Ada",
       createdBy: user.id,
+      agreementId: null,
     }),
   );
 

@@ -141,6 +141,8 @@ type Props = {
   onAddSpeaker: ((line: ResultLine) => void) | null;
   onReplaceSpeaker: ((line: ResultLine) => void) | null;
   onRemoveSpeaker: ((line: ResultLine) => void) | null;
+  /** Delete the line's text in the page's language. Null but for an admin. */
+  onDelete: ((line: ResultLine) => void) | null;
   onRegenerate: (line: ResultLine) => void;
   /** Null in another team's view because reports go to the acting team. Otherwise everyone, signed in or not. */
   onReport: ((line: ResultLine) => void) | null;
@@ -235,6 +237,7 @@ export default function LineRow({
   onAddSpeaker,
   onReplaceSpeaker,
   onRemoveSpeaker,
+  onDelete,
   onRegenerate,
   onReport,
   onRestored,
@@ -317,6 +320,10 @@ export default function LineRow({
       : []),
     ...(onRemoveSpeaker && !line.soleSpeaker
       ? [{ label: t.removeSpeaker, aria: fill(t.actions.removeSpeakerFor, { name: line.npcName }), onClick: () => onRemoveSpeaker(line) }]
+      : []),
+    // English standing in for the language is not this language's text to delete.
+    ...(onDelete && !line.missing?.text
+      ? [{ label: t.deleteLine, aria: fill(t.actions.deleteLineFor, { subject }), onClick: () => onDelete(line) }]
       : []),
   ];
 

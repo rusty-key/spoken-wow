@@ -2,6 +2,7 @@
 
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
+import { useDeleteLine } from "@/components/DeleteLineDialog";
 import { useHistoryMode } from "@/components/useHistoryMode";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
@@ -341,6 +342,9 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     },
     [api, place],
   );
+
+  // Fetched again: an untranslated place shows English's text, a boss with no story stays.
+  const deleteLine = useDeleteLine((target) => void refreshRows([target.lineId]));
 
   // Laid over the row at once, then fetched again for the server's view of it.
   const overridden = useCallback(
@@ -793,6 +797,10 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
                     : null
                 }
                 onRegenerate={regenerateOne}
+                onDelete={
+                  deleteLine.open &&
+                  ((l) => deleteLine.open?.({ source, lineId: l.id, subject: l.name, text: withEdits(l).text }))
+                }
               />
               </Fragment>
             ))}
@@ -818,6 +826,8 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
         onClose={() => setEditFor(null)}
         onSaved={(line, full) => setRewritten((current) => ({ ...current, [line.id]: full }))}
       />
+
+      {deleteLine.dialog}
 
       <TextOverrideDialog
         source={source}

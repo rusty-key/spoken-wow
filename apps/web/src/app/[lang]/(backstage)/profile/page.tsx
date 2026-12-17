@@ -8,6 +8,7 @@ import DeveloperCharactersSection from "@/components/DeveloperCharactersSection"
 import UiLanguageSetting from "@/components/UiLanguageSetting";
 import Link from "@/components/LocaleLink";
 import { apiKeyStatus } from "@/lib/api-key";
+import { agreementOf } from "@/lib/agreement/store";
 import { charactersOf, memberTeams } from "@/lib/developer-characters/store";
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref } from "@/lib/lang";
@@ -54,7 +55,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   // that decides what the browser can possibly learn.
   // Gemini and Claude judge voices on /voices/design, which is for whoever configures a language.
   const designs = (await aiLangs(langsWhere(viewer, "configure"))).length > 0;
-  const [tokens, status, fishStatus, voiceStudioStatus, geminiStatus, anthropicStatus, uiLang, teams] = await Promise.all([
+  const [tokens, status, fishStatus, voiceStudioStatus, geminiStatus, anthropicStatus, uiLang, teams, agreements] = await Promise.all([
     listTokens(session.user.id),
     spends ? apiKeyStatus(session.user.id) : null,
     spends ? apiKeyStatus(session.user.id, "fish") : null,
@@ -63,8 +64,12 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     designs ? apiKeyStatus(session.user.id, "anthropic") : null,
     uiLangOf(session.user.id),
     memberTeams(session.user.id),
+    agreementOf(session.user.id),
   ]);
+  const { standing: agreement, latest: lastAgreement } = agreements;
   const characters = teams.length > 0 ? await charactersOf(session.user.id) : [];
+  // Shown to whoever records, and to whoever once accepted: a withdrawn actor may want back in.
+  const showsAgreement = langsWhere(viewer, "record").length > 0 || lastAgreement !== null;
 
   return (
     <main className="pt-6 pb-36">
@@ -83,6 +88,17 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
         <div className="mb-8">
           <UiLanguageSetting initial={uiLang} />
         </div>
+
+        {showsAgreement && (
+          <p className="mb-8 max-w-xl text-sm">
+            {agreement
+              ? `You accepted the voice actor agreement on ${new Date(agreement.acceptedAt).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" })}, credited as ${agreement.creditName}. `
+              : "You have not accepted the current voice actor agreement, so you cannot upload recordings. "}
+            <Link href="/agreement" className="text-foreground underline underline-offset-2">
+              {agreement ? "See it, get a copy or withdraw" : "Read and accept it"}
+            </Link>
+          </p>
+        )}
 
         <p className="mb-8 text-sm">
           <Link href="/request-team" className="text-foreground underline underline-offset-2">

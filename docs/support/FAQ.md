@@ -9,7 +9,7 @@ English game client shows them.
 
 There are three ways, all listed at https://spoken.quest/#install:
 
-- **Spoken Manager** (recommended): a desktop app for Windows, macOS and Linux that finds your game and installs Spoken and the voice packs you pick. Download it from https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest
+- **Spoken Manager** (recommended): a desktop app for Windows, macOS and Linux that finds your game and installs Spoken and the voice packs you pick. Download it from https://spoken.quest/#install
 - **CurseForge app**: install the meta addon for your language, such as **Spoken: English**, which pulls in Spoken and every voice pack.
 - **By hand**: on https://spoken.quest/#install choose "By hand", pick your language, and download Spoken and each voice pack (Quests and Gossip, Places, Readables, Bosses). The zips are also at https://github.com/rusty-key/spoken-wow/releases. Unzip them into your game's `Interface/AddOns` folder.
 
@@ -18,6 +18,8 @@ Restart the game afterwards.
 ## I installed Spoken but nothing is read aloud
 
 Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not.
+
+If the window or subtitles show but you hear nothing, Spoken may be muted. The game's Toggle Sound key (Ctrl+S) mutes Spoken too: press Ctrl+S again, or type `/sp mute off`.
 
 ## Which voice packs do I need?
 
@@ -46,7 +48,7 @@ Unzip every folder into the `Interface/AddOns` folder of the game you play: `Wor
 
 ## Which game versions does Spoken support?
 
-WoW: Forever, Classic Era and TBC Anniversary. Spoken is made and tested on WoW: Forever. On TBC Anniversary only the classic zones are voiced: Outland and the other zones TBC added have no voices. Retail and the later Classic expansions are not supported.
+WoW: Forever, Classic Era and TBC Anniversary. Spoken is made and tested on WoW: Forever. On TBC Anniversary only the classic zones are voiced: Outland and the other zones TBC added have no voices. Spoken itself loads on Retail (Midnight), but no Retail voice packs exist, so it has nothing to read there. The later Classic expansions are not supported.
 
 ## Does Spoken work on 1.12 or WotLK 3.3.5 private servers?
 
@@ -194,7 +196,7 @@ First update Spoken, since many errors are already fixed. Then post in the **#bu
 
 ## How can I send lines that have no voice?
 
-- The easiest: install the Spoken Manager, the desktop app (https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
+- The easiest: install the Spoken Manager, the desktop app (https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The Manager sends lines only while it is running; it has an option to start with your computer and minimize to the tray. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
 - Or press **Contribute** when Spoken shows it, open the link and press Send.
 - Or turn on **Collect Missing Lines** in Spoken's settings (or `/sp collect`), play as usual, log out or `/reload`, then upload `WTF/Account/<your account>/SavedVariables/SpokenContributions.lua` at https://spoken.quest/contribute
 

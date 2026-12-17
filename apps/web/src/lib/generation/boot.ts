@@ -54,7 +54,8 @@ export function ensureQueueRunning(): void {
     .then(forgetTeams)
     .catch((error) => console.error("teams: could not give English a team", error));
 
-  const leader = startLeader();
+  // The leader only asks once it has led, which is after the worker exists.
+  const leader = startLeader({ drained: () => worker.inFlight() === 0 });
   const worker = startWorker(leader.held);
   const upkeep = startStorageUpkeep(leader.held);
   holder[key] = { leader, worker };

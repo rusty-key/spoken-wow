@@ -100,12 +100,15 @@ export function checkLine({
   english,
   locale,
   readers,
+  classQuest,
 }: {
   text: string | null;
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
   readers?: ReaderJudgement | null;
+  /** The sender's class, where only that class can take the quest. */
+  classQuest?: string | null;
 }): LineCheck {
   if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
   // Checked as it would be kept: with the words the copies show to be the line's own put back.
@@ -125,6 +128,7 @@ export function checkLine({
   }
 
   let fix: LineCheck["fix"];
+  let classMissing = false;
   if (english) {
     const have = slotsOf(text);
     // A gender branch can hold a placeholder on one side only: the sent line, one side already
@@ -153,6 +157,7 @@ export function checkLine({
         message: `English has the player's ${SLOT_WORDS[missing[0]]} ($${missing[0]}); this line has their ${SLOT_WORDS[extra[0]]} (${removed}).`,
       });
     } else {
+      classMissing = missing.includes("C");
       for (const slot of missing) {
         findings.push({
           tone: "fix",
@@ -172,6 +177,10 @@ export function checkLine({
     tone: "info",
     message: sentence(cueHint(cue)),
   }));
+  // Intake keeps a class quest's class word, so a missing $C there is no fault of the sender.
+  if (classQuest && classMissing) {
+    cues.push({ tone: "info", message: `Class quest: only ${classQuest} characters can take it, so the class is kept as written.` });
+  }
 
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;

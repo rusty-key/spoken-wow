@@ -94,13 +94,12 @@ export default function SampleSettingsDialog({ slot, holds, disabled }: { slot: 
       <button
         type="button"
         className={cn("bs-btn", current && "vd-btn-own")}
-        aria-label={t.sampleSettings}
         title={title}
         disabled={disabled}
         onClick={() => show(true)}
       >
         <Settings2 size={14} aria-hidden="true" />
-        {current ? t.sampleSettingsOwn : null}
+        {current ? t.sampleSettingsOwn : t.sampleSettings}
       </button>
       <Dialog open={open} onOpenChange={show}>
         <DialogContent>
