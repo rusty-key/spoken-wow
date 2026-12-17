@@ -29,6 +29,7 @@ import { isModelVoice } from "@/lib/voices/voices";
 
 import { speakQuestTokens } from "@/lib/player-words";
 import { directedTurns, shapedText, takeHash } from "./files";
+import { layoutOf } from "./layout";
 import { PROVIDER_NAME } from "./providers";
 import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
@@ -165,7 +166,8 @@ export async function regenerateLine(
     // The committed pronunciation rules are English's spellings of English words; another
     // language is spoken with its own lexicon, which the speaker applies, and nothing else.
     const npc = npcDirectionOf(line);
-    const spokenText = shapedText(source, lang, line, speaker.provider, config.raceTags, npc);
+    const layout = layoutOf(speaker.provider, speaker.modelId);
+    const spokenText = shapedText(source, lang, line, layout, config.raceTags, npc);
     // VoiceStudio is sent no sounds, so a line that is only one has nothing left to say.
     if (spokenText.trim() === "") {
       return {
@@ -214,7 +216,7 @@ export async function regenerateLine(
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
 
-    const hash = takeHash(spokenText, speaker.provider, line.voice, config.raceTags, npc);
+    const hash = takeHash(spokenText, layout, line.voice, config.raceTags, npc);
     // Already trimmed of its lead-in by tts.ts, so the archived file and `bytes` both
     // describe the audio the addon will play.
     const committed = await commitTake(

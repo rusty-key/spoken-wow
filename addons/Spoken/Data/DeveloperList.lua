@@ -5,9 +5,8 @@
 local developers = {
     -- Anon
     ["Player-5149-04564413"] = true,
-    ["Player-5149-04987F43"] = true,
-    ["Player-6921-001E5110"] = true,
     ["Player-6921-02CAC851"] = true,
+    ["Player-6921-071A59E1"] = true,
     -- Brock
     ["Player-6930-0019D2DA"] = true,
     -- Loukky

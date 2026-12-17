@@ -18,13 +18,19 @@ import * as namingModule from "@readables-tools/lib/naming.mjs";
 
 /** What would be sent to a narrator: markup gone, paragraphs flattened. */
 export const spokenText = textModule.spokenText as (text: string) => string;
+/** What fish.audio's S3 models are sent: the page's paragraphs and line breaks kept. */
+export const spokenLines = textModule.spokenLines as (text: string) => string;
 export const shownPage = textModule.shownPage as (text: string, lang: string) => string;
 
 /**
  * A page in spoken form, its book's title ahead of it unless the page already opens with it.
  * The narration only: the shown text and the addon's checksum stay the page's own words.
  */
-export const spokenWithTitle = textModule.spokenWithTitle as (title: string, text: string) => string;
+export const spokenWithTitle = textModule.spokenWithTitle as (
+  title: string,
+  text: string,
+  form?: (text: string) => string,
+) => string;
 
 /**
  * Whether a page's text can be voiced, and if not why: empty, a placeholder, or a `$N`-style

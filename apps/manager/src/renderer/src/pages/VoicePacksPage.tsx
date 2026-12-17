@@ -363,18 +363,21 @@ function Release({ gameId, product, title }: { gameId: string; product: Product;
   const [notesOpen, setNotesOpen] = useState(false)
   const closeNotes = useCallback(() => setNotesOpen(false), [])
   const latest = latestOf(state, gameId, product.id)
-  const s = statusOf(state, gameId, product.id)?.state ?? 'not-installed'
+  const status = statusOf(state, gameId, product.id)
+  const s = status?.state ?? 'not-installed'
   const dated = formatDate(latest?.publishedAt)
   const latestLabel = isChannelRelease(latest) ? dated : (latest?.version ?? '')
   // Every state shows some release, so its notes stay reachable.
   const release = s === 'up-to-date' || s === 'not-installed' ? dated : latestLabel
   const notes = latest?.notes ?? ''
+  const lines = status?.lines
+  const hasNews = !!notes || !!lines
   return (
     <>
       {latest && release ? (
         <>
           {s === 'update-available' ? ' → ' : ' · '}
-          {notes ? (
+          {hasNews ? (
             <button type="button" className="link link-version" aria-label={`${S.voices.whatsNew}: ${release}`} title={S.voices.whatsNew} onClick={() => setNotesOpen(true)}>
               {release}
             </button>
@@ -384,7 +387,7 @@ function Release({ gameId, product, title }: { gameId: string; product: Product;
         </>
       ) : null}
       {/* Out of the row: a dialog inside its text would sit in a <span> in an <li>. */}
-      {notesOpen && notes && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} onClose={closeNotes} />, document.body)}
+      {notesOpen && hasNews && createPortal(<NotesModal title={title} version={latestLabel} notes={notes} lines={lines} onClose={closeNotes} />, document.body)}
     </>
   )
 }

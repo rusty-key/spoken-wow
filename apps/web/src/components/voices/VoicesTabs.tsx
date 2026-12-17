@@ -10,6 +10,7 @@ import Link from "@/components/LocaleLink";
 import VoiceSlotList from "@/components/VoiceSlotList";
 import type { ReferenceView } from "@/components/FishReference";
 import { PROVIDER_NAME, PROVIDERS, type Provider } from "@/lib/generation/providers";
+import { isS3FishModel } from "@/lib/generation/layout";
 import { langName, withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 import type { Sample } from "@/lib/voices/samples";
@@ -395,6 +396,7 @@ export default function VoicesTabs(props: Props) {
           editing={editing}
           canClone={props.keys.elevenlabs}
           voiceStudioPresent={voiceStudioPresent}
+          s3={isS3FishModel(settings.fish.model)}
         />
       </section>
     </>

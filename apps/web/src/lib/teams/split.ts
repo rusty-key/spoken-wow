@@ -80,8 +80,8 @@ export async function splitVoiceActors(lang: Lang, from: TeamId, to: TeamId, act
     ).rowCount ?? 0;
     const overrides = (
       await client.query(
-        `insert into "text_override" ("teamId", "lang", "source", "lineId", "text", "originalHash", "spokenHash", "updatedAt", "updatedBy")
-         select $2, "lang", "source", "lineId", "text", "originalHash", "spokenHash", "updatedAt", "updatedBy"
+        `insert into "text_override" ("teamId", "lang", "source", "lineId", "text", "originalHash", "spokenHash", "spokenHashes", "updatedAt", "updatedBy")
+         select $2, "lang", "source", "lineId", "text", "originalHash", "spokenHash", "spokenHashes", "updatedAt", "updatedBy"
            from "text_override" where "teamId" = $1 and "lang" = $3
          on conflict do nothing`,
         [from, to, lang],

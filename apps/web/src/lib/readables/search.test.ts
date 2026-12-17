@@ -18,6 +18,8 @@ const page = (over: Partial<BookPage> = {}): BookPage => ({
   text: "A dry account of grain shipments.",
   spoken: "A dry account of grain shipments.",
   hash: "hash-1",
+  spokenLines: "A dry account of grain shipments.",
+  hashLines: "lines-1",
   file: "10",
   generatable: true,
   skipReason: null,
@@ -28,6 +30,7 @@ const take = (over: Partial<Take> = {}): Take => ({
   version: 1,
   file: "10",
   textHash: "hash-1",
+  provider: "fish",
   chars: 10,
   credits: null,
   durationSec: null,
@@ -55,6 +58,15 @@ describe("stateOf", () => {
 
   it("is stale when the text has moved since the take", () => {
     expect(stateOf(page(), take({ textHash: "hash-0" }))).toBe("stale");
+  });
+
+  it("holds an S3 take to the page with its line breaks kept", () => {
+    expect(stateOf(page(), take({ modelId: "s3-pro-free", textHash: "lines-1" }))).toBe("current");
+    expect(stateOf(page(), take({ modelId: "s3-pro-free", textHash: "hash-1" }))).toBe("stale");
+  });
+
+  it("holds an S2 take to the flowing page, whatever S3 would be sent", () => {
+    expect(stateOf(page(), take({ modelId: "s2.1-pro-free", textHash: "hash-1" }))).toBe("current");
   });
 });
 

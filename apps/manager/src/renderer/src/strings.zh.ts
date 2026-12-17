@@ -160,7 +160,7 @@ export const S_ZH: Dict = {
     confirmInstall: '安装',
     nothingReleased: '还没有发布任何语音包。',
     whatsNew: '更新内容',
-    donate: '捐助'
+    lines: { added: (n: number) => `新增配音台词 ${n} 条`, updated: (n: number) => `重新配音台词 ${n} 条`, removed: (n: number) => `移除台词 ${n} 条` }, donate: '捐助'
   },
   community: {
     title: '社区语音包',

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { designVersion, saveDesignVoice, deleteDesignVoice, access, key } = vi.hoisted(() => ({
+const { designVersion, saveDesignVoice, deleteDesignVoice, access, key, viewing, listDesigns } = vi.hoisted(() => ({
+  viewing: { allowed: true, designer: true },
+  listDesigns: vi.fn(async () => [
+    { id: "d2", slot: "orc-male-shady", version: 2, showings: [{ id: 7, notes: [{ voter: "a:x", note: "too soft" }] }], feedbackSummary: { categories: [] } },
+  ]),
   designVersion: vi.fn(async () => ({ design: { id: "d1" }, retired: [{ id: "d0" }] })),
   saveDesignVoice: vi.fn(async () => ({ id: "d1" })),
   deleteDesignVoice: vi.fn(async () => ({ id: "d1" })),
@@ -20,8 +24,17 @@ vi.mock("@/lib/generation/authz", () => ({
     key.value ? { key: key.value, denied: null } : { key: null, denied: Response.json({ key: provider }, { status: 428 }) },
 }));
 vi.mock("@/lib/voice-design/design", () => ({ designVersion, saveDesignVoice, deleteDesignVoice }));
+vi.mock("@/lib/voices/authz", () => ({
+  requireVoiceViewer: async (_request: Request, slot: string) =>
+    viewing.allowed && slot
+      ? { session: { user: { id: "u1" } }, lang: "enUS", denied: null }
+      : { session: null, lang: null, denied: Response.json({}, { status: 403 }) },
+}));
+vi.mock("@/lib/grants/store", () => ({ viewerOf: async () => ({}) }));
+vi.mock("@/lib/permissions", async (original) => ({ ...(await original<typeof import("@/lib/permissions")>()), can: () => viewing.designer }));
+vi.mock("@/lib/voice-design/store", () => ({ listDesigns }));
 
-const { POST } = await import("./route");
+const { GET, POST } = await import("./route");
 const voice = await import("./[id]/voice/route");
 const { DesignError } = await import("@/lib/voice-design/access");
 
@@ -29,6 +42,8 @@ const url = "https://example.com/api/voices/design?lang=enUS";
 const params = { params: Promise.resolve({ id: "d1" }) };
 
 beforeEach(() => {
+  viewing.allowed = true;
+  viewing.designer = true;
   access.allowed = true;
   key.value = "el-key";
   vi.clearAllMocks();
@@ -78,5 +93,25 @@ describe("/api/voices/design/[id]/voice", () => {
     const response = await voice.DELETE(new Request(url, { method: "DELETE" }), params);
     expect(response.status).toBe(403);
     expect((await response.json()).error).toMatch(/Bo/);
+  });
+});
+
+describe("GET /api/voices/design", () => {
+  const slotUrl = `${url}&slot=orc-male-shady`;
+
+  it("sends one slot's versions whole, with players' notes for its designers", async () => {
+    const response = await GET(new Request(slotUrl));
+    expect(response.status).toBe(200);
+    expect(listDesigns).toHaveBeenCalledWith("enUS", "orc-male-shady");
+    expect((await response.json()).designs[0].showings[0].notes).toEqual([{ voter: "a:x", note: "too soft" }]);
+  });
+
+  it("leaves players' votes out for a listener, and refuses whoever may not see voices", async () => {
+    viewing.designer = false;
+    const listened = await (await GET(new Request(slotUrl))).json();
+    expect(listened.designs[0].showings).toEqual([]);
+    expect(listened.designs[0].feedbackSummary).toBeNull();
+    viewing.allowed = false;
+    expect((await GET(new Request(slotUrl))).status).toBe(403);
   });
 });

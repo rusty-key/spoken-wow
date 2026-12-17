@@ -35,6 +35,30 @@ describe("a voice marker on fish.audio", () => {
   });
 });
 
+describe("how fish.audio's S3 models are sent a line", () => {
+  it("keeps a blank line and a line break apart, and flattens every other run of whitespace", () => {
+    expect(SHAPE["fish-s3"]("Dear Sara,\nI write.\n\n  Go   now. \r\n \n ", undefined)).toBe(
+      "Dear Sara,\nI write.\n\nGo now.",
+    );
+  });
+
+  it("gives the directions once, before the speech, rather than per paragraph or sentence", () => {
+    expect(SHAPE["fish-s3"]("Aye. Go.\n\nNow.", "[slow, flat]", { npc: "[weak]" })).toBe(
+      "[slow, flat] [weak] Aye. Go.\n\nNow.",
+    );
+  });
+
+  it("gives a manner the NPC acts out to the NPC as a cue, and a scene still to the narrator", () => {
+    expect(SHAPE["fish-s3"]("보냈다고요?\n\n<중얼거리며>... 그 친군. <딸꾹> <생각에 잠기는 엘로>", undefined)).toBe(
+      "보냈다고요?\n\n[중얼거리며]... 그 친군. [딸꾹] <생각에 잠기는 엘로>",
+    );
+  });
+
+  it("leaves the S2 shaping as it was", () => {
+    expect(SHAPE.fish("<중얼거리며> 그 친군.", undefined)).toBe("<중얼거리며> 그 친군.");
+  });
+});
+
 describe("how ElevenLabs is sent a line", () => {
   it("keeps its paragraph breaks as written, so its takes do not all turn stale", () => {
     expect(SHAPE.elevenlabs("One.\n\nTwo.", undefined)).toBe("One.\n\nTwo.");

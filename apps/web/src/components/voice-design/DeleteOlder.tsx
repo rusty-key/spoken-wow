@@ -9,6 +9,7 @@ import { fill } from "@/lib/site-text/format";
 import type { Design } from "@/lib/voice-design/types";
 
 import { send, useWorkbench, useWorkbenchPlace } from "./context";
+import InlineConfirm from "./InlineConfirm";
 import type { SlotView } from "./Workbench";
 
 /** Every version below its slot's newest whose voice is still in the viewer's ElevenLabs account. */
@@ -50,29 +51,25 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
   if (older.length === 0 && progress === null && log.length === 0) return null;
   return (
     <div className="vd-revise-all">
-      {confirm ? (
-        <span className="vd-confirm">
-          {fill(t.deleteOlderConfirm, { n: older.length })}
-          <button type="button" className="bs-btn bs-btn-danger" onClick={() => void deleteAll()}>
-            <Trash2 size={14} aria-hidden="true" />
-            {t.deleteOlderGo}
+      <InlineConfirm
+        question={fill(t.deleteOlderConfirm, { n: older.length })}
+        label={t.deleteOlderGo}
+        open={confirm}
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => void deleteAll()}
+        trigger={
+          <button
+            type="button"
+            className="bs-btn bs-btn-danger"
+            title={t.deleteOlderTitle}
+            disabled={progress !== null || older.length === 0}
+            onClick={() => setConfirm(true)}
+          >
+            {progress ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
+            {progress ? fill(t.deleteOlderProgress, { n: progress.done + 1, total: progress.total }) : fill(t.deleteOlder, { n: older.length })}
           </button>
-          <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirm(false)}>
-            {t.cancel}
-          </button>
-        </span>
-      ) : (
-        <button
-          type="button"
-          className="bs-btn bs-btn-danger"
-          title={t.deleteOlderTitle}
-          disabled={progress !== null || older.length === 0}
-          onClick={() => setConfirm(true)}
-        >
-          {progress ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
-          {progress ? fill(t.deleteOlderProgress, { n: progress.done + 1, total: progress.total }) : fill(t.deleteOlder, { n: older.length })}
-        </button>
-      )}
+        }
+      />
       {log.length > 0 ? (
         <ul className="vd-import-log" role="alert">
           {log.map((line, index) => (

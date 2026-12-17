@@ -108,7 +108,7 @@ The page builds only the rows a style reads, and greys a row whose switch is off
 - Highlight Words, Type Words Out and Type Out By are the rows that mark DialogueUI's own text
   too, which is why Voice Only keeps them while DialogueUI is installed.
 - Under Subtitles Only, Rows at Once shows with Auto-Scroll on Row by Row, and Sentences at Once
-  with Page by Page. Highlight Words waits while Type Words Out is on.
+  with Page by Page.
 - The windows' Auto-Scroll is Row by Row, Page by Page or Off; the subtitles' has no Off.
 - Rows at Once is 1 or 2 where it shows. The Large Window has none: its words fill the box, up to
   three rows.
@@ -127,10 +127,9 @@ and Stop All behave as they do in the windows.
   Sentences at Once whole sentences (1 to 4) and never more than four rows; a page fades out
   before the next fades in, turned when the voice reaches it. Row by row, the words glide up
   through Rows at Once rows.
-- **Type Words Out** types each page in a little ahead of the voice, by letter or by word (Type
-  Out By). **Highlight Words** lights the word being read only while the words show whole, with
-  Type Words Out off: an estimated timing lit as it is typed in front of the reader shows every
-  miss.
+- **Type Words Out** types each page in step with the voice, by letter or by word (Type Out By), on
+  the same word timing as the windows. **Highlight Words** lights the word being read; while typing,
+  only its letters already typed.
 - **Show Name and Title** off leaves the row out; it still says "(Stopped)", with "+N" after it
   when lines wait behind the stop, or why a line waits, and Hide Portrait waits on it.
 - The text display, including its name, portrait and waiting count, passes clicks, drags and wheel

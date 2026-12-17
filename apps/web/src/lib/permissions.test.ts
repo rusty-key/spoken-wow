@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { allLangs } from "./lang";
 import {
   can,
+  administersText,
   canGrant,
   langsWhere,
   spendsCredits,
@@ -243,5 +244,13 @@ describe("team kind", () => {
       expect(canGrant(viewer, "record", "enUS", false, "va")).toBe(true);
       expect(canGrant(viewer, "regenerate", "enUS", false)).toBe(true);
     }
+  });
+
+  it("keeps text maintainers from a voice actor team's admin, where the language's teams appoint them", () => {
+    expect(administersText(vaAdmin, "enUS")).toBe(false);
+    expect(canGrant(vaAdmin, "text", "enUS", true, "va")).toBe(false);
+    expect(administersText(aiAdmin, "enUS")).toBe(true);
+    expect(canGrant(aiAdmin, "text", "enUS", true)).toBe(true);
+    expect(administersText({ role: "admin", grants: [] }, "enUS")).toBe(true);
   });
 });

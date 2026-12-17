@@ -201,6 +201,12 @@ export type InstallState =
   /** Installed by hand, or by another tool, and no release is known to compare. */
   | 'unknown'
 
+export interface LineChanges {
+  added: number
+  updated: number
+  removed: number
+}
+
 /** What is installed for one product on one game, and what could be. */
 export interface ProductStatus {
   gameId: string
@@ -214,6 +220,8 @@ export interface ProductStatus {
   latest?: ReleaseInfo
   /** For a channel pack with an update: what it would download, judged from what was recorded. */
   delta?: { files: number; bytes: number }
+  /** For a channel pack with an update: the voiced lines it adds, changes and removes, against what was recorded. */
+  lines?: LineChanges
   /** For a channel pack: the Spoken version it needs, when the one installed is older or missing. */
   needsSpoken?: string
   /** Why nothing may be done (`linked`, not writable, ...). */

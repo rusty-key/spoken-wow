@@ -4,6 +4,8 @@ import { PAGE_SIZE } from "@/lib/page-size";
 import { BatchGenerate } from "@/components/catalogue/RowParts";
 import { TranslateDialog, type TranslateSubject } from "@/components/TranslateDialog";
 import { useCan } from "@/components/useCan";
+import { useDeleteLine } from "@/components/DeleteLineDialog";
+import { fill } from "@/lib/site-text/format";
 import { useHistoryMode } from "@/components/useHistoryMode";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { BASE_LANG, withLang } from "@/lib/lang";
@@ -280,6 +282,9 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
     },
     [place],
   );
+
+  // Fetched again: a page another language still has comes back in English.
+  const deleteLine = useDeleteLine((target) => void refreshRows([target.lineId]));
 
   // Laid over the row at once, then fetched again for the server's view of it.
   const overridden = useCallback(
@@ -609,6 +614,16 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
                 rowStates={rowStates}
                 onPlay={play}
                 onClearDirty={(line) => clearDirty([line.file])}
+                onDelete={
+                  deleteLine.open &&
+                  ((line) =>
+                    deleteLine.open?.({
+                      source: "readables",
+                      lineId: line.id,
+                      subject: fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title }),
+                      text: line.text,
+                    }))
+                }
                 onRegenerate={regenerateOne}
                 onSelectBook={(line) => updateFilters({ bookId: line.bookId })}
                 bookHref={(line) => filtersHref({ bookId: line.bookId })}
@@ -669,6 +684,8 @@ export function Explorer({ books, ai }: { books: BookFacet[]; ai: boolean }) {
         onClose={() => setEditFor(null)}
         onSaved={(line, text) => setRewritten((current) => ({ ...current, [line.id]: text }))}
       />
+
+      {deleteLine.dialog}
 
       <TextOverrideDialog
         source="readables"

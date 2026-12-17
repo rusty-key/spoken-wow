@@ -176,7 +176,7 @@ end
 --- The fields marked Public are what any addon may read on a clip GetNowPlaying, GetCaption or a
 --- callback hands it. The rest are for the module that queued the clip.
 ---@class SpokenClip
----@field key string                 Public. Unique within its source.
+---@field key string                 Public. Unique within its source; a quests line's played sound file name, without ".ogg".
 ---@field source table               Public: `source.key` ("quests", "places", ...) and `source.title` only.
 ---@field length? number             Public. Seconds.
 ---@field textOnly? boolean          Public. No recording: shown in the narrator for `length`.
@@ -1225,6 +1225,37 @@ end
 ---@return boolean
 function Spoken:Pause()
     return SoundQueue:PauseQueue()
+end
+
+--- Public. A queued `clip`'s sentences, in order, as { start, finish } shares of the line on the
+--- scale of GetCaption's progress; nil where its pack does not keep it as sentences.
+---@param clip SpokenClip
+---@return table[]?
+function Spoken:GetSentences(clip)
+    if type(clip) ~= "table" then return nil end
+    return SoundQueue:Sentences(clip)
+end
+
+--- Public. Pause `clip` once its sentence `index` has been spoken, so Resume plays on from the
+--- next. One hold per line, used once; nil takes it off. False where the line has no sentences,
+--- `index` is its last or not one of them, or the voice is already past it.
+---@param clip SpokenClip
+---@param index integer?
+---@return boolean
+function Spoken:HoldAfter(clip, index)
+    if type(clip) ~= "table" then return false end
+    return SoundQueue:HoldAfter(clip, index)
+end
+
+--- Public. Play `clip`, the line speaking or paused, from its sentence `index`. False where the
+--- line has no sentences, `index` is not one of them, or `clip` is not the line at the head or a
+--- gate holds it.
+---@param clip SpokenClip
+---@param index integer
+---@return boolean
+function Spoken:PlayFromSentence(clip, index)
+    if type(clip) ~= "table" then return false end
+    return SoundQueue:PlayFrom(clip, index)
 end
 
 --- Public. Resume a paused queue. Returns false where it was not paused.

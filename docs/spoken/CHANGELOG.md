@@ -6,10 +6,22 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Voice Only shows round playback buttons while a line plays.** Drag them anywhere, or choose which
   show in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
+- **Subtitles Only types in step with the voice and highlights words as it types.** Turn off
+  Highlight Words to hide the highlight. *([anon1231823](https://github.com/anon1231823))*
 - **Playback History lists every line this session played, and a click copies its report link.**
   Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
 - **Places only the minimap names, such as Crusader's Outpost in Tirisfal Glades, play their story and count as found.**
   *([AstroCat00](https://github.com/AstroCat00))*
+- **With MapUtils' One map zoomed in, clicking an area on the world map opens its story and the right area lights up.**
+  *([AstroCat00](https://github.com/AstroCat00))*
+- **Spoken tells you in chat when a guildmate or groupmate has a newer voice pack.**
+  Hide it under Contribute & Report.
+  *([anon1231823](https://github.com/anon1231823))*
+- **Other addons can pause a line after a sentence and play it from one,** with
+  `Spoken:GetSentences`, `Spoken:HoldAfter` and `Spoken:PlayFromSentence`.
+  *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
+  Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 

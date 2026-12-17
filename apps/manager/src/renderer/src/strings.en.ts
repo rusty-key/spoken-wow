@@ -164,6 +164,12 @@ export const S_EN = {
     confirmInstall: 'Install',
     nothingReleased: 'No voice packs have been released yet.',
     whatsNew: "What's New",
+    /** An update's voiced lines, against what is installed. */
+    lines: {
+      added: (n: number) => `${n} new voiced ${pluralForm(n, { one: 'line', other: 'lines' })}`,
+      updated: (n: number) => `${n} re-voiced ${pluralForm(n, { one: 'line', other: 'lines' })}`,
+      removed: (n: number) => `${n} ${pluralForm(n, { one: 'line', other: 'lines' })} removed`
+    },
     /** A link to the donation page of the team that released a pack. */
     donate: 'Donate'
   },

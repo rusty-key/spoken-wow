@@ -55,6 +55,7 @@ readables-%:
 test-player: ## Run the addons' Lua tests (needs luajit)
 	@[ -n "$(LUA)" ] || { echo "No luajit found: brew install luajit"; exit 1; }
 	@$(LUA) tests/lua/languages_test.lua
+	@$(LUA) tests/lua/pack_updates_test.lua
 	@$(LUA) tests/lua/text_packs_test.lua
 	@$(LUA) tests/lua/voice_notice_test.lua
 	@$(LUA) tests/lua/content_packs_test.lua
@@ -215,7 +216,7 @@ contribute-fixtures:
 
 test: test-player ## Everything: the site, the Node and Python pipelines, the addons
 	@pnpm -r test
-	@node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/maintainers/*.test.mjs scripts/db/*.test.mjs pipelines/lib/*.test.mjs
+	@node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/maintainers/*.test.mjs scripts/db/*.test.mjs pipelines/lib/*.test.mjs deploy/web/bin/*.test.mjs
 	@[ -x pipelines/quests/.venv/bin/python ] || { \
 	  echo "No venv at pipelines/quests/.venv -- see the comment above 'test' in the Makefile"; \
 	  exit 1; }

@@ -1,17 +1,20 @@
-import { overrideSpokenHash as bossHash } from "@/lib/bosses/catalogue";
+import { overrideSpokenHashes as bossHashes } from "@/lib/bosses/catalogue";
 import type { Lang } from "@/lib/lang";
-import { overrideSpokenHash as placeHash } from "@/lib/places/catalogue";
-import { overrideSpokenHash as readableHash } from "@/lib/readables/catalogue";
+import { overrideSpokenHashes as placeHashes } from "@/lib/places/catalogue";
+import { overrideSpokenHashes as readableHashes } from "@/lib/readables/catalogue";
 
 import type { NarratedSource } from "./types";
 
-const HASHES: Record<NarratedSource, (lang: Lang, lineId: string, text: string) => Promise<string | null>> = {
-  places: placeHash,
-  bosses: bossHash,
-  readables: readableHash,
+const HASHES: Record<NarratedSource, (lang: Lang, lineId: string, text: string) => Promise<string[]>> = {
+  places: placeHashes,
+  bosses: bossHashes,
+  readables: readableHashes,
 };
 
-/** The hash the source's catalogue overlay gives a line speaking `text`, which a take of it carries. */
-export function overrideSpokenHash(source: NarratedSource, lang: Lang, lineId: string, text: string): Promise<string | null> {
+/**
+ * The hashes a take of a line speaking `text` can carry. The first, the flowing form's, is also
+ * stored alone in "spokenHash", which a rolled-back release still matches on.
+ */
+export function overrideSpokenHashes(source: NarratedSource, lang: Lang, lineId: string, text: string): Promise<string[]> {
   return HASHES[source](lang, lineId, text);
 }

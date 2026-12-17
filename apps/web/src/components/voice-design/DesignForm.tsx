@@ -11,6 +11,7 @@ import { DESIGN_LIMITS, PREVIEWS_PER_DESIGN, promptLengthProblem, promptProblems
 import { designFrom, remixFrom, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import type { SlotView } from "./Workbench";
+import ErrorText from "./ErrorText";
 
 const { promptMax, textMin, textMax } = DESIGN_LIMITS;
 
@@ -107,9 +108,7 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
       ) : null}
       {remix ? <RemixSettingsFields /> : null}
       {error ? (
-        <p role="alert" className="vd-error">
-          {error}
-        </p>
+        <ErrorText message={error} />
       ) : null}
       <div className="vd-form-actions">
         <button type="submit" className="bs-btn bs-btn-primary" disabled={busy || !promptOk || !changesOk || !textOk || !keys.elevenlabs}>

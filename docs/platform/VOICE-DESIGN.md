@@ -64,8 +64,9 @@ and two:
   ("Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio
   microphone, natural and full-bodied, no harshness, no room echo.") brought the median s-level over
   45 slots from 0.495 to 0.018 (live takes: 0.065), but it smoothed rough voices such as orcs and
-  undead, so it is no longer added. Add it yourself where it fits, and de-ess a voice that comes
-  out harsh. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
+  undead and made lines sound sterile, so do not use it. Where s sounds come out harsh, end with
+  the short form instead ("Soft, gentle s sounds, recorded close to the microphone, no room echo."),
+  or de-ess the voice. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
   them unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
   more room echo.
 - **Words can shift the perceived gender.** "Higher than most", "slightly nasal", "wiry" and "tight"
@@ -86,9 +87,8 @@ Example (orc-male-guard, accepted on the first try):
 A battle-hardened older male orc soldier, hulking and scarred. Low, dark, hollow voice with
 heavy guttural gravel and an audible throat growl, rough and breathy at the edges. Speaks in
 short, clipped, barked phrases with a slow, simmering menace between them; gruff, impatient
-and intimidating, a guard who expects to be obeyed. General American accent. Soft, gentle s sounds.
-Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied,
-no harshness, no room echo.
+and intimidating, a guard who expects to be obeyed. General American accent. Soft, gentle s sounds,
+recorded close to the microphone, no room echo.
 ```
 
 ## 3. Design, pick and save

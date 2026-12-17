@@ -14,7 +14,7 @@
 import { BASE_LANG, clientLang } from "@/lib/lang";
 
 import type { ReaderJudgement } from "./reader-copies";
-import { textHints } from "./text-hints";
+import { cueHint, cuesIn, textHints } from "./text-hints";
 
 /** Where the review page puts a line. */
 export type Verdict = "clean" | "fix" | "drop" | "look";
@@ -100,12 +100,15 @@ export function checkLine({
   english,
   locale,
   readers,
+  classQuest,
 }: {
   text: string | null;
   /** The English line this one translates, or null where none was found. */
   english: string | null;
   locale: string;
   readers?: ReaderJudgement | null;
+  /** The sender's class, where only that class can take the quest. */
+  classQuest?: string | null;
 }): LineCheck {
   if (!sent?.trim()) return { verdict: "drop", findings: [{ tone: "drop", message: "No text was sent." }] };
   // Checked as it would be kept: with the words the copies show to be the line's own put back.
@@ -125,6 +128,7 @@ export function checkLine({
   }
 
   let fix: LineCheck["fix"];
+  let classMissing = false;
   if (english) {
     const have = slotsOf(text);
     // A gender branch can hold a placeholder on one side only: the sent line, one side already
@@ -153,6 +157,7 @@ export function checkLine({
         message: `English has the player's ${SLOT_WORDS[missing[0]]} ($${missing[0]}); this line has their ${SLOT_WORDS[extra[0]]} (${removed}).`,
       });
     } else {
+      classMissing = missing.includes("C");
       for (const slot of missing) {
         findings.push({
           tone: "fix",
@@ -166,6 +171,16 @@ export function checkLine({
   }
 
   for (const hint of textHints(text, locale)) findings.push({ tone: "fix", message: sentence(hint) });
+  // Beside the verdict rather than in it: the game's own `<딸꾹>` is no fault to fix, only a line
+  // an override could voice better.
+  const cues: Finding[] = cuesIn(text, clientLang(locale) ?? BASE_LANG).map((cue) => ({
+    tone: "info",
+    message: sentence(cueHint(cue)),
+  }));
+  // Intake keeps a class quest's class word, so a missing $C there is no fault of the sender.
+  if (classQuest && classMissing) {
+    cues.push({ tone: "info", message: `Class quest: only ${classQuest} characters can take it, so the class is kept as written.` });
+  }
 
   // An English contribution has no English original to read against; only another language misses one.
   const unread = translated && !english;
@@ -184,12 +199,12 @@ export function checkLine({
         : "clean";
   // Offered only when it is the whole story: a fix beside another problem would not settle the line.
   if (!readers || readers.text === sent) {
-    return { verdict, findings, fix: verdict === "fix" && own === 1 ? fix : undefined };
+    return { verdict, findings: [...findings, ...cues], fix: verdict === "fix" && own === 1 ? fix : undefined };
   }
   // Keep saves `fix.text`, so it may hold no change beyond the one word the page marks.
   const settled = verdict === "fix" && own === 0 && findings.every((finding) => finding.tone === "fix" || finding === unreadNote);
-  if (settled && readers.change) return { verdict, findings, fix: { ...readers.change, text } };
-  return { verdict, findings, draft: fix?.text ?? text };
+  if (settled && readers.change) return { verdict, findings: [...findings, ...cues], fix: { ...readers.change, text } };
+  return { verdict, findings: [...findings, ...cues], draft: fix?.text ?? text };
 }
 
 /** A text hint as a sentence: capitalised, with its dash turned into a colon. */

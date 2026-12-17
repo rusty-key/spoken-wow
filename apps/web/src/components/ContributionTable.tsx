@@ -22,17 +22,17 @@
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { langName, localeHref, type Lang, type Place, withLang } from "@/lib/lang";
+import { langName, localeHref, type Lang, withLang } from "@/lib/lang";
 import { CheckIcon, ChevronDownIcon, CircleAlertIcon, ClockIcon, SearchIcon, WrenchIcon, XIcon, EyeIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
 import BulkKeepDialog from "@/components/BulkKeepDialog";
 import ClientSelect from "@/components/ClientSelect";
-import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS, STAGE_LABELS } from "@/components/contribution-chips";
+import { SEARCH_IN_OPTIONS, STAGE_CHIP_OPTIONS } from "@/components/contribution-chips";
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import MultiFilterChip from "@/components/MultiFilterChip";
-import SpeakerCell, { ProvenanceBadge, type SpeakerAnswer } from "@/components/SpeakerCell";
+import { QuestLine, useNpcAnswers, WhoSpeaks, type NpcActions } from "@/components/NpcAnswers";
 import { LiteButton } from "@/components/LiteControls";
 import { Refreshing } from "@/components/Loading";
 import SendersButton from "@/components/SendersButton";
@@ -50,12 +50,13 @@ import {
   type ResolveManyResult,
 } from "@/lib/contributions/contributions";
 import type { ClientSummary } from "@/lib/contributions/client";
-import { flavorOptionsFor, summaryFromResolution } from "@/lib/contributions/speaker";
 import { Roster, type RosterData } from "@/lib/voices/roster";
 import {
   bucketOf,
   contributionsHref,
+  minSentOf,
   namesSpeaker,
+  SENT_STEPS,
   type Bucket,
   type WaitingKind,
   type WaitingReason,
@@ -69,14 +70,10 @@ import {
 import type { Contribution } from "@/lib/contributions/store";
 import type { LineCheck, Verdict } from "@/lib/contributions/checks";
 import { lineDropReasons } from "@/lib/contributions/reasons";
-import type { BookSummary, NpcConflictOption, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
-// From npc.ts, not npc/store.ts: store.ts imports @/lib/db, and pulling NPC_ROW_KINDS
-// (values, not just types) out of it would drag Postgres's own node built-ins into this bundle.
-import { NPC_ROW_KINDS, type NpcKind, type NpcRowKind } from "@/lib/npc/npc";
-import type { NpcResolution } from "@/lib/npc/store";
+import type { BookSummary, NpcSummary, QuestSummary } from "@/lib/contributions/triage";
 import type { Filter } from "@/lib/search";
 import { cn } from "@/lib/utils";
-import { wowheadEntityUrl, wowheadQuestUrl } from "@/lib/wowhead";
+import { wowheadEntityUrl } from "@/lib/wowhead";
 
 export type { NpcSummary };
 
@@ -189,6 +186,7 @@ export default function ContributionTable({
   builds,
   source,
   stage,
+  minSent,
   sort,
   q,
   searchIn,
@@ -219,6 +217,7 @@ export default function ContributionTable({
   /** The section shown: its rows only, and only the columns and filters that apply to it. */
   source: Section;
   stage: StageFilter;
+  minSent: number | undefined;
   sort: ContributionSort;
   q: string;
   searchIn: Filter;
@@ -263,133 +262,12 @@ export default function ContributionTable({
   /** A refused resolve, in the words the route already gives -- cleared by the next attempt. */
   const [refusals, setRefusals] = useState<Record<number, string>>({});
 
-  /**
-   * The npc column, overlaid on the server's rows for the same reason `resolved` is: the
-   * override writes through to the NPC, not this contribution, so nothing here navigates away
-   * on save and a reload would be the only other way to see it land.
-   *
-   * Keyed by NPC (overrideKey), not by contribution, for the same reason the write goes to the
-   * NPC: one answer settles every row that NPC speaks, and the page should show that at once.
-   * A kind-less row has no NPC key yet, so its own answer is kept under its contribution id.
-   */
-  const [npcOverrides, setNpcOverrides] = useState<Record<string, NpcSummary>>({});
-  const [npcBusy, setNpcBusy] = useState<number | null>(null);
-
-  const overrideNpc = useCallback(
-    async (
-      contributionId: number,
-      npc: NpcSummary,
-      // Partial on purpose -- a key left out entirely (not sent as "") tells the route to keep
-      // whatever is already on the row, which is what lets the "client" state save just a
-      // flavor and the "nothing known" state save just a race and gender. See the route's own
-      // orExisting for the other half of this. `npcKind` is only ever in here for a kind-less
-      // row (npc.npcKind === null): the moderator's own select is the only source for it then,
-      // since there is no existing row (or envelope) to fall back on the way race/gender/flavor
-      // can.
-      answer: SpeakerAnswer,
-    ) => {
-      setNpcBusy(contributionId);
-      const response = await fetch(withLang(place, `/api/contributions/npc`), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        // A kind-less row's moderator-chosen kind wins over the row's own null. `??` rather than
-        // spreading `answer` over the default: SpeakerCell sends `npcKind: undefined` for a row
-        // that already has a kind, and a spread would overwrite that kind with undefined, which
-        // JSON then drops -- the route answered every such save "unknown kind".
-        body: JSON.stringify({ ...answer, npcId: npc.npcId, npcKind: answer.npcKind ?? npc.npcKind }),
-      }).catch(() => null);
-      setNpcBusy(null);
-
-      if (!response?.ok) return;
-      const { resolution } = (await response.json()) as { resolution: NpcResolution };
-      // A kind-less row's moderator just said which kind it is: record that on the contribution
-      // too, so a later answer for the other kind under the same id can never turn this row
-      // into a conflict.
-      if (npc.npcKind === null && answer.npcKind) {
-        await recordKind(place, contributionId, answer.npcKind);
-      }
-      // A saved answer is always "settled" (provenance "moderator" is always confirmed --
-      // migration 0031), so nothing here ever renders the flavor select again to need
-      // flavorOptions -- computed anyway so the type stays honest rather than lying with `[]`.
-      const summary = summaryFromResolution(resolution, roster);
-      setNpcOverrides((current) => ({
-        ...current,
-        [contributionKey(contributionId)]: summary,
-        [overrideKey(resolution.npcKind, resolution.npcId)]: summary,
-      }));
-      // The waiting reasons and their counts are the server's: read them again.
-      router.refresh();
-    },
-    [roster, lang, router],
+  const [matchBusy, setMatchBusy] = useState<number | null>(null);
+  const refuse = useCallback(
+    (id: number, message: string | null) => setRefusals(message === null ? withoutRefusal(id) : withRefusal(id, message)),
+    [],
   );
-
-  /**
-   * A conflict settled: the moderator picked which of the answers on file this contribution's
-   * NPC is. Recorded on the contribution (api/contributions/kind), then shown as that answer.
-   */
-  const pickConflict = useCallback(
-    async (contributionId: number, npc: NpcSummary, option: NpcConflictOption) => {
-      setNpcBusy(contributionId);
-      // Conflicts are between a creature and a gameobject: getResolutionsById reads no items.
-      const ok = await recordKind(place, contributionId, option.npcKind as NpcKind);
-      setNpcBusy(null);
-      if (!ok) {
-        setRefusals(withRefusal(contributionId, t.contributions.failed));
-        return;
-      }
-      setNpcOverrides((current) => ({
-        ...current,
-        [contributionKey(contributionId)]: {
-          ...npc,
-          npcKind: option.npcKind,
-          race: option.race,
-          gender: option.gender,
-          flavor: option.flavor,
-          provenance: option.provenance,
-          confirmed: option.provenance === "corpus" || option.provenance === "display" || option.provenance === "moderator",
-          doubtful: option.doubtful,
-          flavorOptions: flavorOptionsFor(option.race, option.gender, roster),
-          conflict: [],
-        },
-      }));
-      router.refresh();
-    },
-    [roster, router],
-  );
-
-  /**
-   * A quest row whose envelope named no NPC, given one by hand (api/contributions/npc-identity).
-   * Shown under the contribution's own key, with resolveNpc's answer for it. When resolving
-   * failed the answer is still recorded, and a refresh is what resolves it (page.tsx's npcFor).
-   * The error, when there is one, is the route's own words.
-   */
-  const nameNpc = useCallback(
-    async (contributionId: number, answer: { npcKind: NpcRowKind; npcId: number; npcName: string }) => {
-      setNpcBusy(contributionId);
-      const response = await fetch(withLang(place, "/api/contributions/npc-identity"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: contributionId, ...answer }),
-      }).catch(() => null);
-      setNpcBusy(null);
-
-      const body = (await response?.json().catch(() => null)) as
-        | { resolution?: NpcResolution | null; error?: unknown }
-        | null;
-      if (!response?.ok) {
-        setRefusals(withRefusal(contributionId, t.contributions.failed, body?.error));
-        return;
-      }
-      setRefusals(withoutRefusal(contributionId));
-      if (!body?.resolution) {
-        router.refresh();
-        return;
-      }
-      const summary = summaryFromResolution(body.resolution, roster);
-      setNpcOverrides((current) => ({ ...current, [contributionKey(contributionId)]: summary }));
-    },
-    [roster, router],
-  );
+  const answers = useNpcAnswers(roster, refuse);
 
   /**
    * A readables row placed by hand (api/contributions/page), or cleared with null. The error, when
@@ -397,13 +275,13 @@ export default function ContributionTable({
    */
   const matchPage = useCallback(
     async (contributionId: number, answer: MatchAnswer) => {
-      setNpcBusy(contributionId);
+      setMatchBusy(contributionId);
       const response = await fetch(withLang(place, "/api/contributions/page"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id: contributionId, ...(answer ?? { clear: true }) }),
       }).catch(() => null);
-      setNpcBusy(null);
+      setMatchBusy(null);
 
       const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
       if (!response?.ok) {
@@ -535,15 +413,7 @@ export default function ContributionTable({
 
   const rows = initial.filter((row) => (resolved[row.id] ?? row.status) === status);
 
-  /** The row's NPC with this session's answers over the server's. */
-  const npcOf = (row: ContributionRow): NpcSummary | null => {
-    const override =
-      (row.npc?.npcKind ? npcOverrides[overrideKey(row.npc.npcKind, row.npc.npcId)] : undefined) ??
-      npcOverrides[contributionKey(row.id)];
-    // An override is the shared resolution, named in English; the row keeps the name its own
-    // envelope gave, in its own locale.
-    return override ? { ...override, npcName: row.npc?.npcName ?? override.npcName } : row.npc;
-  };
+  const npcOf = (row: ContributionRow): NpcSummary | null => answers.npcOf(row.id, row.npc);
 
   // Every matching row, not just this page's: "Keep all" is for the whole group, on every page. A
   // readables row the matcher can't place is accepted on its own, never in bulk.
@@ -562,7 +432,7 @@ export default function ContributionTable({
   const keepConfirmed = undecided(confirmAll);
   const keepAllShown = cleanToKeep.length > 1 && rows.some((row) => row.check.verdict === "clean");
   const dropConfirmed = undecided(confirmDrop);
-  const [showFilters, setShowFilters] = useState(Boolean(build || stage.length > 0 || searchIn !== "any"));
+  const [showFilters, setShowFilters] = useState(Boolean(build || stage.length > 0 || minSent || searchIn !== "any"));
 
   /**
    * Move one dropdown and keep the other, then push it -- a soft navigation, not a state
@@ -570,7 +440,7 @@ export default function ContributionTable({
    * ReportTable.tsx's own `go`; the mapping itself is contributionsHref, pulled out to
    * lib/contributions/query.ts so it can be tested without rendering FilterChip or this table.
    */
-  const filters = { status, bucket, client, build, source, stage, sort, q, searchIn, show };
+  const filters = { status, bucket, client, build, source, stage, minSent, sort, q, searchIn, show };
   const waitingTab = status === "new" && bucket === "blocked";
   function go(next: FilterChange, toPage = 1) {
     push(localeHref(place, contributionsHref(filters, next, toPage)));
@@ -715,6 +585,12 @@ export default function ContributionTable({
               onChange={(next) => go({ stage: next as StageFilter | undefined })}
             />
           ) : null}
+          <FilterChip
+            label={t.contributions.sentFilter}
+            value={minSent === undefined ? undefined : String(minSent)}
+            options={SENT_STEPS.map((step) => ({ value: String(step), label: fill(t.contributions.sentAtLeast, { n: step }) }))}
+            onChange={(next) => go({ minSent: minSentOf(next) })}
+          />
           <FilterChip label={t.contributions.build} value={build} options={builds} onChange={(next) => go({ build: next })} />
           {/* The build goes with it: a build belongs to one client, so it would match nothing. */}
           <ClientSelect value={client} onChange={(next) => go({ client: next, build: undefined })} />
@@ -946,7 +822,7 @@ export default function ContributionTable({
         moved={status === "new" && now !== bucket}
         found={existing[row.id]}
         busy={busy.has(row.id)}
-        npcBusy={npcBusy === row.id}
+        npcBusy={matchBusy === row.id || answers.busyId === row.id}
         locked={bulk !== null}
         refusal={refusals[row.id]}
         lineCreated={lineCreated.has(row.id)}
@@ -956,9 +832,7 @@ export default function ContributionTable({
         roster={roster}
         lang={lang}
         onResolve={resolve}
-        onOverrideNpc={overrideNpc}
-        onPickConflict={pickConflict}
-        onNameNpc={nameNpc}
+        npcActions={answers.actions}
         onMatchPage={matchPage}
       />
     );
@@ -988,9 +862,7 @@ const ReviewRow = memo(function ReviewRow({
   roster,
   lang,
   onResolve,
-  onOverrideNpc,
-  onPickConflict,
-  onNameNpc,
+  npcActions,
   onMatchPage,
 }: {
   row: ContributionRow;
@@ -1019,13 +891,10 @@ const ReviewRow = memo(function ReviewRow({
   roster: Roster;
   lang: Lang;
   onResolve: (id: number, next: ContributionStatus, extra?: ResolveExtra) => Promise<boolean>;
-  onOverrideNpc: (id: number, npc: NpcSummary, answer: SpeakerAnswer) => Promise<void>;
-  onPickConflict: (id: number, npc: NpcSummary, option: NpcConflictOption) => Promise<void>;
-  onNameNpc: (id: number, answer: { npcKind: NpcRowKind; npcId: number; npcName: string }) => Promise<void>;
+  npcActions: NpcActions;
   onMatchPage: (id: number, answer: MatchAnswer) => Promise<void>;
 }) {
   const when = useLocalDates();
-  const place = usePlace();
   // A written page is one-way (accept.ts), so its match is no longer the moderator's to move.
   const t = useUiText();
   const pageWritten = current === "accepted" && (row.hasLine || lineCreated);
@@ -1062,6 +931,13 @@ const ReviewRow = memo(function ReviewRow({
     </button>
   );
 
+  // The popover's trigger toggles it, so the button's own click must not.
+  const dropMenu = (trigger: ReactNode) => (
+    <DropReasons reasons={lineDropReasons(langName(lang))} open={dropping} disabled={hold} onOpenChange={setDropping} onPick={(why) => void drop(why)}>
+      {trigger}
+    </DropReasons>
+  );
+
   let actions: ReactNode;
   if (editing) {
     actions = (
@@ -1081,10 +957,7 @@ const ReviewRow = memo(function ReviewRow({
   } else if (current === "new") {
     const keep = (label: string, className: string, extra?: ResolveExtra) =>
       button(label, className, () => void onResolve(row.id, "accepted", extra), !keepable, acceptHold ?? (bucket !== "ready" ? t.contributions.waitsOnAdmin : undefined));
-    const dropAsked = button(t.contributions.dropEllipsis, "bs-btn-text", () => {
-      setDropping((open) => !open);
-      setEditing(false);
-    });
+    const dropAsked = dropMenu(button(t.contributions.dropEllipsis, "bs-btn-text", () => setEditing(false)));
     actions =
       bucket !== "ready" ? (
         dropAsked
@@ -1132,7 +1005,7 @@ const ReviewRow = memo(function ReviewRow({
             )
           : null}
         {current === "accepted"
-          ? button(t.contributions.dropEllipsis, "bs-btn-text", () => setDropping((open) => !open))
+          ? dropMenu(button(t.contributions.dropEllipsis, "bs-btn-text", () => {}))
           : null}
         {button(t.contributions.reopen, "bs-btn-text", () => void onResolve(row.id, "new"))}
       </>
@@ -1144,52 +1017,15 @@ const ReviewRow = memo(function ReviewRow({
     <div id={`contribution-${row.id}`} className="bs-review-row" data-moved={moved ? "" : undefined}>
       <div className="bs-who">
         {row.source === "quests" ? (
-          npc ? (
-            <div className="flex flex-col gap-1">
-              <div className="flex min-w-0 items-baseline gap-1">
-                <a
-                  href={localeHref(place, `/quests?q=${npc.npcId}&filter=npc&client=all`)}
-                  className="bs-who-name truncate hover:underline"
-                  title={npc.npcName ?? undefined}
-                >
-                  {npc.npcName ?? "unnamed"}
-                </a>
-                <a
-                  href={wowheadEntityUrl(lang, npc.npcKind ?? "creature", npc.npcId)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="bs-who-sub shrink-0 text-xs hover:underline"
-                >
-                  #{npc.npcId} wh↗
-                </a>
-              </div>
-              <QuestLine row={row} />
-              {npc.conflict.length > 0 ? (
-                canAnswerNpc ? (
-                  <NpcConflict npc={npc} busy={npcBusy} onPick={(option) => void onPickConflict(row.id, npc, option)} />
-                ) : (
-                  <span className="bs-who-sub">{t.contributions.npcUnclear}</span>
-                )
-              ) : (
-                <SpeakerCell
-                  npc={npc}
-                  roster={roster}
-                  readOnly={!canAnswerNpc}
-                  busy={npcBusy}
-                  onSave={(answer) => void onOverrideNpc(row.id, npc, answer)}
-                />
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <QuestLine row={row} />
-              {canAnswerNpc ? (
-                <MissingNpcForm busy={npcBusy} onSave={(answer) => void onNameNpc(row.id, answer)} />
-              ) : (
-                <span className="bs-who-sub">{t.contributions.noNpcNamed}</span>
-              )}
-            </div>
-          )
+          <WhoSpeaks
+            contributionId={row.id}
+            npc={npc}
+            questLine={<QuestLine quest={row.quest} />}
+            roster={roster}
+            canAnswer={canAnswerNpc}
+            busy={npcBusy}
+            actions={npcActions}
+          />
         ) : book ? (
           <MatchCell
             book={book}
@@ -1308,30 +1144,9 @@ const ReviewRow = memo(function ReviewRow({
           <p className="bs-text">{found}</p>
         </div>
       ) : null}
-
-      {dropping ? (
-        <DropReasons reasons={lineDropReasons(langName(lang))} disabled={hold} onPick={(why) => void drop(why)} onCancel={() => setDropping(false)} />
-      ) : null}
     </div>
   );
 });
-
-/** Which quest and panel a quests row was read off, or that it is gossip. */
-function QuestLine({ row }: { row: ContributionRow }) {
-  const lang = useLang();
-  const place = usePlace();
-  if (row.quest === null) return null;
-  if (row.quest === "gossip") return <span className="bs-who-sub">{STAGE_LABELS.gossip}</span>;
-  return (
-    <span className="bs-who-sub">
-      {row.quest.title}{" "}
-      <a href={wowheadQuestUrl(lang, row.quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
-        #{row.quest.questId}
-      </a>
-      {row.quest.stage ? ` · ${STAGE_LABELS[row.quest.stage]}` : null}
-    </span>
-  );
-}
 
 /** Which page of the matching rows this is, and the way to the next and previous ones. */
 function Pager({
@@ -1379,75 +1194,6 @@ function withoutRefusal(id: number): (current: Refusals) => Refusals {
     const { [id]: _dropped, ...rest } = current;
     return rest;
   };
-}
-
-/** Record a kind-less contribution's NPC kind (api/contributions/kind). True when it landed. */
-async function recordKind(place: Place, contributionId: number, npcKind: NpcKind): Promise<boolean> {
-  const response = await fetch(withLang(place, "/api/contributions/kind"), {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: contributionId, npcKind }),
-  }).catch(() => null);
-  return Boolean(response?.ok);
-}
-
-/**
- * The NPC column of a quest row that names no NPC: kind, id and name, the last two required --
- * an id with no name, or a name with no id, is not an answer (migration 0048's check).
- */
-function MissingNpcForm({
-  busy,
-  onSave,
-}: {
-  busy: boolean;
-  onSave: (answer: { npcKind: NpcRowKind; npcId: number; npcName: string }) => void;
-}) {
-  const t = useUiText();
-  const [npcKind, setNpcKind] = useState<NpcRowKind>("creature");
-  const [npcId, setNpcId] = useState("");
-  const [npcName, setNpcName] = useState("");
-  const valid = /^\d+$/.test(npcId.trim()) && npcName.trim() !== "";
-
-  return (
-    <form
-      className="flex flex-wrap items-center gap-1"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (valid) onSave({ npcKind, npcId: Number(npcId.trim()), npcName });
-      }}
-    >
-      <select
-        value={npcKind}
-        onChange={(event) => setNpcKind(event.target.value as NpcRowKind)}
-        className="h-7 rounded border bg-transparent text-xs"
-      >
-        {NPC_ROW_KINDS.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-      <input
-        required
-        inputMode="numeric"
-        pattern="\d+"
-        placeholder={t.contributions.id}
-        value={npcId}
-        onChange={(event) => setNpcId(event.target.value)}
-        className="h-7 w-20 rounded border bg-transparent px-1.5 text-xs"
-      />
-      <input
-        required
-        placeholder={t.contributions.name}
-        value={npcName}
-        onChange={(event) => setNpcName(event.target.value)}
-        className="h-7 w-32 rounded border bg-transparent px-1.5 text-xs"
-      />
-      <LiteButton type="submit" variant="outline" className="h-7 px-2 text-xs" disabled={busy || !valid}>
-        Add
-      </LiteButton>
-    </form>
-  );
 }
 
 /**
@@ -1587,54 +1333,3 @@ function MatchCell({
   );
 }
 
-/**
- * A kind-less row whose id has disagreeing answers on file -- one as a creature, another as a
- * gameobject. Each is shown with where it came from; the moderator picks the one this
- * contribution meant, and nothing is used until they do (triage.ts's idOnlyResolution).
- */
-function NpcConflict({
-  npc,
-  busy,
-  onPick,
-}: {
-  npc: NpcSummary;
-  busy: boolean;
-  onPick: (option: NpcConflictOption) => void;
-}) {
-  const t = useUiText();
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="text-destructive">
-        {fill(t.contributions.conflictingAnswers, { id: npc.npcId })}
-      </p>
-      {npc.conflict.map((option) => (
-        <div key={option.npcKind} className="flex items-center gap-2">
-          <span>
-            {option.npcKind}:{" "}
-            {[option.race, option.gender, option.flavor].filter(Boolean).join("-") ||
-              t.contributions.noRace}
-          </span>
-          <ProvenanceBadge provenance={option.provenance} />
-          <LiteButton
-            variant="outline"
-            className="h-6 px-2 text-xs"
-            disabled={busy}
-            onClick={() => onPick(option)}
-          >
-            {t.contributions.thisOne}
-          </LiteButton>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** npcOverrides' key for an NPC's own answer, shared by every row that NPC speaks. */
-function overrideKey(npcKind: NpcRowKind, npcId: number): string {
-  return `npc:${npcKind}:${npcId}`;
-}
-
-/** npcOverrides' key for one contribution's own answer, for a row with no NPC key yet. */
-function contributionKey(contributionId: number): string {
-  return `contribution:${contributionId}`;
-}

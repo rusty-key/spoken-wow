@@ -5,6 +5,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { BASE_LANG, langName, withLang } from "@/lib/lang";
 import { cloneName } from "@/lib/voices/clone-name";
+import { suggestedDirection } from "@/lib/voices/suggested-directions";
 import { Fragment, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ChevronDown, Loader2, Pause, Pencil, Pin, Play, Search, Sparkles } from "lucide-react";
 
@@ -51,7 +52,7 @@ type Group = {
 function groups(slots: VoiceSlot[]): Group[] {
   const byRace = new Map<string, Group>();
   for (const slot of slots) {
-    const race = raceOf(slot);
+    const race = slot.race;
     const group = byRace.get(race) ?? { race, slots: [], npcCount: 0, lineCount: 0 };
     group.slots.push(slot);
     // Summed rather than counted distinctly: an NPC speaks with one voice, so no NPC is in
@@ -63,9 +64,6 @@ function groups(slots: VoiceSlot[]): Group[] {
   return [...byRace.values()];
 }
 
-function raceOf(slot: VoiceSlot): string {
-  return slot.name.split("-")[0];
-}
 
 /** Every direction without its square brackets, as the boxes show and take them. */
 function bare(tags: Record<string, string>): Record<string, string> {
@@ -108,6 +106,8 @@ type Props = {
   /** Whether the viewer has an ElevenLabs key to clone into. */
   canClone: boolean;
   voiceStudioPresent: Set<string> | null;
+  /** The viewer generates with a fish.audio S3 model, which some voices want a direction on. */
+  s3: boolean;
 };
 
 export default function VoiceSlotList({
@@ -125,6 +125,7 @@ export default function VoiceSlotList({
   editing,
   canClone,
   voiceStudioPresent,
+  s3,
 }: Props) {
   const t = useUiText().voices.slots;
   const lang = useLang();
@@ -296,7 +297,9 @@ export default function VoiceSlotList({
   }
 
   // On the saved directions, so a row being edited does not filter itself away before its save.
-  const directed = (slot: VoiceSlot) => Boolean(saved[slot.name] || saved[raceOf(slot)]);
+  const directed = (slot: VoiceSlot) => Boolean(saved[slot.name] || saved[slot.race]);
+  const suggestion = (slot: VoiceSlot) =>
+    tab === "fish" && s3 && !directed(slot) ? suggestedDirection(slot.name) : undefined;
   const own: Record<Provider, Filter[]> = {
     elevenlabs: [
       { key: "missing", label: t.notInAccount, tone: "fix", test: (s) => status(s).tone === "fix" },
@@ -313,6 +316,7 @@ export default function VoiceSlotList({
     ...own[tab],
     { key: "unused", label: t.noNpcs, tone: "quiet", test: (s) => s.npcCount === 0 },
     { key: "directed", label: t.hasDirection, test: directed },
+    { key: "suggested", label: t.directionSuggested, tone: "fix", test: (s) => Boolean(suggestion(s)) },
   ];
   const activeFilter = filters.find((each) => each.key === filter) ?? filters[0];
   const needle = query.trim().toLowerCase();
@@ -321,7 +325,7 @@ export default function VoiceSlotList({
     (!needle ||
       slot.name.includes(needle) ||
       (saved[slot.name] ?? "").toLowerCase().includes(needle) ||
-      (saved[raceOf(slot)] ?? "").toLowerCase().includes(needle));
+      (saved[slot.race] ?? "").toLowerCase().includes(needle));
   const shown = slots.filter(matches).length;
 
   /** The clip a row's play button plays: the reference on fish.audio, the first clip otherwise. */
@@ -525,6 +529,7 @@ export default function VoiceSlotList({
                       const playing = player.playing === src && src !== null;
                       const toggle = () => setOpen((current) => toggled(current, slot.name));
                       const own = tags[slot.name];
+                      const suggested = suggestion(slot);
                       return (
                         <Fragment key={slot.name}>
                           <tr
@@ -586,8 +591,16 @@ export default function VoiceSlotList({
                               </span>
                             </td>
                             <td>
-                              <span className={cn("vo-dir", !own && "vo-faint")} title={own ?? accent ?? undefined}>
-                                {own || (accent ? `↳ ${solo ? accent : t.raceAccentLine}` : "—")}
+                              <span
+                                className={cn("vo-dir", !own && "vo-faint")}
+                                title={own ?? accent ?? (suggested && t.suggestedHint)}
+                              >
+                                {own ||
+                                  (accent
+                                    ? `↳ ${solo ? accent : t.raceAccentLine}`
+                                    : suggested
+                                      ? fill(t.suggested, { direction: suggested })
+                                      : "—")}
                               </span>
                             </td>
                             <td>
@@ -667,7 +680,11 @@ export default function VoiceSlotList({
                                       {directs ? (
                                         directionInput(
                                           slot.name,
-                                          accent ? `follows the race: ${accent}` : "none — speaks plainly",
+                                          accent
+                                            ? `follows the race: ${accent}`
+                                            : suggested
+                                              ? fill(t.suggested, { direction: suggested })
+                                              : "none — speaks plainly",
                                         )
                                       ) : (
                                         <span className="vo-mono">{own || (accent ? `follows the race: ${accent}` : "none")}</span>

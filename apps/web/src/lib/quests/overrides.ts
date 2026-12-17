@@ -14,7 +14,7 @@ import { fileIndex } from "../audio";
 import type { CorpusLine } from "../corpus";
 import { shapedText, takeHash } from "../generation/files";
 import { npcDirections } from "../generation/npc-direction";
-import { PROVIDERS } from "../generation/providers";
+import { LAYOUTS } from "../generation/layout";
 import { currentConfig } from "../generation/settings";
 import { spokenHash } from "../generation/spoken-hash";
 import type { Lang } from "../lang";
@@ -125,7 +125,7 @@ export async function writeOverride(
 
 /**
  * Every hash a take speaking `text` as this override can carry: one per file that resolves to it
- * (its own and its voices') and per provider, since each shapes the words with its own voice's
+ * (its own and its voices') and per layout, since each shapes the words with its own voice's
  * direction and its NPC's. Null for a file no line names, which no take can speak.
  */
 async function spokenHashes(
@@ -143,7 +143,7 @@ async function spokenHashes(
     ...new Set(
       lines.flatMap((line) => {
         const npc = npcDirectionOf(line);
-        return PROVIDERS.map((p) => takeHash(shapedText(text, lang, line, p, raceTags, npc), p, line.voice, raceTags, npc));
+        return LAYOUTS.map((l) => takeHash(shapedText(text, lang, line, l, raceTags, npc), l, line.voice, raceTags, npc));
       }),
     ),
   ];

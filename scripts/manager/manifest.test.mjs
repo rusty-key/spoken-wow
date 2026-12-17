@@ -69,6 +69,11 @@ test("diffFiles counts a clip back in another format or as pieces as removed, no
   assert.deepEqual(diffFiles(before, after), { added: 3, changed: 0, removed: 3, lost: 1, same: false });
 });
 
+test("diffFiles counts a removed clip named by a two-digit id as lost", () => {
+  const before = ["12", "34", "56"].map((id, i) => ({ path: `Sounds/${id}.ogg`, sha256: String(i) }));
+  assert.equal(diffFiles(before, before.slice(0, 1)).lost, 2);
+});
+
 test("revOf is UTC to the second", () => {
   assert.equal(revOf(new Date("2026-10-18T14:22:33.456Z")), "20261018T142233Z");
 });

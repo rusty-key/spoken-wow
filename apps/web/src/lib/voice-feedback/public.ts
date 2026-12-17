@@ -8,8 +8,9 @@ import { queryIn, withTeam, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { defaultTeamOf } from "@/lib/teams/store";
 import { corpus } from "@/lib/quests/catalogue";
-import { flavorOf } from "@/lib/voice-design/groups";
+import { flavorOf, groupOf } from "@/lib/voice-design/groups";
 import { slotExamples } from "@/lib/voice-design/lines";
+import { rosterOf } from "@/lib/voices/roster-store";
 import { NEWEST_SHOWING } from "@/lib/voice-design/store";
 import type { GeminiResult, ShownLine, Verdict } from "@/lib/voice-design/types";
 
@@ -61,7 +62,7 @@ export async function publicVoices(lang: Lang): Promise<PublicVoice[]> {
     [lang],
   );
   if (shown.length === 0) return [];
-  const [analyses, { lines }] = await Promise.all([
+  const [analyses, { lines }, roster] = await Promise.all([
     queryIn<{ labels: Record<string, string>; result: GeminiResult }>(
       team,
       `select distinct on ("group") "labels", "result" from "voice_design_analysis"
@@ -69,16 +70,18 @@ export async function publicVoices(lang: Lang): Promise<PublicVoice[]> {
       [lang],
     ),
     corpus(lang),
+    rosterOf(team),
   ]);
   const examples = slotExamples(lines, shown.map((row) => row.slot));
   return shown.map((row) => {
-    const [race, gender] = row.slot.split("-");
+    // From the roster, not the name: `elemental-earth` is a flavor of a type with no gender.
+    const { race, gender } = roster.familyOf(row.slot) ?? { race: row.slot, gender: "" };
     const own = typeof row.analysis?.archetype === "string" && row.analysis.archetype ? row.analysis.archetype : null;
     return {
       slot: row.slot,
       race,
       gender,
-      flavor: flavorOf(row.slot),
+      flavor: flavorOf(row.slot, groupOf({ race, gender: gender || null })),
       archetype: own ?? analyses.map((a) => archetypeIn(a.labels, a.result, row.slot)).find(Boolean) ?? null,
       examples: examples.get(row.slot) ?? [],
       showingId: Number(row.showingId),
