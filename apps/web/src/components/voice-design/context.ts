@@ -37,9 +37,6 @@ export type Workbench = {
   setSampleSettings: (slot: string, settings: PricedSettings | null) => void;
   /** A sampled line's live take, by line id. */
   live: Record<string, string>;
-  /** Starts the clip, or pauses or resumes it when it is the one already in the player. */
-  play: (clip: Playing) => void;
-  isPlaying: (src: string) => boolean;
   drafts: Record<string, Draft>;
   setDraft: (slot: string, draft: Draft | null) => void;
   /** Voice Remix's settings, one set for the page; every remix sends them. */
@@ -52,9 +49,26 @@ export type Workbench = {
   removeDesign: (design: Design) => void;
   /** The slot's voice for the viewer's account is now this one. */
   pointSlot: (slot: string, voiceId: string) => void;
+  /** Every version of a slot the page sent in part, in full. */
+  fillSlot: (slot: string, designs: Design[]) => void;
 };
 
 export const WorkbenchContext = createContext<Workbench | null>(null);
+
+/**
+ * The page's one audio player, apart from the workbench: it changes on every play and pause, and
+ * through the workbench that would draw every slot again.
+ */
+export type Player = {
+  /** Starts the clip, or pauses or resumes it when it is the one already in the player. */
+  play: (clip: Playing) => void;
+  isPlaying: (src: string) => boolean;
+};
+
+/** Without a player on the page, nothing plays. */
+export const PlayerContext = createContext<Player>({ play: () => {}, isPlaying: () => false });
+
+export const usePlayer = (): Player => useContext(PlayerContext);
 
 /** The workbench's language with the team the page's address names, for the URLs it asks. */
 export function useWorkbenchPlace(): Place {

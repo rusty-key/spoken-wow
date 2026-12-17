@@ -29,6 +29,7 @@ export async function correctionRowsFor({
   source,
   client,
   stage,
+  minSent,
   q,
   searchIn,
 }: {
@@ -37,11 +38,13 @@ export async function correctionRowsFor({
   source: CorrectionSource;
   client: ClientFilter;
   stage: StageFilter;
+  minSent: number | undefined;
   q: string;
   searchIn: Filter;
 }): Promise<CorrectionRow[]> {
   const candidates = listed.flatMap((row, index) => {
     const state = states[index];
+    if (row.count < (minSent ?? 0)) return [];
     return state.kind === "changed" && tabOf(row.status, state) === "corrections" ? [{ row, state }] : [];
   });
   if (candidates.length === 0) return [];

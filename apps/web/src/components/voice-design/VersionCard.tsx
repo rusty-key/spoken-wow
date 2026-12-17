@@ -1,19 +1,22 @@
 "use client";
 
 import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
-import { isPicked, isRevisable } from "@/lib/voice-design/groups";
+import { isPicked, isRevisable, nextStep } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
 import DifferencePanel, { type Answer } from "./DifferencePanel";
+import ErrorText from "./ErrorText";
+import { keepStored, readStored, session } from "./stored";
+import InlineConfirm from "./InlineConfirm";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
@@ -67,47 +70,10 @@ function Field({ label, value }: { label: string; value: unknown }) {
 /** Preview marks are left out: nothing here shows them, so they would ride along unseen. */
 const currentMarks = (design: Design): Record<string, ClipMark> => heldSampleMarks(design.reviews.at(-1), design);
 
-function Confirm({
-  question,
-  label,
-  open,
-  working,
-  disabled,
-  onCancel,
-  onConfirm,
-  trigger,
-  Icon = Trash2,
-}: {
-  question: string;
-  label: string;
-  open: boolean;
-  working: boolean;
-  disabled: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-  trigger: ReactNode;
-  Icon?: LucideIcon;
-}) {
-  const t = useUiText().voiceDesign;
-  if (!open) return trigger;
-  return (
-    <span className="vd-confirm">
-      {question}
-      <button type="button" className="bs-btn bs-btn-danger" disabled={disabled} onClick={onConfirm}>
-        {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Icon size={14} aria-hidden="true" />}
-        {label}
-      </button>
-      <button type="button" className="bs-btn bs-btn-text" onClick={onCancel}>
-        {t.cancel}
-      </button>
-    </span>
-  );
-}
-
-function Marks({ value, onChange, disabled }: { value: ClipMark | undefined; onChange: (mark: ClipMark | undefined) => void; disabled: boolean }) {
+function Marks({ line, value, onChange, disabled }: { line: number; value: ClipMark | undefined; onChange: (mark: ClipMark | undefined) => void; disabled: boolean }) {
   const t = useUiText().voiceDesign;
   return (
-    <span className="vd-marks" role="group" aria-label={t.markLabel}>
+    <span className="vd-marks" role="group" aria-label={fill(t.markLabelFor, { n: line })}>
       <button
         type="button"
         className="vd-mark vd-tip"
@@ -203,6 +169,40 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [menuOpen, setMenuOpen] = useState(false);
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
   const [direction, setDirection] = useState("");
+  const [earlierOpen, setEarlierOpen] = useState(false);
+  const [lineMenu, setLineMenu] = useState<number | null>(null);
+
+  // The review in progress survives a reload, but only onto the verdict and takes it was made against.
+  const draftKey = `spoken.voiceDesign.review.${design.id}`;
+  const draftFor = `${last?.id ?? ""}|${design.sampledAt ?? ""}|${takes.join()}`;
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  useEffect(() => {
+    const kept = readStored(session, draftKey) as Partial<{ for: string; note: string; clips: Record<string, ClipMark>; picked: string[]; observations: Observation[] }> | null;
+    if (kept?.for === draftFor) {
+      setNote(kept.note ?? "");
+      setClips(kept.clips ?? {});
+      setPicked(new Set(kept.picked ?? []));
+      setObservations(kept.observations ?? []);
+    }
+    setDraftLoaded(true);
+    // Read once per card: later changes are this tab's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const saved = currentMarks(design);
+  const changedMarks = [...new Set([...Object.keys(saved), ...Object.keys(clips)])].filter((key) => saved[key] !== clips[key]).length;
+  const unsaved = [
+    changedMarks > 0 ? fill(t.unsavedMarks, { n: changedMarks }) : null,
+    picked.size > 0 ? fill(t.unsavedPicked, { n: picked.size }) : null,
+    observations.length > 0 ? fill(t.unsavedObservations, { n: observations.length }) : null,
+    note.trim() ? t.unsavedNote : null,
+  ].filter((part) => part !== null);
+  const pending = unsaved.length > 0;
+  // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
+  useEffect(() => {
+    if (draftLoaded) keepStored(session, draftKey, pending ? { for: draftFor, note, clips, picked: [...picked], observations } : null);
+  }, [draftLoaded, pending, draftKey, draftFor, note, clips, picked, observations]);
+  // One button per card is the gold one: the newest version's next step. An older card has none.
+  const next = newest ? nextStep(design, slot.pointedVoiceId) : null;
 
   const audio = (sha: string) => designAudioUrl(place, sha);
   const holds = design.holderId === viewer.id;
@@ -348,9 +348,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const adoptControl = !hasVoice ? null : !holds ? (
     last?.status === "good" ? <span className="vd-muted">{fill(t.adoptHolderOnly, { who: design.holderName ?? t.someone })}</span> : null
   ) : adopted ? (
-    <span className="vd-tag vd-tag-gold">{t.slotVoiceNow}</span>
+    <span className="vd-tag vd-tag-state">{t.slotVoiceNow}</span>
   ) : (
-    <Confirm
+    <InlineConfirm
       question={t.adoptConfirm}
       label={t.adopt}
       open={confirmAdopt}
@@ -362,7 +362,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       trigger={
         <button
           type="button"
-          className={cn("bs-btn", last?.status === "good" && "bs-btn-primary")}
+          className={cn("bs-btn", next === "adopt" && "bs-btn-primary")}
           title={t.adoptTitle}
           disabled={busy !== null || !keys.elevenlabs}
           onClick={() => setConfirmAdopt(true)}
@@ -376,6 +376,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
+      <span className="sr-only" role="status">
+        {busy ? t.busyStatus : ""}
+      </span>
       <header className={cn("vd-version-head", folded && "vd-version-head-fold", !open && "vd-version-head-closed")} onClick={folded ? () => setOpen(!open) : undefined}>
         {folded ? (
           <button
@@ -395,7 +398,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         <span className="vd-version-tag">{tag}</span>
         <StatusBadge doneness={last?.status ?? "pending"} />
         {design.isPublic ? (
-          <span className="vd-tag vd-tag-gold" title={t.publicTagTitle}>
+          <span className="vd-tag vd-tag-state" title={t.publicTagTitle}>
             {t.publicTag}
           </span>
         ) : null}
@@ -403,10 +406,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
           {fill(t.madeBy, { who: design.createdByName ?? t.someone, when: day(design.createdAt) })}
         </span>
         {design.voiceName ? (
-          <span className="vd-muted">
+          <span className="vd-muted" title={design.voiceName}>
             {design.voiceDeletedAt
               ? fill(t.voiceDeleted, { name: design.voiceName })
-              : fill(t.voiceIn, { name: design.voiceName, who: holds ? t.yourAccount : fill(t.theirAccount, { who: design.holderName ?? t.someone }) })}
+              : fill(t.voiceSavedIn, { who: holds ? t.yourAccount : fill(t.theirAccount, { who: design.holderName ?? t.someone }) })}
           </span>
         ) : null}
       </header>
@@ -439,6 +442,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
             <div className="vd-clips">
               <p className="bs-label">{t.previewsLabel}</p>
+              {can && design.isPublic ? <p className="vd-muted">{t.lockedTitle}</p> : null}
               <ul className="vd-cliplist">
                 <li className="vd-clip">
                   <ReferenceClip slot={slot} />
@@ -462,9 +466,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       {previewName(index)}
                     </PlayButton>
                     {!can ? null : !hasVoice ? (
-                      saveButton(index, recommended === index, () => void save(index))
+                      saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
                     ) : holds && design.chosenPreview !== index ? (
-                      <Confirm
+                      <InlineConfirm
                         question={fill(t.replaceConfirm, { n: index + 1 })}
                         label={t.replaceVoice}
                         open={confirmReplace === index}
@@ -484,7 +488,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       </span>
                     ) : null}
                     {design.chosenPreview === index && hasVoice ? (
-                      <span className="vd-tag vd-tag-gold" title={t.savedTitle}>
+                      <span className="vd-tag vd-tag-state" title={t.savedTitle}>
                         {t.saved}
                       </span>
                     ) : null}
@@ -495,7 +499,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {/* Before a preview is saved, a version whose previews are all wrong can simply go. */}
               {can && newest && (design.voiceId === null || fromAccount) && design.showings.length === 0 && slot.designs[1] ? (
                 <div className="vd-step">
-                  <Confirm
+                  <InlineConfirm
                     question={fill(t.backConfirm, { v: tag, previous: `v${slot.designs[1].version}` })}
                     label={fill(t.backDelete, { v: tag })}
                     open={confirmBack}
@@ -535,7 +539,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       </div>
                       <div className="vd-sample-play">
                         <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
-                          {t.newTake}
+                          {tag}
                         </PlayButton>
                         {now ? (
                           <PlayButton
@@ -563,27 +567,44 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {t.difference}
                           </button>
                         ) : null}
-                        {can ? <Marks value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
                         {voicesLines ? (
-                          <span className="vd-split">
-                            {(["same", "other"] as const).map((lines) => {
-                              const Icon = busy === `sample-${sample.position}-${lines}` ? Loader2 : lines === "same" ? RefreshCw : Shuffle;
-                              const label = lines === "same" ? t.resampleLine : t.resampleLineOther;
-                              return (
+                          <Popover open={lineMenu === sample.position} onOpenChange={(on) => setLineMenu(on ? sample.position : null)}>
+                            <PopoverTrigger asChild>
+                              <button
+                                type="button"
+                                className="bs-btn vd-line-again"
+                                aria-label={fill(t.lineAgainFor, { n: sample.position + 1 })}
+                                disabled={busy !== null || !keys.elevenlabs}
+                              >
+                                {busy?.startsWith(`sample-${sample.position}-`) ? (
+                                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <RefreshCw size={14} aria-hidden="true" />
+                                )}
+                                {t.lineAgain}
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent align="end" side="top" className="vd-more-menu">
+                              {(["same", "other"] as const).map((lines) => (
                                 <button
                                   key={lines}
                                   type="button"
-                                  className="bs-btn vd-btn-again"
-                                  aria-label={label}
-                                  title={`${label}. ${fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}`}
-                                  disabled={busy !== null || !keys.elevenlabs}
-                                  onClick={() => void voice(lines, sample.position)}
+                                  onClick={() => {
+                                    setLineMenu(null);
+                                    void voice(lines, sample.position);
+                                  }}
                                 >
-                                  <Icon size={14} className={Icon === Loader2 ? "animate-spin" : undefined} aria-hidden="true" />
+                                  {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
+                                  <span>
+                                    {lines === "same" ? t.resampleLine : t.resampleLineOther}
+                                    <span className="vd-menu-cost">{fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}</span>
+                                  </span>
                                 </button>
-                              );
-                            })}
-                          </span>
+                              ))}
+                            </PopoverContent>
+                          </Popover>
                         ) : null}
                       </div>
                       {differences[sample.position] ? (
@@ -611,7 +632,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       <span className={cn(again && "vd-split")}>
                         <button
                           type="button"
-                          className={cn("bs-btn", again && "vd-btn-again")}
+                          className={cn("bs-btn", next === "sample" && "bs-btn-primary")}
                           title={design.isPublic ? t.resampleShownTitle : undefined}
                           disabled={busy !== null || !keys.elevenlabs}
                           onClick={() => void voice("same")}
@@ -622,7 +643,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         {again ? (
                           <Popover open={linesMenuOpen} onOpenChange={setLinesMenuOpen}>
                             <PopoverTrigger asChild>
-                              <button type="button" className="bs-btn vd-btn-again" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
+                              <button type="button" className="bs-btn" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
                                 <ChevronDown size={14} aria-hidden="true" />
                               </button>
                             </PopoverTrigger>
@@ -652,7 +673,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 <div className="vd-step">
                   <button
                     type="button"
-                    className={cn("bs-btn", (!design.isPublic || design.playersHearOlderLines) && "bs-btn-primary")}
+                    className={cn("bs-btn", next === "show" && "bs-btn-primary")}
                     title={t.showToPlayersTitle}
                     disabled={busy !== null}
                     onClick={() => void show()}
@@ -666,27 +687,14 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
             </div>
           </div>
 
-          <FeedbackResults
-            design={design}
-            can={can}
-            disabled={busy !== null}
-            onHide={(showingId, voter) => void act("hide", `/api/voices/design/${design.id}/feedback`, { method: "DELETE", body: { showingId, voter } })}
-            picked={picked}
-            onPick={(key, on) =>
-              setPicked((current) => {
-                const next = new Set(current);
-                if (on) next.add(key);
-                else next.delete(key);
-                return next;
-              })
-            }
-            summarising={busy === "summarise"}
-            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
-          />
-
           {design.reviews.length > 0 ? (
             <ol className="vd-reviews" aria-label={t.reviewsLabel}>
-              {design.reviews.map((review) => (
+              {/* The newest verdict decides the status, so it leads; the ones before it wait behind a toggle. */}
+              {design.reviews
+                .slice()
+                .reverse()
+                .slice(0, earlierOpen ? undefined : 1)
+                .map((review) => (
                 <li key={review.id} className="vd-review">
                   <StatusBadge doneness={review.status} />
                   <span className="vd-muted">
@@ -708,7 +716,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     </ul>
                   ) : null}
                   {can ? (
-                    <Confirm
+                    <InlineConfirm
                       question={t.removeReviewConfirm}
                       label={t.removeReview}
                       open={removing === review.id}
@@ -737,6 +745,29 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               ))}
             </ol>
           ) : null}
+          {design.reviews.length > 1 ? (
+            <button type="button" className="bs-btn bs-btn-text vd-earlier" aria-expanded={earlierOpen} onClick={() => setEarlierOpen(!earlierOpen)}>
+              {earlierOpen ? t.hideEarlierVerdicts : fill(t.earlierVerdicts, { n: design.reviews.length - 1 })}
+            </button>
+          ) : null}
+
+          <FeedbackResults
+            design={design}
+            can={can}
+            disabled={busy !== null}
+            onHide={(showingId, voter) => void act("hide", `/api/voices/design/${design.id}/feedback`, { method: "DELETE", body: { showingId, voter } })}
+            picked={picked}
+            onPick={(key, on) =>
+              setPicked((current) => {
+                const next = new Set(current);
+                if (on) next.add(key);
+                else next.delete(key);
+                return next;
+              })
+            }
+            summarising={busy === "summarise"}
+            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
+          />
 
           {can ? (
             <div className="vd-review-form">
@@ -747,10 +778,15 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 className="vd-note-input"
                 value={note}
                 maxLength={2000}
-                placeholder={t.notePlaceholderWork}
+                placeholder={t.notePlaceholder}
                 aria-label={t.noteLabel}
                 onChange={(event) => setNote(event.target.value)}
               />
+              {pending ? (
+                <p className="vd-muted vd-unsaved">
+                  {t.unsavedLead} {unsaved.join(" · ")}
+                </p>
+              ) : null}
               <div className="vd-verdict-actions" title={design.reviews.length > 0 ? t.addReviewTitle : undefined}>
                 {(["good", "needs-work"] as const).map((value) => (
                   <button
@@ -758,7 +794,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     type="button"
                     className="bs-btn vd-verdict-option"
                     data-status={value}
-                    disabled={busy !== null}
+                    disabled={busy !== null || (value === "needs-work" && !note.trim())}
                     onClick={async () => {
                       // Only notes still listed: one hidden since it was ticked has no box left to untick.
                       const players = design.showings.flatMap((showing) =>
@@ -785,7 +821,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {newest && revisable ? (
                 <button
                   type="button"
-                  className="bs-btn vd-btn-go"
+                  className={cn("bs-btn", next === "revise" && "bs-btn-primary")}
                   title={t.generateCost}
                   disabled={busy !== null || !keys.gemini || !keys.elevenlabs}
                   onClick={() => void generate()}
@@ -798,7 +834,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 <span className="vd-split">
                   <button
                     type="button"
-                    className="bs-btn vd-btn-remix"
+                    className="bs-btn"
                     title={t.remixCost}
                     disabled={busy !== null || !keys.gemini || !keys.elevenlabs}
                     onClick={() => void remixFromReview()}
@@ -808,7 +844,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   </button>
                   <Popover>
                     <PopoverTrigger asChild>
-                      <button type="button" className="bs-btn vd-btn-remix" aria-label={t.remixSettings} title={t.remixSettings}>
+                      <button type="button" className="bs-btn" aria-label={t.remixSettings} title={t.remixSettings}>
                         <SlidersHorizontal size={14} aria-hidden="true" />
                       </button>
                     </PopoverTrigger>
@@ -821,7 +857,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {newest && revisable && remixable ? (
                 <button
                   type="button"
-                  className="bs-btn vd-btn-remix"
+                  className="bs-btn"
                   title={t.bothCost}
                   disabled={busy !== null || !keys.gemini || !keys.elevenlabs}
                   onClick={() => void bothFromReview()}
@@ -887,7 +923,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               {adoptControl}
               {hasVoice && holds && !fromAccount && !adopted ? (
                 <span className="vd-push">
-                  <Confirm
+                  <InlineConfirm
                     question={t.deleteConfirm}
                     label={t.deleteVoice}
                     open={confirmDelete}
@@ -910,11 +946,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
             </div>
           ) : null}
 
-          {error ? (
-            <p role="alert" className="vd-error">
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorText message={error} /> : null}
         </>
       ) : null}
     </section>

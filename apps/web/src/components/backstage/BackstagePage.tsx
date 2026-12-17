@@ -1,5 +1,7 @@
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
+import Link from "@/components/LocaleLink";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,6 +15,7 @@ export default function BackstagePage({
   title,
   description,
   actions,
+  back,
   width = "contained",
   children,
 }: {
@@ -20,6 +23,8 @@ export default function BackstagePage({
   description?: ReactNode;
   /** Controls beside the title, such as a page-wide button. */
   actions?: ReactNode;
+  /** The page this one is reached from, for a page no menu item names. */
+  back?: { href: string; label: string };
   width?: "contained" | "wide";
   children: ReactNode;
 }) {
@@ -28,6 +33,12 @@ export default function BackstagePage({
       <div className={cn(width === "contained" ? "bn-wrap" : "bs-wide")}>
         <div className="bs-head">
           <div className="min-w-0">
+            {back ? (
+              <Link href={back.href} className="bs-back">
+                <ChevronLeft size={14} aria-hidden="true" />
+                {back.label}
+              </Link>
+            ) : null}
             <h1 className="bs-title">{title}</h1>
             {description ? <p className="bs-lede">{description}</p> : null}
           </div>

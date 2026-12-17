@@ -741,6 +741,20 @@ pack replaces the waiting one.
 and its next approved release lists it again. An official team's pack is taken off with the release
 workflow, as before.
 
+### The voice actor agreement
+
+Voice actors accept their agreement on `/agreement` before uploading (`docs/platform/AGREEMENT.md`).
+Set the project's side in `app.env` **before deploying a release that has it**, or every upload is
+refused:
+
+```
+SPOKEN_AGREEMENT_CREATOR_NAME=<legal name or primary alias>
+SPOKEN_AGREEMENT_CREATOR_HANDLE=<online handle>
+SPOKEN_AGREEMENT_CREATOR_EMAIL=<address that receives each signed copy>
+```
+
+Restart as above after changing them.
+
 ### The queue
 
 On the droplet, a press while another release runs waits its turn (*Waiting for … to finish* on

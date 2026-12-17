@@ -29,7 +29,7 @@ describe("slots", () => {
     );
     try {
       const slot = (await slots("enUS")).find((s) => s.name === type);
-      expect(slot).toEqual({ name: type, lineCount: 0, npcCount: 0 });
+      expect(slot).toEqual({ name: type, race: type, gender: null, lineCount: 0, npcCount: 0 });
     } finally {
       await asSystem.query(`delete from "voice" where "name" = $1`, [type]);
       await asSystem.query(`delete from "race" where "key" = $1`, [type]);

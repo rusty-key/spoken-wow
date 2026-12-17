@@ -63,6 +63,15 @@ test("a voice actor team has no regenerate or configure column", () => {
   expect(screen.queryAllByRole("columnheader").length).toBe(6);
 });
 
+test("a voice actor team's admin sees no text maintainers", () => {
+  const vaAdmin: Viewer = { role: null, grants: [{ lang: "deDE", capability: "admin", teamKind: "va" }] };
+  render(
+    <TeamMatrix lang="deDE" grants={[]} invites={[]} viewer={vaAdmin} textByTeam currentUserId="me" teamKind="va" />,
+  );
+  expect(within(screen.getByRole("form", { name: /Add someone/ })).queryByLabelText("text maintainer")).toBeNull();
+  expect(screen.queryByRole("columnheader", { name: /text maintainer/ })).toBeNull();
+});
+
 test("submitting sends the chosen capabilities, and an invite is toasted as one", async () => {
   fetchMock.mockResolvedValue(reply({ grants: [], invites: [invite()], invited: true }));
   const user = userEvent.setup();

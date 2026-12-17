@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Roster } from "../voices/roster";
-import { DEFAULT_SORT, bucketOf, waitingReason, contributionsHref, nextSort, sortOf, matchesSearch, matchesStage, nextContributionFilters, pageOf, stagesOf } from "./query";
+import { DEFAULT_SORT, bucketOf, waitingReason, contributionsHref, nextSort, sortOf, matchesSearch, matchesStage, nextContributionFilters, pageOf, stagesOf, minSentOf } from "./query";
 
 describe("nextContributionFilters", () => {
   const current = { status: "new", bucket: "ready", client: "all", source: "quests", stage: [], sort: DEFAULT_SORT } as const;
@@ -295,3 +295,21 @@ describe("stagesOf", () => {
   });
 });
 
+describe("the Sent by filter", () => {
+  const filters = { status: "new", bucket: "ready", client: "all", source: "quests", stage: [], sort: DEFAULT_SORT } as const;
+
+  it("writes the minimum to the query and drops it when reset", () => {
+    expect(contributionsHref(filters, { minSent: 5 })).toBe("/contributions/quests?status=new&client=all&sent=5");
+    expect(contributionsHref({ ...filters, minSent: 5 }, { minSent: undefined })).toBe("/contributions/quests?status=new&client=all");
+    expect(contributionsHref({ ...filters, minSent: 3 }, { stage: ["accept"] })).toBe(
+      "/contributions/quests?status=new&client=all&stage=accept&sent=3",
+    );
+  });
+
+  it("reads only the offered steps back", () => {
+    expect(minSentOf("5")).toBe(5);
+    expect(minSentOf("4")).toBeUndefined();
+    expect(minSentOf("abc")).toBeUndefined();
+    expect(minSentOf(undefined)).toBeUndefined();
+  });
+});

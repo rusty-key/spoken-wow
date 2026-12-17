@@ -203,7 +203,7 @@ export function canManageVoices(viewer: Viewer | null, lang: Lang): boolean {
  *
  * `teamKind` is the kind of the team the capability would land in.
  * `textByTeam` is the language's flag that its teams' admins appoint text maintainers, as a site
- * admin does elsewhere. An admin of any team of the language may: the teams are equal.
+ * admin does elsewhere. An admin of any AI team of the language may: those teams are equal.
  */
 export function canGrant(
   viewer: Viewer | null,
@@ -215,7 +215,19 @@ export function canGrant(
   // Even a site admin: a voice actor team holds nothing generated, and its table refuses the row.
   if (teamKind === "va" && AI_CAPABILITIES.includes(capability)) return false;
   if (viewer?.role === "admin") return true;
-  return can(viewer, "admin", lang) && (capability !== "text" || textByTeam);
+  if (capability === "text") return textByTeam && administersText(viewer, lang);
+  return can(viewer, "admin", lang);
+}
+
+/**
+ * Whether somebody sees a language's text maintainers on the team page: a site admin, or an admin
+ * of an AI team there. The text maintainers are no voice actor team's business.
+ */
+export function administersText(viewer: Viewer | null, lang: Lang): boolean {
+  if (viewer?.role === "admin") return true;
+  return (viewer?.grants ?? []).some(
+    (grant) => grant.lang === lang && grant.capability === "admin" && grant.teamKind !== "va",
+  );
 }
 
 /**

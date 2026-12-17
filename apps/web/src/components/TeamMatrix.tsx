@@ -14,6 +14,7 @@ import type { GrantRow } from "@/lib/grants/store";
 import type { InviteRow } from "@/lib/invites/store";
 import { langName, type Lang } from "@/lib/lang";
 import {
+  administersText,
   AI_CAPABILITIES,
   canGrant,
   isAdmin,
@@ -91,7 +92,11 @@ function Matrix({
   const [invites, setInvites] = useState(initialInvites);
   const [email, setEmail] = useState("");
   // A voice actor team has nothing generated, so its matrix has no column for it.
-  const columns = COLUMNS.filter((capability) => teamKind === "ai" || !AI_CAPABILITIES.includes(capability));
+  const columns = COLUMNS.filter(
+    (capability) =>
+      (teamKind === "ai" || !AI_CAPABILITIES.includes(capability)) &&
+      (capability !== "text" || administersText(viewer, lang)),
+  );
   const offered = columns.filter((capability) => canGrant(viewer, capability, lang, textByTeam, teamKind));
   const [chosen, setChosen] = useState<Capability[]>(["edit"]);
   const global = isAdmin(viewer.role);

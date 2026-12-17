@@ -57,6 +57,8 @@ type Props = {
   onOverrideAnswered: (line: ResultLine) => void;
   /** Say this take is fine as it stands, despite a pronunciation having moved under it. */
   onClearDirty: (line: ResultLine) => void;
+  /** Delete the page's text in the page's language. Null but for an admin. */
+  onDelete: ((line: ResultLine) => void) | null;
 };
 
 // The same colour discipline as the other two explorers: red is only ever a real problem,
@@ -113,6 +115,7 @@ export function PageRow({
   onPlay,
   onRegenerate,
   onClearDirty,
+  onDelete,
   onReport,
   onRestored,
   onEditText,
@@ -123,6 +126,7 @@ export function PageRow({
   const t = useUiText();
   const [expanded, setExpanded] = useState(false);
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
+  const subject = fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title });
   const needsTake = canRegenerate && line.generatable && (line.state === "missing" || line.state === "stale");
   const generate: RowAction = {
     label: line.state === "missing" ? t.catalogue.row.generate : t.catalogue.row.regenerate,
@@ -277,7 +281,7 @@ export function PageRow({
 
       <td className="cat-cell-actions">
         <RowActions
-          subject={fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title })}
+          subject={subject}
           badge={
             <ReportsBadge source="readables" lineId={line.id} count={line.reportsOpen} canTriage={canTriage} />
           }
@@ -312,6 +316,16 @@ export function PageRow({
                     aria: fill(t.catalogue.row.actions.clearMarkForPage, { page: line.pageNumber, title: line.title }),
                     title: t.catalogue.row.clearMarkTitle,
                     onClick: () => onClearDirty(line),
+                  },
+                ]
+              : []),
+            // English standing in for the language is not this language's text to delete.
+            ...(onDelete && !line.missing?.text
+              ? [
+                  {
+                    label: t.catalogue.row.deleteLine,
+                    aria: fill(t.catalogue.row.actions.deleteLineFor, { subject }),
+                    onClick: () => onDelete(line),
                   },
                 ]
               : []),

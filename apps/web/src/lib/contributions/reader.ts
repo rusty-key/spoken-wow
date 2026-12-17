@@ -147,6 +147,11 @@ function isClassQuest(fields: Record<string, string>): boolean {
   return Number.isInteger(id) && id > 0 && Number(fields.questClasses) === 2 ** (id - 1);
 }
 
+/** The reader's class where the quest is one only that class can take, null elsewhere. */
+export function classQuestOf(envelope: Envelope): string | null {
+  return isClassQuest(envelope.fields) ? (readerFact(envelope.fields, "readerClass") ?? null) : null;
+}
+
 /**
  * Whether a class or race word takes the strict boundary: a Chinese page. Chinese writes one word
  * for a noun and an address (德鲁伊咒语, 你好，德鲁伊。), and English pages almost never carry a

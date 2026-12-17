@@ -11,6 +11,7 @@ import type { Analysis } from "@/lib/voice-design/types";
 
 import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
+import ErrorText from "./ErrorText";
 
 const one = (value: number) => value.toFixed(1);
 const RANKINGS = ["deepest_to_highest", "roughest_to_smoothest", "most_to_least_menacing", "most_to_least_authoritative"] as const;
@@ -41,23 +42,22 @@ export function useCompareBlind(group: string): CompareBlind {
   return { busy, error, missing, run };
 }
 
-/** Inside the group's summary, where a press would also fold the group. */
 export function CompareBlindButton({ compare, analysis, slots }: { compare: CompareBlind; analysis: Analysis | null; slots: SlotView[] }) {
   const t = useUiText().voiceDesign;
   const { viewer, keys } = useWorkbench();
   if (!viewer.designs) return null;
   const withClips = slots.filter((slot) => slot.reference).length;
-  const tip = [withClips >= 2 ? t.analysisNone : t.analysisNeedsClips, t.gameClipNote, t.analyseCost].join("\n\n");
+  // Said beside the button: a disabled button takes no focus, so a tooltip on it reaches nobody by keyboard or touch.
+  const blocked = withClips < 2 ? t.analyseNeedsClips : !keys.gemini ? t.analyseNeedsKey : null;
   return (
-    <span className="vd-tip vd-tip-below vd-group-action" data-tip={tip} tabIndex={0}>
+    <span className="vd-group-action">
+      {blocked ? <span className="vd-muted">{blocked}</span> : null}
       <button
         type="button"
         className="bs-btn"
-        disabled={compare.busy || !keys.gemini || withClips < 2}
-        onClick={(event) => {
-          event.preventDefault();
-          void compare.run();
-        }}
+        title={[t.analysisNone, t.gameClipNote, t.analyseCost].join("\n\n")}
+        disabled={compare.busy || blocked !== null}
+        onClick={() => void compare.run()}
       >
         {compare.busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Ear size={14} aria-hidden="true" />}
         {compare.busy ? t.analysing : analysis ? t.analyseAgain : t.analyse}
@@ -67,12 +67,20 @@ export function CompareBlindButton({ compare, analysis, slots }: { compare: Comp
 }
 
 /** Gemini's blind comparison; its letters are revealed here, after the fact. */
-export default function AnalysePanel({ analysis, compare: { error, missing } }: { analysis: Analysis | null; compare: CompareBlind }) {
+export default function AnalysePanel({
+  analysis,
+  compare: { error, missing },
+  group,
+}: {
+  analysis: Analysis | null;
+  compare: CompareBlind;
+  group: string;
+}) {
   const t = useUiText().voiceDesign;
   const { viewer, setDraft } = useWorkbench();
   const name = (label: string) => {
     const slot = analysis?.labels[label];
-    return slot ? (flavorOf(slot) ?? slot) : label;
+    return slot ? (flavorOf(slot, group) ?? slot) : label;
   };
   const described: Record<(typeof DESCRIBED)[number], string> = {
     apparent_age: t.fieldAge,
@@ -102,9 +110,7 @@ export default function AnalysePanel({ analysis, compare: { error, missing } }: 
 
       {missing.length > 0 ? <p className="vd-muted">{fill(t.analysisMissing, { slots: missing.join(", ") })}</p> : null}
       {error ? (
-        <p role="alert" className="vd-error">
-          {error}
-        </p>
+        <ErrorText message={error} />
       ) : null}
 
       {analysis ? (
