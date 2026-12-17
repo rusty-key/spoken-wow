@@ -79,9 +79,8 @@ const slotsKey = Symbol.for("spoken.voice-slots");
  * the counts with it. Per roster too, as each team's is its own instance.
  */
 export async function slots(lang: Lang): Promise<VoiceSlot[]> {
-  const lines = (await corpus(lang)).lines;
   // A voice an admin just added is a slot before any line speaks in it.
-  const roster = await loadRoster(lang);
+  const [{ lines }, roster] = await Promise.all([corpus(lang), loadRoster(lang)]);
   const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
   let value = perRoster.get(roster);
   if (!value) perRoster.set(roster, (value = voiceSlots(lines, roster)));
