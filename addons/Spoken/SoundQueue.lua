@@ -872,8 +872,10 @@ end
 ---@return boolean stopped  whether a speaking clip was cut off
 function SoundQueue:Recheck(gate)
     local head = self.sounds[1]
-    local held = head and head.nextSoundTimer
-        and (gate and Ask(gate, head) or not gate and self:GetHeldReason(head))
+    local held
+    if head and head.nextSoundTimer then
+        if gate then held = Ask(gate, head) else held = self:GetHeldReason(head) end
+    end
     -- A clip the client gave no handle to stop talks on, and the next would start over it.
     if not held or not self:CanBePaused() then
         self:Advance()
