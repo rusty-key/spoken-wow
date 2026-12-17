@@ -259,6 +259,30 @@ describe.skipIf(!tools)("cutting at commit, and the backfill", () => {
     }
   });
 
+  it("cuts several takes at once with jobs, each once", async () => {
+    const restore = useArchiveForTests(memoryBlobs(), "r2");
+    // Three different masters: the same seconds of tone encode to the same bytes.
+    const masters = [10.2, 10.4, 10.6].map((seconds) => fs.readFileSync(sentences(seconds)));
+    const shas = masters.map((master) => sha256Of(master));
+    const files = masters.map(() => `gossip/${Math.random().toString(16).slice(2)}pieces-jobs.mp3`);
+    try {
+      for (const [i, master] of masters.entries()) {
+        await commitTake("quests", files[i], master, { lineId: `g:pieces-jobs-${i}` });
+      }
+      await db().query(`delete from "take_pieces" where "sha256" = any($1)`, [shas]);
+
+      const { cut } = await cutMissingForPack("quests", "enUS", await english(), 60_000, new Set(), undefined, 3);
+      expect(cut).toBeGreaterThanOrEqual(3);
+      const { rows } = await db().query(`select count(*)::int as "n" from "take_pieces" where "sha256" = any($1)`, [shas]);
+      expect(rows[0].n).toBe(3);
+    } finally {
+      restore();
+      await db().query(`delete from "take_pieces" where "sha256" = any($1)`, [shas]);
+      await db().query(`delete from "take_encoding" where "sha256" = any($1)`, [shas]);
+      await asSystem.query(`delete from "take" where "file" = any($1)`, [files]);
+    }
+  });
+
   it("cuts a live take with no pieces, with its word times where it has them", async () => {
     const restore = useArchiveForTests(memoryBlobs(), "r2");
     const master = fs.readFileSync(sentences());
