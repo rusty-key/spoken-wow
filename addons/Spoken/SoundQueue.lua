@@ -1052,7 +1052,8 @@ end
 --- goes on, a click queues it or already has.
 function SoundQueue:PlayState(clip)
     if clip and self:GetCurrentSound() == clip then
-        if self:IsPaused() then return "replay" end
+        -- Paused at a sentence, Play goes on from it: Replay would promise the start.
+        if self:IsPaused() then return self:HaltedBy() == "pause" and "play" or "replay" end
         if self:GetNowPlaying() == clip then return "stop" end
         return "play"
     end
@@ -1138,6 +1139,8 @@ function SoundQueue:Previous()
         if head.nextSoundTimer then
             StopKeeping(head, true)
         end
+        -- Kept to speak again from its start, not from the sentence it was cut in.
+        head.piece, head.pieceEndsAt = nil, nil
         for index, queued in ipairs(self.sounds) do
             if queued == previous then
                 MoveToFront(index)

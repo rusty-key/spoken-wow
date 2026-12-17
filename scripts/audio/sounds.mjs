@@ -132,8 +132,9 @@ if (pieces && psql(`select to_regclass('take_pieces') is not null`)[0] !== "t") 
 }
 const piecesColumns = pieces
   ? `coalesce(array_to_json(p."encodedSha256s")::text, ''), coalesce(array_to_json(p."bytes")::text, ''),
-     coalesce(array_to_json(p."lengthsSec")::text, '')`
-  : `'', '', ''`;
+     coalesce(array_to_json(p."lengthsSec")::text, ''),
+     ${teamBuckets ? `exists (select 1 from "archive_object" a where a."prefix" = 'encodings' and a."sha256" = any(p."encodedSha256s") and not a."pending")::text` : `'false'`}`
+  : `'', '', '', 'false'`;
 // Only a take is cut into pieces; a recording sharing its hash would otherwise take them.
 const piecesJoin = pieces
   ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = :'profile'`
@@ -159,7 +160,7 @@ const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
 // never kept.
 const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
-    pieceShas, pieceBytes, pieceLengths, recorded] = row.split("\t");
+    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
   // Two or more: a take recorded "whole" has none, and ships as one file.
   const split = pieceShas ? JSON.parse(pieceShas) : [];
@@ -170,6 +171,8 @@ const takes = listing.map((row) => {
     file, stem, sha256, archived, times,
     encodedSha256, bytes, durationSec, shownText: shownText ? JSON.parse(shownText) : null,
     teamTake: teamTake === "true", teamEncoding: teamEncoding === "true", version: Number(version),
+    // Kept apart from the whole clip's: a team's bucket can hold pieces cut after it was encoded in ours.
+    teamPieces: teamPieces === "true",
     pieces: split.length >= 2
       ? split.map((sha, i) => ({ sha, bytes: JSON.parse(pieceBytes)[i], length: Number(JSON.parse(pieceLengths)[i]) }))
       : null,
@@ -326,7 +329,7 @@ async function writeEncodingPointers(pointed) {
   if (gone.size) console.warn(`  ${gone.size} live takes left out: their team deleted the Ogg from its bucket, e.g. ${[...gone][0]}`);
   // A team-kept piece its team deleted ships its line whole, as it was before it was cut.
   const whole = new Set();
-  await eachParallel(pointed.filter((take) => take.pieces && take.teamEncoding && !gone.has(take.file)), async (take) => {
+  await eachParallel(pointed.filter((take) => take.pieces && take.teamPieces && !gone.has(take.file)), async (take) => {
     for (const { sha } of take.pieces) {
       const res = await fetchRetrying(`${archiveBase(process.env.SPOKEN_ARCHIVE_URL)}encodings/${sha}`, (u) => fetch(u, { method: "HEAD" }));
       if (res.status === 404) return void whole.add(take.file);
@@ -378,7 +381,7 @@ if (process.env.SPOKEN_CLIP_POINTERS) {
   // A take kept in its team's own bucket is reached only through a site's /api/archive/, which
   // finds each object wherever it is kept. Our bucket's own address answers 404 for it, which reads
   // as the team's deletion: Places, Readables and Bosses would stop on it, and quests ship it silent.
-  const teamKept = live.filter((take) => take.teamTake || take.teamEncoding);
+  const teamKept = live.filter((take) => take.teamTake || take.teamEncoding || take.teamPieces);
   if (teamKept.length && !throughSite(process.env.SPOKEN_ARCHIVE_URL)) {
     console.error(
       `error: ${teamKept.length} live takes are kept in their team's own bucket, e.g. ${teamKept[0].file}, which only a ` +

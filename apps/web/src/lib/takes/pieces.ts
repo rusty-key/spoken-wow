@@ -276,14 +276,17 @@ export async function cutMissingForPack(
     wordTimes: number[] | null;
   }>(
     ALL_TEAMS,
-    `select distinct on (t."sha256") t."sha256", t."file", t."version", t."shownText", t."wordTimes"
-       from "take" t
-       left join "take_pieces" p
-         on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = $3
-      where t."source" = $1 and t."lang" = $2 and t."isCurrent" and t."sha256" is not null
-        and t."teamId" = $4 and p."id" is null and not (t."sha256" = any($5::text[]))
-      order by t."sha256", t."createdAt" desc
-      limit 500`,
+    `select "sha256", "file", "version", "shownText", "wordTimes" from (
+       select distinct on (t."sha256") t."sha256", t."file", t."version", t."shownText", t."wordTimes", t."createdAt"
+         from "take" t
+         left join "take_pieces" p
+           on p."source" = t."source" and p."sha256" = t."sha256" and p."profile" = $3
+        where t."source" = $1 and t."lang" = $2 and t."isCurrent" and t."sha256" is not null
+          and t."teamId" = $4 and p."id" is null and not (t."sha256" = any($5::text[]))
+        order by t."sha256", t."createdAt" desc
+     ) live
+     order by "createdAt" desc
+     limit 500`,
     [source, lang, profile, team, [...failed]],
   );
   if (source === "quests") {
