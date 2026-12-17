@@ -267,20 +267,20 @@ test("a release ships a quests line cut into pieces as a folder of pointers, and
   const archive = createServer((_request, response) => response.writeHead(200, { "content-length": "10" }).end());
   await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));
   const out = join(ROOT, "build", "quests", lang, "audio");
-  const build = (pieces) => {
+  const build = (whole) => {
     const env = {
       PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
-      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, ...(pieces ? {} : { SPOKEN_PIECES: "0" }),
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, ...(whole ? { SPOKEN_PIECES: "0" } : {}),
     };
     return promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
   };
   try {
-    await build(false);
+    await build(true);
     const [stem] = Object.keys(JSON.parse(readFileSync(join(out, "durations.json"), "utf8")));
     assert.match(readFileSync(join(out, `${stem}.ogg`), "utf8"), new RegExp(`encodings/${encoded} 10`));
     assert.throws(() => readFileSync(join(out, "pieces.json")), "no pieces when turned off");
 
-    await build(true);
+    await build(false);
     assert.throws(() => readFileSync(join(out, `${stem}.ogg`)), "the line's file is a folder");
     assert.match(readFileSync(join(out, stem, "01.ogg"), "utf8"), new RegExp(`encodings/${first} 6`));
     assert.match(readFileSync(join(out, stem, "02.ogg"), "utf8"), new RegExp(`encodings/${second} 4`));

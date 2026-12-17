@@ -121,7 +121,7 @@ const inTeamBucket = (prefix, sha) =>
   // Landed copies only: a waiting one is read from our quarantine, so its 404 is a loss, not a deletion.
   teamBuckets ? `exists (select 1 from "archive_object" a where a."prefix" = '${prefix}' and a."sha256" = ${sha} and not a."pending")::text` : `'false'`;
 
-// Sentence pieces, where asked for: only pointers carry them.
+// Sentence pieces, unless SPOKEN_PIECES=0: only pointers carry them.
 const pieces = process.env.SPOKEN_PIECES !== "0" && Boolean(process.env.SPOKEN_CLIP_POINTERS);
 // The last run's lengths would otherwise reach a lookup that finds the same folders.
 if (section !== "quests" && !list) await writePieceLengths(section, lang, {});
@@ -163,6 +163,7 @@ const takes = listing.map((row) => {
   const stem = file.replace(/\.mp3$/, "");
   // Two or more: a take recorded "whole" has none, and ships as one file.
   const split = pieceShas ? JSON.parse(pieceShas) : [];
+  const [splitBytes, splitLengths] = split.length >= 2 ? [JSON.parse(pieceBytes), JSON.parse(pieceLengths)] : [];
   const archived = recorded === "t"
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
     : sourceOf("takes", sha256, name ? join(prefix, stem, name) : "");
@@ -173,7 +174,7 @@ const takes = listing.map((row) => {
     // Kept apart from the whole clip's: a team's bucket can hold pieces cut after it was encoded in ours.
     teamPieces: teamPieces === "true",
     pieces: split.length >= 2
-      ? split.map((sha, i) => ({ sha, bytes: JSON.parse(pieceBytes)[i], length: Number(JSON.parse(pieceLengths)[i]) }))
+      ? split.map((sha, i) => ({ sha, bytes: splitBytes[i], length: Number(splitLengths[i]) }))
       : null,
   };
 });
