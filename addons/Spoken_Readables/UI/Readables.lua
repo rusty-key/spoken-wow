@@ -758,8 +758,7 @@ end
 -- The page
 --------------------------------------------------------------------------------
 
--- Play on a readable's page: the book from its first voiced page; Stop while it is read, Play while
--- paused and Replay once stopped.
+-- Play on a readable's page: the book from its first voiced page.
 local PLAY = {
 	has = function(id) return Voiced(id) end,
 	-- The book's page nearest the head of the queue: read as one line, its one page there; page by
