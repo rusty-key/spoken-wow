@@ -803,7 +803,7 @@ local pauseReminded = false
 local function WatchPausedQueue()
     Callbacks:Register("CLIP_QUEUED", function(clip)
         if pauseReminded or not SoundQueue:IsPaused() or (clip.source and clip.source.noNarrator) then return end
-        if PlaybackControl:Chosen() then return end
+        if PlaybackControl:Chosen() and not Actions.DialogCovers() then return end
         if Addon:PlayerStyle() == "none" or not Addon:ShowsNarrator(clip) then
             pauseReminded = true
             print("|cff66bbffSpoken:|r " .. L.STOPPED_REMINDER)

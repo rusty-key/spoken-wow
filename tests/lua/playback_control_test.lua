@@ -34,11 +34,16 @@ end
 source:Enqueue(Clip("control-line"))
 Expect("they show while Voice Only has a line", Settled(), true)
 Expect("...faded all the way in", Controls.frame:GetAlpha(), 1)
-Expect("the grabber leads the row", Controls.mover.anchor.point, "TOPLEFT")
-Expect("...then Previous", Controls.previous.anchor.relativeTo, Controls.mover)
-Expect("...then Stop", Controls.stop.anchor.relativeTo, Controls.previous)
-Expect("...then Next", Controls.skip.anchor.relativeTo, Controls.stop)
-Expect("...then Stop All", Controls.stopall.anchor.relativeTo, Controls.skip)
+local function Row()
+    local placed = {}
+    for _, key in ipairs({ "mover", "previous", "pause", "stop", "skip", "stopall", "report" }) do
+        local button = Controls[key]
+        if button:IsShown() then placed[#placed + 1] = key .. "@" .. button.anchor.x end
+    end
+    return table.concat(placed, " ")
+end
+Expect("the subtitles' row: grabber, Previous, Stop, Next, Stop All", Row(),
+    "mover@0 previous@28 stop@56 skip@84 stopall@112")
 Expect("Report is hidden for a line without one", Controls.report:IsShown(), false)
 local narrow = Controls.frame:GetWidth()
 
@@ -60,7 +65,7 @@ frame.PlaybackControl.Enabled = true
 env.SoundQueue:RemoveAllSoundsFromQueue()
 source:Enqueue(Clip("reported", { report }))
 Expect("Report shows for a line that has it", Controls.report:IsShown(), true)
-Expect("...at the end of the row", Controls.report.anchor.relativeTo, Controls.stopall)
+Expect("...at the end of the row", Row(), "mover@0 previous@28 stop@56 skip@84 stopall@112 report@140")
 Expect("...and the row widens for it", Controls.frame:GetWidth() - narrow, 28)
 Expect("...with the action's icon", Controls.report.glyph.texture, "bug")
 frame.HiddenActions.report = true
@@ -107,6 +112,16 @@ env.Options:ResetPositions()
 Expect("Reset Positions forgets its place", Addon:Layout().PlaybackControl, nil)
 Expect("...and puts it back above the action bars", control.anchor.point, "BOTTOM")
 
+-- A line kept in pieces can be paused and resumed, as on the subtitles.
+local resumes = env.SoundQueue.Resumes
+env.SoundQueue.Resumes = function() return true end
+control.scripts.OnUpdate(control, .25)
+Expect("Pause joins the row for a line that resumes", Row(),
+    "mover@0 previous@28 pause@56 stop@84 skip@112 stopall@140 report@168")
+env.SoundQueue.Resumes = resumes
+control.scripts.OnUpdate(control, .25)
+Expect("...and leaves it after", Controls.pause:IsShown(), false)
+
 -- Whether the head can be stopped changes without AUDIO_CHANGED; the buttons follow it anyway.
 local canBePaused, pausable = env.SoundQueue.CanBePaused, false
 env.SoundQueue.CanBePaused = function() return pausable end
@@ -141,7 +156,7 @@ Expect("...at their own size", Controls.frame:GetEffectiveScale(), 1)
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("they hide when the queue is empty", Settled(), false)
 
--- The chat reminder about a stopped queue is for Voice Only with nothing on screen.
+-- The chat reminder about a stopped queue, said once a session, is for nothing on screen.
 stub.FireEvent("PLAYER_LOGIN")
 local said = {}
 local realPrint = _G.print
@@ -150,12 +165,13 @@ env.SoundQueue:PauseQueue()
 source:Enqueue(Clip("behind-stop"))
 Expect("the controls show the stop, so chat says nothing", #said, 0)
 env.SoundQueue:RemoveAllSoundsFromQueue()
-frame.PlaybackControl.Enabled = false
+_G.ImmersionFrame = CreateFrame("Frame")
+_G.ImmersionFrame:Show()
 env.SoundQueue:PauseQueue()
-source:Enqueue(Clip("behind-stop-again"))
+source:Enqueue(Clip("behind-immersion"))
+Expect("...but with Immersion hiding them, it reminds", #said, 1)
+_G.ImmersionFrame = nil
 _G.print = realPrint
-Expect("...and with them off it reminds", #said, 1)
-frame.PlaybackControl.Enabled = true
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll playback control tests passed")

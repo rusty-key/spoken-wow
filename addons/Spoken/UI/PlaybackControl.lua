@@ -31,29 +31,25 @@ function PlaybackControl:Chosen()
     return Addon:PlayerStyle() == "none" and self:IsOn()
 end
 
---- The grabber while it can move, the buttons, then Report if the line has it, in a row; the
---- frame and its band sized round them.
+--- The subtitles' row: the grabber while it can move, Pause for a line kept in pieces, the
+--- buttons, then Report if the line has it; the frame and its band sized round them.
 function PlaybackControl:Layout()
     local row = {}
-    if not Locked() then table.insert(row, self.mover) end
-    for _, button in ipairs(self.buttons) do table.insert(row, button) end
-    if self.report.action then table.insert(row, self.report) end
-    self.mover:SetShown(not Locked())
-    self.report:SetShown(self.report.action ~= nil)
-    local previous
-    for _, button in ipairs(row) do
-        button:ClearAllPoints()
-        if previous then
-            button:SetPoint("LEFT", previous, "RIGHT", GAP, 0)
-        else
-            button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, 0)
-        end
-        previous = button
+    local function Add(button, shown)
+        button:SetShown(shown)
+        if shown then row[#row + 1] = button end
     end
-    local width = #row * BUTTON_SIZE + (#row - 1) * GAP
+    Add(self.mover, not Locked())
+    Add(self.previous, true)
+    Add(self.pause, SoundQueue:Resumes(self.clip))
+    Add(self.stop, true)
+    Add(self.skip, true)
+    Add(self.stopall, true)
+    Add(self.report, self.report.action ~= nil)
+    Actions.LayOutRow(self.row, row, GAP)
+    local width, height = self.row:GetWidth(), self.row:GetHeight()
     local progress = ProgressOn()
     self.progress.track:SetShown(progress)
-    local height = BUTTON_SIZE
     if progress then height = height + PROGRESS_GAP + self.progress.height end
     self.frame:SetSize(width, height)
     self.band:SetSize(width + 2 * BAND_PAD_X, height + 2 * BAND_PAD_Y)
@@ -84,6 +80,7 @@ function PlaybackControl:Update()
     if wanted then
         local action = Actions:CornerAction(clip)
         local report = self.report
+        self.clip = clip
         report.action, report.clip = action, clip
         if action then report.glyph:SetTexture(action.icon) end
         self:Layout()
@@ -96,7 +93,13 @@ end
 -- stopped, change without that callback (a line's next piece, a handle that ends).
 function PlaybackControl:UpdateControls()
     Actions.SetPlayGlyph(self.stop, Actions.HeadState())
+    Actions.SetPauseGlyph(self.pause)
     Actions.SetPausable(self.buttons)
+    -- Lock Position and whether the line resumes change the row without a callback.
+    if self.wanted and (self.mover:IsShown() == Locked()
+        or self.pause:IsShown() ~= SoundQueue:Resumes(self.clip)) then
+        self:Layout()
+    end
 end
 
 --- In as a line starts and out once the queue is done, eased as the subtitles are.
@@ -141,6 +144,8 @@ function PlaybackControl:Initialize()
     frame.spokenBaseScale = 1
     if not Addon:RestoreLayout("PlaybackControl", frame) then self:Reset() end
     frame:SetClampedToScreen(true)
+    -- The band too, not only the buttons: against an edge its shadow was cut off.
+    frame:SetClampRectInsets(-BAND_PAD_X, BAND_PAD_X, BAND_PAD_Y, -BAND_PAD_Y)
     frame:SetAlpha(0)
     frame:Hide()
     frame:SetScript("OnHide", function() self:StopDrag() end)
@@ -151,7 +156,10 @@ function PlaybackControl:Initialize()
     self.band = band
 
     -- Moved by its grabber, as the subtitles are: the row is all buttons, with no edge to hold.
-    local mover = Actions.RoundButton(frame, 16)
+    local row = CreateFrame("Frame", nil, frame)
+    row:SetPoint("TOPLEFT")
+    self.row = row
+    local mover = Actions.RoundButton(row, 16)
     Actions.Glyph(mover.glyph, "move")
     mover:RegisterForDrag("LeftButton")
     mover:SetScript("OnDragStart", function() self:StartDrag() end)
@@ -165,13 +173,15 @@ function PlaybackControl:Initialize()
     mover:HookScript("OnLeave", function() SetCursor(nil) end)
     self.mover = mover
 
-    self.previous = Actions.PreviousButton(frame)
-    self.stop = Actions.StopButton(frame, function() return SoundQueue:GetCurrentSound() ~= nil end)
-    self.skip = Actions.SkipButton(frame)
-    self.stopall = Actions.EjectButton(frame)
-    self.buttons = { self.previous, self.stop, self.skip, self.stopall }
+    self.previous = Actions.PreviousButton(row)
+    self.pause = Actions.PauseButton(row, nil, function() self:UpdateControls() end)
+    self.stop = Actions.StopButton(row, function() return SoundQueue:GetCurrentSound() ~= nil end,
+        function() self:UpdateControls() end)
+    self.skip = Actions.SkipButton(row)
+    self.stopall = Actions.EjectButton(row)
+    self.buttons = { self.previous, self.pause, self.stop, self.skip, self.stopall }
 
-    local report = Actions.NewRound(frame, "report")
+    local report = Actions.NewRound(row, "report")
     report:SetScript("OnClick", function()
         if report.action and report.action.onClick then report.action.onClick(report.clip) end
     end)
@@ -185,7 +195,7 @@ function PlaybackControl:Initialize()
     end)
     report:Hide()
     self.report = report
-    for _, button in ipairs({ mover, self.previous, self.stop, self.skip, self.stopall, report }) do
+    for _, button in ipairs({ mover, self.previous, self.pause, self.stop, self.skip, self.stopall, report }) do
         button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
     end
 
@@ -205,8 +215,6 @@ function PlaybackControl:Initialize()
         if controlsPoll >= .2 then
             controlsPoll = 0
             self:UpdateControls()
-            -- Lock Position shows or hides the grabber without a callback.
-            if self.wanted and self.mover:IsShown() == Locked() then self:Layout() end
         end
     end)
     self:RefreshConfig()
