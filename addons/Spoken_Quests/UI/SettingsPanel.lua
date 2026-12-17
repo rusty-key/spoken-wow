@@ -105,6 +105,7 @@ function SettingsPanel:Setup()
         function(value)
             Addon.db.profile.QuestLogPlayButton = value
             QuestOverlayUI:RefreshQuestLog()
+            Addon:ReportPlayButtons()
         end)
     layout:ShowWhen(questLogPlay, HasQuestLog)
     local trackerPlay = layout:Checkbox(L.OPT_TRACKER_OBJECTIVE, nil,
@@ -112,6 +113,7 @@ function SettingsPanel:Setup()
         function(value)
             Addon.db.profile.TrackerPlayButton = value
             QuestOverlayUI.UpdateTrackerButtons()
+            Addon:ReportPlayButtons()
         end)
     layout:ShowWhen(trackerPlay, HasObjectiveTracker)
 

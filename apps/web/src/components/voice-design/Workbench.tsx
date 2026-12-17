@@ -1,27 +1,32 @@
 "use client";
 
-import { ChevronRight, Loader2, Search, Wand2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } from "lucide-react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay } from "@/lib/voice-design/groups";
+import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay, type SlotGroup } from "@/lib/voice-design/groups";
 import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSettings } from "@/lib/voice-design/limits";
 import type { Analysis, Design } from "@/lib/voice-design/types";
 
-import AnalysePanel from "./AnalysePanel";
-import DeleteOlder from "./DeleteOlder";
+import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePanel";
+import DeleteOlder, { olderVoices } from "./DeleteOlder";
 import ImportForm from "./ImportForm";
+import InlineConfirm from "./InlineConfirm";
+import RaceIndex, { raceAnchor } from "./RaceIndex";
 import SlotRow from "./SlotRow";
-import { designFrom, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
+import { donenessLabels } from "./StatusBadge";
+import { keepStored, local, readStored } from "./stored";
+import type { PricedSettings } from "@/lib/voice-design/sample-settings";
+
+import { designFrom, PlayerContext, requestRevision, WorkbenchContext, type Draft, type Playing, type Workbench as WorkbenchState } from "./context";
 
 
 export type SlotView = {
   name: string;
-  group: string;
   lineCount: number;
   npcs: string[];
   /** Where the slot's game clip plays, or null when it has none on the site. */
@@ -33,9 +38,13 @@ export type SlotView = {
   sampleChars: number;
   /** Newest version first. */
   designs: Design[];
+  /** The viewer's own: another member's pointer does not voice their lines. */
+  pointedVoiceId: string | null;
+  /** Sent without what a folded slot does not show; the rest comes when it opens. */
+  partial?: boolean;
 };
 
-export type GroupView = { group: string; analysis: Analysis | null; slots: SlotView[] };
+export type GroupView = SlotGroup & { analysis: Analysis | null; slots: SlotView[] };
 
 
 type Filter = "all" | Doneness;
@@ -48,11 +57,18 @@ const isPlayersFilter = (value: string | undefined): value is PlayersFilter =>
   value === "all" || PLAYERS_SAY.includes(value as PlayersSay);
 
 const REMIX_KEY = "spoken.voiceDesign.remix";
+/** Per language: the slots are a language's own. */
+const foldsKey = (lang: string) => `spoken.voiceDesign.folds.${lang}`;
+
+const toNeedle = (text: string) => text.trim().toLowerCase();
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
+/** The game's name for a race or gender where the site has one; a creature type without one reads as its key. */
+const named = (names: Record<string, string>, key: string) => names[key] ?? capital(key);
+
 /** What a search matches: the slot's name and who uses it, and the prompt and notes of each version on the page. */
-function haystack(slot: SlotView): string {
+function joined(slot: SlotView): string {
   return [
     slot.name,
     ...slot.npcs,
@@ -62,13 +78,87 @@ function haystack(slot: SlotView): string {
     .toLowerCase();
 }
 
+type Narrowing = { filter: Filter; players: PlayersFilter; needle: string };
+
+/**
+ * A slot's search text, built once per slot object: an edit replaces only the slot it touches, so
+ * the rest keep theirs, and a keystroke rebuilds none.
+ */
+const searchText = new WeakMap<SlotView, string>();
+function haystack(slot: SlotView): string {
+  let text = searchText.get(slot);
+  if (text === undefined) searchText.set(slot, (text = joined(slot)));
+  return text;
+}
+
+function matches(slot: SlotView, { filter, players, needle }: Narrowing): boolean {
+  return (
+    (filter === "all" || donenessOf(slot.designs[0] ?? null) === filter) &&
+    (players === "all" || playersSay(slot.designs) === players) &&
+    (!needle || haystack(slot).includes(needle))
+  );
+}
+
+/** The slots a narrowing picks, decided when it is chosen. */
+const picked = (groups: GroupView[], narrowing: Narrowing) =>
+  new Set(groups.flatMap((group) => group.slots).filter((slot) => matches(slot, narrowing)).map((slot) => slot.name));
+
+const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
+
+/** Drawn again only when its own slot or fold changes, not on every keystroke or play elsewhere. */
+const Slot = memo(SlotRow);
+
+/**
+ * A race-gender's slots. A bare type with one slot has no header: the race's heading already
+ * names it, and one slot has nothing to compare blind.
+ */
+function GroupBlock({
+  group,
+  slots,
+  isFolded,
+  toggleSlot,
+}: {
+  group: GroupView;
+  /** The group's slots the narrowing shows; `group.slots` is all of them, which Compare blind hears. */
+  slots: SlotView[];
+  isFolded: (slot: SlotView) => boolean;
+  toggleSlot: (slot: string, fold: boolean) => void;
+}) {
+  const text = useUiText();
+  const t = text.voiceDesign;
+  const facets = text.catalogue.facets;
+  const compare = useCompareBlind(group.group);
+  const states = slots.map(doneness);
+  const status = donenessLabels(t);
+  // Worded like the filter chips, label then count, so no language needs a plural form.
+  const counts = DONENESS.map((state) => [state, states.filter((s) => s === state).length] as const).filter(([, n]) => n > 0);
+  const headed = group.gender !== null || group.slots.length > 1;
+  return (
+    <div className="vd-group">
+      {headed ? (
+        <div className="vd-group-head">
+          <span className="vd-group-title">{group.gender ? named(facets.gender, group.gender) : named(facets.race, group.race)}</span>
+          <span className="vd-group-counts">{counts.map(([state, n]) => `${status[state]} ${n}`).join(" · ")}</span>
+          {group.slots.length > 1 ? <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} /> : null}
+        </div>
+      ) : null}
+      <div className="vd-group-body">
+        <AnalysePanel analysis={group.analysis} compare={compare} group={group.group} />
+        {slots.map((slot) => (
+          <Slot key={slot.name} slot={slot} doneness={doneness(slot)} open={!isFolded(slot)} onToggle={toggleSlot} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Workbench({
   groups: initialGroups,
   live: initialLive,
   viewer,
   keys,
-  rate,
-  model,
+  own,
+  sampleSettings: initialSampleSettings,
   initialFilter,
   initialQuery,
   initialPlayers,
@@ -76,61 +166,87 @@ export default function Workbench({
   groups: GroupView[];
   live: Record<string, string>;
   viewer: WorkbenchState["viewer"];
-  keys: { elevenlabs: boolean; gemini: boolean };
-  rate: number;
-  model: string;
+  keys: WorkbenchState["keys"];
+  own: WorkbenchState["own"];
+  sampleSettings: WorkbenchState["sampleSettings"];
   /** From the URL, so a reload or a shared link keeps what was being looked at. */
   initialFilter?: string;
   initialQuery?: string;
   initialPlayers?: string;
 }) {
-  const t = useUiText().voiceDesign;
+  const ui = useUiText();
+  const t = ui.voiceDesign;
   const lang = useLang();
+  const place = usePlace();
   const [groups, setGroups] = useState(initialGroups);
   const [live, setLive] = useState(initialLive);
+  const [sampleSettings, setSampleSettings] = useState(initialSampleSettings);
   const [filter, setFilter] = useState<Filter>(isFilter(initialFilter) ? initialFilter : "all");
   const [query, setQuery] = useState(initialQuery ?? "");
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
-  // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
-  const keepInUrl = (name: string, value: string, unset: string) => {
+  // Chosen once per filter or search: a slot reviewed or given a new version stays put, rather than
+  // vanishing from under the hand that changed it.
+  const needle = toNeedle(query);
+  const [kept, setKept] = useState(() => picked(initialGroups, { filter, players, needle }));
+  // The list follows a keystroke when the browser has time; the field itself never waits for it.
+  const [, startTransition] = useTransition();
+  // One path for the chips, the search and Clear, so the list and the address always agree.
+  const applyNarrowing = (change: { filter?: Filter; players?: PlayersFilter; query?: string }) => {
+    const next = { filter, players, query, ...change };
+    setFilter(next.filter);
+    setPlayers(next.players);
+    setQuery(next.query);
+    startTransition(() => setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) })));
+    // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
     const url = new URL(window.location.href);
-    if (value === unset) url.searchParams.delete(name);
-    else url.searchParams.set(name, value);
+    for (const [name, value, unset] of [["status", next.filter, "all"], ["players", next.players, "all"]] as const) {
+      if (value === unset) url.searchParams.delete(name);
+      else url.searchParams.set(name, value);
+    }
     window.history.replaceState(null, "", url);
   };
-  const chooseFilter = (value: Filter) => {
-    setFilter(value);
-    keepInUrl("status", value, "all");
-  };
-  const choosePlayers = (value: PlayersFilter) => {
-    setPlayers(value);
-    keepInUrl("players", value, "all");
-  };
-  const search = (value: string) => {
-    setQuery(value);
-    keepInUrl("q", value, "");
-  };
+  // The search reaches the address once typing pauses: browsers throttle a history write per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      if (query) url.searchParams.set("q", query);
+      else url.searchParams.delete("q");
+      if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const stored = readStored(local, foldsKey(lang));
+    if (stored && typeof stored === "object") {
+      setFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
+    }
+  }, [lang]);
+  const keepFolds = useCallback(
+    (change: Record<string, boolean>) =>
+      setFolds((current) => {
+        const next = { ...current, ...change };
+        keepStored(local, foldsKey(lang), next);
+        return next;
+      }),
+    [lang],
+  );
+  const toggleSlot = useCallback((slot: string, fold: boolean) => keepFolds({ [slot]: fold }), [keepFolds]);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
   // Kept per browser, so a setting that worked carries to the next session; read after mount so
   // the server's render matches the first client one.
   useEffect(() => {
-    try {
-      const kept = parseRemixSettings(JSON.parse(window.localStorage?.getItem(REMIX_KEY) ?? "null"));
-      if (typeof kept !== "string") setRemixSettings({ ...REMIX_DEFAULTS, ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== null)) });
-    } catch {
-      // Storage blocked or a value this release cannot read: the defaults stand.
-    }
+    // A value this release cannot read leaves the defaults standing.
+    const kept = parseRemixSettings(readStored(local, REMIX_KEY));
+    if (typeof kept !== "string") setRemixSettings({ ...REMIX_DEFAULTS, ...Object.fromEntries(Object.entries(kept).filter(([, v]) => v !== null)) });
   }, []);
-  const keepRemixSettings = (settings: RemixSettings) => {
+  const keepRemixSettings = useCallback((settings: RemixSettings) => {
     setRemixSettings(settings);
-    try {
-      window.localStorage?.setItem(REMIX_KEY, JSON.stringify(settings));
-    } catch {
-      // Storage blocked: the settings last for this visit.
-    }
-  };
+    keepStored(local, REMIX_KEY, settings);
+  }, []);
   const [generatingAll, setGeneratingAll] = useState<{ done: number; total: number } | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [generateLog, setGenerateLog] = useState<string[]>([]);
@@ -142,81 +258,121 @@ export default function Workbench({
     if (playing) void audio.current?.play().catch(() => {});
   }, [playing]);
 
-  const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
+  // Each row of chips counts within the search and the other row's choice, so a count says what pressing it would show.
+  const searched = useDeferredValue(needle);
   const counts = useMemo(() => {
-    const all = groups.flatMap((group) => group.slots);
+    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle: searched }));
     return Object.fromEntries([["all", all.length], ...DONENESS.map((d) => [d, all.filter((slot) => doneness(slot) === d).length])]) as Record<Filter, number>;
-  }, [groups]);
+  }, [groups, players, searched]);
+  const anyVotes = useMemo(() => groups.some((group) => group.slots.some((slot) => playersSay(slot.designs) !== null)), [groups]);
   const playerCounts = useMemo(() => {
-    const said = groups.flatMap((group) => group.slots).map((slot) => playersSay(slot.designs)).filter((say) => say !== null);
+    const said = groups
+      .flatMap((group) => group.slots)
+      .filter((slot) => matches(slot, { filter, players: "all", needle: searched }))
+      .map((slot) => playersSay(slot.designs))
+      .filter((say) => say !== null);
     return Object.fromEntries([["all", said.length], ...PLAYERS_SAY.map((say) => [say, said.filter((s) => s === say).length])]) as Record<
       PlayersFilter,
       number
     >;
-  }, [groups]);
+  }, [groups, filter, searched]);
 
-  const needle = query.trim().toLowerCase();
-  const shown = groups
-    .map((group) => ({
-      ...group,
-      slots: group.slots.filter(
-        (slot) =>
-          (filter === "all" || doneness(slot) === filter) &&
-          (players === "all" || playersSay(slot.designs) === players) &&
-          (!needle || haystack(slot).includes(needle)),
-      ),
-    }))
-    .filter((group) => group.slots.length > 0);
-  const races = [...new Set(shown.map((group) => group.group.split("-")[0]))];
+  const shown = useMemo(
+    () => groups.map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) })).filter(({ slots }) => slots.length > 0),
+    [groups, kept],
+  );
+  const byRace = new Map<string, typeof shown>();
+  for (const entry of shown) byRace.set(entry.group.race, [...(byRace.get(entry.group.race) ?? []), entry]);
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
 
-  const context = {
-    lang,
-    viewer,
-    keys,
-    rate,
-    model,
-    live,
-    play: (clip: Playing) => {
-      const el = audio.current;
-      if (el && playing?.src === clip.src) void (el.paused ? el.play().catch(() => {}) : el.pause());
-      else setPlaying(clip);
-    },
-    isPlaying: (src: string) => sounding && playing?.src === src,
-    drafts,
-    remixSettings,
-    setRemixSettings: keepRemixSettings,
-    setDraft: (slot: string, draft: Draft | null) => {
-      setDrafts((current) => {
-        const next = { ...current };
-        if (draft) next[slot] = draft;
-        else delete next[slot];
-        return next;
-      });
-      // The form may open far from the button pressed; it exists once this render lands.
-      if (draft) setTimeout(() => document.getElementById(`design-${slot}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
-    },
-    updateDesign: (changed: Design | Design[], takes?: Record<string, string>) => {
-      if (takes) setLive((current) => ({ ...current, ...takes }));
-      const designs = [changed].flat();
-      setGroups((current) =>
-        current.map((group) => ({
-          ...group,
-          slots: group.slots.map((slot) => {
-            const mine = designs.filter((design) => design.slot === slot.name);
-            if (mine.length === 0) return slot;
-            const others = slot.designs.filter((d) => !mine.some((design) => design.id === d.id));
-            return { ...slot, designs: [...others, ...mine].sort((a, b) => b.version - a.version) };
-          }),
-        })),
-      );
-    },
-    updateAnalysis: (analysis: Analysis) =>
-      setGroups((current) => current.map((group) => (group.group === analysis.group ? { ...group, analysis } : group))),
-  };
+  // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
+  const isFolded = (slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed);
+  const shownSlots = shown.flatMap(({ slots }) => slots);
+  const anyOpen = shownSlots.some((slot) => !isFolded(slot));
+  const foldShown = () => keepFolds(Object.fromEntries(shownSlots.map((slot) => [slot.name, anyOpen])));
+  const raceEntries = [...byRace].map(([race, entries]) => ({
+    race,
+    label: named(ui.catalogue.facets.race, race),
+    states: entries.flatMap(({ slots }) => slots.map(doneness)),
+  }));
+  const allSlots = groups.flatMap((group) => group.slots);
+  const deletable = viewer.designs && keys.elevenlabs && olderVoices(allSlots, viewer.id).length > 0;
+
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const play = useCallback((clip: Playing) => {
+    const el = audio.current;
+    if (el && playingRef.current?.src === clip.src) void (el.paused ? el.play().catch(() => {}) : el.pause());
+    else setPlaying(clip);
+  }, []);
+  const player = useMemo(() => ({ play, isPlaying: (src: string) => sounding && playing?.src === src }), [play, sounding, playing]);
+
+  const updateDesign = useCallback((changed: Design | Design[], takes?: Record<string, string>) => {
+    if (takes) setLive((current) => ({ ...current, ...takes }));
+    const designs = [changed].flat();
+    setGroups((current) =>
+      current.map((group) => ({
+        ...group,
+        slots: group.slots.map((slot) => {
+          const mine = designs.filter((design) => design.slot === slot.name);
+          if (mine.length === 0) return slot;
+          const others = slot.designs.filter((d) => !mine.some((design) => design.id === d.id));
+          return { ...slot, designs: [...others, ...mine].sort((a, b) => b.version - a.version) };
+        }),
+      })),
+    );
+  }, []);
+  const editSlot = useCallback(
+    (name: string, change: (slot: SlotView) => SlotView) =>
+      setGroups((current) => current.map((group) => ({ ...group, slots: group.slots.map((slot) => (slot.name === name ? change(slot) : slot)) }))),
+    [],
+  );
+  const fillSlot = useCallback((name: string, designs: Design[]) => editSlot(name, (slot) => ({ ...slot, designs, partial: false })), [editSlot]);
+  const context = useMemo(
+    () => ({
+      lang,
+      viewer,
+      keys,
+      own,
+      sampleSettings,
+      setSampleSettings: (slot: string, settings: PricedSettings | null) =>
+        setSampleSettings((current) => {
+          const next = { ...current };
+          if (settings) next[slot] = settings;
+          else delete next[slot];
+          return next;
+        }),
+      live,
+      drafts,
+      remixSettings,
+      setRemixSettings: keepRemixSettings,
+      setDraft: (slot: string, draft: Draft | null) => {
+        setDrafts((current) => {
+          const next = { ...current };
+          if (draft) next[slot] = draft;
+          else delete next[slot];
+          return next;
+        });
+        // The form may open far from the button pressed; it exists once this render lands.
+        if (draft) {
+          const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+          setTimeout(() => document.getElementById(`design-${slot}`)?.scrollIntoView({ behavior, block: "center" }));
+        }
+      },
+      updateDesign,
+      // The version below may have come in part; the slot fetches itself whole again.
+      removeDesign: (removed: Design) =>
+        editSlot(removed.slot, (slot) => ({ ...slot, designs: slot.designs.filter((design) => design.id !== removed.id), partial: true })),
+      updateAnalysis: (analysis: Analysis) =>
+        setGroups((current) => current.map((group) => (group.group === analysis.group ? { ...group, analysis } : group))),
+      pointSlot: (name: string, voiceId: string) => editSlot(name, (slot) => ({ ...slot, pointedVoiceId: voiceId })),
+      fillSlot,
+    }),
+    [lang, viewer, keys, own, sampleSettings, live, drafts, remixSettings, keepRemixSettings, updateDesign, editSlot, fillSlot],
+  );
 
   const toGenerate =
-    filter !== "needs-work" ? [] : shown.flatMap((group) => group.slots).filter((slot) => slot.designs[0] && isRevisable(slot.designs[0]));
+    filter !== "needs-work" ? [] : shownSlots.filter((slot) => slot.designs[0] && isRevisable(slot.designs[0]));
   // Gemini may change the preview text's length; the old one is the estimate Voice Design bills by.
   const allCredits = toGenerate.reduce((sum, slot) => sum + slot.designs[0].previewText.length * PREVIEWS_PER_DESIGN, 0);
   async function generateAll() {
@@ -228,8 +384,8 @@ export default function Workbench({
       const design = slot.designs[0];
       let draft: Draft | null = null;
       try {
-        draft = await requestRevision(lang, design, fill(t.geminiRevision, { v: `v${design.version}` }));
-        context.updateDesign(await designFrom(lang, slot.name, draft));
+        draft = await requestRevision(place, design, fill(t.geminiRevision, { v: `v${design.version}` }));
+        updateDesign(await designFrom(place, slot.name, draft));
         setDrafts(({ [slot.name]: _, ...rest }) => rest);
       } catch (err) {
         // A paid-for draft whose design failed waits in the slot's form.
@@ -248,152 +404,147 @@ export default function Workbench({
     "no-votes": t.playersNoVotes,
   };
 
-  const label: Record<Filter, string> = {
-    all: t.filterAll,
-    none: t.statusNone,
-    pending: t.statusPending,
-    "needs-work": t.statusNeedsWork,
-    good: t.statusGood,
-  };
+  const label: Record<Filter, string> = { all: t.filterAll, ...donenessLabels(t) };
 
   return (
     <WorkbenchContext.Provider value={context}>
-      <div className="vd-toolbar">
-        <div className="bs-chips" role="group" aria-label={t.filterLabel}>
-          {(["all", ...DONENESS] as Filter[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              className="bs-chip"
-              aria-current={filter === value ? "page" : undefined}
-              onClick={() => chooseFilter(value)}
-            >
-              {label[value]}
-              <span className="bs-count">{counts[value]}</span>
-            </button>
-          ))}
-        </div>
-        {playerCounts.all > 0 ? (
-          <div className="bs-chips" role="group" aria-label={t.playersLabel}>
-            {(["all", ...PLAYERS_SAY] as PlayersFilter[]).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="bs-chip"
-                data-players={value}
-                aria-current={players === value ? "page" : undefined}
-                onClick={() => choosePlayers(value)}
-              >
-                {playersLabel[value]}
-                <span className="bs-count">{playerCounts[value]}</span>
+      <PlayerContext.Provider value={player}>
+        <div className="vd-layout">
+          <RaceIndex races={raceEntries} />
+          <div className="vd-main">
+            <div className="vd-toolbar">
+              <div className="bs-chips" role="group" aria-label={t.filterLabel}>
+                {(["all", ...DONENESS] as Filter[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="bs-chip"
+                    aria-pressed={filter === value}
+                    disabled={counts[value] === 0 && filter !== value && value !== "all"}
+                    onClick={() => applyNarrowing({ filter: value })}
+                  >
+                    {label[value]}{" "}
+                    <span className="bs-count">{counts[value]}</span>
+                  </button>
+                ))}
+              </div>
+              {anyVotes ? (
+                <div className="bs-chips" role="group" aria-label={t.playersLabel}>
+                  {(["all", ...PLAYERS_SAY] as PlayersFilter[]).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="bs-chip"
+                      data-players={value}
+                      aria-pressed={players === value}
+                      disabled={playerCounts[value] === 0 && players !== value && value !== "all"}
+                      onClick={() => applyNarrowing({ players: value })}
+                    >
+                      {playersLabel[value]}{" "}
+                      <span className="bs-count">{playerCounts[value]}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <button type="button" className="bs-btn" disabled={shownSlots.length === 0} onClick={foldShown}>
+                {anyOpen ? <ChevronsDownUp size={14} aria-hidden="true" /> : <ChevronsUpDown size={14} aria-hidden="true" />}
+                {anyOpen ? t.collapseAll : t.expandAll}
               </button>
+              <label className="bs-search vd-search">
+                <Search size={15} aria-hidden="true" />
+                <input type="search" value={query} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} onChange={(event) => applyNarrowing({ query: event.target.value })} />
+              </label>
+            </div>
+
+            {viewer.designs && filter === "needs-work" ? (
+              <div className="vd-revise-all">
+                <InlineConfirm
+                  question={fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
+                  label={t.generateAllGo}
+                  open={confirmAll}
+                  danger={false}
+                  Icon={Wand2}
+                  onCancel={() => setConfirmAll(false)}
+                  onConfirm={() => void generateAll()}
+                  trigger={
+                    <button
+                      type="button"
+                      className="bs-btn"
+                      disabled={generatingAll !== null || toGenerate.length === 0 || !keys.gemini || !keys.elevenlabs}
+                      onClick={() => setConfirmAll(true)}
+                    >
+                      {generatingAll ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
+                      {generatingAll
+                        ? fill(t.generateAllProgress, { n: generatingAll.done + 1, total: generatingAll.total })
+                        : fill(t.generateAll, { n: toGenerate.length })}
+                    </button>
+                  }
+                />
+                <span className="vd-cost">{toGenerate.length > 0 ? fill(t.generateAllCost, { credits: allCredits }) : t.generateAllNone}</span>
+                {generateLog.length > 0 ? (
+                  <ul className="vd-import-log" role="alert">
+                    {generateLog.map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+
+            {viewer.designs && (!keys.elevenlabs || !keys.gemini) ? (
+              <p className="vd-note">
+                {!keys.elevenlabs ? t.needsElevenLabsKey : t.needsGeminiKey}{" "}
+                <Link href={!keys.elevenlabs ? "/profile#elevenlabs-key" : "/profile#gemini-key"} className="vd-link">
+                  {t.profileLink}
+                </Link>
+              </p>
+            ) : null}
+            {!viewer.designs ? <p className="vd-note">{t.readOnly}</p> : null}
+
+            {shown.length === 0 ? (
+              <div className="vd-empty">
+                <p>{t.nothingMatches}</p>
+                {narrowed ? (
+                  <button
+                    type="button"
+                    className="bs-btn"
+                    onClick={() => applyNarrowing({ filter: "all", players: "all", query: "" })}
+                  >
+                    {t.clearNarrowing}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {[...byRace].map(([race, entries]) => (
+              <section key={race} className="vd-race" aria-labelledby={raceAnchor(race)}>
+                <h2 id={raceAnchor(race)} className="vd-race-title">
+                  {named(ui.catalogue.facets.race, race)}
+                </h2>
+                {entries.map(({ group, slots }) => (
+                    <GroupBlock key={group.group} group={group} slots={slots} isFolded={isFolded} toggleSlot={toggleSlot} />
+                  ))}
+              </section>
             ))}
+
+            {deletable || viewer.admin ? (
+              <section className="vd-housekeeping" aria-labelledby="vd-housekeeping">
+                <h2 id="vd-housekeeping" className="vd-race-title">
+                  {t.housekeeping}
+                </h2>
+                {deletable ? <DeleteOlder slots={allSlots} /> : null}
+                {viewer.admin ? <ImportForm /> : null}
+              </section>
+            ) : null}
+          </div>
+        </div>
+
+        {playing ? (
+          <div className="fixed inset-x-0 bottom-0 z-40">
+            <AudioPlayer audioRef={audio} onPlayingChange={setSounding} src={playing.src} title={playing.title} meta={playing.meta} subtitle={playing.subtitle} />
           </div>
         ) : null}
-        <label className="bs-search vd-search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" value={query} placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} onChange={(event) => search(event.target.value)} />
-        </label>
-      </div>
-
-      {viewer.designs && filter === "needs-work" ? (
-        <div className="vd-revise-all">
-          {confirmAll ? (
-            <span className="vd-confirm">
-              {fill(t.generateAllConfirm, { n: toGenerate.length, credits: allCredits })}
-              <button type="button" className="bs-btn vd-btn-go" onClick={() => void generateAll()}>
-                <Wand2 size={14} aria-hidden="true" />
-                {t.generateAllGo}
-              </button>
-              <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirmAll(false)}>
-                {t.cancel}
-              </button>
-            </span>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="bs-btn vd-btn-go"
-                disabled={generatingAll !== null || toGenerate.length === 0 || !keys.gemini || !keys.elevenlabs}
-                onClick={() => setConfirmAll(true)}
-              >
-                {generatingAll ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
-                {generatingAll
-                  ? fill(t.generateAllProgress, { n: generatingAll.done + 1, total: generatingAll.total })
-                  : fill(t.generateAll, { n: toGenerate.length })}
-              </button>
-              <span className="vd-cost">{toGenerate.length > 0 ? fill(t.generateAllCost, { credits: allCredits }) : t.generateAllNone}</span>
-            </>
-          )}
-          {generateLog.length > 0 ? (
-            <ul className="vd-import-log" role="alert">
-              {generateLog.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-
-      {viewer.designs && keys.elevenlabs ? <DeleteOlder slots={groups.flatMap((group) => group.slots)} /> : null}
-
-      {viewer.designs && (!keys.elevenlabs || !keys.gemini) ? (
-        <p className="vd-note">
-          {!keys.elevenlabs ? t.needsElevenLabsKey : t.needsGeminiKey}{" "}
-          <Link href={!keys.elevenlabs ? "/profile#elevenlabs-key" : "/profile#gemini-key"} className="vd-link">
-            {t.profileLink}
-          </Link>
-        </p>
-      ) : null}
-      {!viewer.designs ? <p className="vd-note">{t.readOnly}</p> : null}
-
-      {shown.length === 0 ? <p className="vd-empty">{t.nothingMatches}</p> : null}
-
-      {races.map((race) => (
-        <section key={race} className="vd-race" aria-labelledby={`race-${race}`}>
-          <h2 id={`race-${race}`} className="vd-race-title">
-            {capital(race)}
-          </h2>
-          {shown
-            .filter((group) => group.group.split("-")[0] === race)
-            .map((group) => {
-              const states = group.slots.map(doneness);
-              return (
-                <details
-                  key={`${group.group}:${narrowed}`}
-                  className="vd-group"
-                  open={narrowed || group.slots.some((slot) => slot.designs.length > 0) || undefined}
-                >
-                  <summary className="vd-group-head">
-                    <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
-                    <span className="vd-group-title">{capital(group.group.split("-")[1] ?? group.group)}</span>
-                    <span className="vd-group-counts">
-                      {fill(t.groupCounts, {
-                        slots: group.slots.length,
-                        good: states.filter((s) => s === "good").length,
-                        work: states.filter((s) => s === "needs-work").length,
-                      })}
-                    </span>
-                  </summary>
-                  <div className="vd-group-body">
-                    <AnalysePanel group={group.group} analysis={group.analysis} slots={group.slots} />
-                    {group.slots.map((slot) => (
-                      <SlotRow key={slot.name} slot={slot} doneness={doneness(slot)} />
-                    ))}
-                  </div>
-                </details>
-              );
-            })}
-        </section>
-      ))}
-
-      {viewer.admin ? <ImportForm /> : null}
-
-      {playing ? (
-        <div className="fixed inset-x-0 bottom-0 z-40">
-          <AudioPlayer audioRef={audio} onPlayingChange={setSounding} src={playing.src} title={playing.title} meta={playing.meta} subtitle={playing.subtitle} />
-        </div>
-      ) : null}
+      </PlayerContext.Provider>
     </WorkbenchContext.Provider>
   );
 }

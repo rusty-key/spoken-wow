@@ -108,7 +108,7 @@ The page builds only the rows a style reads, and greys a row whose switch is off
 - Highlight Words, Type Words Out and Type Out By are the rows that mark DialogueUI's own text
   too, which is why Voice Only keeps them while DialogueUI is installed.
 - Under Subtitles Only, Rows at Once shows with Auto-Scroll on Row by Row, and Sentences at Once
-  with Page by Page. Highlight Words waits while Type Words Out is on.
+  with Page by Page.
 - The windows' Auto-Scroll is Row by Row, Page by Page or Off; the subtitles' has no Off.
 - Rows at Once is 1 or 2 where it shows. The Large Window has none: its words fill the box, up to
   three rows.
@@ -127,10 +127,9 @@ and Stop All behave as they do in the windows.
   Sentences at Once whole sentences (1 to 4) and never more than four rows; a page fades out
   before the next fades in, turned when the voice reaches it. Row by row, the words glide up
   through Rows at Once rows.
-- **Type Words Out** types each page in a little ahead of the voice, by letter or by word (Type
-  Out By). **Highlight Words** lights the word being read only while the words show whole, with
-  Type Words Out off: an estimated timing lit as it is typed in front of the reader shows every
-  miss.
+- **Type Words Out** types each page in step with the voice, by letter or by word (Type Out By), on
+  the same word timing as the windows. **Highlight Words** lights the word being read; while typing,
+  only its letters already typed.
 - **Show Name and Title** off leaves the row out; it still says "(Stopped)", with "+N" after it
   when lines wait behind the stop, or why a line waits, and Hide Portrait waits on it.
 - The text display, including its name, portrait and waiting count, passes clicks, drags and wheel
@@ -277,14 +276,20 @@ Tests: `tests/lua/player_dialogueui_style_test.lua`, against a fake DialogueUI.
 
 ## Voice Only
 
-Nothing of Spoken's on screen: the lines are only heard, and the keys still stop, replay and skip
-them. The first time a line waits behind a stop with nothing on screen to show it, Spoken says so
-in chat (`STOPPED_REMINDER`). The window and subtitle rows are hidden. With DialogueUI installed, Show Narrator, Highlight Words, Type Words Out and Type Out By
+No words on screen: the lines are only heard. While one plays, the subtitles' playback buttons
+show in a row on their band (`UI/PlaybackControl.lua`): the grabber, Previous, Pause for a line kept
+in pieces, Stop or Replay, Next, Stop All and Report. They fade in as a line starts and out once the
+queue is done, step aside for Immersion and DialogueUI as the windows do, and go over DialogueUI's
+dialog with Show Spoken Over DialogueUI. Show Playback Controls (on by default) turns them off;
+Lock Position, Shadow Behind Words and Show Progress Bar apply to them, and the other window and
+subtitle rows are hidden. With the controls off, or hidden by a dialog, the first time a line waits
+behind a stop Spoken says so in chat (`STOPPED_REMINDER`). With DialogueUI installed, Show Narrator, Highlight Words, Type Words Out and Type Out By
 still mark DialogueUI's own quest, gossip and book text (`Spoken:GetCaption`), so the page offers
 them under this style too (`DialogueUIOptions:WordRowsShown`).
 
 ## Tests
 
 `tests/lua/settings_ux_test.lua` (the rows of each style, the commands), `player_frame_test.lua`,
-`subtitle_pages_test.lua`, `player_dialogueui_style_test.lua`, `battlegrounds_test.lua`, and
+`subtitle_pages_test.lua`, `player_dialogueui_style_test.lua`, `playback_control_test.lua`,
+`battlegrounds_test.lua`, and
 `tests/captions/verify.lua` for the words.

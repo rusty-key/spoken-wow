@@ -125,7 +125,7 @@ export function bareDirection(tag: string): string {
 }
 
 /** A sound the NPC makes, not the game narrating: what SOUND_INNER claims. */
-const SOUND = new RegExp(String.raw`<(${SOUND_INNER})>`, "gu");
+export const SOUND = new RegExp(String.raw`<(${SOUND_INNER})>`, "gu");
 
 /** Every direction in a string: SOUND_INNER's leftovers, for the one caller that strips them all. */
 const DIRECTIONS = new RegExp(String.raw`<(?!(?:${SOUND_INNER})>)[^<>]+>`, "gu");
@@ -148,17 +148,45 @@ export function audioTags(text: string): string {
 }
 
 /**
+ * How the speaker says the line, written as a Korean adverbial clause: `<중얼거리며>`,
+ * `<씩 웃으며>`, `<물약을 건네 받아 마시며>`. Longer than a sound, so DIRECTION hands it to the
+ * narrator, who then reads "muttering" aloud between two halves of the NPC's sentence. A
+ * description of the scene ends in a noun or a full verb instead (`<흐느끼는 에바>`,
+ * `<여군주 프레스톨이 노려봅니다.>`) and stays the narrator's.
+ */
+export const MANNER = /<([^<>]*\p{Script=Hangul}[^<>]*며)>/gu;
+
+export function mannerTags(text: string): string {
+  return text.replace(MANNER, "[$1]");
+}
+
+/**
  * Where a sentence ends: `.`, `!` or `?`, any closing quotes or brackets, then whitespace. Not
  * inside an ellipsis, spaced or not, and not after a title ("Mr. Flint"), the corpus's two
  * mid-sentence full stops.
  */
 const SENTENCE_END = /((?<!\b(?:Mr|Mrs|Ms|Dr|Lt|Sgt|Capt|Prof)|\.\s?)[.!?]["'\u201d\u2019)\]]*)(\s+)(?=[^\s.])/g;
 
+/** `text` up to its first sentence end, by the same ends the NPC's direction is repeated at. */
+export function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  const end = trimmed.search(SENTENCE_END);
+  if (end === -1) return trimmed;
+  const closing = /^[.!?]["'\u201d\u2019)\]]*/.exec(trimmed.slice(end))!;
+  return trimmed.slice(0, end + closing[0].length);
+}
+
 /**
  * `raceTags` is the whole map, for a stretch a voice marker hands to another slot; `voice` is
  * the slot already speaking where the text starts; `npc` is the NPC's own direction.
  */
-export type Shaping = { raceTags?: Record<string, string>; voice?: string; npc?: string };
+export type Shaping = {
+  raceTags?: Record<string, string>;
+  voice?: string;
+  npc?: string;
+  /** Put the NPC's direction before every sentence too, for a model that drifts off it. */
+  repeat?: boolean;
+};
 
 /**
  * The direction for a slot (see directionFor), prefixed to the words the NPC says, then the
@@ -183,7 +211,7 @@ export type Shaping = { raceTags?: Record<string, string>; voice?: string; npc?:
  * speech here, and an unbalanced one is left as damage for the gate to refuse.
  */
 export function accentTagged(text: string, tag: string | undefined, options: Shaping = {}): string {
-  const { raceTags = {}, voice, npc } = options;
+  const { raceTags = {}, voice, npc, repeat = true } = options;
   let current = voice;
   return text
     .split(CUT)
@@ -198,7 +226,7 @@ export function accentTagged(text: string, tag: string | undefined, options: Sha
       const own = current ? directionFor(current, raceTags) : [tag, npc].filter(Boolean).join(" ");
       if (DIRECTION.test(piece) || !piece.trim() || !own) return piece;
       // Sentences first, so a full stop inside the direction just prefixed is not one.
-      const repeated = !current && npc ? piece.replace(SENTENCE_END, `$1$2${npc} `) : piece;
+      const repeated = !current && npc && repeat ? piece.replace(SENTENCE_END, `$1$2${npc} `) : piece;
       return repeated.replace(/^(\s*)/, `$1${own} `);
     })
     .join("");
@@ -254,6 +282,23 @@ export function narratorOnly(voice: string, text: string): boolean {
  */
 export function slotOf(segment: Segment, voice: string): string {
   return segment.speaker === "narrator" ? NARRATOR_VOICE : (segment.voice ?? voice);
+}
+
+/**
+ * The direction a segment is spoken with, for a provider that takes it beside the text. It must
+ * match what the text carries for the others: a marked stretch takes only its own slot's, and
+ * the line's own voice takes its slot's and then the NPC's.
+ */
+export function segmentDirection(
+  segment: Segment,
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+): string | undefined {
+  if (segment.speaker === "narrator") return undefined;
+  const own = directionFor(slotOf(segment, voice), raceTags);
+  if (segment.voice) return own;
+  return [own, npc].filter(Boolean).join(" ") || undefined;
 }
 
 /**

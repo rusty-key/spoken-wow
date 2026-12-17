@@ -9,24 +9,78 @@ import { fill } from "@/lib/site-text/format";
 import { flavorOf } from "@/lib/voice-design/groups";
 import type { Analysis } from "@/lib/voice-design/types";
 
-import { send, useWorkbench } from "./context";
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
+import ErrorText from "./ErrorText";
 
 const one = (value: number) => value.toFixed(1);
 const RANKINGS = ["deepest_to_highest", "roughest_to_smoothest", "most_to_least_menacing", "most_to_least_authoritative"] as const;
 const DESCRIBED = ["apparent_age", "pitch", "timbre", "texture", "attitude_persona", "processing"] as const;
 
-/** Analyse: Gemini hears the group's flavors blind; its letters are revealed here, after the fact. */
-export default function AnalysePanel({ group, analysis, slots }: { group: string; analysis: Analysis | null; slots: SlotView[] }) {
-  const t = useUiText().voiceDesign;
-  const { lang, viewer, keys, updateAnalysis, setDraft } = useWorkbench();
+/** Shared by the button in the group's header and the panel below it. */
+export type CompareBlind = { busy: boolean; error: string | null; missing: string[]; run: () => Promise<void> };
+
+export function useCompareBlind(group: string): CompareBlind {
+  const { lang, updateAnalysis } = useWorkbench();
+  const place = useWorkbenchPlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
+  async function run() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await send<{ analysis: Analysis; missing: string[] }>(withLang(place, "/api/voices/design/analyse"), { body: { group } });
+      updateAnalysis(result.analysis);
+      setMissing(result.missing);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, missing, run };
+}
+
+export function CompareBlindButton({ compare, analysis, slots }: { compare: CompareBlind; analysis: Analysis | null; slots: SlotView[] }) {
+  const t = useUiText().voiceDesign;
+  const { viewer, keys } = useWorkbench();
+  if (!viewer.designs) return null;
   const withClips = slots.filter((slot) => slot.reference).length;
+  // Said beside the button: a disabled button takes no focus, so a tooltip on it reaches nobody by keyboard or touch.
+  const blocked = withClips < 2 ? t.analyseNeedsClips : !keys.gemini ? t.analyseNeedsKey : null;
+  return (
+    <span className="vd-group-action">
+      {blocked ? <span className="vd-muted">{blocked}</span> : null}
+      <button
+        type="button"
+        className="bs-btn"
+        title={[t.analysisNone, t.gameClipNote, t.analyseCost].join("\n\n")}
+        disabled={compare.busy || blocked !== null}
+        onClick={() => void compare.run()}
+      >
+        {compare.busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Ear size={14} aria-hidden="true" />}
+        {compare.busy ? t.analysing : analysis ? t.analyseAgain : t.analyse}
+      </button>
+    </span>
+  );
+}
+
+/** Gemini's blind comparison; its letters are revealed here, after the fact. */
+export default function AnalysePanel({
+  analysis,
+  compare: { error, missing },
+  group,
+}: {
+  analysis: Analysis | null;
+  compare: CompareBlind;
+  group: string;
+}) {
+  const t = useUiText().voiceDesign;
+  const { viewer, setDraft } = useWorkbench();
   const name = (label: string) => {
     const slot = analysis?.labels[label];
-    return slot ? (flavorOf(slot) ?? slot) : label;
+    return slot ? (flavorOf(slot, group) ?? slot) : label;
   };
   const described: Record<(typeof DESCRIBED)[number], string> = {
     apparent_age: t.fieldAge,
@@ -43,52 +97,20 @@ export default function AnalysePanel({ group, analysis, slots }: { group: string
     most_to_least_authoritative: t.rankAuthoritative,
   };
 
-  async function analyse() {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await send<{ analysis: Analysis; missing: string[] }>(withLang(lang, "/api/voices/design/analyse"), { body: { group } });
-      updateAnalysis(result.analysis);
-      setMissing(result.missing);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!analysis && !viewer.designs) return null;
+  if (!analysis && !error && missing.length === 0) return null;
 
   return (
     <section className="vd-analysis" aria-label={t.analysisLabel}>
-      <div className="vd-analysis-head">
+      {analysis ? (
         <div>
           <p className="vd-analysis-title">{t.analysisLabel}</p>
-          <p className="vd-muted">
-            {analysis
-              ? fill(t.analysedBy, { who: analysis.createdByName ?? t.someone, when: analysis.createdAt.slice(0, 10) })
-              : withClips >= 2
-                ? t.analysisNone
-                : t.analysisNeedsClips}
-          </p>
-          <p className="vd-muted vd-clip-note">{t.gameClipNote}</p>
+          <p className="vd-muted">{fill(t.analysedBy, { who: analysis.createdByName ?? t.someone, when: analysis.createdAt.slice(0, 10) })}</p>
         </div>
-        {viewer.designs ? (
-          <div className="vd-step">
-            <button type="button" className="bs-btn" disabled={busy || !keys.gemini || withClips < 2} onClick={() => void analyse()}>
-              {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Ear size={14} aria-hidden="true" />}
-              {busy ? t.analysing : analysis ? t.analyseAgain : t.analyse}
-            </button>
-            <span className="vd-cost">{t.analyseCost}</span>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
 
       {missing.length > 0 ? <p className="vd-muted">{fill(t.analysisMissing, { slots: missing.join(", ") })}</p> : null}
       {error ? (
-        <p role="alert" className="vd-error">
-          {error}
-        </p>
+        <ErrorText message={error} />
       ) : null}
 
       {analysis ? (

@@ -328,7 +328,7 @@ function SpokenReadables:PageOnScreen()
 		return nil
 	end
 
-	local checksums = { self:ChecksumOf(text), self:MarkedChecksumOf(text) }
+	local checksums = self:ChecksumsOf(text)
 	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
 	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
 	local function FindAny(index)

@@ -51,7 +51,7 @@ export function isAllowedPackUrl(value: unknown): value is string {
   return u.hostname === 'github.com' && /^\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/releases\/download\/[^/]+\/[^/]+$/.test(u.pathname)
 }
 
-function isHttps(value: unknown): value is string {
+export function isHttps(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 300) return false
   try {
     const u = new URL(value)

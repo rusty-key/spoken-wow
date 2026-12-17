@@ -5,8 +5,8 @@
 // database and no filesystem. 1191 rows filter in a linear chain per request; there is no
 // index and at this size there does not need to be one.
 //
-// THE STATE DEFINITIONS MUST MATCH THE GENERATOR'S. `stale` is take.textHash !== page.hash,
-// where the hash is sha1 of the SPOKEN text, because that is what decides which lines a
+// THE STATE DEFINITIONS MUST MATCH THE GENERATOR'S. `stale` is take.textHash !== the page's
+// hash for that take's model, sha1 of the SPOKEN text, because that is what decides which lines a
 // regeneration pass picks up. If these two ever disagree, the explorer is lying about what
 // needs regenerating.
 
@@ -16,7 +16,7 @@ import { recordedMatches, type LiveRecording } from "@/lib/recordings/live";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "@/lib/takes/made-by";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
-import type { BookPage, SearchContext, Take } from "./catalogue";
+import { pageHashFor, type BookPage, type SearchContext, type Take } from "./catalogue";
 import { PAGE_SIZE } from "@/lib/page-size";
 import { type Field, type PageFilters, type OwnerKind, type State } from "./filters";
 
@@ -86,7 +86,7 @@ export type SearchResult = {
 
 export function stateOf(page: BookPage, take: Take | undefined): State {
   if (!take) return "missing";
-  return take.textHash === page.hash ? "current" : "stale";
+  return take.textHash === pageHashFor(page, take) ? "current" : "stale";
 }
 
 export function decorate(page: BookPage, context: SearchContext): ResultLine {

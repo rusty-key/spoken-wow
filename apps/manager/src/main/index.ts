@@ -8,6 +8,7 @@ import { CHANNELS, type UpdaterState } from '../shared/api'
 import type { Settings } from '../shared/types'
 import { windowChrome } from './chrome'
 import type { SecretBox } from './contributor-store'
+import { shouldUseAppImageLibsecret } from './desktop'
 import { isAllowedExternalUrl } from './external'
 import { registerIpc } from './ipc'
 import { proxyConfig } from './proxy'
@@ -21,6 +22,12 @@ import { t } from './i18n'
 
 app.setName('Spoken Manager')
 if (process.platform === 'win32') app.setAppUserModelId('one.rusty.spoken.manager')
+
+// Chromium knows no keyring for desktops such as Hyprland and falls back to plain text, so nothing could be
+// kept across restarts. Set here because the updater relaunches the AppImage past any wrapper script.
+if (shouldUseAppImageLibsecret(process.platform, process.env, process.argv)) {
+  app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
+}
 
 const BACKGROUND = '#16171d'
 const DEV_URL = process.env.ELECTRON_RENDERER_URL

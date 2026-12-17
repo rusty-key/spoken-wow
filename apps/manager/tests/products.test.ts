@@ -5,7 +5,7 @@ import type { ChannelTeam, QuestsSide, Section } from '../src/shared/types'
 const STIMMEN: ChannelTeam = { slug: 'stimmen', name: 'Stimmen', official: false }
 const NIHONGO: ChannelTeam = { slug: 'nihongo', name: 'Nihongo', official: false }
 
-const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team })
+const at = (lang: string, section: Section, pack: QuestsSide | null, team: ChannelTeam | null) => ({ lang, section, pack, team, authors: [] as string[] })
 const sides = (lang: string, suffix: string, team: ChannelTeam | null, which: QuestsSide[] = ['alliance', 'horde', 'shared', 'gossip']) =>
   Object.fromEntries(which.map((s) => [`SpokenQuestsAudio${s[0]!.toUpperCase()}${s.slice(1)}_${lang}${suffix}`, at(lang, 'quests', s, team)]))
 
@@ -32,6 +32,26 @@ describe('productsFor', () => {
       team: STIMMEN
     })
     expect(products).toHaveLength(PRODUCTS.length + 1)
+  })
+
+  it("gives a product its pack's icon, and a quests bundle its first side's", () => {
+    const icon = (sha: string) => (entry: ReturnType<typeof at>) => ({ ...entry, icon: sha.repeat(64) })
+    const quests = Object.fromEntries(Object.entries(sides('deDE', '_stimmen', STIMMEN)).map(([folder, entry], i) => [folder, icon(String(i))(entry)]))
+    const products = productsFor(listing({ ...quests, SpokenBossesAudio_deDE: icon('b')(at('deDE', 'bosses', null, null)) }))
+    expect(products.find((p) => p.id === 'bosses-audio-deDE')?.icon).toBe('b'.repeat(64))
+    expect(products.find((p) => p.id === 'quests-audio-deDE-stimmen')?.icon).toBe('0'.repeat(64))
+    expect(products.find((p) => p.id === 'quests-audio-horde-deDE-stimmen')?.icon).toBe('1'.repeat(64))
+    expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('icon')
+  })
+
+  it("gives a product its team's donation page, and a quests bundle its first side's", () => {
+    const donation = 'https://ko-fi.com/stimmen'
+    const quests = Object.fromEntries(Object.entries(sides('deDE', '_stimmen', STIMMEN)).map(([folder, entry]) => [folder, { ...entry, donation }]))
+    const products = productsFor(listing({ ...quests, SpokenBossesAudio_deDE: { ...at('deDE', 'bosses', null, null), donation } }))
+    expect(products.find((p) => p.id === 'bosses-audio-deDE')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'quests-audio-deDE-stimmen')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'quests-audio-horde-deDE-stimmen')?.donation).toBe(donation)
+    expect(products.find((p) => p.id === 'places-audio-deDE')).not.toHaveProperty('donation')
   })
 
   it("fills a table product's team from its folder", () => {

@@ -21,14 +21,18 @@ _G.SmartNavigation = {
 }
 -- FocusContainer as the game's ends: on a stale button off screen.
 local categoryButton = CreateFrame("Button")
-_G.SettingsPanel = {
-    FocusContainer = function()
-        cursor.inGroup = true
-        cursor.current = cursor.stale
-    end,
-    IsShown = function() return true end,
-    GetCategoryList = function() return { GetSelectedCategoryButton = function() return categoryButton end } end,
-}
+_G.SettingsPanel = CreateFrame("Frame")
+_G.SettingsPanel.FocusContainer = function()
+    cursor.inGroup = true
+    cursor.current = cursor.stale
+end
+_G.SettingsPanel.IsShown = function() return true end
+_G.SettingsPanel.GetCategoryList = function()
+    return { GetSelectedCategoryButton = function() return categoryButton end }
+end
+_G.SettingsPanel:Hide()
+local gamepadUI = false
+_G.InputUtil = { IsGamepadUIEnabled = function() return gamepadUI end }
 local inCombat = false
 _G.Enum = _G.Enum or {}
 _G.Enum.AddOnRestrictionType = { Combat = 1 }
@@ -53,7 +57,13 @@ end
 Expect("Spoken registers its page and the modules' pages", #stub.settingsCategories > 1, true)
 local spoken = stub.settingsCategories[1]
 Expect("the first entry is Spoken's own", spoken.name, "Spoken")
-Expect("...which starts unfolded", spoken:IsExpanded(), true)
+local function OpenWindow() _G.SettingsPanel:Show(); _G.SettingsPanel:Hide() end
+OpenWindow()
+Expect("...which starts folded for the mouse", spoken:IsExpanded(), false)
+gamepadUI = true
+OpenWindow()
+Expect("...and unfolded once the window opens under the controller UI", spoken:IsExpanded(), true)
+gamepadUI = false
 for _, category in ipairs(stub.settingsCategories) do
     -- Shown already, the page would get no OnShow when the window first takes it.
     Expect(category.name .. " waits hidden until the settings window shows it", category.frame.shown, false)

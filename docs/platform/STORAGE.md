@@ -31,7 +31,7 @@ Made by the user on 2026-11-17.
 5. **A team a person creates keeps its audio only in its own bucket** (2026-11-17), so we never
    charge for storage. Until it has one switched on it can generate, record and upload nothing.
    Teams that existed before, and the ones the system makes for a language with none, keep our
-   archive. A site admin can change either on `/admin/teams`.
+   archive. A site admin can change either on `/back/teams`.
 
 ## For a team admin
 

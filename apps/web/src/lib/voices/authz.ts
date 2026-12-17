@@ -11,6 +11,8 @@
  * those sources and cloning them into one's own ElevenLabs account touch nobody else, so they
  * are open to whoever spends in the language (canViewVoices).
  *
+ * A voice actor team has no voices, whoever works in it, so both also ask the team's kind.
+ *
  * 403 rather than /voices' 404: hiding a page from a member is worth doing, but pretending
  * an API route does not exist only makes a real misconfiguration harder to diagnose.
  */
@@ -21,6 +23,7 @@ import { viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
 import { canManageVoices, canViewVoices } from "@/lib/permissions";
+import { aiAllowedIn } from "@/lib/teams/kind";
 import { isVoiceSlot } from "./slots";
 
 type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
@@ -40,7 +43,7 @@ export async function requireVoiceManager(
   if (!session) return refuse(FORBIDDEN());
   const { lang, denied } = await langParam(request);
   if (denied) return refuse(denied);
-  if (!canManageVoices(await viewerOf(session), lang)) return refuse(FORBIDDEN());
+  if (!canManageVoices(await viewerOf(session), lang) || !(await aiAllowedIn(lang))) return refuse(FORBIDDEN());
   const unknown = await unknownVoice(voice, lang);
   if (unknown) return refuse(unknown);
   return { session, lang, denied: null };
@@ -65,7 +68,7 @@ export async function requireVoiceViewer(
   const { lang, denied } = await langParam(request);
   if (denied) return refuse(denied);
   const viewer = await viewerOf(session);
-  if (!canViewVoices(viewer, lang)) return refuse(FORBIDDEN());
+  if (!canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) return refuse(FORBIDDEN());
   const unknown = await unknownVoice(voice, lang);
   if (unknown) return refuse(unknown);
   return { session, lang, manager: canManageVoices(viewer, lang), denied: null };

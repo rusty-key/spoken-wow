@@ -12,6 +12,30 @@ arrives instead of polling on a schedule.
   GitHub issue as soon as it appears (`src/issues.mjs`, which calls `scripts/lib/forum-issues.mjs`).
   A closed issue is still reported by `.github/workflows/forum-issues.yaml`, because Discord cannot
   see GitHub.
+- **Voice actor groups.** Each language's leads add and remove its voice actors with `/va`
+  (`src/va.mjs`), so nobody but Brann needs Manage Roles.
+
+## Voice actor groups
+
+Each language has two roles: `va-<lang>` for its voice actors (`va-de`, `va-fr`) and
+`va-lead-<lang>` for its leads. Brann finds them by name, so adding a language is creating its two
+roles. Give each language a private channel or category that only its `va-<lang>` sees.
+
+- `/va add @user`, `/va remove @user` and `/va list` work on the caller's group. Someone who
+  leads several languages picks one from a dropdown, or names it with `language:`. Right-click a
+  member and choose **Apps → Add to my VA group** for the same as `/va add`.
+- A lead cannot remove another lead. An admin (the Administrator permission) can manage every
+  language, and alone can run `/va lead @user language` and `/va unlead @user language`. A new
+  lead joins the group too.
+- Brann gives the role `va` to everyone with any `va-*` role and takes it from everyone without
+  one, so `@va` pings every voice actor. He checks everyone at startup and on each member's role
+  change. Renaming or deleting a role changes no member, so its holders catch up at the next
+  restart. Before his first start, make sure nobody holds `va` by hand without a `va-*` role: he
+  would take it away.
+- Leads get no Manage Roles. Discord orders roles in one line, so a lead who could assign roles
+  could assign other languages' roles below their own.
+
+Each change shows in the server's audit log as Brann's, with the reason `/va add by <lead>`.
 
 ## What he answers, and what he leaves alone
 
@@ -106,9 +130,10 @@ His environment comes from `/srv/spoken/shared/app.env`:
 | `BRANN_TEST_CHANNEL` | a channel name, such as `test`. There he treats moderators as players and logs every decision, skips included |
 
 In the [Discord developer portal](https://discord.com/developers/applications), the bot needs the
-**Message Content** intent switched on. In the server it needs View Channels, Send Messages, Send
-Messages in Threads, Create Public Threads, Read Message History and Manage Threads
-(for the forum's tags).
+**Message Content** and **Server Members** intents switched on. Without either, he cannot log in.
+In the server it needs View Channels, Send Messages, Send Messages in Threads, Create Public
+Threads, Read Message History, Manage Threads (for the forum's tags) and Manage Roles (for `/va`).
+His own role must sit above `va` and every `va-*` role.
 
 Locally:
 

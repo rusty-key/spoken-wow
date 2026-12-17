@@ -239,7 +239,7 @@ end
 -- gives up; a guess that is wrong on some install is still a better start than none.
 local function GameFolder()
     local folders = { forever = "_forever_", era = "_classic_era_", sod = "_classic_era_",
-        anniversary = "_anniversary_" }
+        anniversary = "_anniversary_", retail = "_retail_" }
     return folders[Version.Variant] or "<your game folder>"
 end
 

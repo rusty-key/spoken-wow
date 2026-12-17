@@ -3,18 +3,23 @@
  *
  *   cd apps/web
  *   DATABASE_URL=postgres://… npx tsx --conditions=react-server \
- *     scripts/encode-takes.mts [--dry-run] [places readables bosses]
+ *     scripts/encode-takes.mts [--dry-run] [--team=<slug> --profile=<profile>] [places readables bosses]
  *
  * A release stops on a live take without an Ogg, and a press encodes for only 30 seconds, so
  * takes committed before their section's packs shipped Ogg are encoded here with no time limit.
  * Run it on the droplet with the site's app.env: it reads and writes the archive as the site does.
  * DATABASE_URL is never read from .env, so it is aimed at a database on purpose. A take that
  * fails is in its language's activity log, and a second run tries it again.
+ *
+ * Each team's takes are encoded in its own profile. --team with --profile encodes that team's in
+ * another, before the team switches to it (docs/platform/TEAMS.md, *Pack encoding*).
  */
 import { ALL_TEAMS, closeDb, queryIn, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { SOURCES, type Source } from "@/lib/sections";
-import { encodeMissingForPack, PROFILE } from "@/lib/takes/encode";
+import { encodeMissingForPack } from "@/lib/takes/encode";
+
+import { PROFILE_SQL, profileOption } from "./profile-option.mts";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to write to.");
@@ -23,7 +28,8 @@ if (!process.env.DATABASE_URL) {
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const named = args.filter((arg) => arg !== "--dry-run");
+const ahead = await profileOption(args);
+const named = args.filter((arg) => arg !== "--dry-run" && !arg.startsWith("--team=") && !arg.startsWith("--profile="));
 const unknown = named.filter((arg) => !(SOURCES as readonly string[]).includes(arg));
 if (unknown.length) {
   console.error(`not a section: ${unknown.join(", ")}`);
@@ -38,12 +44,12 @@ async function missing(source: Source): Promise<{ lang: Lang; teamId: TeamId; co
     `select t."lang", t."teamId", count(distinct t."sha256")::int as "count"
        from "take" t
        left join "take_encoding" e
-         on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = $2
+         on e."source" = t."source" and e."sha256" = t."sha256" and e."profile" = ${PROFILE_SQL}
       where t."source" = $1 and t."isCurrent" and t."sha256" is not null
-        and coalesce(e."durationSec", 0) <= 0
+        and coalesce(e."durationSec", 0) <= 0 and ($2::uuid is null or t."teamId" = $2)
       group by t."lang", t."teamId"
       order by t."lang"`,
-    [source, PROFILE],
+    [source, ahead?.team ?? null, ahead?.profile ?? null],
   );
 }
 
@@ -60,7 +66,7 @@ for (const source of sources) {
     // 500 at a time, the ones that failed before last: once a round tries none that had not, every
     // take has had its turn.
     for (;;) {
-      const round = await encodeMissingForPack(source, lang, teamId, BUDGET_MS);
+      const round = await encodeMissingForPack(source, lang, teamId, BUDGET_MS, ahead?.profile);
       encoded += round.encoded;
       console.log(`  ${round.encoded} encoded`);
       if (round.fresh === 0) break;

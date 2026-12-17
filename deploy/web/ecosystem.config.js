@@ -71,10 +71,11 @@ module.exports = {
       instances: 2,
       exec_mode: "cluster",
 
-      // loadCorpus() memoises 15 MB of parsed JSON per worker for the process lifetime,
-      // measured at ~200 MB RSS, and the places catalogue adds ~1,353 derived entries beside
-      // it. A safety net for a leak, not an expected limit.
-      max_memory_restart: "600M",
+      // A safety net for a leak, not an expected limit: every request in flight when pm2
+      // restarts a worker answers 502. Each worker memoises every section's catalogue per
+      // language and team (lib/memo.ts), about 330 MB of heap with every language loaded.
+      // Two workers at 900M still fit beside Postgres on the 4 GB droplet.
+      max_memory_restart: "900M",
 
       // The queue leader finishes its in-flight ElevenLabs calls before releasing the
       // advisory lock (see src/lib/generation/boot.ts), and NEXT_MANUAL_SIG_HANDLE below is
@@ -128,7 +129,7 @@ module.exports = {
         SPOKEN_QUESTS_VOICE_DESIGNS: `${SHARED}/voice-designs`,
 
         // openSMILE for /voices/design: the script ships in the release; the interpreter with
-        // `opensmile` installed is the droplet's, set in shared/app.env as VOICE_ANALYSIS_PYTHON.
+        // `opensmile`, `librosa` and `matplotlib` is the droplet's, set in shared/app.env as VOICE_ANALYSIS_PYTHON.
         // Unset, the page shows no measurements.
         VOICE_ANALYSIS_SCRIPT: `${CURRENT}/apps/web/scripts/voice_measure.py`,
 

@@ -326,7 +326,7 @@ Expect("...then a banner each for the quests no zone holds: Classes, Professions
     and RowFor("Classes").row.style == "banner", true)
 local elwynn = RowFor("Elwynn Forest")
 Expect("a zone's line: its quests completed out of all and the share, on one line beside its name",
-    elwynn.count.text:match("^1/%d+ · %d+%%$") ~= nil, true)
+    elwynn.count.text:match("^1/%d+ • %d+%%$") ~= nil, true)
 Expect("...with no picture or bar of its own: its picture is on its page",
     elwynn.icon == nil and elwynn.track == nil and elwynn.fill == nil and elwynn.face == nil, true)
 Expect("...a plus or minus before its name", elwynn.toggle:IsShown(), true)
@@ -334,17 +334,17 @@ Expect("...a step in from the continent's banner", elwynn.indent, 20.4)
 Expect("...chosen, a yellow light of its own over it, not the pointer's white, and no gold edge",
     elwynn.selected and elwynn.chosenWash:IsShown() and not elwynn.wash:IsShown() and not elwynn.edge:IsShown(), true)
 local elwynnTotal = tonumber(elwynn.count.text:match("/(%d+)"))
-Expect("...the share completed after them", elwynn.count.text, "1/" .. elwynnTotal .. " · " .. math.floor(100 / elwynnTotal) .. "%")
+Expect("...the share completed after them", elwynn.count.text, "1/" .. elwynnTotal .. " • " .. math.floor(100 / elwynnTotal) .. "%")
 _G.BreakUpLargeNumbers = function(n) return "<" .. n .. ">" end
 Tab:Refresh()
 Expect("numbers written as the game writes them in the player's language, on banners and lines",
     RowFor("Eastern Kingdoms").count.text:match("^<1>/<%d+>$") ~= nil
-    and RowFor("Elwynn Forest").count.text:match("^<1>/<%d+> · %d+%%$") ~= nil, true)
+    and RowFor("Elwynn Forest").count.text:match("^<1>/<%d+> • %d+%%$") ~= nil, true)
 _G.BreakUpLargeNumbers = nil
 Tab:Refresh()
 elwynn = RowFor("Elwynn Forest")
 Expect("...its page saying where it is and counting its quests, on one line",
-    page.sub.text.text:match("^In Eastern Kingdoms · 1 of %d+ completed$") ~= nil, true)
+    page.sub.text.text:match("^In Eastern Kingdoms • 1 of %d+ completed$") ~= nil, true)
 local city = RowFor("Stormwind City")
 Expect("a city is a line inside its zone's line", city ~= nil and city.row.style == "group" and city.row.nest, 1)
 Expect("...indented under it, 16 further in", city.indent - elwynn.indent, 16)
@@ -364,11 +364,11 @@ Expect("...Classes' page has a portrait, as no page of the tab goes without one"
     page.face ~= nil and page.headFace.speaker.icon ~= nil, true)
 Click("Mage")
 Expect("...a class's page naming Classes, not \"In\" it, with its count",
-    page.sub.text.text:match("^Classes · %d+ of %d+ completed$") ~= nil, true)
+    page.sub.text.text:match("^Classes • %d+ of %d+ completed$") ~= nil, true)
 Expect("...a class's page has its class's icon", page.headFace.speaker.icon, [[Interface\Icons\ClassIcon_Mage]])
 Click(BINK_CHAIN)
 Expect("...a chain in a class naming the class, not \"In\" it", page.title.text .. "|" .. page.sub.text.text,
-    BINK_CHAIN .. "|Mage · 0 of 2 completed")
+    BINK_CHAIN .. "|Mage • 0 of 2 completed")
 Click("Mage")
 Click("Holidays and Events")
 Expect("...Events on the festivals and the Darkmoon Faire", Has(Shown(), "Lunar Festival") and Has(Shown(), "Darkmoon Faire"), true)
@@ -397,7 +397,7 @@ Expect("...and no Place Unknown: CLUCK!, its last quest, is in Westfall and Tiri
 Click("Other")
 Click("Kalimdor")
 Expect("a continent's page is in Azeroth, with its count", page.title.text == "Kalimdor"
-    and page.sub.text.text:match("^In Azeroth · %d+ of %d+ completed$") ~= nil, true)
+    and page.sub.text.text:match("^In Azeroth • %d+ of %d+ completed$") ~= nil, true)
 Click("Kalimdor")
 
 -- Forever's Zephras Isle has no Era quests, so only the battlegrounds remain under the lands
@@ -426,7 +426,7 @@ Click(L.QUESTS_SECTION_LANDS)
 Expect("...opened, Zephras Isle a line inside it", RowFor("Zephras Isle") ~= nil and RowFor("Zephras Isle").row.style == "group"
     and RowFor("Zephras Isle").row.nest, 0)
 Expect("...its page in Azeroth, as a continent's, counting their quests", page.title.text == L.QUESTS_SECTION_LANDS
-    and page.sub.text.text:match("^In Azeroth · 0 of %d+ completed$") ~= nil, true)
+    and page.sub.text.text:match("^In Azeroth • 0 of %d+ completed$") ~= nil, true)
 Click(L.QUESTS_SECTION_LANDS)
 Expect("...and closed again", Has(Shown(), "Zephras Isle"), false)
 Click("Professions")
@@ -448,7 +448,7 @@ local DARKSPEAR_QUEST = 98888 -- Conflict at Darkspear Islands
 Expect("...nor a quest there counted or opened in the Compendium", SpokenQuestsCompendium.quests[DARKSPEAR_QUEST].zones[1]
     .. " " .. tostring(Tab:Lists(DARKSPEAR_QUEST)), UNKNOWN_MAP .. " false")
 Expect("...its page in Azeroth, counting their quests", page.title.text == L.QUESTS_SECTION_BATTLEGROUNDS
-    and page.sub.text.text:match("^In Azeroth · 0 of %d+ completed$") ~= nil, true)
+    and page.sub.text.text:match("^In Azeroth • 0 of %d+ completed$") ~= nil, true)
 Click("Battlegrounds")
 list = Shown()
 Expect("a zone opens on its quests", Has(list, "Kobold Camp Cleanup") and Has(list, "Kobold Candles"), true)
@@ -537,11 +537,11 @@ Expect("...a completed one the quest log's gold tick", RowFor("Kobold Camp Clean
 Expect("...14 by 14, as every Era tick in the list is", RowFor("Kobold Camp Cleanup").status.width .. "x"
     .. RowFor("Kobold Camp Cleanup").status.height, "14x14")
 Expect("...and its zone's line counts it in progress, apart from the completed",
-    RowFor("Elwynn Forest").count.text:match("ActiveQuestIcon.-|t1 +1/%d+ · ") ~= nil, true)
+    RowFor("Elwynn Forest").count.text:match("ActiveQuestIcon.-|t1 +1/%d+ • ") ~= nil, true)
 RowOf(CANDLES).scripts.OnClick(RowOf(CANDLES))
 Expect("its page: its title", page.title.text, "Kobold Candles")
 Expect("...where it is, then the quest mark and In progress", page.sub.text.text,
-    "In Elwynn Forest · |TInterface\\GossipFrame\\ActiveQuestIcon:0|t " .. L.QUEST_IN_PROGRESS)
+    "In Elwynn Forest • |TInterface\\GossipFrame\\ActiveQuestIcon:0|t " .. L.QUEST_IN_PROGRESS)
 Expect("...its offer, then its progress", #page.body.lastParts .. " "
     .. page.body.lastParts[1].heading .. " " .. page.body.lastParts[2].heading .. " "
     .. tostring((PageWords() or ""):find(SpokenQuestsText[CANDLES].progress, 1, true) ~= nil),
@@ -551,7 +551,7 @@ Expect("...not the hand-in before it is completed: it tells how the quest ends",
     and page.body.lastParts[#page.body.lastParts].heading ~= L.QUEST_PART_COMPLETE, true)
 Click("Elwynn Forest")
 Expect("a zone's page counts it apart from the completed",
-    page.sub.text.text:match("^In Eastern Kingdoms · 1 of %d+ completed, 1 in progress$") ~= nil, true)
+    page.sub.text.text:match("^In Eastern Kingdoms • 1 of %d+ completed, 1 in progress$") ~= nil, true)
 Click("Elwynn Forest")
 VO.Addon.db.global.Compendium.FoundOnly = true
 Tab:Refresh()
@@ -678,16 +678,16 @@ Expect("...its quests inside it, not beside it", RowOfQuest(NECKLACE) or Has(lis
 Expect("...a quest in no chain still a row of its own", Has(list, "Kobold Camp Cleanup"), true)
 Expect("...its plus or minus before its name, no picture", ChainRow("Lost Necklace").toggle:IsShown()
     and not (ChainRow("Lost Necklace").icon and ChainRow("Lost Necklace").icon:IsShown()), true)
-Expect("...its quests completed out of all and the share, beside its name", ChainRow("Lost Necklace").count.text, "0/4 · 0%")
+Expect("...its quests completed out of all and the share, beside its name", ChainRow("Lost Necklace").count.text, "0/4 • 0%")
 Expect("...none completed, none of the share", ChainRow("Lost Necklace").row.none
-    and ChainRow("Lost Necklace").count.text:match("· (%d+)%%$"), "0")
+    and ChainRow("Lost Necklace").count.text:match("• (%d+)%%$"), "0")
 local zoneRow = RowFor("Westfall")
 Expect("a zone with none completed: its line greyed", zoneRow ~= nil and zoneRow.row.none, true)
 completed[NECKLACE], completed[PIE] = true, true
 questLog = { BACK }
 Tab:Refresh()
 Expect("...how many are in progress before them, by the quest mark", ChainRow("Lost Necklace").count.text,
-    "|TInterface\\GossipFrame\\ActiveQuestIcon:12:12:0:0|t1   2/4 · 50%")
+    "|TInterface\\GossipFrame\\ActiveQuestIcon:12:12:0:0|t1   2/4 • 50%")
 Expect("...its plus counting what is under way as well as completed, so it opens as Started Only lists it",
     ChainRow("Lost Necklace").row.found == 3 and not ChainRow("Lost Necklace").toggle.desaturated, true)
 ClickChain("Lost Necklace")
@@ -696,7 +696,7 @@ Expect("a chain opens on its quests, in the order they are taken",
     list:find("Lost Necklace|Lost Necklace|Pie for Billy|.*Back to Billy|Goldtooth") ~= nil, true)
 Expect("...rows one step further in", RowOfQuest(PIE).row.nest, 2)
 Expect("...chosen, its page has the chain's name", page.title.text, "Lost Necklace")
-Expect("...the zone it is listed in and its count", page.sub.text.text, "In Elwynn Forest · 2 of 4 completed, 1 in progress")
+Expect("...the zone it is listed in and its count", page.sub.text.text, "In Elwynn Forest • 2 of 4 completed, 1 in progress")
 Expect("...and, as a zone's page, no words", PageWords(), "")
 Expect("...nothing to play on it", page.play, nil)
 Expect("...a chain is quests: the quest's scroll with the exclamation mark badge while any is open",
@@ -1178,7 +1178,7 @@ Expect("...and keeps those it has, in what holds them", Has(list, "Kobold Camp C
 Expect("...leaving out a zone, a continent and a section with none", Has(list, "Westfall") or Has(list, "Kalimdor")
     or Has(list, "Classes"), false)
 Expect("...each card counting only the quests it lists", RowFor("Elwynn Forest").count.text:match("^1/2 ") ~= nil
-    and ChainRow("Lost Necklace").count.text, "0/1 · 0%")
+    and ChainRow("Lost Necklace").count.text, "0/1 • 0%")
 Expect("...and each banner", RowFor("Eastern Kingdoms").count.text, "1/2")
 Expect("...and is remembered", VO.Addon.db.global.Compendium.VoicedOnly, true)
 do
@@ -1337,7 +1337,7 @@ Expect("...the quest chosen", RowFor("The Forgotten Heirloom").selected, true)
 Expect("...and its page shown", page.title.text, "The Forgotten Heirloom")
 Tab:Open(JENNEA)
 Expect("a class's quest opens under its class", Has(Shown(), "Speak with Jennea") and page.title.text, "Speak with Jennea")
-Expect("...its page naming its section and its class, neither a place", page.sub.text.text, "Classes · Mage")
+Expect("...its page naming its section and its class, neither a place", page.sub.text.text, "Classes • Mage")
 local IRONDEEP = 5892
 Tab:Open(IRONDEEP)
 Expect("a battleground's quest opens under the battlegrounds' banner", Has(Shown(), "Irondeep Supplies")
@@ -1383,7 +1383,7 @@ Click("Dungeons and Raids")
 Expect("...the dungeon's quests inside its own line", Has(list, "Dark Iron Legacy") and RowFor("Dark Iron Legacy").row.nest >= 3, true)
 Click("Blackrock Spire")
 Expect("...a dungeon's page in the zone of its entrance, counting its quests", page.title.text == "Blackrock Spire"
-    and page.sub.text.text:match("^In Searing Gorge · 0 of %d+ completed$") ~= nil, true)
+    and page.sub.text.text:match("^In Searing Gorge • 0 of %d+ completed$") ~= nil, true)
 do
     list = Shown()
     Click("Searing Gorge")

@@ -11,7 +11,7 @@
  * Presentational: the row is fetched by ReportTable, which owns the transport bar the play
  * button starts.
  */
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { Play } from "lucide-react";
 import { useState } from "react";
@@ -53,7 +53,7 @@ export default function ReportDetail({
   onPlay,
 }: Props) {
   const t = useUiText();
-  const lang = useLang();
+  const place = usePlace();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [done, setDone] = useState(false);
@@ -64,7 +64,7 @@ export default function ReportDetail({
     setError(null);
     setDone(false);
 
-    const result = await regenerateLine(source, lineId, lang);
+    const result = await regenerateLine(place, source, lineId);
     setBusy(false);
     if ("error" in result) return setError(result.error);
 
@@ -87,7 +87,7 @@ export default function ReportDetail({
     );
   }
 
-  const detail = detailOf(source, line, undefined, lang);
+  const detail = detailOf(place, source, line);
 
   return (
     <div className="flex flex-col gap-2 px-3 py-3">

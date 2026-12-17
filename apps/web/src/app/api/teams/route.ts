@@ -1,6 +1,7 @@
 /** Site owners only. */
 import { objectOf } from "@/lib/api-body";
-import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
+import { isTeamKind } from "@/lib/permissions";
+import { isLang, type Lang } from "@/lib/lang";
 import { ALL_TEAMS, withTeam } from "@/lib/db";
 import { loadLanguages } from "@/lib/languages/catalogue";
 import { checkNewLanguage, describedName, NAME_RULE } from "@/lib/languages/validate";
@@ -13,7 +14,12 @@ export const dynamic = "force-dynamic";
 export const GET = withAdmin(async () => Response.json({ teams: await listTeams() }));
 
 export const POST = withAdmin(async (request, actorId) => {
-  const { slug, name, langs, adminEmail, newLanguage } = await bodyOf(request);
+  const { slug, name, langs, adminEmail, newLanguage, kind: asked } = await bodyOf(request);
+  const kind = asked === undefined ? "ai" : asked;
+  if (!isTeamKind(kind)) return bad("kind is ai or va.");
+  if (kind === "va" && newLanguage !== undefined && newLanguage !== null) {
+    return bad("A voice actor team joins a language that already has a team.");
+  }
   if (newLanguage !== undefined && newLanguage !== null) {
     if (Array.isArray(langs) && langs.length) return bad("Give either langs or newLanguage, not both.");
     return foundNew(slug, name, adminEmail, newLanguage, actorId);
@@ -24,7 +30,6 @@ export const POST = withAdmin(async (request, actorId) => {
     return bad("expected { slug, name, langs: [...], adminEmail? }");
   }
   if (!name.trim()) return bad("A team needs a name.");
-  if (langs.includes(BASE_LANG)) return bad("English stays with its own team.");
   const email = adminEmailOf(adminEmail);
   if (email === undefined) return bad("adminEmail is an email address.");
   // A language named twice would be refused the second time, as already the team's.
@@ -32,7 +37,7 @@ export const POST = withAdmin(async (request, actorId) => {
   // The admin is granted per language, so with none they would be granted nothing.
   if (email && !given.length) return bad("An admin needs a language to admin.");
 
-  const { team } = await createTeamWithLangs({ slug, name: name.trim(), adminEmail: email, langs: given }, actorId);
+  const { team } = await createTeamWithLangs({ slug, name: name.trim(), adminEmail: email, langs: given, kind }, actorId);
   return Response.json({ team });
 });
 

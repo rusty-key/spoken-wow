@@ -10,8 +10,6 @@
  */
 import "server-only";
 
-import crypto from "node:crypto";
-
 import type { Lang } from "@/lib/lang";
 import { memoByTeamLang } from "@/lib/memo";
 import { fishCost, type FishOptions } from "@/lib/voices/fish";
@@ -20,6 +18,7 @@ import { forgetReferences, listReferences, loadReferences } from "@/lib/voices/r
 import { lexiconStamp, readLexicon } from "../dictionary";
 import { failure } from "../errors";
 import { compileFishLexicon, fishRules, type FishRule } from "../fish-lexicon";
+import { lexiconVersion } from "../lexicon-version";
 import { fishSpeech, type FishSettings } from "../fish-tts";
 import type { Speaker, SpeakRequest, Spoken, Voices } from "./speaker";
 
@@ -137,14 +136,4 @@ export function fishSpeaker(options: FishOptions & { settings: FishSettings }): 
   };
 }
 
-/**
- * What a fish.audio take records as its dictionaryVersion: which lexicon made it.
- *
- * A digest of the rules actually applied rather than of the stored entries, so an edit
- * fish.audio cannot use (another language's IPA) does not look like a change to its takes.
- */
-export function fishLexiconVersion(rules: FishRule[]): string | null {
-  if (rules.length === 0) return null;
-  const digest = crypto.createHash("sha256").update(JSON.stringify(rules)).digest("hex");
-  return `fish:${digest.slice(0, 16)}`;
-}
+export const fishLexiconVersion = (rules: FishRule[]): string | null => lexiconVersion("fish", rules);

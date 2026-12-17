@@ -16,6 +16,9 @@
  * the pool and block the queue until the process restarted - the failure lock.ts guards
  * against with its finally block, and the reason stop() unlocks before releasing.
  */
+import fs from "node:fs";
+import path from "node:path";
+
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
@@ -63,6 +66,29 @@ export async function release(client: PoolClient, key: string): Promise<void> {
   await client.query("select pg_advisory_unlock($1, hashtext($2))", [LOCK_NAMESPACE, key]);
 }
 
+/**
+ * Whether this process's release is the one `current` names. A worker pm2 lost track of keeps
+ * its old release through every reload, and leading the queue it fails what newer data breaks.
+ */
+export function isLiveRelease(cwd = process.cwd()): boolean {
+  const match = cwd.match(/^(.*)\/releases\/[^/]+/);
+  if (!match) return true;
+  try {
+    return fs.realpathSync(path.join(match[1], "current")) === match[0];
+  } catch {
+    return true;
+  }
+}
+
+let warned = false;
+
+function liveOrSay(): boolean {
+  const live = isLiveRelease();
+  if (!live && !warned) console.error("regeneration queue: not leading, this process's release is no longer live");
+  warned = !live;
+  return live;
+}
+
 export type Leader = {
   /** Whether this process currently leads. Read by the worker before every claim. */
   held(): boolean;
@@ -79,14 +105,27 @@ export type Leader = {
  * already draining.
  */
 export function startLeader(
-  options: { key?: string; retryMs?: number; heartbeatMs?: number } = {},
+  options: {
+    key?: string;
+    retryMs?: number;
+    heartbeatMs?: number;
+    live?: () => boolean;
+    /** Whether this process has no takes in flight; a leader no longer live keeps the lock until then. */
+    drained?: () => boolean;
+    /** Past a reload's kill_timeout: a take that never settles must not hold the queue forever. */
+    maxDrainMs?: number;
+  } = {},
 ): Leader {
   const key = options.key ?? QUEUE_LOCK_KEY;
+  const live = options.live ?? liveOrSay;
   const retryMs = options.retryMs ?? 5_000;
   const heartbeatMs = options.heartbeatMs ?? 10_000;
+  const drained = options.drained ?? (() => true);
+  const maxDrainMs = options.maxDrainMs ?? 60_000;
 
   let client: PoolClient | null = null;
   let leading = false;
+  let drainingSince: number | null = null;
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   // Bumped by stop(). A tick that resumes from an await after stop() has landed checks this
@@ -96,6 +135,7 @@ export function startLeader(
 
   async function standDown(): Promise<void> {
     leading = false;
+    drainingSince = null;
     if (!client) return;
     const held = client;
     client = null;
@@ -110,8 +150,11 @@ export function startLeader(
       if (leading) {
         const stillOk = await stillHeld(client!, key);
         if (gen !== generation) return;
-        if (!stillOk) await standDown();
-      } else {
+        // Re-read every beat: a rollback can make this release live again mid-drain.
+        drainingSince = stillOk && !live() ? (drainingSince ?? Date.now()) : null;
+        const drainOver = drainingSince !== null && (drained() || Date.now() - drainingSince >= maxDrainMs);
+        if (!stillOk || drainOver) await standDown();
+      } else if (live()) {
         if (!client) client = await db().connect();
         if (gen !== generation) return;
         const acquired = await tryAcquire(client, key);
@@ -140,7 +183,8 @@ export function startLeader(
   let inFlight: Promise<void> = tick();
 
   return {
-    held: () => leading,
+    // live(), not the heartbeat's drain state, so claiming stops at the swap and resumes at a rollback.
+    held: () => leading && live(),
     async stop() {
       stopped = true;
       generation++;

@@ -321,7 +321,7 @@ Expect("...naming the speaker", Skin.name:GetText(), "Eagan Peltskinner")
 Expect("...and the line", Skin.title.text:GetText(), "Wolves Across the Border")
 
 quests:Enqueue(H.Clip({ present = { header = "Eagan", label = "Second", portrait = { kind = "none" } } }))
-Expect("a waiting line gets no row, the title counts it", tostring(Skin.rows) .. " " .. Skin.count:GetText(), "nil · +1")
+Expect("a waiting line gets no row, the title counts it", tostring(Skin.rows) .. " " .. Skin.count:GetText(), "nil • +1")
 Spoken:StopAll()
 
 -- A clip that names its own face (present.font) keeps it when the window is laid out again,
@@ -491,7 +491,7 @@ quests:Enqueue(H.Clip({ length = 30, present = { header = "Grull", label = "Held
 env.PlayerFrame:RefreshConfig()
 Skin:UpdateControls()
 Expect("a held line says why after its title", tostring(Skin.held:IsShown()) .. " " .. tostring(Skin.held:GetText()),
-    "true · (in combat)")
+    "true • (in combat)")
 holding = false
 quests:RecheckGates()
 Skin:UpdateControls()
@@ -560,13 +560,13 @@ Skin:ConfigurePortrait()
 Expect("Hide Portrait leaves its face: the header's socket would stand empty", Skin.portrait:IsShown(), true)
 env.Addon.db.profile.Frame.HidePortrait = false
 Expect("the title counts the lines waiting, after it, as the subtitle does",
-    Skin.title.text:GetText() .. "|" .. tostring(Skin.count:IsShown()) .. "|" .. Skin.count:GetText(), "One|true|· +1")
+    Skin.title.text:GetText() .. "|" .. tostring(Skin.count:IsShown()) .. "|" .. Skin.count:GetText(), "One|true|• +1")
 Expect("...fading in as the line is added", Skin.count:GetAlpha() < 1, true)
 Skin:Tick(0.3)
 Expect("...all the way", Skin.count:GetAlpha(), 1)
 quests:Enqueue(H.Clip({ length = 30, present = { header = "Grull", label = "Three", portrait = { kind = "none" } } }))
 Skin:Update()
-Expect("...and again with one more", Skin.count:GetText() .. " " .. tostring(Skin.count:GetAlpha() < 1), "· +2 true")
+Expect("...and again with one more", Skin.count:GetText() .. " " .. tostring(Skin.count:GetAlpha() < 1), "• +2 true")
 Skin:Tick(0.3)
 env.SoundQueue:RemoveSoundFromQueue(env.SoundQueue.sounds[3])
 Skin:Update()
@@ -586,7 +586,7 @@ Expect("Stop stops the line, its glyph turning to Replay", tostring(env.SoundQue
     "true replay")
 Expect("...and the title says it is stopped, after the line's name and a dot, as the count is",
     Skin.title.text:GetText() .. "|" .. tostring(Skin.stopped:IsShown()) .. "|" .. Skin.stopped:GetText(),
-    "One|true|· (" .. env.L.SUBTITLE_STOPPED .. ")")
+    "One|true|• (" .. env.L.SUBTITLE_STOPPED .. ")")
 Expect("...fading in", Skin.stopped:GetAlpha() < 1, true)
 Expect("...the count after it", Skin.count.anchor.x > Skin.stopped.anchor.x, true)
 Skin:Tick(0.3)
@@ -763,7 +763,7 @@ Expect("a line kept as pieces: Pause just before Stop, then Skip",
 stub.Advance(12)
 Skin.pauseButton.scripts.OnClick(Skin.pauseButton)
 Expect("...Pause pauses, and the title says Paused", env.SoundQueue:HaltedBy() .. "|" .. Skin.stopped:GetText(),
-    "pause|· (" .. env.L.SUBTITLE_PAUSED .. ")")
+    "pause|• (" .. env.L.SUBTITLE_PAUSED .. ")")
 Skin.pauseButton.scripts.OnClick(Skin.pauseButton)
 Expect("...and pressed again, plays on from the sentence it was paused in", tostring(env.SoundQueue:HaltedBy()) .. " "
     .. tostring(stub.world.played[#stub.world.played]:match("\\(%d%d)%.ogg$")), "nil 02")
@@ -1186,6 +1186,11 @@ Expect("...the middle running on under the foot, which fades in over it",
 Expect("...the face in the book's ring, the title over the book's line",
     Rows(Skin.headerSocket) .. " " .. Rows(Skin.headerDivider), "1616-1712 1520-1552")
 Expect("...in the book view's title font", Skin.fonts.title, "Interface/AddOns/DialogueUI/Fonts/TrajanPro3SemiBold.ttf")
+-- The book view's Trajan has no middle dot, so the one before Stopped and the count drew as a box.
+local PARAGRAPH = "Interface/AddOns/DialogueUI/Fonts/frizqt__.ttf"
+Expect("...but the count, Stopped and why a line waits in the paragraph font, which draws their dot",
+    Skin.count:GetFont() .. " " .. Skin.stopped:GetFont() .. " " .. Skin.held:GetFont(),
+    PARAGRAPH .. " " .. PARAGRAPH .. " " .. PARAGRAPH)
 Expect("...in dark ink", table.concat(Skin.colors.title, ","), "0.19,0.17,0.13")
 Spoken:StopAll()
 local shadowAlpha
@@ -1387,7 +1392,7 @@ Expect("a line from an earlier page of the closing dialog: this window settles o
 for _ = 1, 40 do Skin:Tick(0.05) end
 Expect("...nor once it has landed: the next page's line is counted after the title",
     tostring(Skin.settling) .. " " .. tostring(Skin.landing) .. " " .. tostring(Skin.tuck) .. " " .. Skin.count:GetText(),
-    "nil nil nil · +1")
+    "nil nil nil • +1")
 Expect("...this window showing the first quest's line as it was", Skin.title.text:GetText(), "First")
 -- A quest accepted at once (the space bar): the window closes before its line is read, and the
 -- line joins the queue just after. It is still the dialog's: it settles out of where the dialog

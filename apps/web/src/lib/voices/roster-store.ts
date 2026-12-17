@@ -12,7 +12,7 @@ import { cache } from "react";
 
 import { queryIn, TEAM_ROWS, withTeam } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
-import { teamOrEnglish, type TeamId } from "@/lib/teams/store";
+import { baseTeam, teamOrEnglish, type TeamId } from "@/lib/teams/store";
 
 import { Roster, type Gender, type RosterData } from "./roster";
 
@@ -64,10 +64,18 @@ export async function loadRoster(lang: Lang): Promise<Roster> {
 }
 
 /**
+ * English's first team's roster, for answers every language shares (the npc table, a speaker's
+ * voice): whichever English team the caller acts in, they get the same one.
+ */
+export async function loadBaseRoster(): Promise<Roster> {
+  return rosterOf(await baseTeam());
+}
+
+/**
  * Cached per render because each check is a transaction of four round trips. Keyed by team, not
  * language: one render can read another team's roster (asTeam) beside the acting one's.
  */
-const rosterOf = cache(async (team: TeamId): Promise<Roster> => {
+export const rosterOf = cache(async (team: TeamId): Promise<Roster> => {
   const [{ stamp }] = await queryIn<{ stamp: string }>(team, `select ${ROSTER_STAMP} as "stamp"`);
   const memo = (holder[cacheKey] ??= new Map());
   const hit = memo.get(team);

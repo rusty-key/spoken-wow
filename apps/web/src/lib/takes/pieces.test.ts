@@ -19,6 +19,8 @@ const tools = has("ffmpeg", "-version") && has("oggenc", "--version");
 const { db, closeDb } = await import("@/lib/db");
 const { memoryBlobs, sha256Of, useArchiveForTests } = await import("@/lib/blobs/store");
 const { cutArchivedForPack, cutForPack, cutMissingForPack, cutPieces, wavDurationSec } = await import("./pieces");
+const { PROFILE } = await import("./encode");
+const { SOFT } = await import("../../../../../scripts/lib/encodings.mjs");
 const { commitTake } = await import("./commit");
 const { asSystem } = await import("@/lib/teams/testing");
 
@@ -64,7 +66,20 @@ describe("wavDurationSec", () => {
   });
 });
 
+/** `sentences()` as an Ogg Vorbis file with no extension, as an imported master is kept. */
+function oggSentences(): string {
+  const out = path.join(dir, "said-ogg");
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", sentences(), "-c:a", "libvorbis", "-f", "ogg", out]);
+  return out;
+}
+
 describe.skipIf(!tools)("cutPieces", () => {
+  it("cuts an Ogg master as it cuts an mp3 one", async () => {
+    const { method, oggs } = await cutPieces(oggSentences(), { shownText: SAID, wordTimes: SAID_TIMES });
+    expect(method).toBe("times");
+    expect(oggs).toHaveLength(3);
+  });
+
   it("cuts a take with word times at its sentences", async () => {
     const { method, oggs } = await cutPieces(sentences(), { shownText: SAID, wordTimes: SAID_TIMES });
     expect(method).toBe("times");
@@ -97,6 +112,14 @@ describe.skipIf(!tools)("cutPieces", () => {
   it("keeps a take with no pause long enough whole", async () => {
     expect(await cutPieces(sentences(3), {})).toEqual({ method: "whole", oggs: [] });
   });
+
+  it("cuts a soft profile's take where the plain one cuts it", async () => {
+    const plain = await cutPieces(sentences(), {});
+    const soft = await cutPieces(sentences(), {}, SOFT);
+    const { oggDurationSec } = await import("./encode");
+    expect(soft.method).toBe(plain.method);
+    expect(soft.oggs.map(oggDurationSec)).toEqual(plain.oggs.map(oggDurationSec));
+  });
 });
 
 describe.skipIf(!tools)("cutForPack", () => {
@@ -107,7 +130,7 @@ describe.skipIf(!tools)("cutForPack", () => {
     const sha = sha256Of(fs.readFileSync(master));
     try {
       await db().query(`delete from "take_pieces" where "sha256" = $1`, [sha]);
-      const first = await cutForPack("quests", sha, master, {
+      const first = await cutForPack("quests", sha, master, PROFILE, {
         lang: "enUS",
         file: "quests/1-accept.mp3",
         version: 1,
@@ -126,7 +149,7 @@ describe.skipIf(!tools)("cutForPack", () => {
       expect(a + b + c).toBeCloseTo(10.2, 1);
 
       bucket.objects.clear();
-      expect(await cutForPack("quests", sha, master)).toEqual(first);
+      expect(await cutForPack("quests", sha, master, PROFILE)).toEqual(first);
       // Recorded, so the second commit of the same bytes cuts nothing.
       expect(bucket.objects.size).toBe(0);
     } finally {
@@ -141,7 +164,7 @@ describe.skipIf(!tools)("cutForPack", () => {
     const sha = sha256Of(fs.readFileSync(master));
     try {
       await db().query(`delete from "take_pieces" where "sha256" = $1`, [sha]);
-      expect(await cutForPack("places", sha, master)).toEqual({ method: "whole", pieces: [] });
+      expect(await cutForPack("places", sha, master, PROFILE)).toEqual({ method: "whole", pieces: [] });
       const { rows } = await db().query(`select "method" from "take_pieces" where "sha256" = $1`, [sha]);
       expect(rows).toEqual([{ method: "whole" }]);
     } finally {
@@ -155,7 +178,7 @@ describe.skipIf(!tools)("cutForPack", () => {
     const file = path.join(dir, "not-audio.mp3");
     fs.writeFileSync(file, "not audio");
     try {
-      expect(await cutForPack("quests", sha256Of(Buffer.from("not audio")), file)).toBeNull();
+      expect(await cutForPack("quests", sha256Of(Buffer.from("not audio")), file, PROFILE)).toBeNull();
     } finally {
       restore();
     }
@@ -169,7 +192,7 @@ describe.skipIf(!tools)("cutForPack", () => {
     try {
       await db().query(`delete from "take_pieces" where "sha256" = $1`, [sha]);
       await bucket.put(`takes/${sha}`, master, "audio/mpeg");
-      await cutArchivedForPack("quests", sha, { lang: "enUS", file: "quests/1-accept.mp3", version: 2 });
+      await cutArchivedForPack("quests", sha, PROFILE, { lang: "enUS", file: "quests/1-accept.mp3", version: 2 });
       const { rows } = await db().query(`select "method" from "take_pieces" where "sha256" = $1`, [sha]);
       expect(rows).toEqual([{ method: "pauses" }]);
     } finally {

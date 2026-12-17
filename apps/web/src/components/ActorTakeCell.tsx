@@ -3,7 +3,7 @@
 import { ChevronDown, Loader2, Pause, Play, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { when } from "@/components/TakeSelector";
@@ -48,7 +48,7 @@ export default function ActorTakeCell({
   onChanged: () => void;
 }) {
   const t = useUiText().catalogue.takes;
-  const lang = useLang();
+  const place = usePlace();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,12 +58,12 @@ export default function ActorTakeCell({
       if (!audio) return;
       setBusy(true);
       setError(null);
-      const result = await uploadRecording(lang, { source, file }, audio);
+      const result = await uploadRecording(place, { source, file }, audio);
       setBusy(false);
       if (result.ok) onChanged();
       else setError(result.error);
     },
-    [lang, source, file, onChanged],
+    [place, source, file, onChanged],
   );
 
   // One file per line: a second one would only be the next version a moment later.
@@ -79,7 +79,7 @@ export default function ActorTakeCell({
         {recording ? (
           <>
             <PlayButton
-              url={recordingAudioUrl(lang, source, file, recording.version)}
+              url={recordingAudioUrl(place, source, file, recording.version)}
               title={fill(t.playActor, { name: recording.credit })}
               label={fill(t.playActorOf, { stem })}
               onFailed={setError}
@@ -161,7 +161,7 @@ function RecordingHistory({
 }) {
   const t = useUiText().catalogue.takes;
   const words = useUiText().catalogue.dialogs;
-  const lang = useLang();
+  const place = usePlace();
   // Read here, the one place it matters: one's own recordings are one's to remove, and an
   // admin's are everyone's.
   const { data: session } = useSession();
@@ -175,7 +175,7 @@ function RecordingHistory({
   const load = useCallback(async () => {
     setError(null);
     try {
-      const response = await fetch(withLang(lang, `/api/recordings?${new URLSearchParams({ source, file })}`));
+      const response = await fetch(withLang(place, `/api/recordings?${new URLSearchParams({ source, file })}`));
       if (!response.ok) {
         setError(`could not read the recordings (${response.status})`);
         return;
@@ -184,7 +184,7 @@ function RecordingHistory({
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     }
-  }, [lang, source, file]);
+  }, [place, source, file]);
 
   useEffect(() => {
     if (open) void load();
@@ -195,7 +195,7 @@ function RecordingHistory({
     setError(null);
     try {
       const params = new URLSearchParams({ source, file, version: String(version) });
-      const response = await fetch(withLang(lang, `/api/recordings?${params}`), { method: "DELETE" });
+      const response = await fetch(withLang(place, `/api/recordings?${params}`), { method: "DELETE" });
       if (!response.ok) {
         setError(`could not remove v${version} (${response.status})`);
         return;
@@ -246,7 +246,7 @@ function RecordingHistory({
                   )}
                 >
                   <PlayButton
-                    url={recordingAudioUrl(lang, source, file, recording.version)}
+                    url={recordingAudioUrl(place, source, file, recording.version)}
                     title={t.playRecording}
                     onFailed={setError}
                   />

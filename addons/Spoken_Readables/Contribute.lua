@@ -19,14 +19,6 @@ local ADDON_NAME, SpokenReadables = ...
 -- A value the game hands over as a secret, in an instance or in combat, reads as nil.
 local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
 
---- Whether the Spoken folder beside this addon has what contributing calls. An older one does not,
---- and a player on it has no contribute button rather than an error.
-local function CoreIsCurrent()
-	local contribute = _G.Spoken and Spoken.Contribute
-	return contribute and contribute.NameWords and contribute.ReplaceWord and contribute.ReaderFields
-		and contribute.Detemplate and true or false
-end
-
 --- The item whose text is open, if the opener logic could identify it.
 ---
 --- `openedBy` is the primary source: it records the item that opened the frame before the
@@ -66,7 +58,7 @@ end
 
 --- The envelope for the page on screen, or nil when there is nothing to send.
 function SpokenReadables:CaptureContribution()
-	if not CoreIsCurrent() or self:IsMail() then
+	if not self:CoreIsCurrent() or self:IsMail() then
 		return nil
 	end
 
@@ -77,10 +69,7 @@ function SpokenReadables:CaptureContribution()
 
 	-- Once: the page field and Gather's key are the same checksum, and it is a pass over the
 	-- whole page each time.
-	-- Taken with the reader's tokens back, so every character's copy of a page is one page. An
-	-- older Spoken folder has no StrictClass and keeps the loose boundary.
-	local strict = Spoken.Contribute.StrictClass and Spoken.Contribute:StrictClass() or nil
-	local sum = self:ChecksumOf(Spoken.Contribute:Detemplate(text, strict))
+	local sum = self:ChecksumOf(self:TokenedText(text))
 	local fields = BaseFields(self)
 	fields[#fields + 1] = { "page", sum }
 	fields[#fields + 1] = { "book", (ItemTextGetItem and NotSecret(ItemTextGetItem())) or "" }
@@ -100,7 +89,7 @@ end
 --- The pack the page plays from, and its team, which the site files the report with: `clip`'s
 --- where a played clip is reported, else the one ClipFor would play now.
 function SpokenReadables:ReportContext(pageId, clip)
-	if type(pageId) ~= "number" or self:IsMail() or not CoreIsCurrent() then
+	if type(pageId) ~= "number" or self:IsMail() or not self:CoreIsCurrent() then
 		return nil
 	end
 	local fields = BaseFields(self)

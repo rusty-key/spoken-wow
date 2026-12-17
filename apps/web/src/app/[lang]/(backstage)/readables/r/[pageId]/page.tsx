@@ -1,4 +1,4 @@
-import { pageLang, readingLang } from "@/lib/lang-server";
+import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { withLang } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "@/components/LocaleLink";
@@ -8,7 +8,7 @@ import ReportForm from "@/components/ReportForm";
 import { packReleases } from "@/lib/releases/store";
 import ListenFirst from "@/components/reports/ListenFirst";
 import { audioRelPath } from "@/lib/readables/audio";
-import { isCorpusEmpty, loadContext, teamPageById } from "@/lib/readables/catalogue";
+import { isCorpusEmpty, loadContext, pageHashFor, teamPageById } from "@/lib/readables/catalogue";
 import { Contained } from "@/components/Width";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
@@ -69,6 +69,7 @@ export async function generateMetadata({
 
 export default async function Page({ params }: { params: Promise<Params> }) {
   const lang = await pageLang(params);
+  const place = await pagePlace(lang);
   const dictionary = await uiText(await readingLang(lang));
   const t = dictionary.reports.landing;
   const row = dictionary.catalogue.row;
@@ -105,7 +106,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
               className="mt-4 w-full"
               // The take version busts the browser cache after a regeneration; without it
               // somebody sent back to check a fix would hear the clip they complained about.
-              src={withLang(lang, `/api/readables/audio/${audioRelPath(page.file)}?v=${take.version}`)}
+              src={withLang(place, `/api/readables/audio/${audioRelPath(page.file)}?v=${take.version}`)}
             />
           ) : (
             <p className="text-muted-foreground mt-4 text-sm">
@@ -120,7 +121,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
           <p className="mt-5 whitespace-pre-line">{page.text}</p>
           {/* Under the original, which is what the game shows, and only while the live take speaks it:
               until then the override is the team's work in progress and the narration says the original. */}
-          {page.override && take?.textHash === page.hash && (
+          {page.override && take && take.textHash === pageHashFor(page, take) && (
             <p className="mt-2 border-l-2 border-sky-400/60 pl-2 whitespace-pre-line" title={t.overrideTitle}>
               {page.override.text}
             </p>

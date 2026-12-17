@@ -462,3 +462,35 @@ export async function contributionLocales(ids: readonly number[]): Promise<Map<n
 
 /** The longest reason a reject may carry (migration 0117's check). */
 export const REJECT_REASON_MAX = 200;
+
+/** Each copy costs a pattern match on every render, and a gossip key holds a whole NPC's lines. */
+export const COPIES_PER_LINE = 50;
+
+/**
+ * Every status counts, since a rejected row still shows what its reader saw. Only rows holding a
+ * class or race token are looked up: the copies settle nothing else.
+ */
+export async function readerCopiesOf(
+  rows: readonly Pick<Contribution, "id" | "source" | "key" | "locale" | "text">[],
+): Promise<Map<number, { id: number; raw: string }[]>> {
+  const asked = rows.filter((row) => row.text && /\$[CcRr]/.test(row.text));
+  if (asked.length === 0) return new Map();
+  const group = (row: Pick<Contribution, "source" | "key" | "locale">) => `${row.source}\u0000${row.key}\u0000${row.locale}`;
+  const { rows: copies } = await db().query<Pick<Contribution, "id" | "source" | "key" | "locale" | "raw">>(
+    `select "id", "source", "key", "locale", "raw"
+       from (select c."id", c."source", c."key", c."locale", c."raw",
+                    row_number() over (partition by c."source", c."key", c."locale" order by c."id" desc) as "rank"
+               from "contribution" c
+               join (select distinct * from unnest($1::text[], $2::text[], $3::text[]) as k ("source", "key", "locale")) k
+                 on c."source" = k."source" and c."key" = k."key" and c."locale" = k."locale") ranked
+      where "rank" <= $4`,
+    [asked.map((row) => row.source), asked.map((row) => row.key), asked.map((row) => row.locale), COPIES_PER_LINE],
+  );
+  const byGroup = new Map<string, { id: number; raw: string }[]>();
+  for (const copy of copies) {
+    const list = byGroup.get(group(copy)) ?? [];
+    list.push({ id: copy.id, raw: copy.raw });
+    byGroup.set(group(copy), list);
+  }
+  return new Map(asked.map((row) => [row.id, (byGroup.get(group(row)) ?? []).filter((copy) => copy.id !== row.id)]));
+}

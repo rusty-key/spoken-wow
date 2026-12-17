@@ -25,7 +25,8 @@
 import "server-only";
 
 import { query, queryIn } from "@/lib/db";
-import { memoByTeamLang } from "@/lib/memo";
+import { memoByTeamLang, memoOn } from "@/lib/memo";
+import { shareStrings } from "@/lib/share-strings";
 import { isSex } from "@/lib/npc/npc";
 import { splitBody } from "@/lib/npc/store";
 import { nameStamp, versionStamp } from "@/lib/stamp";
@@ -34,7 +35,7 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { baseLineId, momentOf, momentSql, variantFileName, variantLineId } from "@/lib/contributions/naming";
 import { newVoiceName, type Roster } from "@/lib/voices/roster";
 import { teamOrEnglish } from "@/lib/teams/store";
-import { loadRoster, ROSTER_STAMP } from "@/lib/voices/roster-store";
+import { loadBaseRoster, loadRoster, ROSTER_STAMP } from "@/lib/voices/roster-store";
 import { markClients, type LineClientFacts } from "@/lib/quests/line-client";
 
 
@@ -390,7 +391,7 @@ function withSoleSpeakers(lines: CorpusLine[]): CorpusLine[] {
 // asked for a different language from the last one -- seventeen thousand rows re-read and
 // search.ts's row keys rebuilt with them.
 const cacheKey = Symbol.for("spoken.quests-catalogue.by-lang");
-const indexKey = Symbol.for("spoken.quests-line-index.by-lang");
+const indexKey = Symbol.for("spoken.quests-line-index");
 
 /**
  * Every line, rebuilt only when the tables have moved.
@@ -403,7 +404,7 @@ export async function corpus(lang: Lang = BASE_LANG): Promise<Corpus> {
   const stamp = await stampOf(lang);
   return memoByTeamLang(cacheKey, lang, stamp, async () => {
     const [lines, facts] = await Promise.all([build(lang), lineClientFacts()]);
-    return { lines: markClients(lines, facts) };
+    return { lines: shareStrings(markClients(lines, facts)) };
   });
 }
 
@@ -438,7 +439,7 @@ async function lineClientFacts(): Promise<LineClientFacts> {
  */
 export async function lineIndex(lang: Lang = BASE_LANG): Promise<Map<string, CorpusLine[]>> {
   const lines = (await corpus(lang)).lines;
-  return memoByTeamLang(indexKey, lang, lines, () => {
+  return memoOn(indexKey, lines, () => {
     const index = new Map<string, CorpusLine[]>();
     for (const line of lines) {
       const group = index.get(line.lineId);
@@ -468,21 +469,19 @@ export async function defaultFlavorFor(race: string, gender: string): Promise<st
   // Flavors are every team's, and the answer is for the npc table, which is every language's.
   return (
     (await flavorDefaults()).get(`${race}-${gender}`) ??
-    (await loadRoster(BASE_LANG)).flavorsOf(race, gender)[0] ??
+    (await loadBaseRoster()).flavorsOf(race, gender)[0] ??
     null
   );
 }
 
 const flavorTalliesKey = Symbol.for("spoken.quests-flavor-tallies");
-type FlavorTalliesHolder = { [flavorTalliesKey]?: { lines: CorpusLine[]; tallies: Map<string, Map<string, number>> } };
 
 // race-gender -> flavor -> how many corpus lines carry it. Shared by flavorDefaults and
 // flavorsFor, which ask the identical question of the identical data, and tied to the
 // catalogue's own array so it re-tallies exactly when the tables move.
 async function flavorTallies(): Promise<Map<string, Map<string, number>>> {
   const lines = (await corpus()).lines;
-  const holder = globalThis as FlavorTalliesHolder;
-  if (!holder[flavorTalliesKey] || holder[flavorTalliesKey].lines !== lines) {
+  return memoOn(flavorTalliesKey, lines, () => {
     const counts = new Map<string, Map<string, number>>();
     for (const line of lines) {
       if (!line.flavor) continue;
@@ -491,21 +490,17 @@ async function flavorTallies(): Promise<Map<string, Map<string, number>>> {
       tally.set(line.flavor, (tally.get(line.flavor) ?? 0) + 1);
       counts.set(raceGender, tally);
     }
-    holder[flavorTalliesKey] = { lines, tallies: counts };
-  }
-  return holder[flavorTalliesKey].tallies;
+    return counts;
+  });
 }
 
 const flavorDefaultsKey = Symbol.for("spoken.quests-default-flavors");
-type FlavorDefaultsHolder = { [flavorDefaultsKey]?: { lines: CorpusLine[]; defaults: Map<string, string> } };
 
-// Tied to the catalogue's own array, as lineIndex is, so it re-tallies exactly when the tables
-// move and never otherwise.
+// Tied to the tallies, as they are to the catalogue's own array, so it re-tallies exactly when
+// the tables move and never otherwise.
 async function flavorDefaults(): Promise<Map<string, string>> {
-  const lines = (await corpus()).lines;
-  const holder = globalThis as FlavorDefaultsHolder;
-  if (!holder[flavorDefaultsKey] || holder[flavorDefaultsKey].lines !== lines) {
-    const counts = await flavorTallies();
+  const counts = await flavorTallies();
+  return memoOn(flavorDefaultsKey, counts, () => {
     const defaults = new Map<string, string>();
     for (const [raceGender, tally] of counts) {
       if (tally.has("standard")) {
@@ -517,7 +512,6 @@ async function flavorDefaults(): Promise<Map<string, string>> {
       const [flavor] = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
       defaults.set(raceGender, flavor);
     }
-    holder[flavorDefaultsKey] = { lines, defaults };
-  }
-  return holder[flavorDefaultsKey].defaults;
+    return defaults;
+  });
 }

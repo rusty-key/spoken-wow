@@ -1,10 +1,13 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
+import { usePlace } from "@/components/LangProvider";
 
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
+import type { KeyProvider } from "@/lib/generation/providers";
 import type { Revision } from "@/lib/voice-design/gemini";
 import type { RemixSettings } from "@/lib/voice-design/limits";
+import type { PricedSettings } from "@/lib/voice-design/sample-settings";
 import type { Analysis, Design } from "@/lib/voice-design/types";
 
 export type Playing = { src: string; title: string; meta?: string; subtitle?: string };
@@ -26,15 +29,14 @@ export type Draft = {
 export type Workbench = {
   lang: Lang;
   viewer: { id: string; designs: boolean; admin: boolean };
-  keys: { elevenlabs: boolean; gemini: boolean };
-  /** Credits per character the caller's model has been billed at. */
-  rate: number;
-  model: string;
+  keys: Record<Exclude<KeyProvider, "fish" | "voicestudio">, boolean>;
+  /** The viewer's own model and voice settings for the language, which sample lines use by default. */
+  own: PricedSettings;
+  /** Slots whose sample lines use their own settings instead. */
+  sampleSettings: Record<string, PricedSettings>;
+  setSampleSettings: (slot: string, settings: PricedSettings | null) => void;
   /** A sampled line's live take, by line id. */
   live: Record<string, string>;
-  /** Starts the clip, or pauses or resumes it when it is the one already in the player. */
-  play: (clip: Playing) => void;
-  isPlaying: (src: string) => boolean;
   drafts: Record<string, Draft>;
   setDraft: (slot: string, draft: Draft | null) => void;
   /** Voice Remix's settings, one set for the page; every remix sends them. */
@@ -43,9 +45,37 @@ export type Workbench = {
   /** `live` holds the live takes of lines the design was just voiced on. */
   updateDesign: (designs: Design | Design[], live?: Record<string, string>) => void;
   updateAnalysis: (analysis: Analysis) => void;
+  /** Drops a deleted version from its slot, so the one before is the slot's newest again. */
+  removeDesign: (design: Design) => void;
+  /** The slot's voice for the viewer's account is now this one. */
+  pointSlot: (slot: string, voiceId: string) => void;
+  /** Every version of a slot the page sent in part, in full. */
+  fillSlot: (slot: string, designs: Design[]) => void;
 };
 
 export const WorkbenchContext = createContext<Workbench | null>(null);
+
+/**
+ * The page's one audio player, apart from the workbench: it changes on every play and pause, and
+ * through the workbench that would draw every slot again.
+ */
+export type Player = {
+  /** Starts the clip, or pauses or resumes it when it is the one already in the player. */
+  play: (clip: Playing) => void;
+  isPlaying: (src: string) => boolean;
+};
+
+/** Without a player on the page, nothing plays. */
+export const PlayerContext = createContext<Player>({ play: () => {}, isPlaying: () => false });
+
+export const usePlayer = (): Player => useContext(PlayerContext);
+
+/** The workbench's language with the team the page's address names, for the URLs it asks. */
+export function useWorkbenchPlace(): Place {
+  const { lang } = useWorkbench();
+  const { team } = usePlace();
+  return useMemo(() => ({ lang, team }), [lang, team]);
+}
 
 export function useWorkbench(): Workbench {
   const value = useContext(WorkbenchContext);
@@ -54,7 +84,7 @@ export function useWorkbench(): Workbench {
 }
 
 /** A version's preview or sample line, or a line a showing kept. */
-export const designAudioUrl = (lang: Lang, sha256: string) => withLang(lang, `/api/voices/design/audio/${sha256}`);
+export const designAudioUrl = (place: Place, sha256: string) => withLang(place, `/api/voices/design/audio/${sha256}`);
 
 /**
  * POST or DELETE to a workbench route; the parsed body, or throws with the route's own error.
@@ -84,8 +114,8 @@ export async function send<T>(url: string, init: { method?: string; body?: unkno
 }
 
 /** `from` labels the draft in the form. */
-export async function requestRevision(lang: Lang, design: Design, from: string): Promise<Draft> {
-  const { revision } = await send<{ revision: Revision & { archetype: string } }>(withLang(lang, `/api/voices/design/${design.id}/revise`));
+export async function requestRevision(place: Place, design: Design, from: string): Promise<Draft> {
+  const { revision } = await send<{ revision: Revision & { archetype: string } }>(withLang(place, `/api/voices/design/${design.id}/revise`));
   return {
     prompt: revision.prompt,
     previewText: revision.preview_text,
@@ -97,8 +127,8 @@ export async function requestRevision(lang: Lang, design: Design, from: string):
   };
 }
 
-export async function designFrom(lang: Lang, slot: string, draft: Draft): Promise<Design[]> {
-  const { design, retired } = await send<{ design: Design; retired: Design[] }>(withLang(lang, "/api/voices/design"), {
+export async function designFrom(place: Place, slot: string, draft: Draft): Promise<Design[]> {
+  const { design, retired } = await send<{ design: Design; retired: Design[] }>(withLang(place, "/api/voices/design"), {
     body: {
       slot,
       prompt: draft.prompt,
@@ -111,9 +141,11 @@ export async function designFrom(lang: Lang, slot: string, draft: Draft): Promis
   return [design, ...retired];
 }
 
-export async function remixFrom(lang: Lang, draft: Draft & Required<Pick<Draft, "remix">>, settings: RemixSettings): Promise<Design[]> {
+type RemixDraft = Draft & Required<Pick<Draft, "remix">>;
+
+function sendRemix<T = object>(place: Place, route: string, draft: RemixDraft, settings: RemixSettings) {
   if (!draft.changes?.trim()) throw new Error("Gemini said no changes to remix with");
-  const { design, retired } = await send<{ design: Design; retired: Design[] }>(withLang(lang, `/api/voices/design/${draft.remix.id}/remix`), {
+  return send<T & { design: Design; retired: Design[] }>(withLang(place, `/api/voices/design/${draft.remix.id}/${route}`), {
     body: {
       changes: draft.changes,
       prompt: draft.prompt,
@@ -123,5 +155,14 @@ export async function remixFrom(lang: Lang, draft: Draft & Required<Pick<Draft, 
       archetype: draft.archetype ?? null,
     },
   });
+}
+
+export async function remixFrom(place: Place, draft: RemixDraft, settings: RemixSettings): Promise<Design[]> {
+  const { design, retired } = await sendRemix(place, "remix", draft, settings);
+  return [design, ...retired];
+}
+
+export async function designAndRemixFrom(place: Place, draft: RemixDraft, settings: RemixSettings): Promise<Design[]> {
+  const { design, retired } = await sendRemix(place, "design-and-remix", draft, settings);
   return [design, ...retired];
 }

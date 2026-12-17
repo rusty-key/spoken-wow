@@ -23,6 +23,7 @@ const { listTakes } = await import("@/lib/takes/store");
 const { corpus } = await import("@/lib/quests/catalogue");
 const { regenerateLine } = await import("./regenerate");
 const { elevenLabsSpeaker } = await import("./speakers/elevenlabs");
+const { voiceStudioSpeaker } = await import("./speakers/voicestudio");
 const { defaultElevenLabs } = await import("./preference");
 const { LEAD_IN } = await import("./leadin");
 const { audioRelPath } = await import("@/lib/audio");
@@ -242,7 +243,7 @@ describe("a lexicon uploaded to ElevenLabs", () => {
       `select "dictionaryId", "versionId", "syncedDigest" from "pronunciation_lexicon" where "teamId" = (select "id" from "team" where "slug" = 'english')`,
     );
     previous = rows[0];
-    await asSystem.query(`delete from "lexicon_account_dictionary" where "lang" = 'enUS'`);
+    await asSystem.query(`delete from "team_lexicon_dictionary" where "lang" = 'enUS'`);
     await asSystem.query(
       `update "pronunciation_lexicon" set "dictionaryId" = 'dict-abc', "versionId" = 'ver-1',
               "syncedDigest" = md5("entries"::text)
@@ -255,7 +256,7 @@ describe("a lexicon uploaded to ElevenLabs", () => {
       `update "pronunciation_lexicon" set "dictionaryId" = $1, "versionId" = $2, "syncedDigest" = $3 where "teamId" = (select "id" from "team" where "slug" = 'english')`,
       [previous?.dictionaryId ?? null, previous?.versionId ?? null, previous?.syncedDigest ?? null],
     );
-    await asSystem.query(`delete from "lexicon_account_dictionary" where "lang" = 'enUS'`);
+    await asSystem.query(`delete from "team_lexicon_dictionary" where "lang" = 'enUS'`);
   });
 
   // The version alone cannot be looked up: ElevenLabs addresses a version through its
@@ -477,6 +478,34 @@ describe("when ElevenLabs refuses", () => {
  * Overrides live in Postgres, so these write real rows and take them out again - the same
  * arrangement the fixture lines use, and for the same reason.
  */
+describe("a line that is only a sound, on VoiceStudio", () => {
+  afterEach(async () => {
+    await clearOverride("enUS", await fileFor(SOLO), null);
+  });
+
+  // VoiceStudio is sent no sounds, so there is nothing left to say; asking anyway fails every run.
+  it("is refused without a request", async () => {
+    const asked: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      asked.push(url);
+      return url.endsWith("/v1/audio/voices")
+        ? Response.json({ voices: [{ name: "human-male-standard", voice_id: "v" }] })
+        : new Response(MP3, { headers: { "content-type": "audio/mpeg" } });
+    }) as unknown as typeof globalThis.fetch;
+    await writeOverride("enUS", await fileFor(SOLO), SOLO, "<sigh>", null);
+
+    const result = await regenerate(SOLO, {
+      speaker: voiceStudioSpeaker({ baseUrl: "https://voice.test", apiKey: "", model: "omnivoice" }, fetchImpl),
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failure.kind).toBe("bad-request");
+    expect(result.failure.fatal).toBe(false);
+    expect(asked.some((url) => url.endsWith("/v1/audio/speech"))).toBe(false);
+  });
+});
+
 describe("a line whose spoken text has been rewritten", () => {
   afterEach(async () => {
     await clearOverride("enUS", await fileFor(SOLO), null);

@@ -56,7 +56,7 @@ export async function systemRows<R extends QueryResultRow = QueryResultRow>(text
 /** Tables a test may leave rows in under the borrowed team, deleted before the team is. */
 const STAMPED = [
   // A team's own buckets, and which objects they hold, before the team itself.
-  "storage_move", "archive_object", "storage_backend",
+  "storage_move", "archive_object", "storage_backend", "developer_character", "pack_icon", "pack_donation",
   "regeneration_pause", "regeneration_batch", "take_ack", "take", "recording", "activity", "report", "line_ignore",
   "voice_assignment", "voice", "generation_setting", "queue_dismissal",
   "text_override",
@@ -207,10 +207,13 @@ export async function dropLang(lang: Lang): Promise<void> {
  * A new team working on `lang`; dropTeam removes it. `plain`: its packs are `_<lang>`, as the
  * privileged team had them before migration 0123.
  */
-export async function newTeamIn(lang: string, plain: boolean, name = "test"): Promise<TeamId> {
-  const [row] = await systemRows<{ id: TeamId }>(`select new_team($1, $1) as "id"`, [
-    `${name}-${randomUUID().slice(0, 8)}`,
-  ]);
+export async function newTeamIn(lang: string, plain: boolean, name = "test", kind: "ai" | "va" = "ai"): Promise<TeamId> {
+  // Inserted with its kind, since a team's kind is frozen once it exists.
+  const slug = `${name}-${randomUUID().slice(0, 8)}`;
+  const [row] = await systemRows<{ id: TeamId }>(
+    `insert into "team" ("slug", "name", "kind") values ($1, $1, $2) returning "id"`,
+    [slug, kind],
+  );
   await asSystem.query(`insert into "team_language" ("teamId", "lang", "packName") values ($1, $2, $3)`, [
     row.id, lang, plain ? "plain" : "slug",
   ]);
