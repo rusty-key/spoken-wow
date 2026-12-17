@@ -2,7 +2,7 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
-## Unreleased
+## 0.4.0 — 2026-12-17
 
 - **See how many voiced lines a voice pack update adds, re-voices or removes.** Click the
   update's date on the Voice Packs page. *([anon1231823](https://github.com/anon1231823))*
