@@ -25,13 +25,30 @@ export function strays({ app, daemonPid, tracked, processes }) {
 
 function pm2List(pm2, app) {
   const out = execFileSync(pm2, ["jlist"], { encoding: "utf8" });
-  // From the first "[": an out-of-date daemon prints its notice before the JSON.
-  const list = JSON.parse(out.slice(out.indexOf("["))).filter((proc) => proc.name === app);
+  // The last line: a daemon that is out of date or just spawned prints notices before the JSON.
+  const list = JSON.parse(out.trim().split("\n").at(-1)).filter((proc) => proc.name === app);
   return {
     tracked: new Set(list.filter((proc) => proc.pid).map((proc) => proc.pid)),
     // pm2's own default when the app sets none.
     killTimeout: list[0]?.pm2_env?.kill_timeout ?? 1_600,
   };
+}
+
+/**
+ * The pm2 app a process's starting environment names. A cluster worker starts with the app's whole
+ * config in one `pm2_env` JSON variable; `name` reaches its process.env only later, which
+ * /proc/<pid>/environ does not show.
+ */
+export function appOf(env) {
+  const config = env.find((line) => line.startsWith("pm2_env="));
+  if (config) {
+    try {
+      return JSON.parse(config.slice("pm2_env=".length)).name ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return env.find((line) => line.startsWith("name="))?.slice("name=".length) ?? null;
 }
 
 /** Every process this user can read, with its parent and the pm2 app its environment names. */
@@ -43,8 +60,7 @@ function processes() {
       const stat = fs.readFileSync(`/proc/${entry}/stat`, "utf8");
       const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
       const env = fs.readFileSync(`/proc/${entry}/environ`, "utf8").split("\0");
-      const app = env.find((line) => line.startsWith("name="))?.slice(5) ?? null;
-      return [{ pid: Number(entry), ppid, app }];
+      return [{ pid: Number(entry), ppid, app: appOf(env) }];
     } catch {
       return [];
     }

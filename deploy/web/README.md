@@ -905,8 +905,8 @@ lazily. The release queue's tick is apart from it: at boot on the droplet, in pm
   advisory lock is what makes this safe — one leader, whichever it is — but nothing confines
   the queue to the droplet except custody of the database URL.
 - **Only the live release leads.** A process whose release is no longer the one `current`
-  names stops claiming jobs and hands the lock over once its in-flight takes finish. It never
-  takes the lock again, and logs `regeneration queue: not leading` (`src/lib/generation/leader.ts`). A worker pm2 lost track of once led for six hours on a
+  names stops claiming jobs and hands the lock over once its in-flight takes finish. It takes
+  the lock again only if a rollback makes its release live again, and logs `regeneration queue: not leading` (`src/lib/generation/leader.ts`). A worker pm2 lost track of once led for six hours on a
   release that predated the evening's deploys, and failed 3,684 jobs (#1431).
 
 To see what it is doing without the UI:

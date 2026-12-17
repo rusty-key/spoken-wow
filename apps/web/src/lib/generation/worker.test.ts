@@ -789,6 +789,44 @@ describe("stop()", () => {
     expect(regenerateCalls).toBe(0);
   });
 
+  it("hands back a claim that resolves after the lead has passed on", async () => {
+    const batch = await seed(1);
+
+    let resolveClaimStarted!: () => void;
+    const claimStarted = new Promise<void>((resolve) => {
+      resolveClaimStarted = resolve;
+    });
+    let releaseClaim!: () => void;
+    const realClaimNext = queue.claimNext;
+    vi.spyOn(queue, "claimNext").mockImplementation(async (leaseMs) => {
+      resolveClaimStarted();
+      await new Promise<void>((resolve) => {
+        releaseClaim = resolve;
+      });
+      return realClaimNext(leaseMs);
+    });
+
+    let leading = true;
+    let regenerateCalls = 0;
+    const worker = startWorker(() => leading, {
+      apiKeyFor: KEYED,
+      budget: async () => 1,
+      regenerate: { quests: async () => {
+        regenerateCalls += 1;
+        return OK;
+      } },
+    });
+
+    await claimStarted;
+    leading = false;
+    releaseClaim();
+
+    await until(async () => (await statesOf(batch)).pending === 1);
+    await worker.stop();
+
+    expect(regenerateCalls).toBe(0);
+  });
+
   it("awaits a job whose regenerate call is genuinely in flight before resolving", async () => {
     const batch = await seed(1);
 
