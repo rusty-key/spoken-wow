@@ -206,7 +206,7 @@ do
         subtitle = "Subtitle Size, Show Narrator, Quests, Gossip, Word Size, Lock Position, subtitles' wheel note, Shadow Behind Words, "
             .. "Show Name and Title, Hide Portrait, Show Progress Bar, Sentences at Once, Auto-Scroll (subtitles), "
             .. "Highlight Words, Type Words Out, Type Out By",
-        none = "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Lock Position, Theme, Show Progress Bar",
+        none = "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Lock Position, Show Progress Bar",
     }
     for _, style in ipairs({ "minimal", "classic", "subtitle", "none" }) do
         env.Addon:SetPlayerStyle(style); Options:UpdateRows()
@@ -222,13 +222,13 @@ do
         .. "Rows at Once, Fit Window to Words, Auto-Scroll, Highlight Words, Type Words Out, Type Out By")
     chosen = "none"; Options:UpdateRows()
     Expect("voice only shows its playback controls' rows without DialogueUI", StyleRows(),
-        "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Lock Position, Theme, Show Progress Bar")
+        "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Lock Position, Show Progress Bar")
     -- DialogueUI's own quest text is marked by them, whatever the style.
     local installed = Theme.Installed
     Theme.Installed = function() return true end
     Options:UpdateRows()
     Expect("voice only, with DialogueUI installed, keeps its controls' rows and the rows that mark DialogueUI's text",
-        StyleRows(), "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Show Narrator, Quests, Gossip, Lock Position, Theme, Show Progress Bar, "
+        StyleRows(), "Show Playback Controls, Previous Line, Stop or Replay, Next Line, Stop All, Show Narrator, Quests, Gossip, Lock Position, Show Progress Bar, "
         .. "Highlight Words, Type Words Out, Type Out By")
     Theme.Installed = installed
     Theme.Available, env.Addon.PlayerStyle = available, playerStyle

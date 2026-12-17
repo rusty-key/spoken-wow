@@ -8,12 +8,8 @@ local FRAME_SIZE = 144
 local CENTRE_SIZE = 40
 local BUTTON_SIZE = 34
 local RADIUS = 44
-local SURFACE_INSET = 8
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
-local BORDER_TEXTURE = ART .. "PlaybackControlRing"
--- At full colour the ring outshines the buttons' rims.
-local BORDER_TINT = .72
 
 -- The buttons a player can hide, in the order Spoken's settings list them. Report has no switch
 -- here: Hide Report Buttons already covers it on every style.
@@ -45,17 +41,6 @@ local function Place(button, offset, size)
     button:SetPoint("CENTER", button:GetParent(), "CENTER", offset[1], offset[2])
 end
 
-local function PaintTheme(texture, dark, size)
-    if dark then
-        texture:SetTexture(ART .. "MinimalBackground", "REPEAT", "REPEAT")
-        texture:SetTexCoord(0, size / 256, 0, size / 256)
-    else
-        texture:SetTexture(ART .. "MinimalParchment")
-        -- The parchment is a wide strip: its square middle, or the round surface is stretched.
-        texture:SetTexCoord(.375, .625, 0, 1)
-    end
-end
-
 function PlaybackControl:IsOn()
     return Settings().Enabled ~= false
 end
@@ -63,16 +48,6 @@ end
 --- Whether the player chose Voice Only with these controls on, whatever is queued or previewed.
 function PlaybackControl:Chosen()
     return Addon:PlayerStyle() == "none" and self:IsOn()
-end
-
-function PlaybackControl:RefreshBackground()
-    local dark = Addon:Profile("Frame").MinimalBackground == "dark"
-    if self.backgroundMask then
-        PaintTheme(self.background, dark, FRAME_SIZE - SURFACE_INSET * 2)
-    else
-        self.background:SetTexture(ART .. "RoundVignette")
-        self.background:SetTexCoord(0, 1, 0, 1)
-    end
 end
 
 function PlaybackControl:SetProgress(share)
@@ -91,12 +66,6 @@ function PlaybackControl:UpdateProgress()
     end
     self.progressSeconds = clip and Actions.Elapsed(clip, self.progressSeconds) or 0
     self:SetProgress(clip and SoundQueue:Share(clip, self.progressSeconds) or 0)
-end
-
-function PlaybackControl:RefreshTint()
-    for _, segment in ipairs(self.progressSegments) do segment:SetVertexColor(1, .82, 0) end
-    local bronze = Actions.Bronze() or { 1, 1, 1 }
-    self.rim:SetVertexColor(bronze[1] * BORDER_TINT, bronze[2] * BORDER_TINT, bronze[3] * BORDER_TINT)
 end
 
 function PlaybackControl:Update()
@@ -165,27 +134,19 @@ function PlaybackControl:Initialize()
     frame:SetScript("OnDragStop", function() self:StopDrag() end)
     frame:Hide()
 
-    local background = frame:CreateTexture(nil, "ARTWORK")
-    background:SetPoint("TOPLEFT", frame, "TOPLEFT", SURFACE_INSET, -SURFACE_INSET)
-    background:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -SURFACE_INSET, SURFACE_INSET)
-    self.background = background
-    if frame.CreateMaskTexture and background.AddMaskTexture then
-        local mask = frame:CreateMaskTexture()
-        mask:SetAllPoints(background)
-        mask:SetTexture(ART .. "MinimalPortraitMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        background:AddMaskTexture(mask)
-        self.backgroundMask = mask
-    end
-    local rim = frame:CreateTexture(nil, "BORDER")
-    rim:SetTexture(BORDER_TEXTURE)
-    rim:SetAllPoints()
-    self.rim = rim
+    -- A shadow rather than a plate: Voice Only is chosen for an empty screen, and the buttons' gold
+    -- needs a dark ground to read over a bright world.
+    local shadow = frame:CreateTexture(nil, "BACKGROUND")
+    shadow:SetTexture(ART .. "PlaybackControlShadow")
+    shadow:SetAllPoints()
+    self.shadow = shadow
 
     self.progressSegments = {}
     for index = 1, PROGRESS_SEGMENTS do
         local segment = frame:CreateTexture(nil, "OVERLAY", nil, -1)
         -- A status-bar atlas is not masked round on this client and shows a square backing.
         segment:SetTexture(PROGRESS_TEXTURE)
+        segment:SetVertexColor(1, .82, 0)
         segment:SetAllPoints()
         segment:SetRotation(-(index - 1) * (2 * math.pi / PROGRESS_SEGMENTS))
         segment:Hide()
@@ -239,7 +200,5 @@ function PlaybackControl:RefreshConfig()
     if not self.frame then return end
     self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
     Addon:ApplyHost(self.frame)
-    self:RefreshBackground()
-    self:RefreshTint()
     self:Update()
 end

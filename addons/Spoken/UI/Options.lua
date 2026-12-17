@@ -487,8 +487,6 @@ local function Build()
     end
     local function Small() return Style() == "minimal" end
     local function Controls() return PlaybackControl:Chosen() end
-    -- The controls keep their theme under EllesmereUI's look, which skins only the windows.
-    local function ThemeBackground() return (Small() and not Ellesmere:On()) or Controls() end
     local function Subtitles() return Style() == "subtitle" end
     local function DUI() return Style() == "dialogueui" end
     local function Narrator() return transcript().Enabled end
@@ -818,7 +816,7 @@ local function Build()
     Only(layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
         function() return cfg().MinimalBackground end, function(v) cfg().MinimalBackground = v end, refresh,
         function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end),
-        ThemeBackground)
+        function() return Small() and not Ellesmere:On() end)
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,

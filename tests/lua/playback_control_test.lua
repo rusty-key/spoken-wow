@@ -64,24 +64,9 @@ Expect("Hide Report Buttons hides it here too", Controls.report:IsShown(), false
 frame.HiddenActions.report = nil
 env.Callbacks:Fire("REPORT_SETTINGS_CHANGED")
 
--- The look: the theme, and the rim in Bronze Border's colour at the ring's own brightness.
-frame.MinimalBackground = "dark"
-Controls:RefreshConfig()
-Expect("the dark theme paints the stone", Controls.background.texture,
-    [[Interface\AddOns\Spoken\Textures\MinimalBackground]])
-frame.MinimalBackground = "parchment"
-frame.BronzeTint = true
-Controls:RefreshConfig()
-local function Rim()
-    local c = Controls.rim.vertexColor
-    return string.format("%.2f %.2f %.2f", c[1], c[2], c[3])
-end
-Expect("the rim follows Bronze Border", Rim(), "0.68 0.49 0.25")
-env.PlayerFrame:RefreshConfig()
-Expect("...and keeps its brightness when the round buttons are retinted", Rim(), "0.68 0.49 0.25")
-frame.BronzeTint = false
-Controls:RefreshConfig()
-Expect("without Bronze Border it is silver", Rim(), "0.72 0.72 0.72")
+-- A shadow, not a themed plate: Voice Only is chosen for an empty screen.
+Expect("the controls sit on a soft shadow", Controls.shadow.texture,
+    [[Interface\AddOns\Spoken\Textures\PlaybackControlShadow]])
 
 Addon.db.profile.Transcript.SubtitleProgress = true
 Controls:SetProgress(.5)
