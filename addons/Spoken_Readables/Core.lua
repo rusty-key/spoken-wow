@@ -329,16 +329,12 @@ end
 --- client's language, for another addon's library (Spoken:FindBook). Where several share the
 --- title, the one whose first page is `firstPage`; else the lowest id, numbers before minted ids.
 function SpokenReadables:FindBook(title, firstPage)
-	if type(title) ~= "string" then return nil end
 	local function Key(s) return (s:lower():gsub("^%s+", ""):gsub("%s+$", "")) end
 	local want = Key(title)
 
-	-- Checksummed as PageOnScreen does, so a page with the reader's name in it still matches.
 	local sums = {}
-	if type(firstPage) == "string" and firstPage ~= "" then
-		for _, text in ipairs({ firstPage, self:TokenedText(firstPage) or firstPage }) do
-			for _, sum in pairs({ self:ChecksumOf(text), self:MarkedChecksumOf(text) }) do sums[sum] = true end
-		end
+	if firstPage and firstPage ~= "" then
+		for _, sum in pairs(self:ChecksumsOf(firstPage)) do sums[sum] = true end
 	end
 
 	local scores = {}

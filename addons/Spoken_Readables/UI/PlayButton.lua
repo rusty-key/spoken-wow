@@ -90,12 +90,18 @@ function SpokenReadables:NewOpenButton(parent, tooltip)
 	return button
 end
 
+--- Switched off in Spoken's settings, or another addon's window covers the book
+--- (HideBookButtons), where they would stay clickable under it.
+function SpokenReadables:ButtonsWanted()
+	return self:IsPartOn() and not self.buttonsHidden
+end
+
 --- Open in Azeroth's Compendium on the book frame, left of Play where it shows, else in its corner:
 --- only for a writing whose page the Compendium would show.
 function SpokenReadables:RefreshOpenButton()
 	local open, play = self.openButton, self.playButton
 	if not open then return end
-	local book = self:IsPartOn() and self:PlaceOf(self:PageOnScreen()) or nil
+	local book = self:ButtonsWanted() and self:PlaceOf(self:PageOnScreen()) or nil
 	local shown = self.CompendiumHas ~= nil and self:CompendiumHas(book)
 	open.bookId = shown and book or nil
 	open:ClearAllPoints()
@@ -120,8 +126,7 @@ local function RefreshPlay(self)
 	if not button then
 		return
 	end
-	-- Switched off in Spoken's settings, the part puts nothing on the book.
-	if not SpokenReadables:IsPartOn() then
+	if not SpokenReadables:ButtonsWanted() then
 		button:Hide()
 		return
 	end
@@ -155,15 +160,10 @@ local function RefreshPlay(self)
 	button:Hide()
 end
 
---- Play, then Open in Azeroth's Compendium beside it. Neither while another addon's window covers
---- the book (HideBookButtons): they would stay clickable under it.
+--- Play, then Open in Azeroth's Compendium beside it.
 function SpokenReadables:RefreshPlayButton()
 	RefreshPlay(self)
 	self:RefreshOpenButton()
-	if self.buttonsHidden then
-		if self.playButton then self.playButton:Hide() end
-		if self.openButton then self.openButton:Hide() end
-	end
 end
 
 --- Another addon's window covers the game's book window (Spoken:SetBookButtonsHidden): Play and

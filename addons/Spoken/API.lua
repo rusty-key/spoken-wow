@@ -1383,8 +1383,7 @@ end
 
 local storyTellers = {}
 
--- Books: Spoken Readables reads them and answers for them (RegisterBookReader). Without it, the
--- Public book calls answer nil or false.
+-- Spoken Readables, once registered. Without it the book calls answer nil, 0 or false.
 local bookReader
 
 --- Who reads books: Spoken Readables. `reader.Page()` gives the page on the game's book window
@@ -1392,11 +1391,12 @@ local bookReader
 --- is queued or speaking, `reader.ReadFrom(book, page)` reads from that page on and returns how
 --- many pages are queued, `reader.Stop(book)` stops one book or every one, and
 --- `reader.HideButtons(hidden)` hides its buttons on the game's book window, and `reader.Find(title,
---- firstPage)` gives the id of the book of that title (optional).
+--- firstPage)` gives the id of the book of that title.
 function Spoken:RegisterBookReader(reader)
     Require(type(reader) == "table" and type(reader.Page) == "function" and type(reader.Reading) == "function"
         and type(reader.ReadFrom) == "function" and type(reader.Stop) == "function"
-        and type(reader.HideButtons) == "function", "RegisterBookReader needs Page, Reading, ReadFrom, Stop and HideButtons")
+        and type(reader.HideButtons) == "function" and type(reader.Find) == "function",
+        "RegisterBookReader needs Page, Reading, ReadFrom, Stop, HideButtons and Find")
     bookReader = reader
 end
 
@@ -1442,7 +1442,7 @@ end
 ---@param firstPage string?
 ---@return (number|string)?
 function Spoken:FindBook(title, firstPage)
-    if not (bookReader and bookReader.Find) or type(title) ~= "string" or title == "" then return nil end
+    if not bookReader or type(title) ~= "string" or title == "" then return nil end
     return bookReader.Find(title, type(firstPage) == "string" and firstPage or nil)
 end
 
