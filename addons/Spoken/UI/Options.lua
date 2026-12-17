@@ -565,7 +565,7 @@ local function Build()
     -- Search names these rows' section as the tiles' own.
     layout.section = L.OPT_PLAYER_STYLE
     Only(layout:Checkbox(L.OPT_PLAYBACK_CONTROLS, nil,
-        function() return cfg().PlaybackControl.Enabled ~= false end,
+        function() return PlaybackControl:IsOn() end,
         function(v) cfg().PlaybackControl.Enabled = v end, refresh), function() return Style() == "none" end)
     Only(layout:Slider(L.OPT_SCALE, SIZES.FrameScale[1], SIZES.FrameScale[2], SIZES.FrameScale[3],
         function() return cfg().FrameScale end, function(v) cfg().FrameScale = v end, refresh), InWindow)

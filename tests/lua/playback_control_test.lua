@@ -147,6 +147,8 @@ local host = CreateFrame("Frame")
 function Controls.frame:SetFrameStrata(strata) self.strata = strata end
 Addon:SetPlayerHost(host)
 Expect("a host takes the controls with the windows", Controls.frame:GetParent(), host)
+Controls.mover.scripts.OnDragStart(Controls.mover)
+Expect("...which owns their place, so the grabber does not move them", env.Snap.Active(), nil)
 Controls:RefreshConfig()
 Expect("...above the dialog they sit over", Controls.frame.strata, "FULLSCREEN")
 Addon:SetPlayerHost(nil)

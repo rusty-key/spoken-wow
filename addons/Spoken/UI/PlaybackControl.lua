@@ -20,7 +20,8 @@ local function ProgressOn()
     return Addon:Profile("Transcript").SubtitleProgress ~= false
 end
 
-local function Locked() return Addon:IsFrameLocked() end
+-- A host owns its position, as it owns the subtitles'.
+local function Locked() return Addon:IsFrameLocked() or Addon.playerHost ~= nil end
 
 function PlaybackControl:IsOn()
     return Settings().Enabled ~= false
@@ -31,8 +32,6 @@ function PlaybackControl:Chosen()
     return Addon:PlayerStyle() == "none" and self:IsOn()
 end
 
---- The subtitles' row: the grabber while it can move, Pause for a line kept in pieces, the
---- buttons, then Report if the line has it; the frame and its band sized round them.
 function PlaybackControl:Layout()
     local row = {}
     local function Add(button, shown)
@@ -56,22 +55,16 @@ function PlaybackControl:Layout()
 end
 
 function PlaybackControl:UpdateProgress()
-    local clip = SoundQueue:GetCurrentSound()
-    if clip ~= self.progressClip then
-        self.progressClip = clip
-        self.progressSeconds = 0
-    end
-    if not clip or not ProgressOn() then return end
-    self.progressSeconds = Actions.Elapsed(clip, self.progressSeconds)
-    Actions.SetProgress(self.progress, SoundQueue:Share(clip, self.progressSeconds))
+    if not ProgressOn() then return end
+    if self.clip ~= self.timed then self.timed, self.seconds = self.clip, 0 end
+    Actions.FollowProgress(self)
 end
 
 function PlaybackControl:Update()
     if not self.frame then return end
     local clip = SoundQueue:GetCurrentSound()
-    local wanted = Addon.db ~= nil and Addon:DisplayStyle() == "none" and self:IsOn() and clip ~= nil
-        and not Actions.DialogCovers()
-    if not wanted and Snap.Active() == self.frame then self:StopDrag() end
+    local wanted = Addon:DisplayStyle() == "none" and self:IsOn() and clip ~= nil and not Actions.DialogCovers()
+    if not wanted then self:StopDrag() end
     self.wanted = wanted
     if wanted then self.frame:Show() end
     if not self.frame:IsShown() then return end
@@ -81,7 +74,7 @@ function PlaybackControl:Update()
         local action = Actions:CornerAction(clip)
         local report = self.report
         self.clip = clip
-        report.action, report.clip = action, clip
+        report.action = action
         if action then report.glyph:SetTexture(action.icon) end
         self:Layout()
     end
@@ -102,14 +95,16 @@ function PlaybackControl:UpdateControls()
     end
 end
 
---- In as a line starts and out once the queue is done, eased as the subtitles are.
 function PlaybackControl:Fade(elapsed)
     local target = self.wanted and 1 or 0
-    local alpha = self.alpha or 0
-    if alpha < target then alpha = math.min(target, alpha + elapsed / FADE_IN)
-    elseif alpha > target then alpha = math.max(target, alpha - elapsed / FADE_OUT) end
-    self.alpha = alpha
-    self.frame:SetAlpha(alpha * alpha * (3 - 2 * alpha))
+    local alpha = self.alpha
+    if alpha ~= target then
+        if alpha < target then alpha = math.min(target, alpha + elapsed / FADE_IN)
+        else alpha = math.max(target, alpha - elapsed / FADE_OUT) end
+        self.alpha = alpha
+        self.frame:SetAlpha(alpha * alpha * (3 - 2 * alpha))
+    end
+    -- Also when it never faded in: shown and unwanted before its first frame.
     if alpha == 0 and not self.wanted then self.frame:Hide() end
 end
 
@@ -144,9 +139,10 @@ function PlaybackControl:Initialize()
     frame.spokenBaseScale = 1
     if not Addon:RestoreLayout("PlaybackControl", frame) then self:Reset() end
     frame:SetClampedToScreen(true)
-    -- The band too, not only the buttons: against an edge its shadow was cut off.
+    -- The band too, not only the buttons, or its shadow is cut off at an edge.
     frame:SetClampRectInsets(-BAND_PAD_X, BAND_PAD_X, BAND_PAD_Y, -BAND_PAD_Y)
     frame:SetAlpha(0)
+    self.alpha = 0
     frame:Hide()
     frame:SetScript("OnHide", function() self:StopDrag() end)
 
@@ -183,7 +179,7 @@ function PlaybackControl:Initialize()
 
     local report = Actions.NewRound(row, "report")
     report:SetScript("OnClick", function()
-        if report.action and report.action.onClick then report.action.onClick(report.clip) end
+        if report.action and report.action.onClick then report.action.onClick(self.clip) end
     end)
     report:SetScript("OnEnter", function()
         report.glyph:SetAlpha(1)
@@ -195,9 +191,9 @@ function PlaybackControl:Initialize()
     end)
     report:Hide()
     self.report = report
-    for _, button in ipairs({ mover, self.previous, self.pause, self.stop, self.skip, self.stopall, report }) do
-        button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    end
+    mover:SetSize(BUTTON_SIZE, BUTTON_SIZE)
+    report:SetSize(BUTTON_SIZE, BUTTON_SIZE)
+    for _, button in ipairs(self.buttons) do button:SetSize(BUTTON_SIZE, BUTTON_SIZE) end
 
     local progress = Actions.ProgressBar(frame)
     progress.track:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
@@ -225,7 +221,7 @@ function PlaybackControl:RefreshConfig()
     local frame = self.frame
     frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
     Addon:ApplyHost(frame)
-    self.band:SetAlpha(Addon:Profile("Transcript").SubtitleShadow or .5)
+    self.band:SetAlpha(Addon:Profile("Transcript").SubtitleShadow)
     local bronze = Actions.Bronze() or { 1, 1, 1 }
     Actions.TintProgress(self.progress, bronze[1], bronze[2], bronze[3])
     self:Update()
