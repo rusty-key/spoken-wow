@@ -969,7 +969,9 @@ interrupted batch waits.
 - **pm2 can lose a worker and leave it running.** When a reload or a memory restart cannot
   kill the outgoing worker, pm2 drops it from its list while it keeps serving its old release,
   and `pm2.log` repeats `AXM MONITOR Unknown id _old_<n>` every second. `activate.sh` stops
-  such a worker before each reload; between deploys, look for that log line. The script reaches
+  such a worker before each reload; between deploys, look for that log line. It finds only
+  workers whose parent is pm2's daemon: one left behind by a daemon restart (`pm2 update`)
+  belongs to init and needs a manual `kill`. The script reaches
   the droplet through `make web-deploy-scripts`, not through a deploy.
 - **`pm2 save` runs on every activate**, which is what lets pm2's systemd unit resurrect the
   app after a reboot. Nothing is saved until the first successful deploy.

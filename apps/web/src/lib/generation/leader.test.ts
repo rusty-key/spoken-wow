@@ -152,6 +152,18 @@ describe("startLeader", () => {
     expect(await tryAcquire(next, key)).toBe(true);
   });
 
+  it("claims again when a rollback makes its release live mid-drain", async () => {
+    let live = true;
+    const leader = startLeader({ key, retryMs: 20, heartbeatMs: 20, live: () => live, drained: () => false });
+    leaders.push(leader);
+    await until(() => leader.held());
+
+    live = false;
+    await until(() => !leader.held());
+    live = true;
+    await until(() => leader.held());
+  });
+
   it("releases the lock on stop so a new contender can take it", async () => {
     const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50 });
     leaders.push(leader);
@@ -200,14 +212,21 @@ describe("isLiveRelease", () => {
   });
 
   it("is true inside the release current names", () => {
-    expect(isLiveRelease(path.join(root, "releases", "new", "apps", "web"))).toBe(true);
+    expect(isLiveRelease(() => path.join(root, "releases", "new", "apps", "web"))).toBe(true);
   });
 
   it("is false inside a release current has moved on from", () => {
-    expect(isLiveRelease(path.join(root, "releases", "old", "apps", "web"))).toBe(false);
+    expect(isLiveRelease(() => path.join(root, "releases", "old", "apps", "web"))).toBe(false);
   });
 
   it("is true outside any release, as in a checkout", () => {
-    expect(isLiveRelease(path.join(root, "apps", "web"))).toBe(true);
+    expect(isLiveRelease(() => path.join(root, "apps", "web"))).toBe(true);
+  });
+
+  it("is false once the release it ran from has been pruned", () => {
+    const gone = () => {
+      throw Object.assign(new Error("ENOENT: process.cwd failed"), { code: "ENOENT" });
+    };
+    expect(isLiveRelease(gone)).toBe(false);
   });
 });

@@ -24,7 +24,9 @@ export function strays({ app, daemonPid, tracked, processes }) {
 }
 
 function pm2List(pm2, app) {
-  const list = JSON.parse(execFileSync(pm2, ["jlist"], { encoding: "utf8" })).filter((proc) => proc.name === app);
+  const out = execFileSync(pm2, ["jlist"], { encoding: "utf8" });
+  // From the first "[": an out-of-date daemon prints its notice before the JSON.
+  const list = JSON.parse(out.slice(out.indexOf("["))).filter((proc) => proc.name === app);
   return {
     tracked: new Set(list.filter((proc) => proc.pid).map((proc) => proc.pid)),
     // pm2's own default when the app sets none.

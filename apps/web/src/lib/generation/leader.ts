@@ -70,8 +70,15 @@ export async function release(client: PoolClient, key: string): Promise<void> {
  * Whether this process's release is the one `current` names. A worker pm2 lost track of keeps
  * its old release through every reload, and leading the queue it fails what newer data breaks.
  */
-export function isLiveRelease(cwd = process.cwd()): boolean {
-  const match = cwd.match(/^(.*)\/releases\/[^/]+/);
+export function isLiveRelease(cwd: () => string = () => process.cwd()): boolean {
+  let dir: string;
+  try {
+    dir = cwd();
+  } catch {
+    // The directory is gone: prune.sh removed this process's release long after `current` moved on.
+    return false;
+  }
+  const match = dir.match(/^(.*)\/releases\/[^/]+/);
   if (!match) return true;
   try {
     return fs.realpathSync(path.join(match[1], "current")) === match[0];
@@ -84,7 +91,7 @@ let warned = false;
 
 function liveOrSay(): boolean {
   const live = isLiveRelease();
-  if (!live && !warned) console.error(`regeneration queue: not leading, ${process.cwd()} is not the live release`);
+  if (!live && !warned) console.error("regeneration queue: not leading, this process's release is no longer live");
   warned = !live;
   return live;
 }
@@ -147,12 +154,9 @@ export function startLeader(
       if (leading) {
         const stillOk = await stillHeld(client!, key);
         if (gen !== generation) return;
-        if (!stillOk) {
-          await standDown();
-        } else if (!live()) {
-          draining = true;
-          if (drained()) await standDown();
-        }
+        // Re-read every beat: a rollback can make this release live again mid-drain.
+        draining = stillOk && !live();
+        if (!stillOk || (draining && drained())) await standDown();
       } else if (live()) {
         if (!client) client = await db().connect();
         if (gen !== generation) return;
