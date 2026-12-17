@@ -28,7 +28,7 @@ QUEST_TITLES_FILE = "quest-titles.json"
 #: Each clip's length by stem, written by sounds.mjs when the store holds pointers, not audio.
 DURATIONS_FILE = "durations.json"
 #: Each line kept as sentence pieces, its pieces' lengths by stem ("3.44 2.6 5.1"), written by
-#: sounds.mjs with SPOKEN_PIECES. Such a line is a folder, <stem>/01.ogg, 02.ogg ..., not a file.
+#: sounds.mjs for a pointer build unless SPOKEN_PIECES=0. Such a line is a folder, <stem>/01.ogg, 02.ogg ..., not a file.
 PIECES_FILE = "pieces.json"
 FIRST_PIECE = "01"
 

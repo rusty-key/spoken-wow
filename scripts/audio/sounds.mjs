@@ -126,7 +126,7 @@ const pieces = process.env.SPOKEN_PIECES !== "0" && Boolean(process.env.SPOKEN_C
 // The last run's lengths would otherwise reach a lookup that finds the same folders.
 if (section !== "quests" && !list) await writePieceLengths(section, lang, {});
 if (pieces && psql(`select to_regclass('take_pieces') is not null`)[0] !== "t") {
-  console.error("SPOKEN_PIECES needs take_pieces (migration 0133): this database has none");
+  console.error("pieces need take_pieces (migration 0133), which this database lacks: migrate it, or set SPOKEN_PIECES=0 to ship lines whole");
   process.exit(1);
 }
 const piecesColumns = pieces
