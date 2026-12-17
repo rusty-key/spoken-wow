@@ -183,8 +183,8 @@ export function startLeader(
   let inFlight: Promise<void> = tick();
 
   return {
-    // live() too, so claiming stops at the swap rather than at the next heartbeat.
-    held: () => leading && drainingSince === null && live(),
+    // live(), not the heartbeat's drain state, so claiming stops at the swap and resumes at a rollback.
+    held: () => leading && live(),
     async stop() {
       stopped = true;
       generation++;
