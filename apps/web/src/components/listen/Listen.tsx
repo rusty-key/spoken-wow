@@ -115,14 +115,14 @@ export default function Listen({
   };
 
   async function vote(voice: PublicVoice, verdict: Verdict, note: string) {
-    await send(withLang(lang, "/api/listen/votes"), { body: { showingId: voice.showingId, verdict, note } });
+    await send(withLang({ lang, team: null }, "/api/listen/votes"), { body: { showingId: voice.showingId, verdict, note } });
     setVotes((known) => ({ ...known, [voice.showingId]: { verdict, note } }));
   }
 
   const lines = (voice: PublicVoice, spelled: boolean) => (
     <ul className={cn("ls-lines", spelled && "ls-lines-spelled")}>
       {voice.samples.map((sample, index) => {
-        const src = withLang(lang, `/api/listen/audio/${sample.sha256}`);
+        const src = withLang({ lang, team: null }, `/api/listen/audio/${sample.sha256}`);
         const on = sounding && playing?.src === src;
         const Icon = on ? Pause : Play;
         const said = sample.npcName ? `${sample.npcName}: ${sample.text}` : sample.text;

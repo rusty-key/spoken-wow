@@ -2,6 +2,8 @@
 
 /** Client props are in the page payload, so rows carry no uploader. */
 import { useCallback, useRef, useState } from "react";
+import { usePlace } from "@/components/LangProvider";
+import { withLang } from "@/lib/lang";
 
 import { useLocalDates } from "@/components/useLocalDates";
 import { useUiText } from "@/components/UiTextProvider";
@@ -10,6 +12,7 @@ import type { NameContribution, ObservedKind } from "@/lib/names/observed";
 import { fill } from "@/lib/site-text/format";
 
 export default function NameContributionTable({ initial }: { initial: NameContribution[] }) {
+  const place = usePlace();
   const text = useUiText();
   const t = text.contributions.names;
   const kindLabels: Record<ObservedKind, string> = {
@@ -27,7 +30,7 @@ export default function NameContributionTable({ initial }: { initial: NameContri
     inFlight.current.add(id);
     setBusy(new Set(inFlight.current));
     try {
-      const response = await fetch("/api/contributions/name", {
+      const response = await fetch(withLang(place, "/api/contributions/name"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id, status }),

@@ -15,6 +15,8 @@ local CLIENTS = {
     [11509] = "Classic Era 1.15.9",
     [20506] = "Anniversary 2.5.6",
     [30403] = "Wrath Classic 3.4.3",
+    [120105] = "Retail 12.1.5",
+    [120107] = "Retail 12.1.7",
 }
 
 local function Read(path)

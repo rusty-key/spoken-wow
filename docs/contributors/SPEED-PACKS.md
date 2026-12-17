@@ -4,7 +4,7 @@ A speed pack is a copy of a Spoken voice pack whose voice plays faster or slower
 [community pack](../../community/README.md). Spoken itself plays every pack at the speed it was
 recorded. A player who wants another speed installs a speed pack beside the original and puts its
 voice first under **Voices, in Order** in Spoken's settings. The voice is named after the speed,
-"English · 1.5x". Any line the speed pack lacks plays from the original at its own speed.
+"English • 1.5x". Any line the speed pack lacks plays from the original at its own speed.
 
 `scripts/community/speed-pack.py` builds one and publishes it. It changes three things in a copy of
 the pack: every clip is re-timed with ffmpeg, every length and word time in the pack's Lua is

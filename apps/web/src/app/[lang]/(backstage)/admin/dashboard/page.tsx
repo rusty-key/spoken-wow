@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import AdminHeader from "@/components/AdminHeader";
+import AdminHeader, { AdminElsewhere } from "@/components/AdminHeader";
 import TeamDashboard from "@/components/TeamDashboard";
 import { Contained } from "@/components/Width";
+import { adminLang } from "@/lib/admin/acted-lang";
 import { dashboard } from "@/lib/admin/dashboard";
 import { viewerOf } from "@/lib/grants/store";
 import { langName } from "@/lib/lang";
@@ -19,9 +20,8 @@ export const metadata: Metadata = { title: "Dashboard · Spoken" };
 export const dynamic = "force-dynamic";
 
 /**
- * What waits in one language the viewer looks after, each count linking to the page that
- * handles it. Gated like /admin, a 404 for anybody who is admin nowhere; the language comes
- * from `?lang=`, the first one administered when absent.
+ * What waits in the page's language, each count linking to the page that handles it. Gated like
+ * /admin, a 404 for anybody who is admin nowhere.
  */
 export default async function Page({
   params,
@@ -35,17 +35,16 @@ export default async function Page({
   const administered = langsWhere(viewer, "admin");
   if (!session || !viewer || administered.length === 0) notFound();
 
-  const { lang: asked } = await searchParams;
-  const lang = administered.find((code) => code === asked) ?? administered[0];
-  const t = (await uiText(await readingLang((await params).lang))).dashboard;
+  const lang = await adminLang(params, await searchParams, "/admin/dashboard");
+  const reading = await readingLang(lang);
+  if (!administered.includes(lang)) return <AdminElsewhere lang={lang} reading={reading} tab="dashboard" />;
+  const t = (await uiText(reading)).dashboard;
   const may = (capability: Capability) => can(viewer, capability, lang);
 
   return (
     <main className="pb-36">
       <AdminHeader
         lang={lang}
-        administered={administered}
-        global={isAdmin(viewer.role)}
         tab="dashboard"
         description={fill(t.lede, { lang: langName(lang) })}
       />

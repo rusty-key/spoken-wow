@@ -3,7 +3,10 @@
  *
  * GET is public: the header's switcher asks it, and an enabled language is no secret. An
  * admin is also told about the languages that are off, so they can open one to prepare it
- * before anybody else sees it. PUT and POST are admin-only.
+ * before anybody else sees it. A language with several teams lists those the visitor may see,
+ * each marked when it is the core team: every one for a site owner, their own for a member, none
+ * for anybody else. Each carries its kind, since the header offers no AI page in a voice actor
+ * team. PUT and POST are admin-only.
  */
 import { headers } from "next/headers";
 
@@ -15,7 +18,8 @@ import { LanguageExistsError, addLanguage, languageStates, setEnabled } from "@/
 import { recordActivity } from "@/lib/activity/store";
 import { inTransaction } from "@/lib/db";
 import { isAdmin } from "@/lib/permissions";
-import { forgetTeams } from "@/lib/teams/store";
+import { memberTeams } from "@/lib/teams/acting";
+import { forgetTeams, sharedLangs, teamKinds, teamsOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +29,25 @@ export async function GET() {
     languageStates(),
   ]);
   const admin = isAdmin(session?.user.role);
-  return Response.json({
-    languages: states
-      .filter((state) => state.enabled || admin)
-      .map((state) => ({ code: state.code, name: langName(state.code), enabled: state.enabled })),
-  });
+  const shown = states.filter((state) => state.enabled || admin);
+  const shared = await sharedLangs();
+  // Teams are walled off from each other: a site owner is offered every team, a member only theirs.
+  const member = session && !admin && shared.size > 0 ? await memberTeams(session.user.id) : new Map<string, string>();
+  const kinds = await teamKinds();
+  const languages = await Promise.all(
+    shown.map(async (state) => {
+      if (!shared.has(state.code)) return { code: state.code, name: langName(state.code), enabled: state.enabled };
+      const teams = (await teamsOf(state.code)).map((team, index) => ({ slug: team.slug, name: team.name, core: index === 0, id: team.id }));
+      const offered = admin ? teams : teams.filter((team) => team.id === member.get(state.code));
+      return {
+        code: state.code,
+        name: langName(state.code),
+        enabled: state.enabled,
+        teams: offered.map(({ slug, name, core, id }) => ({ slug, name, core, kind: kinds.get(id) ?? "ai" })),
+      };
+    }),
+  );
+  return Response.json({ languages });
 }
 
 export async function PUT(request: Request) {

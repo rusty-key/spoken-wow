@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normaliseText, shownPage, spokenText, isGeneratable, spokenWithTitle } from "./text.mjs";
+import { normaliseText, shownPage, spokenText, spokenLines, isGeneratable, spokenWithTitle } from "./text.mjs";
 
 test("CRLF becomes a newline", () => {
   assert.equal(normaliseText("Ola Morgan,\r\n\r\nOs negocios"), "Ola Morgan,\n\nOs negocios");
@@ -124,4 +124,25 @@ test("shownPage lays a signed page out as lines", () => {
 
 test("shownPage says tokens as the voice does", () => {
   assert.equal(shownPage("Hallo, $N.", "deDE"), "Hallo, Abenteurer.");
+});
+
+test("spokenLines keeps a page's paragraphs and line breaks apart, for a model that reads it whole", () => {
+  // b:317, Sully Balloo's letter.
+  assert.equal(
+    spokenLines("저습지의 던 모드르에서\n\n사랑하는 사라에게,\n수일 안으로   이동해야 할 것 같소."),
+    "저습지의 던 모드르에서\n\n사랑하는 사라에게,\n수일 안으로 이동해야 할 것 같소.",
+  );
+});
+
+test("spokenLines puts an aside on a line of its own without turning a line break into a paragraph", () => {
+  assert.equal(spokenLines("The Venture Company <illegible text> It would"), "The Venture Company\nillegible text\nIt would");
+  assert.equal(spokenLines("First\n<smudged>\nSecond"), "First\nsmudged\nSecond");
+});
+
+test("spokenText is unchanged by the line-kept form beside it", () => {
+  assert.equal(spokenText("Dear Sara,\nI write.\n\nGo."), "Dear Sara, I write. Go.");
+});
+
+test("a first page sent with its lines kept still opens with its title", () => {
+  assert.equal(spokenWithTitle("Letter to Ello", "The letters\n\nflicker.", spokenLines), "Letter to Ello.\nThe letters\n\nflicker.");
 });

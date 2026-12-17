@@ -254,6 +254,39 @@ function SpokenReadables:SetupSource()
 		end,
 	})
 
+	if Spoken.RegisterBookReader then
+		Spoken:RegisterBookReader({
+			Page = function()
+				local pageId = SpokenReadables:PageOnScreen()
+				local bookId, number = SpokenReadables:PlaceOf(pageId)
+				if not bookId then return nil end
+				local book = SpokenReadables:BookById(bookId)
+				return { book = bookId, page = number, pages = book and #book.pages or nil, title = book and book.title or nil }
+			end,
+			Reading = function(bookId) return SpokenReadables:IsNarrating(bookId) end,
+			ReadFrom = function(bookId, number)
+				local book = SpokenReadables:BookById(bookId)
+				for _, id in ipairs(book and book.pages or {}) do
+					local _, n = SpokenReadables:PlaceOf(id)
+					if n == number then
+						SpokenReadables:StopReading(bookId)
+						-- Asked, as Play is: behind the line speaking, and the book counts as read.
+						local queued = SpokenReadables:PlayFrom(id, nil, true)
+						SpokenReadables:RefreshPlayButton()
+						return queued
+					end
+				end
+				return 0
+			end,
+			Stop = function(bookId)
+				SpokenReadables:StopReading(bookId)
+				SpokenReadables:RefreshPlayButton()
+			end,
+			Find = function(title, firstPage) return SpokenReadables:FindBook(title, firstPage) end,
+			HideButtons = function(hidden) SpokenReadables:HideBookButtons(hidden) end,
+		})
+	end
+
 	-- Switchable from the player's settings, named there by this addon. The other two
 	-- declare the same id, so one setting covers whichever is speaking.
 	if Spoken.RegisterOptionalAction then
@@ -290,6 +323,62 @@ end
 --- worth answering for rather than indexing into nil from four call sites.
 function SpokenReadables:Data()
 	return _G.SpokenReadablesData
+end
+
+--- The id of the book titled `title` (case and outer spaces aside) in the corpus or a pack of the
+--- client's language, for another addon's library (Spoken:FindBook). Where several share the
+--- title, the one whose first page is `firstPage`; else the lowest id, numbers before minted ids.
+function SpokenReadables:FindBook(title, firstPage)
+	local function Key(s) return (s:lower():gsub("^%s+", ""):gsub("%s+$", "")) end
+	local want = Key(title)
+
+	local sums = {}
+	if firstPage and firstPage ~= "" then
+		for _, sum in pairs(self:ChecksumsOf(firstPage)) do sums[sum] = true end
+	end
+
+	local scores = {}
+	local function Consider(book, score)
+		if book ~= nil and (scores[book] or -1) < score then scores[book] = score end
+	end
+	-- A title's first pages, keyed by checksum: the shape of Books.lua's index and a pack's.
+	local function Walk(index)
+		if type(index) ~= "table" then return end
+		for t, byNumber in pairs(index) do
+			if type(t) == "string" and type(byNumber) == "table" and type(byNumber[1]) == "table" and Key(t) == want then
+				for checksum, pageId in pairs(byNumber[1]) do
+					Consider(self:PlaceOf(pageId), sums[checksum] and 1 or 0)
+				end
+			end
+		end
+	end
+
+	local data = self:Data()
+	if data then
+		for id, book in pairs(data.books or {}) do
+			if type(book) == "table" and type(book.title) == "string" and Key(book.title) == want then Consider(id, 0) end
+		end
+		Walk(data.index)
+	end
+	-- A client in another language shows its own titles, which only its pack's index has.
+	local client = self:GetClientLanguage()
+	for _, pack in ipairs(self:GetAudioPacks()) do
+		if self:PackLanguage(pack) == client then
+			Walk(pack.index)
+			Walk(pack.extraIndex)
+		end
+	end
+
+	-- `<` between a number and a string raises.
+	local function Before(a, b)
+		if type(a) ~= type(b) then return type(a) == "number" end
+		return a < b
+	end
+	local best
+	for book, score in pairs(scores) do
+		if not best or score > scores[best] or (score == scores[best] and Before(book, best)) then best = book end
+	end
+	return best
 end
 
 --- Where two items own one book the lowest id wins, so its icon does not change with `pairs`

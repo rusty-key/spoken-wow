@@ -13,7 +13,7 @@ import type { Lang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { isAdmin, type Viewer } from "@/lib/permissions";
 import { teamIn } from "@/lib/teams/acting";
-import { onlyTeamOf } from "@/lib/teams/store";
+import { onlyTeamOf, teamKindOf } from "@/lib/teams/store";
 import { isUuid } from "@/lib/uuid";
 
 import { notAllowed } from "./listing";
@@ -38,6 +38,6 @@ export async function manageableInvite(id: string): Promise<Manageable | Respons
     const team = (await teamIn(session.user.id, invite.lang)) ?? (await onlyTeamOf(invite.lang as Lang));
     if (team !== invite.teamId) return noSuchInvite();
   }
-  if (await refusedGrant(viewer, invite.capabilities, invite.lang)) return notAllowed();
+  if (await refusedGrant(viewer, invite.capabilities, invite.lang, await teamKindOf(invite.teamId))) return notAllowed();
   return { session, viewer };
 }

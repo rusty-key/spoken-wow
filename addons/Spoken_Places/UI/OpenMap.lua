@@ -12,6 +12,25 @@ local _, SpokenPlaces = ...
 -- about half the view.
 local MIN_ZOOM = 4.5
 
+local function Clamp01(v)
+	return v < 0 and 0 or (v > 1 and 1 or v)
+end
+
+--- The cursor on the world map's canvas (0..1). MapUtils' One map zooms by scaling the canvas
+--- without telling the ScrollContainer, whose GetNormalizedCursorPosition then divides by a stale
+--- scale and points at another area. The canvas's own scale is right whoever zoomed it.
+function SpokenPlaces:NormalizedCursor(container)
+	local child = container.Child
+	local scale = child and child:GetScale()
+	local left, top = child and child:GetLeft(), child and child:GetTop()
+	if not (scale and scale > 0 and left and top) then
+		return container:GetNormalizedCursorPosition()
+	end
+	local cx, cy = container:GetCursorPosition()
+	return Clamp01(container:NormalizeHorizontalSize(cx / scale - left)),
+		Clamp01(container:NormalizeVerticalSize(top - cy / scale))
+end
+
 local function API()
 	local om = _G.OpenMapAPI
 	-- CursorPosition, the one call everything here starts from, came in version 3.
@@ -79,7 +98,7 @@ function SpokenPlaces:CursorArea()
 	if not mapID or not container or not self:IsZoneMap(mapID) then
 		return nil
 	end
-	local x, y = container:GetNormalizedCursorPosition()
+	local x, y = self:NormalizedCursor(container)
 	if x and y then
 		return mapID, x, y
 	end
@@ -98,7 +117,7 @@ function SpokenPlaces:MapCursor()
 	end
 	local container = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if container then
-		local x, y = container:GetNormalizedCursorPosition()
+		local x, y = self:NormalizedCursor(container)
 		return x, y, nil
 	end
 	return nil

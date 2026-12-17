@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CorpusLine } from "@/lib/corpus";
 
-import { defaultSampleLines, otherSampleLines, previewTextCandidates, sameSampleLines, slotExamples, slotNpcs } from "./lines";
+import { defaultSampleLines, otherSampleLine, otherSampleLines, previewTextCandidates, sameSampleLine, sameSampleLines, sampleText, slotExamples, slotNpcs } from "./lines";
 
 const SLOT = "orc-male-shady";
 
@@ -37,7 +37,7 @@ describe("defaultSampleLines", () => {
     line("q:2:accept", words(60)),
     line("f:1:orc-male-shady", "You dog, now I'll trap your soul!"),
     line("f:2:orc-male-shady", "Die!"),
-    line("q:6:accept", `${words(70)}. ${words(5)}.`),
+    line("q:6:accept", `${words(10)}. ${words(90)}.`),
     line("g:a", words(10)),
     line("g:b", words(20)),
     line("g:c", words(25)),
@@ -49,13 +49,10 @@ describe("defaultSampleLines", () => {
     expect(defaultSampleLines(lines, SLOT).map((l) => l.lineId)).toEqual(["q:2:accept", "f:1:orc-male-shady", "g:b"]);
   });
 
-  it("passes over a line of more than one sentence", () => {
+  it("weighs a line of many sentences by its first", () => {
     expect(defaultSampleLines(lines, SLOT).map((l) => l.lineId)).not.toContain("q:6:accept");
-  });
-
-  it("tops up with the shortest longer lines when a slot has too few of one sentence", () => {
-    const long = [line("q:1:accept", "One. Two."), line("q:2:accept", `${words(20)}. ${words(20)}.`), line("g:a", words(5)), line("g:b", "Aye. Mr. Flint said so.")];
-    expect(defaultSampleLines(long, SLOT).map((l) => l.lineId).sort()).toEqual(["g:a", "g:b", "q:1:accept"]);
+    const long = [line("q:1:accept", `${words(5)}. ${words(90)}.`), line("q:2:accept", `${words(20)}. ${words(5)}.`), line("g:a", words(5))];
+    expect(defaultSampleLines(long, SLOT)[0].lineId).toBe("q:2:accept");
   });
 
   it("never picks a line with narration, or another slot's", () => {
@@ -100,6 +97,39 @@ describe("otherSampleLines", () => {
   });
 });
 
+describe("otherSampleLine", () => {
+  const lines = [
+    line("q:1:accept", words(30)),
+    line("q:2:accept", words(60)),
+    line("f:1:orc-male-shady", "You dog! Now I'll trap your soul!"),
+    line("f:3:orc-male-shady", "For the Horde, and for my own pocket!"),
+    line("g:a", words(10)),
+    line("g:b", words(20)),
+  ];
+  const heard = ["q:2:accept", "f:1:orc-male-shady", "g:b"];
+
+  it("replaces a line with one of its kind not heard yet", () => {
+    for (const roll of [0, 0.99]) {
+      expect(otherSampleLine(lines, SLOT, "f:1:orc-male-shady", heard, () => roll)?.lineId).toBe("f:3:orc-male-shady");
+      expect(otherSampleLine(lines, SLOT, "g:b", heard, () => roll)?.lineId).toBe("g:a");
+    }
+  });
+
+  it("takes another kind when the slot has no other line of this one, and nothing when every line is heard", () => {
+    const few = [line("q:1:accept", words(30)), line("g:a", words(10))];
+    expect(otherSampleLine(few, SLOT, "q:1:accept", ["q:1:accept"], () => 0)?.lineId).toBe("g:a");
+    expect(otherSampleLine(few, SLOT, "q:1:accept", ["q:1:accept", "g:a"], () => 0)).toBeNull();
+  });
+});
+
+describe("sameSampleLine", () => {
+  it("finds the line as the corpus has it now, and nothing once the corpus lost it", () => {
+    const lines = [line("q:1:accept", words(30))];
+    expect(sameSampleLine(lines, SLOT, "q:1:accept")?.text).toBe(words(30));
+    expect(sameSampleLine(lines, SLOT, "q:9:accept")).toBeNull();
+  });
+});
+
 describe("sameSampleLines", () => {
   it("keeps the order given, and tops up from the default lines where the corpus lost one", () => {
     const lines = [line("q:1:accept", words(30)), line("g:a", words(10)), line("g:b", words(20))];
@@ -109,6 +139,15 @@ describe("sameSampleLines", () => {
   it("is the default lines for a version never voiced", () => {
     const lines = [line("q:1:accept", words(30)), line("g:a", words(10)), line("g:b", words(20))];
     expect(sameSampleLines(lines, SLOT, [])).toEqual(defaultSampleLines(lines, SLOT));
+  });
+});
+
+describe("sampleText", () => {
+  it("is the line's first sentence, closing quotes and all", () => {
+    expect(sampleText("  Aye. Mr. Flint said so.")).toBe("Aye.");
+    expect(sampleText('"Run!" he said. Then he ran.')).toBe('"Run!"');
+    expect(sampleText("Wait... the road is long. Go.")).toBe("Wait... the road is long.");
+    expect(sampleText("Mr. Flint sent you?")).toBe("Mr. Flint sent you?");
   });
 });
 

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { closeDb } from "@/lib/db";
 import { forgetTeams } from "@/lib/teams/store";
-import { asSystem, dropTeam, newTeamIn, ownTeam, systemRows, testUser } from "@/lib/teams/testing";
+import { asSystem, dropLang, dropTeam, newTeamIn, ownTeam, systemRows, testUser, uniqueLang } from "@/lib/teams/testing";
 
 const who = vi.hoisted(() => ({ id: "", role: "member" }));
 vi.mock("@/lib/session", () => ({
@@ -90,5 +90,42 @@ describe("a staged release's take", () => {
     who.role = "admin";
     expect((await fetchTake(runId, { file: FILE })).status).toBe(400);
     expect((await fetchTake("00000000-0000-0000-0000-000000000000", { file: FILE, version: "2" })).status).toBe(404);
+  });
+});
+
+describe("a voice actor team's staged release's take", () => {
+  it("plays the recording of the version asked for, not a take", async () => {
+    who.id = owner.id;
+    who.role = "admin";
+    const lang = await uniqueLang();
+    const va = await newTeamIn(lang, false, "release-take-va", "va");
+    try {
+      await asSystem.query(
+        `insert into "recording" ("teamId", "source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes",
+                                  "durationSec", "credit", "deletedAt")
+         values ($1, 'places', $2, $3, 'z:release-take-test', 1, 'ogg', 'v1-recorded.ogg', 1, 1, 'Ada', now())`,
+        [va, lang, FILE],
+      );
+      await asSystem.query(
+        `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "archiveFile", "teamId")
+         values ('places', $1, $2, 'z:release-take-test', 1, true, 'generated', 1, 'v1-take.mp3', $3)`,
+        [lang, FILE, va],
+      );
+      const [{ id }] = await systemRows<{ id: string }>(
+        `insert into "release_run" ("teamId", "section", "lang", "state", "stage", "staged", "takes", "version")
+         values ($1, 'places', $2, 'awaiting_review', true, '{"packs":{},"languages":{}}', $3, '1.0.0') returning "id"`,
+        [va, lang, JSON.stringify({ [FILE]: { version: 1, sha256: null } })],
+      );
+      forgetTeams();
+      const response = await fetchTake(id, { file: FILE, version: "1" });
+      expect(response.status).toBe(200);
+      expect(JSON.stringify(await response.json())).toContain("v1-recorded.ogg");
+    } finally {
+      for (const table of ["release_run", "recording", "take"]) {
+        await asSystem.query(`delete from "${table}" where "teamId" = $1`, [va]);
+      }
+      await dropTeam(va);
+      await dropLang(lang);
+    }
   });
 });

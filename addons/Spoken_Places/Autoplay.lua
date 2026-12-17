@@ -390,7 +390,7 @@ local function NarrateUnheard()
 		return
 	end
 
-	local subZone = NotSecret(GetSubZoneText())
+	local subZone = SpokenPlaces:CurrentSubZone()
 	if not subZone or subZone == "" then
 		return
 	end
@@ -509,7 +509,7 @@ local function SeedLoginArea(attempt)
 	-- fresh character.
 	local playerMap = SpokenPlaces:GetPlayerMapID()
 	local _, mapID = SpokenPlaces:GetLoreWithFallback(playerMap)
-	local subZone = NotSecret(GetSubZoneText())
+	local subZone = SpokenPlaces:CurrentSubZone()
 	if debugOn then
 		SpokenPlaces:Print("greeting %d: player map %s (%s), resolved %s (%s), subzone \"%s\"",
 			attempt or 0, tostring(playerMap), tostring(SpokenPlaces:GetMapName(playerMap)),

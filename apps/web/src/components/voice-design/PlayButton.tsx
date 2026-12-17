@@ -6,11 +6,11 @@ import type { ReactNode } from "react";
 import { useUiText } from "@/components/UiTextProvider";
 import { cn } from "@/lib/utils";
 
-import { useWorkbench, type Playing } from "./context";
+import { usePlayer, type Playing } from "./context";
 
 /** Pressed again while its clip plays, pauses it. `live` marks a clip from outside the design. */
 export default function PlayButton({ clip, live, title, children }: { clip: Playing; live?: boolean; title?: string; children: ReactNode }) {
-  const { play, isPlaying } = useWorkbench();
+  const { play, isPlaying } = usePlayer();
   const on = isPlaying(clip.src);
   const Icon = on ? Pause : Play;
   return (

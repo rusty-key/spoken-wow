@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -45,6 +45,7 @@ type Props<L extends ExplorerLine> = {
 export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onSaved }: Props<L>) {
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   const route = `${section.api}/${section.textApi}`;
   // Places derives its short text from `full` on save, so one box writes both.
   const { shortText } = section;
@@ -78,7 +79,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
     let cancelled = false;
     const params = new URLSearchParams({ lineId: line.id });
 
-    fetch(withLang(lang, `${route}?${params}`))
+    fetch(withLang(place, `${route}?${params}`))
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("could not load history"))))
       .then((data: { versions: Version[] }) => {
         if (cancelled) return;
@@ -99,7 +100,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
     setBusy(true);
     setError(null);
 
-    const res = await fetch(withLang(lang, route), {
+    const res = await fetch(withLang(place, route), {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -128,7 +129,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
       setBusy(true);
       setError(null);
 
-      const res = await fetch(withLang(lang, route), {
+      const res = await fetch(withLang(place, route), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ lineId: line.id, version }),
@@ -145,7 +146,7 @@ export function LoreDialog<L extends ExplorerLine>({ section, line, onClose, onS
       onSaved(line, versionText(data.version, shortText));
       onClose();
     },
-    [lang, line, onClose, onSaved, route, shortText],
+    [place, line, onClose, onSaved, route, shortText],
   );
 
   if (!line) return null;

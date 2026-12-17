@@ -5,12 +5,12 @@
  * reviewers may see, because client props are visible in the page payload.
  */
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useLang } from "@/components/LangProvider";
+import { useLang, usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
-import { STAGE_LABELS } from "@/components/contribution-chips";
+import { QuestLine, useNpcAnswers, WhoSpeaks } from "@/components/NpcAnswers";
 import SendersButton from "@/components/SendersButton";
 import { useLocalDates } from "@/components/useLocalDates";
 import type { ClientSummary } from "@/lib/contributions/client";
@@ -18,11 +18,13 @@ import { genderSplit, hasClassSlot, readerSide, wordDiff, type DiffPart } from "
 import type { ContributionStatus } from "@/lib/contributions/contributions";
 import { otherGender, readingWord, sexWord, type ReaderGender } from "@/lib/contributions/gender";
 import type { QuestStage } from "@/lib/contributions/query";
-import { langName, localeHref } from "@/lib/lang";
+// `import type`: triage.ts is server-only.
+import type { NpcSummary } from "@/lib/contributions/triage";
+import { langName, localeHref, withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 import DropReasons from "@/components/backstage/DropReasons";
 import { correctionDropReasons } from "@/lib/contributions/reasons";
-import { wowheadQuestUrl } from "@/lib/wowhead";
+import { Roster, type RosterData } from "@/lib/voices/roster";
 
 /** One wording of the moment as the corpus has it. */
 export type CorrectionWording = {
@@ -83,20 +85,33 @@ type Refusal = { message: string; retry?: { accept: Accept; drops: string[] } };
 
 export type CorrectionSource = "quests" | "readables";
 
+/** Who speaks each quest correction, for the global admin alone: only they may answer it. */
+export type CorrectionSpeakers = {
+  roster: RosterData;
+  /** By contribution id; a row missing here names no NPC. */
+  npcs: Record<number, NpcSummary>;
+};
+
+const NO_ROSTER: RosterData = { races: [], flavors: [], voices: [], assignments: [] };
+
 /** How many corrections render at first, and how many more each "Show more" adds. */
 const CORRECTIONS_SHOWN = 25;
 
 export default function CorrectionTable({
   source,
   initial,
+  speakers,
 }: {
   source: CorrectionSource;
   /** The rows the contributions page's own tabs and filters picked. */
   initial: CorrectionRow[];
+  /** Absent for anyone but the global admin, who sees only the name the client sent. */
+  speakers?: CorrectionSpeakers;
 }) {
   const when = useLocalDates();
   const t = useUiText();
   const lang = useLang();
+  const place = usePlace();
   /**
    * Statuses changed here, with the server's status they were changed from: once a refresh brings
    * another status for the row (another tab reopened it), the server's wins.
@@ -120,10 +135,24 @@ export default function CorrectionTable({
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   /** Quests marked or unmarked here since the page loaded. */
   const [classWords, setClassWords] = useState<Record<number, boolean>>({});
+  const roster = useMemo(() => new Roster(speakers?.roster ?? NO_ROSTER), [speakers?.roster]);
+  const answers = useNpcAnswers(
+    roster,
+    useCallback(
+      (id: number, message: string | null) =>
+        setRefusals((current) => {
+          if (message !== null) return { ...current, [id]: { message } };
+          if (!(id in current)) return current;
+          const { [id]: _, ...rest } = current;
+          return rest;
+        }),
+      [],
+    ),
+  );
 
   /** A row's POST: its answer's body, or null with the refusal shown under the row. */
   const post = useCallback(async (url: string, id: number, payload: object): Promise<Record<string, unknown> | null> => {
-    const response = await fetch(url, {
+    const response = await fetch(withLang(place, url), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id, ...payload }),
@@ -238,7 +267,8 @@ export default function CorrectionTable({
         const diff = wordDiff(wording.before, after);
         const editing = drafts[row.id] !== undefined;
         const classWord = classWordOf(row);
-        const hold = busy.has(row.id);
+        // A speaker still saving would refuse Keep both as unset.
+        const hold = busy.has(row.id) || answers.busyId === row.id;
         const dropping = droppingId === row.id && current === "new";
         const splits = current === "new" ? splitsOf(wording, after) : null;
         // Offered outright where the evidence says which side theirs is.
@@ -248,21 +278,26 @@ export default function CorrectionTable({
         const splitAs = (theirsFor: ReaderGender) =>
           void resolve(row.id, "accepted", { lineId: wording.lineId, variant: wording.variant, split: theirsFor, ...editOf(row) });
         const refusal = refusals[row.id];
+        const questLine = row.quest ? <QuestLine quest={row.quest} /> : null;
         const retry = refusal?.retry;
         return (
           <div key={row.id} id={`contribution-${row.id}`} className="bs-review-row" data-moved={current !== row.status ? "" : undefined}>
             <div className="bs-who">
-              {row.npc ? <div className="bs-who-name">{row.npc.npcName ?? "unnamed"}</div> : null}
-              {row.quest ? (
-                <span className="bs-who-sub">
-                  {row.quest.title}{" "}
-                  <a href={wowheadQuestUrl(row.quest.questId)} target="_blank" rel="noreferrer" className="hover:underline">
-                    #{row.quest.questId}
-                  </a>
-                  {row.quest.stage ? ` · ${STAGE_LABELS[row.quest.stage]}` : null}
-                </span>
+              {speakers && row.quest ? (
+                <WhoSpeaks
+                  contributionId={row.id}
+                  npc={answers.npcOf(row.id, speakers.npcs[row.id] ?? null)}
+                  questLine={questLine}
+                  roster={roster}
+                  canAnswer
+                  busy={answers.busyId === row.id}
+                  actions={answers.actions}
+                />
               ) : (
-                <span className="bs-who-sub">{row.title ?? wording.lineId}</span>
+                <>
+                  {row.npc ? <div className="bs-who-name">{row.npc.npcName ?? "unnamed"}</div> : null}
+                  {questLine ?? <span className="bs-who-sub">{row.title ?? wording.lineId}</span>}
+                </>
               )}
             </div>
 
@@ -386,9 +421,23 @@ export default function CorrectionTable({
                   >
                     {editing ? t.corrections.cancelEdit : t.corrections.editText}
                   </button>
-                  <button type="button" className="bs-btn bs-btn-text" disabled={hold} onClick={() => setDroppingId(dropping ? null : row.id)}>
-                    {t.contributions.dropEllipsis}
-                  </button>
+                  <DropReasons
+                    reasons={correctionDropReasons(langName(lang))}
+                    open={dropping}
+                    disabled={hold}
+                    onOpenChange={(open) => setDroppingId(open ? row.id : null)}
+                    onPick={(why) => {
+                      void resolve(row.id, "rejected", { reason: why }).then((ok) => {
+                        if (!ok) return;
+                        setDroppingId(null);
+                        setReasonsOf((all) => ({ ...all, [row.id]: why }));
+                      });
+                    }}
+                  >
+                    <button type="button" className="bs-btn bs-btn-text" disabled={hold}>
+                      {t.contributions.dropEllipsis}
+                    </button>
+                  </DropReasons>
                 </>
               ) : (
                 <button type="button" className="bs-btn bs-btn-text" disabled={hold} onClick={() => void resolve(row.id, "new")}>
@@ -423,7 +472,7 @@ export default function CorrectionTable({
                 {t.contributions.sentBy} <SendersButton id={row.id} count={row.count} />
               </span>
               <span>{fill(t.contributions.filed, { when: when(row.createdAt) })}</span>
-              <Link href={localeHref(lang, wording.editHref)} className="underline underline-offset-[3px]">
+              <Link href={localeHref(place, wording.editHref)} className="underline underline-offset-[3px]">
                 {source === "readables" ? t.corrections.openPage : t.corrections.openLine}
               </Link>
             </div>
@@ -455,20 +504,6 @@ export default function CorrectionTable({
                   {t.common.cancel}
                 </button>
               </div>
-            ) : null}
-            {dropping ? (
-              <DropReasons
-                reasons={correctionDropReasons(langName(lang))}
-                disabled={hold}
-                onPick={(why) => {
-                  void resolve(row.id, "rejected", { reason: why }).then((ok) => {
-                    if (!ok) return;
-                    setDroppingId(null);
-                    setReasonsOf((all) => ({ ...all, [row.id]: why }));
-                  });
-                }}
-                onCancel={() => setDroppingId(null)}
-              />
             ) : null}
           </div>
         );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { useUiText } from "@/components/UiTextProvider";
 import {
   Dialog,
@@ -37,7 +37,7 @@ type Props = {
  */
 export default function ReportDialog({ subject, onClose }: Props) {
   const t = useUiText().catalogue.row;
-  const lang = useLang();
+  const place = usePlace();
   const target = subject ? reportTargetOf(subject.source, subject.line) : null;
 
   // No address means no report: a line the addressing scheme cannot name would arrive in
@@ -45,7 +45,7 @@ export default function ReportDialog({ subject, onClose }: Props) {
   // is the second half of one decision rather than a case anyone should reach.
   if (!subject || !target) return null;
 
-  const detail = detailOf(subject.source, subject.line, undefined, lang);
+  const detail = detailOf(place, subject.source, subject.line);
   const context = [detail.speaker?.name, detail.aside].filter(Boolean).join(" · ");
 
   return (

@@ -22,7 +22,7 @@ import { useUiText } from "@/components/UiTextProvider";
  * one the addon built and a zone report may carry none at all, because its report page is
  * reached with the line already identified.
  */
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import ReportContextFacts from "@/components/reports/ReportContextFacts";
 import { useGameContext } from "@/components/reports/useGameContext";
 import { withLang } from "@/lib/lang";
@@ -50,7 +50,7 @@ export default function ReportForm({
 }) {
   const text = useUiText().reports;
   const t = text.landing;
-  const lang = useLang();
+  const place = usePlace();
   // isPending rather than a bare null check: while the session is still loading, showing
   // the fields and then pulling them out from under a half-typed name is worse than a
   // moment without them.
@@ -67,7 +67,7 @@ export default function ReportForm({
     setError(null);
 
     const data = new FormData(event.currentTarget);
-    const response = await fetch(withLang(lang, "/api/reports"), {
+    const response = await fetch(withLang(place, "/api/reports"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({

@@ -1,12 +1,14 @@
 // Secrets are written only through the SecretBox (Electron's safeStorage) and never returned by config().
 import path from 'node:path'
 import { PlainError } from './errors'
-import type { ContributorConfig, StoreId } from '../shared/types'
+import type { ContributorConfig, ContributorView, StoreId } from '../shared/types'
 import { readJsonFile, writeJsonAtomic } from './state'
 import { t } from './i18n'
 
-
-/** `available` and `seal` can raise the macOS Keychain dialog, so nothing someone signed out triggers may call them. */
+/**
+ * Every call can raise the system's keyring dialog (the macOS Keychain, a Linux Secret Service), so only
+ * signing in, saving a token or a page that needs the session may make one, never the Manager's start.
+ */
 export interface SecretBox {
   available(): boolean
   seal(s: string): string
@@ -23,20 +25,31 @@ export interface UploadRecord {
 
 export const DEFAULT_GAME_VERSIONS = '1.15.9 2.5.6 1.60.1'
 
+export type Account = NonNullable<ContributorView['account']>
+
 interface ContributorFile {
   projects: Record<string, string>
   repo: string
   gameVersions: string
   tokens: Partial<Record<StoreId, string>>
   cookie: string | null
+  /** The account the sealed cookie belongs to, kept in the clear so the start can show it without the keyring. */
+  account?: Account | undefined
 }
+
+type Secret = 'curseforge' | 'github' | 'cookie'
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const DIGITS = /^\d+$/
-const cannotKeep = (): string => t('store.cannotKeep')
 
 function str(v: unknown): string | null {
   return typeof v === 'string' && v !== '' ? v : null
+}
+
+export function parseAccount(body: unknown): Account | null {
+  const { email, adminLangs } = (body ?? {}) as { email?: unknown; adminLangs?: unknown }
+  if (typeof email !== 'string' || !Array.isArray(adminLangs) || !adminLangs.every((l) => typeof l === 'string')) return null
+  return { email, adminLangs: adminLangs as string[] }
 }
 
 /** One pack on another's public project would reach the wrong players, and the other pack would read Live unsent. */
@@ -52,6 +65,11 @@ function refuseSharedProjects(projects: Record<string, string>): void {
 export class ContributorStore {
   private readonly file: string
   private readonly uploadsFile: string
+  /**
+   * Each secret as this run knows it, so the keyring is asked once a run. `sealed: null` is one held for this
+   * run only, with no keyring to keep it in; `value: null` is a refused opening, not asked again until retried.
+   */
+  private readonly secrets = new Map<Secret, { sealed: string | null; value: string | null }>()
 
   constructor(
     dataPath: string,
@@ -81,27 +99,52 @@ export class ContributorStore {
       repo: typeof r.repo === 'string' ? r.repo : '',
       gameVersions: str(r.gameVersions) ?? DEFAULT_GAME_VERSIONS,
       tokens,
-      cookie: str(r.cookie)
+      cookie: str(r.cookie),
+      account: parseAccount(r.account) ?? undefined
     }
   }
 
-  requireBox(): void {
-    if (!this.box.available()) throw new PlainError(cannotKeep())
-    // A refused system dialog may pass the check above. Found only at the real seal, that is after the password has left.
-    try {
-      this.box.seal('probe')
-    } catch {
-      throw new PlainError(cannotKeep())
-    }
-  }
-
-  private openSealed(sealed: string | null | undefined): string | null {
-    if (!sealed) return null
-    try {
-      return this.box.open(sealed) || null
-    } catch {
+  /** An empty value forgets the secret. Null without a usable keyring: signing in must not depend on one. */
+  private keep(key: Secret, value: string): string | null {
+    if (value === '') {
+      this.secrets.delete(key)
       return null
     }
+    let sealed: string | null = null
+    try {
+      if (this.box.available()) sealed = this.box.seal(value)
+    } catch {
+      sealed = null
+    }
+    this.secrets.set(key, { sealed, value })
+    return sealed
+  }
+
+  private read(key: Secret, sealed: string | null): string | null {
+    const known = this.secrets.get(key)
+    if (known && known.sealed === sealed) return known.value
+    if (!sealed) return null
+    let value: string | null
+    try {
+      value = this.box.open(sealed) || null
+    } catch {
+      value = null
+    }
+    this.secrets.set(key, { sealed, value })
+    return value
+  }
+
+  private has(key: Secret, sealed: string | null | undefined): boolean {
+    const known = this.secrets.get(key)
+    return Boolean(sealed) || (known?.sealed === null && known.value !== null)
+  }
+
+  retryRefused(): void {
+    for (const [key, known] of this.secrets) if (known.value === null) this.secrets.delete(key)
+  }
+
+  forgetsOnQuit(): boolean {
+    return [...this.secrets.values()].some((s) => s.sealed === null && s.value !== null)
   }
 
   config(): ContributorConfig {
@@ -110,8 +153,8 @@ export class ContributorStore {
       projects: f.projects,
       repo: f.repo,
       gameVersions: f.gameVersions,
-      hasCfToken: Boolean(f.tokens.curseforge),
-      hasGhToken: Boolean(f.tokens.github)
+      hasCfToken: this.has('curseforge', f.tokens.curseforge),
+      hasGhToken: this.has('github', f.tokens.github)
     }
   }
 
@@ -144,31 +187,41 @@ export class ContributorStore {
   setToken(store: StoreId, token: string): void {
     const value = token.trim()
     const f = this.load()
-    if (value === '') delete f.tokens[store]
-    else {
-      this.requireBox()
-      f.tokens[store] = this.box.seal(value)
-    }
+    const sealed = this.keep(store, value)
+    // An older sealed token must not come back at the next start in place of one held for this run.
+    if (sealed) f.tokens[store] = sealed
+    else delete f.tokens[store]
     writeJsonAtomic(this.file, f)
   }
 
   token(store: StoreId): string | null {
-    return this.openSealed(this.load().tokens[store])
+    return this.read(store, this.load().tokens[store] ?? null)
   }
 
+  /** Setting or clearing the session forgets its saved account, which belonged to the old one. */
   setCookie(cookie: string | null): void {
     const value = cookie?.trim() ?? ''
     const f = this.load()
-    if (value === '') f.cookie = null
-    else {
-      this.requireBox()
-      f.cookie = this.box.seal(value)
-    }
+    f.cookie = this.keep('cookie', value)
+    delete f.account
     writeJsonAtomic(this.file, f)
   }
 
   cookie(): string | null {
-    return this.openSealed(this.load().cookie)
+    return this.read('cookie', this.load().cookie)
+  }
+
+  savedAccount(): Account | null {
+    const f = this.load()
+    return f.cookie ? (f.account ?? null) : null
+  }
+
+  /** Only for a session on disk: one held for this run alone is gone at the next start. */
+  saveAccount(account: Account): void {
+    const f = this.load()
+    if (!f.cookie || JSON.stringify(f.account) === JSON.stringify(account)) return
+    f.account = account
+    writeJsonAtomic(this.file, f)
   }
 
   private allUploads(): UploadRecord[] {

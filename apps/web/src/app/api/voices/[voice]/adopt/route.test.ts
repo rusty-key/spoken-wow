@@ -1,13 +1,13 @@
 /**
- * Adopting renames a voice in the caller's account to the slot's name. What is pinned here is
- * that an occupied slot is never silently taken over, and that the occupant is renamed away
- * rather than deleted.
+ * Adopting points the slot at a voice in the caller's account by its id. What is pinned here is
+ * that nothing in the account is renamed, and that only a voice the caller's key reaches is taken.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listAccountVoices, renameVoice, recordClone, recordActivity } = vi.hoisted(() => ({
+const { listAccountVoices, pointVoice, clearPointer, recordClone, recordActivity } = vi.hoisted(() => ({
   listAccountVoices: vi.fn(),
-  renameVoice: vi.fn(async () => {}),
+  pointVoice: vi.fn(async () => {}),
+  clearPointer: vi.fn(async () => {}),
   recordClone: vi.fn(async () => {}),
   recordActivity: vi.fn(async () => {}),
 }));
@@ -26,17 +26,13 @@ vi.mock("@/lib/generation/authz", () => ({
 vi.mock("@/lib/generation/status", () => ({ invalidateStatus: () => {} }));
 vi.mock("@/lib/activity/store", () => ({ recordActivity }));
 vi.mock("@/lib/voices/clones", () => ({ recordClone }));
-vi.mock("@/lib/voices/elevenlabs", () => ({
-  listAccountVoices,
-  renameVoice,
-  isRenamable: (voice: { category: string }) => voice.category !== "premade",
-}));
+vi.mock("@/lib/voices/pointers", () => ({ pointVoice, clearPointer }));
+vi.mock("@/lib/voices/elevenlabs", () => ({ listAccountVoices }));
 
 import { POST } from "./route";
 import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
 
 const SLOT = "spirithealer";
-const CLONE = "spirithealer@deDE";
 
 function adopt(body: unknown) {
   return POST(
@@ -50,57 +46,44 @@ function adopt(body: unknown) {
 
 describe("POST /api/voices/[voice]/adopt", () => {
   beforeEach(() => {
-    renameVoice.mockClear();
+    pointVoice.mockClear();
+    clearPointer.mockClear();
     recordClone.mockClear();
     listAccountVoices.mockResolvedValue([
       { voiceId: "lib1", name: "Grim Sage", category: "professional" },
       { voiceId: "stock1", name: "Roger", category: "premade" },
+      { voiceId: "old", name: "spirithealer@deDE", category: "cloned" },
     ]);
   });
 
-  it("renames the picked voice to the slot's clone name and records it", async () => {
+  it("points the slot at the picked voice for the caller and records it", async () => {
     const response = await adopt({ voiceId: "lib1" });
     expect(response.status).toBe(201);
-    expect(renameVoice).toHaveBeenCalledTimes(1);
-    expect(renameVoice).toHaveBeenCalledWith("lib1", CLONE, { apiKey: "el-key" });
+    expect(pointVoice).toHaveBeenCalledWith({ lang: "deDE", slot: SLOT, voiceId: "lib1", userId: "admin" });
     expect(recordClone).toHaveBeenCalledWith(
       expect.objectContaining({ voice: SLOT, voiceId: "lib1", sampleCount: 0, lang: "deDE" }),
     );
   });
 
-  it("refuses an occupied slot without replace", async () => {
-    listAccountVoices.mockResolvedValue([
-      { voiceId: "lib1", name: "Grim Sage", category: "professional" },
-      { voiceId: "old", name: CLONE, category: "cloned" },
-    ]);
-    expect((await adopt({ voiceId: "lib1" })).status).toBe(409);
-    expect(renameVoice).not.toHaveBeenCalled();
+  it("takes a premade voice, which cannot be renamed", async () => {
+    expect((await adopt({ voiceId: "stock1" })).status).toBe(201);
+    expect(pointVoice).toHaveBeenCalledWith(expect.objectContaining({ voiceId: "stock1" }));
   });
 
-  it("renames the occupant away, never deletes it, when replacing", async () => {
-    listAccountVoices.mockResolvedValue([
-      { voiceId: "lib1", name: "Grim Sage", category: "professional" },
-      { voiceId: "old", name: CLONE, category: "cloned" },
-    ]);
-    expect((await adopt({ voiceId: "lib1", replace: true })).status).toBe(201);
-    expect(renameVoice.mock.calls).toEqual([
-      ["old", `${CLONE} (replaced)`, { apiKey: "el-key" }],
-      ["lib1", CLONE, { apiKey: "el-key" }],
-    ]);
-  });
-
-  it("refuses a premade voice", async () => {
-    expect((await adopt({ voiceId: "stock1" })).status).toBe(400);
-    expect(renameVoice).not.toHaveBeenCalled();
+  it("goes back to the voice named for the slot by dropping the pointer", async () => {
+    expect((await adopt({ voiceId: "old" })).status).toBe(201);
+    expect(clearPointer).toHaveBeenCalledWith({ lang: "deDE", slot: SLOT, userId: "admin" });
+    expect(pointVoice).not.toHaveBeenCalled();
   });
 
   it("refuses a voice that is not in the account", async () => {
     expect((await adopt({ voiceId: "elsewhere" })).status).toBe(404);
+    expect(pointVoice).not.toHaveBeenCalled();
   });
 
-  it("answers an upstream failure when ElevenLabs refuses the rename", async () => {
-    renameVoice.mockRejectedValueOnce(new Error("voice_not_editable"));
+  it("answers an upstream failure when the account cannot be read", async () => {
+    listAccountVoices.mockRejectedValueOnce(new Error("invalid_api_key"));
     expect((await adopt({ voiceId: "lib1" })).status).toBe(UPSTREAM_FAILED);
-    expect(recordClone).not.toHaveBeenCalled();
+    expect(pointVoice).not.toHaveBeenCalled();
   });
 });

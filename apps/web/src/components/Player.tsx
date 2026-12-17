@@ -1,8 +1,7 @@
 "use client";
 
-import { useLang } from "@/components/LangProvider";
+import { usePlace } from "@/components/LangProvider";
 import { withLang } from "@/lib/lang";
-import { forTeam } from "@/lib/teams/view";
 import AudioPlayer from "@/components/AudioPlayer";
 import type { ResultLine } from "@/lib/search";
 
@@ -25,8 +24,6 @@ function downloadName(line: ResultLine): string {
 
 type Props = {
   line: ResultLine | null;
-  /** The slug of another team whose take plays, sent as `team`; null for the visitor's own. */
-  team?: string | null;
   /**
    * The live take: the one regenerated in this session, else the one the search reported.
    *
@@ -40,16 +37,16 @@ type Props = {
   ref: React.RefObject<HTMLAudioElement | null>;
 };
 
-export default function Player({ line, team = null, version, ref }: Props) {
-  const lang = useLang();
+export default function Player({ line, version, ref }: Props) {
+  const place = usePlace();
   return (
     <AudioPlayer
       audioRef={ref}
       src={
         line
           ? withLang(
-              lang,
-              forTeam(`/api/quests/audio/${line.audioPath}${version === undefined ? "" : `?v=${version}`}`, team),
+              place,
+              `/api/quests/audio/${line.audioPath}${version === undefined ? "" : `?v=${version}`}`,
             )
           : undefined
       }

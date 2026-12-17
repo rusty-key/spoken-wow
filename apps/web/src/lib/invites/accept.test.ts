@@ -75,8 +75,8 @@ describe("acceptInvite", () => {
     const { invite, token, user } = await setup();
     expect(await acceptInvite(token, user)).toEqual({ ok: true, lang: "deDE", capabilities: ["edit", "regenerate"] });
     expect(await grantsOf(user.id)).toEqual([
-      { lang: "deDE", capability: "edit" },
-      { lang: "deDE", capability: "regenerate" },
+      { lang: "deDE", capability: "edit", teamKind: "ai" },
+      { lang: "deDE", capability: "regenerate", teamKind: "ai" },
     ]);
     const { rows } = await asSystem.query(`select "grantedBy" from "team_member" where "userId" = $1`, [user.id]);
     expect(rows.map((r) => r.grantedBy)).toEqual([inviter.id, inviter.id]);
@@ -245,7 +245,7 @@ describe("acceptInvite in a language with a second team", () => {
     expect(await acceptInvite(token, user)).toMatchObject({ ok: false, reason: "other-team", lang });
     expect(await teamsOf(user.id)).toEqual([teamA]);
     expect((await grantsOf(user.id)).filter((grant) => grant.lang === lang)).toEqual([
-      { lang, capability: "record" },
+      { lang, capability: "record", teamKind: "ai" },
     ]);
     expect((await lookupInvite(token))?.state).toBe("pending");
   });

@@ -1,12 +1,12 @@
 /** Needs DATABASE_URL and migrations applied. */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { recordActivity } from "@/lib/activity/store";
 import { closeDb } from "@/lib/db";
 import { asTeam } from "@/lib/teams/acting";
-import { asSystem, dropTeam, newTeamIn, ownTeam } from "@/lib/teams/testing";
+import { asSystem, dropLang, dropTeam, newTeamIn, ownTeam, systemRows, uniqueLang } from "@/lib/teams/testing";
 
-import { pendingChanges } from "./pending";
+import { pendingChanges, stagedChanges } from "./pending";
 import { RELEASE_SECTIONS } from "./sections";
 
 const CUTOFF = new Date("2026-11-01T12:00:00Z");
@@ -87,6 +87,20 @@ describe("pendingChanges", () => {
     const pending = await pendingChanges("places", "deDE", CUTOFF);
     expect(pending.changes).toEqual([expect.objectContaining({ file: "pending-test-restored", kind: "restored", version: 1 })]);
     expect(pending.restored).toBe(1);
+  });
+
+  it("counts going back from an imported take that was live at the release", async () => {
+    await take("pending-test-imported", 1, "2026-11-01T09:00:00Z", { team: de.team });
+    await take("pending-test-imported", 2, before, { team: de.team, current: false });
+    for (const [kind, version, at] of [["take.generated", 1, "2026-11-01T09:00:00Z"], ["take.imported", 2, before]] as const) {
+      await asSystem.query(
+        `insert into "activity" ("at", "lang", "kind", "source", "subject", "detail", "teamId")
+         values ($1, 'deDE', $2, 'places', 'pending-test-imported', $3, $4)`,
+        [at, kind, JSON.stringify({ version }), de.team],
+      );
+    }
+    await restored("pending-test-imported", after);
+    expect((await pendingChanges("places", "deDE", CUTOFF)).restored).toBe(1);
   });
 
   it("does not count going back to what was live at the release", async () => {
@@ -223,5 +237,153 @@ describe("pendingChanges", () => {
     );
     const pending = await pendingChanges(section, "deDE", CUTOFF);
     expect(pending.changes).toEqual([expect.objectContaining({ file: "pending-test-each", title: null, text: null })]);
+  });
+});
+
+describe("pendingChanges for a voice actor team", () => {
+  let lang: Awaited<ReturnType<typeof uniqueLang>>;
+  let va = "";
+
+  async function recording(file: string, version: number, at: string, deletedAt: string | null = null) {
+    await asSystem.query(
+      `insert into "recording" ("teamId", "source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes",
+                                "durationSec", "credit", "createdAt", "deletedAt")
+       values ($1, 'quests', $2, $3, $4, $5, 'ogg', $6, 1, 1, 'Ada', $7, $8)`,
+      [va, lang, file, `q:${file}:accept`, version, `${version}.ogg`, at, deletedAt],
+    );
+  }
+
+  const pending = (since: Date | null, options: Parameters<typeof pendingChanges>[3] = {}) =>
+    asTeam(lang, va, () => pendingChanges("quests", lang, since, options));
+
+  beforeEach(async () => {
+    lang = await uniqueLang();
+    va = await newTeamIn(lang, false, "pending-va", "va");
+  });
+
+  afterEach(async () => {
+    try {
+      await asSystem.query(`delete from "release_run" where "teamId" = $1`, [va]);
+      await asSystem.query(`delete from "recording" where "teamId" = $1`, [va]);
+      await dropTeam(va);
+    } finally {
+      await dropLang(lang);
+    }
+  });
+
+  it("counts every live recording when nothing was released yet", async () => {
+    await recording("one", 1, before);
+    await recording("two", 1, after);
+    const view = await pending(null);
+    expect(view.count).toBe(2);
+    expect(view.changes.map((c) => [c.file, c.lineId, c.version, c.kind]).sort()).toEqual([
+      ["one", "q:one:accept", 1, "new"],
+      ["two", "q:two:accept", 1, "new"],
+    ]);
+  });
+
+  it("counts recordings made since the release, and an older one live again since its newer one was deleted", async () => {
+    await recording("old", 1, before);
+    await recording("new", 1, after);
+    await recording("back", 1, "2026-11-01T09:00:00Z");
+    await recording("back", 2, before, after);
+    await recording("gone-before", 1, "2026-11-01T09:00:00Z");
+    await recording("gone-before", 2, "2026-11-01T10:00:00Z", before);
+    await recording("dropped", 1, after, "2026-11-02T10:00:00Z");
+    const view = await pending(CUTOFF);
+    expect(view.changes.map((c) => [c.file, c.version, c.kind, c.current]).sort()).toEqual([
+      ["back", 1, "restored", null],
+      ["new", 1, "new", null],
+    ]);
+    expect(view.restored).toBe(1);
+  });
+
+  it("counts a file whose only recording was deleted since the release", async () => {
+    await recording("only", 1, before, after);
+    const view = await pending(CUTOFF);
+    expect(view.changes).toEqual([expect.objectContaining({ file: "only", lineId: "q:only:accept", version: 1, kind: "restored" })]);
+    expect(view.changes[0].at).toBe(new Date(after).toISOString());
+    expect([view.count, view.restored]).toEqual([1, 1]);
+  });
+
+  it("up to a moment, counts the recording live then", async () => {
+    await recording("late", 1, after);
+    await recording("late", 2, "2026-11-04T00:00:00Z");
+    const view = await pending(CUTOFF, { until: new Date("2026-11-03T00:00:00Z") });
+    expect(view.changes).toEqual([expect.objectContaining({ file: "late", version: 1, current: 2 })]);
+  });
+
+  it("leaves out takes the team holds, which its packs never ship", async () => {
+    await asSystem.query(
+      `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "createdAt", "teamId")
+       values ('quests', $1, 'stray', 'q:stray:accept', 1, true, 'generated', 1, $2, $3)`,
+      [lang, after, va],
+    );
+    try {
+      expect((await pending(CUTOFF, { list: false })).count).toBe(0);
+    } finally {
+      await asSystem.query(`delete from "take" where "teamId" = $1`, [va]);
+    }
+  });
+
+  it("leaves out the text of a line whose new recording already counts", async () => {
+    await recording("both", 1, after);
+    const edit = (line: string) =>
+      asSystem.query(
+        `insert into "activity" ("at", "lang", "kind", "source", "subject", "lineId", "detail", "teamId")
+         values ($1, $2, 'text.edited', 'quests', $3, $3, '{}', $4)`,
+        ["2026-11-02T08:00:00Z", lang, line, va],
+      );
+    // A difference: the ignores migration 0050 seeded in every language fall after CUTOFF.
+    const start = (await pending(CUTOFF, { list: false })).textChanges;
+    await edit("q:both:accept");
+    await edit("q:silent:accept");
+    const view = await pending(CUTOFF, { list: false });
+    expect([view.count, view.textChanges - start]).toEqual([1, 1]);
+  });
+
+  it("lists a staged version's recordings that players do not have", async () => {
+    await recording("kept", 1, before);
+    await recording("changed", 1, before);
+    await recording("changed", 2, after, "2026-11-03T00:00:00Z");
+    const run = async (takes: Record<string, { version: number; sha256: null }>, startedAt: string) =>
+      (
+        await systemRows<{ id: string }>(
+          `insert into "release_run" ("teamId", "section", "lang", "state", "stage", "staged", "takes", "version", "startedAt")
+           values ($1, 'quests', $2, 'awaiting_review', true, '{"packs":{},"languages":{}}', $3, '1.0.0', $4) returning "id"`,
+          [va, lang, JSON.stringify(takes), startedAt],
+        )
+      )[0].id;
+    const had = await run({ kept: { version: 1, sha256: null }, changed: { version: 1, sha256: null } }, before);
+    // Built after v2 of "changed" was deleted, so it ships v1 again: put back, not new.
+    const staged = await run({ kept: { version: 1, sha256: null }, changed: { version: 2, sha256: null } }, "2026-11-02T12:00:00Z");
+    const restoredRun = await run({ kept: { version: 1, sha256: null }, changed: { version: 1, sha256: null } }, "2026-11-04T00:00:00Z");
+    const view = (id: string) =>
+      asTeam(lang, va, () => stagedChanges("quests", lang, id, had, { since: CUTOFF, until: new Date("2026-11-05T00:00:00Z") }));
+    expect((await view(staged)).changes).toEqual([
+      expect.objectContaining({ file: "changed", lineId: "q:changed:accept", version: 2, kind: "new" }),
+    ]);
+    expect((await view(restoredRun)).changes).toEqual([]);
+  });
+
+  it("lists a file players have that a staged version leaves out, its only recording deleted", async () => {
+    await recording("only", 1, before, after);
+    const run = async (takes: Record<string, { version: number; sha256: null }>, startedAt: string) =>
+      (
+        await systemRows<{ id: string }>(
+          `insert into "release_run" ("teamId", "section", "lang", "state", "stage", "staged", "takes", "version", "startedAt")
+           values ($1, 'quests', $2, 'awaiting_review', true, '{"packs":{},"languages":{}}', $3, '1.0.0', $4) returning "id"`,
+          [va, lang, JSON.stringify(takes), startedAt],
+        )
+      )[0].id;
+    const had = await run({ only: { version: 1, sha256: null } }, before);
+    const staged = await run({}, "2026-11-03T00:00:00Z");
+    const view = await asTeam(lang, va, () =>
+      stagedChanges("quests", lang, staged, had, { since: CUTOFF, until: new Date("2026-11-05T00:00:00Z") }),
+    );
+    expect(view.changes).toEqual([
+      expect.objectContaining({ file: "only", lineId: "q:only:accept", version: 1, kind: "restored", at: new Date(after).toISOString() }),
+    ]);
+    expect(view.count).toBe(1);
   });
 });

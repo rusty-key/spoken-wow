@@ -10,7 +10,9 @@ import {
   cancelQueued,
   claimNext,
   lastDoneRuns,
+  iconChangedSections,
   lastReleasedAt,
+  recordIcon,
   latestPackVersions,
   packReleases,
   recentRuns,
@@ -50,6 +52,13 @@ describe("release runs", () => {
     const second = await startRun("places", "deDE", user.id, { bump: "minor" });
     expect(second).toMatchObject({ state: "queued", bump: "minor", kind: "release", stage: false, teamId: de.team });
     expect((await activeRun())?.id).toBe(first.id);
+  });
+
+  it("keeps a press's notes for the job, and none when it wrote none", async () => {
+    const noted = await startRun("quests", "frFR", user.id, { notes: "**Nouveau :** la Marche de l'Ouest" });
+    expect((await runById(noted.id))?.notes).toBe("**Nouveau :** la Marche de l'Ouest");
+    const plain = await startRun("places", "deDE", user.id);
+    expect(plain.notes).toBeNull();
   });
 
   it("refuses a second press that may not queue, naming the first even when it is another team's", async () => {
@@ -176,6 +185,35 @@ describe("release runs", () => {
     const released = await lastReleasedAt("deDE");
     expect([...released.keys()].sort()).toEqual(["places", "quests"]);
     expect(released.get("quests")?.getTime()).toBe(done.createdAt.getTime());
+  });
+
+  it("records the icon a run builds with, and counts a section whose icon players lack", async () => {
+    const icon = (fill: number) => Buffer.alloc(18 + 64 * 64 * 4, fill);
+    const setIcon = (section: string, tga: Buffer) =>
+      asSystem.query(
+        `insert into "pack_icon" ("teamId", "lang", "section", "tga") values ($1, 'deDE', $2, $3)
+         on conflict ("teamId", "lang", "section") do update set "tga" = excluded."tga"`,
+        [de.team, section, tga],
+      );
+    try {
+      expect(await iconChangedSections("deDE")).toEqual([]);
+      await setIcon("places", icon(1));
+      expect(await iconChangedSections("deDE")).toEqual(["places"]);
+
+      const run = await startRun("places", "deDE", user.id);
+      expect(await recordIcon(run)).toEqual(icon(1));
+      // Set while the run builds: the run still ships the one it recorded.
+      await setIcon("places", icon(2));
+      await updateRun(run.id, { state: "done", version: "1.0.1" });
+      expect(await iconChangedSections("deDE")).toEqual(["places"]);
+
+      await setIcon("places", icon(1));
+      expect(await iconChangedSections("deDE")).toEqual([]);
+      await asSystem.query(`delete from "pack_icon" where "teamId" = $1`, [de.team]);
+      expect(await iconChangedSections("deDE")).toEqual(["places"]);
+    } finally {
+      await asSystem.query(`delete from "pack_icon" where "teamId" = $1`, [de.team]);
+    }
   });
 
   it("keeps a run to its own language's team, and names it by slug for the job", async () => {

@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import Link from "@/components/LocaleLink";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useUiText } from "@/components/UiTextProvider";
+import { localeHref, type Lang } from "@/lib/lang";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import { requestLangName as label } from "@/lib/teams/branch-text";
@@ -69,7 +70,7 @@ export default function TeamRequestList({ initial }: { initial: TeamRequest[] })
               </Button>
             )}
             {request.state === "approved" && (
-              <Link href={`/admin?lang=${request.lang}`} className="text-foreground underline underline-offset-2">
+              <Link href={localeHref(request.lang as Lang, "/admin")} className="text-foreground underline underline-offset-2">
                 {fill(t.openInAdmin, { name: label(request) })}
               </Link>
             )}

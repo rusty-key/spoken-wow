@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import { BarksExplorer } from "@/components/barks/BarksExplorer";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
 import { barkCatalogue, barkTypes } from "@/lib/barks/catalogue";
-import { pageLang } from "@/lib/lang-server";
-import { teamView } from "@/lib/teams/viewing";
-import { viewKey } from "@/lib/teams/view";
+import { requireBackstage } from "@/lib/backstage";
+import { pageLang, pageTeam } from "@/lib/lang-server";
+import { aiAllowedIn } from "@/lib/teams/kind";
 
 export const metadata: Metadata = { title: "Barks · Spoken" };
 
@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
+  await requireBackstage(lang);
   const types = barkTypes(await barkCatalogue(lang));
   if (types.length === 0) {
     return (
@@ -26,13 +27,13 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
       </AudioPage>
     );
   }
-  // The acting team's own takes only: barks offer no other team's view.
-  const view = await teamView(lang, null);
+  // A new team starts a fresh explorer: the router would keep one team's rows under the other's address.
+  const team = await pageTeam(lang);
   return (
     <AudioPage lang={lang} section="barks">
       {/* Suspense is required: Explorer calls useSearchParams(). */}
       <Suspense>
-        <BarksExplorer key={viewKey(view)} types={types} {...view} />
+        <BarksExplorer key={team ?? ""} types={types} ai={await aiAllowedIn(lang)} />
       </Suspense>
     </AudioPage>
   );

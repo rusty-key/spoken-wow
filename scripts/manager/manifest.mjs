@@ -80,14 +80,23 @@ export function buildManifest({ packId, rev, requires, files }) {
 }
 
 // A line's clip, whatever its format and whether whole or cut into sentence pieces (<stem>/01.ogg).
-const clipStem = (path) => path.replace(/\.(mp3|ogg)$/i, "").replace(/\/\d{2}$/, "");
+// Ids are never zero-padded, so only a folder holding 01 is cut into pieces; Sounds/14.ogg is a whole line.
+function clipStems(files) {
+  const cut = new Set(files.map((f) => /^(.+)\/01\.(mp3|ogg)$/i.exec(f.path)?.[1]));
+  return (path) => {
+    const piece = /^(.+)\/\d{2,}\.(mp3|ogg)$/i.exec(path);
+    return piece && cut.has(piece[1]) ? piece[1] : path.replace(/\.(mp3|ogg)$/i, "");
+  };
+}
 
 // `lost` leaves out lines that come back in another shape: a pack moving from MP3 to Ogg, or
 // to sentence pieces, removes those paths yet loses no line, and the removal guard would refuse it.
 export function diffFiles(before, after) {
   const old = new Map(before.map((f) => [f.path, f.sha256]));
   const now = new Map(after.map((f) => [f.path, f.sha256]));
-  const stems = new Set(after.map((f) => clipStem(f.path)));
+  const stemAfter = clipStems(after);
+  const stemBefore = clipStems(before);
+  const stems = new Set(after.map((f) => stemAfter(f.path)));
   let added = 0, changed = 0, removed = 0, lost = 0;
   for (const [p, sha] of now) {
     if (!old.has(p)) added++;
@@ -96,7 +105,7 @@ export function diffFiles(before, after) {
   for (const p of old.keys()) {
     if (now.has(p)) continue;
     removed++;
-    if (!stems.has(clipStem(p))) lost++;
+    if (!stems.has(stemBefore(p))) lost++;
   }
   return { added, changed, removed, lost, same: added + changed + removed === 0 };
 }

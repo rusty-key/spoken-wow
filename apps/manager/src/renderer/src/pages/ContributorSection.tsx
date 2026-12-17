@@ -70,6 +70,7 @@ export function ContributorSection(): ReactNode {
       }
     >
       <p className="settings-text">{S.contributor.signedInAs(view.account.email)}</p>
+      {view.forgetsOnQuit && <p className="muted">{S.contributor.forgetsOnQuit}</p>}
       {error && <p className="text-error" role="alert">{error}</p>}
       {releaseAvailable(view) ? (
         <p className="contrib-gap">

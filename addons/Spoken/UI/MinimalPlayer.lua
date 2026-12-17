@@ -122,7 +122,7 @@ function MinimalPlayer:Initialize(original)
     self.controls:SetPoint("RIGHT", content, "TOPRIGHT", 0, -(NAME_HEIGHT + TITLE_HEIGHT) / 2)
     self.pauseButton = Actions.PauseButton(self.controls, function() return self:HasClip() end,
         function() self:UpdateControls() end)
-    -- Shown by ConfigureActions, for a line kept as pieces.
+    -- Hidden until a line kept as pieces is shown: on any other it would only stop.
     self.pauseButton:Hide()
     self.play = Actions.StopButton(self.controls, function() return self:HasClip() end,
         function() self:UpdateControls() end)
@@ -142,7 +142,7 @@ function MinimalPlayer:Initialize(original)
     self.title:SetPoint("RIGHT", self.controls, "LEFT", -CONTROLS_CLEAR, 0)
     self.title.text = Font(self.title, 12, unpack(Actions.TITLE_COLOR))
     self.stopped = Font(self.title, 12, .62, .58, .46)
-    self.stopped:SetText(format("· (%s)", L.SUBTITLE_STOPPED))
+    self.stopped:SetText(format(SEPARATOR .. " (%s)", L.SUBTITLE_STOPPED))
     self.stopped:Hide()
     self.count = Font(self.title, 12, .62, .58, .46)
     self.count:Hide()

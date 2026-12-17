@@ -7,6 +7,7 @@ import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
 import { IconAlert } from '../components/Icons'
 import { PackRow } from '../components/PackRow'
+import { singlePlan } from '../pack-plan'
 import { formatBytes } from '../format'
 import { useGame, useLanguageName, useStore } from '../store'
 import { COMMUNITY_README_URL, S } from '../strings'
@@ -222,10 +223,9 @@ function CommunityRow({ pack, gameId }: { pack: CommunityPack; gameId: string })
   return (
     <PackRow
       gameId={gameId}
-      productId={`community/${pack.id}`}
       writable={game?.writable ?? false}
       blockedReason={blocked}
-      released
+      plan={singlePlan(`community/${pack.id}`, status, true)}
       title={pack.title}
       text={`${S.community.by(pack.author)} · ${languageName(pack.lang)} · ${S.voices.sections[pack.section].title}`}
     >
