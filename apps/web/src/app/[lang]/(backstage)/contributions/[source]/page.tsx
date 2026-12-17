@@ -402,10 +402,8 @@ export default async function Page({
         const readers = judgeReaderWords(row, copies.get(row.id) ?? []);
         const envelope = parseEnvelope(row.raw);
         const classQuest = envelope.ok ? classQuestOf(envelope.value) : null;
-        return [
-          row.id,
-          { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale, readers, classQuest }), english: englishOf(row) },
-        ];
+        const english = englishOf(row);
+        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, readers, classQuest }), english }];
       }),
     );
   }

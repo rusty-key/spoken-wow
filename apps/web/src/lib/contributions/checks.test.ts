@@ -45,6 +45,11 @@ describe("checkLine", () => {
     expect(checkLine({ text: "Danke, Paladin.", english: "Thank you, $c.", locale: "deDE" }).findings).toHaveLength(1);
   });
 
+  it("notes a class quest only where the line misses the English $C", () => {
+    const check = checkLine({ text: "부품을 가져오시오.", english: "Bring me the parts.", locale: "koKR", classQuest: "성기사" });
+    expect(check.findings).toEqual([]);
+  });
+
   it("flags a placeholder English does not have", () => {
     expect(de("Danke, $N.", "Thank you.").findings[0].message).toMatch(/has \$N, which the English line does not/);
   });

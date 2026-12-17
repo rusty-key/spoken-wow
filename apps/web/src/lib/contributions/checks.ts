@@ -128,6 +128,7 @@ export function checkLine({
   }
 
   let fix: LineCheck["fix"];
+  let classMissing = false;
   if (english) {
     const have = slotsOf(text);
     // A gender branch can hold a placeholder on one side only: the sent line, one side already
@@ -156,6 +157,7 @@ export function checkLine({
         message: `English has the player's ${SLOT_WORDS[missing[0]]} ($${missing[0]}); this line has their ${SLOT_WORDS[extra[0]]} (${removed}).`,
       });
     } else {
+      classMissing = missing.includes("C");
       for (const slot of missing) {
         findings.push({
           tone: "fix",
@@ -175,9 +177,8 @@ export function checkLine({
     tone: "info",
     message: sentence(cueHint(cue)),
   }));
-  // Also beside the verdict: a class quest's class word is kept as written whatever the reviewer
-  // decides, so the note only says why the line may name a class where English has $C.
-  if (classQuest) {
+  // Intake keeps a class quest's class word, so a missing $C there is no fault of the sender.
+  if (classQuest && classMissing) {
     cues.push({ tone: "info", message: `Class quest: only ${classQuest} characters can take it, so the class is kept as written.` });
   }
 
