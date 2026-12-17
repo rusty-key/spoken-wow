@@ -300,8 +300,8 @@ function Contribute:ReplaceWord(text, word, token, strict)
     return table.concat(out)
 end
 
---- Whether `word` holds a Han character. A name written in Han takes the strict boundary, so a
---- one-character Forever main name ("风 木") does not take 风 out of 暴风城.
+--- A name in Han takes the strict boundary, so a one-character Forever main name ("风 木") does not
+--- take 风 out of 暴风城.
 local function HasHan(word)
     for i = 1, len(word) do
         local point = CodePointAt(word, i)
@@ -421,26 +421,26 @@ end
 --- The text with this character's name, class and race put back as the game's own tokens, for
 --- the keys a line is kept and named under: the same gossip line or page read on two characters is
 --- one. Not what is sent: the site puts the tokens back in the text (ReaderFields).
----@param strict boolean|nil  a class or race takes the strict boundary; a Han name takes its own
----                           (HasHan), and a Latin name stays loose
+---@param strict boolean|nil  a class or race takes the strict boundary; a Han name always does
 function Contribute:Detemplate(text, strict)
     local swaps = {}
-    local function add(word, token, words)
+    local function add(word, token, wordStrict)
         if type(word) == "string" and word ~= "" then
-            swaps[#swaps + 1] = { word, token, words }
+            swaps[#swaps + 1] = { word, token, wordStrict }
         end
     end
-    local function addCased(word, upper, lower, words)
-        add(word, upper, words)
+    local function addCased(word, upper, lower, wordStrict)
+        add(word, upper, wordStrict)
         if type(word) == "string" and string.lower(word) ~= word then
-            add(string.lower(word), lower, words)
+            add(string.lower(word), lower, wordStrict)
         end
     end
 
     local reader = Reader()
     -- Whole or by one part of it, as written or in capitals: a page greets its reader "GRIMBALOR,".
+    local hanName = type(reader.name) == "string" and HasHan(reader.name)
     for _, word in ipairs(self:NameWords(reader.name)) do
-        add(word, "$N", HasHan(word))
+        add(word, "$N", hanName)
     end
     addCased(reader.class, "$C", "$c", strict)
     addCased(reader.classMale, "$C", "$c", strict)

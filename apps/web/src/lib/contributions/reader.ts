@@ -68,10 +68,7 @@ function isHangul(point: number | undefined): boolean {
 }
 
 function hasHan(word: string): boolean {
-  for (const ch of word) {
-    if (inRanges(ch.codePointAt(0) ?? 0, HAN)) return true;
-  }
-  return false;
+  return [...word].some((ch) => inRanges(ch.codePointAt(0) as number, HAN));
 }
 
 /**
@@ -201,9 +198,9 @@ function swapsOf(fields: Record<string, string>, tokens: boolean, strict = false
     const lowered = word.toLowerCase();
     if (lowered !== word) swaps.push({ word: lowered, token: swapped ? lower : lowered, kind, strict: glued });
   };
-  for (const word of nameWords(readerFact(fields, NAME))) {
-    swaps.push({ word, token: "$N", kind: "name", strict: hasHan(word) });
-  }
+  const name = readerFact(fields, NAME);
+  const hanName = name !== undefined && hasHan(name);
+  for (const word of nameWords(name)) swaps.push({ word, token: "$N", kind: "name", strict: hanName });
   // A locale that names a class by gender ("Kriegerin") may write the other form.
   const classSwapped = tokens && !isClassQuest(fields);
   for (const key of ["readerClass", "readerClassMale", "readerClassFemale"]) {
