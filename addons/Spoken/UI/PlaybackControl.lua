@@ -3,14 +3,12 @@ setfenv(1, SpokenEnv)
 -- Voice Only draws no window; without these the queue has only keybinds.
 PlaybackControl = {}
 
-local ART = [[Interface\AddOns\Spoken\Textures\]]
--- Shipped with Spoken: the Classic clients list the retail parchment atlases without their art.
-local PARCHMENT = ART .. "MinimalParchment"
-local BUTTON_SIZE = 28
-local GAP = 6
--- Inside the dialog border's 7 px inset, with room for its corners.
-local PAD_X, PAD_Y = 14, 12
-local PROGRESS_GAP = 5
+-- The subtitles' buttons, band and fades, so the two styles that show no window look alike.
+local BAND = [[Interface\AddOns\Spoken\Textures\SubtitleBand]]
+local BUTTON_SIZE, GAP = 24, 4
+local BAND_PAD_X, BAND_PAD_Y = 28, 14
+local PROGRESS_GAP = 6
+local FADE_IN, FADE_OUT = .6, .5
 
 --- The player's settings, or the defaults: AceDB strips a subtable holding only defaults at
 --- PLAYER_LOGOUT, and the frame goes on updating while the UI is torn down after that.
@@ -33,26 +31,32 @@ function PlaybackControl:Chosen()
     return Addon:PlayerStyle() == "none" and self:IsOn()
 end
 
---- The buttons in a row, Report only when the line has it, and the panel sized round them.
+--- The grabber while it can move, the buttons, then Report if the line has it, in a row; the
+--- frame and its band sized round them.
 function PlaybackControl:Layout()
-    local row = { self.previous, self.stop, self.skip, self.stopall }
-    if self.report:IsShown() then table.insert(row, self.report) end
+    local row = {}
+    if not Locked() then table.insert(row, self.mover) end
+    for _, button in ipairs(self.buttons) do table.insert(row, button) end
+    if self.report.action then table.insert(row, self.report) end
+    self.mover:SetShown(not Locked())
+    self.report:SetShown(self.report.action ~= nil)
     local previous
     for _, button in ipairs(row) do
         button:ClearAllPoints()
         if previous then
             button:SetPoint("LEFT", previous, "RIGHT", GAP, 0)
         else
-            button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PAD_X, -PAD_Y)
+            button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, 0)
         end
         previous = button
     end
-    local width = #row * BUTTON_SIZE + (#row - 1) * GAP + 2 * PAD_X
+    local width = #row * BUTTON_SIZE + (#row - 1) * GAP
     local progress = ProgressOn()
     self.progress.track:SetShown(progress)
-    local height = BUTTON_SIZE + 2 * PAD_Y
+    local height = BUTTON_SIZE
     if progress then height = height + PROGRESS_GAP + self.progress.height end
     self.frame:SetSize(width, height)
+    self.band:SetSize(width + 2 * BAND_PAD_X, height + 2 * BAND_PAD_Y)
 end
 
 function PlaybackControl:UpdateProgress()
@@ -69,19 +73,21 @@ end
 function PlaybackControl:Update()
     if not self.frame then return end
     local clip = SoundQueue:GetCurrentSound()
-    local shown = Addon.db ~= nil and Addon:DisplayStyle() == "none" and self:IsOn() and clip ~= nil
+    local wanted = Addon.db ~= nil and Addon:DisplayStyle() == "none" and self:IsOn() and clip ~= nil
         and not Actions.DialogCovers()
-    if not shown and Snap.Active() == self.frame then self:StopDrag() end
-    self.frame:SetShown(shown)
-    if not shown then return end
+    if not wanted and Snap.Active() == self.frame then self:StopDrag() end
+    self.wanted = wanted
+    if wanted then self.frame:Show() end
+    if not self.frame:IsShown() then return end
 
-    local action = Actions:CornerAction(clip)
-    local report = self.report
-    report.action, report.clip = action, clip
-    if action then report.glyph:SetTexture(action.icon) end
-    report:SetShown(action ~= nil)
-
-    self:Layout()
+    -- Kept while it fades out: the row does not change under the pointer as it goes.
+    if wanted then
+        local action = Actions:CornerAction(clip)
+        local report = self.report
+        report.action, report.clip = action, clip
+        if action then report.glyph:SetTexture(action.icon) end
+        self:Layout()
+    end
     self:UpdateControls()
     self:UpdateProgress()
 end
@@ -93,12 +99,27 @@ function PlaybackControl:UpdateControls()
     Actions.SetPausable(self.buttons)
 end
 
+--- In as a line starts and out once the queue is done, eased as the subtitles are.
+function PlaybackControl:Fade(elapsed)
+    local target = self.wanted and 1 or 0
+    local alpha = self.alpha or 0
+    if alpha < target then alpha = math.min(target, alpha + elapsed / FADE_IN)
+    elseif alpha > target then alpha = math.max(target, alpha - elapsed / FADE_OUT) end
+    self.alpha = alpha
+    self.frame:SetAlpha(alpha * alpha * (3 - 2 * alpha))
+    if alpha == 0 and not self.wanted then self.frame:Hide() end
+end
+
 function PlaybackControl:StartDrag()
-    if not Locked() then Snap.Start(self.frame, { locked = Locked }) end
+    if Locked() then return end
+    Actions.HideTipFor(self.mover)
+    Snap.Start(self.frame, { locked = Locked })
 end
 
 function PlaybackControl:StopDrag()
+    if Snap.Active() ~= self.frame then return end
     Snap.Stop()
+    SetCursor(nil)
     if not Locked() then Addon:SaveLayout("PlaybackControl", self.frame) end
 end
 
@@ -109,46 +130,40 @@ function PlaybackControl:Reset()
     self.frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 200)
 end
 
---- The Small Window's paper: parchment, or the rock tiled once per 256 units.
-function PlaybackControl:Dress()
-    local paper = self.paper
-    if Addon:Profile("Frame").MinimalBackground == "dark" then
-        paper:SetTexture(ART .. "MinimalBackground", "REPEAT", "REPEAT")
-        local width, height = self.frame:GetWidth() or 0, self.frame:GetHeight() or 0
-        paper:SetTexCoord(0, math.max(0, width - 14) / 256, 0, math.max(0, height - 14) / 256)
-    else
-        paper:SetTexture(PARCHMENT)
-        paper:SetTexCoord(0, 1, 0, 1)
-    end
-end
-
 function PlaybackControl:Initialize()
     if self.frame then return end
 
-    local frame = CreateFrame("Frame", "SpokenPlaybackControlFrame", UIParent, "BackdropTemplate")
+    local frame = CreateFrame("Frame", "SpokenPlaybackControlFrame", UIParent)
     self.frame = frame
-    -- Its buttons stay round in EllesmereUI's look, as the panel keeps Spoken's own.
+    -- Its buttons stay round in EllesmereUI's look, as the subtitles' do.
     frame.spokenRound = true
     -- Its size is its own, not the windows' Window Size, also when moved onto a host.
     frame.spokenBaseScale = 1
     if not Addon:RestoreLayout("PlaybackControl", frame) then self:Reset() end
     frame:SetClampedToScreen(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function() self:StartDrag() end)
-    frame:SetScript("OnDragStop", function() self:StopDrag() end)
+    frame:SetAlpha(0)
     frame:Hide()
+    frame:SetScript("OnHide", function() self:StopDrag() end)
 
-    frame:SetBackdrop({
-        edgeFile = [[Interface\DialogFrame\UI-DialogBox-Border]], edgeSize = 24,
-        insets = { left = 7, right = 7, top = 7, bottom = 7 },
-    })
-    -- Tiled by hand: the backdrop's own tiling stretches the rock when the panel changes size.
-    local paper = frame:CreateTexture(nil, "BACKGROUND")
-    paper:SetPoint("TOPLEFT", 7, -7)
-    paper:SetPoint("BOTTOMRIGHT", -7, 7)
-    self.paper = paper
-    frame:SetScript("OnSizeChanged", function() self:Dress() end)
+    local band = frame:CreateTexture(nil, "BACKGROUND")
+    band:SetTexture(BAND)
+    band:SetPoint("CENTER")
+    self.band = band
+
+    -- Moved by its grabber, as the subtitles are: the row is all buttons, with no edge to hold.
+    local mover = Actions.RoundButton(frame, 16)
+    Actions.Glyph(mover.glyph, "move")
+    mover:RegisterForDrag("LeftButton")
+    mover:SetScript("OnDragStart", function() self:StartDrag() end)
+    mover:SetScript("OnDragStop", function() self:StopDrag() end)
+    mover:HookScript("OnEnter", function()
+        SetCursor([[Interface\Cursor\UI-Cursor-Move]])
+        GameTooltip:SetOwner(mover, "ANCHOR_TOP")
+        GameTooltip:SetText(L.SUBTITLE_MOVE)
+        GameTooltip:Show()
+    end)
+    mover:HookScript("OnLeave", function() SetCursor(nil) end)
+    self.mover = mover
 
     self.previous = Actions.PreviousButton(frame)
     self.stop = Actions.StopButton(frame, function() return SoundQueue:GetCurrentSound() ~= nil end)
@@ -170,15 +185,13 @@ function PlaybackControl:Initialize()
     end)
     report:Hide()
     self.report = report
-    for _, button in ipairs({ self.previous, self.stop, self.skip, self.stopall, report }) do
+    for _, button in ipairs({ mover, self.previous, self.stop, self.skip, self.stopall, report }) do
         button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-        button:SetFrameLevel(frame:GetFrameLevel() + 2)
     end
 
     local progress = Actions.ProgressBar(frame)
-    progress.track:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD_X, PAD_Y)
-    progress.track:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD_X, PAD_Y)
-    progress.track:SetFrameLevel(frame:GetFrameLevel() + 2)
+    progress.track:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    progress.track:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     self.progress = progress
 
     Callbacks:Register("AUDIO_CHANGED", function() self:Update() end)
@@ -186,11 +199,14 @@ function PlaybackControl:Initialize()
     Actions.WatchDialogs(function() self:Update() end)
     local controlsPoll = 0
     frame:SetScript("OnUpdate", function(_, elapsed)
+        self:Fade(elapsed)
         self:UpdateProgress()
         controlsPoll = controlsPoll + elapsed
         if controlsPoll >= .2 then
             controlsPoll = 0
             self:UpdateControls()
+            -- Lock Position shows or hides the grabber without a callback.
+            if self.wanted and self.mover:IsShown() == Locked() then self:Layout() end
         end
     end)
     self:RefreshConfig()
@@ -201,9 +217,8 @@ function PlaybackControl:RefreshConfig()
     local frame = self.frame
     frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
     Addon:ApplyHost(frame)
+    self.band:SetAlpha(Addon:Profile("Transcript").SubtitleShadow or .5)
     local bronze = Actions.Bronze() or { 1, 1, 1 }
-    frame:SetBackdropBorderColor(bronze[1], bronze[2], bronze[3])
     Actions.TintProgress(self.progress, bronze[1], bronze[2], bronze[3])
-    self:Dress()
     self:Update()
 end

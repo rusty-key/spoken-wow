@@ -808,13 +808,14 @@ local function Build()
     Only(layout:Dropdown(L.OPT_DUI_THEME, nil, { "parchment", "dark" },
         function() return cfg().MinimalBackground end, function(v) cfg().MinimalBackground = v end, refresh,
         function(v) return v == "dark" and L.OPT_DUI_THEME_DARK or L.OPT_DUI_THEME_PARCHMENT end),
-        function() return (Small() and not Ellesmere:On()) or Controls() end)
+        function() return Small() and not Ellesmere:On() end)
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,
-        function(v) transcript().SubtitleShadow = v end, refreshSubtitle)
-    Only(shadow, Subtitles)
-    Requires(shadow, Narrator, L.REASON_NARRATOR)
+        function(v) transcript().SubtitleShadow = v end, function() refreshSubtitle(); PlaybackControl:RefreshConfig() end)
+    -- Voice Only's controls sit on the subtitles' band, words or none.
+    Only(shadow, function() return Subtitles() or Controls() end)
+    Requires(shadow, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     Only(layout:Checkbox(L.OPT_SUBTITLE_NAME, nil,
         function() return transcript().SubtitleName ~= false end,
         function(v) transcript().SubtitleName = v end, function() refreshSubtitle(); Options:UpdateRows() end),
