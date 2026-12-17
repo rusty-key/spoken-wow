@@ -357,5 +357,46 @@ Expect("...stopped, Stop says Replay", Try(function() return M.menuPlay.text:Get
 M:ToggleMenu()
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
+---------------------------------------------------------------- another addon: captions, a button in the row, the frames
+local Spoken = _G.Spoken
+Expect("SetCaptionStyle refuses what is not a table", Spoken:SetCaptionStyle("gold"), false)
+Expect("SetCaptionStyle takes a style", Spoken:SetCaptionStyle({ color = { 1, 0.5, 0 }, lines = 3, highlight = "|cffffd100", shadow = false, junk = 1 }), true)
+Expect("...its shadow off kept off (dark words on a light page)", env.Transcript.style and env.Transcript.style.shadow, false)
+Expect("...the captions drawn that way, only what it knows copied",
+    Try(function() local st = env.Transcript.style
+        return st.color[2] .. " " .. st.lines .. " " .. st.highlight .. " " .. tostring(st.junk) end), "0.5 3 |cffffd100 nil")
+Spoken:SetCaptionStyle(nil)
+Expect("...nil gives Spoken's own look back", env.Transcript.style, nil)
+
+quests:Enqueue(Line("Buttons", "Grull", { REPORT }))
+local setups, clicked = 0, nil
+local spec = { icon = "Interface/Icons/INV_Misc_Book_09", setup = function(b) setups = setups + 1; b.mine = true end,
+    onClick = function(b) clicked = b end }
+Expect("AddPlayerButton refuses what is not a table", Spoken:AddPlayerButton(7), false)
+Expect("AddPlayerButton takes a button", Spoken:AddPlayerButton(spec), true)
+Expect("...the same one twice adds it once", Spoken:AddPlayerButton(spec) and #env.Actions.addonButtons, 1)
+local mine
+for _, child in ipairs({ M.controls:GetChildren() }) do if child.mine then mine = child end end
+Expect("...made in the window's row, set up once", mine ~= nil and setups, 1)
+Expect("...first in the row, before Spoken's own", Try(function()
+    local p, _, _, x = mine:GetPoint(1); return p .. " " .. x end), "LEFT 0")
+Expect("...shown", Try(function() return mine:IsShown() end), true)
+mine:GetScript("OnClick")(mine, "LeftButton")
+Expect("...a click is yours", clicked, mine)
+M:RefreshConfig(env.PlayerFrame)
+Expect("...laid out again, the same button", setups, 1)
+
+local frames = Spoken:GetPlayerFrames()
+Expect("GetPlayerFrames: the window in use while shown", frames.window == M.frame, M.frame:IsShown())
+local told = 0
+local fh = Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() told = told + 1 end)
+env.PlayerFrame:RefreshConfig()
+M.frame:Hide()
+Expect("PLAYER_FRAMES_CHANGED when the window hides", told >= 1, true)
+Expect("...and it is gone from GetPlayerFrames", Spoken:GetPlayerFrames().window, nil)
+M.frame:Show()
+Spoken:UnregisterCallback(fh)
+env.SoundQueue:RemoveAllSoundsFromQueue()
+
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll small window tests passed")

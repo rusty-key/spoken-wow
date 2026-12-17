@@ -316,6 +316,56 @@ function Spoken:SetPlayerHost(frame)
     Addon:SetPlayerHost(frame)
 end
 
+--- Public. The captions drawn your way where you show them (ShowCaptions), or Spoken's own look
+--- with nil: { color = { r, g, b }?, shadow = false?, font = path?, size = n?, lineGap = n?,
+--- lines = n? (the page's lines, which hides the expand button), highlight = "|cff..."? (the word
+--- being read) }. Spoken's own windows set their look again when one of them shows. False for
+--- anything but a table or nil.
+---@param style table?
+---@return boolean
+function Spoken:SetCaptionStyle(style)
+    if style ~= nil and type(style) ~= "table" then return false end
+    local copy
+    if style then
+        local c = style.color
+        copy = {
+            color = type(c) == "table" and { tonumber(c[1]) or 1, tonumber(c[2]) or 1, tonumber(c[3]) or 1 } or nil,
+            font = type(style.font) == "string" and style.font or nil,
+            size = tonumber(style.size), lineGap = tonumber(style.lineGap),
+            lines = tonumber(style.lines) and math.max(1, math.floor(style.lines)) or nil,
+            highlight = type(style.highlight) == "string" and style.highlight or nil,
+        }
+        -- (not `x == false and false or nil`: that is always nil, and the shadow stayed on)
+        if style.shadow == false then copy.shadow = false end
+    end
+    Transcript:SetStyle(copy)
+    return true
+end
+
+--- Public. A round button of yours at the start of the row of buttons of each of Spoken's windows
+--- and of the subtitles, before Spoken's own: { icon = texture, iconCoords = { l, r, t, b }?,
+--- iconSize = n?, onClick = function(button, mouse)?, onEnter = function(button)?,
+--- setup = function(button)? }. One button per row, made as the row is laid out; setup runs once
+--- on each, to add what is yours (a count, a script). A row laid out already gets it the next time.
+---@param spec table
+---@return boolean
+function Spoken:AddPlayerButton(spec)
+    if type(spec) ~= "table" or (spec.icon ~= nil and type(spec.icon) ~= "string" and type(spec.icon) ~= "number") then return false end
+    for _, known in ipairs(Actions.addonButtons) do if known == spec then return true end end
+    table.insert(Actions.addonButtons, spec)
+    if Addon.enabled and PlayerFrame.frame then PlayerFrame:RefreshConfig() end
+    if Subtitle.frame then Subtitle:Update() end
+    return true
+end
+
+--- Public. The player's frames on screen now, each nil while hidden: window (the window in use),
+--- subtitles, menu (the small window's queue menu). The same table on every call: read it, never
+--- change it. PLAYER_FRAMES_CHANGED fires when one of them is shown or hidden.
+---@return table frames
+function Spoken:GetPlayerFrames()
+    return Addon:PlayerFrames()
+end
+
 --- Add a feature addon's rows to Spoken's page, after the narrator style's. build(layout) runs once,
 --- when the page is built or at once if it is: it adds a section and rows to the SpokenLayout, and
 --- may return a function that resets them, which Spoken's Reset Spoken Settings runs. Never called without
@@ -1611,6 +1661,7 @@ end
 --   SOURCE_REGISTERED  (source)
 --   CONTRIBUTE_SETTINGS_CHANGED ()          the hide-Contribute-buttons setting was toggled
 --   REPORT_SETTINGS_CHANGED     ()          the hide-Report-buttons setting was toggled
+--   PLAYER_FRAMES_CHANGED       ()          one of GetPlayerFrames' frames was shown or hidden
 --   VOICE_PACKS_LOADED          ()          Spoken_Quests: the quest and gossip voice packs found at login have loaded
 --   COMPENDIUM_FONT_CHANGED     ()          the Compendium's Text Size changed (Spoken:CompendiumFontSize)
 --   DEVELOPER_REGISTERED        ()          Spoken_Developer registered (Spoken:RegisterDeveloper)

@@ -46,6 +46,7 @@ local PUBLIC = {
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
     "GetQueue", "AddGate", "WordMarks",
     "GetSentences", "HoldAfter", "PlayFromSentence",
+    "SetCaptionStyle", "AddPlayerButton", "GetPlayerFrames",
 }
 do
     local marked, pending = {}, false
@@ -89,6 +90,7 @@ local METHODS = {
     -- frame, settings
     "GetPlayerFrame", "GetSettingsCategory", "OpenSettings", "RefreshPlayer",
     "GetPlayerStyle", "SetPlayerHost", "AddDialogueUISettings",
+    "SetCaptionStyle", "AddPlayerButton", "GetPlayerFrames",
     -- Azeroth's Compendium's Text Size, which Places, Readables and Quests draw their words at
     "CompendiumFontSize", "SetCompendiumFontSize",
     -- the profile a feature addon's own AceDB settings start a new character on
