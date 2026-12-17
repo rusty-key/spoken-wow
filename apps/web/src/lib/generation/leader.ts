@@ -110,20 +110,19 @@ export function startLeader(
     retryMs?: number;
     heartbeatMs?: number;
     live?: () => boolean;
-    drainMs?: number;
+    /** Whether this process has no takes in flight; a leader no longer live keeps the lock until then. */
+    drained?: () => boolean;
   } = {},
 ): Leader {
   const key = options.key ?? QUEUE_LOCK_KEY;
   const live = options.live ?? liveOrSay;
   const retryMs = options.retryMs ?? 5_000;
   const heartbeatMs = options.heartbeatMs ?? 10_000;
-  // As long as pm2's kill_timeout: the in-flight takes of a leader that is no longer live finish
-  // before the lock passes, as they do on a reload.
-  const drainMs = options.drainMs ?? 30_000;
+  const drained = options.drained ?? (() => true);
 
   let client: PoolClient | null = null;
   let leading = false;
-  let drainingSince: number | null = null;
+  let draining = false;
   let stopped = false;
   let timer: NodeJS.Timeout | null = null;
   // Bumped by stop(). A tick that resumes from an await after stop() has landed checks this
@@ -133,7 +132,7 @@ export function startLeader(
 
   async function standDown(): Promise<void> {
     leading = false;
-    drainingSince = null;
+    draining = false;
     if (!client) return;
     const held = client;
     client = null;
@@ -151,8 +150,8 @@ export function startLeader(
         if (!stillOk) {
           await standDown();
         } else if (!live()) {
-          drainingSince ??= Date.now();
-          if (Date.now() - drainingSince >= drainMs) await standDown();
+          draining = true;
+          if (drained()) await standDown();
         }
       } else if (live()) {
         if (!client) client = await db().connect();
@@ -183,7 +182,7 @@ export function startLeader(
   let inFlight: Promise<void> = tick();
 
   return {
-    held: () => leading && drainingSince === null,
+    held: () => leading && !draining,
     async stop() {
       stopped = true;
       generation++;

@@ -12,10 +12,9 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-/** Longer than ecosystem.config.js's kill_timeout, so a worker pm2 is still stopping is not taken for a stray. */
-const SETTLE_MS = 45_000;
-// Longer than kill_timeout too: a stray leading the queue finishes its in-flight takes.
-const TERM_GRACE_MS = 35_000;
+// Every wait runs past the app's kill_timeout: a worker pm2 is still stopping is not taken for a
+// stray, and a stray leading the queue finishes its in-flight takes before SIGKILL.
+const MARGIN_MS = 5_000;
 
 /** The children of pm2's daemon that run `app` and are missing from its process list. */
 export function strays({ app, daemonPid, tracked, processes }) {
@@ -24,9 +23,13 @@ export function strays({ app, daemonPid, tracked, processes }) {
     .map((proc) => proc.pid);
 }
 
-function trackedPids(pm2, app) {
-  const list = JSON.parse(execFileSync(pm2, ["jlist"], { encoding: "utf8" }));
-  return new Set(list.filter((proc) => proc.name === app && proc.pid).map((proc) => proc.pid));
+function pm2List(pm2, app) {
+  const list = JSON.parse(execFileSync(pm2, ["jlist"], { encoding: "utf8" })).filter((proc) => proc.name === app);
+  return {
+    tracked: new Set(list.filter((proc) => proc.pid).map((proc) => proc.pid)),
+    // pm2's own default when the app sets none.
+    killTimeout: list[0]?.pm2_env?.kill_timeout ?? 1_600,
+  };
 }
 
 /** Every process this user can read, with its parent and the pm2 app its environment names. */
@@ -61,23 +64,31 @@ async function main(app) {
   const pm2 = process.env.PM2 || "pm2";
   const home = process.env.PM2_HOME || path.join(os.homedir(), ".pm2");
   const daemonPid = Number(fs.readFileSync(path.join(home, "pm2.pid"), "utf8").trim());
-  const sample = () => strays({ app, daemonPid, tracked: trackedPids(pm2, app), processes: processes() });
+  const sample = () => strays({ app, daemonPid, tracked: pm2List(pm2, app).tracked, processes: processes() });
+  // Each pid checked afresh: one freed by an exited stray may belong to another process by now.
+  const still = (pids) => {
+    const now = sample();
+    return pids.filter((pid) => now.includes(pid));
+  };
+  const waitMs = pm2List(pm2, app).killTimeout + MARGIN_MS;
 
   const first = sample();
   if (first.length === 0) return;
-  await sleep(SETTLE_MS);
-  const found = sample().filter((pid) => first.includes(pid));
+  await sleep(waitMs);
+  const found = still(first);
 
   const stopping = [];
   for (const pid of found) {
     console.log(`pm2-strays: ${app} worker ${pid} is not in pm2's list; stopping it`);
     if (signal(pid, "SIGTERM")) stopping.push(pid);
   }
-  if (stopping.length === 0) return;
-  await sleep(TERM_GRACE_MS);
-  // Sampled again: a pid freed by a stray that exited may already belong to another process.
-  const left = sample();
-  for (const pid of stopping.filter((pid) => left.includes(pid))) signal(pid, "SIGKILL");
+  let left = stopping;
+  const deadline = Date.now() + waitMs;
+  while (left.length > 0 && Date.now() < deadline) {
+    await sleep(1_000);
+    left = still(left);
+  }
+  for (const pid of left) signal(pid, "SIGKILL");
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
