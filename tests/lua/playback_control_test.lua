@@ -67,6 +67,18 @@ env.Callbacks:Fire("REPORT_SETTINGS_CHANGED")
 -- A shadow, not a themed plate: Voice Only is chosen for an empty screen.
 Expect("the controls sit on a soft shadow", Controls.shadow.texture,
     [[Interface\AddOns\Spoken\Textures\PlaybackControlShadow]])
+local function Rim()
+    local c = Controls.rim.vertexColor
+    return string.format("%.2f %.2f %.2f", c[1], c[2], c[3])
+end
+frame.BronzeTint = true
+Controls:RefreshConfig()
+Expect("their ring follows Bronze Border", Rim(), "0.68 0.49 0.25")
+env.PlayerFrame:RefreshConfig()
+Expect("...and keeps its brightness when the round buttons are retinted", Rim(), "0.68 0.49 0.25")
+frame.BronzeTint = false
+Controls:RefreshConfig()
+Expect("without Bronze Border it is silver", Rim(), "0.72 0.72 0.72")
 
 Addon.db.profile.Transcript.SubtitleProgress = true
 Controls:SetProgress(.5)

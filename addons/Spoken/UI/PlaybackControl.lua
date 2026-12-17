@@ -10,6 +10,8 @@ local BUTTON_SIZE = 34
 local RADIUS = 44
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
+-- At full colour the ring outshines the buttons' rims.
+local RING_TINT = .72
 
 -- The buttons a player can hide, in the order Spoken's settings list them. Report has no switch
 -- here: Hide Report Buttons already covers it on every style.
@@ -140,6 +142,11 @@ function PlaybackControl:Initialize()
     shadow:SetTexture(ART .. "PlaybackControlShadow")
     shadow:SetAllPoints()
     self.shadow = shadow
+    -- The progress fills this ring, so it is also the track a line's gold runs along.
+    local rim = frame:CreateTexture(nil, "BORDER")
+    rim:SetTexture(ART .. "PlaybackControlRing")
+    rim:SetAllPoints()
+    self.rim = rim
 
     self.progressSegments = {}
     for index = 1, PROGRESS_SEGMENTS do
@@ -200,5 +207,7 @@ function PlaybackControl:RefreshConfig()
     if not self.frame then return end
     self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
     Addon:ApplyHost(self.frame)
+    local bronze = Actions.Bronze() or { 1, 1, 1 }
+    self.rim:SetVertexColor(bronze[1] * RING_TINT, bronze[2] * RING_TINT, bronze[3] * RING_TINT)
     self:Update()
 end
