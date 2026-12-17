@@ -1061,8 +1061,7 @@ do
     Watch(0.3)
     Expect("...plays on after the close", Spoken:GetCurrent(), gossip)
     Expect("...and the narrator shows it", Watch(1.6), true)
-    -- QUEST_FINISHED while DialogueUI's window stays on the same quest: a late close of the window
-    -- before, or Continue moving from the progress page to the reward page. The game's panels stay
+    -- QUEST_FINISHED while DialogueUI's window stays on the same quest. The game's panels stay
     -- hidden, so the window is the only sign the dialog is still open.
     audio.StopOnAccept = false
     line = Open("QUEST_DETAIL")

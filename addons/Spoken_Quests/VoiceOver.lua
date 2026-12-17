@@ -381,16 +381,12 @@ local function GetVisibleQuestEvent()
     return lastQuestEvent
 end
 
+local QUEST_PANELS = { QUEST_DETAIL = "QuestFrameDetailPanel", QUEST_PROGRESS = "QuestFrameProgressPanel",
+    QUEST_COMPLETE = "QuestFrameRewardPanel" }
+
 -- Replacement quest windows keep the game's panels hidden, so the page they show counts as open.
 local function IsPageOpen(event, windowPage)
-    if event == windowPage then
-        return true
-    elseif event == "QUEST_DETAIL" then
-        return IsFrameVisible(QuestFrameDetailPanel)
-    elseif event == "QUEST_PROGRESS" then
-        return IsFrameVisible(QuestFrameProgressPanel)
-    end
-    return event == "QUEST_COMPLETE" and IsFrameVisible(QuestFrameRewardPanel)
+    return event == windowPage or IsFrameVisible(_G[QUEST_PANELS[event]])
 end
 
 --- Whether `questID`'s own dialog is still open on one of the given pages. QUEST_FINISHED also
