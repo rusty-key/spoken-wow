@@ -3,7 +3,7 @@
  *
  *   cd apps/web
  *   DATABASE_URL=postgres://… npx tsx --conditions=react-server \
- *     scripts/cut-pieces.mts [--dry-run] [--team=<slug> --profile=<profile>] [quests places readables bosses]
+ *     scripts/cut-pieces.mts [--dry-run] [--jobs=<n>] [--team=<slug> --profile=<profile>] [quests places readables bosses]
  *
  * Takes are cut at commit; this cuts the ones committed before that, and any whose cut failed. A
  * take with word times that fit its words is cut at them, any other at its measured pauses. Run it
@@ -29,7 +29,13 @@ if (!process.env.DATABASE_URL) {
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const ahead = await profileOption(args);
-const named = args.filter((arg) => arg !== "--dry-run" && !arg.startsWith("--team=") && !arg.startsWith("--profile="));
+// Takes cut at once. Run from a workstation, each mostly waits on the bucket and the database.
+const jobs = Number(args.find((arg) => arg.startsWith("--jobs="))?.slice("--jobs=".length) ?? 1);
+if (!Number.isInteger(jobs) || jobs < 1) {
+  console.error("--jobs takes a whole number of takes to cut at once, 1 or more");
+  process.exit(2);
+}
+const named = args.filter((arg) => arg !== "--dry-run" && !/^--(team|profile|jobs)=/.test(arg));
 const unknown = named.filter((arg) => !(SOURCES as readonly string[]).includes(arg));
 if (unknown.length) {
   console.error(`not a section: ${unknown.join(", ")}`);
@@ -66,7 +72,7 @@ for (const source of sources) {
     if (dryRun) continue;
     const failed = new Set<string>();
     for (;;) {
-      const round = await cutMissingForPack(source, lang, teamId, BUDGET_MS, failed, ahead?.profile);
+      const round = await cutMissingForPack(source, lang, teamId, BUDGET_MS, failed, ahead?.profile, jobs);
       cut += round.cut;
       console.log(`  ${round.cut} cut`);
       if (round.tried === 0) break;

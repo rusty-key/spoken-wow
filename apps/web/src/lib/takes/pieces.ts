@@ -271,6 +271,7 @@ export async function cutMissingForPack(
   budgetMs: number,
   failed: Set<string> = new Set(),
   profile?: string,
+  jobs = 1,
 ): Promise<{ cut: number; tried: number }> {
   const until = Date.now() + budgetMs;
   profile ??= await profileOf(team);
@@ -300,12 +301,17 @@ export async function cutMissingForPack(
     for (const take of missing) take.shownText ??= texts.get(take.file) ?? null;
   }
   const counts = { cut: 0, tried: 0 };
-  for (const { sha256, ...take } of missing) {
-    if (Date.now() >= until) break;
-    counts.tried++;
-    // As the team: where the language has several, nobody else finds where its take is kept.
-    if (await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }))) counts.cut++;
-    else failed.add(sha256);
-  }
+  const queue = [...missing];
+  // Each take mostly waits on the bucket, the database and the encoder, so `jobs` of them overlap.
+  const worker = async () => {
+    for (let next = queue.shift(); next && Date.now() < until; next = queue.shift()) {
+      const { sha256, ...take } = next;
+      counts.tried++;
+      // As the team: where the language has several, nobody else finds where its take is kept.
+      if (await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }))) counts.cut++;
+      else failed.add(sha256);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker));
   return counts;
 }
