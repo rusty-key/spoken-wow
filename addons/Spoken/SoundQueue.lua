@@ -266,7 +266,6 @@ function SoundQueue:Resumes(clip)
     return clip ~= nil and not clip.textOnly and PieceLengths(clip) ~= nil
 end
 
---- From its first piece again, the next time it plays.
 local function ResetPiece(clip)
     clip.piece, clip.pieceEndsAt = nil, nil
 end

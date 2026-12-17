@@ -967,7 +967,7 @@ function Subtitle:BuildControls()
     controls:SetScript("OnHide", HideControls)
     frame:SetScript("OnHide", HideControls)
 
-    -- self.pause is Stop/Replay; Pause/Resume is self.pauseButton, before it. LayOutControls places them.
+    -- self.pause is Stop/Replay; Pause/Resume is self.pauseButton.
     self.pauseButton = Actions.PauseButton(controls, nil, function() self:UpdateControls() end)
     self.pauseButton:Hide()
     local pause = Actions.StopButton(controls, nil, function() self:UpdateControls() end)
