@@ -167,7 +167,7 @@ function SpokenReadables:RefreshPlayButton()
 end
 
 --- Another addon's window covers the game's book window (Spoken:SetBookButtonsHidden): Play and
---- Open hide until it gives them back.
+--- Open hide until it gives them back or the book window closes.
 function SpokenReadables:HideBookButtons(hidden)
 	self.buttonsHidden = hidden or nil
 	self:RefreshPlayButton()

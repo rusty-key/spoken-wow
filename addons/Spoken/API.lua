@@ -1400,6 +1400,11 @@ function Spoken:RegisterBookReader(reader)
     bookReader = reader
 end
 
+-- A minted book's id is a string (`n{uuid}`), every other book's a number.
+local function IsBookId(book)
+    return type(book) == "number" or type(book) == "string"
+end
+
 --- Public. The page on the game's book window, if Spoken has it: { book = id, page = n, pages = n,
 --- title = string, reading = boolean (a page of this book is queued or speaking) }. A new table each
 --- call. Nil with no book open, a page Spoken does not know, or without Spoken Readables.
@@ -1416,7 +1421,7 @@ end
 --- the book's Play button does from that page. `book` defaults to the one on the game's book
 --- window. Returns how many pages are queued, 0 where nothing can be read.
 ---@param page number
----@param book number?
+---@param book (number|string)?
 ---@return number
 function Spoken:ReadBookFrom(page, book)
     if not bookReader or type(page) ~= "number" then return 0 end
@@ -1424,39 +1429,41 @@ function Spoken:ReadBookFrom(page, book)
         local open = bookReader.Page()
         book = open and open.book
     end
-    if type(book) ~= "number" then return 0 end
+    if not IsBookId(book) then return 0 end
     return tonumber(bookReader.ReadFrom(book, page)) or 0
 end
 
---- Public. The book Spoken knows by `title`, for a book an addon keeps by its title and words (a
---- library): its id for ReadBookFrom, StopBook and IsReadingBook, or nil where Spoken has no such
---- book. Where several books share the title, `firstPage` (the text of its first page) picks the
---- one whose first page begins the same way.
+--- Public. The book Spoken knows by `title`, as the game's book window shows it in the player's
+--- language, for a book an addon keeps by its title and words (a library): its id for
+--- ReadBookFrom, StopBook and IsReadingBook, or nil where Spoken has no such book. Where several
+--- books share the title, `firstPage` (its first page's text as the book window showed it) picks
+--- the one with that page.
 ---@param title string
 ---@param firstPage string?
----@return number?
+---@return (number|string)?
 function Spoken:FindBook(title, firstPage)
     if not (bookReader and bookReader.Find) or type(title) ~= "string" or title == "" then return nil end
     return bookReader.Find(title, type(firstPage) == "string" and firstPage or nil)
 end
 
 --- Public. Whether a page of `book` is queued or speaking.
----@param book number
+---@param book number|string
 ---@return boolean
 function Spoken:IsReadingBook(book)
-    if not bookReader or type(book) ~= "number" then return false end
+    if not bookReader or not IsBookId(book) then return false end
     return bookReader.Reading(book) and true or false
 end
 
 --- Public. Take `book`'s pages out of the queue, or every book's with nil, and nothing else: a
 --- quest line queued too stays.
----@param book number?
+---@param book (number|string)?
 function Spoken:StopBook(book)
-    if bookReader and (book == nil or type(book) == "number") then bookReader.Stop(book) end
+    if bookReader and (book == nil or IsBookId(book)) then bookReader.Stop(book) end
 end
 
 --- Public. Hide Spoken's buttons on the game's book window (Play, Open in the Compendium) while
---- your own window covers it, or give them back with false. Spoken keeps them hidden until then.
+--- your own window covers it, or give them back with false. They come back when the book window
+--- closes, so hide them again each time a book opens.
 ---@param hidden boolean
 function Spoken:SetBookButtonsHidden(hidden)
     if bookReader then bookReader.HideButtons(hidden and true or false) end
