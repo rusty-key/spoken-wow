@@ -774,7 +774,7 @@ function SoundQueue:PlaySound(clip)
     -- A text-only line has nothing to play and leaves the game's dialogue alone.
     local muted = self:IsMuted()
     clip.silent = (clip.textOnly or muted) and true or nil
-    -- A muted line kept as pieces still steps through them, silent, so an unmute plays on from one.
+    -- A muted line kept as pieces still steps through them, silent, so a line mute cut off plays on from its piece.
     local willPlay = (pieces and PlayPiece(clip, clip.piece or 1, channel)) or clip.silent
         or (not pieces and SoundUtils:PlaySound(clip, channel))
     if not willPlay then

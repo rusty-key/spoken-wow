@@ -98,6 +98,14 @@ describe.skipIf(!tools)("cutPieces", () => {
     expect(oggDurationSec(oggs[0]) + oggDurationSec(oggs[1])).toBeGreaterThanOrEqual(6.62);
   });
 
+  it("measures the pauses of a take whose times put every cut out of reach of one", async () => {
+    // Cuts at 4.25 and 8.25 s, 0.65 and 1.05 s past the pauses that end at 3.6 and 7.2 s.
+    const late = [0, 1, 2, 4.5, 5, 6, 8.5, 9, 9.5];
+    const { method, oggs } = await cutPieces(sentences(), { shownText: SAID, wordTimes: late });
+    expect(method).toBe("pauses");
+    expect(oggs).toHaveLength(3);
+  });
+
   it("measures the pauses of a take without them", async () => {
     const { method, oggs } = await cutPieces(sentences(), {});
     expect(method).toBe("pauses");
