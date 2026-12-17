@@ -22,6 +22,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
 - **With Stop When Window Closes on, a quest's progress text keeps reading on the reward page in
   DialogueUI and Immersion.** *([vlex26](https://github.com/vlex26))*
+- **Other addons can take a line out of the queue, and have the gates asked again,** with
+  `Spoken:Remove` and `Spoken:Recheck`. *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can follow, read and stop a book from their own book window or library,** with
   `Spoken:GetBookPage`, `Spoken:ReadBookFrom` and `Spoken:FindBook`. *([Nearyn](https://github.com/Nearyn))*
 
