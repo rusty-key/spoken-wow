@@ -687,10 +687,15 @@ Q:PauseQueue()
 local printed = {}
 local print0 = _G.print
 _G.print = function(text) printed[#printed + 1] = text end
+-- Voice Only with its playback controls off: no button on screen says what to press.
+local frame = env.Addon.db.profile.Frame
+frame.PlaybackControl = frame.PlaybackControl or {}
+frame.PlaybackControl.Enabled = false
 local queued = pcall(function()
     env.Addon:SetPlayerStyle("none")
     quests:Enqueue(H.Clip())
 end)
+frame.PlaybackControl.Enabled = nil
 _G.print = print0
 Expect("...queued without an error", queued, true)
 Expect("a line queued while paused names /sp resume, not Replay",
