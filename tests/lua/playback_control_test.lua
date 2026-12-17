@@ -131,8 +131,35 @@ Controls:Update()
 Expect("...until it closes", Controls.frame:IsShown(), true)
 _G.ImmersionFrame = nil
 
+-- Show Spoken Over DialogueUI puts the windows on DialogueUI's dialog while it hides the interface.
+local host = CreateFrame("Frame")
+function Controls.frame:SetFrameStrata(strata) self.strata = strata end
+Addon:SetPlayerHost(host)
+Expect("a host takes the controls with the windows", Controls.frame:GetParent(), host)
+Controls:RefreshConfig()
+Expect("...above the dialog they sit over", Controls.frame.strata, "FULLSCREEN")
+Addon:SetPlayerHost(nil)
+Expect("...and gives them back", Controls.frame:GetParent(), UIParent)
+Expect("...at their own size", Controls.frame:GetEffectiveScale(), 1)
+
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("they hide when the queue is empty", Controls.frame:IsShown(), false)
+
+-- The chat reminder about a stopped queue is for Voice Only with nothing on screen.
+stub.FireEvent("PLAYER_LOGIN")
+local said = {}
+local realPrint = _G.print
+_G.print = function(text) table.insert(said, text) end
+env.SoundQueue:PauseQueue()
+source:Enqueue(Clip("behind-stop"))
+Expect("the controls show the stop, so chat says nothing", #said, 0)
+env.SoundQueue:RemoveAllSoundsFromQueue()
+frame.PlaybackControl.Enabled = false
+env.SoundQueue:PauseQueue()
+source:Enqueue(Clip("behind-stop-again"))
+_G.print = realPrint
+Expect("...and with them off it reminds", #said, 1)
+frame.PlaybackControl.Enabled = true
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll playback control tests passed")

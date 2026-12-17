@@ -599,6 +599,7 @@ function Addon:SetPlayerHost(host)
     self:ApplyHost(PlayerFrame.frame)
     self:ApplyHost(MinimalPlayer.frame)
     if DialogueUIPlayer then self:ApplyHost(DialogueUIPlayer.frame) end
+    self:ApplyHost(PlaybackControl.frame)
     -- The subtitles go over the host too, and pass its clicks through.
     if Subtitle.frame then
         self:ApplyHost(Subtitle.frame)
@@ -797,14 +798,17 @@ function Addon:Enable()
 end
 
 -- Said the first time a line waits behind a stop with nothing on screen to show it: with voice
--- only, or Show Narrator off for the line, a stopped queue looks like a broken addon. Not for a
+-- only and its controls off, or Show Narrator off for the line, a stopped queue looks like a
+-- broken addon. Not for a
 -- source whose words the game shows itself: its silence is not a missing window.
 local pauseReminded = false
 -- Registered at login, not at load: this file loads before Callbacks.lua does.
 local function WatchPausedQueue()
     Callbacks:Register("CLIP_QUEUED", function(clip)
         if pauseReminded or not SoundQueue:IsPaused() or (clip.source and clip.source.noNarrator) then return end
-        if Addon:PlayerStyle() == "none" or not Addon:ShowsNarrator(clip) then
+        local voiceOnly = Addon:PlayerStyle() == "none"
+        if voiceOnly and PlaybackControl:IsOn() then return end
+        if voiceOnly or not Addon:ShowsNarrator(clip) then
             pauseReminded = true
             print("|cff66bbffSpoken:|r " .. L.STOPPED_REMINDER)
         end

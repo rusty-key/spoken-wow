@@ -1,7 +1,6 @@
 setfenv(1, SpokenEnv)
 
--- Voice Only draws no window, which left its player no buttons for the queue: the keys were the
--- only way to stop or skip a line.
+-- Voice Only draws no window; without these the queue has only keybinds.
 PlaybackControl = {}
 
 local ART = [[Interface\AddOns\Spoken\Textures\]]
@@ -13,7 +12,7 @@ local SURFACE_INSET = 8
 local PROGRESS_SEGMENTS = 48
 local PROGRESS_TEXTURE = ART .. "PlaybackControlProgressSegment"
 local BORDER_TEXTURE = ART .. "PlaybackControlRing"
--- The ring is drawn brighter than the buttons' rims; at full colour it outshone them.
+-- At full colour the ring outshines the buttons' rims.
 local BORDER_TINT = .72
 
 -- The buttons a player can hide, in the order Spoken's settings list them. Report has no switch
@@ -147,12 +146,15 @@ function PlaybackControl:Initialize()
     local frame = CreateFrame("Frame", "SpokenPlaybackControlFrame", UIParent)
     self.frame = frame
     frame.spokenRound = true
+    -- Its size is its own, not the windows' Window Size, also when moved onto a host.
+    frame.spokenBaseScale = 1
     frame:SetSize(FRAME_SIZE, FRAME_SIZE)
     if not Addon:RestoreLayout("PlaybackControl", frame) then self:Reset() end
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
-    -- Only the circle is drawn: the square's corners would swallow clicks on the world.
-    frame:SetHitRectInsets(11, 11, 11, 11)
+    -- Only the circle is drawn: the square's corners would swallow clicks on the world. The buttons
+    -- take their own clicks, so only the drag margin shrinks.
+    frame:SetHitRectInsets(21, 21, 21, 21)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function() self:StartDrag() end)
     frame:SetScript("OnDragStop", function() self:StopDrag() end)
@@ -177,7 +179,7 @@ function PlaybackControl:Initialize()
     self.progressSegments = {}
     for index = 1, PROGRESS_SEGMENTS do
         local segment = frame:CreateTexture(nil, "OVERLAY", nil, -1)
-        -- Not a status-bar atlas: this client does not mask one round, and its square backing showed.
+        -- A status-bar atlas is not masked round on this client and shows a square backing.
         segment:SetTexture(PROGRESS_TEXTURE)
         segment:SetAllPoints()
         segment:SetRotation(-(index - 1) * (2 * math.pi / PROGRESS_SEGMENTS))
@@ -230,7 +232,8 @@ end
 
 function PlaybackControl:RefreshConfig()
     if not self.frame then return end
-    self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata)
+    -- On a host it keeps the host's strata, or it draws under the dialog it sits over.
+    if not self.frame.spokenHosted then self.frame:SetFrameStrata(Addon:Profile("Frame").FrameStrata) end
     self:RefreshBackground()
     self:RefreshTint()
     self:Update()
