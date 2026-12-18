@@ -11,22 +11,25 @@ const MAX_OBSERVATIONS = 12;
 const MAX_FIXES = 6;
 
 /** The What's different findings a reviewer added, checked; kept apart from the note so revise never reads them as wishes. */
-function parseObservations(value: unknown): Observation[] {
+function parseObservations(value: unknown, samples: number): Observation[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.length > MAX_OBSERVATIONS) throw new DesignError(`at most ${MAX_OBSERVATIONS} observations`, 400);
   return value.map((item) => {
-    const { by, note, fixes, adopted, against } = (item ?? {}) as Record<string, unknown>;
+    const { by, note, fixes, adopted, against, position } = (item ?? {}) as Record<string, unknown>;
     if (!JUDGES.includes(by as Judge)) throw new DesignError("an observation is by gemini or claude", 400);
     // Cut, not refused: the models ignore "under 80 characters" at times, and refusing would lose the verdict.
     if (typeof note !== "string" || !note.trim()) throw new DesignError("an observation has a note", 400);
     const kept = Array.isArray(fixes)
       ? fixes.filter((fix): fix is string => typeof fix === "string" && fix.trim() !== "").slice(0, MAX_FIXES).map((fix) => fix.trim().slice(0, MAX_OBSERVATION))
       : [];
+    // Dropped, not refused: a line voiced away since must not cost the whole verdict.
+    const line = typeof position === "number" && Number.isInteger(position) && position >= 0 && position < samples ? position : undefined;
     return {
       by: by as Judge,
       note: note.trim().slice(0, MAX_OBSERVATION),
       ...(kept.length ? { fixes: kept, ...(adopted === true ? { adopted } : {}) } : {}),
       ...(isTakeVersion(against) ? { against } : {}),
+      ...(line === undefined ? {} : { position: line }),
     };
   });
 }
@@ -57,6 +60,6 @@ export function parseReview(body: unknown, design: Pick<Design, "previews" | "sa
     if (!found) continue;
     players.push({ verdict: found.verdict, note: found.note });
   }
-  const observations = parseObservations(input.observations);
+  const observations = parseObservations(input.observations, design.samples.length);
   return { status: input.status, note, bestPreview: (best as number | null | undefined) ?? null, clips, players, observations, userId };
 }
