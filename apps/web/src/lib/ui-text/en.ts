@@ -363,7 +363,6 @@ export const EN = {
       regenerate: "Regenerate",
       generatingAlready: "Generating already",
       edit: "Edit",
-      editTitle: "Edit what this line says out loud",
       report: "Report a problem",
       ignore: "Never voice this line",
       ignored: "Ignored",
@@ -445,7 +444,6 @@ export const EN = {
         replaceSpeakerFor: "Replace the speaker: put another NPC in {name}'s place on this line",
         removeSpeakerFor: "Remove this speaker: take {name} off this line",
         deleteLineFor: "Delete this line: {subject}",
-        editFor: "Edit the spoken text of {subject}",
         /** Places and readables name their subject differently from a quest line. */
         generateForPlace: "Generate {subject}",
         regenerateForPlace: "Regenerate {subject}",
@@ -470,6 +468,15 @@ export const EN = {
       cancel: "Cancel",
       live: "live",
       loading: "Loading…",
+      /** A quest line's original text, which every team in the language voices. */
+      original: {
+        title: "Edit the original text",
+        body:
+          "This is the text every {lang} team voices unless it has an override. Saving marks the audio made from it outdated; nothing is regenerated.",
+        label: "Original text · {npc}",
+        overridden: "Your team has an override on this line, so its audio keeps saying that until you change or revert it.",
+        gone: "This line has changed since the page loaded. Reload the page to edit it.",
+      },
       override: {
         title: "What should this line say?",
         body:

@@ -342,7 +342,6 @@ const ptBR: Dictionary = {
       regenerate: "Regerar",
       generatingAlready: "Já gerando",
       edit: "Editar",
-      editTitle: "Editar o que esta fala diz em voz alta",
       report: "Denunciar um problema",
       ignore: "Nunca dublar esta fala",
       ignored: "Ignorada",
@@ -424,7 +423,6 @@ const ptBR: Dictionary = {
         replaceSpeakerFor: "Trocar o falante: pôr outro NPC no lugar de {name} nesta fala",
         removeSpeakerFor: "Remover este falante: tirar {name} desta fala",
         deleteLineFor: "Excluir esta fala: {subject}",
-        editFor: "Editar o texto falado de {subject}",
         generateForPlace: "Gerar {subject}",
         regenerateForPlace: "Gerar novamente {subject}",
         generateForPage: "Gerar a página {page} de {title}",
@@ -448,6 +446,14 @@ const ptBR: Dictionary = {
       cancel: "Cancelar",
       live: "ao vivo",
       loading: "Carregando…",
+      original: {
+        title: "Editar o texto original",
+        body:
+          "Este é o texto que cada equipe ({lang}) diz enquanto não o sobrescrever. Ao salvar, o áudio dele fica marcado como desatualizado; nada é gerado de novo.",
+        label: "Texto original · {npc}",
+        overridden: "Sua equipe sobrescreveu esta fala: o áudio continua dizendo essa versão até você mudá-la ou voltar ao original.",
+        gone: "Esta fala mudou desde que a página foi carregada. Recarregue a página para editá-la.",
+      },
       override: {
         title: "O que esta fala deve dizer?",
         body:

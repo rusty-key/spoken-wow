@@ -837,16 +837,16 @@ a reload replaces every detection while leaving every verdict (`open`, `fixed`,
 **Some lines cannot be fixed by pronunciation.** `q:1155:accept` is the single letter `x`;
 `q:257:complete` says "adventurerama", because Blizzard wrote `$Nama` and the token
 substitutes to a fixed word. For those a voice maintainer rewrites what the line *says*, with
-the explorer's pencil, in any language: `regenerate` in that language lets them. The explorer
+**Override** in the explorer, in any language: `regenerate` in that language lets them. The explorer
 marks the line **rewritten**. This is also where a line gets its stage directions and one-off
 respellings. An override changes the spoken text only: the filename and every addon lookup key
 derive from the original text, so a rewrite can never rename a file or make the addon miss it.
-A line with no text in that language has nothing to rewrite, and no pencil: a contribution
+A line with no text in that language has nothing to rewrite, and neither action: a contribution
 fills it in.
 
-The original text is a different thing. It changes through imports and accepted corrections,
-which a text maintainer answers, and the team's override stays above it, flagged as
-"original changed since your override" until the team keeps or drops it. A correction accepted
+The original text is a different thing. It changes through imports, and a text maintainer changes it
+by accepting a correction or, outside English, with **Edit** in the explorer. The team's override
+stays above it, flagged as "original changed since your override" until the team keeps or drops it. A correction accepted
 before this was an override, and stays one.
  It also reopens the `invalid-chars` gate — stripping a `$` or a `<>`
 makes an otherwise unvoiceable line voiceable. The one token a rewrite may hold is a

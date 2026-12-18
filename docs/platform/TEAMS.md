@@ -159,8 +159,8 @@ in every team, and the original text only under `text`.
 
 - The **original text** is the shared `quest_line` / `lore_line` / `book_line` / `boss_line` /
   `entity_name` text. It changes through imports (the pipelines), text maintainers and site owners.
-- `line_override` is a team's spoken text for a quest line, in any language, written with the
-  explorer's pencil by whoever holds `regenerate` there.
+- `line_override` is a team's spoken text for a quest line, in any language, written with
+  **Override** in the quests explorer by whoever holds `regenerate` there.
 - `text_override` is a team's spoken text for a place's prose, a readable page or a boss story,
   kept per line id and written by whoever holds `regenerate` in the language, from the override
   button in the places, bosses and readables explorers. Only what the team's audio says changes:
@@ -177,17 +177,16 @@ in every team, and the original text only under `text`.
   or drops it, and dropping it makes the takes stale. Keeping saves the same text again, which marks
   the new original as seen. An override saved before this flag existed stays quiet until saved again.
 
-In the quests explorer the pencil writes an override. In the places, readables and bosses explorers
-the pencil writes the original and the speech button writes the override. The one exception in
-quests is text that branches on the reader's gender on a plain line, in any language: one file
-cannot say both, so saving splits the line into `:m` and `:f`, which changes the original every
-team shares. That is deliberate for now, so a split needs `text` in
+In every explorer **Edit** writes the original and **Override** writes the override. The one
+exception is an override of a quest line whose text branches on the reader's gender on a plain line,
+in any language: one file cannot say both, so saving splits the line into `:m` and `:f`, which
+changes the original every team shares. That is deliberate for now, so a split needs `text` in
 the language beside `regenerate`, whatever team its holder works in.
 
-The original otherwise changes through imports and accepted corrections, in English too. For quest
-lines a text maintainer works in contributions, so a `wrong_text` report on one that carries no
-replacement text can be answered from the site but not fixed. In the places, readables and bosses
-explorers the pencil edits the original directly, a line with no text yet included.
+The original otherwise changes through imports and accepted corrections. Two quest originals have no
+Edit: English, which changes through those alone, and a line with no text in the language yet, which
+a contribution fills in. In the places, readables and bosses explorers Edit writes a missing text
+too.
 
 ## Contributions and reports
 

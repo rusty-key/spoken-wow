@@ -337,7 +337,6 @@ const zhTW: Dictionary = {
       regenerate: "重新產生",
       generatingAlready: "已在產生",
       edit: "編輯",
-      editTitle: "編輯這則台詞唸出來的內容",
       report: "檢舉問題",
       ignore: "永不為這則台詞配音",
       ignored: "已忽略",
@@ -418,7 +417,6 @@ const zhTW: Dictionary = {
         replaceSpeakerFor: "更換說話者：在這則台詞上以另一位 NPC 取代 {name}",
         removeSpeakerFor: "移除此說話者：把 {name} 從這則台詞上移除",
         deleteLineFor: "刪除這句：{subject}",
-        editFor: "編輯{subject}的朗讀文字",
         generateForPlace: "產生{subject}",
         regenerateForPlace: "重新產生{subject}",
         generateForPage: "產生《{title}》第 {page} 頁",
@@ -442,6 +440,14 @@ const zhTW: Dictionary = {
       cancel: "取消",
       live: "即時",
       loading: "載入中…",
+      original: {
+        title: "編輯原文",
+        body:
+          "只要沒有取代，每個{lang}團隊都會朗讀這段文字。儲存後，由它產生的音訊會標記為過期，不會自動重新產生。",
+        label: "原文 · {npc}",
+        overridden: "你的團隊取代了這一行，在你更改或恢復原文之前，音訊仍會念取代後的內容。",
+        gone: "頁面載入後這一行已有變動。請重新整理頁面後再編輯。",
+      },
       override: {
         title: "這則台詞應該唸什麼？",
         body:

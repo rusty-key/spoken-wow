@@ -342,7 +342,6 @@ const koKR: Dictionary = {
       regenerate: "재생성",
       generatingAlready: "이미 생성 중",
       edit: "편집",
-      editTitle: "이 대사가 소리 내어 말할 내용 편집",
       report: "문제 신고",
       ignore: "이 대사는 음성 만들지 않기",
       ignored: "무시됨",
@@ -424,7 +423,6 @@ const koKR: Dictionary = {
         replaceSpeakerFor: "화자 교체: 이 대사에서 {name} 자리에 다른 NPC 넣기",
         removeSpeakerFor: "이 화자 제거: 이 대사에서 {name} 빼기",
         deleteLineFor: "이 대사 삭제: {subject}",
-        editFor: "{subject}의 발화 텍스트 편집",
         generateForPlace: "{subject} 생성",
         regenerateForPlace: "{subject} 다시 생성",
         generateForPage: "{title}의 {page}쪽 생성",
@@ -448,6 +446,14 @@ const koKR: Dictionary = {
       cancel: "취소",
       live: "공개 중",
       loading: "불러오는 중…",
+      original: {
+        title: "원문 편집",
+        body:
+          "{lang} 팀이 따로 덮어쓰지 않는 한 모두 이 텍스트를 읽습니다. 저장하면 이 텍스트로 만든 오디오가 오래된 것으로 표시되며, 다시 생성되지는 않습니다.",
+        label: "원문 · {npc}",
+        overridden: "우리 팀이 이 줄을 덮어썼습니다. 바꾸거나 원문으로 되돌릴 때까지 오디오는 그 내용을 계속 말합니다.",
+        gone: "페이지를 연 뒤에 이 줄이 바뀌었습니다. 편집하려면 페이지를 새로 고치세요.",
+      },
       override: {
         title: "이 대사는 무엇을 말해야 할까요?",
         body:

@@ -342,7 +342,6 @@ const esES: Dictionary = {
       regenerate: "Regenerar",
       generatingAlready: "Ya se está generando",
       edit: "Editar",
-      editTitle: "Editar lo que esta línea dice en voz alta",
       report: "Informar de un problema",
       ignore: "No doblar nunca esta línea",
       ignored: "Ignorada",
@@ -424,7 +423,6 @@ const esES: Dictionary = {
         replaceSpeakerFor: "Sustituir al hablante: poner otro PNJ en el lugar de {name} en esta línea",
         removeSpeakerFor: "Quitar a este hablante: sacar a {name} de esta línea",
         deleteLineFor: "Eliminar esta línea: {subject}",
-        editFor: "Editar el texto hablado de {subject}",
         generateForPlace: "Generar {subject}",
         regenerateForPlace: "Regenerar {subject}",
         generateForPage: "Generar la página {page} de {title}",
@@ -448,6 +446,14 @@ const esES: Dictionary = {
       cancel: "Cancelar",
       live: "en vivo",
       loading: "Cargando…",
+      original: {
+        title: "Editar el texto original",
+        body:
+          "Este es el texto que dice cada equipo ({lang}) mientras no lo sobrescriba. Al guardar, su audio queda marcado como desactualizado; no se regenera nada.",
+        label: "Texto original · {npc}",
+        overridden: "Tu equipo ha sobrescrito esta línea: su audio seguirá diciendo esa versión hasta que la cambies o vuelvas al original.",
+        gone: "Esta línea ha cambiado desde que se cargó la página. Vuelve a cargarla para editarla.",
+      },
       override: {
         title: "¿Qué debería decir esta línea?",
         body:
