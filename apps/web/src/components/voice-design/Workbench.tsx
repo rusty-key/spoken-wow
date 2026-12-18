@@ -31,6 +31,8 @@ export type SlotView = {
   npcs: string[];
   /** Where the slot's game clip plays, or null when it has none on the site. */
   reference: string | null;
+  /** What is said in the reference clip: its fish.audio transcript, or null without one. */
+  referenceText: string | null;
   candidates: string[];
   /** The slot's lines that preview texts were taken from, by text. */
   previewLines: Record<string, { lineId: string; npcName: string; src: string }>;

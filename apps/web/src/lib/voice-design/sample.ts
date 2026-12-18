@@ -24,8 +24,9 @@ import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
 import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines, sampleText } from "./lines";
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
-import { listDesigns, readDesign, replaceSamples } from "./store";
+import { listDesigns, readDesign, replaceReferenceSample, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
+import { readReference } from "@/lib/voices/references";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
@@ -41,6 +42,10 @@ export type SampleDeps = {
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
+  transcript: (slot: string, lang: Lang) => Promise<string | null>;
+  /** The transcript as the caller's request would send it, with the slot's accent and `direction`. */
+  shapeReference: (lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: string) => Promise<string>;
+  replaceReference: typeof replaceReferenceSample;
   lock: <T>(id: string, work: () => Promise<T>) => Promise<T>;
 };
 
@@ -51,6 +56,11 @@ async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: stri
     const npc = [npcDirectionOf(line), direction].filter(Boolean).join(" ") || undefined;
     return shapedText(source, lang, line, "elevenlabs", config.raceTags, npc);
   };
+}
+
+async function shapeReference(lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: string): Promise<string> {
+  const config = await speakingConfig(settings, lang);
+  return shapedText(text, lang, { voice: slot, playerGender: null }, "elevenlabs", config.raceTags, direction);
 }
 
 const LIVE: SampleDeps = {
@@ -64,6 +74,9 @@ const LIVE: SampleDeps = {
     elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
   keepAudio: keepDesignAudio,
   replace: replaceSamples,
+  transcript: async (slot, lang) => (await readReference(slot, lang))?.transcript.trim() || null,
+  shapeReference,
+  replaceReference: replaceReferenceSample,
   lock: withDesignLock,
 };
 
@@ -150,4 +163,26 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
   const samples = [...kept, ...voiced].sort((a, b) => a.position - b.position);
   await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: sentVoiceSettings(settings.modelId, settings.voiceSettings) });
   return (await deps.read(input.lang, input.id))!;
+}
+
+/**
+ * The slot's reference transcript in the version's voice, whole: heard beside the game clip it was
+ * cut from, the two say the same words.
+ */
+export async function sampleReference(input: Omit<SampleInput, "lines" | "position">, deps: SampleDeps = LIVE): Promise<Design> {
+  return deps.lock(input.id, async () => {
+    const design = await found(deps.read, input.lang, input.id);
+    const refused = holderRefusal(design, input.userId);
+    if (refused) throw new DesignError(refused, 403);
+    const transcript = await deps.transcript(design.slot, input.lang);
+    if (!transcript) throw new DesignError(`${design.slot} has no fish.audio reference, so no reference text`, 409);
+
+    const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
+    const settings = withOverride(own, override);
+    const text = await deps.shapeReference(input.lang, settings, design.slot, transcript, input.direction);
+    const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
+    if (!spoken.ok) throw new Error(`voicing the reference text: ${spoken.failure.message}`);
+    await deps.replaceReference(input.lang, input.id, { sha256: await deps.keepAudio(spoken.audio, input.lang), text, characters: text.length, credits: spoken.credits });
+    return (await deps.read(input.lang, input.id))!;
+  });
 }

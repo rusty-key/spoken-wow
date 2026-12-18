@@ -1,7 +1,7 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
-import type { ReactNode } from "react";
+import { Check, Copy, Pause, Play } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { cn } from "@/lib/utils";
@@ -21,8 +21,9 @@ export default function PlayButton({ clip, live, title, children }: { clip: Play
   );
 }
 
-export function ReferenceClip({ slot }: { slot: { name: string; reference: string | null } }) {
+export function ReferenceClip({ slot }: { slot: { name: string; reference: string | null; referenceText: string | null } }) {
   const t = useUiText().voiceDesign;
+  const [copied, setCopied] = useState(false);
   if (!slot.reference) {
     return (
       <span className="vd-muted" title={t.gameClipNote}>
@@ -30,9 +31,30 @@ export function ReferenceClip({ slot }: { slot: { name: string; reference: strin
       </span>
     );
   }
-  return (
-    <PlayButton clip={{ src: slot.reference, title: slot.name, meta: t.gameReference, subtitle: t.gameClipNote }} live title={t.gameClipNote}>
+  const text = slot.referenceText;
+  const play = (
+    <PlayButton clip={{ src: slot.reference, title: slot.name, meta: t.gameReference, subtitle: text ?? t.gameClipNote }} live title={t.gameClipNote}>
       {t.gameReference}
     </PlayButton>
+  );
+  if (!text) return play;
+  return (
+    <span className="vd-compare-take">
+      {play}
+      <button
+        type="button"
+        className="vd-play vd-play-live vd-compare-pick"
+        aria-label={t.copyReferenceText}
+        title={copied ? t.copied : `${t.copyReferenceText}: ${text}`}
+        onClick={() =>
+          void navigator.clipboard.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          })
+        }
+      >
+        {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+      </button>
+    </span>
   );
 }

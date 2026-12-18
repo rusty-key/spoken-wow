@@ -114,6 +114,24 @@ describe("a design version", () => {
     expect(await store.isDesignAudio(other, SHA(9))).toBe(false);
   });
 
+  it("keeps the reference text's take apart from the sample lines, one per version, gone with the voice", async () => {
+    const made = await design("orc-male-shaman");
+    await store.saveVoice(lang, made.id, { chosenPreview: 0, voiceId: "v-1", voiceName: "design-orc-male-shaman-v1", holderId: user.id });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(20), text: "Lok'tar.", characters: 8, credits: 4 });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(21), text: "Lok'tar!", characters: 8, credits: 4 });
+    await store.replaceSamples(lang, made.id, [
+      { position: 0, sha256: SHA(22), lineId: "q:1:accept", text: "Hello.", npcName: "Shaman", characters: 6, credits: 3 },
+    ], { model: "eleven_v4", settings: {} });
+    const read = (await store.readDesign(lang, made.id))!;
+    expect(read.referenceSample).toMatchObject({ sha256: SHA(21), text: "Lok'tar!", characters: 8, credits: 4 });
+    expect(read.samples.map((s) => s.sha256)).toEqual([SHA(22)]);
+    expect(await store.isDesignAudio(lang, SHA(21))).toBe(true);
+
+    await store.markVoiceDeleted(lang, made.id);
+    await store.saveVoice(lang, made.id, { chosenPreview: 1, voiceId: "v-2", voiceName: "design-orc-male-shaman-v1", holderId: user.id });
+    expect((await store.readDesign(lang, made.id))!.referenceSample).toBeUndefined();
+  });
+
   it("removes one verdict, and only from its own version", async () => {
     const made = await design("orc-female-old");
     const elsewhere = await design("orc-female-young");

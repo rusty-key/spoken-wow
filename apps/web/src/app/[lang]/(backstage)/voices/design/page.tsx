@@ -115,6 +115,7 @@ export default async function Page({
       lineCount: slot.lineCount,
       npcs: slotNpcs(own, slot.name),
       reference: referenceUrl(slot.name),
+      referenceText: references.get(slot.name)?.transcript.trim() || null,
       candidates,
       sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
       previewLines,

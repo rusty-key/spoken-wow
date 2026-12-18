@@ -272,6 +272,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       body: { lines, position, ...(direction.trim() ? { direction: direction.trim() } : {}) },
     });
   const voicesLines = can && hasVoice && holds;
+  const voiceReference = () =>
+    act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: direction.trim() ? { direction: direction.trim() } : {} });
 
   /**
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
@@ -641,6 +643,39 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     </li>
                   );
                 })}
+                {slot.referenceText && hasVoice ? (
+                  <li className="vd-sample">
+                    <div className="vd-sample-text">
+                      <span className="vd-npc">{t.referenceLine}</span>
+                      <p className="bs-text">{design.referenceSample?.text ?? slot.referenceText}</p>
+                    </div>
+                    <div className="vd-sample-play">
+                      {design.referenceSample ? (
+                        <PlayButton
+                          clip={{ src: audio(design.referenceSample.sha256), title: slot.name, meta: `${tag} · ${t.referenceLine}`, subtitle: design.referenceSample.text }}
+                        >
+                          {tag}
+                        </PlayButton>
+                      ) : null}
+                      <ReferenceClip slot={slot} />
+                      {voicesLines ? (
+                        <>
+                          <button type="button" className="bs-btn vd-line-again" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
+                            {busy === "reference" ? (
+                              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                            ) : design.referenceSample ? (
+                              <RefreshCw size={14} aria-hidden="true" />
+                            ) : (
+                              <AudioLines size={14} aria-hidden="true" />
+                            )}
+                            {design.referenceSample ? t.referenceVoiceAgain : t.referenceVoice}
+                          </button>
+                          <span className="vd-cost">{fill(t.lineCost, { credits: Math.max(1, Math.round(slot.referenceText.length * rate)), model })}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </li>
+                ) : null}
               </ul>
               {can && hasVoice ? (
                 <div className="vd-step">
