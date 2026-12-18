@@ -247,8 +247,8 @@ function Bench({
       }),
     [lang],
   );
-  const toggleSlot = useCallback((slot: string, fold: boolean) => keepFolds({ [slot]: fold }), [keepFolds]);
   const foldSlots = useCallback((slots: string[], fold: boolean) => keepFolds(Object.fromEntries(slots.map((slot) => [slot, fold]))), [keepFolds]);
+  const toggleSlot = useCallback((slot: string, fold: boolean) => foldSlots([slot], fold), [foldSlots]);
   const { running, activity } = useJobs();
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
@@ -297,20 +297,29 @@ function Bench({
     () => groups.map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) })).filter(({ slots }) => slots.length > 0),
     [groups, kept],
   );
-  const byRace = new Map<string, typeof shown>();
-  for (const entry of shown) byRace.set(entry.group.race, [...(byRace.get(entry.group.race) ?? []), entry]);
+  const byRace = useMemo(() => {
+    const races = new Map<string, typeof shown>();
+    for (const entry of shown) races.set(entry.group.race, [...(races.get(entry.group.race) ?? []), entry]);
+    return races;
+  }, [shown]);
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
 
   // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
-  const isFolded = (slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed);
+  const isFolded = useCallback((slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed), [folds, narrowed]);
   const shownSlots = shown.flatMap(({ slots }) => slots);
   const anyOpen = shownSlots.some((slot) => !isFolded(slot));
   const foldShown = () => foldSlots(shownSlots.map((slot) => slot.name), anyOpen);
-  const raceEntries = [...byRace].map(([race, entries]) => ({
-    race,
-    label: named(ui.catalogue.facets.race, race),
-    slots: entries.flatMap(({ slots }) => slots.map((slot) => ({ name: slot.name, doneness: doneness(slot), open: !isFolded(slot) }))),
-  }));
+  const raceNames = ui.catalogue.facets.race;
+  // Kept between renders so the index, drawn for every shown slot, skips a keystroke or a play.
+  const raceEntries = useMemo(
+    () =>
+      [...byRace].map(([race, entries]) => ({
+        race,
+        label: named(raceNames, race),
+        slots: entries.flatMap(({ slots }) => slots.map((slot) => ({ name: slot.name, doneness: doneness(slot), open: !isFolded(slot) }))),
+      })),
+    [byRace, raceNames, isFolded],
+  );
   const allSlots = groups.flatMap((group) => group.slots);
   const deletable = viewer.designs && keys.elevenlabs && olderVoices(allSlots, viewer.id).length > 0;
 
@@ -394,28 +403,28 @@ function Bench({
   async function generateAll() {
     setConfirmAll(false);
     setGenerateLog([]);
-    const job = activity.start({ label: fill(t.generateAll, { n: toGenerate.length }), slots: [], progress: { done: 0, total: toGenerate.length } });
-    let failed = 0;
     // One slot at a time: Gemini answers a burst of revisions with 429s.
-    for (const [index, slot] of toGenerate.entries()) {
-      setGeneratingAll({ done: index, total: toGenerate.length });
-      job.update({ slots: [slot.name], progress: { done: index, total: toGenerate.length } });
-      const design = slot.designs[0];
-      let draft: Draft | null = null;
-      try {
-        draft = await requestRevision(place, design, fill(t.geminiRevision, { v: `v${design.version}` }));
-        updateDesign(await designFrom(place, slot.name, draft));
-        setDrafts(({ [slot.name]: _, ...rest }) => rest);
-      } catch (err) {
-        // A paid-for draft whose design failed waits in the slot's form.
-        if (draft) setDrafts((current) => ({ ...current, [slot.name]: draft! }));
-        failed += 1;
-        setGenerateLog((lines) => [...lines, `${slot.name}: ${errorText(err)}`]);
-      }
-    }
+    await activity.each(
+      fill(t.generateAll, { n: toGenerate.length }),
+      toGenerate,
+      (slot) => slot.name,
+      async (slot, index) => {
+        setGeneratingAll({ done: index, total: toGenerate.length });
+        const design = slot.designs[0];
+        let draft: Draft | null = null;
+        try {
+          draft = await requestRevision(place, design, fill(t.geminiRevision, { v: `v${design.version}` }));
+          updateDesign(await designFrom(place, slot.name, draft));
+          setDrafts(({ [slot.name]: _, ...rest }) => rest);
+        } catch (err) {
+          // A paid-for draft whose design failed waits in the slot's form.
+          if (draft) setDrafts((current) => ({ ...current, [slot.name]: draft! }));
+          setGenerateLog((lines) => [...lines, `${slot.name}: ${errorText(err)}`]);
+          throw err;
+        }
+      },
+    );
     setGeneratingAll(null);
-    job.update({ slots: [] });
-    job.end(failed > 0 ? fill(t.jobsFailed, { n: failed, total: toGenerate.length }) : undefined);
   }
 
   const playersLabel: Record<PlayersFilter, string> = {

@@ -50,7 +50,7 @@ async function stage<T>(step: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (err) {
-    throw new Error(`${step} failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`${step} failed: ${errorText(err)}`);
   }
 }
 const one = (value: number) => value.toFixed(1);
@@ -300,32 +300,16 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const again = design.samples.length > 0;
   const SampleIcon = busy === "sample" ? Loader2 : again ? RefreshCw : AudioLines;
 
-  const { track } = useActivity();
-  /** Only long actions are tracked: a toast for a click that finishes at once is noise. */
-  const jobLabel = (what: string): string | null => {
-    const fixed: Record<string, string> = {
-      generate: t.generate,
-      remix: t.remix,
-      both: t.both,
-      revise: t.revise,
-      reroll: t.reroll,
-      summarise: t.summarise,
-      reference: t.referenceVoice,
-      sample: again ? t.resample : t.sample,
-    };
-    if (what in fixed) return fixed[what];
-    if (what.startsWith("sample-")) return t.resampleLine;
-    if (what.startsWith("save-")) return t.saveAsVoice;
-    return null;
-  };
-
-  /** One action at a time per card, its failure said on the card. */
-  async function run(what: string, work: () => Promise<void>): Promise<boolean> {
+  const { track, start } = useActivity();
+  /**
+   * One action at a time per card, its failure said on the card. Only a long action gets a `label`:
+   * a toast for a click that finishes at once is noise.
+   */
+  async function run(what: string, work: () => Promise<void>, label?: string): Promise<boolean> {
     setBusy(what);
     setError(null);
-    const label = jobLabel(what);
     try {
-      await (label === null ? work() : track({ label, slots: [slot.name] }, work));
+      await (label === undefined ? work() : track({ label, slots: [slot.name] }, work));
       return true;
     } catch (err) {
       setError(errorText(err));
@@ -335,13 +319,17 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     }
   }
 
-  const act = (what: string, url: string, init: { method?: string; body?: unknown } = {}) =>
-    run(what, async () => {
-      const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(place, url), init);
-      updateDesign(design, live);
-    });
+  const act = (what: string, url: string, init: { method?: string; body?: unknown } = {}, label?: string) =>
+    run(
+      what,
+      async () => {
+        const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(place, url), init);
+        updateDesign(design, live);
+      },
+      label,
+    );
 
-  const save = (index: number) => act(`save-${index}`, `/api/voices/design/${design.id}/voice`, { body: { preview: index } });
+  const save = (index: number) => act(`save-${index}`, `/api/voices/design/${design.id}/voice`, { body: { preview: index } }, t.saveAsVoice);
 
   const saveButton = (index: number, primary: boolean, onClick: () => void) => (
     <button
@@ -366,14 +354,17 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const directed = direction.trim() ? { direction: direction.trim() } : {};
   const lineCost = (text: string) => fill(t.lineCost, { credits: Math.max(1, Math.round(text.length * rate)), model });
   const voice = (lines: "same" | "other", position?: number) =>
-    act(position === undefined ? "sample" : `sample-${position}-${lines}`, `/api/voices/design/${design.id}/samples`, {
-      body: { lines, position, ...directed },
-    });
+    act(
+      position === undefined ? "sample" : `sample-${position}-${lines}`,
+      `/api/voices/design/${design.id}/samples`,
+      { body: { lines, position, ...directed } },
+      position !== undefined ? t.resampleLine : again ? t.resample : t.sample,
+    );
   const voicesLines = can && hasVoice && holds;
   // The take's own text once voiced: it carries the accent tag and direction that are charged for.
   const reference = design.referenceSample?.text ?? slot.referenceText;
   const voiceReference = () =>
-    act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: directed });
+    act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: directed }, t.referenceVoice);
 
   const directionsButton = (target: DirectionTarget) => (
     <button
@@ -430,26 +421,23 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
   const askJudges = (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) =>
-    run(step, () =>
-      track({ label: t.difference, slots: [slot.name] }, async () => {
-        const answers = await Promise.all(
-          judges.map(async (by) => {
-            let answer: Answer;
-            try {
-              answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { ...body, by } });
-            } catch (err) {
-              answer = { error: `${JUDGE_NAME[by]}: ${errorText(err)}` };
-            }
-            keep(by, answer);
-            return answer;
-          }),
-        );
-        const failed = answers.flatMap((answer) => ("error" in answer ? [answer.error] : []));
-        if (failed.length > 0 && failed.length === answers.length) throw new Error(failed.join("\n"));
-      }).catch(() => {
-        // Each judge's error is already on the card beside its answer; only the toast needed it.
-      }),
-    );
+    run(step, async () => {
+      const job = start({ label: t.difference, slots: [slot.name] });
+      const answers = await Promise.all(
+        judges.map(async (by) => {
+          let answer: Answer;
+          try {
+            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { ...body, by } });
+          } catch (err) {
+            answer = { error: `${JUDGE_NAME[by]}: ${errorText(err)}` };
+          }
+          keep(by, answer);
+          return answer;
+        }),
+      );
+      const failed = answers.flatMap((answer) => ("error" in answer ? [answer.error] : []));
+      job.end(failed.length > 0 && failed.length === answers.length ? failed.join("\n") : undefined);
+    });
   const compare = (position: number, take: number | null) => {
     setDifferences((current) => ({ ...current, [position]: {} }));
     return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
@@ -482,7 +470,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const revisable = isRevisable(design);
   const revision = () => requestRevision(place, design, fill(t.geminiRevision, { v: tag }));
-  const revise = () => run("revise", async () => setDraft(slot.name, await revision()));
+  const revise = () => run("revise", async () => setDraft(slot.name, await revision()), t.revise);
   // Only the holder can remix: the voice is in their account and the call spends from their key.
   const remixable = hasVoice && holds && !fromAccount;
   const remixDraft = (from: Partial<Draft>) => ({
@@ -497,32 +485,40 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * Gemini's revision, then straight to Voice Design or Voice Remix. If that second call fails, the
    * paid-for draft waits in the form; if it succeeds, a draft left open would revise the old version.
    */
-  const fromReview = <D extends Draft>(what: string, step: string, toDraft: (revised: Draft) => D, make: (draft: D) => Promise<Design[]>) =>
-    run(what, async () => {
-      const draft = toDraft(await stage("Gemini revision", revision));
-      try {
-        updateDesign(await stage(step, () => make(draft)));
-        setDraft(slot.name, null);
-      } catch (err) {
-        setDraft(slot.name, draft);
-        throw err;
-      }
-    });
-  const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
-  const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
-  const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
+  const fromReview = <D extends Draft>(what: string, label: string, step: string, toDraft: (revised: Draft) => D, make: (draft: D) => Promise<Design[]>) =>
+    run(
+      what,
+      async () => {
+        const draft = toDraft(await stage("Gemini revision", revision));
+        try {
+          updateDesign(await stage(step, () => make(draft)));
+          setDraft(slot.name, null);
+        } catch (err) {
+          setDraft(slot.name, draft);
+          throw err;
+        }
+      },
+      label,
+    );
+  const generate = () => fromReview("generate", t.generate, "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
+  const remixFromReview = () => fromReview("remix", t.remix, "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
+  const bothFromReview = () =>
+    fromReview("both", t.both, "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
   // What Gemini heard is left behind: it described the review this version came from, not the new one.
   const reroll = () =>
-    run("reroll", async () =>
-      updateDesign(
-        await designFrom(place, slot.name, {
-          prompt: design.prompt,
-          previewText: design.previewText,
-          analysisId: design.analysisId,
-          archetype: typeof design.analysis?.archetype === "string" ? design.analysis.archetype : undefined,
-          from: tag,
-        }),
-      ),
+    run(
+      "reroll",
+      async () =>
+        updateDesign(
+          await designFrom(place, slot.name, {
+            prompt: design.prompt,
+            previewText: design.previewText,
+            analysisId: design.analysisId,
+            archetype: typeof design.analysis?.archetype === "string" ? design.analysis.archetype : undefined,
+            from: tag,
+          }),
+        ),
+      t.reroll,
     );
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
@@ -1029,7 +1025,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               })
             }
             summarising={busy === "summarise"}
-            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
+            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`, {}, t.summarise)}
           />
 
           {can ? (

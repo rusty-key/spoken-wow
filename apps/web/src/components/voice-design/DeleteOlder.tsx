@@ -37,23 +37,23 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
   async function deleteAll() {
     setConfirm(false);
     setLog([]);
-    const job = activity.start({ label: fill(t.deleteOlder, { n: older.length }), slots: [], progress: { done: 0, total: older.length } });
-    let failed = 0;
     // One at a time: two deletes in the same account would each list it while the other changes it.
-    for (const [index, design] of older.entries()) {
-      setProgress({ done: index, total: older.length });
-      job.update({ slots: [design.slot], progress: { done: index, total: older.length } });
-      try {
-        const { design: updated } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
-        updateDesign(updated);
-      } catch (err) {
-        failed += 1;
-        setLog((lines) => [...lines, `${design.slot} v${design.version}: ${errorText(err)}`]);
-      }
-    }
+    await activity.each(
+      fill(t.deleteOlder, { n: older.length }),
+      older,
+      (design) => design.slot,
+      async (design, index) => {
+        setProgress({ done: index, total: older.length });
+        try {
+          const { design: updated } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
+          updateDesign(updated);
+        } catch (err) {
+          setLog((lines) => [...lines, `${design.slot} v${design.version}: ${errorText(err)}`]);
+          throw err;
+        }
+      },
+    );
     setProgress(null);
-    job.update({ slots: [] });
-    job.end(failed > 0 ? fill(t.jobsFailed, { n: failed, total: older.length }) : undefined);
   }
 
   if (older.length === 0 && progress === null && log.length === 0) return null;

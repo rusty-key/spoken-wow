@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
+import { fill } from "@/lib/site-text/format";
 
 export type Job = { label: string; slots: string[]; progress?: { done: number; total: number } };
 
@@ -17,14 +18,22 @@ export type JobHandle = {
 
 export type Activity = {
   track: <T>(job: Job, work: () => Promise<T>) => Promise<T>;
-  /** For a job of many steps, which reports its own progress. */
+  /** For a job that says its own outcome. */
   start: (job: Job) => JobHandle;
+  /**
+   * One step per item, one at a time, with the item's slot marked busy. A step that throws counts
+   * as failed and the rest go on; the toast says how many failed.
+   */
+  each: <T>(label: string, items: T[], slotOf: (item: T) => string, step: (item: T, index: number) => Promise<void>) => Promise<void>;
 };
 
 /** Outside the workbench, as in a card's own tests, work runs untracked. */
 export const ActivityContext = createContext<Activity>({
   track: (_job, work) => work(),
   start: () => ({ update: () => {}, end: () => {} }),
+  each: async (_label, items, _slotOf, step) => {
+    for (const [index, item] of items.entries()) await step(item, index).catch(() => {});
+  },
 });
 
 export const useActivity = (): Activity => useContext(ActivityContext);
@@ -42,27 +51,33 @@ let nextId = 0;
 export function useJobs(): { running: Running[]; activity: Activity } {
   const toast = useToast();
   const t = useUiText().voiceDesign;
-  const done = useRef(t.jobDone);
-  done.current = t.jobDone;
   const [running, setRunning] = useState<Running[]>([]);
   const activity = useMemo<Activity>(() => {
     const start = (job: Job): JobHandle => {
       const id = nextId++;
-      let current = job;
       setRunning((list) => [...list, { ...job, id }]);
       return {
         update: (change) => {
-          current = { ...current, ...change };
           setRunning((list) => list.map((entry) => (entry.id === id ? { ...entry, ...change } : entry)));
         },
         end: (error) => {
           setRunning((list) => list.filter((entry) => entry.id !== id));
-          toast({ tone: error ? "error" : "info", title: titleOf(current), detail: error ?? done.current });
+          toast({ tone: error ? "error" : "info", title: titleOf(job), detail: error ?? t.jobDone });
         },
       };
     };
     return {
       start,
+      each: async (label, items, slotOf, step) => {
+        const total = items.length;
+        const job = start({ label, slots: [], progress: { done: 0, total } });
+        let failed = 0;
+        for (const [index, item] of items.entries()) {
+          job.update({ slots: [slotOf(item)], progress: { done: index, total } });
+          await step(item, index).catch(() => (failed += 1));
+        }
+        job.end(failed > 0 ? fill(t.jobsFailed, { n: failed, total }) : undefined);
+      },
       track: async (job, work) => {
         const handle = start(job);
         try {
@@ -75,6 +90,6 @@ export function useJobs(): { running: Running[]; activity: Activity } {
         }
       },
     };
-  }, [toast]);
+  }, [toast, t]);
   return { running, activity };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -30,8 +30,16 @@ function Spinner({ label }: { label: string }) {
   );
 }
 
+function FoldToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="vd-fold-toggle vd-index-toggle" aria-expanded={open} aria-label={label} title={label} onClick={onClick}>
+      <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The race being read is marked, so the list also says where on the page the reader is. */
-export default function VoiceIndex({
+export default memo(function VoiceIndex({
   races,
   running,
   onFold,
@@ -117,16 +125,11 @@ export default function VoiceIndex({
           return (
             <li key={race} className="vd-index-race">
               <div className="vd-index-row">
-                <button
-                  type="button"
-                  className="vd-fold-toggle vd-index-toggle"
-                  aria-expanded={anyOpen}
-                  aria-label={fill(anyOpen ? t.foldVoicesOf : t.unfoldVoicesOf, { race: name })}
-                  title={fill(anyOpen ? t.foldVoicesOf : t.unfoldVoicesOf, { race: name })}
+                <FoldToggle
+                  open={anyOpen}
+                  label={fill(anyOpen ? t.foldVoicesOf : t.unfoldVoicesOf, { race: name })}
                   onClick={() => onFold(slots.map((slot) => slot.name), anyOpen)}
-                >
-                  <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />
-                </button>
+                />
                 <a href={`#${raceAnchor(race)}`} className="vd-index-link" aria-current={current === race ? "location" : undefined}>
                   <span className="vd-index-dot" data-status={worst} aria-hidden="true" />
                   <span className="vd-index-name">{name}</span>
@@ -138,16 +141,11 @@ export default function VoiceIndex({
               <ul className="vd-index-slots">
                 {slots.map((slot) => (
                   <li key={slot.name} className="vd-index-row">
-                    <button
-                      type="button"
-                      className="vd-fold-toggle vd-index-toggle"
-                      aria-expanded={slot.open}
-                      aria-label={fill(slot.open ? t.foldVoice : t.unfoldVoice, { slot: slot.name })}
-                      title={fill(slot.open ? t.foldVoice : t.unfoldVoice, { slot: slot.name })}
+                    <FoldToggle
+                      open={slot.open}
+                      label={fill(slot.open ? t.foldVoice : t.unfoldVoice, { slot: slot.name })}
                       onClick={() => onFold([slot.name], slot.open)}
-                    >
-                      <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />
-                    </button>
+                    />
                     {/* A voice looked for is a voice to work on, so going to it opens it. */}
                     <a href={`#${slotAnchor(slot.name)}`} className="vd-index-link vd-index-slot" onClick={() => onFold([slot.name], false)}>
                       <span className="vd-index-dot" data-status={slot.doneness} aria-hidden="true" />
@@ -164,4 +162,4 @@ export default function VoiceIndex({
       </ul>
     </nav>
   );
-}
+});

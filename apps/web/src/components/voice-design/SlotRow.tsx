@@ -14,7 +14,7 @@ import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
-import { useActivity } from "./activity";
+import { errorText, useActivity } from "./activity";
 import { send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import type { SlotView } from "./Workbench";
 
@@ -79,7 +79,7 @@ export default function SlotRow({
       const next: Draft = { prompt: draft.voice_design_prompt, previewText: draft.preview_text, analysisId: null, archetype: draft.archetype, from: t.geminiDraft };
       setDraft(slot.name, next);
     } catch (err) {
-      setDraftError(err instanceof Error ? err.message : String(err));
+      setDraftError(errorText(err));
     } finally {
       setDrafting(false);
     }
