@@ -231,7 +231,7 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
       if (seen.fixes?.length) {
         lines.push(
           seen.adopted
-            ? `    Prompt changes for ${v} the reviewer chose from ${JUDGE_NAME[seen.by]}'s suggestions (the reviewer's wishes): ${JSON.stringify(seen.fixes)}`
+            ? `    Prompt changes for ${v} the reviewer chose from ${JUDGE_NAME[seen.by]}'s suggestions (the reviewer's wishes) [${state}]: ${JSON.stringify(seen.fixes)}`
             : `    ${JUDGE_NAME[seen.by]}'s suggested prompt changes for ${v}: ${JSON.stringify(seen.fixes)}`,
         );
       }

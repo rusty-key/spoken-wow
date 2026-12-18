@@ -122,7 +122,7 @@ describe("the bloodelf case: an observation is never the instruction", () => {
     const d = deps(v4, {}, [v4]);
     await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
     const text = promptOf(d);
-    expect(text).toContain(`    Prompt changes for v4 the reviewer chose from Claude's suggestions (the reviewer's wishes): ["Add 'low alto'."]`);
+    expect(text).toContain(`    Prompt changes for v4 the reviewer chose from Claude's suggestions (the reviewer's wishes) [open]: ["Add 'low alto'."]`);
     expect(text).toContain(`    Claude's suggested prompt changes for v4: ["Remove 'airy'."]`);
   });
 

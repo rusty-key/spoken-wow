@@ -104,10 +104,9 @@ function Marks({ line, value, onChange, disabled }: { line: number; value: ClipM
   );
 }
 
-/** An observation being added to a review: `skipped` holds the fixes the reviewer unticked. */
+/** `skipped` keeps unticked fixes' indexes rather than removing them, so ticking again restores them. */
 type DraftObservation = Observation & { skipped?: number[] };
 
-/** What a verdict sends: only the ticked fixes, marked as the reviewer's, so revise follows them. */
 const toSend = ({ skipped, fixes, ...seen }: DraftObservation): Observation => {
   const kept = fixes?.filter((_, index) => !skipped?.includes(index)) ?? [];
   return kept.length ? { ...seen, fixes: kept, adopted: true } : seen;
