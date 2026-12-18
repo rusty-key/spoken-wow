@@ -245,6 +245,41 @@ describe("reviseDesign", () => {
     expect(line).toHaveBeenCalledWith("enUS", "q:2");
   });
 
+  describe("an observation against an earlier take", () => {
+    const lines = [0, 1].map((position) => ({ position, sha256: String(position).repeat(64), lineId: `q:${position}`, text: `line ${position}`, npcName: null, characters: 1, credits: 1 }));
+    const compared = (observations: Observation[]) =>
+      design("tauren-female", 8, [{ ...review("needs-work", "lower, rounder"), clips: { "sample:0": "off" as const }, observations }], { samples: lines });
+
+    it("makes that take of that line the target Gemini hears, measures and is told to match", async () => {
+      const target = compared([{ by: "claude", note: "higher than take 1", against: 1, position: 1 }]);
+      const live = vi.fn(async (_line: CorpusLine, _lang: string, version?: number) => Buffer.from(version === undefined ? "live" : `take ${version}`));
+      const d = deps(target, { live }, [target]);
+      await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+      expect(live).toHaveBeenCalledWith({ lineId: "q:1" }, "enUS", 1);
+      expect(sent(d)).toMatchObject({ line: "line 1", live: Buffer.from("take 1"), take: 1 });
+      expect(vi.mocked(d.measure).mock.calls[0][0].map(String)).toEqual(["ref", "take 1", "smp"]);
+      expect(sent(d).numbers).toContain("| take 1 |");
+      const text = promptOf(d);
+      expect(text).toContain("Second: take 1 of the line below, an earlier take the reviewer picked as the target");
+      expect(text).not.toContain("the live take of the line below");
+    });
+
+    it("keeps the live take when the observation predates knowing its line", async () => {
+      const target = compared([{ by: "claude", note: "brighter than take 2", against: 2 }]);
+      const live = vi.fn(async () => Buffer.from("live"));
+      const d = deps(target, { live }, [target]);
+      await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+      expect(live).toHaveBeenCalledWith({ lineId: "q:0" }, "enUS", undefined);
+      expect(promptOf(d)).toContain("Second: the live take of the line below");
+    });
+
+    it("refuses rather than fall back to the live take when the picked take is gone", async () => {
+      const target = compared([{ by: "claude", note: "higher than take 3", against: 3, position: 1 }]);
+      const d = deps(target, { live: async (_line, _lang, version) => (version === undefined ? Buffer.from("live") : null) }, [target]);
+      await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d)).rejects.toThrow("take 3 of q:1 is not in the archive");
+    });
+  });
+
   it("ignores marks given before the lines were voiced again", async () => {
     const lines = [0, 1, 2].map((position) => ({ position, sha256: String(position).repeat(64), lineId: `q:${position}`, text: "t", npcName: null, characters: 1, credits: 1 }));
     const marked = { ...review("needs-work", "too noble"), clips: { "sample:2": "off" as const } };

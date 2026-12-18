@@ -160,6 +160,8 @@ export type Observation = {
   adopted?: boolean;
   /** The earlier take of the line it was compared with; absent for the live take. */
   against?: number;
+  /** The sample line compared, so revise can hear the same take; absent on observations from before it was kept. */
+  position?: number;
 };
 
 export type Review = {

@@ -326,12 +326,12 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
-  const addToReview = (difference: JudgedDifference, take: number | null) => {
+  const addToReview = (difference: JudgedDifference, position: number, take: number | null) => {
     const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
     setObservations((current) =>
       current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (take ?? undefined))
         ? current
-        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(take === null ? {} : { against: take }) }],
+        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(take === null ? {} : { against: take }), position }],
     );
     if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
   };
@@ -684,7 +684,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           version={tag}
                           against={takeLabel(t, take)}
                           can={can}
-                          onAdd={(difference) => addToReview(difference, take)}
+                          onAdd={(difference) => addToReview(difference, sample.position, take)}
                         />
                       ) : null}
                     </li>

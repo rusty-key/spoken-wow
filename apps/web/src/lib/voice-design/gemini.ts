@@ -203,7 +203,9 @@ export type ReviseInput = {
   previewText: string;
   /** The sample line Gemini hears, as sent to the version. */
   line: string;
-  /** Whether the live take of that line goes with it. */
+  /** The earlier take of that line the reviewer compared against, which replaces the live take as the target. */
+  take?: number;
+  /** Whether the target take of that line goes with it. */
   hasLive: boolean;
   /** evidenceTable's output; "" without the measuring helper. */
   numbers: string;
@@ -246,8 +248,13 @@ export function buildRevisePrompt(input: ReviseInput): string {
   const siblings = input.siblings.length
     ? input.siblings.map((sibling) => `- ${sibling.slot} v${sibling.version}: "${sibling.note}"`).join("\n")
     : "(none)";
+  const target = targetName(input.take);
+  const second =
+    input.take === undefined
+      ? "the live take of the line below, what players hear now"
+      : `${target} of the line below, an earlier take the reviewer picked as the target, not what players hear now`;
   const recordings = input.hasLive
-    ? `First recording: the game reference (inspiration only, includes game post-processing). Second: the live take of the line below, what players hear now: the target, which the next version should sound like except where the notes ask otherwise. Third: the same line in ${v}.`
+    ? `First recording: the game reference (inspiration only, includes game post-processing). Second: ${second}: the target, which the next version should sound like except where the notes ask otherwise. Third: the same line in ${v}.`
     : `First recording: the game reference (inspiration only, includes game post-processing). Second: the line below in ${v}. This line has no live take.`;
   return `You are a casting director revising a designed voice for ${input.slot} (World of Warcraft NPCs; who uses it: ${input.archetype || "(unknown)"}).
 ${v}'s verdict: ${input.status}.
@@ -280,7 +287,7 @@ Rewrite the ElevenLabs Voice Design prompt (text only, 350-600 characters) so th
 ${DRAFTING_RULES}
 Also return a preview_text (120-400 characters, in the character's normal register; keep the old one unless it fights the notes).
 Also return changes: the same fix said only as changes to the ${v} voice, for ElevenLabs Voice Remix, which keeps the voice and alters what you name (20-300 characters, e.g. "Add a thick Scottish accent. Keep the timbre, age and pace."). Name what to keep when the reviewer liked it.
-Return JSON only: {"heard": "one sentence: how the ${v} voice departs from the live take, and which open notes it still misses", "prompt": "...", "preview_text": "...", "changes": "..."}`;
+Return JSON only: {"heard": "one sentence: how the ${v} voice departs from ${target}, and which open notes it still misses", "prompt": "...", "preview_text": "...", "changes": "..."}`;
 }
 
 /** Revise a version: Gemini hears the game reference, the line's live take if any, and the line in the version. */

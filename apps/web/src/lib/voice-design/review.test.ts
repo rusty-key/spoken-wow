@@ -35,7 +35,7 @@ describe("parseReview", () => {
           { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'.", "", 3] },
           { by: "claude", note: "brighter", fixes: ["Add 'dark'."], adopted: true },
           { by: "claude", note: "thinner", fixes: [], adopted: true },
-          { by: "gemini", note: "lower than take 2", against: 2 },
+          { by: "gemini", note: "lower than take 2", against: 2, position: 1 },
           { by: "gemini", note: "x", against: "2" },
         ],
       },
@@ -48,7 +48,7 @@ describe("parseReview", () => {
       { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'."] },
       { by: "claude", note: "brighter", fixes: ["Add 'dark'."], adopted: true },
       { by: "claude", note: "thinner" },
-      { by: "gemini", note: "lower than take 2", against: 2 },
+      { by: "gemini", note: "lower than take 2", against: 2, position: 1 },
       { by: "gemini", note: "x" },
     ]);
   });
@@ -63,6 +63,8 @@ describe("parseReview", () => {
     [{ status: "good", observations: [{ by: "gemini", note: " " }] }, /observation/],
     [{ status: "good", observations: [{ by: "gemini" }] }, /observation/],
     [{ status: "good", observations: "slower" }, /observations/],
+    [{ status: "good", observations: [{ by: "gemini", note: "x", position: 2 }] }, /line/],
+    [{ status: "good", observations: [{ by: "gemini", note: "x", position: "0" }] }, /line/],
     [{ status: "great" }, /verdict/],
     [{ status: "good", bestPreview: 5 }, /preview/],
     [{ status: "good", clips: { "sample:2": "off" } }, /sample:2/],
