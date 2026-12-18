@@ -2934,6 +2934,8 @@ const frFR: Dictionary = {
     gameReference: "Clip de référence",
     noGameReference: "Aucun clip de référence sur le site",
     firstVersion: "Concevoir la v1",
+    draftFromClip: "Brouillon de v1 depuis le clip",
+    draftFromClipTitle: "Gemini écoute le clip de référence et rédige un prompt et un texte d'aperçu pour la v1, pour quelques centimes sur votre compte Gemini. Rien n'est conçu avant d'appuyer sur Concevoir.",
     pickVoice: "Utiliser une voix ElevenLabs",
     pickVoiceTitle: "Créer la version suivante à partir d’une voix déjà dans votre compte ElevenLabs. Rien n’est dépensé, et le site ne la supprime ni ne la remixe jamais.",
     pickVoiceSearch: "Chercher dans vos voix…",

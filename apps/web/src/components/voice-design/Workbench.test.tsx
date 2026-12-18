@@ -217,6 +217,30 @@ test("Revise puts Gemini's draft into a form that was already open", async () =>
   expect(await screen.findByDisplayValue("Gemini's new prompt")).toBeTruthy();
 });
 
+test("Draft v1 from the clip fills the first version's form from Gemini hearing the reference clip", async () => {
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+    Response.json({ draft: { voice_design_prompt: "A cowardly peon", preview_text: "z".repeat(120), archetype: "peon" } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  Element.prototype.scrollIntoView = () => {};
+  const clipped: GroupView[] = [
+    { ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-peon", []), reference: "/clip.mp3" }, slot("orc-male-boy", [])] },
+  ];
+  render(
+    <LangProvider lang="enUS">
+      <Workbench groups={clipped} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+    </LangProvider>,
+  );
+  // Only a slot with a clip offers it.
+  expect(screen.getAllByRole("button", { name: "Draft v1 from the clip" })).toHaveLength(1);
+
+  await userEvent.click(screen.getByRole("button", { name: "Draft v1 from the clip" }));
+  expect(await screen.findByDisplayValue("A cowardly peon")).toBeTruthy();
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toContain("/api/voices/design/draft");
+  expect(JSON.parse(String(init?.body))).toEqual({ slot: "orc-male-peon" });
+});
+
 test("Generate opens the new version with an empty note and closes a draft left from the old one", async () => {
   const line = { position: 0, sha256: "a".repeat(64), lineId: "q:1", text: "t", npcName: null, characters: 1, credits: 1 };
   const v2 = { ...design("orc-male-shady", 2, "needs-work", "too noble"), samples: [line] };

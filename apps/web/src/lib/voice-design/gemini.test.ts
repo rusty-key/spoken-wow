@@ -64,9 +64,23 @@ describe("buildPrompt", () => {
   });
 
   it("names a type with no gender by its race alone", () => {
-    const genderless = buildPrompt({ race: "elemental", gender: null, flavors: [{ label: "A", npcs: [], measures: null }] });
+    const genderless = buildPrompt({
+      race: "elemental",
+      gender: null,
+      flavors: [
+        { label: "A", npcs: [], measures: null },
+        { label: "B", npcs: [], measures: null },
+      ],
+    });
     expect(genderless).toContain(": an elemental,");
     expect(genderless).toContain("variants of the same race.");
+  });
+
+  it("describes a lone recording without comparing or ranking it", () => {
+    const alone = buildPrompt({ race: "orc", gender: "male", flavors: [{ label: "A", npcs: ["Cowardly Peon"], measures: null }] });
+    expect(alone).toContain("one voice recording, A.");
+    expect(alone).toContain("Cowardly Peon");
+    expect(alone).not.toMatch(/relative to the others|variants|rankings|same_actor_guess/);
   });
 });
 

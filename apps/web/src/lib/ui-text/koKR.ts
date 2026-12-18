@@ -2931,6 +2931,8 @@ const koKR: Dictionary = {
     gameReference: "참고 클립",
     noGameReference: "사이트에 참고 클립이 없습니다",
     firstVersion: "v1 디자인",
+    draftFromClip: "클립으로 v1 초안 만들기",
+    draftFromClipTitle: "Gemini가 참고 클립을 듣고 v1의 프롬프트와 미리 듣기 텍스트 초안을 씁니다. Gemini 계정에서 몇 센트가 듭니다. 디자인을 누르기 전에는 아무것도 디자인되지 않습니다.",
     pickVoice: "ElevenLabs 목소리 사용",
     pickVoiceTitle: "ElevenLabs 계정에 이미 있는 목소리로 다음 버전을 만듭니다. 비용이 들지 않으며, 사이트는 이 목소리를 삭제하거나 리믹스하지 않습니다.",
     pickVoiceSearch: "목소리 검색…",
