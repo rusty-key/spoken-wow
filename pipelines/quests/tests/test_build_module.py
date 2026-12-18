@@ -262,6 +262,45 @@ def test_the_cli_passes_the_icon_language_and_toc_extras(tmp_path):
     assert "## X-Spoken-Team: stimmen\n## X-Spoken-TeamName: Die Stimmen\n" in toc
 
 
+def _cli_build(tmp_path, *extra):
+    import gzip
+    import subprocess
+    import sys
+    store = _store(tmp_path, "quests/5-accept.ogg")
+    corpus = tmp_path / "corpus.json.gz"
+    with gzip.open(corpus, "wt", encoding="utf-8") as f:
+        json.dump({"lines": [{**line, "voice": None} for line in CORPUS["lines"]]}, f)
+    quests = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return subprocess.run([sys.executable, "cli-main.py", "build", "--store", store, "--corpus", str(corpus),
+                           "--dist", str(tmp_path / "dist"), "--module", "Mod", "--pack", "all",
+                           "--overrides", str(tmp_path / "none.lua"), *extra],
+                          cwd=quests, capture_output=True, text=True)
+
+
+def test_a_language_pack_leaves_out_its_languages_ignores(tmp_path):
+    ignored = tmp_path / "koKR-ignored.json"
+    ignored.write_text(json.dumps({"ignored": [{"lineId": "q:5:accept", "reason": "a zombie's moan"}]}))
+    result = _cli_build(tmp_path, "--language", "koKR", "--ignored", str(ignored))
+    assert result.returncode == 0, result.stderr
+    assert not os.path.exists(tmp_path / "dist" / "Mod" / "generated" / "sounds" / "quests" / "5-accept.ogg")
+
+
+def test_a_language_pack_with_no_ignore_list_of_its_own_is_refused(tmp_path):
+    from tts_cli.ignores import ignored_path
+    if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   ignored_path("xxXX"))):
+        pytest.skip("an xxXX ignore list exists in this checkout")
+    result = _cli_build(tmp_path, "--language", "xxXX")
+    assert result.returncode != 0
+    assert "export-ignores --lang xxXX" in result.stderr
+
+
+def test_each_language_has_its_own_ignore_list_and_english_keeps_the_committed_one():
+    from tts_cli.ignores import DEFAULT_IGNORED_PATH, ignored_path
+    assert ignored_path("enUS") == DEFAULT_IGNORED_PATH
+    assert ignored_path("koKR") == os.path.join("..", "..", "build", "quests", "koKR", "ignored.json")
+
+
 def test_the_length_table_measures_ogg(tmp_path):
     store = _store(tmp_path, "quests/5-accept.ogg")
 
