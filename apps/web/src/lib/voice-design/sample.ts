@@ -63,16 +63,24 @@ async function shapeReference(lang: Lang, settings: ElevenLabsSettings, slot: st
   return shapedText(text, lang, { voice: slot, playerGender: null }, "elevenlabs", config.raceTags, direction);
 }
 
-const LIVE: SampleDeps = {
+/** What every voicing of a version's line reads and calls, so a directed take is voiced as a sample is. */
+export type VoicingDeps = Pick<SampleDeps, "read" | "settings" | "override" | "speak" | "keepAudio" | "lock">;
+
+export const VOICING: VoicingDeps = {
   read: readDesign,
-  slotDesigns: listDesigns,
-  lines: async (lang) => (await corpus(lang)).lines,
-  shaper,
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
   override: readSampleSettings,
   speak: ({ text, voiceId, lang, apiKey, settings }) =>
     elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
   keepAudio: keepDesignAudio,
+  lock: withDesignLock,
+};
+
+const LIVE: SampleDeps = {
+  ...VOICING,
+  slotDesigns: listDesigns,
+  lines: async (lang) => (await corpus(lang)).lines,
+  shaper,
   replace: replaceSamples,
   reference: async (slot, lang) => {
     const reference = (await listReferences(lang)).get(slot);
@@ -81,7 +89,6 @@ const LIVE: SampleDeps = {
   },
   shapeReference,
   replaceReference: replaceReferenceSample,
-  lock: withDesignLock,
 };
 
 /** `same` voices the lines last voiced again, for a new take; `other` picks different lines. */
@@ -137,14 +144,18 @@ function oneLine(design: Design, corpusLines: readonly CorpusLine[], position: n
 }
 
 /** The version, refused to anybody but its voice's holder before anything is spent. */
-async function heldDesign(input: SampleInput, deps: SampleDeps): Promise<Design> {
+export async function heldDesign(input: { lang: Lang; id: string; userId: string }, deps: Pick<VoicingDeps, "read">): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
   return design;
 }
 
-async function settingsFor(design: Design, input: SampleInput, deps: SampleDeps): Promise<ElevenLabsSettings> {
+export async function settingsFor(
+  design: Design,
+  input: { lang: Lang; userId: string },
+  deps: Pick<VoicingDeps, "settings" | "override">,
+): Promise<ElevenLabsSettings> {
   const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
   return withOverride(own, override);
 }

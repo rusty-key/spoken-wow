@@ -132,6 +132,47 @@ describe("a design version", () => {
     expect((await store.readDesign(lang, made.id))!.referenceSample).toBeUndefined();
   });
 
+  it("keeps a directed take beside its line's plain take, only while the position holds the same line", async () => {
+    const made = await design("orc-male-warlock");
+    await store.saveVoice(lang, made.id, { chosenPreview: 0, voiceId: "v-1", voiceName: "design-orc-male-warlock-v1", holderId: user.id });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(30), text: "Lok'tar.", characters: 8, credits: 4 });
+    await store.replaceSamples(lang, made.id, [
+      { position: 0, sha256: SHA(31), lineId: "q:1:accept", text: "Hello.", npcName: "Warlock", characters: 6, credits: 3 },
+    ], { model: "eleven_v3", settings: {} });
+    await store.replaceDirectedTake(lang, made.id, 0, { sha256: SHA(32), lineId: "q:1:accept", text: "[sly] Hello.", characters: 12, credits: 6 });
+    await store.replaceDirectedTake(lang, made.id, 0, { sha256: SHA(33), lineId: "q:1:accept", text: "[sly] Hello...", characters: 14, credits: 7 });
+    await store.replaceDirectedTake(lang, made.id, "reference", { sha256: SHA(34), lineId: null, text: "[growls] Lok'tar.", characters: 17, credits: 8 });
+
+    let read = (await store.readDesign(lang, made.id))!;
+    expect(read.samples).toEqual([expect.objectContaining({ sha256: SHA(31), directed: expect.objectContaining({ sha256: SHA(33), text: "[sly] Hello..." }) })]);
+    expect(read.referenceSample).toMatchObject({ sha256: SHA(30), directed: { sha256: SHA(34), text: "[growls] Lok'tar." } });
+    expect(await store.isDesignAudio(lang, SHA(33))).toBe(true);
+
+    await store.replaceSamples(lang, made.id, [
+      { position: 0, sha256: SHA(35), lineId: "q:2:accept", text: "Begone.", npcName: "Warlock", characters: 7, credits: 3 },
+    ], { model: "eleven_v3", settings: {} });
+    read = (await store.readDesign(lang, made.id))!;
+    expect(read.samples[0].directed).toBeUndefined();
+
+    // The same line voiced with other words, and the reference text voiced again with a direction.
+    await store.replaceSamples(lang, made.id, [
+      { position: 0, sha256: SHA(37), lineId: "q:1:accept", text: "[weary] Hello there.", npcName: "Warlock", characters: 20, credits: 9 },
+    ], { model: "eleven_v3", settings: {} });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(38), text: "[gruff] Lok'tar ogar.", characters: 21, credits: 9 });
+    read = (await store.readDesign(lang, made.id))!;
+    expect(read.samples[0].directed).toBeUndefined();
+    expect(read.referenceSample?.directed).toBeUndefined();
+
+    // Other tags on the same words still hold the directed take.
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(39), text: "[gruff] Lok'tar!", characters: 16, credits: 8 });
+    expect((await store.readDesign(lang, made.id))!.referenceSample?.directed).toMatchObject({ sha256: SHA(34) });
+
+    await store.markVoiceDeleted(lang, made.id);
+    await store.saveVoice(lang, made.id, { chosenPreview: 1, voiceId: "v-2", voiceName: "design-orc-male-warlock-v1", holderId: user.id });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(36), text: "Lok'tar.", characters: 8, credits: 4 });
+    expect((await store.readDesign(lang, made.id))!.referenceSample?.directed).toBeUndefined();
+  });
+
   it("removes one verdict, and only from its own version", async () => {
     const made = await design("orc-female-old");
     const elsewhere = await design("orc-female-young");

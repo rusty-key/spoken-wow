@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { blindLabels, buildDifferencePrompt, buildPrompt, buildReferenceDifferencePrompt, buildRevisePrompt, compareBlind, describeDifference, describeReferenceDifference, GEMINI_MODEL, reviseVoice, verifyGeminiKey } from "./gemini";
+import {
+  blindLabels,
+  buildDifferencePrompt,
+  buildPrompt,
+  buildReferenceDifferencePrompt,
+  buildRevisePrompt,
+  compareBlind,
+  describeDifference,
+  describeReferenceDifference,
+  GEMINI_MODEL,
+  reviseVoice,
+  verifyGeminiKey,
+  writeDirections,
+} from "./gemini";
 
 describe("verifyGeminiKey", () => {
   it("lists the models, which costs nothing, with the key in its header", async () => {
@@ -266,5 +279,27 @@ describe("describeReferenceDifference", () => {
     expect(text).not.toContain("live take");
     expect(text).not.toContain("- recording quality");
     expect(text).toContain('"reference": ""');
+  });
+});
+
+describe("writeDirections", () => {
+  const said = (body: object) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] });
+
+  it("sends the prompt and the original, and reads the directed line and its notes", async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) =>
+      said({ directed: "[weary] Aye... [long pause] DEEP.", notes: [{ tag: "[weary]", words: "Aye", heard: "breathy and falling" }, { tag: "", heard: "x" }] }),
+    );
+    const result = await writeDirections({ apiKey: "k", slot: "dwarf-male-guard", text: "Aye, deep.", original: "the live take", audio: Buffer.from("mp3"), fetchImpl: fetchImpl as never });
+    expect(result).toEqual({ directed: "[weary] Aye... [long pause] DEEP.", notes: [{ tag: "[weary]", words: "Aye", heard: "breathy and falling" }] });
+    const parts = JSON.parse(String(fetchImpl.mock.calls[0][1].body)).contents[0].parts;
+    expect(parts[0].text).toContain('"Aye, deep."');
+    expect(parts[1].inline_data.data).toBe(Buffer.from("mp3").toString("base64"));
+  });
+
+  it("refuses an answer that changed the words", async () => {
+    const fetchImpl = vi.fn(async () => said({ directed: "[weary] Aye, too deep.", notes: [] }));
+    await expect(
+      writeDirections({ apiKey: "k", slot: "s", text: "Aye, deep.", original: "the live take", audio: Buffer.from("mp3"), fetchImpl: fetchImpl as never }),
+    ).rejects.toThrow(/changed the words/);
   });
 });
