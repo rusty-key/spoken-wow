@@ -282,7 +282,7 @@ async function build(lang: Lang, around?: string[]): Promise<CorpusLine[]> {
        join "quest_line" l
          on l."lineId" = s."lineId" and l."variant" = s."variant"
         and l."lang" = $1 and l."isCurrent"
-      order by s."lang" <> $1, s."ord", s."npcSex", s."npcBody"`,
+      order by s."lang" <> $1, s."ord", s."npcSex", s."npcBody", s."id"`,
     around ? [lang, around] : [lang],
   );
 
@@ -376,7 +376,7 @@ async function buildTranslated(lang: Lang, around?: string[]): Promise<CorpusLin
        left join "entity_name" nn
          on nn."kind" = s."npcType" and nn."entityId" = s."npcId"::text
         and nn."lang" = $1 and nn."isCurrent"
-      order by s."lang" <> '${BASE_LANG}', s."ord", ln."lineId", s."npcSex", s."npcBody"`,
+      order by s."lang" <> '${BASE_LANG}', s."ord", ln."lineId", s."npcSex", s."npcBody", s."id"`,
     around ? [lang, around] : [lang],
   );
 
