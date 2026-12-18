@@ -1333,6 +1333,15 @@ const esMX: Dictionary = {
   },
   /** Las páginas de administración que gestionan personas, permisos y la lista de idiomas. */
   adminTables: {
+    voiceEmails: {
+      title: "Correos de voces",
+      lede: "Quien votó se entera una vez al día, a las 17:00 UTC, cuando una voz se muestra de nuevo.",
+      waiting: "Direcciones en espera: {n}",
+      none: "No hay nadie esperando.",
+      send: "Enviar ahora",
+      sent: "Correos enviados: {n}",
+      failed: "No se pudo enviar.",
+    },
     users: {
       name: "Nombre",
       email: "Correo",

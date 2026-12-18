@@ -947,6 +947,15 @@ const zhTW: Dictionary = {
   },
   /** 管理人員、權限與語言清單的管理頁面。 */
   adminTables: {
+    voiceEmails: {
+      title: "聲音郵件",
+      lede: "投票者每天在 UTC 17:00 收到一次通知，告知其投票過的聲音已重新展示。",
+      waiting: "等待中的位址：{n}",
+      none: "沒有人在等待。",
+      send: "立即傳送",
+      sent: "已傳送郵件：{n}",
+      failed: "傳送失敗。",
+    },
     users: {
       name: "姓名",
       email: "電子郵件",

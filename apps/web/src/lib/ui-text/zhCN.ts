@@ -914,6 +914,15 @@ const zhCN: Dictionary = {
     title: "动态",
   },
   adminTables: {
+    voiceEmails: {
+      title: "声音邮件",
+      lede: "投票者每天在 UTC 17:00 收到一次通知，告知其投票过的声音已重新展示。",
+      waiting: "等待中的地址：{n}",
+      none: "没有人在等待。",
+      send: "立即发送",
+      sent: "已发送邮件：{n}",
+      failed: "发送失败。",
+    },
     users: {
       name: "姓名",
       email: "邮箱",
