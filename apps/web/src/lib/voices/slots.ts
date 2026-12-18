@@ -32,7 +32,7 @@ export type VoiceSlot = {
 };
 
 /**
- * Every voice on the roster, with what it carries.
+ * Every voice on the roster something is read by, with what it carries.
  *
  * Alphabetical rather than busiest-first: at fifty-odd voices the list is something you
  * navigate to find one row, and the flavors of a race-gender then sit together.
@@ -55,7 +55,9 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
     if (line.generatable || awaitsTranslation(line)) count(line.voice, line.npcId);
   }
 
-  return roster.voiceNames.map((name) => {
+  // The narrator reads every line's stage directions, whatever type it is assigned to.
+  const used = roster.voiceNames.filter((name) => roster.readVoices.has(name) || name === NARRATOR_VOICE);
+  return used.map((name) => {
     const { race, gender } = roster.familyOf(name)!;
     return { name, race, gender: gender || null, lineCount: lines.get(name) ?? 0, npcCount: npcs.get(name)?.size ?? 0 };
   }).sort((a, b) => a.name.localeCompare(b.name));

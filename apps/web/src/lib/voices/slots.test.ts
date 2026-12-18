@@ -27,10 +27,15 @@ describe("slots", () => {
        values ($1, $1, '', team_of_lang('enUS'))`,
       [type],
     );
+    await asSystem.query(
+      `insert into "voice_assignment" ("race", "voice", "teamId") values ($1, $1, team_of_lang('enUS'))`,
+      [type],
+    );
     try {
       const slot = (await slots("enUS")).find((s) => s.name === type);
       expect(slot).toEqual({ name: type, race: type, gender: null, lineCount: 0, npcCount: 0 });
     } finally {
+      await asSystem.query(`delete from "voice_assignment" where "race" = $1`, [type]);
       await asSystem.query(`delete from "voice" where "name" = $1`, [type]);
       await asSystem.query(`delete from "race" where "key" = $1`, [type]);
     }
@@ -38,9 +43,37 @@ describe("slots", () => {
     expect((await slots("enUS")).map((s) => s.name)).not.toContain("skybourneelf-female");
   });
 
-  it("is exactly the roster's voices", async () => {
+  it("leaves out a voice nothing is read by, as a type's bare voice once it has flavors", async () => {
+    const type = "tbareslot";
+    await asSystem.query(`insert into "race" ("key") values ($1)`, [type]);
+    await asSystem.query(`insert into "flavor" ("race", "gender", "flavor") values ($1, null, 'earth')`, [type]);
+    await asSystem.query(
+      `insert into "voice" ("name", "race", "gender", "teamId")
+       values ($1, $2, '', team_of_lang('enUS')), ($2, $2, '', team_of_lang('enUS'))`,
+      [`${type}-earth`, type],
+    );
+    await asSystem.query(
+      `insert into "voice_assignment" ("race", "flavor", "voice", "teamId") values ($1, 'earth', $2, team_of_lang('enUS'))`,
+      [type, `${type}-earth`],
+    );
+    try {
+      const names = (await slots("enUS")).map((s) => s.name);
+      expect(names).toContain(`${type}-earth`);
+      expect(names).not.toContain(type);
+    } finally {
+      await asSystem.query(`delete from "voice_assignment" where "race" = $1`, [type]);
+      await asSystem.query(`delete from "voice" where "race" = $1`, [type]);
+      await asSystem.query(`delete from "flavor" where "race" = $1`, [type]);
+      await asSystem.query(`delete from "race" where "key" = $1`, [type]);
+    }
+  });
+
+  it("is the roster's voices something is read by, and the narrator", async () => {
+    const roster = await loadRoster("enUS");
+    const read = new Set(roster.data.assignments.map((a) => a.voice));
     const names = (await slots("enUS")).map((s) => s.name);
-    expect([...names].sort()).toEqual([...(await loadRoster("enUS")).voiceNames].sort());
+    expect(names).toContain(NARRATOR_VOICE);
+    expect([...names].sort()).toEqual(roster.voiceNames.filter((name) => read.has(name) || name === NARRATOR_VOICE).sort());
   });
 
   it("orders alphabetically", async () => {
@@ -82,6 +115,10 @@ describe("slots", () => {
         [type],
       );
       await asSystem.query(
+        `insert into "voice_assignment" ("race", "voice", "teamId") values ($1, $1, team_of_lang('koKR'))`,
+        [type],
+      );
+      await asSystem.query(
         `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed")
          values ('creature', $1, $2, null, null, 'moderator', true)`,
         [npcId, type],
@@ -101,6 +138,7 @@ describe("slots", () => {
       await asSystem.query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [lineIds]);
       await asSystem.query(`delete from "quest_line" where "lineId" = any($1)`, [lineIds]);
       await asSystem.query(`delete from "npc" where "npcId" = $1`, [npcId]);
+      await asSystem.query(`delete from "voice_assignment" where "race" = $1`, [type]);
       await asSystem.query(`delete from "voice" where "name" = $1`, [type]);
       await asSystem.query(`delete from "race" where "key" = $1`, [type]);
     }

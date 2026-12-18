@@ -216,17 +216,19 @@ function voiced<T extends Speaking>(rows: T[], roster: Roster): (T & { voice: st
     if (!row.race) {
       return { ...row, voice: row.writtenVoice, ...(row.generatable ? { generatable: false, skipReason: "no-voice" } : {}) };
     }
-    // A combination no voice reads yet still gets its own line, named as its voice would be.
-    const voice =
-      roster.voiceFor(row.race, row.gender || null, row.flavor) ??
-      newVoiceName(row.race, row.gender, row.flavor);
-    if (voice === written.get(lineOf(row))) return { ...row, voice };
+    // A combination no voice reads yet still gets its own line, named as its voice would be. A
+    // voice row of that name may outlive its assignment (a type's bare voice once it has
+    // flavors), so the assignment decides, not the name.
+    const assigned = roster.voiceFor(row.race, row.gender || null, row.flavor);
+    const voice = assigned ?? newVoiceName(row.race, row.gender, row.flavor);
+    const unvoiced = row.generatable && !assigned ? { generatable: false, skipReason: "no-voice" } : {};
+    if (voice === written.get(lineOf(row))) return { ...row, voice, ...unvoiced };
     return {
       ...row,
       voice,
       lineId: variantLineId(row.lineId, voice),
       fileName: variantFileName(row.fileName, voice),
-      ...(row.generatable && !roster.isVoice(voice) ? { generatable: false, skipReason: "no-voice" } : {}),
+      ...unvoiced,
     };
   }).filter((row) => {
     if (row.npcSex === null) return true;
