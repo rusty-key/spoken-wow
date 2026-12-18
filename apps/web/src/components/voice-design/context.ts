@@ -106,8 +106,9 @@ export async function send<T>(url: string, init: { method?: string; body?: unkno
   } catch {
     body = {} as T & { error?: string };
   }
-  if (response.ok) return body;
+  // A slow route's status goes before its work ends, so its failure is a 200 with an error.
   if (body.error) throw new Error(body.error);
+  if (response.ok) return body;
   const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
   const said = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
   const status = `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;

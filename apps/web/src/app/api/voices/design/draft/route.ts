@@ -1,5 +1,6 @@
 /** Draft a slot's first version from its reference clip, on the caller's Gemini key. Spends nothing at ElevenLabs. */
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { draftFromClip } from "@/lib/voice-design/analyse";
 
@@ -16,9 +17,11 @@ export async function POST(request: Request) {
 
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  try {
-    return Response.json({ draft: await draftFromClip({ lang, slot, apiKey: key }) });
-  } catch (error) {
-    return failed(error);
-  }
+  return heldOpen(async () => {
+    try {
+      return Response.json({ draft: await draftFromClip({ lang, slot, apiKey: key }) });
+    } catch (error) {
+      return failed(error);
+    }
+  });
 }

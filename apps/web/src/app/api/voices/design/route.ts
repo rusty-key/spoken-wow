@@ -1,6 +1,7 @@
 /** Design a new version of a slot: three Voice Design previews, spent from the caller's ElevenLabs key. */
 import { requireApiKey } from "@/lib/generation/authz";
 import { viewerOf } from "@/lib/grants/store";
+import { heldOpen } from "@/lib/held-open";
 import { can } from "@/lib/permissions";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { designVersion } from "@/lib/voice-design/design";
@@ -29,20 +30,22 @@ export async function POST(request: Request) {
 
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
-  try {
-    const made = await designVersion({
-      lang,
-      slot: text("slot"),
-      prompt: text("prompt"),
-      previewText: text("previewText"),
-      analysisId: text("analysisId") || null,
-      revisionHeard: text("revisionHeard") || null,
-      archetype: text("archetype") || null,
-      userId: session.user.id,
-      apiKey: key,
-    });
-    return Response.json(made);
-  } catch (error) {
-    return failed(error);
-  }
+  return heldOpen(async () => {
+    try {
+      const made = await designVersion({
+        lang,
+        slot: text("slot"),
+        prompt: text("prompt"),
+        previewText: text("previewText"),
+        analysisId: text("analysisId") || null,
+        revisionHeard: text("revisionHeard") || null,
+        archetype: text("archetype") || null,
+        userId: session.user.id,
+        apiKey: key,
+      });
+      return Response.json(made);
+    } catch (error) {
+      return failed(error);
+    }
+  });
 }

@@ -1,5 +1,6 @@
 /** Voice a version's sample lines, or one of them, on the holder's own ElevenLabs key. */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
+import { heldOpen } from "@/lib/held-open";
 import { requestPlace } from "@/lib/lang-server";
 import { requireApiKey } from "@/lib/generation/authz";
 import { SettingsError, validateDirection } from "@/lib/generation/settings";
@@ -19,20 +20,22 @@ export async function POST(request: Request, context: Context) {
   if (denied) return denied;
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
-  try {
-    const body = objectOf(await bodyOf(request));
-    const lines: SampleLines = body?.lines === "other" ? "other" : "same";
-    if (body?.position !== undefined && !(Number.isInteger(body.position) && (body.position as number) >= 0)) {
-      return bad("say which sample line");
+  return heldOpen(async () => {
+    try {
+      const body = objectOf(await bodyOf(request));
+      const lines: SampleLines = body?.lines === "other" ? "other" : "same";
+      if (body?.position !== undefined && !(Number.isInteger(body.position) && (body.position as number) >= 0)) {
+        return bad("say which sample line");
+      }
+      const position = body?.position as number | undefined;
+      const typed = typeof body?.direction === "string" ? body.direction.trim() : "";
+      const direction = typed ? validateDirection(typed, "direction") : undefined;
+      const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
+      // The page knew live takes only for lines sampled before it loaded.
+      return Response.json({ design, live: liveTakes(await requestPlace(lang), await lineIndex(lang), design.samples) });
+    } catch (error) {
+      if (error instanceof SettingsError) return Response.json({ error: error.message }, { status: 400 });
+      return failed(error);
     }
-    const position = body?.position as number | undefined;
-    const typed = typeof body?.direction === "string" ? body.direction.trim() : "";
-    const direction = typed ? validateDirection(typed, "direction") : undefined;
-    const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
-    // The page knew live takes only for lines sampled before it loaded.
-    return Response.json({ design, live: liveTakes(await requestPlace(lang), await lineIndex(lang), design.samples) });
-  } catch (error) {
-    if (error instanceof SettingsError) return Response.json({ error: error.message }, { status: 400 });
-    return failed(error);
-  }
+  });
 }
