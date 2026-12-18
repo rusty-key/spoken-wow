@@ -199,14 +199,14 @@ describe("reviseVoice", () => {
   };
 
   it("tells Gemini every version's notes, the siblings' notes and the old prompt", () => {
-    const text = buildRevisePrompt({ ...input, hasLive: true });
+    const text = buildRevisePrompt({ ...input, hasReference: true, hasLive: true });
     for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
       expect(text).toContain(part);
     }
     // An old version's prompt is cut short; the one revised is given whole.
     expect(text).toContain(`v1 prompt: "${"A troll. ".repeat(40).slice(0, 200)}…"`);
     expect(text).toContain("Second: the live take of the line below, what players hear now: the target");
-    expect(buildRevisePrompt({ ...input, hasLive: false })).toContain("This line has no live take");
+    expect(buildRevisePrompt({ ...input, hasReference: true, hasLive: false })).toContain("This line has no live take");
   });
 
   it("hears the reference, the live take and the version's take, in that order", async () => {
