@@ -2933,6 +2933,8 @@ const ptBR: Dictionary = {
     gameReference: "Clipe de referência",
     noGameReference: "Nenhum clipe de referência no site",
     firstVersion: "Criar v1",
+    draftFromClip: "Rascunho da v1 pelo clipe",
+    draftFromClipTitle: "O Gemini ouve o clipe de referência e escreve um prompt e um texto de prévia para a v1, por alguns centavos da sua conta do Gemini. Nada é criado até você clicar em Criar.",
     pickVoice: "Usar uma voz do ElevenLabs",
     pickVoiceTitle: "Cria a próxima versão com uma voz que já está na sua conta do ElevenLabs. Nada é gasto, e o site nunca a apaga nem a remixa.",
     pickVoiceSearch: "Buscar nas suas vozes…",

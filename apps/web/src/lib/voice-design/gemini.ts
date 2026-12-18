@@ -51,22 +51,41 @@ export function buildPrompt(input: { race: string; gender: string | null; flavor
   const who = `${gender ?? ""} ${race}`.trim();
   const article = /^[aeiou]/.test(who) ? "an" : "a";
   const labels = input.flavors.map((flavor) => flavor.label);
+  // One recording has nothing to be compared with: Gemini describes it alone, and ranks nothing.
+  const alone = labels.length === 1;
   const users = input.flavors
     .map((flavor) => `- Recording ${flavor.label} is used by: ${flavor.npcs.length > 0 ? flavor.npcs.join(", ") : "(no named characters)"}`)
     .join("\n");
   const measured = input.flavors.filter((flavor) => flavor.measures);
   const measures = measured.length
-    ? `\n\nopenSMILE eGeMAPS measurements per recording. Game audio is processed, so compare them with each other rather than reading them as absolute:\n${measured
+    ? `\n\nopenSMILE eGeMAPS measurements per recording. Game audio is processed, so ${alone ? "read them as rough rather than absolute" : "compare them with each other rather than reading them as absolute"}:\n${measured
         .map((flavor) => `- ${flavor.label}: ${Object.entries(flavor.measures!).map(([key, value]) => `${key} ${round(value)}`).join(", ")}`)
         .join("\n")}`
     : "";
   const shape = labels.map((label) => `"${label}": {...}`).join(", ");
-  return `You are a casting director and voice coach. You will hear ${labels.length} voice recordings, ${labels.join(", ")}.
+  const intro = alone
+    ? `You are a casting director and voice coach. You will hear one voice recording, ${labels[0]}.
+It is one character type from a fantasy video game: ${article} ${who}, several short in-game barks
+stitched together.
+
+Describe the voice so a voice designer could recreate the *kind* of voice from text alone
+(not clone it).`
+    : `You are a casting director and voice coach. You will hear ${labels.length} voice recordings, ${labels.join(", ")}.
 Each is one character type from a fantasy video game: ${article} ${who}, several short in-game barks
 stitched together. They are different variants of the same ${gender ? "race and gender" : "race"}.
 
 Describe each voice so a voice designer could recreate the *kind* of voice from text alone
-(not clone it). Judge relative to the others: what makes each one distinct.
+(not clone it). Judge relative to the others: what makes each one distinct.`;
+  const comparison = alone
+    ? ""
+    : `,
+ "rankings": {
+  "deepest_to_highest": ["..."], "roughest_to_smoothest": ["..."],
+  "most_to_least_energetic": ["..."], "most_to_least_menacing": ["..."],
+  "most_to_least_sly_or_sneaky": ["..."], "most_to_least_authoritative": ["..."]
+ },
+ "same_actor_guess": "which, if any, sound like the same voice actor, and why"`;
+  return `${intro}
 
 Separate the voice itself from post-processing (reverb, pitch shifting, filtering, distortion);
 report processing in its own field.
@@ -74,7 +93,7 @@ report processing in its own field.
 The voice has to suit the characters who use it:
 ${users}${measures}
 
-For each recording also write an ElevenLabs Voice Design prompt and a preview text:
+For ${alone ? "the" : "each"} recording also write an ElevenLabs Voice Design prompt and a preview text:
 - voice_design_prompt: 3-5 sentences: age, gender and race, and the role of the characters above;
   "unmistakably masculine" or "unmistakably feminine"; pitch, timbre and texture; pace, energy and
   attitude, and what the voice is NOT if a word could pull it the wrong way; the accent.
@@ -96,13 +115,7 @@ Return JSON only:
    "voice_design_prompt": "...",
    "preview_text": "..."
   }`)}
- },
- "rankings": {
-  "deepest_to_highest": ["..."], "roughest_to_smoothest": ["..."],
-  "most_to_least_energetic": ["..."], "most_to_least_menacing": ["..."],
-  "most_to_least_sly_or_sneaky": ["..."], "most_to_least_authoritative": ["..."]
- },
- "same_actor_guess": "which, if any, sound like the same voice actor, and why"
+ }${comparison}
 }`;
 }
 

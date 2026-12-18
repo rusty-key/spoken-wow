@@ -2936,6 +2936,8 @@ const deDE: Dictionary = {
     gameReference: "Referenzclip",
     noGameReference: "Kein Referenzclip auf der Seite",
     firstVersion: "v1 entwerfen",
+    draftFromClip: "v1 aus dem Clip vorschlagen",
+    draftFromClipTitle: "Gemini hört den Referenzclip und schlägt Prompt und Vorschautext für v1 vor, für ein paar Cent von deinem Gemini-Konto. Entworfen wird erst, wenn du auf Entwerfen drückst.",
     pickVoice: "ElevenLabs-Stimme verwenden",
     pickVoiceTitle: "Die nächste Version aus einer Stimme machen, die schon in deinem ElevenLabs-Konto ist. Es wird nichts verbraucht, und die Seite löscht oder remixt sie nie.",
     pickVoiceSearch: "Stimmen durchsuchen…",

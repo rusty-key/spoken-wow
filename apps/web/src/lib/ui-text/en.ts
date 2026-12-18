@@ -3021,6 +3021,8 @@ export const EN = {
     gameReference: "Reference clip",
     noGameReference: "No reference clip on the site",
     firstVersion: "Design v1",
+    draftFromClip: "Draft v1 from the clip",
+    draftFromClipTitle: "Gemini hears the reference clip and drafts a prompt and preview text for v1, a few cents from your Gemini account. Nothing is designed until you press Design.",
     pickVoice: "Use an ElevenLabs voice",
     pickVoiceTitle: "Make the next version from a voice already in your ElevenLabs account. Nothing is spent, and the site never deletes or remixes it.",
     pickVoiceSearch: "Search your voices…",

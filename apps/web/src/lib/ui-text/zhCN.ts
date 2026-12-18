@@ -2885,6 +2885,8 @@ const zhCN: Dictionary = {
     gameReference: "参考片段",
     noGameReference: "网站上没有参考片段",
     firstVersion: "设计 v1",
+    draftFromClip: "根据片段起草 v1",
+    draftFromClipTitle: "Gemini 听参考片段，为 v1 起草提示词和预览文本，从你的 Gemini 账户花几美分。在你按下设计之前不会设计任何东西。",
     pickVoice: "使用 ElevenLabs 声音",
     pickVoiceTitle: "用你 ElevenLabs 账户中已有的声音创建下一个版本。不花费任何额度，网站也不会删除或混音它。",
     pickVoiceSearch: "搜索你的声音…",

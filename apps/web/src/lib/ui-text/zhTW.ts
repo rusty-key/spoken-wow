@@ -2923,6 +2923,8 @@ const zhTW: Dictionary = {
     gameReference: "參考片段",
     noGameReference: "網站上沒有參考片段",
     firstVersion: "設計 v1",
+    draftFromClip: "依片段草擬 v1",
+    draftFromClipTitle: "Gemini 聆聽參考片段，為 v1 草擬提示詞和預覽文字，從你的 Gemini 帳戶花幾美分。在你按下設計之前不會設計任何東西。",
     pickVoice: "使用 ElevenLabs 聲音",
     pickVoiceTitle: "用你 ElevenLabs 帳戶中已有的聲音建立下一個版本。不花費任何額度，網站也不會刪除或混音它。",
     pickVoiceSearch: "搜尋你的聲音…",
