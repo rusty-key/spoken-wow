@@ -219,6 +219,8 @@ export type ReviseInput = {
   line: string;
   /** The earlier take of that line the reviewer compared against, which replaces the live take as the target. */
   take?: number;
+  /** Whether the slot's game clip goes with it. */
+  hasReference: boolean;
   /** Whether the target take of that line goes with it. */
   hasLive: boolean;
   /** evidenceTable's output; "" without the measuring helper. */
@@ -261,6 +263,8 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
   return lines;
 }
 
+const ORDINAL = ["First", "Second", "Third"] as const;
+
 /** What Gemini is asked when revising a version from its review. */
 export function buildRevisePrompt(input: ReviseInput): string {
   const v = `v${input.version}`;
@@ -272,9 +276,16 @@ export function buildRevisePrompt(input: ReviseInput): string {
     input.take === undefined
       ? "the live take of the line below, what players hear now"
       : `${target} of the line below, an earlier take the reviewer picked as the target, not what players hear now`;
-  const recordings = input.hasLive
-    ? `First recording: the game reference (inspiration only, includes game post-processing). Second: ${second}: the target, which the next version should sound like except where the notes ask otherwise. Third: the same line in ${v}.`
-    : `First recording: the game reference (inspiration only, includes game post-processing). Second: the line below in ${v}. This line has no live take.`;
+  const heard = [
+    ...(input.hasReference ? ["the game reference (inspiration only, includes game post-processing)"] : []),
+    ...(input.hasLive ? [`${second}: the target, which the next version should sound like except where the notes ask otherwise`] : []),
+    input.hasLive ? `the same line in ${v}` : `the line below in ${v}`,
+  ];
+  const recordings = [
+    heard.map((recording, i) => `${ORDINAL[i]}${i === 0 ? " recording" : ""}: ${recording}.`).join(" "),
+    ...(input.hasReference ? [] : ["The slot has no game reference clip: go by the notes for accent and persona."]),
+    ...(input.hasLive ? [] : ["This line has no live take."]),
+  ].join(" ");
   return `You are a casting director revising a designed voice for ${input.slot} (World of Warcraft NPCs; who uses it: ${input.archetype || "(unknown)"}).
 ${v}'s verdict: ${input.status}.
 
@@ -296,7 +307,7 @@ ${v} preview text: "${input.previewText}"
 ${recordings}
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.line}"${
     input.numbers
-      ? `\nMeasurements of the three recordings (openSMILE eGeMAPS means; compare the columns rather than reading absolute values; game audio is processed). Lower F1/F2/F3 mean a bigger body and rounder vowels; high H1-H2 is breathy; low HNR is rough:\n${input.numbers}`
+      ? `\nMeasurements of the recordings (openSMILE eGeMAPS means; compare the columns rather than reading absolute values; game audio is processed). Lower F1/F2/F3 mean a bigger body and rounder vowels; high H1-H2 is breathy; low HNR is rough:\n${input.numbers}`
       : ""
   }
 Rewrite the ElevenLabs Voice Design prompt (text only, 350-600 characters) so the next version satisfies the open notes.
@@ -309,14 +320,14 @@ Also return changes: the same fix said only as changes to the ${v} voice, for El
 Return JSON only: {"heard": "one sentence: how the ${v} voice departs from ${target}, and which open notes it still misses", "prompt": "...", "preview_text": "...", "changes": "..."}`;
 }
 
-/** Revise a version: Gemini hears the game reference, the line's live take if any, and the line in the version. */
+/** Revise a version: Gemini hears the game reference if any, the line's live take if any, and the line in the version. */
 export async function reviseVoice(
-  input: Omit<ReviseInput, "hasLive"> & { apiKey: string; reference: Buffer; live: Buffer | null; sample: Buffer } & GeminiOptions,
+  input: Omit<ReviseInput, "hasReference" | "hasLive"> & { apiKey: string; reference: Buffer | null; live: Buffer | null; sample: Buffer } & GeminiOptions,
 ): Promise<Revision> {
-  const audio = [input.reference, ...(input.live ? [input.live] : []), input.sample].map(audioPart);
+  const audio = [...(input.reference ? [input.reference] : []), ...(input.live ? [input.live] : []), input.sample].map(audioPart);
   const answer = (await generateJson({
     ...input,
-    parts: [{ text: buildRevisePrompt({ ...input, hasLive: input.live !== null }) }, ...audio],
+    parts: [{ text: buildRevisePrompt({ ...input, hasReference: input.reference !== null, hasLive: input.live !== null }) }, ...audio],
   })) as Partial<Revision> | null;
   if (typeof answer?.prompt !== "string" || typeof answer.preview_text !== "string") {
     throw new Error("Gemini returned no prompt or preview text");

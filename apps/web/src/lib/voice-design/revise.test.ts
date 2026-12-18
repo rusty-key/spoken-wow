@@ -59,7 +59,7 @@ function deps(target: Design, over: Partial<ReviseDeps> = {}, all: Design[] = AL
 }
 
 const sent = (d: ReviseDeps) => vi.mocked(d.revise).mock.calls[0][0];
-const promptOf = (d: ReviseDeps) => buildRevisePrompt({ ...sent(d), hasLive: sent(d).live !== null });
+const promptOf = (d: ReviseDeps) => buildRevisePrompt({ ...sent(d), hasReference: sent(d).reference !== null, hasLive: sent(d).live !== null });
 
 describe("siblingNotes", () => {
   it("passes each other flavor of the race its newest note, labelled with its slot, and nothing from other races", () => {
@@ -300,13 +300,25 @@ describe("reviseDesign", () => {
     expect(audio).toHaveBeenCalledWith("0".repeat(64), "enUS");
   });
 
-  it("refuses a good version, one without sample lines, and a slot without a reference clip, before asking Gemini", async () => {
+  it("revises a slot without a game reference clip from the line and the notes", async () => {
+    const d = deps(ALL[0], { reference: async () => null });
+    await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+    expect(sent(d)).toMatchObject({ reference: null, live: Buffer.from("live"), sample: Buffer.from("smp") });
+    expect(vi.mocked(d.measure).mock.calls[0][0].map(String)).toEqual(["live", "smp"]);
+    expect(sent(d).numbers).toContain("| F0, mean pitch (Hz) | - | 100 | 101 |");
+    const text = promptOf(d);
+    expect(text).toContain("First recording: the live take of the line below");
+    expect(text).toContain("Second: the same line in v1.");
+    expect(text).toContain("The slot has no game reference clip");
+    expect(text).not.toContain("the game reference (inspiration only");
+    expect(text).toContain("Measurements of the recordings");
+  });
+
+  it("refuses a good version and one without sample lines before asking Gemini", async () => {
     const good = deps(design("troll-male-dark", 1, [review("good", "")]));
     await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, good)).rejects.toThrow(/good/);
     const unsampled = deps(design("troll-male-dark", 1, [], { samples: [] }));
     await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, unsampled)).rejects.toThrow(/sample lines first/);
-    const noClip = deps(ALL[0], { reference: async () => null });
-    await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, noClip)).rejects.toThrow(/reference clip/);
-    for (const d of [good, unsampled, noClip]) expect(d.revise).not.toHaveBeenCalled();
+    for (const d of [good, unsampled]) expect(d.revise).not.toHaveBeenCalled();
   });
 });
