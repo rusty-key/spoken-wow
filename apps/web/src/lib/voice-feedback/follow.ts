@@ -167,7 +167,6 @@ export async function queueNotices(client: PoolClient, showingId: number): Promi
   );
 }
 
-/** The first daily send time after `time`. */
 export function digestAfter(time: Date): Date {
   const at = new Date(time);
   at.setUTCHours(DIGEST_HOUR_UTC, 0, 0, 0);
@@ -178,9 +177,8 @@ export function digestAfter(time: Date): Date {
 type Send = (to: string, voices: ChangedVoice[]) => Promise<boolean>;
 
 /**
- * Once a day, one email per address for every voice shown again before the day's send time: a
- * maintainer showing five voices over a day sends one email, not five. A notice queued later
- * waits for the next day's, even when the address had none today. Returns how many were sent.
+ * One email a day per address, so a maintainer showing five voices sends one email, not five. A
+ * notice queued after the day's send time waits for the next one. Returns how many were sent.
  */
 export function sendDue(now: Date, send: Send): Promise<number> {
   return sendQueued(new Date(digestAfter(now).getTime() - DAY_MS), now, send);
@@ -191,12 +189,15 @@ export function sendNow(now: Date, send: Send): Promise<number> {
   return sendQueued(now, now, send);
 }
 
+/** A notice `n` not yet mailed and queued by `before`, for an address still subscribed. */
+const waiting = (before: string) =>
+  `n."sentAt" is null and n."createdAt" <= ${before} and n."email" not in (select "email" from "voice_follow_optout")`;
+
 /** Addresses Send now would mail. */
 export async function waitingAddresses(): Promise<number> {
   const [row] = await queryIn<{ n: number }>(
     ALL_TEAMS,
-    `select count(distinct "email")::int as "n" from "voice_follow_notice"
-      where "sentAt" is null and "email" not in (select "email" from "voice_follow_optout")`,
+    `select count(distinct "email")::int as "n" from "voice_follow_notice" n where ${waiting("now()")}`,
   );
   return row.n;
 }
@@ -204,9 +205,7 @@ export async function waitingAddresses(): Promise<number> {
 async function sendQueued(before: Date, now: Date, send: Send): Promise<number> {
   const emails = await queryIn<{ email: string }>(
     ALL_TEAMS,
-    `select distinct "email" from "voice_follow_notice"
-      where "sentAt" is null and "createdAt" <= $1 and "email" not in (select "email" from "voice_follow_optout")
-      order by "email"`,
+    `select distinct n."email" from "voice_follow_notice" n where ${waiting("$1")} order by n."email"`,
     [before],
   );
   let sent = 0;
@@ -218,8 +217,7 @@ async function sendQueued(before: Date, now: Date, send: Send): Promise<number> 
       const { rows } = await client.query<{ lang: string; slot: string; showingId: string }>(
         `select s."lang", s."slot", n."showingId"
            from "voice_follow_notice" n join "voice_design_showing" s on s."id" = n."showingId"
-          where n."email" = $1 and n."sentAt" is null and n."createdAt" <= $2
-            and n."email" not in (select "email" from "voice_follow_optout")
+          where n."email" = $1 and ${waiting("$2")}
           order by s."lang", s."slot"`,
         [email, before],
       );
