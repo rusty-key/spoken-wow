@@ -55,12 +55,15 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
     if (line.generatable || awaitsTranslation(line)) count(line.voice, line.npcId);
   }
 
-  // The narrator reads every line's stage directions, whatever type it is assigned to.
-  const used = roster.voiceNames.filter((name) => roster.readVoices.has(name) || name === NARRATOR_VOICE);
-  return used.map((name) => {
+  return usedVoices(roster).map((name) => {
     const { race, gender } = roster.familyOf(name)!;
     return { name, race, gender: gender || null, lineCount: lines.get(name) ?? 0, npcCount: npcs.get(name)?.size ?? 0 };
   }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The narrator reads every line's stage directions, whatever type it is assigned to. */
+function usedVoices(roster: Roster): string[] {
+  return roster.voiceNames.filter((name) => roster.readVoices.has(name) || name === NARRATOR_VOICE);
 }
 
 /**
@@ -106,7 +109,7 @@ export async function isVoiceSlot(name: string, lang: Lang): Promise<boolean> {
   // The roster alone, not isVoice: a model slot (voices.ts isModelVoice) names the voice some
   // lines are in, but nothing may be cloned, cut or uploaded for one until which voice each
   // model gets has been decided.
-  return (await loadRoster(lang)).voiceNames.includes(name);
+  return usedVoices(await loadRoster(lang)).includes(name);
 }
 
 /**

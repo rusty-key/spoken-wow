@@ -60,6 +60,7 @@ describe("slots", () => {
       const names = (await slots("enUS")).map((s) => s.name);
       expect(names).toContain(`${type}-earth`);
       expect(names).not.toContain(type);
+      expect(await isVoiceSlot(type, "enUS")).toBe(false);
     } finally {
       await asSystem.query(`delete from "voice_assignment" where "race" = $1`, [type]);
       await asSystem.query(`delete from "voice" where "race" = $1`, [type]);
