@@ -107,6 +107,11 @@ function Marks({ line, value, onChange, disabled }: { line: number; value: ClipM
 /** `skipped` keeps unticked fixes' indexes rather than removing them, so ticking again restores them. */
 type DraftObservation = Observation & { skipped?: number[] };
 
+const keepFix = (seen: DraftObservation, fix: number, keep: boolean): DraftObservation => {
+  const skipped = (seen.skipped ?? []).filter((at) => at !== fix);
+  return { ...seen, skipped: keep ? skipped : [...skipped, fix] };
+};
+
 const toSend = ({ skipped, fixes, ...seen }: DraftObservation): Observation => {
   const kept = fixes?.filter((_, index) => !skipped?.includes(index)) ?? [];
   return kept.length ? { ...seen, fixes: kept, adopted: true } : seen;
@@ -117,12 +122,12 @@ function Observations({
   items,
   version,
   onRemove,
-  onSkip,
+  onKeep,
 }: {
   items: DraftObservation[];
   version: string;
   onRemove?: (index: number) => void;
-  onSkip?: (index: number, fix: number, skipped: boolean) => void;
+  onKeep?: (index: number, fix: number, keep: boolean) => void;
 }) {
   const t = useUiText().voiceDesign;
   return (
@@ -141,18 +146,18 @@ function Observations({
               <span className="sr-only">{t.removeObservation}</span>
             </button>
           ) : null}
-          {/* A saved verdict's unpicked fixes were never the reviewer's choice, so only picked ones show. */}
-          {seen.fixes?.length && (onSkip || seen.adopted) ? (
+          {/* Fixes saved before the reviewer could pick them were never chosen, so they stay hidden. */}
+          {seen.fixes?.length && (onKeep || seen.adopted) ? (
             <ul className="vd-review-players vd-fixes" aria-label={t.adoptedFixes}>
               {seen.fixes.map((fix, at) => (
                 <li key={at}>
-                  {onSkip ? (
+                  {onKeep ? (
                     <Checkbox
                       className="vd-pick"
                       aria-label={fix}
                       title={t.adoptFixTitle}
                       checked={!seen.skipped?.includes(at)}
-                      onCheckedChange={(on) => onSkip(index, at, on !== true)}
+                      onCheckedChange={(on) => onKeep(index, at, on === true)}
                     />
                   ) : null}
                   <span>{fix}</span>
@@ -881,12 +886,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   items={observations}
                   version={tag}
                   onRemove={(index) => setObservations((current) => current.filter((_, i) => i !== index))}
-                  onSkip={(index, fix, skip) =>
-                    setObservations((current) =>
-                      current.map((seen, i) =>
-                        i === index ? { ...seen, skipped: skip ? [...(seen.skipped ?? []), fix] : (seen.skipped ?? []).filter((at) => at !== fix) } : seen,
-                      ),
-                    )
+                  onKeep={(index, fix, keep) =>
+                    setObservations((current) => current.map((seen, i) => (i === index ? keepFix(seen, fix, keep) : seen)))
                   }
                 />
               ) : null}
