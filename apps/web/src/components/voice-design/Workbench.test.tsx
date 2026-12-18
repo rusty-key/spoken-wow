@@ -213,7 +213,7 @@ test("Revise puts Gemini's draft into a form that was already open", async () =>
   expect(screen.getByDisplayValue(/^Prompt of orc-male-shady v2/)).toBeTruthy();
 
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Revise from review" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Draft next version from review" }));
   expect(await screen.findByDisplayValue("Gemini's new prompt")).toBeTruthy();
 });
 
@@ -254,12 +254,12 @@ test("Generate opens the new version with an empty note and closes a draft left 
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Revise from review" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Draft next version from review" }));
   expect(await screen.findByDisplayValue("Gemini's new prompt")).toBeTruthy();
   const note = (v: number) => within(screen.getByRole("region", { name: `orc-male-shady v${v}` })).getByRole("textbox", { name: "Note" }) as HTMLInputElement;
   await userEvent.type(note(2), "half-typed");
 
-  await userEvent.click(screen.getByRole("button", { name: "Generate from review" }));
+  await userEvent.click(screen.getByRole("button", { name: "Design from review" }));
   expect(await screen.findByText("Prompt of orc-male-shady v3")).toBeTruthy();
   expect(note(3).value).toBe("");
   expect(screen.queryByDisplayValue("Gemini's new prompt")).toBeNull();
@@ -289,11 +289,11 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
     </LangProvider>,
   );
   await userEvent.click(within(screen.getByRole("group", { name: "Show slots" })).getByRole("button", { name: /^Needs work/ }));
-  await userEvent.click(screen.getByRole("button", { name: "Generate all from reviews · 2" }));
+  await userEvent.click(screen.getByRole("button", { name: "Design all from reviews · 2" }));
   expect(calls).toEqual([]);
-  expect(screen.getByText("Make 2 new versions for about 720 ElevenLabs credits?")).toBeTruthy();
+  expect(screen.getByText("Design 2 new versions for about 720 ElevenLabs credits?")).toBeTruthy();
 
-  await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+  await userEvent.click(screen.getByRole("button", { name: "Design" }));
   await vi.waitFor(() => expect(calls).toHaveLength(4));
   expect(calls).toEqual(["revise orc-male-shady-2", "design orc-male-shady", "revise orc-male-grunt-1", "design orc-male-grunt"]);
 
@@ -559,7 +559,7 @@ test("puts Compare blind in the group's header, and says beside it why it cannot
   const button = within(head).getByRole("button", { name: "Compare blind" }) as HTMLButtonElement;
   expect(button.title).toContain("never clone them");
   expect(button.disabled).toBe(true);
-  expect(within(head).getByText("Needs reference clips for two flavors")).toBeTruthy();
+  expect(within(head).getByText("Needs reference clips for at least two flavors")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Blind comparison" })).toBeNull();
 });
 
