@@ -154,8 +154,10 @@ export const isTakeVersion = (value: unknown): value is number => typeof value =
 export type Observation = {
   by: Judge;
   note: string;
-  /** Claude's suggested prompt changes, if it was Claude. */
+  /** Claude's suggested prompt changes; with `adopted`, only those the reviewer kept. */
   fixes?: string[];
+  /** Revise reads adopted fixes as the reviewer's wishes; verdicts from before the choice keep them as suggestions. */
+  adopted?: boolean;
   /** The earlier take of the line it was compared with; absent for the live take. */
   against?: number;
 };

@@ -3002,6 +3002,8 @@ const frFR: Dictionary = {
     observedByTake: "{judge}, {v} contre la prise {n}",
     observationsLabel: "Observations",
     removeObservation: "Retirer cette observation",
+    adoptedFixes: "Modifications du prompt voulues",
+    adoptFixTitle: "Les modifications cochées partent vers « Réviser d'après le verdict » comme ton souhait. Décoche-en une pour l’écarter.",
     sample: "Doubler 3 répliques",
     resample: "Doubler à nouveau",
     resampleOther: "Doubler d’autres répliques",

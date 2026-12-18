@@ -3002,6 +3002,8 @@ const ruRU: Dictionary = {
     observedByTake: "{judge}, {v} против записи {n}",
     observationsLabel: "Наблюдения",
     removeObservation: "Убрать это наблюдение",
+    adoptedFixes: "Нужные правки промпта",
+    adoptFixTitle: "Отмеченные правки уйдут в «Доработать по вердикту» как ваше пожелание. Снимите отметку, чтобы исключить правку.",
     sample: "Озвучить 3 реплики",
     resample: "Озвучить реплики заново",
     resampleOther: "Озвучить другие реплики",
