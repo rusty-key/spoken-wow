@@ -2952,6 +2952,8 @@ const zhTW: Dictionary = {
     theirAccount: "{who} 的帳戶中",
     branch: "從 {v} 新建版本",
     previewsLabel: "預覽",
+    reroll: "重新抽樣",
+    rerollTitle: "用 {v} 的提示詞和預覽文字再跑一次 Voice Design：3 個新預覽作為下一個版本（約 {credits} 點你 ElevenLabs 帳戶的額度）。和任何新版本一樣，舊版本的聲音會從你的帳戶中刪除。",
     previewN: "預覽 {n}",
     remixPreviewN: "混音 {n}",
     saved: "已儲存",

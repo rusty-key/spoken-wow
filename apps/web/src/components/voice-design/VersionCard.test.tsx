@@ -224,6 +224,23 @@ test("generates the next version from the review in one press: Gemini's prompt, 
   expect(JSON.parse(String(init.body))).toMatchObject({ slot: DESIGN.slot, prompt: "A colder voice.", previewText: "y".repeat(120), revisionHeard: "too noble", archetype: "Queen" });
 });
 
+test("rerolls the previews as the next version, from this version's own prompt and preview text", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: { ...DESIGN, id: "d2", version: 3 }, retired: [] }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(card({ ...DESIGN, analysisId: "a1", analysis: { archetype: "Queen", revision_heard: "too noble" } }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Re-roll" }));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toMatch(/\/api\/voices\/design(\?|$)/);
+  expect(JSON.parse(String(init.body))).toEqual({ slot: DESIGN.slot, prompt: "p", previewText: "t", analysisId: "a1", revisionHeard: null, archetype: "Queen" });
+});
+
+test("offers no reroll for a voice picked from the account, which has no prompt", () => {
+  render(card({ ...DESIGN, prompt: "", previewText: "", previews: [], analysis: { picked: true } }));
+  expect(screen.queryByRole("button", { name: "Re-roll" })).toBeNull();
+});
+
 test("loads only marks that still apply: none from before the lines were voiced again, none on lines that are gone", async () => {
   const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
   vi.stubGlobal("fetch", fetchMock);

@@ -2914,6 +2914,8 @@ const zhCN: Dictionary = {
     theirAccount: "{who} 的账户中",
     branch: "从 {v} 新建版本",
     previewsLabel: "预览",
+    reroll: "重抽",
+    rerollTitle: "用 {v} 的提示词和预览文本再跑一次 Voice Design：3 个新预览作为下一个版本（约 {credits} 个你 ElevenLabs 账户的额度）。和任何新版本一样，旧版本的声音会从你的账户中删除。",
     previewN: "预览 {n}",
     remixPreviewN: "混音 {n}",
     saved: "已保存",

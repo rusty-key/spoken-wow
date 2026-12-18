@@ -3050,6 +3050,8 @@ export const EN = {
     theirAccount: "{who}'s account",
     branch: "New version from {v}",
     previewsLabel: "Previews",
+    reroll: "Re-roll",
+    rerollTitle: "Voice Design again with {v}'s prompt and preview text: 3 new previews as the next version (about {credits} credits from your ElevenLabs account). Older versions' voices leave your account, as with any new version.",
     previewN: "Preview {n}",
     remixPreviewN: "Remix {n}",
     saved: "Saved",

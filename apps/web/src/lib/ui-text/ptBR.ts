@@ -2962,6 +2962,8 @@ const ptBR: Dictionary = {
     theirAccount: "conta de {who}",
     branch: "Nova versão a partir da {v}",
     previewsLabel: "Prévias",
+    reroll: "Sortear de novo",
+    rerollTitle: "Voice Design de novo com o prompt e o texto de prévia da {v}: 3 prévias novas como a próxima versão (cerca de {credits} créditos da sua conta ElevenLabs). As vozes das versões anteriores saem da sua conta, como em toda versão nova.",
     previewN: "Prévia {n}",
     remixPreviewN: "Remix {n}",
     saved: "Salva",
