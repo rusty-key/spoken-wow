@@ -2328,6 +2328,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   align-items: baseline;
   gap: 4px;
 }
+.vd-fixes li {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
 .vd-sample-play {
   display: flex;
   flex-wrap: wrap;

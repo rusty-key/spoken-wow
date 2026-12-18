@@ -228,7 +228,13 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
     for (const seen of review.observations) {
       const against = seen.against === undefined ? "the live take" : `take ${seen.against} of the line, an earlier take, not the live take`;
       lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with ${against} (how ${v} sounds, NOT a wish): "${seen.note}"`);
-      if (seen.fixes?.length) lines.push(`    ${JUDGE_NAME[seen.by]}'s suggested prompt changes for ${v}: ${JSON.stringify(seen.fixes)}`);
+      if (seen.fixes?.length) {
+        lines.push(
+          seen.adopted
+            ? `    Prompt changes for ${v} the reviewer chose from ${JUDGE_NAME[seen.by]}'s suggestions (the reviewer's wishes): ${JSON.stringify(seen.fixes)}`
+            : `    ${JUDGE_NAME[seen.by]}'s suggested prompt changes for ${v}: ${JSON.stringify(seen.fixes)}`,
+        );
+      }
     }
   }
   return lines;
@@ -246,7 +252,7 @@ export function buildRevisePrompt(input: ReviseInput): string {
   return `You are a casting director revising a designed voice for ${input.slot} (World of Warcraft NPCs; who uses it: ${input.archetype || "(unknown)"}).
 ${v}'s verdict: ${input.status}.
 
-History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes and players' notes the reviewer picked say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the live take, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than the live take, which is usually what the reviewer wants fixed).
+History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the live take, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than the live take, which is usually what the reviewer wants fixed).
 ${input.history.flatMap((entry) => historyLines(entry, input.version)).join("\n")}
 
 How to use the history:

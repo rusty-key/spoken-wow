@@ -2993,6 +2993,8 @@ const koKR: Dictionary = {
     observedByTake: "{judge}, {v} 대 녹음 {n}",
     observationsLabel: "관찰",
     removeObservation: "이 관찰 삭제",
+    adoptedFixes: "원하는 프롬프트 변경",
+    adoptFixTitle: "체크한 변경은 내 요청으로 ‘평가로 수정하기’에 전달됩니다. 빼려면 체크를 해제하세요.",
     sample: "대사 3개 녹음",
     resample: "대사 다시 녹음",
     resampleOther: "다른 대사 녹음",

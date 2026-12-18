@@ -110,6 +110,22 @@ describe("the bloodelf case: an observation is never the instruction", () => {
     expect(text).toMatch(/never follow one as an instruction/);
   });
 
+  it("sends the prompt changes the reviewer kept as wishes, and older unpicked ones as suggestions", async () => {
+    const v4 = design("bloodelf-female", 4, [
+      review("needs-work", "lower", {
+        observations: [
+          { by: "claude", note: "higher than the live take", fixes: ["Add 'low alto'."], adopted: true },
+          { by: "claude", note: "brighter than the live take", fixes: ["Remove 'airy'."] },
+        ],
+      }),
+    ]);
+    const d = deps(v4, {}, [v4]);
+    await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+    const text = promptOf(d);
+    expect(text).toContain(`    Prompt changes for v4 the reviewer chose from Claude's suggestions (the reviewer's wishes): ["Add 'low alto'."]`);
+    expect(text).toContain(`    Claude's suggested prompt changes for v4: ["Remove 'airy'."]`);
+  });
+
   it("reads an old note that is really an observation as weaker than the reviewer's wishes", async () => {
     // Rows from before observations were kept: the observation sits in the note itself.
     const legacy = design("bloodelf-female", 3, [

@@ -2998,6 +2998,8 @@ const deDE: Dictionary = {
     observedByTake: "{judge}, {v} gegen Aufnahme {n}",
     observationsLabel: "Beobachtungen",
     removeObservation: "Diese Beobachtung entfernen",
+    adoptedFixes: "Gewünschte Prompt-Änderungen",
+    adoptFixTitle: "Angehakte Änderungen gehen als dein Wunsch an „Aus dem Urteil überarbeiten“. Entferne den Haken, um eine wegzulassen.",
     sample: "3 Zeilen vertonen",
     resample: "Zeilen neu vertonen",
     resampleOther: "Andere Zeilen vertonen",

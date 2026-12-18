@@ -2947,6 +2947,8 @@ const zhCN: Dictionary = {
     observedByTake: "{judge}，{v} 对比录音 {n}",
     observationsLabel: "观察",
     removeObservation: "移除这条观察",
+    adoptedFixes: "你想要的提示词修改",
+    adoptFixTitle: "勾选的修改会作为你的要求交给“按评价修改”。取消勾选即可排除。",
     sample: "配 3 句台词",
     resample: "重新配这些台词",
     resampleOther: "改配其他台词",

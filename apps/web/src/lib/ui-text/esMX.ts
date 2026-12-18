@@ -2995,6 +2995,8 @@ const esMX: Dictionary = {
     observedByTake: "{judge}, {v} contra la toma {n}",
     observationsLabel: "Observaciones",
     removeObservation: "Quitar esta observación",
+    adoptedFixes: "Cambios del prompt que quieres",
+    adoptFixTitle: "Los cambios marcados van a «Revisar según la calificación» como tu deseo. Desmarca uno para dejarlo fuera.",
     sample: "Grabar 3 líneas",
     resample: "Grabar las líneas otra vez",
     resampleOther: "Grabar otras líneas",

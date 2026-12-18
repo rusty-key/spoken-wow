@@ -156,6 +156,8 @@ export type Observation = {
   note: string;
   /** Claude's suggested prompt changes, if it was Claude. */
   fixes?: string[];
+  /** The fixes are the ones the reviewer kept, so revise reads them as wishes; absent, they are only suggestions. */
+  adopted?: boolean;
   /** The earlier take of the line it was compared with; absent for the live take. */
   against?: number;
 };
