@@ -1,6 +1,6 @@
 /**
  * Sends the follow-up emails on the droplet without anyone opening a page: every quarter hour,
- * in pm2's first worker only, so two workers never mail the same address twice in a round.
+ * in pm2's first worker only, so the other workers do not each run the same round for nothing.
  */
 import "server-only";
 

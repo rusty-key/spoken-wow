@@ -211,38 +211,33 @@ async function sendQueued(before: Date, now: Date, send: Send): Promise<number> 
   );
   let sent = 0;
   for (const { email } of emails) {
-    // Claimed before sending, one address at a time: Send now and the daily round can run at
-    // once in different workers, and only one of them may mail an address.
-    const rows = await system(async (client) =>
-      (
-        await client.query<{ lang: string; slot: string; showingId: string }>(
-          `with claimed as (
-             update "voice_follow_notice" set "sentAt" = $3
-              where "email" = $1 and "sentAt" is null and "createdAt" <= $2
-             returning "showingId")
-           select s."lang", s."slot", c."showingId"
-             from claimed c join "voice_design_showing" s on s."id" = c."showingId"
-            order by s."lang", s."slot"`,
-          [email, before, now],
-        )
-      ).rows,
-    );
-    if (rows.length === 0) continue;
-    const voices: ChangedVoice[] = [];
-    for (const row of rows) {
-      if (!voices.some((v) => v.lang === row.lang && v.slot === row.slot)) voices.push({ lang: row.lang, slot: row.slot });
-    }
-    if (await send(email, voices)) {
-      sent += 1;
-      continue;
-    }
-    // Released when the provider refuses, so the next round tries again.
-    await system((client) =>
-      client.query(
-        `update "voice_follow_notice" set "sentAt" = null where "email" = $1 and "showingId" = any($2::bigint[]) and "sentAt" = $3`,
-        [email, rows.map((row) => Number(row.showingId)), now],
-      ),
-    );
+    // Send now and the daily round can run at once in different workers: the lock lets only one
+    // mail an address, and marking after the send keeps a crash mid-send from losing the email.
+    const delivered = await system(async (client) => {
+      await client.query(`select pg_advisory_xact_lock(hashtext('voice_follow_send:' || $1))`, [email]);
+      const { rows } = await client.query<{ lang: string; slot: string; showingId: string }>(
+        `select s."lang", s."slot", n."showingId"
+           from "voice_follow_notice" n join "voice_design_showing" s on s."id" = n."showingId"
+          where n."email" = $1 and n."sentAt" is null and n."createdAt" <= $2
+            and n."email" not in (select "email" from "voice_follow_optout")
+          order by s."lang", s."slot"`,
+        [email, before],
+      );
+      if (rows.length === 0) return false;
+      const voices: ChangedVoice[] = [];
+      for (const row of rows) {
+        if (!voices.some((v) => v.lang === row.lang && v.slot === row.slot)) voices.push({ lang: row.lang, slot: row.slot });
+      }
+      // Not marked when the provider refuses, so the next round tries again.
+      if (!(await send(email, voices))) return false;
+      await client.query(`update "voice_follow_notice" set "sentAt" = $3 where "email" = $1 and "showingId" = any($2::bigint[])`, [
+        email,
+        rows.map((row) => Number(row.showingId)),
+        now,
+      ]);
+      return true;
+    });
+    if (delivered) sent += 1;
   }
   return sent;
 }
