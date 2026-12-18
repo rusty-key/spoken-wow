@@ -17,6 +17,7 @@ import { auth } from "@/lib/auth";
 import { clientIp } from "@/lib/reports/client-ip";
 import { validateSubmission } from "@/lib/reports/reports";
 import { langParam } from "@/lib/lang-server";
+import type { Lang } from "@/lib/lang";
 import { countRecent, createReport } from "@/lib/reports/store";
 import { envelopeFor } from "@/lib/reports/context";
 import { isContributionEnvelope, type Envelope } from "@/lib/contributions/envelope";
@@ -30,7 +31,7 @@ import {
   storeSubmission,
 } from "@/lib/contributions/intake";
 import { countRecentContributions, recordContributionHit } from "@/lib/contributions/store";
-import { formatTarget, parseTarget, resolveTarget } from "@/lib/reports/target";
+import { addressCorpus, formatTarget, parseTarget, resolveTarget } from "@/lib/reports/target";
 import { pageById } from "@/lib/readables/catalogue";
 import { lineByPath } from "@/lib/places/catalogue";
 import { lineByPath as bossByPath } from "@/lib/bosses/catalogue";
@@ -59,8 +60,8 @@ export async function POST(request: Request) {
   }
 
   // Which language's line is being reported. Absent is English, which is every report an
-  // addon has ever filed; the target is resolved the same way in any language, since a
-  // quest, a zone and a page are the same thing whatever it is read in.
+  // addon has ever filed. A quests address resolves in this language: a line can exist in it
+  // alone, and resolving it in English would store the report without its line.
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
 
@@ -94,7 +95,7 @@ export async function POST(request: Request) {
         ? await readablesTarget(raw)
         : source === "bosses"
           ? await bossesTarget(raw)
-          : await questsTarget(raw, body.lineId);
+          : await questsTarget(raw, body.lineId, lang);
 
   if (!addressed) {
     return Response.json({ error: "unknown target" }, { status: 400 });
@@ -191,12 +192,14 @@ async function contributeMissing(
 async function questsTarget(
   raw: string | null,
   claimed: unknown,
+  lang: Lang,
 ): Promise<Address | null> {
   const target = raw ? parseTarget(raw.split("/")) : null;
   if (!target) return null;
 
   const wanted = typeof claimed === "string" ? claimed : null;
-  const lines = await resolveTarget(target);
+  if (wanted === null) return { lineId: null, target: formatTarget(target), file: null };
+  const lines = await resolveTarget(target, await addressCorpus(target, lang));
   const line = lines.find((each) => each.lineId === wanted);
   return { lineId: line?.lineId ?? null, target: formatTarget(target), file: line ? audioRelPath(line) : null };
 }

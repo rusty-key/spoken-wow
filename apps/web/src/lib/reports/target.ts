@@ -7,7 +7,7 @@
  * and is allowed to fail: an address that matches nothing still deserves a form.
  */
 import type { Corpus, CorpusLine } from "@/lib/corpus";
-import { BASE_LANG, type Lang } from "@/lib/lang";
+import type { Lang } from "@/lib/lang";
 import { corpusAround } from "@/lib/quests/catalogue";
 
 /**
@@ -63,7 +63,7 @@ export function formatTarget(target: Target): string {
 }
 
 /** The lines `target` can resolve to, and others, without reading the language's whole corpus. */
-export function addressCorpus(target: Target, lang: Lang = BASE_LANG): Promise<Corpus> {
+export function addressCorpus(target: Target, lang: Lang): Promise<Corpus> {
   if (target.kind === "quest") return corpusAround(lang, { questId: target.questId });
   return corpusAround(lang, { npcId: target.kind === "npc" ? target.npcId : target.objectId });
 }
@@ -74,8 +74,7 @@ export function addressCorpus(target: Target, lang: Lang = BASE_LANG): Promise<C
  * An array rather than a line because an NPC address means all of that creature's lines and
  * the reporter picks one, and because a quest can hold separate male and female variants.
  */
-export async function resolveTarget(target: Target, corpus?: Corpus): Promise<CorpusLine[]> {
-  const lines = corpus ?? (await addressCorpus(target));
+export async function resolveTarget(target: Target, lines: Corpus): Promise<CorpusLine[]> {
   if (target.kind === "quest") {
     return lines.lines.filter(
       (line) => line.questId === target.questId && line.source === target.event,
@@ -97,7 +96,7 @@ export async function resolveTarget(target: Target, corpus?: Corpus): Promise<Co
 }
 
 /** Every line an address can mean, once: the report alone cannot say which one was heard. */
-export async function lineIdsOfAddress(raw: string, corpus?: Corpus): Promise<string[]> {
+export async function lineIdsOfAddress(raw: string, corpus: Corpus): Promise<string[]> {
   const target = parseTarget(raw.split("/"));
   if (!target) return [];
   return [...new Set((await resolveTarget(target, corpus)).map((line) => line.lineId))];
