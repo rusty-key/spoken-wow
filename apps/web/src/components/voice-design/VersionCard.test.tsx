@@ -511,6 +511,48 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
   });
 });
 
+test("asks what differs between the reference clip and this version's take of its words, and keeps the finding as one against the clip", async () => {
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).by === "gemini"
+      ? Response.json({ difference: { by: "gemini", summary: "Lighter.", note: "lighter than the game reference", wish: "heavier", aspects: [{ aspect: "Body", live: "huge", new: "light" }] } })
+      : Response.json({ design: DESIGN }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const voiced = { ...DESIGN, referenceSample: { sha256: "r".repeat(64), text: "Walk with the Earth Mother.", characters: 27, credits: 27, voicedAt: "2026-11-27T00:00:00Z" } };
+  const view = (design: Design) => (
+    <WorkbenchContext.Provider value={context}>
+      <VersionCard
+        design={design}
+        slot={{ name: design.slot, sampleChars: 0, reference: "/ref.mp3", referenceText: "Walk with the Earth Mother.", previewLines: {}, designs: [design] } as unknown as SlotView}
+        newest
+      />
+    </WorkbenchContext.Provider>
+  );
+  const { rerender } = render(view(DESIGN));
+  // Nothing to compare until the version has said the clip's words.
+  expect(screen.queryByRole("button", { name: "What's different?" })).toBeNull();
+
+  rerender(view(voiced));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  expect(fetchMock.mock.calls.map(([url, init]) => [url.replace(/\?.*/, ""), JSON.parse(String(init.body))])).toEqual([
+    ["/api/voices/design/d1/difference", { reference: true, by: "gemini" }],
+  ]);
+  const gemini = await screen.findByRole("region", { name: "Gemini heard" });
+  expect(within(gemini).getByText(/Reference clip: huge/)).toBeTruthy();
+  await userEvent.click(within(gemini).getByRole("button", { name: "Add to review" }));
+  expect(within(screen.getByRole("list", { name: "Observations" })).getByText("Gemini, v2 vs reference clip")).toBeTruthy();
+
+  await userEvent.click(verdict("Needs work"));
+  expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body)).observations).toEqual([
+    { by: "gemini", note: "lighter than the game reference", against: "reference" },
+  ]);
+
+  // Voiced again, the answer and the observation describe a take that is gone.
+  rerender(view({ ...voiced, referenceSample: { ...voiced.referenceSample, sha256: "s".repeat(64) } }));
+  expect(screen.queryByRole("region", { name: "Gemini heard" })).toBeNull();
+  expect(screen.queryByRole("list", { name: "Observations" })).toBeNull();
+});
+
 test("drops the observations added to a review when the lines are voiced again", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"

@@ -23,6 +23,13 @@ describe("evidenceTable", () => {
     expect(table).toContain("v2 / live take: 1.11 (above 1 is slower)");
   });
 
+  it("compares the version with the reference alone when it said the reference's own words", () => {
+    const table = evidenceTable({ reference: TAUREN.reference, sample: TAUREN.sample, label: "v2" });
+    expect(table).toContain("| measure | reference (game) | v2 |");
+    expect(table).toContain("| F0, mean pitch (Hz) | 129 | 167 |");
+    expect(table).toContain("v2 / reference (game): 0.70 (above 1 is slower)");
+  });
+
   it("names an earlier take the reviewer picked in its column and the ratio", () => {
     const table = evidenceTable({ ...TAUREN, target: "take 2" });
     expect(table).toContain("| measure | reference (game) | take 2 | v2 |");

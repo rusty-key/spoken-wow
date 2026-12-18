@@ -22,7 +22,7 @@ function parseObservations(value: unknown): Observation[] {
     const kept = Array.isArray(fixes)
       ? fixes.filter((fix): fix is string => typeof fix === "string" && fix.trim() !== "").slice(0, MAX_FIXES).map((fix) => fix.trim().slice(0, MAX_OBSERVATION))
       : [];
-    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}), ...(isTakeVersion(against) ? { against } : {}) };
+    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}), ...(isTakeVersion(against) || against === "reference" ? { against } : {}) };
   });
 }
 

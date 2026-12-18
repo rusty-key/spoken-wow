@@ -6,7 +6,8 @@ import type { Measures } from "./types";
 
 type Evidence = {
   reference: Measures | null;
-  live: Measures | null;
+  /** Left out when the version is compared with the reference itself: the table then has two columns. */
+  live?: Measures | null;
   sample: Measures | null;
   /** The designed version's column, "v3". */
   label: string;
@@ -38,20 +39,25 @@ const ROWS: { key: keyof Measures; label: string; digits: number }[] = [
   { key: "durationSec", label: "duration (s)", digits: 2 },
 ];
 
-/** New over live for the same text: above 1 the version speaks the line more slowly. */
-export function durationRatio(evidence: Pick<Evidence, "live" | "sample">): number | null {
-  const live = evidence.live?.durationSec;
+function targetColumn(evidence: Evidence): readonly [string, Measures | null] {
+  return evidence.live === undefined ? ["reference (game)", evidence.reference] : [evidence.target ?? "live take", evidence.live];
+}
+
+/** New over the target for the same text: above 1 the version speaks the line more slowly. */
+export function durationRatio(evidence: Pick<Evidence, "live" | "sample"> & { reference?: Measures | null }): number | null {
+  const target = (evidence.live === undefined ? evidence.reference : evidence.live)?.durationSec;
   const sample = evidence.sample?.durationSec;
-  return live && sample ? sample / live : null;
+  return target && sample ? sample / target : null;
 }
 
 /** A markdown table, or "" when nothing was measured. */
 export function evidenceTable(evidence: Evidence): string {
+  const target = targetColumn(evidence);
   const columns = [
-    ["reference (game)", evidence.reference],
-    [evidence.target ?? "live take", evidence.live],
-    [evidence.label, evidence.sample],
-  ] as const;
+    ...(evidence.live === undefined ? [] : [["reference (game)", evidence.reference] as const]),
+    target,
+    [evidence.label, evidence.sample] as const,
+  ];
   const rows = ROWS.filter((row) => columns.some(([, m]) => typeof m?.[row.key] === "number")).map(
     (row) =>
       `| ${row.label} | ${columns
@@ -67,6 +73,6 @@ export function evidenceTable(evidence: Evidence): string {
     `| measure | ${columns.map(([label]) => label).join(" | ")} |`,
     `|---|${columns.map(() => "---").join("|")}|`,
     ...rows,
-    ...(ratio === null ? [] : [`\nDuration of the same line, ${evidence.label} / ${evidence.target ?? "live take"}: ${ratio.toFixed(2)} (above 1 is slower).`]),
+    ...(ratio === null ? [] : [`\nDuration of the same line, ${evidence.label} / ${target[0]}: ${ratio.toFixed(2)} (above 1 is slower).`]),
   ].join("\n");
 }

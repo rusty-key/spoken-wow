@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { blindLabels, buildDifferencePrompt, buildPrompt, buildRevisePrompt, compareBlind, describeDifference, GEMINI_MODEL, reviseVoice, verifyGeminiKey } from "./gemini";
+import { blindLabels, buildDifferencePrompt, buildPrompt, buildReferenceDifferencePrompt, buildRevisePrompt, compareBlind, describeDifference, describeReferenceDifference, GEMINI_MODEL, reviseVoice, verifyGeminiKey } from "./gemini";
 
 describe("verifyGeminiKey", () => {
   it("lists the models, which costs nothing, with the key in its header", async () => {
@@ -247,5 +247,24 @@ describe("describeDifference", () => {
     for (const part of ["accent: which one, how strong", "cadence and phrasing", "intonation", "emphasis", "emotional tone", "persona", "delivery style", "high, medium or low", "First recording: the original game voice"]) {
       expect(text).toContain(part);
     }
+  });
+});
+
+describe("describeReferenceDifference", () => {
+  it("hears the game reference, then the version saying the same words", async () => {
+    const fetchImpl = reply({ summary: "s", note: "n", wish: "w", aspects: [] });
+    const input = { apiKey: "k", slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", reference: Buffer.from("ref"), sample: Buffer.from("new") };
+    expect(await describeReferenceDifference({ ...input, fetchImpl: fetchImpl as never })).toEqual({ summary: "s", note: "n", wish: "w", aspects: [] });
+    expect(heard(fetchImpl)).toEqual(["ref", "new"]);
+  });
+
+  it("makes the reference the target and leaves out what the game's processing did", () => {
+    const text = buildReferenceDifferencePrompt({ slot: "tauren-male", version: 3, text: "Walk with the Earth Mother." });
+    expect(text).toContain("The game reference is the target");
+    expect(text).toContain("never ask the designed version for them");
+    expect(text).toMatch(/as an observation of how v3 sounds next to the game reference \(not a wish\)/);
+    expect(text).not.toContain("live take");
+    expect(text).not.toContain("- recording quality");
+    expect(text).toContain('"reference": ""');
   });
 });

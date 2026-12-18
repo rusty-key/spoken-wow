@@ -1,5 +1,5 @@
 import type { ReviewStatus } from "./groups";
-import type { Weight } from "./judging";
+import type { Against, Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -156,8 +156,8 @@ export type Observation = {
   note: string;
   /** Claude's suggested prompt changes, if it was Claude. */
   fixes?: string[];
-  /** The earlier take of the line it was compared with; absent for the live take. */
-  against?: number;
+  /** The earlier take of the line it was compared with, or the game reference clip; absent for the live take. */
+  against?: Against;
 };
 
 export type Review = {

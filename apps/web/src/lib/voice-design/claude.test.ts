@@ -91,6 +91,17 @@ describe("the prompt", () => {
     expect(system).toContain("than both the reference and the live take");
     expect(claudeSystem()).toBe(CLAUDE_SYSTEM);
   });
+
+  it("reads two recordings against the game reference, with its processing left out", () => {
+    const text = buildClaudeDifferenceText({ slot: "s", version: 2, text: "t", archetype: "", prompt: "p", notes: [], numbers: "", hasImage: true, take: "reference" });
+    expect(text).toContain("How does v2 depart from the game reference, the target?");
+    const system = claudeSystem("reference");
+    expect(system).toContain("measurements of two recordings saying the same words");
+    expect(system).toContain("The game reference is the target");
+    expect(system).not.toContain("3. the same line");
+    expect(system).not.toContain("brightness, recording quality");
+    expect(system).toContain('and reference always ""');
+  });
 });
 
 describe("describeDifferenceClaude", () => {

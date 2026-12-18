@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { isPicked, isRevisable, nextStep } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
+import type { Against } from "@/lib/voice-design/judging";
 import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
 import CompareTake, { takeLabel } from "./CompareTake";
@@ -103,6 +104,16 @@ function Marks({ line, value, onChange, disabled }: { line: number; value: ClipM
   );
 }
 
+function DifferenceButton({ title, working, disabled, onClick }: { title: string; working: boolean; disabled: boolean; onClick: () => void }) {
+  const t = useUiText().voiceDesign;
+  return (
+    <button type="button" className="bs-btn" title={title} disabled={disabled} onClick={onClick}>
+      {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <GitCompare size={14} aria-hidden="true" />}
+      {t.difference}
+    </button>
+  );
+}
+
 /** What's different's findings on a verdict, labelled as what a judge observed rather than what the reviewer wants. */
 function Observations({ items, version, onRemove }: { items: Observation[]; version: string; onRemove?: (index: number) => void }) {
   const t = useUiText().voiceDesign;
@@ -113,7 +124,9 @@ function Observations({ items, version, onRemove }: { items: Observation[]; vers
           <span className="vd-tag">
             {seen.against === undefined
               ? fill(t.observedBy, { judge: JUDGE_NAME[seen.by], v: version })
-              : fill(t.observedByTake, { judge: JUDGE_NAME[seen.by], v: version, n: seen.against })}
+              : seen.against === "reference"
+                ? fill(t.observedByReference, { judge: JUDGE_NAME[seen.by], v: version })
+                : fill(t.observedByTake, { judge: JUDGE_NAME[seen.by], v: version, n: seen.against })}
           </span>{" "}
           {seen.note}
           {onRemove ? (
@@ -146,15 +159,18 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [clips, setClips] = useState<Record<string, ClipMark>>(() => currentMarks(design));
   // A removed verdict or lines voiced again: the marks start over from what still applies.
   const takes = design.samples.map((sample) => sample.sha256);
-  const [marksFor, setMarksFor] = useState({ review: last?.id, takes });
+  const referenceTake = design.referenceSample?.sha256;
+  const [marksFor, setMarksFor] = useState({ review: last?.id, takes, referenceTake });
   // Each judge's answer, by sample position; lines voiced again are other takes, so they go too.
   const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
+  // Kept with the take they describe: the reference text voiced again leaves them behind.
+  const [referenceDifference, setReferenceDifference] = useState<{ sha256: string; answers: Partial<Record<Judge, Answer>> } | null>(null);
   const [observations, setObservations] = useState<Observation[]>([]);
   // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to live.
   const [against, setAgainst] = useState<Record<string, number | null>>({});
   const takeKey = (sample: { position: number; lineId: string }) => `${sample.position}:${sample.lineId}`;
-  if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join()) {
-    setMarksFor({ review: last?.id, takes });
+  if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join() || marksFor.referenceTake !== referenceTake) {
+    setMarksFor({ review: last?.id, takes, referenceTake });
     if (marksFor.review === last?.id) {
       // Lines voiced again: what was marked and compared on the lines left as they were still holds.
       const kept = new Set(takes.flatMap((sha, position) => (marksFor.takes[position] === sha ? [position] : [])));
@@ -283,35 +299,45 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
-  const addToReview = (difference: JudgedDifference, take: number | null) => {
+  const addToReview = (difference: JudgedDifference, against: Against | null) => {
     const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
     setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (take ?? undefined))
+      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined))
         ? current
-        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(take === null ? {} : { against: take }) }],
+        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(against === null ? {} : { against }) }],
     );
     if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
   };
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
-  const compare = (position: number, take: number | null) =>
-    run(`difference-${position}`, async () => {
-      setDifferences((current) => ({ ...current, [position]: {} }));
+  const askJudges = (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) =>
+    run(step, async () => {
       await Promise.all(
         judges.map(async (by) => {
           let answer: Answer;
           try {
-            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), {
-              body: { position, by, ...(take === null ? {} : { take }) },
-            });
+            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { ...body, by } });
           } catch (err) {
             answer = { error: `${JUDGE_NAME[by]}: ${err instanceof Error ? err.message : String(err)}` };
           }
-          setDifferences((current) => ({ ...current, [position]: { ...current[position], [by]: answer } }));
+          keep(by, answer);
         }),
       );
     });
+  const compare = (position: number, take: number | null) => {
+    setDifferences((current) => ({ ...current, [position]: {} }));
+    return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
+      setDifferences((current) => ({ ...current, [position]: { ...current[position], [by]: answer } })),
+    );
+  };
+  const compareReference = (sha256: string) => {
+    setReferenceDifference({ sha256, answers: {} });
+    return askJudges("difference-reference", { reference: true }, (by, answer) =>
+      setReferenceDifference((current) => (current?.sha256 === sha256 ? { sha256, answers: { ...current.answers, [by]: answer } } : current)),
+    );
+  };
+  const referenceAnswers = design.referenceSample && referenceDifference?.sha256 === design.referenceSample.sha256 ? referenceDifference.answers : null;
 
   // A slot has one public version: the one players heard before is not public any more.
   const show = () =>
@@ -580,20 +606,12 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           <span className="vd-muted">{t.noLiveTake}</span>
                         )}
                         {now && can ? (
-                          <button
-                            type="button"
-                            className="bs-btn"
+                          <DifferenceButton
                             title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
+                            working={busy === `difference-${sample.position}`}
                             disabled={busy !== null || judges.length === 0}
                             onClick={() => void compare(sample.position, take)}
-                          >
-                            {busy === `difference-${sample.position}` ? (
-                              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                            ) : (
-                              <GitCompare size={14} aria-hidden="true" />
-                            )}
-                            {t.difference}
-                          </button>
+                          />
                         ) : null}
                         {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
                         {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
@@ -662,6 +680,14 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         </PlayButton>
                       ) : null}
                       <ReferenceClip slot={slot} />
+                      {design.referenceSample && slot.reference && can ? (
+                        <DifferenceButton
+                          title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
+                          working={busy === "difference-reference"}
+                          disabled={busy !== null || judges.length === 0}
+                          onClick={() => void compareReference(design.referenceSample!.sha256)}
+                        />
+                      ) : null}
                       {voicesLines ? (
                         <>
                           <button type="button" className="bs-btn vd-line-again" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
@@ -678,6 +704,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         </>
                       ) : null}
                     </div>
+                    {referenceAnswers ? (
+                      <DifferencePanel answers={referenceAnswers} version={tag} against={t.gameReference} can={can} onAdd={(difference) => addToReview(difference, "reference")} />
+                    ) : null}
                   </li>
                 ) : null}
               </ul>
