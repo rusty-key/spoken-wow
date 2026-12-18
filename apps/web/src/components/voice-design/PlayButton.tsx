@@ -47,10 +47,14 @@ export function ReferenceClip({ slot }: { slot: { name: string; reference: strin
         aria-label={t.copyReferenceText}
         title={copied ? t.copied : `${t.copyReferenceText}: ${text}`}
         onClick={() =>
-          void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          })
+          // No clipboard off https or localhost; the tooltip holds the text to select by hand.
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+            .catch(() => {})
         }
       >
         {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}

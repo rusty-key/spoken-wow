@@ -272,6 +272,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       body: { lines, position, ...(direction.trim() ? { direction: direction.trim() } : {}) },
     });
   const voicesLines = can && hasVoice && holds;
+  // The take's own text once voiced: it carries the accent tag and direction that are charged for.
+  const reference = design.referenceSample?.text ?? slot.referenceText;
   const voiceReference = () =>
     act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: direction.trim() ? { direction: direction.trim() } : {} });
 
@@ -643,11 +645,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     </li>
                   );
                 })}
-                {slot.referenceText && hasVoice ? (
+                {(slot.referenceText && hasVoice) || design.referenceSample ? (
                   <li className="vd-sample">
                     <div className="vd-sample-text">
                       <span className="vd-npc">{t.referenceLine}</span>
-                      <p className="bs-text">{design.referenceSample?.text ?? slot.referenceText}</p>
+                      <p className="bs-text">{reference}</p>
                     </div>
                     <div className="vd-sample-play">
                       {design.referenceSample ? (
@@ -670,7 +672,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             )}
                             {design.referenceSample ? t.referenceVoiceAgain : t.referenceVoice}
                           </button>
-                          <span className="vd-cost">{fill(t.lineCost, { credits: Math.max(1, Math.round(slot.referenceText.length * rate)), model })}</span>
+                          <span className="vd-cost">{fill(t.lineCost, { credits: Math.max(1, Math.round((reference ?? "").length * rate)), model })}</span>
                         </>
                       ) : null}
                     </div>

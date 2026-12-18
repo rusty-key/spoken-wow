@@ -421,6 +421,26 @@ test("the reference clip's text copies, and is voiced in the version beside the 
   expect(screen.getByRole("button", { name: "v1" })).toBeTruthy();
 });
 
+test("a voiced reference take stays playable after the version's voice is deleted", () => {
+  const take = { sha256: "c".repeat(64), text: "[gruff] Lok'tar.", characters: 16, credits: 9, voicedAt: "2026-12-18T00:00:00Z" };
+  const gone = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", voiceDeletedAt: "2026-12-18T01:00:00Z", referenceSample: take };
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [gone]), reference: "/ref.mp3", referenceText: "Lok'tar." }] }]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getByText("[gruff] Lok'tar.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "v1" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Voice the reference text/ })).toBeNull();
+});
+
 test("Delete older voices asks first, then deletes every older version's voice the viewer holds and says which failed", async () => {
   const held = (d: Design, holderId = "u1"): Design => ({ ...d, voiceId: `voice-${d.id}`, voiceName: d.id, holderId, holderName: "Ann" });
   const slots: GroupView[] = [
