@@ -8,6 +8,7 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import type { Design } from "@/lib/voice-design/types";
 
+import { errorText, useActivity } from "./activity";
 import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import InlineConfirm from "./InlineConfirm";
 import type { SlotView } from "./Workbench";
@@ -27,6 +28,7 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
   const t = useUiText().voiceDesign;
   const { lang, viewer, updateDesign } = useWorkbench();
   const place = useWorkbenchPlace();
+  const activity = useActivity();
   const [confirm, setConfirm] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -35,17 +37,23 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
   async function deleteAll() {
     setConfirm(false);
     setLog([]);
+    const job = activity.start({ label: fill(t.deleteOlder, { n: older.length }), slots: [], progress: { done: 0, total: older.length } });
+    let failed = 0;
     // One at a time: two deletes in the same account would each list it while the other changes it.
     for (const [index, design] of older.entries()) {
       setProgress({ done: index, total: older.length });
+      job.update({ slots: [design.slot], progress: { done: index, total: older.length } });
       try {
         const { design: updated } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
         updateDesign(updated);
       } catch (err) {
-        setLog((lines) => [...lines, `${design.slot} v${design.version}: ${err instanceof Error ? err.message : String(err)}`]);
+        failed += 1;
+        setLog((lines) => [...lines, `${design.slot} v${design.version}: ${errorText(err)}`]);
       }
     }
     setProgress(null);
+    job.update({ slots: [] });
+    job.end(failed > 0 ? fill(t.jobsFailed, { n: failed, total: older.length }) : undefined);
   }
 
   if (older.length === 0 && progress === null && log.length === 0) return null;

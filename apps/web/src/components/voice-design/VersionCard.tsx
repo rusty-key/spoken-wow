@@ -37,6 +37,7 @@ import InlineConfirm from "./InlineConfirm";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
+import { errorText, useActivity } from "./activity";
 import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import SampleSettingsDialog from "./SampleSettingsDialog";
@@ -299,15 +300,36 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const again = design.samples.length > 0;
   const SampleIcon = busy === "sample" ? Loader2 : again ? RefreshCw : AudioLines;
 
+  const { track } = useActivity();
+  /** Only long actions are tracked: a toast for a click that finishes at once is noise. */
+  const jobLabel = (what: string): string | null => {
+    const fixed: Record<string, string> = {
+      generate: t.generate,
+      remix: t.remix,
+      both: t.both,
+      revise: t.revise,
+      reroll: t.reroll,
+      summarise: t.summarise,
+      reference: t.referenceVoice,
+      sample: again ? t.resample : t.sample,
+    };
+    if (what in fixed) return fixed[what];
+    if (what.startsWith("sample-")) return t.resampleLine;
+    if (what.startsWith("save-")) return t.saveAsVoice;
+    if (what.startsWith("difference-")) return t.difference;
+    return null;
+  };
+
   /** One action at a time per card, its failure said on the card. */
   async function run(what: string, work: () => Promise<void>): Promise<boolean> {
     setBusy(what);
     setError(null);
+    const label = jobLabel(what);
     try {
-      await work();
+      await (label === null ? work() : track({ label, slots: [slot.name] }, work));
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       return false;
     } finally {
       setBusy(null);
