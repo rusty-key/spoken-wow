@@ -549,6 +549,40 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
   expect(JSON.parse(String(init.body)).observations[0]).not.toHaveProperty("adopted");
 });
 
+test("gives the verdict on one judge's finding while the other judge is still answering", async () => {
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+    const { by } = JSON.parse(String(init.body));
+    if (by === "claude") return new Promise<Response>(() => {});
+    if (by === "gemini") return Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } });
+    return Response.json({ design: DESIGN });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add to review" }));
+
+  await userEvent.click(verdict("Needs work"));
+  expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body))).toMatchObject({
+    status: "needs-work",
+    observations: [{ by: "gemini", note: "faster than the live take" }],
+  });
+});
+
+test("keeps a late answer off a line voiced again while the judges were listening to the old take", async () => {
+  let answer: (response: Response) => void = () => {};
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).by === "gemini" ? new Promise<Response>((resolve) => (answer = resolve)) : Response.json({ design: DESIGN }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const view = (design: Design) => card(design, { live: { "q:1": "/live/1.mp3" } });
+  const { rerender } = render(view(DESIGN));
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  rerender(view({ ...DESIGN, samples: [sample(0, "a"), sample(1, "e"), sample(2, "c")] }));
+  answer(Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } }));
+  await vi.waitFor(() => expect(screen.getByRole("button", { name: "What's different?" }).hasAttribute("disabled")).toBe(false));
+  expect(screen.queryByRole("region", { name: "Gemini heard" })).toBeNull();
+});
+
 test("asks what differs between the reference clip and this version's take of its words, and keeps the finding as one against the clip", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"
