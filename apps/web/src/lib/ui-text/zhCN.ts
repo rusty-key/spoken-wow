@@ -2930,6 +2930,7 @@ const zhCN: Dictionary = {
     differenceFixes: "Claude 建议的提示词修改",
     differencePicture: "Claude 读的图",
     observedBy: "{judge}，{v} 对比当前",
+    observedByTake: "{judge}，{v} 对比录音 {n}",
     observationsLabel: "观察",
     removeObservation: "移除这条观察",
     sample: "配 3 句台词",

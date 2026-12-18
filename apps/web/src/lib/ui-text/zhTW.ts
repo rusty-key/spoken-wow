@@ -2968,6 +2968,7 @@ const zhTW: Dictionary = {
     differenceFixes: "Claude 建議的提示詞修改",
     differencePicture: "Claude 讀的圖",
     observedBy: "{judge}，{v} 對比目前",
+    observedByTake: "{judge}，{v} 對比錄音 {n}",
     observationsLabel: "觀察",
     removeObservation: "移除這則觀察",
     sample: "配 3 句台詞",

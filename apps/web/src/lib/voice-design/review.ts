@@ -15,14 +15,15 @@ function parseObservations(value: unknown): Observation[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.length > MAX_OBSERVATIONS) throw new DesignError(`at most ${MAX_OBSERVATIONS} observations`, 400);
   return value.map((item) => {
-    const { by, note, fixes } = (item ?? {}) as Record<string, unknown>;
+    const { by, note, fixes, against } = (item ?? {}) as Record<string, unknown>;
     if (!JUDGES.includes(by as Judge)) throw new DesignError("an observation is by gemini or claude", 400);
     // Cut, not refused: the models ignore "under 80 characters" at times, and refusing would lose the verdict.
     if (typeof note !== "string" || !note.trim()) throw new DesignError("an observation has a note", 400);
     const kept = Array.isArray(fixes)
       ? fixes.filter((fix): fix is string => typeof fix === "string" && fix.trim() !== "").slice(0, MAX_FIXES).map((fix) => fix.trim().slice(0, MAX_OBSERVATION))
       : [];
-    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}) };
+    const take = typeof against === "number" && Number.isInteger(against) && against >= 1 ? { against } : {};
+    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}), ...take };
   });
 }
 

@@ -151,6 +151,8 @@ export type Observation = {
   note: string;
   /** Claude's suggested prompt changes, if it was Claude. */
   fixes?: string[];
+  /** The earlier take of the line it was compared with; absent for the live take. */
+  against?: number;
 };
 
 export type Review = {

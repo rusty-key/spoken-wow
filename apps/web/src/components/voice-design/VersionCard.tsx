@@ -110,7 +110,12 @@ function Observations({ items, version, onRemove }: { items: Observation[]; vers
     <ul className="vd-review-players vd-observations" aria-label={t.observationsLabel}>
       {items.map((seen, index) => (
         <li key={index}>
-          <span className="vd-tag">{fill(t.observedBy, { judge: JUDGE_NAME[seen.by], v: version })}</span> {seen.note}
+          <span className="vd-tag">
+            {seen.against === undefined
+              ? fill(t.observedBy, { judge: JUDGE_NAME[seen.by], v: version })
+              : fill(t.observedByTake, { judge: JUDGE_NAME[seen.by], v: version, n: seen.against })}
+          </span>{" "}
+          {seen.note}
           {onRemove ? (
             <button type="button" className="vd-mark vd-review-remove" title={t.removeObservation} onClick={() => onRemove(index)}>
               <X size={14} aria-hidden="true" />
@@ -272,10 +277,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
-  const addToReview = (difference: JudgedDifference) => {
+  const addToReview = (difference: JudgedDifference, take: number | null) => {
     const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
+    const against = take === null ? {} : { against: take };
     setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note) ? current : [...current, { by: difference.by, note: difference.note, ...fixes }],
+      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === against.against)
+        ? current
+        : [...current, { by: difference.by, note: difference.note, ...fixes, ...against }],
     );
     if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
   };
@@ -556,6 +564,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             title={sample.npcName ?? slot.name}
                             subtitle={sample.text}
                             canPick={can}
+                            disabled={busy !== null}
                             onPick={(picked) => {
                               setAgainst((current) => ({ ...current, [`${sample.position}:${sample.lineId}`]: picked }));
                               // An answer about another take would read as one about this one.
@@ -627,7 +636,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           version={tag}
                           against={take === null ? t.liveTake : fill(t.takeN, { n: take })}
                           can={can}
-                          onAdd={addToReview}
+                          onAdd={(difference) => addToReview(difference, take)}
                         />
                       ) : null}
                     </li>

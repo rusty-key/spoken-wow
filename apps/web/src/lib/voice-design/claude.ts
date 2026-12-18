@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 
-import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, WEIGHTS, type Difference } from "./judging";
+import { DRAFTING_RULES, parseAspects, pickedTargetRule, TARGET_RULE, text, WEIGHTS, type Difference } from "./judging";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
@@ -48,6 +48,8 @@ type ClaudeDifferenceInput = {
   numbers: string;
   /** The PNG; null when the site could not draw it. */
   image: Buffer | null;
+  /** The earlier take compared with, when not the live take. */
+  take?: number;
 };
 
 export const CLAUDE_SYSTEM = `You are the acoustic analyst on a voice design team. The team designs ElevenLabs voices for World of Warcraft NPC types and compares them with what players hear now.
@@ -96,7 +98,7 @@ ${v}'s Voice Design prompt: "${input.prompt}"
 Reviewers' notes on ${v}, oldest first: ${input.notes.length > 0 ? JSON.stringify(input.notes) : "(none yet)"}
 ${input.hasImage ? "The picture is above." : "No picture this time: the measurements alone."}
 ${input.numbers ? `Measurements (openSMILE eGeMAPS means over each recording, and the site's s-level, room and level):\n${input.numbers}` : "No measurements this time: the picture alone."}
-How does ${v} depart from the live take, the target?`;
+${input.take === undefined ? "" : `${pickedTargetRule(input.take)}\n`}How does ${v} depart from the live take, the target?`;
 }
 
 const SCHEMA = {

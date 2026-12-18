@@ -2981,6 +2981,7 @@ const deDE: Dictionary = {
     differenceFixes: "Prompt-Änderungen, die Claude vorschlägt",
     differencePicture: "Das Bild, das Claude las",
     observedBy: "{judge}, {v} gegen live",
+    observedByTake: "{judge}, {v} gegen Aufnahme {n}",
     observationsLabel: "Beobachtungen",
     removeObservation: "Diese Beobachtung entfernen",
     sample: "3 Zeilen vertonen",

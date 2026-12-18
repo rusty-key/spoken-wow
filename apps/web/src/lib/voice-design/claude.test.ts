@@ -77,6 +77,13 @@ describe("the prompt", () => {
     for (const part of ["tauren-female-shaman", "Tauren shamans", "v2", "Walk with the Earth Mother.", "A tauren shaman.", "not round enough", "| F1 (Hz) | 481 | 520 | 636 |", "No picture"]) {
       expect(text).toContain(part);
     }
+    expect(text).not.toContain("not the live take");
+  });
+
+  it("names an earlier take the reviewer picked as the target", () => {
+    const text = buildClaudeDifferenceText({ slot: "s", version: 2, text: "t", archetype: "", prompt: "p", notes: [], numbers: "", hasImage: true, take: 4 });
+    expect(text).toContain("it is take 4 of the line");
+    expect(text).toContain("the picture or the measurements say the live take, they mean take 4");
   });
 });
 

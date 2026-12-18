@@ -3065,6 +3065,7 @@ export const EN = {
     differenceFixes: "Prompt changes Claude suggests",
     differencePicture: "The picture Claude read",
     observedBy: "{judge}, {v} vs live",
+    observedByTake: "{judge}, {v} vs take {n}",
     observationsLabel: "Observations",
     removeObservation: "Remove this observation",
     sample: "Voice 3 lines",

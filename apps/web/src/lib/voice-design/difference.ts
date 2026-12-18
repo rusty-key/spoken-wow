@@ -72,7 +72,7 @@ export async function differenceFromLive(
     // Without the game clip Gemini still compares the two takes; accent and persona lose their anchor.
     const read = await reading;
     const reference = read instanceof Error ? null : read;
-    const said = await deps.describe({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: sample.text, reference, live, sample: audio });
+    const said = await deps.describe({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: sample.text, reference, live, sample: audio, take: input.take });
     return { ...said, by: "gemini" };
   }
 
@@ -98,6 +98,7 @@ export async function differenceFromLive(
     notes: design.reviews.map((review) => review.note).filter(Boolean),
     numbers,
     image,
+    take: input.take,
   });
   return { ...said, by: "claude", image: image ? image.toString("base64") : null };
 }

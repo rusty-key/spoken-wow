@@ -2979,6 +2979,7 @@ const frFR: Dictionary = {
     differenceFixes: "Changements de prompt proposés par Claude",
     differencePicture: "L'image que Claude a lue",
     observedBy: "{judge}, {v} contre en ligne",
+    observedByTake: "{judge}, {v} contre la prise {n}",
     observationsLabel: "Observations",
     removeObservation: "Retirer cette observation",
     sample: "Doubler 3 répliques",

@@ -229,6 +229,12 @@ describe("describeDifference", () => {
     expect(JSON.parse(String(fetchImpl.mock.calls[0][1].body)).contents[0].parts[0].text).not.toContain("original game voice");
   });
 
+  it("names an earlier take the reviewer picked as the target, and says nothing of one otherwise", () => {
+    const picked = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, take: 2 });
+    expect(picked).toContain("the second recording is not the live take: it is take 2 of the line");
+    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true })).not.toContain("take 2");
+  });
+
   it("asks for the observation apart from the wish, and goes through what a director listens for", () => {
     const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true });
     expect(text).toMatch(/as an observation of how v3 sounds next to the live take \(not a wish\)/);

@@ -15,6 +15,8 @@ import ErrorText from "./ErrorText";
 import PlayButton from "./PlayButton";
 import { send, useWorkbenchPlace } from "./context";
 
+type Row = Pick<Take, "version" | "isCurrent" | "createdAt" | "createdByName">;
+
 const takeAudioUrl = (place: Place, lineId: string, version: number) =>
   withLang(place, `/api/voices/design/takes/audio?${new URLSearchParams({ line: lineId, version: String(version) })}`);
 
@@ -26,6 +28,7 @@ export default function CompareTake({
   title,
   subtitle,
   canPick,
+  disabled,
   onPick,
 }: {
   lineId: string;
@@ -34,19 +37,22 @@ export default function CompareTake({
   title: string;
   subtitle: string;
   canPick: boolean;
+  /** While a comparison runs, so its answer is never shown under another take. */
+  disabled: boolean;
   onPick: (take: number | null) => void;
 }) {
   const t = useUiText().voiceDesign;
   const place = useWorkbenchPlace();
   const [open, setOpen] = useState(false);
-  const [list, setList] = useState<Take[] | null>(null);
+  const [list, setList] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const label = take === null ? t.liveTake : fill(t.takeN, { n: take });
 
   async function load() {
     setError(null);
+    setList(null);
     try {
-      const { takes } = await send<{ takes: Take[] }>(withLang(place, `/api/voices/design/takes?${new URLSearchParams({ line: lineId })}`), { method: "GET" });
+      const { takes } = await send<{ takes: Row[] }>(withLang(place, `/api/voices/design/takes?${new URLSearchParams({ line: lineId })}`), { method: "GET" });
       setList(takes);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -72,7 +78,7 @@ export default function CompareTake({
         }}
       >
         <PopoverTrigger asChild>
-          <button type="button" className="vd-play vd-play-live vd-compare-pick" aria-label={t.compareWith} title={t.compareWith}>
+          <button type="button" className="vd-play vd-play-live vd-compare-pick" disabled={disabled} aria-label={t.compareWith} title={t.compareWith}>
             <ChevronDown size={13} aria-hidden="true" />
           </button>
         </PopoverTrigger>

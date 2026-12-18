@@ -2976,6 +2976,7 @@ const koKR: Dictionary = {
     differenceFixes: "Claude가 제안하는 프롬프트 수정",
     differencePicture: "Claude가 읽은 그림",
     observedBy: "{judge}, {v} 대 라이브",
+    observedByTake: "{judge}, {v} 대 녹음 {n}",
     observationsLabel: "관찰",
     removeObservation: "이 관찰 삭제",
     sample: "대사 3개 녹음",

@@ -2978,6 +2978,7 @@ const esES: Dictionary = {
     differenceFixes: "Cambios al prompt que propone Claude",
     differencePicture: "La imagen que leyó Claude",
     observedBy: "{judge}, {v} frente a la actual",
+    observedByTake: "{judge}, {v} frente a la toma {n}",
     observationsLabel: "Observaciones",
     removeObservation: "Quitar esta observación",
     sample: "Locutar 3 frases",

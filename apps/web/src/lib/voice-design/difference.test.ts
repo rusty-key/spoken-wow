@@ -58,7 +58,10 @@ describe("differenceFromLive", () => {
     const d = deps({ live });
     await differenceFromLive({ ...input, take: 2 }, d);
     expect(live).toHaveBeenCalledWith({ lineId: "g:abc" }, "enUS", 2);
+    expect(vi.mocked(d.describe).mock.calls[0][0]).toMatchObject({ take: 2 });
     expect(vi.mocked(d.describe).mock.calls[0][0].live.toString()).toBe("v2 g:abc");
+    await differenceFromLive({ ...input, by: "claude", take: 2 }, d);
+    expect(vi.mocked(d.describeClaude).mock.calls[0][0]).toMatchObject({ take: 2 });
     await expect(differenceFromLive({ ...input, take: 5 }, d)).rejects.toThrow("v5 of g:abc is not in the archive");
   });
 

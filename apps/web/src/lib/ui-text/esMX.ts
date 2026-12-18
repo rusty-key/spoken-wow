@@ -2978,6 +2978,7 @@ const esMX: Dictionary = {
     differenceFixes: "Cambios al prompt que sugiere Claude",
     differencePicture: "La imagen que leyó Claude",
     observedBy: "{judge}, {v} contra la actual",
+    observedByTake: "{judge}, {v} contra la toma {n}",
     observationsLabel: "Observaciones",
     removeObservation: "Quitar esta observación",
     sample: "Grabar 3 líneas",

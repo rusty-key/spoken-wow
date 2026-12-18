@@ -2978,6 +2978,7 @@ const ptBR: Dictionary = {
     differenceFixes: "Mudanças no prompt sugeridas pelo Claude",
     differencePicture: "A imagem que o Claude leu",
     observedBy: "{judge}, {v} contra a atual",
+    observedByTake: "{judge}, {v} contra a gravação {n}",
     observationsLabel: "Observações",
     removeObservation: "Remover esta observação",
     sample: "Gravar 3 falas",

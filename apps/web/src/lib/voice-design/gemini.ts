@@ -9,7 +9,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
-import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, type Difference } from "./judging";
+import { DRAFTING_RULES, parseAspects, pickedTargetRule, TARGET_RULE, text, type Difference } from "./judging";
 import { JUDGE_NAME, VERDICT_PROMPT, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -226,7 +226,8 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
     lines.push(`  - verdict ${review.status}. Reviewer's note: ${review.note ? `"${review.note}" [${state}]` : "(none)"}`);
     for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`);
     for (const seen of review.observations) {
-      lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with the live take (how ${v} sounds, NOT a wish): "${seen.note}"`);
+      const against = seen.against === undefined ? "the live take" : `take ${seen.against} of the line, an earlier take, not the live take`;
+      lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with ${against} (how ${v} sounds, NOT a wish): "${seen.note}"`);
       if (seen.fixes?.length) lines.push(`    ${JUDGE_NAME[seen.by]}'s suggested prompt changes for ${v}: ${JSON.stringify(seen.fixes)}`);
     }
   }
@@ -316,14 +317,14 @@ const DIRECTION_ASPECTS = [
   "recording quality",
 ] as const;
 
-export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean }): string {
+export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean; take?: number }): string {
   const v = `v${input.version}`;
   const recordings = input.hasReference
     ? `First recording: the original game voice for this kind of character (the reference: other lines, processed by the game). Second: the live take players hear in the game now. Third: the same line as the second, in designed voice ${v}.`
     : `First recording: the live take players hear in the game now. Second: the same line in designed voice ${v}.`;
   return `You are a voice director. You will hear recordings for ${input.slot} (World of Warcraft NPCs).
 ${recordings}
-${TARGET_RULE}
+${TARGET_RULE}${input.take === undefined ? "" : `\n${pickedTargetRule(input.take)}`}
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
 Say how ${v} departs from the live take, so a voice designer knows what to change to bring it closer. Go through each of these, as a director would:
 ${DIRECTION_ASPECTS.map((aspect) => `- ${aspect}`).join("\n")}
@@ -336,7 +337,7 @@ Return JSON only: {"summary": "one or two sentences: the differences that matter
 
 /** Gemini hears the reference if there is one, the live take, then the version's take of one line. */
 export async function describeDifference(
-  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer | null; live: Buffer; sample: Buffer } & GeminiOptions,
+  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer | null; live: Buffer; sample: Buffer; take?: number } & GeminiOptions,
 ): Promise<Difference> {
   const audio = [...(input.reference ? [input.reference] : []), input.live, input.sample].map(audioPart);
   const answer = (await generateJson({

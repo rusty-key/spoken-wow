@@ -2979,6 +2979,7 @@ const ruRU: Dictionary = {
     differenceFixes: "Правки промпта от Claude",
     differencePicture: "Картинка, которую читал Claude",
     observedBy: "{judge}, {v} против текущей",
+    observedByTake: "{judge}, {v} против записи {n}",
     observationsLabel: "Наблюдения",
     removeObservation: "Убрать это наблюдение",
     sample: "Озвучить 3 реплики",

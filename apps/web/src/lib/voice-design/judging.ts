@@ -31,6 +31,13 @@ export type Difference = {
  */
 export const TARGET_RULE = `The live take is the target: it is how this character should sound, and the designed version should sound like it. Judge the designed version against it. Never criticise the live take or say it lacks anything. The game reference is the original actor, processed by the game: background only, for what kind of character this is. Where the reference and the live take differ, the live take wins: never ask the designed version for something the live take does not have.`;
 
+/**
+ * Said beside TARGET_RULE when the reviewer compares with an earlier take. The prompts, the picture
+ * and the measurements keep calling the second recording the live take.
+ */
+export const pickedTargetRule = (take: number): string =>
+  `In this comparison the second recording is not the live take: it is take ${take} of the line, an earlier take the reviewer picked as the target. Wherever these instructions, the picture or the measurements say the live take, they mean take ${take}.`;
+
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /** A judge's aspects, checked: ones missing a side are dropped, an empty reference or unknown weight left out. */

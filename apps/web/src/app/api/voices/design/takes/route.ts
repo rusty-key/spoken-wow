@@ -16,5 +16,7 @@ export async function GET(request: Request) {
   // Through the corpus, so only a file some line owns is ever named.
   const line = lineId ? await corpusLine(lang, lineId) : null;
   if (!line) return Response.json({ error: "unknown line" }, { status: 404 });
-  return Response.json({ takes: await listTakes("quests", audioRelPath(line), lang) });
+  // Only what the menu shows: costs and archive names stay behind /api/takes' `regenerate`.
+  const takes = await listTakes("quests", audioRelPath(line), lang);
+  return Response.json({ takes: takes.map(({ version, isCurrent, createdAt, createdByName }) => ({ version, isCurrent, createdAt, createdByName })) });
 }

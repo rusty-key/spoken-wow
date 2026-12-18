@@ -383,6 +383,9 @@ test("a sample line is heard and judged against the take the designer picks from
   const asked = fetch.mock.calls.find(([url]) => url.includes("/difference"))!;
   expect(JSON.parse(asked[1]!.body as string)).toEqual({ position: 0, by: "gemini", take: 2 });
   expect(await screen.findByText(/Take 2: high · v1: low/)).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
+  expect(screen.getByText("Gemini, v1 vs take 2")).toBeTruthy();
 });
 
 test("Delete older voices asks first, then deletes every older version's voice the viewer holds and says which failed", async () => {
