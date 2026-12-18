@@ -66,7 +66,7 @@ const DESIGN_SELECT = `
     left join "user" h on h."id" = d."holderId"
     left join "user" c on c."id" = d."createdBy"`;
 
-type SampleRow = Omit<DesignSample, "directed"> & { designId: string; kind: "sample" | "reference" | DirectedKind; createdAt: Date };
+type SampleRow = Omit<DesignSample, "directed"> & { designId: string; kind: "sample" | "reference" | DirectedKind; clipHash: string | null; createdAt: Date };
 
 type DirectedKind = "directed" | "directed-reference";
 
@@ -117,7 +117,7 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
   const [samples, reviews, showings, feedback, summaries] = await Promise.all([
     readAs<SampleRow>(
       lang,
-      `select "designId", "kind", "position", "sha256", "lineId", "text", "npcName", "characters", "credits", "createdAt"
+      `select "designId", "kind", "position", "sha256", "lineId", "text", "npcName", "characters", "credits", "clipHash", "createdAt"
          from "voice_design_clip" where "designId" = any($1::uuid[]) and "kind" in ('sample', 'reference', 'directed', 'directed-reference')
         order by "position"`,
       [ids],
@@ -176,11 +176,17 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
       voiceDeletedAt: row.voiceDeletedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
       samples: own.map((row) => {
-        const { designId: _, kind: __, createdAt, ...sample } = row;
+        const { designId: _, kind: __, clipHash: ___, createdAt, ...sample } = row;
         return { ...sample, voicedAt: createdAt.toISOString(), ...directedOf(row, directed.find((d) => d.position === row.position && d.lineId === row.lineId)) };
       }),
       ...(reference
-        ? { referenceSample: { ...directedTake(reference), ...directedOf(reference, directedReference) } }
+        ? {
+            referenceSample: {
+              ...directedTake(reference),
+              ...(reference.clipHash ? { clipHash: reference.clipHash } : {}),
+              ...directedOf(reference, directedReference),
+            },
+          }
         : {}),
       sampledAt: own.reduce<Date | null>((newest, s) => (!newest || s.createdAt > newest ? s.createdAt : newest), null)?.toISOString() ?? null,
       reviews: reviews
@@ -428,10 +434,11 @@ export async function saveVoice(
 export async function replaceReferenceSample(lang: Lang, id: string, sample: Omit<ReferenceSample, "voicedAt">): Promise<void> {
   await asTeamOf(lang, async (client) => {
     await client.query(
-      `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "text", "characters", "credits") values ($1, 'reference', 0, $2, $3, $4, $5)
+      `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "text", "characters", "credits", "clipHash") values ($1, 'reference', 0, $2, $3, $4, $5, $6)
        on conflict ("designId", "kind", "position") do update
-         set "sha256" = excluded."sha256", "text" = excluded."text", "characters" = excluded."characters", "credits" = excluded."credits", "createdAt" = now()`,
-      [id, sample.sha256, sample.text, sample.characters, sample.credits],
+         set "sha256" = excluded."sha256", "text" = excluded."text", "characters" = excluded."characters", "credits" = excluded."credits",
+             "clipHash" = excluded."clipHash", "createdAt" = now()`,
+      [id, sample.sha256, sample.text, sample.characters, sample.credits, sample.clipHash ?? null],
     );
   });
 }

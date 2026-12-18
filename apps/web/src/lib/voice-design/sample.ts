@@ -42,7 +42,7 @@ export type SampleDeps = {
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
-  transcript: (slot: string, lang: Lang) => Promise<string | null>;
+  reference: (slot: string, lang: Lang) => Promise<{ transcript: string; clipHash: string } | null>;
   /** The transcript as the caller's request would send it, with the slot's accent and `direction`. */
   shapeReference: (lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: string) => Promise<string>;
   replaceReference: typeof replaceReferenceSample;
@@ -82,7 +82,11 @@ const LIVE: SampleDeps = {
   lines: async (lang) => (await corpus(lang)).lines,
   shaper,
   replace: replaceSamples,
-  transcript: async (slot, lang) => referenceText((await listReferences(lang)).get(slot)),
+  reference: async (slot, lang) => {
+    const reference = (await listReferences(lang)).get(slot);
+    const transcript = referenceText(reference);
+    return reference && transcript ? { transcript, clipHash: reference.clipHash } : null;
+  },
   shapeReference,
   replaceReference: replaceReferenceSample,
 };
@@ -193,12 +197,18 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
 export async function sampleReference(input: Omit<SampleInput, "lines" | "position">, deps: SampleDeps = LIVE): Promise<Design> {
   return deps.lock(input.id, async () => {
     const design = await heldDesign(input, deps);
-    const [transcript, settings] = await Promise.all([deps.transcript(design.slot, input.lang), settingsFor(design, input, deps)]);
-    if (!transcript) throw new DesignError(`${design.slot} has no fish.audio reference, so no reference text`, 409);
-    const text = await deps.shapeReference(input.lang, settings, design.slot, transcript, input.direction);
+    const [reference, settings] = await Promise.all([deps.reference(design.slot, input.lang), settingsFor(design, input, deps)]);
+    if (!reference) throw new DesignError(`${design.slot} has no fish.audio reference, so no reference text`, 409);
+    const text = await deps.shapeReference(input.lang, settings, design.slot, reference.transcript, input.direction);
     const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
     if (!spoken.ok) throw new Error(`voicing the reference text: ${spoken.failure.message}`);
-    await deps.replaceReference(input.lang, input.id, { sha256: await deps.keepAudio(spoken.audio, input.lang), text, characters: text.length, credits: spoken.credits });
+    await deps.replaceReference(input.lang, input.id, {
+      sha256: await deps.keepAudio(spoken.audio, input.lang),
+      text,
+      characters: text.length,
+      credits: spoken.credits,
+      clipHash: reference.clipHash,
+    });
     return (await deps.read(input.lang, input.id))!;
   });
 }

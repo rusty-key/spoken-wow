@@ -34,13 +34,18 @@ export type AnalyseDeps = {
   random: () => number;
 };
 
+/** The slot's fish.audio reference window, with the clipHash naming it and its transcript together. */
+export async function storedReferenceClip(slot: string, lang: Lang): Promise<{ audio: Buffer; clipHash: string; updatedAt: string } | null> {
+  const reference = await readReference(slot, lang);
+  if (!reference) return null;
+  const audio = await readReferenceAudio(slot, lang, reference.sha256);
+  return audio && { audio, clipHash: reference.clipHash, updatedAt: reference.updatedAt };
+}
+
 /** The slot's fish.audio reference window if it has one, else the first 30 seconds of its first clip. */
 export async function gameClip(slot: string, lang: Lang): Promise<Buffer | null> {
-  const reference = await readReference(slot, lang);
-  if (reference) {
-    const audio = await readReferenceAudio(slot, lang, reference.sha256);
-    if (audio) return audio;
-  }
+  const stored = await storedReferenceClip(slot, lang);
+  if (stored) return stored.audio;
   const clone = cloneName(slot, lang);
   const [first] = await listSamples(clone);
   if (!first) return null;

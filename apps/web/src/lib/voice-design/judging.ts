@@ -36,7 +36,18 @@ export const targetRule = (target = LIVE_TARGET) =>
 
 export const TARGET_RULE = targetRule();
 
-export const targetName = (take?: number): string => (take === undefined ? LIVE_TARGET : `take ${take}`);
+/** What a designed take is compared with besides the live take: an earlier take by version, or the game reference clip. */
+export type Against = number | "reference";
+
+const REFERENCE_TARGET = "the game reference";
+
+/**
+ * Against the reference clip the version says the clip's own words, so the original actor is the target.
+ * Told nothing of the game's processing, a judge asks the version to sound pitch-shifted and filtered.
+ */
+export const REFERENCE_RULE = `The game reference is the target: the original actor saying the same words, and how this character should sound. Judge the designed version against it. Never criticise the game reference or say it lacks anything. The game processed its audio (pitch-shifted, filtered, compressed): leave out differences that come from that processing, such as recording quality or a muffled or tinny sound, and never ask the designed version for them.`;
+
+export const targetName = (take?: Against): string => (take === undefined ? LIVE_TARGET : take === "reference" ? REFERENCE_TARGET : `take ${take}`);
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 

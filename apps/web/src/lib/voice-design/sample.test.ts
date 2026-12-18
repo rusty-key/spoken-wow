@@ -48,7 +48,7 @@ function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): Sam
     })),
     keepAudio: async (data) => data.length.toString(16).padStart(64, "0"),
     replace: vi.fn(async () => {}),
-    transcript: async () => "Lok'tar, stranger. What brings you here?",
+    reference: async () => ({ transcript: "Lok'tar, stranger. What brings you here?", clipHash: "hash-1" }),
     shapeReference: async (_lang, _settings, slot, text, direction) => `${direction ? `${direction} ` : ""}[${slot}] ${text}`,
     replaceReference: vi.fn(async () => {}),
     lock: (_id, work) => work(),
@@ -215,12 +215,12 @@ describe("sampleReference", () => {
     await sampleReference({ ...input, direction: "[whispering]" }, d);
     const text = "[whispering] [orc-male-shady] Lok'tar, stranger. What brings you here?";
     expect(d.speak).toHaveBeenCalledWith(expect.objectContaining({ text, voiceId: "voice-9" }));
-    expect(d.replaceReference).toHaveBeenCalledWith("enUS", "d1", { sha256: text.length.toString(16).padStart(64, "0"), text, characters: text.length, credits: 7 });
+    expect(d.replaceReference).toHaveBeenCalledWith("enUS", "d1", { sha256: text.length.toString(16).padStart(64, "0"), text, characters: text.length, credits: 7, clipHash: "hash-1" });
     expect(d.replace).not.toHaveBeenCalled();
   });
 
   it("refuses a slot with no reference text, and anybody but the holder, before spending", async () => {
-    const none = deps({}, { transcript: async () => null });
+    const none = deps({}, { reference: async () => null });
     await expect(sampleReference(input, none)).rejects.toThrow(/no fish.audio reference/);
     const other = deps({ holderId: "u2", holderName: "Bo" });
     await expect(sampleReference(input, other)).rejects.toThrow(/Bo's ElevenLabs account/);

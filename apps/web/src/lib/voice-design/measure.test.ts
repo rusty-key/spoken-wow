@@ -79,6 +79,11 @@ describe("viewAudio", () => {
     expect((await viewAudio(clips, { python, script: "/x.py" }))?.toString()).toBe("PNG v3 n");
   });
 
+  it("leaves the live take out when there is none", async () => {
+    const python = fakePython(`printf '%s %s' "$2" "$6" > "$3"; echo '{"image": true}'`);
+    expect((await viewAudio({ reference: clips.reference, sample: clips.sample, label: "v3" }, { python, script: "/x.py" }))?.toString()).toBe("--view-pair v3");
+  });
+
   it("draws nothing without the helper, or when it fails", async () => {
     expect(await viewAudio(clips, { python: undefined })).toBeNull();
     expect(await viewAudio(clips, { python: fakePython(`echo '{"error": "no matplotlib"}'`), script: "/x.py" })).toBeNull();

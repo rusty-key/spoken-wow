@@ -1,5 +1,5 @@
 import type { ReviewStatus } from "./groups";
-import type { Weight } from "./judging";
+import type { Against, Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -57,27 +57,35 @@ export type Directions = { directed: string; notes: DirectionNote[] };
 export type DirectionNote = { tag: string; words: string; heard: string };
 
 /** A version's take of its slot's reference transcript, for designers to hear beside the game clip. */
-export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits" | "directed"> & { voicedAt: string };
+export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits" | "directed"> & {
+  voicedAt: string;
+  /** The reference's clipHash when voiced; absent on takes voiced before it was kept. */
+  clipHash?: string;
+};
 
 export type ClipMark = "good" | "off";
 
+type SampledDesign = { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null };
+
 /**
- * A verdict's marks on the sample lines as it heard them. A line voiced after the verdict is
+ * The sample positions a verdict heard as they are now. A line voiced after the verdict is
  * another take, and a position the version no longer has names a line that is gone.
  */
-export function heldSampleMarks(
-  review: { createdAt: string; clips: Record<string, ClipMark> } | undefined,
-  design: { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null },
-): Record<string, ClipMark> {
-  if (!review) return {};
-  const held = new Set(
+export function heldSamples(review: { createdAt: string } | undefined, design: SampledDesign): Set<number> {
+  if (!review) return new Set();
+  return new Set(
     design.samples
       .filter((sample) => {
         const voiced = sample.voicedAt ?? design.sampledAt;
         return !voiced || review.createdAt >= voiced;
       })
-      .map((sample) => `sample:${sample.position}`),
+      .map((sample) => sample.position),
   );
+}
+
+export function heldSampleMarks(review: { createdAt: string; clips: Record<string, ClipMark> } | undefined, design: SampledDesign): Record<string, ClipMark> {
+  if (!review) return {};
+  const held = new Set([...heldSamples(review, design)].map((position) => `sample:${position}`));
   return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
 }
 
@@ -171,8 +179,10 @@ export type Observation = {
   fixes?: string[];
   /** Revise reads adopted fixes as the reviewer's wishes; verdicts from before the choice keep them as suggestions. */
   adopted?: boolean;
-  /** The earlier take of the line it was compared with; absent for the live take. */
-  against?: number;
+  /** The earlier take of the line it was compared with, or the game reference clip; absent for the live take. */
+  against?: Against;
+  /** The sample line compared, so revise can hear the same take; absent on observations from before it was kept. */
+  position?: number;
 };
 
 export type Review = {

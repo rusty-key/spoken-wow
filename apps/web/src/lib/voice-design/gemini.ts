@@ -9,8 +9,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
-import { DRAFTING_RULES, parseAspects, targetName, targetRule, text, type Difference } from "./judging";
 import { sameWords } from "./directions-text";
+import { DRAFTING_RULES, parseAspects, REFERENCE_RULE, targetName, targetRule, text, type Difference } from "./judging";
 import { JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -204,7 +204,9 @@ export type ReviseInput = {
   previewText: string;
   /** The sample line Gemini hears, as sent to the version. */
   line: string;
-  /** Whether the live take of that line goes with it. */
+  /** The earlier take of that line the reviewer compared against, which replaces the live take as the target. */
+  take?: number;
+  /** Whether the target take of that line goes with it. */
   hasLive: boolean;
   /** evidenceTable's output; "" without the measuring helper. */
   numbers: string;
@@ -227,7 +229,12 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
     lines.push(`  - verdict ${review.status}. Reviewer's note: ${review.note ? `"${review.note}" [${state}]` : "(none)"}`);
     for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`);
     for (const seen of review.observations) {
-      const against = seen.against === undefined ? "the live take" : `take ${seen.against} of the line, an earlier take, not the live take`;
+      const against =
+        seen.against === undefined
+          ? "the live take"
+          : seen.against === "reference"
+            ? "the game reference saying the same words"
+            : `take ${seen.against} of the line, an earlier take, not the live take`;
       lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with ${against} (how ${v} sounds, NOT a wish): "${seen.note}"`);
       if (seen.fixes?.length) {
         lines.push(
@@ -247,13 +254,18 @@ export function buildRevisePrompt(input: ReviseInput): string {
   const siblings = input.siblings.length
     ? input.siblings.map((sibling) => `- ${sibling.slot} v${sibling.version}: "${sibling.note}"`).join("\n")
     : "(none)";
+  const target = targetName(input.take);
+  const second =
+    input.take === undefined
+      ? "the live take of the line below, what players hear now"
+      : `${target} of the line below, an earlier take the reviewer picked as the target, not what players hear now`;
   const recordings = input.hasLive
-    ? `First recording: the game reference (inspiration only, includes game post-processing). Second: the live take of the line below, what players hear now: the target, which the next version should sound like except where the notes ask otherwise. Third: the same line in ${v}.`
+    ? `First recording: the game reference (inspiration only, includes game post-processing). Second: ${second}: the target, which the next version should sound like except where the notes ask otherwise. Third: the same line in ${v}.`
     : `First recording: the game reference (inspiration only, includes game post-processing). Second: the line below in ${v}. This line has no live take.`;
   return `You are a casting director revising a designed voice for ${input.slot} (World of Warcraft NPCs; who uses it: ${input.archetype || "(unknown)"}).
 ${v}'s verdict: ${input.status}.
 
-History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the live take, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than the live take, which is usually what the reviewer wants fixed).
+History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the take it was compared with, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than that take, which is usually what the reviewer wants fixed).
 ${input.history.flatMap((entry) => historyLines(entry, input.version)).join("\n")}
 
 How to use the history:
@@ -281,7 +293,7 @@ Rewrite the ElevenLabs Voice Design prompt (text only, 350-600 characters) so th
 ${DRAFTING_RULES}
 Also return a preview_text (120-400 characters, in the character's normal register; keep the old one unless it fights the notes).
 Also return changes: the same fix said only as changes to the ${v} voice, for ElevenLabs Voice Remix, which keeps the voice and alters what you name (20-300 characters, e.g. "Add a thick Scottish accent. Keep the timbre, age and pace."). Name what to keep when the reviewer liked it.
-Return JSON only: {"heard": "one sentence: how the ${v} voice departs from the live take, and which open notes it still misses", "prompt": "...", "preview_text": "...", "changes": "..."}`;
+Return JSON only: {"heard": "one sentence: how the ${v} voice departs from ${target}, and which open notes it still misses", "prompt": "...", "preview_text": "...", "changes": "..."}`;
 }
 
 /** Revise a version: Gemini hears the game reference, the line's live take if any, and the line in the version. */
@@ -324,6 +336,18 @@ const DIRECTION_ASPECTS = [
   "recording quality",
 ] as const;
 
+function differenceAsk(input: { version: number; target: string; aspects: readonly string[]; reference: string }): string {
+  const v = `v${input.version}`;
+  const { target } = input;
+  return `Say how ${v} departs from ${target}, so a voice designer knows what to change to bring it closer. Go through each of these, as a director would:
+${input.aspects.map((aspect) => `- ${aspect}`).join("\n")}
+Leave out an aspect only where they sound the same. Be concrete ("the Scottish accent fades after the first sentence", not "the accent differs"; "every phrase ends rising, like a question", not "different intonation").
+For each aspect, say how much the difference matters for directing this character: high, medium or low. Order the aspects from the one that matters most.
+Also write note: the one difference that matters most, as an observation of how ${v} sounds next to ${target} (not a wish), under 80 characters, lowercase, no full stop ("scottish accent fades after the first words", "sounds younger and thinner").
+And wish: the same point said as what the next version should do to come closer to ${target}, under 80 characters, lowercase, no full stop ("keep the scottish accent strong throughout", "older and fuller").
+Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.reference}", "live": "how ${target} sounds", "new": "how ${v} sounds", "matters": "high|medium|low"}]}`;
+}
+
 export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean; take?: number }): string {
   const v = `v${input.version}`;
   const target = targetName(input.take);
@@ -336,13 +360,24 @@ export function buildDifferencePrompt(input: { slot: string; version: number; te
 ${recordings}
 ${targetRule(target)}
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
-Say how ${v} departs from ${target}, so a voice designer knows what to change to bring it closer. Go through each of these, as a director would:
-${DIRECTION_ASPECTS.map((aspect) => `- ${aspect}`).join("\n")}
-Leave out an aspect only where they sound the same. Be concrete ("the Scottish accent fades after the first sentence", not "the accent differs"; "every phrase ends rising, like a question", not "different intonation").
-For each aspect, say how much the difference matters for directing this character: high, medium or low. Order the aspects from the one that matters most.
-Also write note: the one difference that matters most, as an observation of how v${input.version} sounds next to ${target} (not a wish), under 80 characters, lowercase, no full stop ("scottish accent fades after the first words", "sounds younger and thinner").
-And wish: the same point said as what the next version should do to come closer to ${target}, under 80 characters, lowercase, no full stop ("keep the scottish accent strong throughout", "older and fuller").
-Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.hasReference ? `how the reference sounds, only where it explains ${target}; else empty` : ""}", "live": "how ${target} sounds", "new": "how v${input.version} sounds", "matters": "high|medium|low"}]}`;
+${differenceAsk({ version: input.version, target, aspects: DIRECTION_ASPECTS, reference: input.hasReference ? `how the reference sounds, only where it explains ${target}; else empty` : "" })}`;
+}
+
+/** Recording quality is the game's processing, which the version must not copy. */
+const REFERENCE_ASPECTS = DIRECTION_ASPECTS.filter((aspect) => aspect !== "recording quality");
+
+export function buildReferenceDifferencePrompt(input: { slot: string; version: number; text: string }): string {
+  const v = `v${input.version}`;
+  return `You are a voice director. You will hear two recordings for ${input.slot} (World of Warcraft NPCs) saying the same words.
+First recording: the original game voice (the game reference, processed by the game). Second: the same words in designed voice ${v}.
+${REFERENCE_RULE}
+The words, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
+${differenceAsk({ version: input.version, target: targetName("reference"), aspects: REFERENCE_ASPECTS, reference: "" })}`;
+}
+
+function readDifference(answer: Partial<Difference> | null): Difference {
+  if (typeof answer?.summary !== "string") throw new Error("Gemini returned no summary of the difference");
+  return { summary: answer.summary.trim(), note: text(answer.note), wish: text(answer.wish), aspects: parseAspects(answer.aspects) };
 }
 
 /** Gemini hears the reference if there is one, the live take, then the version's take of one line. */
@@ -354,8 +389,18 @@ export async function describeDifference(
     ...input,
     parts: [{ text: buildDifferencePrompt({ ...input, hasReference: input.reference !== null }) }, ...audio],
   })) as Partial<Difference> | null;
-  if (typeof answer?.summary !== "string") throw new Error("Gemini returned no summary of the difference");
-  return { summary: answer.summary.trim(), note: text(answer.note), wish: text(answer.wish), aspects: parseAspects(answer.aspects) };
+  return readDifference(answer);
+}
+
+/** Gemini hears the game reference clip, then the version saying the same words. */
+export async function describeReferenceDifference(
+  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer; sample: Buffer } & GeminiOptions,
+): Promise<Difference> {
+  const answer = (await generateJson({
+    ...input,
+    parts: [{ text: buildReferenceDifferencePrompt(input) }, ...[input.reference, input.sample].map(audioPart)],
+  })) as Partial<Difference> | null;
+  return readDifference(answer);
 }
 
 /**

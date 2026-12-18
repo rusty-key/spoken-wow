@@ -35,8 +35,11 @@ describe("parseReview", () => {
           { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'.", "", 3] },
           { by: "claude", note: "brighter", fixes: ["Add 'dark'."], adopted: true },
           { by: "claude", note: "thinner", fixes: [], adopted: true },
-          { by: "gemini", note: "lower than take 2", against: 2 },
+          { by: "gemini", note: "lower than take 2", against: 2, position: 1 },
           { by: "gemini", note: "x", against: "2" },
+          { by: "gemini", note: "y", position: 2 },
+          { by: "gemini", note: "z", position: "0" },
+          { by: "claude", note: "slower than the game reference", against: "reference" },
         ],
       },
       design,
@@ -48,8 +51,11 @@ describe("parseReview", () => {
       { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'."] },
       { by: "claude", note: "brighter", fixes: ["Add 'dark'."], adopted: true },
       { by: "claude", note: "thinner" },
-      { by: "gemini", note: "lower than take 2", against: 2 },
+      { by: "gemini", note: "lower than take 2", against: 2, position: 1 },
       { by: "gemini", note: "x" },
+      { by: "gemini", note: "y" },
+      { by: "gemini", note: "z" },
+      { by: "claude", note: "slower than the game reference", against: "reference" },
     ]);
   });
 

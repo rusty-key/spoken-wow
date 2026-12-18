@@ -7,7 +7,8 @@
  * and is allowed to fail: an address that matches nothing still deserves a form.
  */
 import type { Corpus, CorpusLine } from "@/lib/corpus";
-import { corpus as questCorpus } from "@/lib/quests/catalogue";
+import { BASE_LANG, type Lang } from "@/lib/lang";
+import { corpusAround } from "@/lib/quests/catalogue";
 
 /**
  * The three of lib/line-fields.ts's SOURCES that a quest address can name. `gossip` has no
@@ -61,6 +62,12 @@ export function formatTarget(target: Target): string {
   return target.kind === "object" ? `object/${target.objectId}` : `npc/${target.npcId}`;
 }
 
+/** The lines `target` can resolve to, and others, without reading the language's whole corpus. */
+export function addressCorpus(target: Target, lang: Lang = BASE_LANG): Promise<Corpus> {
+  if (target.kind === "quest") return corpusAround(lang, { questId: target.questId });
+  return corpusAround(lang, { npcId: target.kind === "npc" ? target.npcId : target.objectId });
+}
+
 /**
  * Every line the address could mean, in corpus order.
  *
@@ -68,7 +75,7 @@ export function formatTarget(target: Target): string {
  * the reporter picks one, and because a quest can hold separate male and female variants.
  */
 export async function resolveTarget(target: Target, corpus?: Corpus): Promise<CorpusLine[]> {
-  const lines = corpus ?? (await questCorpus());
+  const lines = corpus ?? (await addressCorpus(target));
   if (target.kind === "quest") {
     return lines.lines.filter(
       (line) => line.questId === target.questId && line.source === target.event,
