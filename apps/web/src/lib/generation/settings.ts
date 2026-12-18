@@ -14,7 +14,7 @@
  * too. A language nobody has configured reads its team's base, never another team's row.
  */
 import { recordActivity } from "@/lib/activity/store";
-import { ALL_TEAMS, queryIn, TEAM_ROWS } from "@/lib/db";
+import { queryIn, TEAM_ROWS } from "@/lib/db";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { bareDirection } from "@/lib/generation/narration";
 import { queryAs, readAs, teamOrEnglish } from "@/lib/teams/store";
@@ -301,13 +301,14 @@ export async function writeRaceTags(
     await recordRaceTags(lang, updatedBy);
     return;
   }
-  // Every team's base, as one: each began as a copy of English's, so an edit keeps them alike.
+  // The acting team's row only: every team voicing English reads its own, and a tag changes
+  // the hash of every take it applies to, so another team's edit would outdate its lines.
   const defaults = fileDefaults().config;
-  await queryIn(
-    ALL_TEAMS,
+  await queryAs(
+    BASE_LANG,
     `insert into "generation_setting"
-       ("teamId", "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy")
-     select "id", $1, $2, $3, $4, now(), $5 from "team"
+       ("modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy")
+     values ($1, $2, $3, $4, now(), $5)
      on conflict ("teamId") do update set
        "raceTags"  = excluded."raceTags",
        "updatedAt" = excluded."updatedAt",
