@@ -41,10 +41,23 @@ export type DesignSample = {
   credits: number | null;
   /** When this line was voiced; absent on a line not stored yet. */
   voicedAt?: string;
+  /** The line voiced again with stage directions, kept beside this take. */
+  directed?: DirectedTake;
 };
 
+/** A line voiced again with stage directions written from its original: `text` is what was sent, tags and all. */
+export type DirectedTake = { sha256: string; text: string; characters: number | null; credits: number | null; voicedAt: string };
+
+/** Which line of a version stage directions are for: the reference text, or a sample line by position. */
+export type DirectionTarget = "reference" | number;
+
+/** Gemini's directions for a line: the line with its tags in, and what it heard behind each. */
+export type Directions = { directed: string; notes: DirectionNote[] };
+
+export type DirectionNote = { tag: string; words: string; heard: string };
+
 /** A version's take of its slot's reference transcript, for designers to hear beside the game clip. */
-export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits"> & { voicedAt: string };
+export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits" | "directed"> & { voicedAt: string };
 
 export type ClipMark = "good" | "off";
 

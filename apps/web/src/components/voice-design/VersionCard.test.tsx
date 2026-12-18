@@ -917,3 +917,41 @@ test("keeps a review in progress through a reload, but not onto a newer verdict"
   render(card({ ...DESIGN, reviews: [...DESIGN.reviews, newer] }));
   expect((screen.getByRole("textbox", { name: "Note" }) as HTMLInputElement).value).toBe("");
 });
+
+test("writes stage directions from a line's live take, refuses changed words, and voices the line beside its take", async () => {
+  const live = { "q:0": "/live/q0.mp3" };
+  const directedLine = "[grudging] line [long pause] a";
+  const voiced = { ...DESIGN, samples: [{ ...sample(0, "a"), directed: { sha256: "9".repeat(64), text: directedLine, characters: 30, credits: 15, voicedAt: "2026-12-18T00:00:00Z" } }, sample(1, "b"), sample(2, "c")] };
+  const updateDesign = vi.fn();
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+    init.method === "PUT"
+      ? Response.json({ design: voiced })
+      : Response.json({ directions: { directed: directedLine, notes: [{ tag: "[grudging]", words: "line", heard: "flat, clipped" }] } }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const { rerender } = render(card(DESIGN, { live, updateDesign }));
+  const row = screen.getByText("line a").closest("li") as HTMLElement;
+
+  await userEvent.click(within(row).getByRole("button", { name: "Stage directions" }));
+  const panel = within(row).getByRole("region", { name: "Stage directions" });
+  expect(within(panel).getByText(/Original: In game now/)).toBeTruthy();
+  await userEvent.click(within(panel).getByRole("button", { name: "Write directions" }));
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ target: 0 });
+  expect(within(panel).getAllByText("grudging").length).toBeGreaterThan(0);
+  expect(within(panel).getByText("flat, clipped")).toBeTruthy();
+
+  await userEvent.click(within(panel).getByRole("button", { name: "Edit" }));
+  const box = within(panel).getByRole("textbox", { name: "The line with its stage directions" });
+  await userEvent.type(box, " extra");
+  expect(within(panel).getByText(/The words differ/)).toBeTruthy();
+  expect((within(panel).getByRole("button", { name: "Voice in v2" }) as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.clear(box);
+  await userEvent.type(box, directedLine.replace(/\[/g, "[["));
+
+  await userEvent.click(within(panel).getByRole("button", { name: "Voice in v2" }));
+  const [, put] = fetchMock.mock.calls[1];
+  expect([put.method, JSON.parse(String(put.body))]).toEqual(["PUT", { target: 0, text: directedLine }]);
+  expect(updateDesign).toHaveBeenCalledWith(voiced);
+  rerender(card(voiced, { live, updateDesign }));
+  expect(within(row).getByRole("button", { name: "v2 directed" })).toBeTruthy();
+});

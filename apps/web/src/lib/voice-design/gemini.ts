@@ -10,7 +10,8 @@ import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
 import { DRAFTING_RULES, parseAspects, targetName, targetRule, text, type Difference } from "./judging";
-import { JUDGE_NAME, VERDICT_PROMPT, type GeminiResult, type PlayerNote, type Review } from "./types";
+import { sameWords } from "./directions-text";
+import { JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -355,4 +356,45 @@ export async function describeDifference(
   })) as Partial<Difference> | null;
   if (typeof answer?.summary !== "string") throw new Error("Gemini returned no summary of the difference");
   return { summary: answer.summary.trim(), note: text(answer.note), wish: text(answer.wish), aspects: parseAspects(answer.aspects) };
+}
+
+/**
+ * Stage directions for one line, from its original alone: the delivery a designed voice reads flat
+ * without, written as the eleven_v3 tags that perform it. Told about the designed take, Gemini
+ * describes its faults instead of what the original does.
+ */
+export function buildDirectionsPrompt(input: { slot: string; text: string; original: string }): string {
+  return `You are a voice director. You will hear ${input.original} for ${input.slot}, a kind of World of Warcraft NPC.
+A designed voice says this line with the right voice but flat delivery. Write the stage directions that make it perform the line the way the recording does.
+
+The line as it will be sent (square-bracketed words are directions already in it, not speech): "${input.text}"
+The recording may say more than this, or say it in a slightly different form: direct only these words, as the recording says them.
+
+Write the line again with ElevenLabs v3 audio tags in it:
+- A tag is a few lowercase words in square brackets, placed right before the words it shapes, and it holds until the next tag. Examples of the kinds: emotion and attitude ([weary], [smug], [grudging], [warm], [menacing], [amused]), delivery ([whispers], [shouts], [mutters], [drawn out], [quickly], [deliberately]), sounds the speaker makes ([sighs], [chuckles], [scoffs], [clears throat], [exhales sharply]).
+- Start each sentence with a tag for how it is said. Add one inside a sentence only where the delivery turns: a word leaned on, a sudden drop, a laugh between words.
+- Put [short pause] or [long pause] where the recording stops.
+- Write a word in capitals only where the recording stresses it hard.
+- Keep every word, in order, spelled as it is. You may change punctuation: an ellipsis for a trailing voice, a dash for a break.
+- Keep the directions already in the line, where they are.
+- Name what the recording does, never what to avoid. No accents: the voice has its own.
+- Fewer, exact tags beat many: a tag on every word is read as noise.
+
+For every tag you add, a note: the tag, the words it covers, and what you heard there that asks for it, under 80 characters.
+
+Return JSON only: {"directed": "the line with your tags", "notes": [{"tag": "[...]", "words": "...", "heard": "..."}]}`;
+}
+
+/** The line with Gemini's tags in it. Throws if Gemini changed the words. */
+export async function writeDirections(
+  input: { apiKey: string; slot: string; text: string; original: string; audio: Buffer } & GeminiOptions,
+): Promise<Directions> {
+  const answer = (await generateJson({ ...input, parts: [{ text: buildDirectionsPrompt(input) }, audioPart(input.audio)] })) as Record<string, unknown> | null;
+  const directed = text(answer?.directed);
+  if (!directed) throw new Error("Gemini wrote no directed line");
+  if (!sameWords(directed, input.text)) throw new Error(`Gemini changed the words of the line: "${directed}"`);
+  const notes = (Array.isArray(answer?.notes) ? (answer.notes as Record<string, unknown>[]) : [])
+    .map((note) => ({ tag: text(note?.tag), words: text(note?.words), heard: text(note?.heard) }))
+    .filter((note) => note.tag && note.heard);
+  return { directed, notes };
 }

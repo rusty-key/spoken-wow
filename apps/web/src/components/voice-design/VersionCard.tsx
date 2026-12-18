@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Drama, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,10 +12,24 @@ import { cn } from "@/lib/utils";
 import { isPicked, isRevisable, nextStep } from "@/lib/voice-design/groups";
 import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
-import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
+import {
+  heldSampleMarks,
+  JUDGE_KEY,
+  JUDGE_NAME,
+  JUDGES,
+  noteKey,
+  type ClipMark,
+  type Design,
+  type DirectedTake,
+  type DirectionTarget,
+  type Judge,
+  type Measures,
+  type Observation,
+} from "@/lib/voice-design/types";
 
 import CompareTake, { takeLabel } from "./CompareTake";
 import DifferencePanel, { type Answer } from "./DifferencePanel";
+import DirectionsPanel from "./DirectionsPanel";
 import ErrorText from "./ErrorText";
 import { keepStored, readStored, session } from "./stored";
 import InlineConfirm from "./InlineConfirm";
@@ -223,6 +237,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [direction, setDirection] = useState("");
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [lineMenu, setLineMenu] = useState<number | null>(null);
+  const [directing, setDirecting] = useState<DirectionTarget | null>(null);
 
   // The review in progress survives a reload, but only onto the verdict and takes it was made against.
   const draftKey = `spoken.voiceDesign.review.${design.id}`;
@@ -321,6 +336,44 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const reference = design.referenceSample?.text ?? slot.referenceText;
   const voiceReference = () =>
     act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: directed });
+
+  const directionsButton = (target: DirectionTarget) => (
+    <button
+      type="button"
+      className="bs-btn"
+      aria-expanded={directing === target}
+      title={t.directionsTitle}
+      disabled={busy !== null}
+      onClick={() => setDirecting((open) => (open === target ? null : target))}
+    >
+      <Drama size={14} aria-hidden="true" />
+      {t.directions}
+    </button>
+  );
+  const directedPlay = (take: DirectedTake | undefined, meta: string, title: string) =>
+    take ? (
+      <PlayButton clip={{ src: audio(take.sha256), title, meta: `${fill(t.directedTake, { v: tag })} · ${meta}`, subtitle: take.text }}>
+        {fill(t.directedTake, { v: tag })}
+      </PlayButton>
+    ) : null;
+  const directionsPanel = (target: DirectionTarget, base: string, take: DirectedTake | undefined, original: string, picked: number | null) =>
+    directing === target ? (
+      <DirectionsPanel
+        key={base}
+        design={design}
+        target={target}
+        base={base}
+        directed={take}
+        original={original}
+        take={picked}
+        gemini={keys.gemini}
+        voices={holds && hasVoice && keys.elevenlabs}
+        cost={lineCost}
+        disabled={busy !== null}
+        onVoiced={(voiced) => updateDesign(voiced)}
+        onClose={() => setDirecting(null)}
+      />
+    ) : null;
 
   /**
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
@@ -604,6 +657,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
                           {tag}
                         </PlayButton>
+                        {directedPlay(sample.directed, sample.lineId, sample.npcName ?? slot.name)}
                         {now ? (
                           <CompareTake
                             lineId={sample.lineId}
@@ -638,6 +692,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {t.difference}
                           </button>
                         ) : null}
+                        {now && can ? directionsButton(sample.position) : null}
                         {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
                         {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
                         {voicesLines ? (
@@ -687,6 +742,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           onAdd={(difference) => addToReview(difference, take)}
                         />
                       ) : null}
+                      {now ? directionsPanel(sample.position, sample.text, sample.directed, takeLabel(t, take), take) : null}
                     </li>
                   );
                 })}
@@ -704,6 +760,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           {tag}
                         </PlayButton>
                       ) : null}
+                      {directedPlay(design.referenceSample?.directed, t.referenceLine, slot.name)}
                       <ReferenceClip slot={slot} />
                       {voicesLines ? (
                         <>
@@ -720,7 +777,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           <span className="vd-cost">{lineCost(reference ?? "")}</span>
                         </>
                       ) : null}
+                      {can && design.referenceSample && slot.reference ? directionsButton("reference") : null}
                     </div>
+                    {design.referenceSample && slot.reference
+                      ? directionsPanel("reference", design.referenceSample.text, design.referenceSample.directed, t.gameReference, null)
+                      : null}
                   </li>
                 ) : null}
               </ul>
