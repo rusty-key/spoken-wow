@@ -249,7 +249,10 @@ In a language with several teams, teams are walled off from each other: nobody i
 anything of another, its live takes included. A request sees only the team it acts in: a member
 their own, a site owner the one the page's address names. Somebody who works in none of the
 language's teams sees none of them: the explorers, the admin pages, activity, lexicon, missing
-audio, voices and reports are a 404, and so are the search and audio routes. *(User.)* Released
+audio, voices and reports are a 404, and so are the search routes. *(User.)* The audio routes are
+the exception: an address naming no team plays the reader's live take to anyone (a member their own
+team's, anybody else the core team's), because the report pages the game links to are public. One
+naming a team plays only to that team. *(User.)* Released
 packs stay public, as they are on CurseForge. Writes are always scoped to the team being worked in.
 
 A language with one team has one address, and everybody sees it as before. With several, each team

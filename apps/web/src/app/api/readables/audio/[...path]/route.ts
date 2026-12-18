@@ -3,8 +3,8 @@
  *
  * The places route's shape and guard: membership in the set of paths the corpus can
  * address, traversal-proof by construction. Which take plays is the row's `isCurrent`;
- * the bytes are that take's archived file. `?team=<slug>` plays another team's live take
- * instead, and nothing of a file it has none of.
+ * the bytes are that take's archived file. `?team=<slug>` must name the team the
+ * request acts in; with none it plays the reader's live take.
  */
 import { isAddressable } from "@/lib/readables/audio";
 import { langParam } from "@/lib/lang-server";

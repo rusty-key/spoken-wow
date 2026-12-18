@@ -1,7 +1,8 @@
 /**
  * The teams that voice a language, and the one a request may see. In a language with several,
  * teams are walled off from each other: a request sees only the team it acts in (a member's own,
- * the one a site owner's address names), and someone in none of them sees none.
+ * the one a site owner's address names), and someone in none of them sees none, except the live
+ * take an audio address naming no team plays.
  */
 import "server-only";
 
@@ -86,9 +87,13 @@ export async function refuseUnseenTeam(params: URLSearchParams, lang: Lang): Pro
   return (await maySeeTeam(lang, slug)) ? null : unknownTeam(slug ?? "", lang);
 }
 
-/** The live take of `file` for the team the request acts in, which it must name. */
+/**
+ * The live take of `file` for the team the request reads as. An address naming no team plays to
+ * anyone: the report pages are public, and a player must hear the take the page shows.
+ */
 export async function serveViewed(request: Request, source: Source, file: string, lang: Lang): Promise<Response> {
-  const refused = await refuseUnseenTeam(new URL(request.url).searchParams, lang);
+  const params = new URL(request.url).searchParams;
+  const refused = params.get("team") ? await refuseUnseenTeam(params, lang) : null;
   if (refused) return refused;
   const perVisitor = (await sharedLangs()).has(lang);
   return serveTake(request, await livePath(source, file, lang), { immutable: false, lang, perVisitor });
