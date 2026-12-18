@@ -262,6 +262,7 @@ describe("reviseDesign", () => {
       const text = promptOf(d);
       expect(text).toContain("Second: take 1 of the line below, an earlier take the reviewer picked as the target");
       expect(text).not.toContain("the live take of the line below");
+      expect(text).not.toContain("sounded next to the live take");
     });
 
     it("keeps the live take when the observation predates knowing its line", async () => {
@@ -271,6 +272,16 @@ describe("reviseDesign", () => {
       await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
       expect(live).toHaveBeenCalledWith({ lineId: "q:0" }, "enUS", undefined);
       expect(promptOf(d)).toContain("Second: the live take of the line below");
+    });
+
+    it("ignores an observation on a line voiced again since, which may be another line now", async () => {
+      const target = compared([{ by: "claude", note: "higher than take 1", against: 1, position: 1 }]);
+      target.samples = target.samples.map((sample) => (sample.position === 1 ? { ...sample, lineId: "q:22", voicedAt: "2026-11-27T00:00:00Z" } : sample));
+      const live = vi.fn(async () => Buffer.from("live"));
+      const d = deps(target, { live }, [target]);
+      await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+      expect(live).toHaveBeenCalledWith({ lineId: "q:0" }, "enUS", undefined);
+      expect(sent(d)).toMatchObject({ line: "line 0", take: undefined });
     });
 
     it("refuses rather than fall back to the live take when the picked take is gone", async () => {

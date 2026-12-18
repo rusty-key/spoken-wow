@@ -208,7 +208,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       setClips(currentMarks(design));
       setDifferences({});
     }
-    // Observations describe the takes that were compared and name no line, so any take voiced again clears them.
+    // Observations describe the takes that were compared; any take voiced again clears them all, the simplest safe rule.
     setObservations([]);
   }
   const [busy, setBusy] = useState<string | null>(null);
@@ -329,7 +329,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const addToReview = (difference: JudgedDifference, position: number, take: number | null) => {
     const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
     setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (take ?? undefined))
+      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (take ?? undefined) && seen.position === position)
         ? current
         : [...current, { by: difference.by, note: difference.note, ...fixes, ...(take === null ? {} : { against: take }), position }],
     );

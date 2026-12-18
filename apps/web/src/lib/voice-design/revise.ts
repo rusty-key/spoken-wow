@@ -19,7 +19,7 @@ import { targetName } from "./judging";
 import { measureAudio } from "./measure";
 import { archetypeOf, corpusLine, lineTake } from "./sources";
 import { listDesigns, readAnalysis, readDesign } from "./store";
-import { heldSampleMarks, type Analysis, type Design, type Measures } from "./types";
+import { heldSampleMarks, heldSamples, type Analysis, type Design, type Measures } from "./types";
 
 export type ReviseDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
@@ -90,7 +90,9 @@ export async function reviseDesign(
   }
   // A take the reviewer compared against is the voice they want, so its line is the one to hear;
   // else the line they marked off; else the first.
-  const picked = last?.observations.findLast((seen) => seen.against !== undefined && design.samples.some((sample) => sample.position === seen.position));
+  // A line voiced since the verdict may be another line in the same place, whose take N is unrelated.
+  const held = heldSamples(last, design);
+  const picked = last?.observations.findLast((seen) => seen.against !== undefined && seen.position !== undefined && held.has(seen.position));
   const marks = heldSampleMarks(last, design);
   const chosen =
     design.samples.find((sample) => sample.position === picked?.position) ??

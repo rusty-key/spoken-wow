@@ -48,24 +48,29 @@ export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters
 
 export type ClipMark = "good" | "off";
 
+type SampledDesign = { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null };
+
 /**
- * A verdict's marks on the sample lines as it heard them. A line voiced after the verdict is
+ * The sample positions a verdict heard as they are now. A line voiced after the verdict is
  * another take, and a position the version no longer has names a line that is gone.
  */
-export function heldSampleMarks(
-  review: { createdAt: string; clips: Record<string, ClipMark> } | undefined,
-  design: { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null },
-): Record<string, ClipMark> {
-  if (!review) return {};
-  const held = new Set(
+export function heldSamples(review: { createdAt: string } | undefined, design: SampledDesign): Set<number> {
+  if (!review) return new Set();
+  return new Set(
     design.samples
       .filter((sample) => {
         const voiced = sample.voicedAt ?? design.sampledAt;
         return !voiced || review.createdAt >= voiced;
       })
-      .map((sample) => `sample:${sample.position}`),
+      .map((sample) => sample.position),
   );
-  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
+}
+
+/** A verdict's marks on the sample lines it heard as they are now. */
+export function heldSampleMarks(review: { createdAt: string; clips: Record<string, ClipMark> } | undefined, design: SampledDesign): Record<string, ClipMark> {
+  if (!review) return {};
+  const held = heldSamples(review, design);
+  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => key.startsWith("sample:") && held.has(Number(key.slice("sample:".length)))));
 }
 
 /** A player's answer to "Does this fit the character?" on /listen. */
