@@ -1,5 +1,6 @@
 /**
- * What's different: how a sample line's take in a designed version differs from its live take.
+ * What's different: how a sample line's take in a designed version differs from its live take,
+ * or from an earlier take of the line the reviewer picked.
  * Gemini hears both and the game reference; Claude reads a picture and the measurements of the three.
  * Each runs on the caller's own key. Nothing is kept; asking again asks again.
  */
@@ -24,7 +25,7 @@ import type { Analysis, Design, Judge } from "./types";
 export type DifferenceDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
   line: (lang: Lang, lineId: string) => Promise<CorpusLine | null>;
-  live: (line: CorpusLine, lang: Lang) => Promise<Buffer | null>;
+  live: (line: CorpusLine, lang: Lang, version?: number) => Promise<Buffer | null>;
   audio: (sha256: string, lang: Lang) => Promise<Buffer | null>;
   reference: (slot: string, lang: Lang) => Promise<Buffer | null>;
   analysis: (lang: Lang, id: string) => Promise<Analysis | null>;
@@ -51,7 +52,7 @@ const LIVE: DifferenceDeps = {
 export type JudgedDifference = Difference & { by: Judge; fixes?: string[]; image?: string | null };
 
 export async function differenceFromLive(
-  input: { lang: Lang; id: string; position: number; apiKey: string; by: Judge },
+  input: { lang: Lang; id: string; position: number; apiKey: string; by: Judge; take?: number },
   deps: DifferenceDeps = LIVE,
 ): Promise<JudgedDifference> {
   const design = await found(deps.read, input.lang, input.id);
@@ -61,8 +62,10 @@ export async function differenceFromLive(
   const reading = deps.reference(design.slot, input.lang).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
   const line = await deps.line(input.lang, sample.lineId);
   if (!line) throw new DesignError(`${sample.lineId} is no longer in the corpus`, 409);
-  const [live, audio] = await Promise.all([deps.live(line, input.lang), deps.audio(sample.sha256, input.lang)]);
-  if (!live) throw new DesignError(`${sample.lineId} has no live take to compare with`, 409);
+  const [live, audio] = await Promise.all([deps.live(line, input.lang, input.take), deps.audio(sample.sha256, input.lang)]);
+  if (!live) {
+    throw new DesignError(input.take === undefined ? `${sample.lineId} has no live take to compare with` : `v${input.take} of ${sample.lineId} is not in the archive`, 409);
+  }
   if (!audio) throw new DesignError(`v${design.version}'s take of ${sample.lineId} is missing from the archive`, 409);
 
   if (input.by === "gemini") {

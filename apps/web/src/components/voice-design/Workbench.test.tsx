@@ -351,6 +351,40 @@ test("lines voiced for the first time show their live takes without a reload", a
   expect(screen.getByRole("button", { name: "In game now" })).toBeTruthy();
 });
 
+test("a sample line is heard and judged against the take the designer picks from the line's history", async () => {
+  const line = { position: 0, sha256: "a".repeat(64), lineId: "q:9:accept", text: "Lok'tar", npcName: "Grukk", characters: 7, credits: 4 };
+  const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", samples: [line], sampledAt: "2026-11-26T01:00:00Z" };
+  const take = (version: number, isCurrent: boolean) => ({ version, isCurrent, origin: "generated", createdAt: "2026-11-20T00:00:00Z", createdByName: "Ann" });
+  const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+    url.includes("/takes?")
+      ? Response.json({ takes: [take(3, true), take(2, false)] })
+      : Response.json({ difference: { by: "gemini", summary: "older", note: "older", wish: "younger", aspects: [{ aspect: "pitch", live: "high", new: "low", reference: "", matters: "high" }] } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]}
+        live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getByRole("button", { name: "In game now" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Compare with another take of this line" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Take 2/ }));
+  expect(screen.getByRole("button", { name: "Take 2" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "In game now" })).toBeNull();
+
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  const asked = fetch.mock.calls.find(([url]) => url.includes("/difference"))!;
+  expect(JSON.parse(asked[1]!.body as string)).toEqual({ position: 0, by: "gemini", take: 2 });
+  expect(await screen.findByText(/Take 2: high · v1: low/)).toBeTruthy();
+});
+
 test("Delete older voices asks first, then deletes every older version's voice the viewer holds and says which failed", async () => {
   const held = (d: Design, holderId = "u1"): Design => ({ ...d, voiceId: `voice-${d.id}`, voiceName: d.id, holderId, holderName: "Ann" });
   const slots: GroupView[] = [

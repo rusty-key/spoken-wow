@@ -53,6 +53,15 @@ describe("differenceFromLive", () => {
     expect(d.describeClaude).not.toHaveBeenCalled();
   });
 
+  it("compares with the take the reviewer picked, and says when it is not in the archive", async () => {
+    const live = vi.fn(async (line: CorpusLine, _lang: string, version?: number) => (version === 2 ? Buffer.from(`v2 ${line.lineId}`) : null));
+    const d = deps({ live });
+    await differenceFromLive({ ...input, take: 2 }, d);
+    expect(live).toHaveBeenCalledWith({ lineId: "g:abc" }, "enUS", 2);
+    expect(vi.mocked(d.describe).mock.calls[0][0].live.toString()).toBe("v2 g:abc");
+    await expect(differenceFromLive({ ...input, take: 5 }, d)).rejects.toThrow("v5 of g:abc is not in the archive");
+  });
+
   it("still asks Gemini when the slot has no reference clip, or reading it fails", async () => {
     for (const reference of [async () => null, async () => Promise.reject(new Error("ffmpeg failed"))]) {
       const d = deps({ reference });

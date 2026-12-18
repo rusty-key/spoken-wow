@@ -13,6 +13,7 @@ import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
+import CompareTake from "./CompareTake";
 import DifferencePanel, { type Answer } from "./DifferencePanel";
 import ErrorText from "./ErrorText";
 import { keepStored, readStored, session } from "./stored";
@@ -144,6 +145,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // Each judge's answer, by sample position; lines voiced again are other takes, so they go too.
   const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
   const [observations, setObservations] = useState<Observation[]>([]);
+  // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to live.
+  const [against, setAgainst] = useState<Record<string, number | null>>({});
+  const againstOf = (sample: { position: number; lineId: string }): number | null => against[`${sample.position}:${sample.lineId}`] ?? null;
   if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join()) {
     setMarksFor({ review: last?.id, takes });
     if (marksFor.review === last?.id) {
@@ -278,14 +282,16 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
-  const compare = (position: number) =>
+  const compare = (position: number, take: number | null) =>
     run(`difference-${position}`, async () => {
       setDifferences((current) => ({ ...current, [position]: {} }));
       await Promise.all(
         judges.map(async (by) => {
           let answer: Answer;
           try {
-            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { position, by } });
+            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), {
+              body: { position, by, ...(take === null ? {} : { take }) },
+            });
           } catch (err) {
             answer = { error: `${JUDGE_NAME[by]}: ${err instanceof Error ? err.message : String(err)}` };
           }
@@ -530,6 +536,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               <ul className="vd-cliplist">
                 {design.samples.map((sample) => {
                   const now = live[sample.lineId];
+                  const take = againstOf(sample);
                   const key = `sample:${sample.position}`;
                   return (
                     <li key={sample.position} className="vd-sample">
@@ -542,12 +549,19 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           {tag}
                         </PlayButton>
                         {now ? (
-                          <PlayButton
-                            clip={{ src: now, title: sample.npcName ?? slot.name, meta: `${t.liveTake} · ${sample.lineId}`, subtitle: sample.text }}
-                            live
-                          >
-                            {t.liveTake}
-                          </PlayButton>
+                          <CompareTake
+                            lineId={sample.lineId}
+                            live={now}
+                            take={take}
+                            title={sample.npcName ?? slot.name}
+                            subtitle={sample.text}
+                            canPick={can}
+                            onPick={(picked) => {
+                              setAgainst((current) => ({ ...current, [`${sample.position}:${sample.lineId}`]: picked }));
+                              // An answer about another take would read as one about this one.
+                              setDifferences((current) => ({ ...current, [sample.position]: {} }));
+                            }}
+                          />
                         ) : (
                           <span className="vd-muted">{t.noLiveTake}</span>
                         )}
@@ -557,7 +571,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             className="bs-btn"
                             title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
                             disabled={busy !== null || judges.length === 0}
-                            onClick={() => void compare(sample.position)}
+                            onClick={() => void compare(sample.position, take)}
                           >
                             {busy === `difference-${sample.position}` ? (
                               <Loader2 size={14} className="animate-spin" aria-hidden="true" />
@@ -608,7 +622,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         ) : null}
                       </div>
                       {differences[sample.position] ? (
-                        <DifferencePanel answers={differences[sample.position]} version={tag} can={can} onAdd={addToReview} />
+                        <DifferencePanel
+                          answers={differences[sample.position]}
+                          version={tag}
+                          against={take === null ? t.liveTake : fill(t.takeN, { n: take })}
+                          can={can}
+                          onAdd={addToReview}
+                        />
                       ) : null}
                     </li>
                   );

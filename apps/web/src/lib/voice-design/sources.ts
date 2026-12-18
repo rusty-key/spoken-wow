@@ -1,4 +1,4 @@
-/** What What's different and revise both read: a sample line's live take and who the voice is for. */
+/** What What's different and revise both read: a sample line's take and who the voice is for. */
 import "server-only";
 
 import fs from "node:fs/promises";
@@ -8,12 +8,13 @@ import { blobBytes } from "@/lib/blobs/where";
 import type { CorpusLine } from "@/lib/corpus";
 import type { Lang } from "@/lib/lang";
 import { lineIndex } from "@/lib/quests/catalogue";
-import { livePath } from "@/lib/takes/store";
+import { livePath, takePath } from "@/lib/takes/store";
 
 import type { Analysis, Design } from "./types";
 
-export async function liveTake(line: CorpusLine, lang: Lang): Promise<Buffer | null> {
-  const bytes = await livePath("quests", audioRelPath(line), lang);
+export async function liveTake(line: CorpusLine, lang: Lang, version?: number): Promise<Buffer | null> {
+  const file = audioRelPath(line);
+  const bytes = version === undefined ? await livePath("quests", file, lang) : await takePath("quests", file, version, lang);
   if (bytes.kind === "blob") return blobBytes(bytes.key, bytes.lang ?? lang);
   if (bytes.kind === "file") return fs.readFile(bytes.path).catch(() => null);
   return null;
