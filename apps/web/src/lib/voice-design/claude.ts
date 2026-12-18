@@ -73,9 +73,10 @@ ${targetRule(target)}`;
 
 export function claudeSystem(take?: Against): string {
   const target = targetName(take);
+  const vsReference = take === "reference";
   // Against the game reference, its recording quality is the game's processing, which the version must not copy.
-  const quality = take === "reference" ? "" : ", recording quality";
-  const reference = take === "reference" ? `, and reference always ""` : `, and how the reference is only where it explains ${target} ("" otherwise)`;
+  const quality = vsReference ? "" : ", recording quality";
+  const reference = vsReference ? `, and reference always ""` : `, and how the reference is only where it explains ${target} ("" otherwise)`;
   return `You are the acoustic analyst on a voice design team. The team designs ElevenLabs voices for World of Warcraft NPC types and compares them with what players hear now.
 ${recordings(take)}
 The picture has one row per recording, in that order: a mel spectrogram 0-8 kHz with the pitch track in cyan. The last row overlays their long-term average spectra, in dB normalised to each one's peak, on a log frequency axis from 60 Hz to 10 kHz.

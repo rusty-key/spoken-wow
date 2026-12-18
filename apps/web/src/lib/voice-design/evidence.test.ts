@@ -43,7 +43,7 @@ describe("evidenceTable", () => {
 
 describe("durationRatio", () => {
   it("needs both takes of the line", () => {
-    expect(durationRatio({ live: { durationSec: 4 }, sample: { durationSec: 5 } })).toBe(1.25);
-    expect(durationRatio({ live: null, sample: { durationSec: 5 } })).toBeNull();
+    expect(durationRatio({ durationSec: 4 }, { durationSec: 5 })).toBe(1.25);
+    expect(durationRatio(null, { durationSec: 5 })).toBeNull();
   });
 });

@@ -42,7 +42,6 @@ export type SampleDeps = {
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
-  /** The slot's reference transcript and the clipHash that names the clip and transcript together. */
   reference: (slot: string, lang: Lang) => Promise<{ transcript: string; clipHash: string } | null>;
   /** The transcript as the caller's request would send it, with the slot's accent and `direction`. */
   shapeReference: (lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: string) => Promise<string>;

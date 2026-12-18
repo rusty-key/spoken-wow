@@ -9,16 +9,15 @@ import "server-only";
 
 import type { CorpusLine } from "@/lib/corpus";
 import type { Lang } from "@/lib/lang";
-import { readReference, readReferenceAudio } from "@/lib/voices/references";
 
 import { DesignError } from "./access";
-import { gameClip } from "./analyse";
+import { gameClip, storedReferenceClip } from "./analyse";
 import { readDesignAudio } from "./audio";
 import { describeDifferenceClaude } from "./claude";
 import { found } from "./design";
 import { evidenceTable } from "./evidence";
 import { describeDifference, describeReferenceDifference } from "./gemini";
-import { targetName, type Difference } from "./judging";
+import { targetName, type Against, type Difference } from "./judging";
 import { measureAudio, viewAudio } from "./measure";
 import { archetypeOf, corpusLine, lineTake } from "./sources";
 import { readAnalysis, readDesign } from "./store";
@@ -31,7 +30,7 @@ export type DifferenceDeps = {
   audio: (sha256: string, lang: Lang) => Promise<Buffer | null>;
   reference: (slot: string, lang: Lang) => Promise<Buffer | null>;
   /** The stored reference window, whose transcript is the reference text; never a cut standing in for it. */
-  referenceClip: (slot: string, lang: Lang) => Promise<{ audio: Buffer; clipHash: string; updatedAt: string } | null>;
+  referenceClip: typeof storedReferenceClip;
   analysis: (lang: Lang, id: string) => Promise<Analysis | null>;
   measure: typeof measureAudio;
   view: typeof viewAudio;
@@ -46,11 +45,7 @@ const LIVE: DifferenceDeps = {
   take: lineTake,
   audio: readDesignAudio,
   reference: gameClip,
-  referenceClip: async (slot, lang) => {
-    const stored = await readReference(slot, lang);
-    const audio = stored ? await readReferenceAudio(slot, lang, stored.sha256) : null;
-    return audio ? { audio, clipHash: stored!.clipHash, updatedAt: stored!.updatedAt } : null;
-  },
+  referenceClip: storedReferenceClip,
   analysis: readAnalysis,
   measure: measureAudio,
   view: viewAudio,
@@ -90,20 +85,33 @@ export async function differenceFromLive(
   const reference = await reading;
   if (reference instanceof Error) throw reference;
   if (!reference) throw new DesignError(`${design.slot} has no reference clip on the site for Claude to compare with`, 409);
+  return askClaude({ ...input, design, text: sample.text, clips: { reference, live, sample: audio } }, deps);
+}
+
+/** Claude cannot hear, so it reads a picture and measurements of the clips. */
+async function askClaude(
+  input: { lang: Lang; apiKey: string; design: Design; text: string; clips: { reference: Buffer; live?: Buffer; sample: Buffer }; take?: Against },
+  deps: DifferenceDeps,
+): Promise<JudgedDifference> {
+  const { design, clips } = input;
   const label = `v${design.version}`;
   const [measured, image, archetype] = await Promise.all([
-    deps.measure([reference, live, audio]),
-    deps.view({ reference, live, sample: audio, label }),
+    deps.measure(clips.live ? [clips.reference, clips.live, clips.sample] : [clips.reference, clips.sample]),
+    deps.view({ ...clips, label }),
     archetypeOf(design, input.lang, deps.analysis),
   ]);
-  const numbers = measured ? evidenceTable({ reference: measured[0], live: measured[1], sample: measured[2], label, ...(input.take === undefined ? {} : { target: targetName(input.take) }) }) : "";
-  // Claude cannot hear: with neither picture nor numbers it would only guess.
+  const numbers = !measured
+    ? ""
+    : clips.live
+      ? evidenceTable({ reference: measured[0], live: measured[1], sample: measured[2], label, ...(input.take === undefined ? {} : { target: targetName(input.take) }) })
+      : evidenceTable({ reference: measured[0], sample: measured[1], label });
+  // With neither picture nor numbers it would only guess.
   if (!image && !numbers) throw new DesignError("Claude reads a picture and measurements of the takes, and the site could not make either", 503);
   const said = await deps.describeClaude({
     apiKey: input.apiKey,
     slot: design.slot,
     version: design.version,
-    text: sample.text,
+    text: input.text,
     archetype,
     prompt: design.prompt,
     notes: design.reviews.map((review) => review.note).filter(Boolean),
@@ -136,24 +144,5 @@ export async function differenceFromReference(
     return { ...said, by: "gemini" };
   }
 
-  const [measured, image, archetype] = await Promise.all([
-    deps.measure([reference, audio]),
-    deps.view({ reference, sample: audio, label }),
-    archetypeOf(design, input.lang, deps.analysis),
-  ]);
-  const numbers = measured ? evidenceTable({ reference: measured[0], sample: measured[1], label }) : "";
-  if (!image && !numbers) throw new DesignError("Claude reads a picture and measurements of the takes, and the site could not make either", 503);
-  const said = await deps.describeClaude({
-    apiKey: input.apiKey,
-    slot: design.slot,
-    version: design.version,
-    text: voiced.text,
-    archetype,
-    prompt: design.prompt,
-    notes: design.reviews.map((review) => review.note).filter(Boolean),
-    numbers,
-    image,
-    take: "reference",
-  });
-  return { ...said, by: "claude", image: image ? image.toString("base64") : null };
+  return askClaude({ ...input, design, text: voiced.text, clips: { reference, sample: audio }, take: "reference" }, deps);
 }

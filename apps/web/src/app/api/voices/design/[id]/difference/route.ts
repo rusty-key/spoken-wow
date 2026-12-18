@@ -25,9 +25,13 @@ export async function POST(request: Request, context: Context) {
   if (!JUDGES.includes(by)) return bad(`by is ${JUDGES.join(" or ")}`);
   const reference = body?.reference === true;
   const position = body?.position;
-  if (!reference && (typeof position !== "number" || !Number.isInteger(position) || position < 0)) return bad("position must be a sample line's position");
   const take = body?.take;
-  if (take !== undefined && !isTakeVersion(take)) return bad("take must be a take's version");
+  if (reference) {
+    if (position !== undefined || take !== undefined) return bad("the reference text has no position or take");
+  } else {
+    if (typeof position !== "number" || !Number.isInteger(position) || position < 0) return bad("position must be a sample line's position");
+    if (take !== undefined && !isTakeVersion(take)) return bad("take must be a take's version");
+  }
   const { key, denied: noKey } = await requireApiKey(session.user.id, JUDGE_KEY[by]);
   if (noKey) return noKey;
   try {

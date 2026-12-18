@@ -39,25 +39,17 @@ const ROWS: { key: keyof Measures; label: string; digits: number }[] = [
   { key: "durationSec", label: "duration (s)", digits: 2 },
 ];
 
-function targetColumn(evidence: Evidence): readonly [string, Measures | null] {
-  return evidence.live === undefined ? ["reference (game)", evidence.reference] : [evidence.target ?? "live take", evidence.live];
-}
-
 /** New over the target for the same text: above 1 the version speaks the line more slowly. */
-export function durationRatio(evidence: Pick<Evidence, "live" | "sample"> & { reference?: Measures | null }): number | null {
-  const target = (evidence.live === undefined ? evidence.reference : evidence.live)?.durationSec;
-  const sample = evidence.sample?.durationSec;
-  return target && sample ? sample / target : null;
+export function durationRatio(target: Measures | null, sample: Measures | null): number | null {
+  return target?.durationSec && sample?.durationSec ? sample.durationSec / target.durationSec : null;
 }
 
 /** A markdown table, or "" when nothing was measured. */
 export function evidenceTable(evidence: Evidence): string {
-  const target = targetColumn(evidence);
-  const columns = [
-    ...(evidence.live === undefined ? [] : [["reference (game)", evidence.reference] as const]),
-    target,
-    [evidence.label, evidence.sample] as const,
-  ];
+  const reference = ["reference (game)", evidence.reference] as const;
+  const sample = [evidence.label, evidence.sample] as const;
+  const target = evidence.live === undefined ? reference : ([evidence.target ?? "live take", evidence.live] as const);
+  const columns = evidence.live === undefined ? [reference, sample] : [reference, target, sample];
   const rows = ROWS.filter((row) => columns.some(([, m]) => typeof m?.[row.key] === "number")).map(
     (row) =>
       `| ${row.label} | ${columns
@@ -68,7 +60,7 @@ export function evidenceTable(evidence: Evidence): string {
         .join(" | ")} |`,
   );
   if (rows.length === 0) return "";
-  const ratio = durationRatio(evidence);
+  const ratio = durationRatio(target[1], evidence.sample);
   return [
     `| measure | ${columns.map(([label]) => label).join(" | ")} |`,
     `|---|${columns.map(() => "---").join("|")}|`,
