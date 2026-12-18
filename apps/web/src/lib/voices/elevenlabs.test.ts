@@ -340,7 +340,7 @@ describe("designPreviews", () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       voice_description: "A gruff orc.",
       text: "Hello there.",
-      model_id: "eleven_ttv_v3",
+      model_id: "eleven_ttv_v4",
     });
   });
 

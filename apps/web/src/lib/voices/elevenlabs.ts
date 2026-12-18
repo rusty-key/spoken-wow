@@ -433,7 +433,7 @@ export async function designPreviews(
   const response = await fetchImpl(`${baseUrl}/v1/text-to-voice/design`, {
     method: "POST",
     headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ voice_description: input.prompt, text: input.text, model_id: "eleven_ttv_v3" }),
+    body: JSON.stringify({ voice_description: input.prompt, text: input.text, model_id: "eleven_ttv_v4" }),
   });
   return previewsOf(response, "designing a voice");
 }
