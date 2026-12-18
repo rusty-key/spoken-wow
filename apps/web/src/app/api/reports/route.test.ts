@@ -35,6 +35,8 @@ vi.mock("@/lib/reports/target", async (importOriginal) => {
   };
 });
 
+import { addressCorpus } from "@/lib/reports/target";
+
 import { POST } from "./route";
 
 const ip = "203.0.113.99";
@@ -45,8 +47,8 @@ const observed = readFileSync(
   "utf8",
 );
 
-function post(body: unknown): Request {
-  return new Request("https://example.com/api/reports", {
+function post(body: unknown, query = ""): Request {
+  return new Request(`https://example.com/api/reports${query}`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-real-ip": ip },
     body: JSON.stringify(body),
@@ -135,6 +137,46 @@ describe("POST /api/reports", () => {
       signedIn.userId = null;
       await asSystem.query(`delete from "report" where "userId" = $1`, [userId]);
       await asSystem.query(`delete from "user" where "id" = $1`, [userId]);
+    }
+  });
+
+  it("files a quests report against a line only the reader's language has", async () => {
+    const questId = 900_000_000 + Math.floor(Math.random() * 90_000_000);
+    const lineId = `q:${questId}:accept`;
+    const { rows: [language] } = await asSystem.query<{ enabled: boolean }>(
+      `select "enabled" from "language" where "code" = 'koKR'`,
+    );
+    await asSystem.query(`update "language" set "enabled" = true where "code" = 'koKR'`);
+    try {
+      await asSystem.query(
+        `insert into "quest_line"
+           ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
+            "questTitle", "fileName", "text", "originalText", "generatable")
+         values ($1, 0, 'koKR', 1, true, 'contributed', 'accept', $2, 'Only here', $3, 'Words.', 'Words.', true)`,
+        [lineId, questId, `${lineId}.mp3`],
+      );
+      await asSystem.query(
+        `insert into "quest_line_speaker"
+           ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "flavor", "voice")
+         select $1, 0, 'koKR', greatest(coalesce(max("ord") + 1, 0), 1000000), 'creature', 2104, 'Test Speaker',
+                'dwarf', 'male', null, 'dwarf-male'
+           from "quest_line_speaker" where "lang" = 'koKR'`,
+        [lineId],
+      );
+
+      // The id the reader's page offers, a voice variant when the NPC's voice is not the written one.
+      const [shown] = (await addressCorpus({ kind: "quest", questId, event: "accept" }, "koKR")).lines;
+      expect(shown.lineId.startsWith(lineId)).toBe(true);
+
+      const target = `quest/${questId}/accept`;
+      expect((await POST(post(valid({ target, lineId: shown.lineId }), "?lang=koKR"))).status).toBe(200);
+
+      const { rows } = await asSystem.query(`select "lineId" from "report" where "ip" = $1`, [ip]);
+      expect(rows).toEqual([{ lineId: shown.lineId }]);
+    } finally {
+      await asSystem.query(`delete from "quest_line_speaker" where "lineId" = $1`, [lineId]);
+      await asSystem.query(`delete from "quest_line" where "lineId" = $1`, [lineId]);
+      await asSystem.query(`update "language" set "enabled" = $1 where "code" = 'koKR'`, [language.enabled]);
     }
   });
 
