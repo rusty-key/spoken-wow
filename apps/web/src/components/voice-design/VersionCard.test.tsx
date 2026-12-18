@@ -202,7 +202,7 @@ test("generates the next version from the review in one press: Gemini's prompt, 
   vi.stubGlobal("fetch", fetchMock);
   render(card(DESIGN));
 
-  await userEvent.click(screen.getByRole("button", { name: "Generate from review" }));
+  await userEvent.click(screen.getByRole("button", { name: "Design from review" }));
   const [designUrl, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
   expect(designUrl).toMatch(/\/api\/voices\/design(\?|$)/);
   expect(JSON.parse(String(init.body))).toMatchObject({ slot: DESIGN.slot, prompt: "A colder voice.", previewText: "y".repeat(120), revisionHeard: "too noble", archetype: "Queen" });
@@ -253,7 +253,7 @@ test("designs and remixes from the review in one press, and names each preview f
   vi.stubGlobal("fetch", fetchMock);
   render(card(DESIGN));
 
-  await userEvent.click(screen.getByRole("button", { name: "Generate and remix" }));
+  await userEvent.click(screen.getByRole("button", { name: "Design and remix from review" }));
   const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
   expect(url).toContain(`/api/voices/design/${DESIGN.id}/design-and-remix`);
   expect(JSON.parse(String(init.body))).toMatchObject({ changes: "Make it colder.", prompt: "A colder voice.", settings: context.remixSettings });
@@ -306,7 +306,7 @@ test("shows a sampled version to players, and still voices it again while they h
 test("makes only the next step's button the gold one", () => {
   render(card(DESIGN));
   const gold = () => [...document.querySelectorAll(".bs-btn-primary")].map((button) => button.textContent);
-  expect(gold()).toEqual(["Generate from review"]);
+  expect(gold()).toEqual(["Design from review"]);
   cleanup();
   const good = { ...DESIGN.reviews[0], status: "good" as const };
   render(card({ ...DESIGN, reviews: [good] }));
@@ -610,10 +610,10 @@ test("goes back from a picked version, but not once players were shown it", () =
     </WorkbenchContext.Provider>
   );
   render(withSlot(picked));
-  expect(screen.getByRole("button", { name: "Back to v1" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Delete and go back to v1" })).toBeTruthy();
   cleanup();
   render(withSlot({ ...picked, showings: [{ id: 1, createdAt: "2026-11-27T00:00:00Z", createdByName: "Ann", counts: { fits: 0, close: 0, off: 0, skip: 0 }, notes: [], samples: null, linesChanged: false }] }));
-  expect(screen.queryByRole("button", { name: "Back to v1" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete and go back to v1" })).toBeNull();
 });
 
 test("shows one judge's failure beside the other's answer, and asks only the judges the viewer has a key for", async () => {
@@ -673,7 +673,7 @@ test("goes back to the version before, after asking, when none of the previews i
       <VersionCard design={unsaved} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [unsaved, older] } as unknown as SlotView} newest />
     </WorkbenchContext.Provider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Back to v1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete and go back to v1" }));
   expect(fetchMock).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Delete v2" }));
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -745,7 +745,7 @@ test("says which step failed and what the proxy answered when a call dies withou
   vi.stubGlobal("fetch", fetchMock);
   render(card(DESIGN));
 
-  await userEvent.click(screen.getByRole("button", { name: "Generate from review" }));
+  await userEvent.click(screen.getByRole("button", { name: "Design from review" }));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("Voice Design");
   expect(alert.textContent).toContain("502 Bad Gateway");
