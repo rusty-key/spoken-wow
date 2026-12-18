@@ -32,7 +32,7 @@ function deps(over: Partial<DifferenceDeps> = {}): DifferenceDeps {
     take: async (line) => Buffer.from(`live ${line.lineId}`),
     audio: async (sha) => Buffer.from(`new ${sha[0]}`),
     reference: async () => Buffer.from("ref"),
-    referenceClip: async () => ({ audio: Buffer.from("window"), updatedAt: "2026-12-01T00:00:00.000Z" }),
+    referenceClip: async () => ({ audio: Buffer.from("window"), clipHash: "hash-1", updatedAt: "2026-12-01T00:00:00.000Z" }),
     analysis: async () => null,
     measure: vi.fn(async () => [{ f0Hz: 89, durationSec: 4 }, { f0Hz: 110, durationSec: 4 }, { f0Hz: 136, durationSec: 5 }]),
     view: vi.fn(async () => Buffer.from("png")),
@@ -148,7 +148,15 @@ describe("differenceFromReference", () => {
   it("asks nothing before the text is voiced, without a stored clip, or once the clip changed", async () => {
     await expect(differenceFromReference(asked, deps())).rejects.toThrow(/has not voiced the reference text/);
     await expect(differenceFromReference(asked, deps({ read: async () => VOICED, referenceClip: async () => null }))).rejects.toThrow(/no reference clip/);
-    const changed = deps({ read: async () => VOICED, referenceClip: async () => ({ audio: Buffer.from("new window"), updatedAt: "2026-12-11T00:00:00.000Z" }) });
+    const changed = deps({ read: async () => VOICED, referenceClip: async () => ({ audio: Buffer.from("new window"), clipHash: "hash-1", updatedAt: "2026-12-11T00:00:00.000Z" }) });
     await expect(differenceFromReference(asked, changed)).rejects.toThrow(/changed after v4 voiced its text/);
+  });
+
+  it("goes by the clip the take was voiced from, which pinning the reference does not change", async () => {
+    const kept = { ...VOICED, referenceSample: { ...VOICED.referenceSample!, clipHash: "hash-1" } } as Design;
+    const pinned = async () => ({ audio: Buffer.from("window"), clipHash: "hash-1", updatedAt: "2026-12-11T00:00:00.000Z" });
+    expect(await differenceFromReference(asked, deps({ read: async () => kept, referenceClip: pinned }))).toMatchObject({ by: "gemini" });
+    const recut = async () => ({ audio: Buffer.from("new window"), clipHash: "hash-2", updatedAt: "2026-12-01T00:00:00.000Z" });
+    await expect(differenceFromReference(asked, deps({ read: async () => kept, referenceClip: recut }))).rejects.toThrow(/changed after v4 voiced its text/);
   });
 });

@@ -156,7 +156,7 @@ def long_term_spectrum(path):
     return librosa.fft_frequencies(sr=sr, n_fft=2048), spectrum - spectrum.max()
 
 
-def view(out, clips):
+def view(out, clips, seconds=VIEW_SECONDS):
     import librosa
     import librosa.display
     import matplotlib
@@ -167,7 +167,7 @@ def view(out, clips):
 
     fig = plt.figure(figsize=(16, 13))
     for row, (label, path) in enumerate(clips, start=1):
-        y, sr = librosa.load(path, sr=22050, mono=True, duration=VIEW_SECONDS)
+        y, sr = librosa.load(path, sr=22050, mono=True, duration=seconds)
         ax = fig.add_subplot(len(clips) + 1, 1, row)
         mel = librosa.power_to_db(librosa.feature.melspectrogram(y=y, sr=sr, n_mels=128, fmax=8000), ref=np.max)
         librosa.display.specshow(mel, sr=sr, x_axis="time", y_axis="mel", fmax=8000, ax=ax, cmap="magma")
@@ -195,7 +195,8 @@ def main_view(args, pair=False):
     label = args[count] if len(args) > count else "new"
     names = ["reference (game)"] + ([] if pair else ["live take"]) + [label]
     try:
-        view(out, list(zip(names, clips)))
+        # Clips saying the same words are drawn whole, so their phrases line up end to end.
+        view(out, list(zip(names, clips)), seconds=None if pair else VIEW_SECONDS)
         json.dump({"image": True}, sys.stdout)
     except Exception as error:
         json.dump({"error": str(error)[:300]}, sys.stdout)

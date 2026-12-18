@@ -44,7 +44,11 @@ export type DesignSample = {
 };
 
 /** A version's take of its slot's reference transcript, for designers to hear beside the game clip. */
-export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits"> & { voicedAt: string };
+export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits"> & {
+  voicedAt: string;
+  /** The reference's clipHash when voiced; absent on takes voiced before it was kept. */
+  clipHash?: string;
+};
 
 export type ClipMark = "good" | "off";
 

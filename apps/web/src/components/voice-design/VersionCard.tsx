@@ -199,7 +199,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   // The review in progress survives a reload, but only onto the verdict and takes it was made against.
   const draftKey = `spoken.voiceDesign.review.${design.id}`;
-  const draftFor = `${last?.id ?? ""}|${design.sampledAt ?? ""}|${takes.join()}`;
+  const draftFor = `${last?.id ?? ""}|${design.sampledAt ?? ""}|${takes.join()}|${referenceTake ?? ""}`;
   const [draftLoaded, setDraftLoaded] = useState(false);
   useEffect(() => {
     const kept = readStored(session, draftKey) as Partial<{ for: string; note: string; clips: Record<string, ClipMark>; picked: string[]; observations: Observation[] }> | null;

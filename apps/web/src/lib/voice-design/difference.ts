@@ -31,7 +31,7 @@ export type DifferenceDeps = {
   audio: (sha256: string, lang: Lang) => Promise<Buffer | null>;
   reference: (slot: string, lang: Lang) => Promise<Buffer | null>;
   /** The stored reference window, whose transcript is the reference text; never a cut standing in for it. */
-  referenceClip: (slot: string, lang: Lang) => Promise<{ audio: Buffer; updatedAt: string } | null>;
+  referenceClip: (slot: string, lang: Lang) => Promise<{ audio: Buffer; clipHash: string; updatedAt: string } | null>;
   analysis: (lang: Lang, id: string) => Promise<Analysis | null>;
   measure: typeof measureAudio;
   view: typeof viewAudio;
@@ -49,7 +49,7 @@ const LIVE: DifferenceDeps = {
   referenceClip: async (slot, lang) => {
     const stored = await readReference(slot, lang);
     const audio = stored ? await readReferenceAudio(slot, lang, stored.sha256) : null;
-    return audio ? { audio, updatedAt: stored!.updatedAt } : null;
+    return audio ? { audio, clipHash: stored!.clipHash, updatedAt: stored!.updatedAt } : null;
   },
   analysis: readAnalysis,
   measure: measureAudio,
@@ -125,7 +125,9 @@ export async function differenceFromReference(
   const [clip, audio] = await Promise.all([deps.referenceClip(design.slot, input.lang), deps.audio(voiced.sha256, input.lang)]);
   if (!clip) throw new DesignError(`${design.slot} has no reference clip on the site to compare with`, 409);
   // A new reference window says other words, and judging a take of the old ones against it is noise.
-  if (clip.updatedAt > voiced.voicedAt) throw new DesignError(`the reference clip changed after ${label} voiced its text: voice the reference text again`, 409);
+  // A take voiced before its clipHash was kept falls back to the date, which pinning also moves.
+  const changed = voiced.clipHash ? clip.clipHash !== voiced.clipHash : clip.updatedAt > voiced.voicedAt;
+  if (changed) throw new DesignError(`the reference clip changed after ${label} voiced its text: voice the reference text again`, 409);
   if (!audio) throw new DesignError(`${label}'s take of the reference text is missing from the archive`, 409);
   const reference = clip.audio;
 

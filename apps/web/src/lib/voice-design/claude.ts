@@ -55,7 +55,7 @@ type ClaudeDifferenceInput = {
 function recordings(take?: Against): string {
   if (take === "reference") {
     return `You cannot hear audio. You read a picture and measurements of two recordings saying the same words:
-1. the game reference: the original game voice for this kind of character (game audio is pitch-shifted and processed; the picture shows the first 7 seconds of each),
+1. the game reference: the original game voice for this kind of character (game audio is pitch-shifted and processed; the picture shows each recording whole),
 2. the same words in the designed version under review.
 ${REFERENCE_RULE}`;
   }
