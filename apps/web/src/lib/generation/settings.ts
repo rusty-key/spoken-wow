@@ -54,10 +54,13 @@ export async function readSettings(lang: Lang = BASE_LANG): Promise<EffectiveSet
   return baseSettings(await readBase(BASE_LANG));
 }
 
+/** Shared by the read and the write, so a tag is saved where the page reads it back. */
+const baseRowTeam = (lang: Lang) => teamOrEnglish(lang);
+
 /** The base row of the team that owns `lang`, or English's for a language nobody owns. */
 async function readBase(lang: Lang): Promise<Row | undefined> {
   const rows = await queryIn<Row>(
-    await teamOrEnglish(lang),
+    await baseRowTeam(lang),
     `select "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy"
        from "generation_setting" where ${TEAM_ROWS}`,
   );
@@ -283,8 +286,8 @@ async function upsertLanguage(
  * Whole-map rather than per-race, though. Removing a tag is as much an edit as adding one,
  * and a merge could not express it.
  *
- * The row has to exist to hold a tag, so this creates it from the committed defaults when it
- * does not - which overrides the model and the voice settings too, at whatever the file says
+ * The team's row has to exist to hold a tag, so this creates it from the committed defaults
+ * when it does not - which overrides the model and the voice settings too, at whatever the file says
  * right now. readSettings reports the source, so the page can say so rather than leaving
  * someone to discover it.
  */
@@ -301,14 +304,15 @@ export async function writeRaceTags(
     await recordRaceTags(lang, updatedBy);
     return;
   }
-  // The acting team's row only: every team voicing English reads its own, and a tag changes
-  // the hash of every take it applies to, so another team's edit would outdate its lines.
+  // One team's row only: every team voicing English reads its own, and a tag changes the hash
+  // of every take it applies to, so another team's edit would outdate its lines.
+  const team = await baseRowTeam(BASE_LANG);
   const defaults = fileDefaults().config;
-  await queryAs(
-    BASE_LANG,
+  await queryIn(
+    team,
     `insert into "generation_setting"
-       ("modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy")
-     values ($1, $2, $3, $4, now(), $5)
+       ("teamId", "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy")
+     values ($6, $1, $2, $3, $4, now(), $5)
      on conflict ("teamId") do update set
        "raceTags"  = excluded."raceTags",
        "updatedAt" = excluded."updatedAt",
@@ -319,15 +323,16 @@ export async function writeRaceTags(
       defaults.seedStrategy,
       JSON.stringify(tags),
       updatedBy,
+      team,
     ],
   );
   await recordRaceTags(lang, updatedBy);
 }
 
 /**
- * Logged against the language even when the row written is English's generation_setting:
- * the other languages read that row only for its model and sliders, never its tags (see
- * readLanguageSettings), so a tag edit there changes English alone.
+ * Logged against the language even when the row written is a team's generation_setting: the
+ * other languages read that row only for its model and sliders, never its tags, so a tag edit
+ * there changes English alone.
  */
 async function recordRaceTags(lang: Lang, by: string | null): Promise<void> {
   await recordActivity({
