@@ -2896,8 +2896,6 @@ const ruRU: Dictionary = {
     voiceIndex: "Голоса",
     foldVoicesOf: "Свернуть голоса: {race}",
     unfoldVoicesOf: "Развернуть голоса: {race}",
-    foldVoice: "Свернуть {slot}",
-    unfoldVoice: "Развернуть {slot}",
     jobsRunning: "Выполняется",
     jobDone: "Готово",
     jobsFailed: "Не удалось: {n} из {total}",

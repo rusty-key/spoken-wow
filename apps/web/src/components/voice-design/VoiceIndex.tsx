@@ -13,7 +13,7 @@ import { donenessLabels } from "./StatusBadge";
 /** Most urgent first: a race's dot shows the state of its slot that most needs a designer. */
 const URGENCY: readonly Doneness[] = ["needs-work", "pending", "none", "good"];
 
-export type IndexSlot = { name: string; doneness: Doneness; open: boolean };
+export type IndexSlot = { name: string; doneness: Doneness };
 
 export type RaceEntry = { race: string; label: string; slots: IndexSlot[] };
 
@@ -42,14 +42,21 @@ function FoldToggle({ open, label, onClick }: { open: boolean; label: string; on
 export default memo(function VoiceIndex({
   races,
   running,
-  onFold,
+  onOpen,
 }: {
   races: RaceEntry[];
   running: Running[];
-  onFold: (slots: string[], fold: boolean) => void;
+  onOpen: (slot: string) => void;
 }) {
   const t = useUiText().voiceDesign;
   const [current, setCurrent] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const toggleRace = (race: string) =>
+    setCollapsed((was) => {
+      const next = new Set(was);
+      if (!next.delete(race)) next.add(race);
+      return next;
+    });
   const nav = useRef<HTMLElement>(null);
   const label = donenessLabels(t);
   const busy = new Set(running.flatMap((job) => job.slots));
@@ -120,15 +127,15 @@ export default memo(function VoiceIndex({
       <ul className="vd-index-list">
         {races.map(({ race, label: name, slots }) => {
           const worst = URGENCY.find((state) => slots.some((slot) => slot.doneness === state)) ?? "none";
-          const anyOpen = slots.some((slot) => slot.open);
+          const open = !collapsed.has(race);
           const raceBusy = slots.some((slot) => busy.has(slot.name));
           return (
             <li key={race} className="vd-index-race">
               <div className="vd-index-row">
                 <FoldToggle
-                  open={anyOpen}
-                  label={fill(anyOpen ? t.foldVoicesOf : t.unfoldVoicesOf, { race: name })}
-                  onClick={() => onFold(slots.map((slot) => slot.name), anyOpen)}
+                  open={open}
+                  label={fill(open ? t.foldVoicesOf : t.unfoldVoicesOf, { race: name })}
+                  onClick={() => toggleRace(race)}
                 />
                 <a href={`#${raceAnchor(race)}`} className="vd-index-link" aria-current={current === race ? "location" : undefined}>
                   <span className="vd-index-dot" data-status={worst} aria-hidden="true" />
@@ -138,16 +145,11 @@ export default memo(function VoiceIndex({
                   <span className="vd-index-count">{slots.length}</span>
                 </a>
               </div>
-              <ul className="vd-index-slots">
+              <ul className="vd-index-slots" hidden={!open}>
                 {slots.map((slot) => (
                   <li key={slot.name} className="vd-index-row">
-                    <FoldToggle
-                      open={slot.open}
-                      label={fill(slot.open ? t.foldVoice : t.unfoldVoice, { slot: slot.name })}
-                      onClick={() => onFold([slot.name], slot.open)}
-                    />
                     {/* A voice looked for is a voice to work on, so going to it opens it. */}
-                    <a href={`#${slotAnchor(slot.name)}`} className="vd-index-link vd-index-slot" onClick={() => onFold([slot.name], false)}>
+                    <a href={`#${slotAnchor(slot.name)}`} className="vd-index-link vd-index-slot" onClick={() => onOpen(slot.name)}>
                       <span className="vd-index-dot" data-status={slot.doneness} aria-hidden="true" />
                       <span className="vd-index-name">{slot.name}</span>
                       <span className="sr-only">{label[slot.doneness]}</span>

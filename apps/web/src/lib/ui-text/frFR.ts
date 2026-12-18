@@ -2896,8 +2896,6 @@ const frFR: Dictionary = {
     voiceIndex: "Voix",
     foldVoicesOf: "Replier les voix : {race}",
     unfoldVoicesOf: "Déplier les voix : {race}",
-    foldVoice: "Replier {slot}",
-    unfoldVoice: "Déplier {slot}",
     jobsRunning: "En cours",
     jobDone: "Terminé",
     jobsFailed: "{n} sur {total} en échec",

@@ -2983,8 +2983,6 @@ export const EN = {
     voiceIndex: "Voices",
     foldVoicesOf: "Collapse the {race} voices",
     unfoldVoicesOf: "Expand the {race} voices",
-    foldVoice: "Collapse {slot}",
-    unfoldVoice: "Expand {slot}",
     jobsRunning: "In progress",
     jobDone: "Done",
     jobsFailed: "{n} of {total} failed",

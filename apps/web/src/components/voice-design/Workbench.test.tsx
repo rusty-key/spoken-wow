@@ -576,21 +576,22 @@ test("folds each slot from its header, and every slot at once", async () => {
   expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
 });
 
-test("folds a voice, or a race's voices together, from the index", async () => {
+test("collapses a race's voices in the index, and opens a voice picked there", async () => {
   workbench();
   const index = within(screen.getByRole("navigation", { name: "Voices" }));
   const shady = () => screen.getByRole("article", { name: "orc-male-shady" });
-
-  await userEvent.click(index.getByRole("button", { name: "Collapse orc-male-shady" }));
-  expect(within(shady()).queryByText("Prompt of orc-male-shady v2")).toBeNull();
-  await userEvent.click(index.getByRole("button", { name: "Expand orc-male-shady" }));
-  expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+  const shadyLink = () => index.getByRole("link", { name: /orc-male-shady/ });
 
   await userEvent.click(index.getByRole("button", { name: "Collapse the Orc voices" }));
-  expect(screen.queryByText(/^Prompt of/)).toBeNull();
+  expect(index.queryByRole("link", { name: /orc-male-shady/ })).toBeNull();
+  expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
   await userEvent.click(index.getByRole("button", { name: "Expand the Orc voices" }));
-  expect(screen.getByText("Prompt of orc-male-guard v1")).toBeTruthy();
-  expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+
+  await userEvent.click(within(shady()).getByRole("button", { name: "orc-male-shady" }));
+  expect(within(shady()).queryByText("Prompt of orc-male-shady v2")).toBeNull();
+  await userEvent.click(shadyLink());
+  expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+  expect(index.queryByRole("button", { name: /orc-male-shady/ })).toBeNull();
 });
 
 test("lists a long action in the index with its voice marked busy while it runs, then says how it went", async () => {

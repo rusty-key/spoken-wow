@@ -2893,8 +2893,6 @@ const koKR: Dictionary = {
     voiceIndex: "음성",
     foldVoicesOf: "{race} 음성 접기",
     unfoldVoicesOf: "{race} 음성 펼치기",
-    foldVoice: "{slot} 접기",
-    unfoldVoice: "{slot} 펼치기",
     jobsRunning: "진행 중",
     jobDone: "완료",
     jobsFailed: "{total}개 중 {n}개 실패",

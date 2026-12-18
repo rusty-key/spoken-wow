@@ -2898,8 +2898,6 @@ const deDE: Dictionary = {
     voiceIndex: "Stimmen",
     foldVoicesOf: "{race}-Stimmen einklappen",
     unfoldVoicesOf: "{race}-Stimmen ausklappen",
-    foldVoice: "{slot} einklappen",
-    unfoldVoice: "{slot} ausklappen",
     jobsRunning: "Läuft",
     jobDone: "Fertig",
     jobsFailed: "{n} von {total} fehlgeschlagen",

@@ -2847,8 +2847,6 @@ const zhCN: Dictionary = {
     voiceIndex: "语音",
     foldVoicesOf: "折叠{race}的语音",
     unfoldVoicesOf: "展开{race}的语音",
-    foldVoice: "折叠 {slot}",
-    unfoldVoice: "展开 {slot}",
     jobsRunning: "进行中",
     jobDone: "完成",
     jobsFailed: "{total} 个中有 {n} 个失败",

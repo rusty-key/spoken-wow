@@ -1899,6 +1899,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
     padding-left: 6px;
     border-left: 1px solid var(--bs-line);
   }
+  /* The display above would otherwise show a collapsed race's voices. */
+  .vd-index-slots[hidden] {
+    display: none;
+  }
   .vd-index-toggle {
     display: inline-grid;
     margin: 0;
