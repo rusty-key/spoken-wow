@@ -3003,6 +3003,8 @@ const ptBR: Dictionary = {
     observedByReference: "{judge}, {v} contra o clipe de referência",
     observationsLabel: "Observações",
     removeObservation: "Remover esta observação",
+    adoptedFixes: "Mudanças no prompt que você quer",
+    adoptFixTitle: "As mudanças marcadas vão para “Revisar pelo veredito” como seu pedido. Desmarque uma para deixá-la de fora.",
     sample: "Gravar 3 falas",
     resample: "Gravar as falas de novo",
     resampleOther: "Gravar outras falas",

@@ -3003,6 +3003,8 @@ const esES: Dictionary = {
     observedByReference: "{judge}, {v} frente al clip de referencia",
     observationsLabel: "Observaciones",
     removeObservation: "Quitar esta observación",
+    adoptedFixes: "Cambios del prompt que quieres",
+    adoptFixTitle: "Los cambios marcados van a «Revisar según el veredicto» como tu deseo. Desmarca uno para dejarlo fuera.",
     sample: "Locutar 3 frases",
     resample: "Locutar las frases de nuevo",
     resampleOther: "Locutar otras frases",

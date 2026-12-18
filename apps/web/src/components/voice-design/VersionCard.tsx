@@ -3,6 +3,7 @@
 import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useUiText } from "@/components/UiTextProvider";
 import { withLang } from "@/lib/lang";
@@ -114,8 +115,31 @@ function DifferenceButton({ title, working, disabled, onClick }: { title: string
   );
 }
 
+/** `skipped` keeps unticked fixes' indexes rather than removing them, so ticking again restores them. */
+type DraftObservation = Observation & { skipped?: number[] };
+
+const keepFix = (seen: DraftObservation, fix: number, keep: boolean): DraftObservation => {
+  const skipped = (seen.skipped ?? []).filter((at) => at !== fix);
+  return { ...seen, skipped: keep ? skipped : [...skipped, fix] };
+};
+
+const toSend = ({ skipped, fixes, ...seen }: DraftObservation): Observation => {
+  const kept = fixes?.filter((_, index) => !skipped?.includes(index)) ?? [];
+  return kept.length ? { ...seen, fixes: kept, adopted: true } : seen;
+};
+
 /** What's different's findings on a verdict, labelled as what a judge observed rather than what the reviewer wants. */
-function Observations({ items, version, onRemove }: { items: Observation[]; version: string; onRemove?: (index: number) => void }) {
+function Observations({
+  items,
+  version,
+  onRemove,
+  onKeep,
+}: {
+  items: DraftObservation[];
+  version: string;
+  onRemove?: (index: number) => void;
+  onKeep?: (index: number, fix: number, keep: boolean) => void;
+}) {
   const t = useUiText().voiceDesign;
   return (
     <ul className="vd-review-players vd-observations" aria-label={t.observationsLabel}>
@@ -134,6 +158,25 @@ function Observations({ items, version, onRemove }: { items: Observation[]; vers
               <X size={14} aria-hidden="true" />
               <span className="sr-only">{t.removeObservation}</span>
             </button>
+          ) : null}
+          {/* Fixes saved before the reviewer could pick them were never chosen, so they stay hidden. */}
+          {seen.fixes?.length && (onKeep || seen.adopted) ? (
+            <ul className="vd-review-players vd-fixes" aria-label={t.adoptedFixes}>
+              {seen.fixes.map((fix, at) => (
+                <li key={at}>
+                  {onKeep ? (
+                    <Checkbox
+                      className="vd-pick"
+                      aria-label={fix}
+                      title={t.adoptFixTitle}
+                      checked={!seen.skipped?.includes(at)}
+                      onCheckedChange={(on) => onKeep(index, at, on === true)}
+                    />
+                  ) : null}
+                  <span>{fix}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </li>
       ))}
@@ -165,7 +208,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
   // Kept with the take they describe: the reference text voiced again leaves them behind.
   const [referenceDifference, setReferenceDifference] = useState<{ sha256: string; answers: Partial<Record<Judge, Answer>> } | null>(null);
-  const [observations, setObservations] = useState<Observation[]>([]);
+  const [observations, setObservations] = useState<DraftObservation[]>([]);
   // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to live.
   const [against, setAgainst] = useState<Record<string, number | null>>({});
   const takeKey = (sample: { position: number; lineId: string }) => `${sample.position}:${sample.lineId}`;
@@ -181,7 +224,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       setClips(currentMarks(design));
       setDifferences({});
     }
-    // Observations describe the takes that were compared and name no line, so any take voiced again clears them.
+    // Observations describe the takes compared, so any take voiced again clears them.
     setObservations([]);
   }
   const [busy, setBusy] = useState<string | null>(null);
@@ -202,7 +245,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const draftFor = `${last?.id ?? ""}|${design.sampledAt ?? ""}|${takes.join()}|${referenceTake ?? ""}`;
   const [draftLoaded, setDraftLoaded] = useState(false);
   useEffect(() => {
-    const kept = readStored(session, draftKey) as Partial<{ for: string; note: string; clips: Record<string, ClipMark>; picked: string[]; observations: Observation[] }> | null;
+    const kept = readStored(session, draftKey) as Partial<{ for: string; note: string; clips: Record<string, ClipMark>; picked: string[]; observations: DraftObservation[] }> | null;
     if (kept?.for === draftFor) {
       setNote(kept.note ?? "");
       setClips(kept.clips ?? {});
@@ -299,12 +342,12 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
-  const addToReview = (difference: JudgedDifference, against: Against | null) => {
+  const addToReview = (difference: JudgedDifference, against: Against | null, position?: number) => {
     const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
     setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined))
+      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position)
         ? current
-        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(against === null ? {} : { against }) }],
+        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(against === null ? {} : { against }), ...(position === undefined ? {} : { position }) }],
     );
     if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
   };
@@ -659,7 +702,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           version={tag}
                           against={takeLabel(t, take)}
                           can={can}
-                          onAdd={(difference) => addToReview(difference, take)}
+                          onAdd={(difference) => addToReview(difference, take, sample.position)}
                         />
                       ) : null}
                     </li>
@@ -868,7 +911,14 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
           {can ? (
             <div className="vd-review-form">
               {observations.length > 0 ? (
-                <Observations items={observations} version={tag} onRemove={(index) => setObservations((current) => current.filter((_, i) => i !== index))} />
+                <Observations
+                  items={observations}
+                  version={tag}
+                  onRemove={(index) => setObservations((current) => current.filter((_, i) => i !== index))}
+                  onKeep={(index, fix, keep) =>
+                    setObservations((current) => current.map((seen, i) => (i === index ? keepFix(seen, fix, keep) : seen)))
+                  }
+                />
               ) : null}
               <input
                 className="vd-note-input"
@@ -896,7 +946,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       const players = design.showings.flatMap((showing) =>
                         showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
                       );
-                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, { body: { status: value, note, clips, players, observations } });
+                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, { body: { status: value, note, clips, players, observations: observations.map(toSend) } });
                       if (ok) {
                         setNote("");
                         setPicked(new Set());

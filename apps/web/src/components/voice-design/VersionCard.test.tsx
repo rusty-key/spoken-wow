@@ -460,7 +460,7 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
           note: "higher and thinner than the live take",
           wish: "lower and fuller",
           aspects: [{ aspect: "Pitch", live: "110 Hz", new: "136 Hz", reference: "89 Hz" }],
-          fixes: ["Add 'deep chest voice'."],
+          fixes: ["Add 'deep chest voice'.", "Remove 'bellow'."],
           image: "iVBORw0KGgo=",
         },
       });
@@ -498,6 +498,10 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
   const observations = screen.getByRole("list", { name: "Observations" });
   expect(within(observations).getByText("scottish accent fades after the first words")).toBeTruthy();
   expect(within(observations).getByText("Claude, v2 vs live")).toBeTruthy();
+  // Claude's prompt changes come along ticked; one the reviewer disagrees with is left out.
+  const fixes = within(observations).getByRole("list", { name: "Prompt changes you want" });
+  expect(within(fixes).getByRole("checkbox", { name: "Add 'deep chest voice'." }).getAttribute("aria-checked")).toBe("true");
+  await userEvent.click(within(fixes).getByRole("checkbox", { name: "Remove 'bellow'." }));
 
   await userEvent.click(verdict("Needs work"));
   const [, init] = fetchMock.mock.calls.at(-1)!;
@@ -506,9 +510,10 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
     note: "too young; keep the scottish accent strong throughout; lower and fuller",
     observations: [
       { by: "gemini", note: "scottish accent fades after the first words" },
-      { by: "claude", note: "higher and thinner than the live take", fixes: ["Add 'deep chest voice'."] },
+      { by: "claude", note: "higher and thinner than the live take", fixes: ["Add 'deep chest voice'."], adopted: true },
     ],
   });
+  expect(JSON.parse(String(init.body)).observations[0]).not.toHaveProperty("adopted");
 });
 
 test("asks what differs between the reference clip and this version's take of its words, and keeps the finding as one against the clip", async () => {
@@ -636,12 +641,24 @@ test("shows one judge's failure beside the other's answer, and asks only the jud
 test("labels a verdict's observations apart from the reviewer's note", () => {
   const reviewed = {
     ...DESIGN,
-    reviews: [{ ...DESIGN.reviews[0], note: "faster, more assertive", observations: [{ by: "gemini" as const, note: "slower pace and breathier texture" }] }],
+    reviews: [
+      {
+        ...DESIGN.reviews[0],
+        note: "faster, more assertive",
+        observations: [
+          { by: "gemini" as const, note: "slower pace and breathier texture" },
+          { by: "claude" as const, note: "higher than the live take", fixes: ["Add 'low alto'."], adopted: true },
+        ],
+      },
+    ],
   };
   render(card(reviewed));
   const observations = screen.getByRole("list", { name: "Observations" });
   expect(within(observations).getByText("Gemini, v2 vs live")).toBeTruthy();
   expect(within(observations).getByText("slower pace and breathier texture")).toBeTruthy();
+  const fixes = within(observations).getByRole("list", { name: "Prompt changes you want" });
+  expect(within(fixes).getByText("Add 'low alto'.")).toBeTruthy();
+  expect(within(fixes).queryByRole("checkbox")).toBeNull();
   expect(screen.getByText("faster, more assertive").closest("ul")).toBeNull();
 });
 

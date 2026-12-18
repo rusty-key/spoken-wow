@@ -2993,6 +2993,8 @@ const zhTW: Dictionary = {
     observedByReference: "{judge}，{v} 對比參考片段",
     observationsLabel: "觀察",
     removeObservation: "移除這則觀察",
+    adoptedFixes: "你想要的提示詞修改",
+    adoptFixTitle: "勾選的修改會作為你的要求交給「依評價修改」。取消勾選即可排除。",
     sample: "配 3 句台詞",
     resample: "重新配這些台詞",
     resampleOther: "改配其他台詞",

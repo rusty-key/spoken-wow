@@ -3091,6 +3091,8 @@ export const EN = {
     observedByReference: "{judge}, {v} vs reference clip",
     observationsLabel: "Observations",
     removeObservation: "Remove this observation",
+    adoptedFixes: "Prompt changes you want",
+    adoptFixTitle: "Ticked changes go to Revise from review as your wish. Untick one to leave it out.",
     sample: "Voice 3 lines",
     resample: "Voice the lines again",
     resampleOther: "Voice other lines",
