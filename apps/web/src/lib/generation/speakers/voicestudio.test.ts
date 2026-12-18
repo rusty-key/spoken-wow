@@ -8,6 +8,9 @@ vi.mock("../dictionary", () => ({
 vi.mock("@/lib/voices/roster-store", () => ({
   loadRoster: vi.fn(async () => ({ voiceNames: ["dwarf-male-grim"] })),
 }));
+vi.mock("@/lib/voices/slots", () => ({
+  usedVoices: vi.fn((roster: { voiceNames: string[] }) => new Set(roster.voiceNames)),
+}));
 vi.mock("../stitch", () => ({
   stitchMp3: vi.fn(async (parts: Buffer[]) => Buffer.concat(parts)),
 }));
