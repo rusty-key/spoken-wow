@@ -291,6 +291,21 @@ describe("base settings across teams", () => {
     }
   });
 
+  it("go to the plain English team for someone acting in no English team", async () => {
+    // A second English team leaves the caller in none of them.
+    const other = await newTeamIn("enUS", false);
+    try {
+      await writeRaceTags({ dwarf: "[gruff]" }, null);
+
+      const { rows } = await asSystem.query(`select "raceTags" from "generation_setting" where "teamId" = $1`, [
+        await plainTeam("enUS"),
+      ]);
+      expect(rows[0].raceTags).toEqual({ dwarf: "[gruff]" });
+    } finally {
+      await dropTeam(other);
+    }
+  });
+
   it("are English's for a language nobody owns", async () => {
     await writeRaceTags({}, null);
     await asSystem.query(`update "generation_setting" set "modelId" = 'eleven_flash_v2_5' where ${ENGLISH_ROW}`);
