@@ -236,7 +236,8 @@ Players' opinions help you judge a voice. You make the final call.
 - When a slot is shown again, everyone who voted in an earlier round (Skip aside) gets an email,
   once a day at 17:00 UTC, listing every voice shown again since the last one. Signed-in voters are
   emailed at their account's address. Anonymous voters give an address on the page and confirm it
-  first. Every email has a one-click unsubscribe. The emails go out from the droplet.
+  first. Every email has a one-click unsubscribe. The emails go out from the droplet. **Send now**
+  on the site admin's Users page sends everything waiting at once.
 
 ## 6. Make it the slot's voice
 

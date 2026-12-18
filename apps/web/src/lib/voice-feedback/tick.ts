@@ -15,7 +15,7 @@ import { slotLabel } from "./label";
 
 const TICK_MS = 15 * 60 * 1000;
 
-function deliver(to: string, voices: ChangedVoice[]): Promise<boolean> {
+export function deliver(to: string, voices: ChangedVoice[]): Promise<boolean> {
   return sendVoicesChangedEmail(
     to,
     voices.map((voice) => ({ name: slotLabel(voice.slot), langName: langName(voice.lang as Lang), listen: listenUrl(voice.lang as Lang) })),

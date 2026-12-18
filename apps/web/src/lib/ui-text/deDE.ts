@@ -1337,6 +1337,15 @@ const deDE: Dictionary = {
   },
   /** Die Admin-Seiten für Personen, Berechtigungen und die Sprachenliste. */
   adminTables: {
+    voiceEmails: {
+      title: "Stimmen-E-Mails",
+      lede: "Wer abgestimmt hat, erfährt einmal am Tag um 17:00 UTC, wenn eine Stimme neu gezeigt wird.",
+      waiting: "Wartende Adressen: {n}",
+      none: "Niemand wartet.",
+      send: "Jetzt senden",
+      sent: "Gesendete E-Mails: {n}",
+      failed: "Senden fehlgeschlagen.",
+    },
     users: {
       name: "Name",
       email: "E-Mail",

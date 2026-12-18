@@ -1333,6 +1333,15 @@ const frFR: Dictionary = {
   },
   /** Les pages d'administration : les personnes, les droits et la liste des langues. */
   adminTables: {
+    voiceEmails: {
+      title: "E-mails des voix",
+      lede: "Les votants apprennent une fois par jour, à 17:00 UTC, qu'une voix est montrée à nouveau.",
+      waiting: "Adresses en attente : {n}",
+      none: "Personne n'attend.",
+      send: "Envoyer maintenant",
+      sent: "E-mails envoyés : {n}",
+      failed: "Envoi impossible.",
+    },
     users: {
       name: "Nom",
       email: "E-mail",

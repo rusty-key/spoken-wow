@@ -1126,6 +1126,15 @@ const koKR: Dictionary = {
   },
   /** 사람, 권한, 언어 목록을 관리하는 관리 페이지입니다. */
   adminTables: {
+    voiceEmails: {
+      title: "음성 이메일",
+      lede: "투표한 음성이 다시 공개되면 하루에 한 번, UTC 17:00에 알려 드립니다.",
+      waiting: "대기 중인 주소: {n}",
+      none: "대기 중인 사람이 없습니다.",
+      send: "지금 보내기",
+      sent: "보낸 이메일: {n}",
+      failed: "보내지 못했습니다.",
+    },
     users: {
       name: "이름",
       email: "이메일",

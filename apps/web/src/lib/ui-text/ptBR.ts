@@ -1127,6 +1127,15 @@ const ptBR: Dictionary = {
   },
   /** As páginas de administração que gerenciam pessoas, permissões e a lista de idiomas. */
   adminTables: {
+    voiceEmails: {
+      title: "E-mails de vozes",
+      lede: "Quem votou fica sabendo uma vez por dia, às 17:00 UTC, quando uma voz é mostrada de novo.",
+      waiting: "Endereços aguardando: {n}",
+      none: "Ninguém aguardando.",
+      send: "Enviar agora",
+      sent: "E-mails enviados: {n}",
+      failed: "Não foi possível enviar.",
+    },
     users: {
       name: "Nome",
       email: "E-mail",

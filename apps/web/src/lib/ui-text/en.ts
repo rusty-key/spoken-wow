@@ -2141,6 +2141,15 @@ export const EN = {
   },
   /** The admin pages that manage people, grants and the language list. */
   adminTables: {
+    voiceEmails: {
+      title: "Voice emails",
+      lede: "Voters hear once a day, at 17:00 UTC, when a voice they voted on is shown again.",
+      waiting: "Addresses waiting: {n}",
+      none: "Nobody is waiting.",
+      send: "Send now",
+      sent: "Emails sent: {n}",
+      failed: "Could not send.",
+    },
     users: {
       name: "Name",
       email: "Email",

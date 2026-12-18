@@ -175,42 +175,74 @@ export function digestAfter(time: Date): Date {
   return at;
 }
 
+type Send = (to: string, voices: ChangedVoice[]) => Promise<boolean>;
+
 /**
  * Once a day, one email per address for every voice shown again before the day's send time: a
  * maintainer showing five voices over a day sends one email, not five. A notice queued later
  * waits for the next day's, even when the address had none today. Returns how many were sent.
  */
-export async function sendDue(now: Date, send: (to: string, voices: ChangedVoice[]) => Promise<boolean>): Promise<number> {
-  const cutoff = new Date(digestAfter(now).getTime() - DAY_MS);
-  const rows = await queryIn<{ email: string; lang: string; slot: string; showingId: string }>(
+export function sendDue(now: Date, send: Send): Promise<number> {
+  return sendQueued(new Date(digestAfter(now).getTime() - DAY_MS), now, send);
+}
+
+/** The site admin's Send now: everything waiting, without waiting for the day's send time. */
+export function sendNow(now: Date, send: Send): Promise<number> {
+  return sendQueued(now, now, send);
+}
+
+/** Addresses Send now would mail. */
+export async function waitingAddresses(): Promise<number> {
+  const [row] = await queryIn<{ n: number }>(
     ALL_TEAMS,
-    `select n."email", s."lang", s."slot", n."showingId"
-       from "voice_follow_notice" n join "voice_design_showing" s on s."id" = n."showingId"
-      where n."sentAt" is null
-        and n."createdAt" <= $1
-        and n."email" not in (select "email" from "voice_follow_optout")
-      order by n."email", s."lang", s."slot"`,
-    [cutoff],
+    `select count(distinct "email")::int as "n" from "voice_follow_notice"
+      where "sentAt" is null and "email" not in (select "email" from "voice_follow_optout")`,
   );
-  const byEmail = new Map<string, { voices: ChangedVoice[]; showings: number[] }>();
-  for (const row of rows) {
-    const entry = byEmail.get(row.email) ?? { voices: [], showings: [] };
-    if (!entry.voices.some((v) => v.lang === row.lang && v.slot === row.slot)) entry.voices.push({ lang: row.lang, slot: row.slot });
-    entry.showings.push(Number(row.showingId));
-    byEmail.set(row.email, entry);
-  }
+  return row.n;
+}
+
+async function sendQueued(before: Date, now: Date, send: Send): Promise<number> {
+  const emails = await queryIn<{ email: string }>(
+    ALL_TEAMS,
+    `select distinct "email" from "voice_follow_notice"
+      where "sentAt" is null and "createdAt" <= $1 and "email" not in (select "email" from "voice_follow_optout")
+      order by "email"`,
+    [before],
+  );
   let sent = 0;
-  for (const [email, { voices, showings }] of byEmail) {
-    // Not marked when the provider refuses, so the next round tries again.
-    if (!(await send(email, voices))) continue;
-    await system((client) =>
-      client.query(`update "voice_follow_notice" set "sentAt" = $3 where "email" = $1 and "showingId" = any($2::bigint[])`, [
-        email,
-        showings,
-        now,
-      ]),
+  for (const { email } of emails) {
+    // Claimed before sending, one address at a time: Send now and the daily round can run at
+    // once in different workers, and only one of them may mail an address.
+    const rows = await system(async (client) =>
+      (
+        await client.query<{ lang: string; slot: string; showingId: string }>(
+          `with claimed as (
+             update "voice_follow_notice" set "sentAt" = $3
+              where "email" = $1 and "sentAt" is null and "createdAt" <= $2
+             returning "showingId")
+           select s."lang", s."slot", c."showingId"
+             from claimed c join "voice_design_showing" s on s."id" = c."showingId"
+            order by s."lang", s."slot"`,
+          [email, before, now],
+        )
+      ).rows,
     );
-    sent += 1;
+    if (rows.length === 0) continue;
+    const voices: ChangedVoice[] = [];
+    for (const row of rows) {
+      if (!voices.some((v) => v.lang === row.lang && v.slot === row.slot)) voices.push({ lang: row.lang, slot: row.slot });
+    }
+    if (await send(email, voices)) {
+      sent += 1;
+      continue;
+    }
+    // Released when the provider refuses, so the next round tries again.
+    await system((client) =>
+      client.query(
+        `update "voice_follow_notice" set "sentAt" = null where "email" = $1 and "showingId" = any($2::bigint[]) and "sentAt" = $3`,
+        [email, rows.map((row) => Number(row.showingId)), now],
+      ),
+    );
   }
   return sent;
 }

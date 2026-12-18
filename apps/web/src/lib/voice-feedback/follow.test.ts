@@ -155,6 +155,35 @@ describe("following a voice", () => {
     expect(await follow.requestFollow({ voter: `a:${randomUUID()}`, email: mail("other"), ip: `ip-${tag}-other`, lang }, now, send)).toBe("sent");
   });
 
+  it("sends now what waits for the day's email, once however many ask at the same time", async () => {
+    const one = await sampledVersion("orc-male-eager", 9);
+    const { showingId } = await showVersion(lang, one.id, user.id);
+    const eager = mail("eager");
+    await asSystem.query(`insert into "voice_follow_notice" ("email", "showingId") values ($1, $2)`, [eager, showingId]);
+    const sent: string[] = [];
+    const send = async (to: string) => {
+      sent.push(to);
+      return true;
+    };
+    expect(await follow.waitingAddresses()).toBeGreaterThan(0);
+    await Promise.all([follow.sendNow(new Date(), send), follow.sendNow(new Date(), send), follow.sendDue(follow.digestAfter(new Date()), send)]);
+    expect(sent.filter((to) => to === eager)).toHaveLength(1);
+  });
+
+  it("keeps a notice the provider refused for the next round", async () => {
+    const one = await sampledVersion("orc-male-refused", 11);
+    const { showingId } = await showVersion(lang, one.id, user.id);
+    const refused = mail("refused");
+    await asSystem.query(`insert into "voice_follow_notice" ("email", "showingId") values ($1, $2)`, [refused, showingId]);
+    await follow.sendNow(new Date(), async () => false);
+    const sent: string[] = [];
+    await follow.sendNow(new Date(), async (to) => {
+      sent.push(to);
+      return true;
+    });
+    expect(sent.filter((to) => to === refused)).toHaveLength(1);
+  });
+
   it("drops what was waiting for an address when it unsubscribes", async () => {
     const one = await sampledVersion("orc-male-quiet", 7);
     const { showingId } = await showVersion(lang, one.id, user.id);
