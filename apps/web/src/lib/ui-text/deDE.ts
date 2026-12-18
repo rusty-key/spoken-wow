@@ -343,7 +343,6 @@ const deDE: Dictionary = {
       regenerate: "Neu erzeugen",
       generatingAlready: "Läuft schon",
       edit: "Bearbeiten",
-      editTitle: "Bearbeiten, was diese Zeile laut sagt",
       report: "Problem melden",
       ignore: "Diese Zeile nie vertonen",
       ignored: "Ignoriert",
@@ -426,7 +425,6 @@ const deDE: Dictionary = {
           "Sprecher ersetzen: einen anderen NPC in dieser Zeile an die Stelle von {name} setzen",
         removeSpeakerFor: "Diesen Sprecher entfernen: {name} von dieser Zeile nehmen",
         deleteLineFor: "Diese Zeile löschen: {subject}",
-        editFor: "Sprechtext von {subject} bearbeiten",
         generateForPlace: "{subject} erzeugen",
         regenerateForPlace: "{subject} neu erzeugen",
         generateForPage: "Seite {page} aus {title} erzeugen",
@@ -450,6 +448,14 @@ const deDE: Dictionary = {
       cancel: "Abbrechen",
       live: "live",
       loading: "Wird geladen…",
+      original: {
+        title: "Originaltext bearbeiten",
+        body:
+          "Diesen Text spricht jedes Team für {lang}, solange es die Zeile nicht überschrieben hat. Beim Speichern gilt das Audio dazu als veraltet, neu erzeugt wird nichts.",
+        label: "Originaltext · {npc}",
+        overridden: "Dein Team hat diese Zeile überschrieben. Das Audio sagt weiter die eigene Fassung, bis du sie änderst oder zurücksetzt.",
+        gone: "Diese Zeile hat sich geändert, seit die Seite geladen wurde. Lade die Seite neu, um sie zu bearbeiten.",
+      },
       override: {
         title: "Was soll diese Zeile sagen?",
         body:

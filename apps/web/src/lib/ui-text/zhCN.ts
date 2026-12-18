@@ -329,7 +329,6 @@ const zhCN: Dictionary = {
       regenerate: "重新生成",
       generatingAlready: "已在生成",
       edit: "编辑",
-      editTitle: "编辑这条台词朗读出来的内容",
       report: "报告问题",
       ignore: "永不配音此台词",
       ignored: "已忽略",
@@ -407,7 +406,6 @@ const zhCN: Dictionary = {
         replaceSpeakerFor: "替换说话者：用另一位 NPC 替换 {name}",
         removeSpeakerFor: "移除此说话者：把 {name} 从这条台词上撤下",
         deleteLineFor: "删除这句：{subject}",
-        editFor: "编辑{subject}的朗读文字",
         generateForPlace: "生成{subject}",
         regenerateForPlace: "重新生成{subject}",
         generateForPage: "生成《{title}》第 {page} 页",
@@ -430,6 +428,14 @@ const zhCN: Dictionary = {
       cancel: "取消",
       live: "在线",
       loading: "正在加载…",
+      original: {
+        title: "编辑原文",
+        body:
+          "只要没有改写，每个{lang}团队都会朗读这段文本。保存后，由它生成的音频会标记为过期，不会自动重新生成。",
+        label: "原文 · {npc}",
+        overridden: "你的团队改写了这一行，在你更改或恢复原文之前，音频仍会念改写后的内容。",
+        gone: "页面加载后这一行已有改动。请刷新页面后再编辑。",
+      },
       override: {
         title: "这条台词应该读什么？",
         body:

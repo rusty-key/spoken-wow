@@ -342,7 +342,6 @@ const frFR: Dictionary = {
       regenerate: "Régénérer",
       generatingAlready: "Génération en cours",
       edit: "Modifier",
-      editTitle: "Modifier ce que cette réplique dit à voix haute",
       report: "Signaler un problème",
       ignore: "Ne jamais doubler cette réplique",
       ignored: "Ignorée",
@@ -424,7 +423,6 @@ const frFR: Dictionary = {
         replaceSpeakerFor: "Remplacer l'interlocuteur : mettre un autre PNJ à la place de {name} sur cette réplique",
         removeSpeakerFor: "Retirer cet interlocuteur : enlever {name} de cette réplique",
         deleteLineFor: "Supprimer cette réplique : {subject}",
-        editFor: "Modifier le texte dit de {subject}",
         generateForPlace: "Générer {subject}",
         regenerateForPlace: "Régénérer {subject}",
         generateForPage: "Générer la page {page} de {title}",
@@ -448,6 +446,14 @@ const frFR: Dictionary = {
       cancel: "Annuler",
       live: "en direct",
       loading: "Chargement…",
+      original: {
+        title: "Modifier le texte original",
+        body:
+          "C'est le texte que dit chaque équipe ({lang}) tant qu'elle ne l'a pas remplacé. Enregistrer marque l'audio correspondant comme périmé ; rien n'est régénéré.",
+        label: "Texte original · {npc}",
+        overridden: "Votre équipe a remplacé cette réplique : son audio garde votre version jusqu'à ce que vous la changiez ou reveniez à l'original.",
+        gone: "Cette réplique a changé depuis le chargement de la page. Rechargez la page pour la modifier.",
+      },
       override: {
         title: "Que doit dire cette réplique ?",
         body:
