@@ -24,6 +24,8 @@ const HOUR_MS = 60 * 60 * 1000;
 /** Confirmations one IP can have sent in an hour: a person needs one or two, a script would send thousands. */
 export const CONFIRMS_PER_IP_HOUR = 5;
 const DAY_MS = 24 * HOUR_MS;
+/** Evening in Europe, morning in the Americas. */
+const DIGEST_HOUR_UTC = 17;
 
 const normal = (email: string) => email.trim().toLowerCase();
 
@@ -165,20 +167,30 @@ export async function queueNotices(client: PoolClient, showingId: number): Promi
   );
 }
 
+/** The first daily send time after `time`. */
+export function digestAfter(time: Date): Date {
+  const at = new Date(time);
+  at.setUTCHours(DIGEST_HOUR_UTC, 0, 0, 0);
+  if (at <= time) at.setTime(at.getTime() + DAY_MS);
+  return at;
+}
+
 /**
- * One email per address with notices waiting, at most once a day: a maintainer showing five
- * voices in an afternoon sends one email, not five. Returns how many were sent.
+ * Once a day, one email per address for every voice shown again before the day's send time: a
+ * maintainer showing five voices over a day sends one email, not five. A notice queued later
+ * waits for the next day's, even when the address had none today. Returns how many were sent.
  */
 export async function sendDue(now: Date, send: (to: string, voices: ChangedVoice[]) => Promise<boolean>): Promise<number> {
+  const cutoff = new Date(digestAfter(now).getTime() - DAY_MS);
   const rows = await queryIn<{ email: string; lang: string; slot: string; showingId: string }>(
     ALL_TEAMS,
     `select n."email", s."lang", s."slot", n."showingId"
        from "voice_follow_notice" n join "voice_design_showing" s on s."id" = n."showingId"
       where n."sentAt" is null
+        and n."createdAt" <= $1
         and n."email" not in (select "email" from "voice_follow_optout")
-        and not exists (select 1 from "voice_follow_notice" p where p."email" = n."email" and p."sentAt" > $1)
       order by n."email", s."lang", s."slot"`,
-    [new Date(now.getTime() - DAY_MS)],
+    [cutoff],
   );
   const byEmail = new Map<string, { voices: ChangedVoice[]; showings: number[] }>();
   for (const row of rows) {

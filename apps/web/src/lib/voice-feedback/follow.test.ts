@@ -94,20 +94,27 @@ describe("following a voice", () => {
       sent.push({ to, voices });
       return true;
     };
-    const now = new Date();
-    await follow.sendDue(now, send);
+    const forFan = () => sent.filter((s) => s.to === mail("fan"));
+    // Nothing goes out the moment a voice changes: it waits for the day's email.
+    await follow.sendDue(new Date(), send);
+    expect(forFan()).toEqual([]);
+
+    const today = follow.digestAfter(new Date());
+    await follow.sendDue(today, send);
     const mine = sent.filter((s) => s.to.includes(tag) || s.to.startsWith(user.id) || s.to.startsWith(quitter.id));
     expect(mine.map((s) => s.to).sort()).toEqual([`${user.id}@example.invalid`, mail("fan")].sort());
     expect(mine[0].voices).toEqual([{ lang, slot: "orc-male-shady" }]);
 
-    // A third version the same day waits for tomorrow's email.
+    // A third version shown after the day's email waits for the next one.
     const third = await sampledVersion("orc-male-shady", 3);
-    await showVersion(lang, third.id, user.id);
+    const { showingId: thirdId } = await showVersion(lang, third.id, user.id);
+    const later = new Date(today.getTime() + 60 * 60 * 1000);
+    await asSystem.query(`update "voice_follow_notice" set "createdAt" = $2 where "showingId" = $1`, [thirdId, later]);
     sent.length = 0;
-    await follow.sendDue(new Date(now.getTime() + 60 * 60 * 1000), send);
-    expect(sent.filter((s) => s.to === mail("fan"))).toEqual([]);
-    await follow.sendDue(new Date(now.getTime() + 25 * 60 * 60 * 1000), send);
-    expect(sent.filter((s) => s.to === mail("fan"))).toHaveLength(1);
+    await follow.sendDue(new Date(later.getTime() + 60 * 60 * 1000), send);
+    expect(forFan()).toEqual([]);
+    await follow.sendDue(follow.digestAfter(later), send);
+    expect(forFan()).toHaveLength(1);
   });
 
   it("sends a confirmation once an hour at most, and confirms by its link", async () => {
