@@ -14,6 +14,7 @@ import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
+import { errorText, useActivity } from "./activity";
 import { send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import type { SlotView } from "./Workbench";
 
@@ -32,6 +33,7 @@ export default function SlotRow({
   const t = useUiText().voiceDesign;
   const { viewer, keys, drafts, setDraft, fillSlot } = useWorkbench();
   const place = useWorkbenchPlace();
+  const { track } = useActivity();
   const draft = drafts[slot.name];
   const [newest, heard] = onPage(slot.designs);
   const step = nextStep(newest ?? null, slot.pointedVoiceId);
@@ -69,14 +71,15 @@ export default function SlotRow({
     setDrafting(true);
     setDraftError(null);
     try {
-      const { draft } = await send<{ draft: { voice_design_prompt: string; preview_text: string; archetype?: string } }>(
-        withLang(place, "/api/voices/design/draft"),
-        { body: { slot: slot.name } },
+      const { draft } = await track({ label: t.draftFromClip, slots: [slot.name] }, () =>
+        send<{ draft: { voice_design_prompt: string; preview_text: string; archetype?: string } }>(withLang(place, "/api/voices/design/draft"), {
+          body: { slot: slot.name },
+        }),
       );
       const next: Draft = { prompt: draft.voice_design_prompt, previewText: draft.preview_text, analysisId: null, archetype: draft.archetype, from: t.geminiDraft };
       setDraft(slot.name, next);
     } catch (err) {
-      setDraftError(err instanceof Error ? err.message : String(err));
+      setDraftError(errorText(err));
     } finally {
       setDrafting(false);
     }

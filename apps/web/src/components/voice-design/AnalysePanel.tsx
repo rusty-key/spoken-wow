@@ -9,6 +9,7 @@ import { fill } from "@/lib/site-text/format";
 import { flavorOf } from "@/lib/voice-design/groups";
 import type { Analysis } from "@/lib/voice-design/types";
 
+import { errorText, useActivity } from "./activity";
 import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import type { SlotView } from "./Workbench";
 import ErrorText from "./ErrorText";
@@ -20,9 +21,11 @@ const DESCRIBED = ["apparent_age", "pitch", "timbre", "texture", "attitude_perso
 /** Shared by the button in the group's header and the panel below it. */
 export type CompareBlind = { busy: boolean; error: string | null; missing: string[]; run: () => Promise<void> };
 
-export function useCompareBlind(group: string): CompareBlind {
+export function useCompareBlind(group: string, slots: string[]): CompareBlind {
+  const t = useUiText().voiceDesign;
   const { lang, updateAnalysis } = useWorkbench();
   const place = useWorkbenchPlace();
+  const { track } = useActivity();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
@@ -30,11 +33,13 @@ export function useCompareBlind(group: string): CompareBlind {
     setBusy(true);
     setError(null);
     try {
-      const result = await send<{ analysis: Analysis; missing: string[] }>(withLang(place, "/api/voices/design/analyse"), { body: { group } });
+      const result = await track({ label: t.analyse, slots }, () =>
+        send<{ analysis: Analysis; missing: string[] }>(withLang(place, "/api/voices/design/analyse"), { body: { group } }),
+      );
       updateAnalysis(result.analysis);
       setMissing(result.missing);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }

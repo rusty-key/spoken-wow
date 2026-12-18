@@ -296,6 +296,7 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
   await userEvent.click(screen.getByRole("button", { name: "Design" }));
   await vi.waitFor(() => expect(calls).toHaveLength(4));
   expect(calls).toEqual(["revise orc-male-shady-2", "design orc-male-shady", "revise orc-male-grunt-1", "design orc-male-grunt"]);
+  expect(await screen.findByText("Done")).toBeTruthy();
 
   // Both now wait for a review, yet stay under Needs work until the filter is chosen again.
   await screen.findByText("Prompt of orc-male-grunt v2");
@@ -411,6 +412,28 @@ test("a sample line is heard and judged against the take the designer picks from
 
   await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   expect(screen.getByText("Gemini, v1 vs take 2")).toBeTruthy();
+});
+
+test("What's different ends in a failure toast when every judge fails", async () => {
+  const line = { position: 0, sha256: "a".repeat(64), lineId: "q:9:accept", text: "Lok'tar", npcName: "Grukk", characters: 7, credits: 4 };
+  const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", samples: [line], sampledAt: "2026-11-26T01:00:00Z" };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Gemini is rate-limited" }, { status: 429 })));
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]}
+        live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  expect(await screen.findByText("What's different? · orc-male-shady")).toBeTruthy();
+  expect(screen.queryByText("Done")).toBeNull();
+  expect(screen.getAllByText("Gemini: Gemini is rate-limited").length).toBe(2);
 });
 
 test("the reference clip's text copies, and is voiced in the version beside the game clip", async () => {
@@ -553,6 +576,45 @@ test("folds each slot from its header, and every slot at once", async () => {
   expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
 });
 
+test("folds a voice, or a race's voices together, from the index", async () => {
+  workbench();
+  const index = within(screen.getByRole("navigation", { name: "Voices" }));
+  const shady = () => screen.getByRole("article", { name: "orc-male-shady" });
+
+  await userEvent.click(index.getByRole("button", { name: "Collapse orc-male-shady" }));
+  expect(within(shady()).queryByText("Prompt of orc-male-shady v2")).toBeNull();
+  await userEvent.click(index.getByRole("button", { name: "Expand orc-male-shady" }));
+  expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+
+  await userEvent.click(index.getByRole("button", { name: "Collapse the Orc voices" }));
+  expect(screen.queryByText(/^Prompt of/)).toBeNull();
+  await userEvent.click(index.getByRole("button", { name: "Expand the Orc voices" }));
+  expect(screen.getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+  expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
+});
+
+test("lists a long action in the index with its voice marked busy while it runs, then says how it went", async () => {
+  let answer: (response: Response) => void = () => {};
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+  const clipped: GroupView[] = [{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-peon", []), reference: "/clip.mp3" }] }];
+  render(
+    <LangProvider lang="enUS">
+      <Workbench groups={clipped} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+    </LangProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Draft v1 from the clip" }));
+  const index = within(screen.getByRole("navigation", { name: "Voices" }));
+  const running = within(index.getByRole("region", { name: "In progress" }));
+  expect(running.getByText("Draft v1 from the clip")).toBeTruthy();
+  expect(index.getByRole("link", { name: /orc-male-peon/ }).textContent).toContain("Working…");
+
+  answer(Response.json({ error: "Gemini is busy" }, { status: 503 }));
+  expect(await screen.findByText("Draft v1 from the clip · orc-male-peon")).toBeTruthy();
+  expect(screen.getAllByText("Gemini is busy").length).toBeGreaterThan(0);
+  expect(index.queryByRole("region", { name: "In progress" })).toBeNull();
+  expect(index.getByRole("link", { name: /orc-male-peon/ }).textContent).not.toContain("Working…");
+});
+
 test("puts Compare blind in the group's header, and says beside it why it cannot run", async () => {
   workbench();
   const head = screen.getByText("Male").closest(".vd-group-head") as HTMLElement;
@@ -591,7 +653,7 @@ test("a slot folded or opened by hand stays so whatever the filter", async () =>
   expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
 });
 
-test("lists the races to jump to, and gives a lone slot of a type no group header of its own", () => {
+test("lists the races and their voices to jump to, and gives a lone slot of a type no group header of its own", () => {
   render(
     <LangProvider lang="enUS">
       <Workbench
@@ -607,8 +669,14 @@ test("lists the races to jump to, and gives a lone slot of a type no group heade
       />
     </LangProvider>,
   );
-  const index = within(screen.getByRole("navigation", { name: "Races" }));
-  expect(index.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#race-elemental", "#race-nathrezim"]);
+  const index = within(screen.getByRole("navigation", { name: "Voices" }));
+  expect(index.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+    "#race-elemental",
+    "#slot-elemental",
+    "#slot-elemental-earth",
+    "#race-nathrezim",
+    "#slot-nathrezim",
+  ]);
   expect(index.getByRole("link", { name: /Nathrezim/ }).textContent).toContain("Needs work");
 
   const nathrezim = screen.getByRole("region", { name: "Nathrezim" });
