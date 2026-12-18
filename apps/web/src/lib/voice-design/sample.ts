@@ -1,5 +1,5 @@
 /**
- * Sample: a sentence or two of three corpus lines in a designed voice, made the way regeneration would make them for
+ * Sample: 10 to 15 words of three corpus lines in a designed voice, made the way regeneration would make them for
  * the caller (their ElevenLabs settings, the language's accent tags and shaping), so a version is
  * judged by what it would really sound like. Kept beside the version, never committed as takes.
  */

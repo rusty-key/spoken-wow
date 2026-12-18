@@ -16,20 +16,21 @@ export const MAX_SAMPLE_CHARS = 400;
 const SAMPLE_WORDS = { min: 10, max: 15 };
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
-const missFromSample = (count: number) => Math.max(SAMPLE_WORDS.min - count, count - SAMPLE_WORDS.max, 0);
 
 /**
  * What a sample voices of a line: the whole sentences, run together, nearest to SAMPLE_WORDS. Of
- * equals, the fewest sentences, then the earliest.
+ * equals, the fewest sentences, then the earliest. A sentence is never cut, so one longer than
+ * SAMPLE_WORDS.max is voiced whole.
  */
 export function sampleText(text: string): string {
   const all = sentences(text);
+  const words = all.map(wordCount);
   let best = { text: "", miss: Infinity, joined: Infinity };
   for (let start = 0; start < all.length; start++) {
     let count = 0;
     let end = start;
-    while (end < all.length && count < SAMPLE_WORDS.min) count += wordCount(all[end++]);
-    const miss = missFromSample(count);
+    while (end < all.length && count < SAMPLE_WORDS.min) count += words[end++];
+    const miss = Math.max(SAMPLE_WORDS.min - count, count - SAMPLE_WORDS.max, 0);
     const joined = end - start;
     if (miss < best.miss || (miss === best.miss && joined < best.joined)) best = { text: all.slice(start, end).join(" "), miss, joined };
   }
@@ -69,7 +70,13 @@ export function slotExamples(lines: readonly CorpusLine[], slots: readonly strin
 }
 
 const kind = (line: CorpusLine) => line.lineId.slice(0, 2);
-const sampleLength = (line: CorpusLine) => sampleText(line.text).length;
+/** Lines are sorted by their sample, and finding one scans every sentence of the line. */
+const sampleLengths = new WeakMap<CorpusLine, number>();
+function sampleLength(line: CorpusLine): number {
+  let length = sampleLengths.get(line);
+  if (length === undefined) sampleLengths.set(line, (length = sampleText(line.text).length));
+  return length;
+}
 const byLength = (a: CorpusLine, b: CorpusLine) => sampleLength(a) - sampleLength(b) || a.lineId.localeCompare(b.lineId);
 
 /** A slot's lines worth sampling, shortest sample first. */
