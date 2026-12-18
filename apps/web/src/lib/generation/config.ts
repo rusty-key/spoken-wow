@@ -33,6 +33,14 @@ export const V4_MODELS = ["eleven_v4", "eleven_v4_turbo"] as const;
 const isV4 = (modelId: string) => (V4_MODELS as readonly string[]).includes(modelId);
 
 /**
+ * Models that perform a bracketed audio tag rather than reading it aloud. Wider than leadin.ts's
+ * TAG_MODELS, which lists where the throat-clear lead-in is safe, not where tags are performed.
+ */
+export const AUDIO_TAG_MODELS = ["eleven_v3", ...V4_MODELS] as const;
+
+export const performsAudioTags = (modelId: string): boolean => (AUDIO_TAG_MODELS as readonly string[]).includes(modelId);
+
+/**
  * The voice settings a model takes. ElevenLabs on v4: "Both variants use two voice settings:
  * Stability and Similarity. Style and Speed sliders are not available in Eleven v4." A setting the
  * model has none of is neither offered nor sent, so no take records one it never had.

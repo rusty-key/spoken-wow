@@ -81,11 +81,13 @@ export default function DirectionsPanel({
   const [working, setWorking] = useState<"write" | "voice" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // Directions from one original read as wrong under another: the draft is for both.
+  const draftFor = `${take ?? "live"}|${base}`;
 
   useEffect(() => {
     const kept = readStored(session, key) as Partial<Draft> | null;
-    if (kept?.for === base && typeof kept.text === "string") setDraft({ for: base, text: kept.text, notes: kept.notes ?? [] });
-    else if (directed) setDraft({ for: base, text: directed.text, notes: [] });
+    if (kept?.for === draftFor && typeof kept.text === "string") setDraft({ for: draftFor, text: kept.text, notes: kept.notes ?? [] });
+    else if (directed) setDraft({ for: draftFor, text: directed.text, notes: [] });
     setLoaded(true);
     // Read once per opening: later changes are this panel's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,7 +118,7 @@ export default function DirectionsPanel({
       const { directions } = await send<{ directions: Directions }>(withLang(place, `/api/voices/design/${design.id}/directions`), {
         body: { target, ...(take === null ? {} : { take }) },
       });
-      setDraft({ for: base, text: directions.directed, notes: directions.notes });
+      setDraft({ for: draftFor, text: directions.directed, notes: directions.notes });
       setEditing(false);
     });
 

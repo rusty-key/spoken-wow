@@ -359,7 +359,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const directionsPanel = (target: DirectionTarget, base: string, take: DirectedTake | undefined, original: string, picked: number | null) =>
     directing === target ? (
       <DirectionsPanel
-        key={base}
+        key={`${picked ?? "live"}|${base}`}
         design={design}
         target={target}
         base={base}

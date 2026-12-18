@@ -99,9 +99,15 @@ describe("voiceDirected", () => {
     await expect(voiceDirected({ ...input, text: `${SAID.directed} <b>` }, d)).rejects.toThrow(/angle bracket/);
     await expect(voiceDirected({ ...input, userId: "u2" }, d)).rejects.toThrow(/only they can use it/);
     const flash = deps({ settings: async () => ({ modelId: "eleven_flash_v2_5", voiceSettings: {} }) as unknown as ElevenLabsSettings });
-    await expect(voiceDirected(input, flash)).rejects.toThrow(/need eleven_v3/);
+    await expect(voiceDirected(input, flash)).rejects.toThrow(/need eleven_v3 or eleven_v4 or eleven_v4_turbo/);
     expect(d.speak).not.toHaveBeenCalled();
     expect(flash.speak).not.toHaveBeenCalled();
+  });
+
+  it("voices on eleven_v4 too, which performs tags as v3 does", async () => {
+    const d = deps({ settings: async () => ({ modelId: "eleven_v4", voiceSettings: {} }) as unknown as ElevenLabsSettings });
+    await voiceDirected(input, d);
+    expect(d.speak).toHaveBeenCalled();
   });
 
   it("follows the slot's own model over the holder's", async () => {

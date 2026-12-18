@@ -154,6 +154,19 @@ describe("a design version", () => {
     read = (await store.readDesign(lang, made.id))!;
     expect(read.samples[0].directed).toBeUndefined();
 
+    // The same line voiced with other words, and the reference text voiced again with a direction.
+    await store.replaceSamples(lang, made.id, [
+      { position: 0, sha256: SHA(37), lineId: "q:1:accept", text: "[weary] Hello there.", npcName: "Warlock", characters: 20, credits: 9 },
+    ], { model: "eleven_v3", settings: {} });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(38), text: "[gruff] Lok'tar ogar.", characters: 21, credits: 9 });
+    read = (await store.readDesign(lang, made.id))!;
+    expect(read.samples[0].directed).toBeUndefined();
+    expect(read.referenceSample?.directed).toBeUndefined();
+
+    // Other tags on the same words still hold the directed take.
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(39), text: "[gruff] Lok'tar!", characters: 16, credits: 8 });
+    expect((await store.readDesign(lang, made.id))!.referenceSample?.directed).toMatchObject({ sha256: SHA(34) });
+
     await store.markVoiceDeleted(lang, made.id);
     await store.saveVoice(lang, made.id, { chosenPreview: 1, voiceId: "v-2", voiceName: "design-orc-male-warlock-v1", holderId: user.id });
     await store.replaceReferenceSample(lang, made.id, { sha256: SHA(36), text: "Lok'tar.", characters: 8, credits: 4 });

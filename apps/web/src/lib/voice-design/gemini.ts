@@ -370,7 +370,7 @@ A designed voice says this line with the right voice but flat delivery. Write th
 The line as it will be sent (square-bracketed words are directions already in it, not speech): "${input.text}"
 The recording may say more than this, or say it in a slightly different form: direct only these words, as the recording says them.
 
-Write the line again with ElevenLabs v3 audio tags in it:
+Write the line again with ElevenLabs audio tags in it:
 - A tag is a few lowercase words in square brackets, placed right before the words it shapes, and it holds until the next tag. Examples of the kinds: emotion and attitude ([weary], [smug], [grudging], [warm], [menacing], [amused]), delivery ([whispers], [shouts], [mutters], [drawn out], [quickly], [deliberately]), sounds the speaker makes ([sighs], [chuckles], [scoffs], [clears throat], [exhales sharply]).
 - Start each sentence with a tag for how it is said. Add one inside a sentence only where the delivery turns: a word leaned on, a sudden drop, a laugh between words.
 - Put [short pause] or [long pause] where the recording stops.

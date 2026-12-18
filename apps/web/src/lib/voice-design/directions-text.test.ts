@@ -25,6 +25,11 @@ describe("sameWords", () => {
     expect(sameWords("[grudging] Fine. [sighs] Take it.", "Fine, take it.")).toBe(true);
   });
 
+  it("reads a typographic apostrophe as the plain one", () => {
+    expect(sameWords("[warm] Don’t go.", "Don't go.")).toBe(true);
+    expect(sameWords("N’oublie pas.", "N'oublie pas.")).toBe(true);
+  });
+
   it("refuses a changed, dropped or added word", () => {
     expect(sameWords("[warm] Fine, take them.", "Fine, take it.")).toBe(false);
     expect(sameWords("Take it.", "Fine, take it.")).toBe(false);

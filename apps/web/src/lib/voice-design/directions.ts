@@ -1,5 +1,5 @@
 /**
- * Stage directions: a version's line voiced again with eleven_v3 tags Gemini wrote from the line's
+ * Stage directions: a version's line voiced again with audio tags Gemini wrote from the line's
  * original, so the designed voice gets the delivery the plain take reads flat. The original is the
  * game clip for the reference text, and the live take (or the take picked to compare with) for a
  * sample line. The directions are not kept; the directed take is, beside the plain one.
@@ -7,7 +7,7 @@
 import "server-only";
 
 import type { CorpusLine } from "@/lib/corpus";
-import { performsTags } from "@/lib/generation/leadin";
+import { AUDIO_TAG_MODELS, performsAudioTags } from "@/lib/generation/config";
 import type { ElevenLabsSettings } from "@/lib/generation/preference";
 import { readPreference } from "@/lib/generation/preference";
 import { elevenLabsSpeaker } from "@/lib/generation/speakers/elevenlabs";
@@ -108,7 +108,9 @@ export async function voiceDirected(
     const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
     const settings = withOverride(own, override);
     // Any other model reads the tags aloud.
-    if (!performsTags(settings.modelId)) throw new DesignError(`stage directions need eleven_v3, and ${design.slot}'s lines are voiced with ${settings.modelId}`, 409);
+    if (!performsAudioTags(settings.modelId)) {
+      throw new DesignError(`stage directions need ${AUDIO_TAG_MODELS.join(" or ")}, and ${design.slot}'s lines are voiced with ${settings.modelId}`, 409);
+    }
     const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
     if (!spoken.ok) throw new Error(`voicing the directed line: ${spoken.failure.message}`);
     const sha256 = await deps.keepAudio(spoken.audio, input.lang);

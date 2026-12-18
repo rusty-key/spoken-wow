@@ -955,3 +955,24 @@ test("writes stage directions from a line's live take, refuses changed words, an
   rerender(card(voiced, { live, updateDesign }));
   expect(within(row).getByRole("button", { name: "v2 directed" })).toBeTruthy();
 });
+
+test("drops stage directions written from one original when another take is picked to compare with", async () => {
+  const live = { "q:0": "/live/q0.mp3" };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    String(url).includes("/takes?")
+      ? Response.json({ takes: [{ version: 2, isCurrent: false, createdAt: "2026-11-01T00:00:00Z", createdByName: null }, { version: 3, isCurrent: true, createdAt: "2026-11-02T00:00:00Z", createdByName: null }] })
+      : Response.json({ directions: { directed: "[grudging] line a", notes: [] } }),
+  ));
+  render(card(DESIGN, { live }));
+  const row = screen.getByText("line a").closest("li") as HTMLElement;
+  await userEvent.click(within(row).getByRole("button", { name: "Stage directions" }));
+  await userEvent.click(within(row).getByRole("button", { name: "Write directions" }));
+  expect(within(row).getByText("grudging")).toBeTruthy();
+
+  await userEvent.click(within(row).getByRole("button", { name: "Compare with another take of this line" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Take 2/ }));
+  const panel = within(row).getByRole("region", { name: "Stage directions" });
+  expect(within(panel).getByText("Original: Take 2")).toBeTruthy();
+  expect(within(panel).queryByText("grudging")).toBeNull();
+  expect(within(panel).getByRole("button", { name: "Write directions" })).toBeTruthy();
+});

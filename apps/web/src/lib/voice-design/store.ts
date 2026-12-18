@@ -11,6 +11,7 @@ import { asTeamOf, readAs } from "@/lib/teams/store";
 import { isUuid } from "@/lib/uuid";
 
 import { DesignError } from "./access";
+import { sameWords } from "./directions-text";
 import { sameLines, type ReviewStatus } from "./groups";
 import type {
   Analysis,
@@ -166,11 +167,8 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
     const reference = samples.find((s) => s.designId === row.id && s.kind === "reference");
     const directed = samples.filter((s) => s.designId === row.id && s.kind === "directed");
     const directedReference = samples.find((s) => s.designId === row.id && s.kind === "directed-reference");
-    // A line voiced at a position since is another line: the directions were written for the old one.
-    const directedOf = (sample: SampleRow) => {
-      const found = directed.find((d) => d.position === sample.position && d.lineId === sample.lineId);
-      return found ? { directed: directedTake(found) } : {};
-    };
+    // A take voiced since with other words (another line, direction or transcript) was not what the directions were written into.
+    const directedOf = (plain: SampleRow, found: SampleRow | undefined) => (found && sameWords(found.text, plain.text) ? { directed: directedTake(found) } : {});
     const heard = shown.find((s) => s.isPublic);
     const summary = summaryOf.get(row.id);
     return {
@@ -179,7 +177,7 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
       createdAt: row.createdAt.toISOString(),
       samples: own.map((row) => {
         const { designId: _, kind: __, createdAt, ...sample } = row;
-        return { ...sample, voicedAt: createdAt.toISOString(), ...directedOf(row) };
+        return { ...sample, voicedAt: createdAt.toISOString(), ...directedOf(row, directed.find((d) => d.position === row.position && d.lineId === row.lineId)) };
       }),
       ...(reference
         ? {
@@ -189,7 +187,7 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
               characters: reference.characters,
               credits: reference.credits,
               voicedAt: reference.createdAt.toISOString(),
-              ...(directedReference ? { directed: directedTake(directedReference) } : {}),
+              ...directedOf(reference, directedReference),
             },
           }
         : {}),

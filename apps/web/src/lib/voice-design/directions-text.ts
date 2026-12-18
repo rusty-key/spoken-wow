@@ -7,8 +7,10 @@ const TAG = /\[[^\]]*\]/g;
 
 /** The words a line speaks: tags out, case and punctuation ignored, so a dash or capitals for stress still match. */
 export function spokenWords(text: string): string[] {
+  // Models and keyboards swap ' and ’ freely; neither is a changed word.
   return text
     .replace(TAG, " ")
+    .replace(/[’ʼ]/g, "'")
     .toLowerCase()
     .split(/[^\p{L}\p{N}']+/u)
     .map((word) => word.replace(/^'+|'+$/g, ""))
