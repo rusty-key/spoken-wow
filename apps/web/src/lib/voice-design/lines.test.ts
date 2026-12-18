@@ -49,7 +49,7 @@ describe("defaultSampleLines", () => {
     expect(defaultSampleLines(lines, SLOT).map((l) => l.lineId)).toEqual(["q:2:accept", "f:1:orc-male-shady", "g:b"]);
   });
 
-  it("weighs a line of many sentences by its first", () => {
+  it("weighs a line of many sentences by what it samples", () => {
     expect(defaultSampleLines(lines, SLOT).map((l) => l.lineId)).not.toContain("q:6:accept");
     const long = [line("q:1:accept", `${words(5)}. ${words(90)}.`), line("q:2:accept", `${words(20)}. ${words(5)}.`), line("g:a", words(5))];
     expect(defaultSampleLines(long, SLOT)[0].lineId).toBe("q:2:accept");
@@ -143,11 +143,20 @@ describe("sameSampleLines", () => {
 });
 
 describe("sampleText", () => {
-  it("is the line's first sentence, closing quotes and all", () => {
-    expect(sampleText("  Aye. Mr. Flint said so.")).toBe("Aye.");
-    expect(sampleText('"Run!" he said. Then he ran.')).toBe('"Run!"');
-    expect(sampleText("Wait... the road is long. Go.")).toBe("Wait... the road is long.");
-    expect(sampleText("Mr. Flint sent you?")).toBe("Mr. Flint sent you?");
+  it("joins short sentences until the sample reaches ten words", () => {
+    expect(sampleText("  Aye. Mr. Flint said so. He would know the road.")).toBe("Aye. Mr. Flint said so. He would know the road.");
+    expect(sampleText('"Run!" he said. Then he ran.')).toBe('"Run!" he said. Then he ran.');
+  });
+
+  it("picks the sentence nearest ten to fifteen words, not the first", () => {
+    const good = "The road to Orgrimmar is long, and the wolves are hungry tonight.";
+    expect(sampleText(`Go. ${good} ${words(40)}.`)).toBe(good);
+    expect(sampleText(`${words(40)}. ${good}`)).toBe(good);
+  });
+
+  it("keeps a sentence whole, ellipses and titles included", () => {
+    expect(sampleText("Wait... the road is long, friend, and Mr. Flint walks it alone.")).toBe("Wait... the road is long, friend, and Mr. Flint walks it alone.");
+    expect(sampleText(words(30))).toBe(words(30));
   });
 });
 

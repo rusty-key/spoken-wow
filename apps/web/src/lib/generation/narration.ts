@@ -167,13 +167,18 @@ export function mannerTags(text: string): string {
  */
 const SENTENCE_END = /((?<!\b(?:Mr|Mrs|Ms|Dr|Lt|Sgt|Capt|Prof)|\.\s?)[.!?]["'\u201d\u2019)\]]*)(\s+)(?=[^\s.])/g;
 
-/** `text` up to its first sentence end, by the same ends the NPC's direction is repeated at. */
-export function firstSentence(text: string): string {
+/** `text` cut at the same sentence ends the NPC's direction is repeated at. */
+export function sentences(text: string): string[] {
   const trimmed = text.trim();
-  const end = trimmed.search(SENTENCE_END);
-  if (end === -1) return trimmed;
-  const closing = /^[.!?]["'\u201d\u2019)\]]*/.exec(trimmed.slice(end))!;
-  return trimmed.slice(0, end + closing[0].length);
+  const found: string[] = [];
+  let start = 0;
+  for (const end of trimmed.matchAll(SENTENCE_END)) {
+    const stop = end.index + end[1].length;
+    found.push(trimmed.slice(start, stop));
+    start = stop + end[2].length;
+  }
+  found.push(trimmed.slice(start));
+  return found;
 }
 
 /**
