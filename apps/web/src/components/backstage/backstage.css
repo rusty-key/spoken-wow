@@ -1819,9 +1819,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-index-busy + .vd-index-count {
   margin-left: 0;
 }
-/* The strip over a narrow screen has room for the races alone. */
+/* The strip over a narrow screen has room for the races alone; toasts still say how each job went. */
 .vd-index-slots,
-.vd-index-toggle {
+.vd-index-toggle,
+.vd-jobs {
   display: none;
 }
 .vd-jobs {
@@ -1901,6 +1902,9 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   .vd-index-toggle {
     display: inline-grid;
     margin: 0;
+  }
+  .vd-jobs {
+    display: block;
   }
   .vd-index-slot {
     min-height: 26px;

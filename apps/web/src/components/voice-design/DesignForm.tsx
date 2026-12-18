@@ -8,7 +8,7 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { DESIGN_LIMITS, PREVIEWS_PER_DESIGN, promptLengthProblem, promptProblems, REMIX_CHANGES_MAX } from "@/lib/voice-design/limits";
 
-import { useActivity } from "./activity";
+import { errorText, useActivity } from "./activity";
 import { designFrom, remixFrom, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import type { SlotView } from "./Workbench";
@@ -50,7 +50,7 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
       );
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }

@@ -414,6 +414,28 @@ test("a sample line is heard and judged against the take the designer picks from
   expect(screen.getByText("Gemini, v1 vs take 2")).toBeTruthy();
 });
 
+test("What's different ends in a failure toast when every judge fails", async () => {
+  const line = { position: 0, sha256: "a".repeat(64), lineId: "q:9:accept", text: "Lok'tar", npcName: "Grukk", characters: 7, credits: 4 };
+  const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", samples: [line], sampledAt: "2026-11-26T01:00:00Z" };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "Gemini is rate-limited" }, { status: 429 })));
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]}
+        live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  expect(await screen.findByText("What's different? · orc-male-shady")).toBeTruthy();
+  expect(screen.queryByText("Done")).toBeNull();
+  expect(screen.getAllByText("Gemini: Gemini is rate-limited").length).toBe(2);
+});
+
 test("the reference clip's text copies, and is voiced in the version beside the game clip", async () => {
   const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1" };
   const transcript = "Lok'tar, stranger.";

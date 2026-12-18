@@ -316,7 +316,6 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     if (what in fixed) return fixed[what];
     if (what.startsWith("sample-")) return t.resampleLine;
     if (what.startsWith("save-")) return t.saveAsVoice;
-    if (what.startsWith("difference-")) return t.difference;
     return null;
   };
 
@@ -431,19 +430,26 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
   const askJudges = (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) =>
-    run(step, async () => {
-      await Promise.all(
-        judges.map(async (by) => {
-          let answer: Answer;
-          try {
-            answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { ...body, by } });
-          } catch (err) {
-            answer = { error: `${JUDGE_NAME[by]}: ${err instanceof Error ? err.message : String(err)}` };
-          }
-          keep(by, answer);
-        }),
-      );
-    });
+    run(step, () =>
+      track({ label: t.difference, slots: [slot.name] }, async () => {
+        const answers = await Promise.all(
+          judges.map(async (by) => {
+            let answer: Answer;
+            try {
+              answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { ...body, by } });
+            } catch (err) {
+              answer = { error: `${JUDGE_NAME[by]}: ${errorText(err)}` };
+            }
+            keep(by, answer);
+            return answer;
+          }),
+        );
+        const failed = answers.flatMap((answer) => ("error" in answer ? [answer.error] : []));
+        if (failed.length > 0 && failed.length === answers.length) throw new Error(failed.join("\n"));
+      }).catch(() => {
+        // Each judge's error is already on the card beside its answer; only the toast needed it.
+      }),
+    );
   const compare = (position: number, take: number | null) => {
     setDifferences((current) => ({ ...current, [position]: {} }));
     return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
