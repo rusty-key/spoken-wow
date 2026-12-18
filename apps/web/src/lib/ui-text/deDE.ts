@@ -2965,6 +2965,8 @@ const deDE: Dictionary = {
     theirAccount: "dem Konto von {who}",
     branch: "Neue Version aus {v}",
     previewsLabel: "Vorschauen",
+    reroll: "Neu ziehen",
+    rerollTitle: "Voice Design noch einmal mit Prompt und Vorschautext von {v}: 3 neue Vorschauen als nächste Version (etwa {credits} Credits aus deinem ElevenLabs-Konto). Die Stimmen älterer Versionen verlassen dein Konto, wie bei jeder neuen Version.",
     previewN: "Vorschau {n}",
     remixPreviewN: "Remix {n}",
     saved: "Gespeichert",

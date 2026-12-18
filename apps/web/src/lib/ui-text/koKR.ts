@@ -2960,6 +2960,8 @@ const koKR: Dictionary = {
     theirAccount: "{who}의 계정에 있음",
     branch: "{v}에서 새 버전",
     previewsLabel: "미리 듣기",
+    reroll: "다시 뽑기",
+    rerollTitle: "{v}의 프롬프트와 미리 듣기 텍스트로 Voice Design을 다시 실행해 다음 버전으로 새 미리 듣기 3개를 만듭니다(ElevenLabs 계정에서 약 {credits} 크레딧). 새 버전이 늘 그렇듯 이전 버전의 음성은 계정에서 삭제됩니다.",
     previewN: "미리 듣기 {n}",
     remixPreviewN: "리믹스 {n}",
     saved: "저장됨",

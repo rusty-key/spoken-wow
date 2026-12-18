@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Drama, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Dices, Drama, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +10,7 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 import { isPicked, isRevisable, nextStep } from "@/lib/voice-design/groups";
-import { designName, recommendedPreview } from "@/lib/voice-design/limits";
+import { designName, PREVIEWS_PER_DESIGN, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import type { Against } from "@/lib/voice-design/judging";
 import {
@@ -483,6 +483,19 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
   const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
   const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
+  // What Gemini heard is left behind: it described the review this version came from, not the new one.
+  const reroll = () =>
+    run("reroll", async () =>
+      updateDesign(
+        await designFrom(place, slot.name, {
+          prompt: design.prompt,
+          previewText: design.previewText,
+          analysisId: design.analysisId,
+          archetype: typeof design.analysis?.archetype === "string" ? design.analysis.archetype : undefined,
+          from: tag,
+        }),
+      ),
+    );
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
@@ -645,6 +658,20 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   </li>
                 ))}
               </ul>
+              {can && design.prompt && design.previewText ? (
+                <div className="vd-step">
+                  <button
+                    type="button"
+                    className="bs-btn vd-tip"
+                    data-tip={fill(t.rerollTitle, { v: tag, credits: design.previewText.length * PREVIEWS_PER_DESIGN })}
+                    disabled={busy !== null || !keys.elevenlabs}
+                    onClick={() => void reroll()}
+                  >
+                    {busy === "reroll" ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Dices size={14} aria-hidden="true" />}
+                    {t.reroll}
+                  </button>
+                </div>
+              ) : null}
               {/* Before a preview is saved, a version whose previews are all wrong can simply go. */}
               {can && newest && (design.voiceId === null || fromAccount) && design.showings.length === 0 && slot.designs[1] ? (
                 <div className="vd-step">

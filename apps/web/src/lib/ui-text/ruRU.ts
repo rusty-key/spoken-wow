@@ -2963,6 +2963,8 @@ const ruRU: Dictionary = {
     theirAccount: "{who}",
     branch: "Новая версия из {v}",
     previewsLabel: "Превью",
+    reroll: "Повторить",
+    rerollTitle: "Ещё раз Voice Design с промптом и текстом превью {v}: 3 новых превью следующей версией (около {credits} кредитов с твоего аккаунта ElevenLabs). Голоса старых версий уходят из аккаунта, как при любой новой версии.",
     previewN: "Превью {n}",
     remixPreviewN: "Ремикс {n}",
     saved: "Сохранён",

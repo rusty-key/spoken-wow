@@ -2962,6 +2962,8 @@ const esMX: Dictionary = {
     theirAccount: "la cuenta de {who}",
     branch: "Nueva versión desde {v}",
     previewsLabel: "Vistas previas",
+    reroll: "Volver a sortear",
+    rerollTitle: "Voice Design otra vez con el prompt y el texto de vista previa de {v}: 3 vistas previas nuevas como la siguiente versión (unos {credits} créditos de tu cuenta de ElevenLabs). Las voces de las versiones anteriores salen de tu cuenta, como con cualquier versión nueva.",
     previewN: "Vista previa {n}",
     remixPreviewN: "Remezcla {n}",
     saved: "Guardada",

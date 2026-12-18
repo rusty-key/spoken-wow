@@ -2963,6 +2963,8 @@ const frFR: Dictionary = {
     theirAccount: "le compte de {who}",
     branch: "Nouvelle version depuis {v}",
     previewsLabel: "Aperçus",
+    reroll: "Relancer",
+    rerollTitle: "Voice Design à nouveau avec le prompt et le texte d'aperçu de {v} : 3 nouveaux aperçus comme version suivante (environ {credits} crédits de ton compte ElevenLabs). Les voix des versions plus anciennes quittent ton compte, comme pour toute nouvelle version.",
     previewN: "Aperçu {n}",
     remixPreviewN: "Remix {n}",
     saved: "Enregistrée",
