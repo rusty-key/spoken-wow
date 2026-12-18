@@ -11,7 +11,7 @@ import { directionsFor, voiceDirected } from "@/lib/voice-design/directions";
 import { isTakeVersion, type DirectionTarget } from "@/lib/voice-design/types";
 
 export const dynamic = "force-dynamic";
-// Gemini listening to a clip, or eleven_v3 voicing a line.
+// Gemini listening to a clip, or ElevenLabs voicing a line.
 export const maxDuration = 300;
 
 type Context = { params: Promise<{ id: string }> };

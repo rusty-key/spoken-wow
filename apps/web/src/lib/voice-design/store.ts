@@ -167,7 +167,7 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
     const reference = samples.find((s) => s.designId === row.id && s.kind === "reference");
     const directed = samples.filter((s) => s.designId === row.id && s.kind === "directed");
     const directedReference = samples.find((s) => s.designId === row.id && s.kind === "directed-reference");
-    // A take voiced since with other words (another line, direction or transcript) was not what the directions were written into.
+    // A take voiced since with other words is not the one the directions were written into.
     const directedOf = (plain: SampleRow, found: SampleRow | undefined) => (found && sameWords(found.text, plain.text) ? { directed: directedTake(found) } : {});
     const heard = shown.find((s) => s.isPublic);
     const summary = summaryOf.get(row.id);
@@ -180,16 +180,7 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
         return { ...sample, voicedAt: createdAt.toISOString(), ...directedOf(row, directed.find((d) => d.position === row.position && d.lineId === row.lineId)) };
       }),
       ...(reference
-        ? {
-            referenceSample: {
-              sha256: reference.sha256,
-              text: reference.text,
-              characters: reference.characters,
-              credits: reference.credits,
-              voicedAt: reference.createdAt.toISOString(),
-              ...directedOf(reference, directedReference),
-            },
-          }
+        ? { referenceSample: { ...directedTake(reference), ...directedOf(reference, directedReference) } }
         : {}),
       sampledAt: own.reduce<Date | null>((newest, s) => (!newest || s.createdAt > newest ? s.createdAt : newest), null)?.toISOString() ?? null,
       reviews: reviews
@@ -423,10 +414,7 @@ export async function saveVoice(
 ): Promise<void> {
   await asTeamOf(lang, async (client) => {
     await refuseIfPublic(client, id);
-    await client.query(
-      `delete from "voice_design_clip" where "designId" = $1 and "kind" in ('sample', 'reference', 'directed', 'directed-reference')`,
-      [id],
-    );
+    await client.query(`delete from "voice_design_clip" where "designId" = $1 and "kind" <> 'preview'`, [id]);
     await client.query(
       `update "voice_design" set "chosenPreview" = $3, "voiceId" = $4, "voiceName" = $5, "holderId" = $6,
               "voiceDeletedAt" = null, "sampleModel" = null, "sampleSettings" = null

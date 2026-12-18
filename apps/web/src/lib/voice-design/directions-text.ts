@@ -20,7 +20,7 @@ export function spokenWords(text: string): string[] {
 /** A directed line must say the take's words: anything else is another line, not the same one directed. */
 export const sameWords = (a: string, b: string): boolean => spokenWords(a).join(" ") === spokenWords(b).join(" ");
 
-export type DirectionPart = { tag: string } | { words: string };
+type DirectionPart = { tag: string } | { words: string };
 
 export function directionParts(text: string): DirectionPart[] {
   const parts: DirectionPart[] = [];

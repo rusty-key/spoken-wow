@@ -4,8 +4,10 @@ import { AudioLines, Check, Loader2, Pencil, RefreshCw, Sparkles, X } from "luci
 import { useEffect, useState } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
+import { bareDirection } from "@/lib/generation/narration";
 import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
+import { cn } from "@/lib/utils";
 import { directionParts, sameWords } from "@/lib/voice-design/directions-text";
 import type { Design, DirectedTake, DirectionNote, DirectionTarget, Directions } from "@/lib/voice-design/types";
 
@@ -14,20 +16,20 @@ import { send, useWorkbenchPlace } from "./context";
 import { keepStored, readStored, session } from "./stored";
 
 /** The line with its tags drawn apart from its words; a tag Gemini explained says what it heard. */
-export function Score({ text, notes = [] }: { text: string; notes?: readonly DirectionNote[] }) {
+function Score({ text, notes = [] }: { text: string; notes?: readonly DirectionNote[] }) {
   return (
     <p className="vd-score">
       {directionParts(text).map((part, index) => {
         if ("words" in part) return <span key={index}>{part.words}</span>;
         const note = notes.find((n) => n.tag.toLowerCase() === part.tag.toLowerCase());
-        const label = part.tag.slice(1, -1).trim();
-        return note ? (
-          <span key={index} className="vd-cue vd-tip" data-tip={`${note.words ? `“${note.words}”: ` : ""}${note.heard}`} tabIndex={0}>
-            {label}
-          </span>
-        ) : (
-          <span key={index} className="vd-cue">
-            {label}
+        return (
+          <span
+            key={index}
+            className={cn("vd-cue", note && "vd-tip")}
+            data-tip={note ? `${note.words ? `“${note.words}”: ` : ""}${note.heard}` : undefined}
+            tabIndex={note ? 0 : undefined}
+          >
+            {bareDirection(part.tag)}
           </span>
         );
       })}
@@ -38,7 +40,7 @@ export function Score({ text, notes = [] }: { text: string; notes?: readonly Dir
 type Draft = { for: string; text: string; notes: DirectionNote[] };
 
 /**
- * Stage directions for one line of a version: Gemini writes the line again with eleven_v3 tags from
+ * Stage directions for one line of a version: Gemini writes the line again with audio tags from
  * how `original` says it, the designer edits them, and the holder voices it beside the plain take.
  */
 export default function DirectionsPanel({
@@ -74,27 +76,21 @@ export default function DirectionsPanel({
 }) {
   const t = useUiText().voiceDesign;
   const place = useWorkbenchPlace();
-  // Gemini's answer costs; a reload keeps it, but only for the take it was written into.
+  // Gemini's answer costs, so a reload keeps it, but only for the original and take it was written for.
   const key = `spoken.voiceDesign.directions.${design.id}.${target}`;
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const draftFor = `${take ?? "live"}|${base}`;
+  // Mounted only on a press, never on the server, so storage can be read as it opens.
+  const [draft, setDraft] = useState<Draft | null>(() => {
+    const kept = readStored(session, key) as Partial<Draft> | null;
+    if (kept?.for === draftFor && typeof kept.text === "string") return { for: draftFor, text: kept.text, notes: kept.notes ?? [] };
+    return directed ? { for: draftFor, text: directed.text, notes: [] } : null;
+  });
   const [editing, setEditing] = useState(false);
   const [working, setWorking] = useState<"write" | "voice" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  // Directions from one original read as wrong under another: the draft is for both.
-  const draftFor = `${take ?? "live"}|${base}`;
-
   useEffect(() => {
-    const kept = readStored(session, key) as Partial<Draft> | null;
-    if (kept?.for === draftFor && typeof kept.text === "string") setDraft({ for: draftFor, text: kept.text, notes: kept.notes ?? [] });
-    else if (directed) setDraft({ for: draftFor, text: directed.text, notes: [] });
-    setLoaded(true);
-    // Read once per opening: later changes are this panel's own.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    if (loaded) keepStored(session, key, draft && draft.text !== directed?.text ? draft : null);
-  }, [loaded, key, draft, directed?.text]);
+    keepStored(session, key, draft && draft.text !== directed?.text ? draft : null);
+  }, [key, draft, directed?.text]);
 
   const text = draft?.text.trim() ?? "";
   const wordsKept = !draft || sameWords(text, base);
@@ -168,7 +164,7 @@ export default function DirectionsPanel({
             <ul className="vd-directions-notes">
               {draft.notes.map((note, index) => (
                 <li key={index}>
-                  <span className="vd-cue">{note.tag.replace(/^\[|\]$/g, "")}</span>
+                  <span className="vd-cue">{bareDirection(note.tag)}</span>
                   {note.words ? <span className="vd-directions-words">“{note.words}”</span> : null}
                   <span>{note.heard}</span>
                 </li>

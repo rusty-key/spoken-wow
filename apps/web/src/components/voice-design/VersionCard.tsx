@@ -370,7 +370,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
         voices={holds && hasVoice && keys.elevenlabs}
         cost={lineCost}
         disabled={busy !== null}
-        onVoiced={(voiced) => updateDesign(voiced)}
+        onVoiced={updateDesign}
         onClose={() => setDirecting(null)}
       />
     ) : null;
@@ -779,7 +779,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       ) : null}
                       {can && design.referenceSample && slot.reference ? directionsButton("reference") : null}
                     </div>
-                    {design.referenceSample && slot.reference
+                    {slot.reference && design.referenceSample
                       ? directionsPanel("reference", design.referenceSample.text, design.referenceSample.directed, t.gameReference, null)
                       : null}
                   </li>

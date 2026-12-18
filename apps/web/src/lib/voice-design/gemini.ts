@@ -360,10 +360,10 @@ export async function describeDifference(
 
 /**
  * Stage directions for one line, from its original alone: the delivery a designed voice reads flat
- * without, written as the eleven_v3 tags that perform it. Told about the designed take, Gemini
+ * without, written as the audio tags that perform it. Told about the designed take, Gemini
  * describes its faults instead of what the original does.
  */
-export function buildDirectionsPrompt(input: { slot: string; text: string; original: string }): string {
+function buildDirectionsPrompt(input: { slot: string; text: string; original: string }): string {
   return `You are a voice director. You will hear ${input.original} for ${input.slot}, a kind of World of Warcraft NPC.
 A designed voice says this line with the right voice but flat delivery. Write the stage directions that make it perform the line the way the recording does.
 
