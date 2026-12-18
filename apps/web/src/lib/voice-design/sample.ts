@@ -26,7 +26,7 @@ import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines, sam
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
 import { listDesigns, readDesign, replaceReferenceSample, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
-import { readReference } from "@/lib/voices/references";
+import { listReferences, referenceText } from "@/lib/voices/references";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
@@ -74,7 +74,7 @@ const LIVE: SampleDeps = {
     elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
   keepAudio: keepDesignAudio,
   replace: replaceSamples,
-  transcript: async (slot, lang) => (await readReference(slot, lang))?.transcript.trim() || null,
+  transcript: async (slot, lang) => referenceText((await listReferences(lang)).get(slot)),
   shapeReference,
   replaceReference: replaceReferenceSample,
   lock: withDesignLock,
@@ -132,16 +132,26 @@ function oneLine(design: Design, corpusLines: readonly CorpusLine[], position: n
   return [{ line, position }];
 }
 
-async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
+/** The version, refused to anybody but its voice's holder before anything is spent. */
+async function heldDesign(input: SampleInput, deps: SampleDeps): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
+  return design;
+}
+
+async function settingsFor(design: Design, input: SampleInput, deps: SampleDeps): Promise<ElevenLabsSettings> {
+  const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
+  return withOverride(own, override);
+}
+
+async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
+  const design = await heldDesign(input, deps);
 
   const corpusLines = await deps.lines(input.lang);
   const chosen = input.position === undefined ? await allLines(design, corpusLines, input, deps) : oneLine(design, corpusLines, input.position, input.lines);
 
-  const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
-  const settings = withOverride(own, override);
+  const settings = await settingsFor(design, input, deps);
   const shape = await deps.shaper(input.lang, settings, input.direction);
   const voiced = await Promise.all(
     chosen.map(async ({ line, position }): Promise<DesignSample> => {
@@ -171,14 +181,9 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
  */
 export async function sampleReference(input: Omit<SampleInput, "lines" | "position">, deps: SampleDeps = LIVE): Promise<Design> {
   return deps.lock(input.id, async () => {
-    const design = await found(deps.read, input.lang, input.id);
-    const refused = holderRefusal(design, input.userId);
-    if (refused) throw new DesignError(refused, 403);
-    const transcript = await deps.transcript(design.slot, input.lang);
+    const design = await heldDesign(input, deps);
+    const [transcript, settings] = await Promise.all([deps.transcript(design.slot, input.lang), settingsFor(design, input, deps)]);
     if (!transcript) throw new DesignError(`${design.slot} has no fish.audio reference, so no reference text`, 409);
-
-    const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
-    const settings = withOverride(own, override);
     const text = await deps.shapeReference(input.lang, settings, design.slot, transcript, input.direction);
     const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
     if (!spoken.ok) throw new Error(`voicing the reference text: ${spoken.failure.message}`);

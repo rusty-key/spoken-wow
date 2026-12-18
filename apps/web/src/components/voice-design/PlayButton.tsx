@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, Pause, Play } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,8 @@ export default function PlayButton({ clip, live, title, children }: { clip: Play
 export function ReferenceClip({ slot }: { slot: { name: string; reference: string | null; referenceText: string | null } }) {
   const t = useUiText().voiceDesign;
   const [copied, setCopied] = useState(false);
+  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(reset.current), []);
   if (!slot.reference) {
     return (
       <span className="vd-muted" title={t.gameClipNote}>
@@ -52,7 +54,8 @@ export function ReferenceClip({ slot }: { slot: { name: string; reference: strin
             ?.writeText(text)
             .then(() => {
               setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
+              clearTimeout(reset.current);
+              reset.current = setTimeout(() => setCopied(false), 1500);
             })
             .catch(() => {})
         }

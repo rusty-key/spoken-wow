@@ -407,9 +407,10 @@ export async function saveVoice(
 /** The reference text voiced again replaces its row; the audio stays in the archive. */
 export async function replaceReferenceSample(lang: Lang, id: string, sample: Omit<ReferenceSample, "voicedAt">): Promise<void> {
   await asTeamOf(lang, async (client) => {
-    await client.query(`delete from "voice_design_clip" where "designId" = $1 and "kind" = 'reference'`, [id]);
     await client.query(
-      `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "text", "characters", "credits") values ($1, 'reference', 0, $2, $3, $4, $5)`,
+      `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "text", "characters", "credits") values ($1, 'reference', 0, $2, $3, $4, $5)
+       on conflict ("designId", "kind", "position") do update
+         set "sha256" = excluded."sha256", "text" = excluded."text", "characters" = excluded."characters", "credits" = excluded."credits", "createdAt" = now()`,
       [id, sample.sha256, sample.text, sample.characters, sample.credits],
     );
   });
