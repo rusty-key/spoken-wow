@@ -2885,8 +2885,6 @@ const zhTW: Dictionary = {
     voiceIndex: "語音",
     foldVoicesOf: "摺疊{race}的語音",
     unfoldVoicesOf: "展開{race}的語音",
-    foldVoice: "摺疊 {slot}",
-    unfoldVoice: "展開 {slot}",
     jobsRunning: "進行中",
     jobDone: "完成",
     jobsFailed: "{total} 個中有 {n} 個失敗",

@@ -2895,8 +2895,6 @@ const esES: Dictionary = {
     voiceIndex: "Voces",
     foldVoicesOf: "Contraer las voces de {race}",
     unfoldVoicesOf: "Desplegar las voces de {race}",
-    foldVoice: "Contraer {slot}",
-    unfoldVoice: "Desplegar {slot}",
     jobsRunning: "En curso",
     jobDone: "Hecho",
     jobsFailed: "Fallaron {n} de {total}",

@@ -2895,8 +2895,6 @@ const ptBR: Dictionary = {
     voiceIndex: "Vozes",
     foldVoicesOf: "Recolher as vozes de {race}",
     unfoldVoicesOf: "Expandir as vozes de {race}",
-    foldVoice: "Recolher {slot}",
-    unfoldVoice: "Expandir {slot}",
     jobsRunning: "Em andamento",
     jobDone: "Concluído",
     jobsFailed: "{n} de {total} falharam",

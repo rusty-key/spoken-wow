@@ -2895,8 +2895,6 @@ const esMX: Dictionary = {
     voiceIndex: "Voces",
     foldVoicesOf: "Contraer las voces de {race}",
     unfoldVoicesOf: "Expandir las voces de {race}",
-    foldVoice: "Contraer {slot}",
-    unfoldVoice: "Expandir {slot}",
     jobsRunning: "En curso",
     jobDone: "Listo",
     jobsFailed: "Fallaron {n} de {total}",

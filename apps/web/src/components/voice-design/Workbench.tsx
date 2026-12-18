@@ -249,6 +249,7 @@ function Bench({
   );
   const foldSlots = useCallback((slots: string[], fold: boolean) => keepFolds(Object.fromEntries(slots.map((slot) => [slot, fold]))), [keepFolds]);
   const toggleSlot = useCallback((slot: string, fold: boolean) => foldSlots([slot], fold), [foldSlots]);
+  const openSlot = useCallback((slot: string) => foldSlots([slot], false), [foldSlots]);
   const { running, activity } = useJobs();
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
@@ -316,9 +317,9 @@ function Bench({
       [...byRace].map(([race, entries]) => ({
         race,
         label: named(raceNames, race),
-        slots: entries.flatMap(({ slots }) => slots.map((slot) => ({ name: slot.name, doneness: doneness(slot), open: !isFolded(slot) }))),
+        slots: entries.flatMap(({ slots }) => slots.map((slot) => ({ name: slot.name, doneness: doneness(slot) }))),
       })),
-    [byRace, raceNames, isFolded],
+    [byRace, raceNames],
   );
   const allSlots = groups.flatMap((group) => group.slots);
   const deletable = viewer.designs && keys.elevenlabs && olderVoices(allSlots, viewer.id).length > 0;
@@ -442,7 +443,7 @@ function Bench({
       <WorkbenchContext.Provider value={context}>
         <PlayerContext.Provider value={player}>
           <div className="vd-layout">
-            <VoiceIndex races={raceEntries} running={running} onFold={foldSlots} />
+            <VoiceIndex races={raceEntries} running={running} onOpen={openSlot} />
             <div className="vd-main">
               <div className="vd-toolbar">
                 <div className="bs-chips" role="group" aria-label={t.filterLabel}>
