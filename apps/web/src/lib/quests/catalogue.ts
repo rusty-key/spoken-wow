@@ -273,7 +273,7 @@ type Row = {
 async function build(lang: Lang, around?: string[]): Promise<CorpusLine[]> {
   if (lang !== BASE_LANG) return buildTranslated(lang, around);
   const speakers = around ? speakersBy(`s."lineId"`, `where ${inAround(`s."lineId"`, around)}`) : SPEAKERS;
-  const rows = await query<Row>(
+  const [rows, roster] = await Promise.all([query<Row>(
     `select l."lineId", l."variant", l."source", l."questId", l."questTitle",
             s."npcId", s."npcName", s."npcType", s."race", s."gender", s."flavor", s."writtenVoice",
             s."npcSex", s."npcBody", l."playerGender", l."text", l."originalText", l."fileName",
@@ -284,11 +284,11 @@ async function build(lang: Lang, around?: string[]): Promise<CorpusLine[]> {
         and l."lang" = $1 and l."isCurrent"
       order by s."lang" <> $1, s."ord", s."npcSex", s."npcBody", s."id"`,
     around ? [lang, around] : [lang],
-  );
+  ), loadRoster(lang)]);
 
   if (rows.length === 0 && !around) throw new CorpusEmpty(lang);
 
-  return withSoleSpeakers(voiced(rows, await loadRoster(lang)).map(({ writtenVoice: _written, npcSex, npcBody, ...row }) => ({
+  return withSoleSpeakers(voiced(rows, roster).map(({ writtenVoice: _written, npcSex, npcBody, ...row }) => ({
     ...row,
     ...(isSex(npcSex) && npcBody ? { npcSex, npcBody } : {}),
     npcType: row.npcType as CorpusLine["npcType"],
@@ -320,7 +320,7 @@ async function buildTranslated(lang: Lang, around?: string[]): Promise<CorpusLin
   const speakers = around
     ? speakersBy(momentSql(`s."lineId"`), `where ${inAround(`s."lineId"`, around)}`)
     : MOMENT_SPEAKERS;
-  const rows = await query<
+  const [rows, roster] = await Promise.all([query<
     Row & {
       textMissing: boolean;
       titleMissing: boolean;
@@ -378,11 +378,11 @@ async function buildTranslated(lang: Lang, around?: string[]): Promise<CorpusLin
         and nn."lang" = $1 and nn."isCurrent"
       order by s."lang" <> '${BASE_LANG}', s."ord", ln."lineId", s."npcSex", s."npcBody", s."id"`,
     around ? [lang, around] : [lang],
-  );
+  ), loadRoster(lang)]);
 
   if (rows.length === 0 && !around) throw new CorpusEmpty();
 
-  return withSoleSpeakers(voiced(rows, await loadRoster(lang)).map((raw) => {
+  return withSoleSpeakers(voiced(rows, roster).map((raw) => {
     const { textMissing, titleMissing, nameMissing, native, englishTitle, englishName, writtenVoice: _written, npcSex, npcBody, ...row } = raw;
     return {
       ...row,
