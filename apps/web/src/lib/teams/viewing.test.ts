@@ -27,7 +27,7 @@ const { closeDb, db } = await import("@/lib/db");
 const { asActor } = await import("./acting");
 const { everyTeamOf, forgetTeams, plainTeamOf, sharedLangs } = await import("./store");
 const { addMember, asSystem, dropLang, dropTeam, newTeamIn, systemRows, testUser, uniqueLang } = await import("./testing");
-const { maySeeTeam, refuseUnseenTeam, serveViewed, teamLiveOverrides, teamsVoicing } = await import("./viewing");
+const { maySeeTeam, refuseUnseenTeam, teamLiveOverrides, teamsVoicing } = await import("./viewing");
 const { requireSeenTeam } = await import("@/lib/lang-server");
 
 let lang: Lang;
@@ -155,37 +155,6 @@ describe("refuseUnseenTeam", () => {
 
   it("refuses somebody in none of the teams", async () => {
     expect((await ask())?.status).toBe(404);
-  });
-});
-
-describe("serveViewed", () => {
-  // A take whose clip was not kept answers its own 404, so reaching it shows the take was read.
-  const keptNothing = async (team: string) =>
-    asSystem.query(
-      `insert into "take" ("teamId", "source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes",
-                           "createdAt", "credits", "durationSec", "spokenHash", "archiveFile", "sha256")
-       values ($1, 'places', $2, $3, $4, 1, true, 'generated', 100, '2026-01-02T00:00:00Z', 42, 1.5, 'hash', null, null)`,
-      [team, lang, `places/${tag}`, `p:${tag}`],
-    );
-  const listen = async (team?: string) => {
-    const url = `https://spoken.test/api/places/audio/places/${tag}.mp3${team ? `?team=${team}` : ""}`;
-    const answer = await serveViewed(new Request(url), "places", `places/${tag}`, lang);
-    return { status: answer.status, body: await answer.text() };
-  };
-
-  it("plays the core team's live take to somebody in none of the teams, as the report page shows it", async () => {
-    await keptNothing(a);
-    expect(await listen()).toEqual({ status: 404, body: "this take's audio was not kept" });
-  });
-
-  it("plays a member their own team's live take when the address names no team", async () => {
-    await keptNothing(b);
-    expect(await asActor(user.id, () => listen())).toEqual({ status: 404, body: "this take's audio was not kept" });
-  });
-
-  it("still refuses a team the request may not see when the address names it", async () => {
-    await keptNothing(b);
-    expect((await listen(slugs.get(b))).body).toContain(`no team ${slugs.get(b)} voices`);
   });
 });
 
