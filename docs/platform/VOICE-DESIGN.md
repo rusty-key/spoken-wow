@@ -67,8 +67,9 @@ and two:
   undead and made lines sound sterile, so do not use it. Where s sounds come out harsh, end with
   the short form instead ("Soft, gentle s sounds, recorded close to the microphone, no room echo."),
   or de-ess the voice. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
-  them unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
-  more room echo.
+  them unchanged. These measurements were made with `eleven_ttv_v3`; the site now designs with
+  `eleven_ttv_v4` and they have not been repeated on it. Don't go back to `eleven_multilingual_ttv_v2`:
+  it had soft s sounds but far more room echo.
 - **Words can shift the perceived gender.** "Higher than most", "slightly nasal", "wiry" and "tight"
   made a male orc sound female. Say "unmistakably masculine" (or feminine) and get attitude from the
   delivery, not from the pitch.
@@ -93,7 +94,7 @@ recorded close to the microphone, no room echo.
 
 ## 3. Design, pick and save
 
-- **Design 3 previews** calls Voice Design (`eleven_ttv_v3`) and keeps all three on the site. The
+- **Design 3 previews** calls Voice Design (`eleven_ttv_v4`) and keeps all three on the site. The
   three previews of one design differ enormously (s-levels of 0.74, 0.18 and 0.70 on one slot), so
   each is measured. The page shows its **s**-level (how harsh the s sounds are; live takes sit near
   0.07); its tooltip adds the **room** tail (the echo after a phrase, in dB), the speech **level** and,
@@ -193,7 +194,7 @@ as plain notes; they were left as they were.
   nobody has reviewed yet, from its siblings' notes. It fills in the next version's form with what it
   heard and a rewritten prompt. Edit the draft, then **Design 3 previews**.
 - **Remix from review** keeps the voice and changes only what the review asks for: Gemini writes the
-  changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix
+  changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix (`eleven_ttv_v4`)
   makes the next version from this version's voice. Gemini also rewrites the whole prompt, which the
   new version keeps as its description. Use it when the voice is close; use Generate
   when it is wrong at the root. Only the voice's holder can remix, and only while it is in their
