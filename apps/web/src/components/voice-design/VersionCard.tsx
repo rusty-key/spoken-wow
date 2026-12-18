@@ -246,6 +246,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmBack, setConfirmBack] = useState(false);
   const [confirmAdopt, setConfirmAdopt] = useState(false);
+  const [keepCurrent, setKeepCurrent] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -336,7 +337,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const adopt = () =>
     run("adopt", async () => {
-      await send(withLang(place, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId } });
+      await send(withLang(place, `/api/voices/${slot.name}/adopt`), { body: { voiceId: design.voiceId, silent: keepCurrent } });
       setConfirmAdopt(false);
       pointSlot(slot.name, design.voiceId!);
     });
@@ -500,6 +501,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       onCancel={() => setConfirmAdopt(false)}
       onConfirm={() => void adopt()}
       Icon={UserCheck}
+      extra={
+        viewer.managesVoices ? (
+          <label className="vd-muted">
+            <input type="checkbox" checked={keepCurrent} onChange={(event) => setKeepCurrent(event.target.checked)} /> {t.adoptKeepCurrent}
+          </label>
+        ) : null
+      }
       trigger={
         <button
           type="button"

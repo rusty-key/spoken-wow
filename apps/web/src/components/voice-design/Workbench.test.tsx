@@ -94,7 +94,7 @@ const groups: GroupView[] = [
 const workbench = (url: { initialFilter?: string; initialQuery?: string } = {}) =>
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={groups} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} {...url} />
+      <Workbench groups={groups} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} {...url} />
     </LangProvider>,
   );
 
@@ -121,7 +121,7 @@ test("shows a type with no gender under its own name, its flavors beside its own
           { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [])] },
         ]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -173,7 +173,7 @@ test("keeps the version players hear on the page, folded, until a newer one is s
   const heard = { ...design("orc-male-shady", 1, null), isPublic: true };
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), heard])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), heard])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   const shady = screen.getByRole("article", { name: "orc-male-shady" });
@@ -191,7 +191,7 @@ test("keeps the version players hear on the page, folded, until a newer one is s
 test("searches only the versions on the page", async () => {
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), design("orc-male-shady", 1, null)])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), design("orc-male-shady", 1, null)])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.type(screen.getByRole("searchbox"), "orc-male-shady v1");
@@ -205,7 +205,7 @@ test("Revise puts Gemini's draft into a form that was already open", async () =>
   Element.prototype.scrollIntoView = () => {};
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={revisable} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={revisable} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -228,7 +228,7 @@ test("Draft v1 from the clip fills the first version's form from Gemini hearing 
   ];
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={clipped} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={clipped} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   // Only a slot with a clip offers it.
@@ -250,7 +250,7 @@ test("Generate opens the new version with an empty note and closes a draft left 
   Element.prototype.scrollIntoView = () => {};
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [v2])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [v2])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -285,7 +285,7 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
   );
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [shady]), slot("orc-male-grunt", [grunt])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [shady]), slot("orc-male-grunt", [grunt])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(within(screen.getByRole("group", { name: "Show slots" })).getByRole("button", { name: /^Needs work/ }));
@@ -325,7 +325,7 @@ test("a clip's button pauses it while it plays and resumes it after", async () =
   const voiced = { ...design("orc-male-shady", 1, null), previews: [{ generatedVoiceId: "g", sha256: "a".repeat(64), measures: null }] };
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [voiced])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [voiced])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   const preview = screen.getByRole("button", { name: "Preview 1" });
@@ -348,7 +348,7 @@ test("plays the game's clip and the corpus line a preview text came from beside 
       <Workbench
         groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [picked]), reference: "/ref.mp3", previewLines: { [picked.previewText]: line } }] }]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -368,7 +368,7 @@ test("lines voiced for the first time show their live takes without a reload", a
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ design: { ...saved, samples: [line], sampledAt: "2026-11-26T01:00:00Z" }, live: { "q:9:accept": "/api/quests/audio/q9.mp3" } })));
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Voice 3 lines" }));
@@ -391,7 +391,7 @@ test("a sample line is heard and judged against the take the designer picks from
       <Workbench
         groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]}
         live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -427,7 +427,7 @@ test("the reference clip's text copies, and is voiced in the version beside the 
       <Workbench
         groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [saved]), reference: "/ref.mp3", referenceText: transcript }] }]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -453,7 +453,7 @@ test("a voiced reference take stays playable after the version's voice is delete
       <Workbench
         groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [gone]), reference: "/ref.mp3", referenceText: "Lok'tar." }] }]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -485,7 +485,7 @@ test("Delete older voices asks first, then deletes every older version's voice t
   vi.stubGlobal("fetch", fetch);
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={slots} live={{}} viewer={{ id: "u1", designs: true, admin: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={slots} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
 
@@ -519,7 +519,7 @@ test("narrows to the slots players say mostly don't fit, and keeps it in the URL
           },
         ]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -600,7 +600,7 @@ test("lists the races to jump to, and gives a lone slot of a type no group heade
           { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [design("nathrezim", 1, "needs-work")])] },
         ]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -642,7 +642,7 @@ test("names races as the game does, and counts a group's slots by state without 
           { group: "bloodelf-female", race: "bloodelf", gender: "female", analysis: null, slots: [slot("bloodelf-female", [design("bloodelf-female", 1, "good")])] },
         ]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}
@@ -679,7 +679,7 @@ test("fetches a slot the page sent in part the first time it opens", async () =>
       <Workbench
         groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-guard", [design("orc-male-guard", 1, "good")]), partial: true }] }]}
         live={{}}
-        viewer={{ id: "u1", designs: true, admin: false }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
         sampleSettings={{}}

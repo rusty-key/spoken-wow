@@ -6,6 +6,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { requireApiKey } from "@/lib/generation/authz";
 import { invalidateStatus } from "@/lib/generation/status";
 import { requireVoiceViewer } from "@/lib/voices/authz";
+import { recordVoiceChange } from "@/lib/voices/changes";
 import { recordClone } from "@/lib/voices/clones";
 import { listAccountVoices } from "@/lib/voices/elevenlabs";
 import { cloneName } from "@/lib/voices/clone-name";
@@ -27,6 +28,7 @@ export async function POST(request: Request, context: Context) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const voiceId = typeof body.voiceId === "string" ? body.voiceId : null;
   if (!voiceId) return Response.json({ error: "voiceId is required" }, { status: 400 });
+  const silent = body.silent === true;
 
   let account;
   try {
@@ -51,12 +53,22 @@ export async function POST(request: Request, context: Context) {
     lang,
     actorId: session.user.id,
     subject: voice,
-    detail: { voiceId, from: picked.name },
+    detail: { voiceId, from: picked.name, ...(manager && silent ? { silent } : {}) },
   });
+
+  const warnings: string[] = [];
+  // An admin's only: a member's pointer voices nobody else's lines.
+  if (manager && !silent) {
+    try {
+      await recordVoiceChange({ lang, slot: voice, voiceId, userId: session.user.id });
+    } catch (error) {
+      warnings.push(`the voice was adopted but its lines were not marked outdated: ${message(error)}`);
+      console.error(`voice_change insert failed for ${voice}:`, error);
+    }
+  }
 
   // Provenance for an admin's; zero samples is what says it was adopted rather than cloned
   // from clips here.
-  let warning: string | undefined;
   if (manager) {
     try {
       await recordClone({
@@ -68,12 +80,12 @@ export async function POST(request: Request, context: Context) {
         lang,
       });
     } catch (error) {
-      warning = `the voice was adopted but its provenance was not recorded: ${message(error)}`;
+      warnings.push(`the voice was adopted but its provenance was not recorded: ${message(error)}`);
       console.error(`voice_clone insert failed for ${voice}:`, error);
     }
   }
 
-  return Response.json({ voice, voiceId, warning }, { status: 201 });
+  return Response.json({ voice, voiceId, warning: warnings.join("; ") || undefined }, { status: 201 });
 }
 
 function message(error: unknown): string {

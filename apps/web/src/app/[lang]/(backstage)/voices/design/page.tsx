@@ -9,7 +9,7 @@ import { readPreference } from "@/lib/generation/preference";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
-import { can, canViewVoices, isAdmin } from "@/lib/permissions";
+import { can, canManageVoices, canViewVoices, isAdmin } from "@/lib/permissions";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
 import { currentSession } from "@/lib/session";
 import { aiAllowedIn } from "@/lib/teams/kind";
@@ -135,7 +135,7 @@ export default async function Page({
       <Workbench
         groups={groups}
         live={live}
-        viewer={{ id: userId, designs: designer, admin: isAdmin(session.user.role) }}
+        viewer={{ id: userId, designs: designer, admin: isAdmin(session.user.role), managesVoices: canManageVoices(viewer, lang) }}
         keys={{ elevenlabs: eleven !== null, gemini: gemini !== null, anthropic: anthropic !== null }}
         own={{ modelId: own.modelId, voiceSettings: own.voiceSettings, rate: own.rate }}
         sampleSettings={sampleSettings}

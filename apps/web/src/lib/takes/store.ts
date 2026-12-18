@@ -82,6 +82,8 @@ export type LiveTake = {
   bytes: number;
   provider: TakeProvider;
   modelId: string | null;
+  voice: string | null;
+  narratorVoice: string | null;
   voiceId: string | null;
   createdAt: Date;
   /** Who asked for it: null for anything the CLI imported, or a deleted account's. */
@@ -116,7 +118,7 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise
       lang,
       `select t."lineId", t."file", t."version", t."spokenHash", t."characters",
               t."credits", t."durationSec"::float8 as "durationSec", t."bytes"::float8 as "bytes",
-              t."provider", t."modelId", t."voiceId", t."createdAt", t."createdBy",
+              t."provider", t."modelId", t."voice", t."narratorVoice", t."voiceId", t."createdAt", t."createdBy",
               u."name" as "createdByName"
          from "take" t
          left join "user" u on u."id" = t."createdBy"
