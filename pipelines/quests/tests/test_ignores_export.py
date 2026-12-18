@@ -1,4 +1,4 @@
-"""Which line_ignore rows a language's pack leaves out (tts_cli/corpus_db.py ignore_rows)."""
+"""Which line_ignore rows a language's pack leaves out."""
 import os
 
 import pytest

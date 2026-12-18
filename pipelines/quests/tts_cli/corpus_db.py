@@ -973,11 +973,9 @@ def export_corpus(path, check=False, verbose=True):
 
 
 def ignore_rows(cur, lang="enUS", team=None):
-    """{lineId: reason} for the lines `lang`'s pack leaves out: those ignored everywhere and those
-    ignored in `lang` by the language as a whole or by `team`, the release's. Another team of the
-    language decides for its own pack only. The build connects as the owner, whom row-level
-    security does not bind, so the team is named here. With no team, the language's plain team's
-    are read. A line ignored at both levels is listed once, with the reason given everywhere."""
+    """{lineId: reason} for the lines `lang`'s pack leaves out. Another team's ignore in `lang` is
+    for its own pack only, and the build connects as the owner, whom row-level security does not
+    bind, so the team is filtered here: `team`, else the language's plain team."""
     cur.execute(
         """select distinct on ("lineId") "lineId", "reason" from "line_ignore"
             where "lang" is null
@@ -990,7 +988,7 @@ def ignore_rows(cur, lang="enUS", team=None):
 
 
 def export_ignores(path, lang="enUS", team=None, check=False, verbose=True):
-    """line_ignore -> `lang`'s ignore list (tts_cli.ignores.ignored_path), which its pack build reads.
+    """line_ignore -> `lang`'s ignore list, which its pack build reads.
 
     Sorted by lineId and carrying no author: the file is read by the Python CLI and by
     rsync, which want a stable diff and have no use for an account. Provenance stays in the

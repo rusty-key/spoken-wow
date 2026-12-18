@@ -29,8 +29,7 @@ BASE_LANG = "enUS"
 
 
 def ignored_path(lang: str = BASE_LANG) -> str:
-    """Where `lang`'s export is. English's is committed beside the corpus; another language's is
-    built beside its store, since it carries that language's own ignores as well as English's."""
+    """Only English's is committed: another language's also carries that language's own ignores."""
     if lang == BASE_LANG:
         return DEFAULT_IGNORED_PATH
     return os.path.join("..", "..", "build", "quests", lang, "ignored.json")
