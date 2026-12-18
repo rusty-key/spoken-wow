@@ -361,7 +361,7 @@ describe("remixPreviews", () => {
     expect(previews).toEqual([{ generatedVoiceId: "r1", audio: Buffer.from("one") }]);
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe("https://stub.test/v1/text-to-voice/v%2F1/remix");
-    expect(JSON.parse(String(init?.body))).toEqual({ voice_description: "Add a thick Scottish accent.", text: "Hello there.", prompt_strength: 0.4, seed: 7 });
+    expect(JSON.parse(String(init?.body))).toEqual({ voice_description: "Add a thick Scottish accent.", text: "Hello there.", model_id: "eleven_ttv_v4", prompt_strength: 0.4, seed: 7 });
   });
 
   it("says what ElevenLabs said when it refuses", async () => {

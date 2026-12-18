@@ -194,7 +194,7 @@ as plain notes; they were left as they were.
   nobody has reviewed yet, from its siblings' notes. It fills in the next version's form with what it
   heard and a rewritten prompt. Edit the draft, then **Design 3 previews**.
 - **Remix from review** keeps the voice and changes only what the review asks for: Gemini writes the
-  changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix
+  changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix (`eleven_ttv_v4`)
   makes the next version from this version's voice. Gemini also rewrites the whole prompt, which the
   new version keeps as its description. Use it when the voice is close; use Generate
   when it is wrong at the root. Only the voice's holder can remix, and only while it is in their

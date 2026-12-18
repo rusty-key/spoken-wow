@@ -465,7 +465,7 @@ export async function remixPreviews(
   options: ElevenLabsOptions = {},
 ): Promise<DesignedPreview[]> {
   const { apiKey, baseUrl, fetchImpl } = config(options);
-  const body: Record<string, unknown> = { voice_description: input.changes, text: input.text };
+  const body: Record<string, unknown> = { voice_description: input.changes, text: input.text, model_id: "eleven_ttv_v4" };
   if (input.promptStrength != null) body.prompt_strength = input.promptStrength;
   if (input.guidanceScale != null) body.guidance_scale = input.guidanceScale;
   if (input.loudness != null) body.loudness = input.loudness;
