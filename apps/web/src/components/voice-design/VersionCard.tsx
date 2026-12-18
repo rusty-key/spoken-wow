@@ -219,8 +219,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const takes = design.samples.map((sample) => sample.sha256);
   const referenceTake = design.referenceSample?.sha256;
   const [marksFor, setMarksFor] = useState({ review: last?.id, takes, referenceTake });
-  // Each judge's answer, by sample position; lines voiced again are other takes, so they go too.
-  const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
+  // Each judge's answer, by sample position, with the takes it compared: an answer arriving after the line was
+  // voiced again, or compared with another take, would read as one about the takes shown now.
+  const [differences, setDifferences] = useState<Record<number, { takes: string; answers: Partial<Record<Judge, Answer>> }>>({});
   // Kept with the take they describe: the reference text voiced again leaves them behind.
   const [referenceDifference, setReferenceDifference] = useState<{ sha256: string; answers: Partial<Record<Judge, Answer>> } | null>(null);
   const [observations, setObservations] = useState<DraftObservation[]>([]);
@@ -230,11 +231,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join() || marksFor.referenceTake !== referenceTake) {
     setMarksFor({ review: last?.id, takes, referenceTake });
     if (marksFor.review === last?.id) {
-      // Lines voiced again: what was marked and compared on the lines left as they were still holds.
+      // Lines voiced again: what was marked on the lines left as they were still holds.
       const kept = new Set(takes.flatMap((sha, position) => (marksFor.takes[position] === sha ? [position] : [])));
       const keeps = (key: string) => !key.startsWith("sample:") || kept.has(Number(key.slice("sample:".length)));
       setClips(Object.fromEntries(Object.entries(clips).filter(([key]) => keeps(key))));
-      setDifferences(Object.fromEntries(Object.entries(differences).filter(([position]) => kept.has(Number(position)))));
     } else {
       setClips(currentMarks(design));
       setDifferences({});
@@ -420,8 +420,11 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
-  const askJudges = (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) =>
-    run(step, async () => {
+  // Not under `busy`: the judges can take minutes, and the first answer offers Add to review before the last arrives.
+  const [comparing, setComparing] = useState<ReadonlySet<string>>(new Set());
+  const askJudges = async (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) => {
+    setComparing((current) => new Set(current).add(step));
+    try {
       const job = start({ label: t.difference, slots: [slot.name] });
       const answers = await Promise.all(
         judges.map(async (by) => {
@@ -437,11 +440,22 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       );
       const failed = answers.flatMap((answer) => ("error" in answer ? [answer.error] : []));
       job.end(failed.length > 0 && failed.length === answers.length ? failed.join("\n") : undefined);
-    });
-  const compare = (position: number, take: number | null) => {
-    setDifferences((current) => ({ ...current, [position]: {} }));
+    } finally {
+      setComparing((current) => {
+        const next = new Set(current);
+        next.delete(step);
+        return next;
+      });
+    }
+  };
+  const comparedTakes = (sha256: string, take: number | null) => `${sha256}|${take ?? "live"}`;
+  const compare = (position: number, sha256: string, take: number | null) => {
+    const takes = comparedTakes(sha256, take);
+    setDifferences((current) => ({ ...current, [position]: { takes, answers: {} } }));
     return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
-      setDifferences((current) => ({ ...current, [position]: { ...current[position], [by]: answer } })),
+      setDifferences((current) =>
+        current[position]?.takes === takes ? { ...current, [position]: { takes, answers: { ...current[position].answers, [by]: answer } } } : current,
+      ),
     );
   };
   const compareReference = (sha256: string) => {
@@ -731,6 +745,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 {design.samples.map((sample) => {
                   const now = live[sample.lineId];
                   const take = against[takeKey(sample)] ?? null;
+                  const answers = differences[sample.position]?.takes === comparedTakes(sample.sha256, take) ? differences[sample.position].answers : null;
                   const key = `sample:${sample.position}`;
                   return (
                     <li key={sample.position} className="vd-sample">
@@ -752,11 +767,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             subtitle={sample.text}
                             canPick={can}
                             disabled={busy !== null}
-                            onPick={(picked) => {
-                              setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }));
-                              // An answer about another take would read as one about this one.
-                              setDifferences((current) => ({ ...current, [sample.position]: {} }));
-                            }}
+                            onPick={(picked) => setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }))}
                           />
                         ) : (
                           <span className="vd-muted">{t.noLiveTake}</span>
@@ -764,9 +775,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         {now && can ? (
                           <DifferenceButton
                             title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
-                            working={busy === `difference-${sample.position}`}
-                            disabled={busy !== null || judges.length === 0}
-                            onClick={() => void compare(sample.position, take)}
+                            working={comparing.has(`difference-${sample.position}`)}
+                            disabled={busy !== null || comparing.has(`difference-${sample.position}`) || judges.length === 0}
+                            onClick={() => void compare(sample.position, sample.sha256, take)}
                           />
                         ) : null}
                         {now && can ? directionsButton(sample.position) : null}
@@ -810,9 +821,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           </Popover>
                         ) : null}
                       </div>
-                      {differences[sample.position] ? (
+                      {answers ? (
                         <DifferencePanel
-                          answers={differences[sample.position]}
+                          answers={answers}
                           version={tag}
                           against={takeLabel(t, take)}
                           can={can}
@@ -842,8 +853,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       {design.referenceSample && slot.reference && can ? (
                         <DifferenceButton
                           title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
-                          working={busy === "difference-reference"}
-                          disabled={busy !== null || judges.length === 0}
+                          working={comparing.has("difference-reference")}
+                          disabled={busy !== null || comparing.has("difference-reference") || judges.length === 0}
                           onClick={() => void compareReference(design.referenceSample!.sha256)}
                         />
                       ) : null}
