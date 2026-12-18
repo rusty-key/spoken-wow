@@ -1,5 +1,6 @@
 /**
- * Which files hold audio of text that has since changed.
+ * Which files hold audio of text that has since changed, or of a voice a language admin has
+ * since replaced.
  *
  * Migration 0006 already records the answer without knowing it: `spokenHash` is a sha-256 of
  * the exact string sent to the provider, before the lexicon, written on every take since. Hash what would be sent
@@ -25,8 +26,20 @@ import { overrideOf } from "./override";
 import type { LineOverride } from "./override";
 import { readOverrides } from "./overrides";
 import type { TakeProvider } from "../generation/providers";
+import { voiceChanges, voicedBeforeChange } from "../voices/changes";
 
-type Row = { file: string; spokenHash: string | null; provider: TakeProvider; modelId: string | null };
+type Row = {
+  file: string;
+  spokenHash: string | null;
+  provider: TakeProvider;
+  modelId: string | null;
+  voice: string | null;
+  narratorVoice: string | null;
+  voiceId: string | null;
+  createdAt: Date;
+};
+
+const COLUMNS = `"file", "spokenHash", "provider", "modelId", "voice", "narratorVoice", "voiceId", "createdAt"`;
 
 /**
  * Of these files, the ones whose live take was made from different text.
@@ -49,13 +62,13 @@ export async function staleFiles(
   const rows = files
     ? await readAs<Row>(
         lang,
-        `select "file", "spokenHash", "provider", "modelId" from "take"
+        `select ${COLUMNS} from "take"
           where "source" = 'quests' and "lang" = $2 and "isCurrent" and "file" = any($1::text[])`,
         [files, lang],
       )
     : await readAs<Row>(
         lang,
-        `select "file", "spokenHash", "provider", "modelId" from "take"
+        `select ${COLUMNS} from "take"
           where "source" = 'quests' and "lang" = $1 and "isCurrent"`,
         [lang],
       );
@@ -76,10 +89,15 @@ export async function staleAmong(
   // Once for the whole sweep, unlike regenerate.ts which reads it per line: this answers a
   // question about the takes as they stand, and a settings change landing mid-sweep would
   // only make half the answer describe a configuration that was never used to generate.
-  const [{ raceTags }, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
+  const [{ raceTags }, npcDirectionOf, changes] = await Promise.all([currentConfig(lang), npcDirections(lang), voiceChanges(lang)]);
 
   const stale = new Set<string>();
   for (const row of rows) {
+    // Voice changes are made in ElevenLabs slots; a fish.audio take keeps its own reference.
+    if (row.provider === "elevenlabs" && voicedBeforeChange(row, changes)) {
+      stale.add(row.file);
+      continue;
+    }
     // An imported take has no hash: nothing recorded what text it was voiced from.
     if (!row.spokenHash || row.provider === "import") continue;
     const line = lines.get(row.file);

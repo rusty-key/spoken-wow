@@ -55,7 +55,7 @@ const DESIGN: Design = {
 
 const context: Workbench = {
   lang: "enUS",
-  viewer: { id: "u1", designs: true, admin: false },
+  viewer: { id: "u1", designs: true, admin: false, managesVoices: false },
   keys: { elevenlabs: true, gemini: true, anthropic: false },
   own: { modelId: "eleven_v4", voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true }, rate: 0.5 },
   sampleSettings: {},
@@ -162,8 +162,24 @@ test("points the slot at the saved voice once confirmed, renaming nothing", asyn
   await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toContain(`/api/voices/${DESIGN.slot}/adopt`);
-  expect(JSON.parse(String(init.body))).toEqual({ voiceId: DESIGN.voiceId });
+  expect(JSON.parse(String(init.body))).toEqual({ voiceId: DESIGN.voiceId, silent: false });
   expect(pointSlot).toHaveBeenCalledWith(DESIGN.slot, DESIGN.voiceId);
+});
+
+test("lets a voice admin keep the old voice's lines current, and offers a member no such choice", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ voice: DESIGN.slot, voiceId: DESIGN.voiceId }, { status: 201 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { unmount } = render(card(DESIGN));
+  await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
+  expect(screen.queryByRole("checkbox", { name: "Keep the lines in the old voice current" })).toBeNull();
+  unmount();
+
+  render(card(DESIGN, { viewer: { ...context.viewer, managesVoices: true } }));
+  await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Keep the lines in the old voice current" }));
+  await userEvent.click(screen.getByRole("button", { name: "Make it the slot's voice" }));
+  const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+  expect(JSON.parse(String(init.body))).toEqual({ voiceId: DESIGN.voiceId, silent: true });
 });
 
 test("says a voice the slot points at is its voice, and offers no delete that would silence it", () => {

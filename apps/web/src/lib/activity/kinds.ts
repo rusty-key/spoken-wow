@@ -108,7 +108,7 @@ export type ActivityDetail = {
   // Voices.
   "voice.cloned": { voiceId?: string; sampleCount?: number | null };
   /** A voice already in the account, renamed into the slot; `from` is its name before. */
-  "voice.adopted": { voiceId?: string; from?: string };
+  "voice.adopted": { voiceId?: string; from?: string; silent?: boolean };
   "reference.set": { sample?: string; transcript?: string | null };
   "reference.edited": { transcript?: string | null };
   "reference.deleted": Record<string, never>;

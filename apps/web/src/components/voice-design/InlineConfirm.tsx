@@ -21,6 +21,7 @@ export default function InlineConfirm({
   onConfirm,
   trigger,
   Icon = Trash2,
+  extra,
 }: {
   question: string;
   label: string;
@@ -33,6 +34,7 @@ export default function InlineConfirm({
   onConfirm: () => void;
   trigger: ReactNode;
   Icon?: LucideIcon;
+  extra?: ReactNode;
 }) {
   const t = useUiText().voiceDesign;
   const questionId = useId();
@@ -59,6 +61,7 @@ export default function InlineConfirm({
           }}
         >
           <span id={questionId}>{question}</span>
+          {extra}
           <button ref={confirm} type="button" className={cn("bs-btn", danger ? "bs-btn-danger" : "bs-btn-primary")} disabled={disabled} onClick={onConfirm}>
             {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Icon size={14} aria-hidden="true" />}
             {label}

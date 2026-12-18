@@ -340,7 +340,7 @@ export const EN = {
       generating: "Generating…",
       outdated: "audio outdated",
       /** Why the audio is out of date, which the tooltip says and the label cannot. */
-      outdatedWhy: "Made from text that has since changed",
+      outdatedWhy: "Made from text or a voice that has since changed",
       pronunciationMoved: "pronunciation moved",
       /** Why the take is marked, which the tooltip says and the label cannot. */
       pronunciationMovedWhy: "Cut before a pronunciation it speaks was changed",
@@ -3192,6 +3192,7 @@ export const EN = {
     adopt: "Make it the slot's voice",
     adoptTitle: "Your lines for this slot are voiced with this voice from now on. Nothing in your ElevenLabs account is renamed.",
     adoptConfirm: "Voices your lines for this slot with this voice from now on. The slot's voice before stays in your account.",
+    adoptKeepCurrent: "Keep the lines in the old voice current",
     adoptHolderOnly: "The voice is in {who}'s ElevenLabs account, so only they can make it the slot's voice.",
     slotVoiceNow: "The slot's voice now",
     deleteVoice: "Delete from ElevenLabs",

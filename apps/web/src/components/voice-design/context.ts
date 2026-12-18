@@ -28,7 +28,8 @@ export type Draft = {
 
 export type Workbench = {
   lang: Lang;
-  viewer: { id: string; designs: boolean; admin: boolean };
+  /** managesVoices: the viewer's adopt outdates the slot's earlier lines, unless kept current. */
+  viewer: { id: string; designs: boolean; admin: boolean; managesVoices: boolean };
   keys: Record<Exclude<KeyProvider, "fish" | "voicestudio">, boolean>;
   /** The viewer's own model and voice settings for the language, which sample lines use by default. */
   own: PricedSettings;
