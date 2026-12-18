@@ -1,5 +1,6 @@
 /**
- * What's different: how a sample line's take in a designed version differs from its live take.
+ * What's different: how a sample line's take in a designed version differs from its live take,
+ * or from an earlier take of the line the reviewer picked.
  * Gemini hears both and the game reference; Claude reads a picture and the measurements of the three.
  * Each runs on the caller's own key. Nothing is kept; asking again asks again.
  */
@@ -15,16 +16,16 @@ import { describeDifferenceClaude } from "./claude";
 import { found } from "./design";
 import { evidenceTable } from "./evidence";
 import { describeDifference } from "./gemini";
-import type { Difference } from "./judging";
+import { targetName, type Difference } from "./judging";
 import { measureAudio, viewAudio } from "./measure";
-import { archetypeOf, corpusLine, liveTake } from "./sources";
+import { archetypeOf, corpusLine, lineTake } from "./sources";
 import { readAnalysis, readDesign } from "./store";
 import type { Analysis, Design, Judge } from "./types";
 
 export type DifferenceDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
   line: (lang: Lang, lineId: string) => Promise<CorpusLine | null>;
-  live: (line: CorpusLine, lang: Lang) => Promise<Buffer | null>;
+  take: (line: CorpusLine, lang: Lang, version?: number) => Promise<Buffer | null>;
   audio: (sha256: string, lang: Lang) => Promise<Buffer | null>;
   reference: (slot: string, lang: Lang) => Promise<Buffer | null>;
   analysis: (lang: Lang, id: string) => Promise<Analysis | null>;
@@ -37,7 +38,7 @@ export type DifferenceDeps = {
 const LIVE: DifferenceDeps = {
   read: readDesign,
   line: corpusLine,
-  live: liveTake,
+  take: lineTake,
   audio: readDesignAudio,
   reference: gameClip,
   analysis: readAnalysis,
@@ -51,7 +52,7 @@ const LIVE: DifferenceDeps = {
 export type JudgedDifference = Difference & { by: Judge; fixes?: string[]; image?: string | null };
 
 export async function differenceFromLive(
-  input: { lang: Lang; id: string; position: number; apiKey: string; by: Judge },
+  input: { lang: Lang; id: string; position: number; apiKey: string; by: Judge; take?: number },
   deps: DifferenceDeps = LIVE,
 ): Promise<JudgedDifference> {
   const design = await found(deps.read, input.lang, input.id);
@@ -61,15 +62,17 @@ export async function differenceFromLive(
   const reading = deps.reference(design.slot, input.lang).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
   const line = await deps.line(input.lang, sample.lineId);
   if (!line) throw new DesignError(`${sample.lineId} is no longer in the corpus`, 409);
-  const [live, audio] = await Promise.all([deps.live(line, input.lang), deps.audio(sample.sha256, input.lang)]);
-  if (!live) throw new DesignError(`${sample.lineId} has no live take to compare with`, 409);
+  const [live, audio] = await Promise.all([deps.take(line, input.lang, input.take), deps.audio(sample.sha256, input.lang)]);
+  if (!live) {
+    throw new DesignError(input.take === undefined ? `${sample.lineId} has no live take to compare with` : `v${input.take} of ${sample.lineId} is not in the archive`, 409);
+  }
   if (!audio) throw new DesignError(`v${design.version}'s take of ${sample.lineId} is missing from the archive`, 409);
 
   if (input.by === "gemini") {
     // Without the game clip Gemini still compares the two takes; accent and persona lose their anchor.
     const read = await reading;
     const reference = read instanceof Error ? null : read;
-    const said = await deps.describe({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: sample.text, reference, live, sample: audio });
+    const said = await deps.describe({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: sample.text, reference, live, sample: audio, take: input.take });
     return { ...said, by: "gemini" };
   }
 
@@ -82,7 +85,7 @@ export async function differenceFromLive(
     deps.view({ reference, live, sample: audio, label }),
     archetypeOf(design, input.lang, deps.analysis),
   ]);
-  const numbers = measured ? evidenceTable({ reference: measured[0], live: measured[1], sample: measured[2], label }) : "";
+  const numbers = measured ? evidenceTable({ reference: measured[0], live: measured[1], sample: measured[2], label, ...(input.take === undefined ? {} : { target: targetName(input.take) }) }) : "";
   // Claude cannot hear: with neither picture nor numbers it would only guess.
   if (!image && !numbers) throw new DesignError("Claude reads a picture and measurements of the takes, and the site could not make either", 503);
   const said = await deps.describeClaude({
@@ -95,6 +98,7 @@ export async function differenceFromLive(
     notes: design.reviews.map((review) => review.note).filter(Boolean),
     numbers,
     image,
+    take: input.take,
   });
   return { ...said, by: "claude", image: image ? image.toString("base64") : null };
 }

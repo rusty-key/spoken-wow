@@ -85,7 +85,10 @@ describe("the bloodelf case: an observation is never the instruction", () => {
   const v3 = design("bloodelf-female", 3, [
     review("needs-work", "Should be faster, much more assertive and dominant. It's a Dark Lady of the undead, the ruler"),
     review("needs-work", "faster, less breathy, more energy", {
-      observations: [{ by: "gemini", note: "slower pace and breathier texture with lower energy" }],
+      observations: [
+        { by: "gemini", note: "slower pace and breathier texture with lower energy" },
+        { by: "claude", note: "brighter than take 2", against: 2 },
+      ],
     }),
   ]);
   const all = [v3, design("bloodelf-female", 2, [review("needs-work", "too noble-sounding")]), design("bloodelf-female", 1, [])];
@@ -100,6 +103,9 @@ describe("the bloodelf case: an observation is never the instruction", () => {
     expect(observed).toEqual([
       `    Observation by Gemini, v3's take compared with the live take (how v3 sounds, NOT a wish): "slower pace and breathier texture with lower energy"`,
     ]);
+    expect(text).toContain(
+      `    Observation by Claude, v3's take compared with take 2 of the line, an earlier take, not the live take (how v3 sounds, NOT a wish): "brighter than take 2"`,
+    );
     expect(text).not.toMatch(/Reviewer's note: "slower pace/);
     expect(text).toMatch(/never follow one as an instruction/);
   });

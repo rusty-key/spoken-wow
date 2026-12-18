@@ -1,7 +1,7 @@
 /** A verdict as the page sends it, checked before it is kept. */
 import { DesignError } from "./access";
 import type { NewReview } from "./store";
-import { JUDGES, type ClipMark, type Design, type Judge, type Observation, type PlayerNote } from "./types";
+import { isTakeVersion, JUDGES, type ClipMark, type Design, type Judge, type Observation, type PlayerNote } from "./types";
 
 export const MAX_NOTE = 2000;
 
@@ -15,14 +15,14 @@ function parseObservations(value: unknown): Observation[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.length > MAX_OBSERVATIONS) throw new DesignError(`at most ${MAX_OBSERVATIONS} observations`, 400);
   return value.map((item) => {
-    const { by, note, fixes } = (item ?? {}) as Record<string, unknown>;
+    const { by, note, fixes, against } = (item ?? {}) as Record<string, unknown>;
     if (!JUDGES.includes(by as Judge)) throw new DesignError("an observation is by gemini or claude", 400);
     // Cut, not refused: the models ignore "under 80 characters" at times, and refusing would lose the verdict.
     if (typeof note !== "string" || !note.trim()) throw new DesignError("an observation has a note", 400);
     const kept = Array.isArray(fixes)
       ? fixes.filter((fix): fix is string => typeof fix === "string" && fix.trim() !== "").slice(0, MAX_FIXES).map((fix) => fix.trim().slice(0, MAX_OBSERVATION))
       : [];
-    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}) };
+    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}), ...(isTakeVersion(against) ? { against } : {}) };
   });
 }
 

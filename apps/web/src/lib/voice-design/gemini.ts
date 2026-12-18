@@ -9,7 +9,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
-import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, type Difference } from "./judging";
+import { DRAFTING_RULES, parseAspects, targetName, targetRule, text, type Difference } from "./judging";
 import { JUDGE_NAME, VERDICT_PROMPT, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -226,7 +226,8 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
     lines.push(`  - verdict ${review.status}. Reviewer's note: ${review.note ? `"${review.note}" [${state}]` : "(none)"}`);
     for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`);
     for (const seen of review.observations) {
-      lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with the live take (how ${v} sounds, NOT a wish): "${seen.note}"`);
+      const against = seen.against === undefined ? "the live take" : `take ${seen.against} of the line, an earlier take, not the live take`;
+      lines.push(`    Observation by ${JUDGE_NAME[seen.by]}, ${v}'s take compared with ${against} (how ${v} sounds, NOT a wish): "${seen.note}"`);
       if (seen.fixes?.length) lines.push(`    ${JUDGE_NAME[seen.by]}'s suggested prompt changes for ${v}: ${JSON.stringify(seen.fixes)}`);
     }
   }
@@ -316,27 +317,30 @@ const DIRECTION_ASPECTS = [
   "recording quality",
 ] as const;
 
-export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean }): string {
+export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean; take?: number }): string {
   const v = `v${input.version}`;
+  const target = targetName(input.take);
+  const second =
+    input.take === undefined ? "the live take players hear in the game now" : `${target} of this line, an earlier take the reviewer picked as the target, not what players hear now`;
   const recordings = input.hasReference
-    ? `First recording: the original game voice for this kind of character (the reference: other lines, processed by the game). Second: the live take players hear in the game now. Third: the same line as the second, in designed voice ${v}.`
-    : `First recording: the live take players hear in the game now. Second: the same line in designed voice ${v}.`;
+    ? `First recording: the original game voice for this kind of character (the reference: other lines, processed by the game). Second: ${second}. Third: the same line as the second, in designed voice ${v}.`
+    : `First recording: ${second}. Second: the same line in designed voice ${v}.`;
   return `You are a voice director. You will hear recordings for ${input.slot} (World of Warcraft NPCs).
 ${recordings}
-${TARGET_RULE}
+${targetRule(target)}
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
-Say how ${v} departs from the live take, so a voice designer knows what to change to bring it closer. Go through each of these, as a director would:
+Say how ${v} departs from ${target}, so a voice designer knows what to change to bring it closer. Go through each of these, as a director would:
 ${DIRECTION_ASPECTS.map((aspect) => `- ${aspect}`).join("\n")}
 Leave out an aspect only where they sound the same. Be concrete ("the Scottish accent fades after the first sentence", not "the accent differs"; "every phrase ends rising, like a question", not "different intonation").
 For each aspect, say how much the difference matters for directing this character: high, medium or low. Order the aspects from the one that matters most.
-Also write note: the one difference that matters most, as an observation of how v${input.version} sounds next to the live take (not a wish), under 80 characters, lowercase, no full stop ("scottish accent fades after the first words", "sounds younger and thinner").
-And wish: the same point said as what the next version should do to come closer to the live take, under 80 characters, lowercase, no full stop ("keep the scottish accent strong throughout", "older and fuller").
-Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.hasReference ? "how the reference sounds, only where it explains the live take; else empty" : ""}", "live": "how the live take sounds", "new": "how v${input.version} sounds", "matters": "high|medium|low"}]}`;
+Also write note: the one difference that matters most, as an observation of how v${input.version} sounds next to ${target} (not a wish), under 80 characters, lowercase, no full stop ("scottish accent fades after the first words", "sounds younger and thinner").
+And wish: the same point said as what the next version should do to come closer to ${target}, under 80 characters, lowercase, no full stop ("keep the scottish accent strong throughout", "older and fuller").
+Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.hasReference ? `how the reference sounds, only where it explains ${target}; else empty` : ""}", "live": "how ${target} sounds", "new": "how v${input.version} sounds", "matters": "high|medium|low"}]}`;
 }
 
 /** Gemini hears the reference if there is one, the live take, then the version's take of one line. */
 export async function describeDifference(
-  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer | null; live: Buffer; sample: Buffer } & GeminiOptions,
+  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer | null; live: Buffer; sample: Buffer; take?: number } & GeminiOptions,
 ): Promise<Difference> {
   const audio = [...(input.reference ? [input.reference] : []), input.live, input.sample].map(audioPart);
   const answer = (await generateJson({

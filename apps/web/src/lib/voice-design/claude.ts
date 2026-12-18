@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 
-import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, WEIGHTS, type Difference } from "./judging";
+import { DRAFTING_RULES, parseAspects, targetName, targetRule, text, WEIGHTS, type Difference } from "./judging";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
@@ -48,14 +48,22 @@ type ClaudeDifferenceInput = {
   numbers: string;
   /** The PNG; null when the site could not draw it. */
   image: Buffer | null;
+  /** The earlier take compared with, when not the live take. */
+  take?: number;
 };
 
-export const CLAUDE_SYSTEM = `You are the acoustic analyst on a voice design team. The team designs ElevenLabs voices for World of Warcraft NPC types and compares them with what players hear now.
+export function claudeSystem(take?: number): string {
+  const target = targetName(take);
+  const second =
+    take === undefined
+      ? "the live take: one line as players hear it now"
+      : `${target}: an earlier take of one line, which the reviewer picked as the target, not what players hear now (the picture labels it "live take")`;
+  return `You are the acoustic analyst on a voice design team. The team designs ElevenLabs voices for World of Warcraft NPC types and compares them with what players hear now.
 You cannot hear audio. You read a picture and measurements of three recordings:
 1. the game reference: the original game voice for this kind of character (inspiration only; game audio is pitch-shifted and processed; the picture shows its first 7 seconds),
-2. the live take: one line as players hear it now,
+2. ${second},
 3. the same line in the designed version under review.
-${TARGET_RULE}
+${targetRule(target)}
 The picture has one row per recording, in that order: a mel spectrogram 0-8 kHz with the pitch track in cyan. The last row overlays their long-term average spectra, in dB normalised to each one's peak, on a log frequency axis from 60 Hz to 10 kHz.
 
 How to read the evidence:
@@ -81,12 +89,15 @@ Findings from earlier reviews, as examples of the precision wanted:
 
 Return:
 - summary: one or two sentences, the differences that matter most, with numbers.
-- note: the difference that matters most, as an observation of how the designed version departs from the live take, not as a wish. Under 80 characters, lowercase, no full stop ("higher and thinner than the live take, no chest").
-- wish: the same point said as what the next version should do to come closer to the live take ("lower, rounder, more chest"). Under 80 characters, lowercase, no full stop.
-- aspects: one per aspect that differs (pitch, pace, cadence, intonation, emphasis, body and resonance, chest, nasality, breathiness, roughness, brightness, recording quality...): how the live take is, how the designed version is, and how the reference is only where it explains the live take ("" otherwise). Concrete, with numbers. Say how much each matters for directing this character (high, medium or low), and order them from the one that matters most.
+- note: the difference that matters most, as an observation of how the designed version departs from ${target}, not as a wish. Under 80 characters, lowercase, no full stop ("higher and thinner than ${target}, no chest").
+- wish: the same point said as what the next version should do to come closer to ${target} ("lower, rounder, more chest"). Under 80 characters, lowercase, no full stop.
+- aspects: one per aspect that differs (pitch, pace, cadence, intonation, emphasis, body and resonance, chest, nasality, breathiness, roughness, brightness, recording quality...): how ${target} is, how the designed version is, and how the reference is only where it explains ${target} ("" otherwise). Concrete, with numbers. Say how much each matters for directing this character (high, medium or low), and order them from the one that matters most.
 - fixes: one to four concrete changes to the version's Voice Design prompt: which words to remove and which to add. They must keep these rules:
 ${DRAFTING_RULES.replace(/^/gm, "  ")}
 The reviewers' notes say what they want. Point out the evidence that bears on them.`;
+}
+
+export const CLAUDE_SYSTEM = claudeSystem();
 
 export function buildClaudeDifferenceText(input: Omit<ClaudeDifferenceInput, "image"> & { hasImage: boolean }): string {
   const v = `v${input.version}`;
@@ -96,7 +107,7 @@ ${v}'s Voice Design prompt: "${input.prompt}"
 Reviewers' notes on ${v}, oldest first: ${input.notes.length > 0 ? JSON.stringify(input.notes) : "(none yet)"}
 ${input.hasImage ? "The picture is above." : "No picture this time: the measurements alone."}
 ${input.numbers ? `Measurements (openSMILE eGeMAPS means over each recording, and the site's s-level, room and level):\n${input.numbers}` : "No measurements this time: the picture alone."}
-How does ${v} depart from the live take, the target?`;
+How does ${v} depart from ${targetName(input.take)}, the target?`;
 }
 
 const SCHEMA = {
@@ -179,6 +190,6 @@ export async function describeDifferenceClaude(input: ClaudeDifferenceInput & { 
   content.push({ type: "text", text: buildClaudeDifferenceText({ ...input, hasImage: input.image !== null }) });
 
   return parseClaudeDifference(
-    await askClaudeJson({ ...input, system: CLAUDE_SYSTEM, schema: SCHEMA, effort: "high", content, declined: "Claude declined to compare these takes" }),
+    await askClaudeJson({ ...input, system: claudeSystem(input.take), schema: SCHEMA, effort: "high", content, declined: "Claude declined to compare these takes" }),
   );
 }

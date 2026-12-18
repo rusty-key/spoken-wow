@@ -16,7 +16,7 @@ import { evidenceTable } from "./evidence";
 import { reviseVoice, type HistoryVersion, type ReviseInput, type Revision, type SiblingNote } from "./gemini";
 import { isRevisable } from "./groups";
 import { measureAudio } from "./measure";
-import { archetypeOf, corpusLine, liveTake } from "./sources";
+import { archetypeOf, corpusLine, lineTake } from "./sources";
 import { listDesigns, readAnalysis, readDesign } from "./store";
 import { heldSampleMarks, type Analysis, type Design, type Measures } from "./types";
 
@@ -38,7 +38,7 @@ const LIVE: ReviseDeps = {
   reference: gameClip,
   audio: readDesignAudio,
   line: corpusLine,
-  live: liveTake,
+  live: lineTake,
   measure: measureAudio,
   analysis: readAnalysis,
   revise: reviseVoice,

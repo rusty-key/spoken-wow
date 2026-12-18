@@ -29,7 +29,14 @@ export type Difference = {
  * Told only "compare", a judge treats the game reference as the ideal and finds the live take
  * lacking. The live take is what the team chose; the reference only says what kind of character it is.
  */
-export const TARGET_RULE = `The live take is the target: it is how this character should sound, and the designed version should sound like it. Judge the designed version against it. Never criticise the live take or say it lacks anything. The game reference is the original actor, processed by the game: background only, for what kind of character this is. Where the reference and the live take differ, the live take wins: never ask the designed version for something the live take does not have.`;
+const LIVE_TARGET = "the live take";
+
+export const targetRule = (target = LIVE_TARGET) =>
+  `${target[0].toUpperCase()}${target.slice(1)} is the target: it is how this character should sound, and the designed version should sound like it. Judge the designed version against it. Never criticise ${target} or say it lacks anything. The game reference is the original actor, processed by the game: background only, for what kind of character this is. Where the reference and ${target} differ, ${target} wins: never ask the designed version for something ${target} does not have.`;
+
+export const TARGET_RULE = targetRule();
+
+export const targetName = (take?: number): string => (take === undefined ? LIVE_TARGET : `take ${take}`);
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildClaudeDifferenceText, CLAUDE_MODEL, CLAUDE_SYSTEM, describeDifferenceClaude, parseClaudeDifference, verifyAnthropicKey } from "./claude";
+import { buildClaudeDifferenceText, CLAUDE_MODEL, CLAUDE_SYSTEM, claudeSystem, describeDifferenceClaude, parseClaudeDifference, verifyAnthropicKey } from "./claude";
 
 /** An Anthropic Messages answer whose text is `text`. */
 const message = (text: string, stop = "end_turn") =>
@@ -77,6 +77,19 @@ describe("the prompt", () => {
     for (const part of ["tauren-female-shaman", "Tauren shamans", "v2", "Walk with the Earth Mother.", "A tauren shaman.", "not round enough", "| F1 (Hz) | 481 | 520 | 636 |", "No picture"]) {
       expect(text).toContain(part);
     }
+    expect(text).toContain("How does v2 depart from the live take, the target?");
+  });
+
+  it("names an earlier take the reviewer picked as the target", () => {
+    const text = buildClaudeDifferenceText({ slot: "s", version: 2, text: "t", archetype: "", prompt: "p", notes: [], numbers: "", hasImage: true, take: 4 });
+    expect(text).toContain("How does v2 depart from take 4, the target?");
+    const system = claudeSystem(4);
+    expect(system).toContain('2. take 4: an earlier take of one line, which the reviewer picked as the target, not what players hear now (the picture labels it "live take"),');
+    expect(system).toContain("Take 4 is the target");
+    expect(system).toContain("Never criticise take 4");
+    // The past finding quoted as an example stays as it was said.
+    expect(system).toContain("than both the reference and the live take");
+    expect(claudeSystem()).toBe(CLAUDE_SYSTEM);
   });
 });
 

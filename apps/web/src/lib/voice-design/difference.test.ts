@@ -29,7 +29,7 @@ function deps(over: Partial<DifferenceDeps> = {}): DifferenceDeps {
   return {
     read: async () => DESIGN,
     line: async (_lang, lineId) => ({ lineId }) as CorpusLine,
-    live: async (line) => Buffer.from(`live ${line.lineId}`),
+    take: async (line) => Buffer.from(`live ${line.lineId}`),
     audio: async (sha) => Buffer.from(`new ${sha[0]}`),
     reference: async () => Buffer.from("ref"),
     analysis: async () => null,
@@ -51,6 +51,18 @@ describe("differenceFromLive", () => {
     expect(call).toMatchObject({ apiKey: "k", slot: "dwarf-male-guard", version: 4, text: "Halt." });
     expect([call.reference?.toString(), call.live.toString(), call.sample.toString()]).toEqual(["ref", "live g:abc", "new b"]);
     expect(d.describeClaude).not.toHaveBeenCalled();
+  });
+
+  it("compares with the take the reviewer picked, and says when it is not in the archive", async () => {
+    const take = vi.fn(async (line: CorpusLine, _lang: string, version?: number) => (version === 2 ? Buffer.from(`v2 ${line.lineId}`) : null));
+    const d = deps({ take });
+    await differenceFromLive({ ...input, take: 2 }, d);
+    expect(take).toHaveBeenCalledWith({ lineId: "g:abc" }, "enUS", 2);
+    expect(vi.mocked(d.describe).mock.calls[0][0]).toMatchObject({ take: 2 });
+    expect(vi.mocked(d.describe).mock.calls[0][0].live.toString()).toBe("v2 g:abc");
+    await differenceFromLive({ ...input, by: "claude", take: 2 }, d);
+    expect(vi.mocked(d.describeClaude).mock.calls[0][0]).toMatchObject({ take: 2 });
+    await expect(differenceFromLive({ ...input, take: 5 }, d)).rejects.toThrow("v5 of g:abc is not in the archive");
   });
 
   it("still asks Gemini when the slot has no reference clip, or reading it fails", async () => {
@@ -92,7 +104,7 @@ describe("differenceFromLive", () => {
   });
 
   it("asks nothing when a line has no live take", async () => {
-    const d = deps({ live: async () => null });
+    const d = deps({ take: async () => null });
     await expect(differenceFromLive(input, d)).rejects.toThrow(/no live take/);
     await expect(differenceFromLive({ ...input, by: "claude" }, d)).rejects.toThrow(/no live take/);
     expect(d.describe).not.toHaveBeenCalled();

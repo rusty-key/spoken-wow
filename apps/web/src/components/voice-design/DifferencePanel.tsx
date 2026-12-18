@@ -17,11 +17,13 @@ export type Answer = { difference: JudgedDifference } | { error: string };
 export default function DifferencePanel({
   answers,
   version,
+  against,
   can,
   onAdd,
 }: {
   answers: Partial<Record<Judge, Answer>>;
   version: string;
+  against: string;
   can: boolean;
   onAdd: (difference: JudgedDifference) => void;
 }) {
@@ -49,7 +51,7 @@ export default function DifferencePanel({
                           {t[MATTERS[aspect.matters]]}
                         </span>
                       ) : null}{" "}
-                      <span className="bs-label">{aspect.aspect}</span> {t.liveTake}: {aspect.live} · {version}: {aspect.new}
+                      <span className="bs-label">{aspect.aspect}</span> {against}: {aspect.live} · {version}: {aspect.new}
                       {aspect.reference ? ` · ${t.differenceReference}: ${aspect.reference}` : ""}
                     </li>
                   ))}

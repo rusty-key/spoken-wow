@@ -33,6 +33,8 @@ describe("parseReview", () => {
         observations: [
           { by: "gemini", note: " slower pace and breathier texture with lower energy " },
           { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'.", "", 3] },
+          { by: "gemini", note: "lower than take 2", against: 2 },
+          { by: "gemini", note: "x", against: "2" },
         ],
       },
       design,
@@ -42,6 +44,8 @@ describe("parseReview", () => {
     expect(review.observations).toEqual([
       { by: "gemini", note: "slower pace and breathier texture with lower energy" },
       { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'."] },
+      { by: "gemini", note: "lower than take 2", against: 2 },
+      { by: "gemini", note: "x" },
     ]);
   });
 

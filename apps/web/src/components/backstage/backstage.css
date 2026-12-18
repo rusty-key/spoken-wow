@@ -2548,6 +2548,18 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-line-again {
   margin-left: 12px;
 }
+.vd-compare-take {
+  display: inline-flex;
+  gap: 2px;
+}
+.vd-compare-pick {
+  padding: 0 6px;
+}
+/* A line re-rolled many times has a long history; the newest takes stay reachable. */
+.vd-take-menu {
+  max-height: 320px;
+  overflow-y: auto;
+}
 .vd-menu-cost {
   display: block;
   color: #a3a5ab;
