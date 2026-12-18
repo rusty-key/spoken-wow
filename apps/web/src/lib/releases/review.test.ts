@@ -243,6 +243,17 @@ describe("the review page's lists", () => {
     expect((await waitingReviews())[0].notes).toBe("Nouvelles voix à Elwynn");
   });
 
+  it("shows generated notes for the staged revision under review", async () => {
+    const id = await waiting();
+    const entry = STAGED.packs.SpokenPlacesAudio_frFR_second;
+    const staged = { ...STAGED, packs: {
+      old: { ...entry, baseRev: entry.rev, notes: "Previous release" },
+      new: { ...entry, notes: "New Elwynn voices" },
+    } };
+    await asSystem.query(`update "release_run" set "staged" = $2 where "id" = $1`, [id, staged]);
+    expect((await waitingReviews())[0].notes).toBe("New Elwynn voices");
+  });
+
   it("shows the icon a waiting version was built with, whatever the team has set since", async () => {
     const id = await waiting();
     expect((await waitingReviews())[0].icon).toBeNull();

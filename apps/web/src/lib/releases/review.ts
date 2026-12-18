@@ -210,7 +210,11 @@ export async function waitingReviews(): Promise<WaitingVersion[]> {
   const rows = await withTeam(ALL_TEAMS, async (client) => {
     const { rows } = await client.query<WaitingRow>(
       `select r."id", r."teamId", t."slug", t."name", r."lang", r."section", r."version", r."requestedBy",
-              r."createdAt", r."error", r."notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
+              r."createdAt", r."error", coalesce(r."notes", (
+                select entry->>'notes' from jsonb_each(r."staged"->'packs') as pack(folder, entry)
+                where entry->>'rev' is distinct from entry->>'baseRev' and entry ? 'notes'
+                order by folder limit 1
+              )) as "notes", r."state" = 'approved' as "approving", ${SINCE} as "since",
               ${STARTED} as "startedAt", ${SELECTED} as "selected", had."id" as "hadId", r."icon"
          ${waitingFrom(HAD)} order by r."createdAt"`,
     );

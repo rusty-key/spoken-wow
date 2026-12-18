@@ -81,7 +81,7 @@ export function buildManifest({ packId, rev, requires, files }) {
 
 // A line's clip, whatever its format and whether whole or cut into sentence pieces (<stem>/01.ogg).
 // Ids are never zero-padded, so only a folder holding 01 is cut into pieces; Sounds/14.ogg is a whole line.
-function clipStems(files) {
+export function clipStems(files) {
   const cut = new Set(files.map((f) => /^(.+)\/01\.(mp3|ogg)$/i.exec(f.path)?.[1]));
   return (path) => {
     const piece = /^(.+)\/\d{2,}\.(mp3|ogg)$/i.exec(path);

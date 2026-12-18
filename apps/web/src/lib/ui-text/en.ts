@@ -2701,8 +2701,7 @@ export const EN = {
     versionFirstRelease: "set by the pack's first release",
     versionWorkflow: "chosen by the release workflow",
     notesLabel: "Release notes",
-    notesPlaceholder: "What changed for players, in markdown. Optional.",
-    notesHint: "Players read them in the Spoken Manager, which also sends them to CurseForge with the pack.",
+    notesHint: "Spoken Manager gets release notes automatically from the changes in the published pack.",
     versionBump: "Version bump",
     /** The three kinds of version bump the workflow offers. */
     bumps: {

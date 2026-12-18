@@ -23,6 +23,7 @@ import { describeFolder, LEGACY_PACK_ID, PACK_ID } from "../lib/packs.mjs";
 import { buildManifest, caseDuplicate, diffFiles, hashFolder, revOf } from "./manifest.mjs";
 import { iconPath } from "./pack-icon.mjs";
 import { bumpVersion, tocVersion, withTocVersion } from "./pack-version.mjs";
+import { buildReleaseNotes } from "./release-notes.mjs";
 import { openJson, publicKeyOf, sealJson, sha256Text } from "./sign.mjs";
 import { ConflictError } from "./store.mjs";
 
@@ -200,7 +201,7 @@ function nextVersion(liveVersions, stagedVersions, bump) {
 // `notes`, markdown, are what the release tells players: each pack it changes carries them.
 // With `stage`, it uploads the blobs and manifests and writes no index: it returns `staged`, the
 // entries promote() lists once a site owner approves them (docs/platform/TEAMS.md, *Releases*).
-export async function publish({ store, packs: allPacks, languages = [], notes = null, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log }) {
+export async function publish({ store, packs: allPacks, languages = [], notes = null, autoNotes = false, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log }) {
   const publicKey = publicKeyOf(signingKey);
   // The bucket's name is masked in CI logs; this says which channel a run signed for.
   log(`signing with ${publicKey}`);
@@ -283,9 +284,10 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     if (!allowRemovals && diff.lost > MAX_REMOVED_FILES && diff.lost > before.length * MAX_REMOVED_SHARE) {
       throw new Error(`${folder} would lose ${diff.lost} of its ${before.length} files: check the build, or allow it with --allow-removals`);
     }
-    changes.push({ folder, files, requires, fromToc });
+    changes.push({ folder, files, requires, fromToc, before, requirementsChanged: Boolean(entry && entry.requires.Spoken !== requires.Spoken) });
   }
 
+  const releaseNotes = notes ?? (autoNotes && !dryRun ? await buildReleaseNotes(changes, { store, distDir }) : null);
   const version = bump && changes.length > 0 ? nextVersion(liveVersions, stagedVersions, bump) : null;
   if (version) {
     for (const { folder, files } of changes) {
@@ -346,7 +348,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     entries[c.folder] = {
       rev, manifestSha256: sha256Text(sealed.signed), fileCount: manifest.fileCount, totalSize: manifest.totalSize, requires: c.requires,
       ...packFields(given.get(c.folder), live[c.folder], c.fromToc),
-      ...(notes ? { notes } : {}),
+      ...(releaseNotes ? { notes: releaseNotes } : {}),
     };
   }
   if (stage) {
