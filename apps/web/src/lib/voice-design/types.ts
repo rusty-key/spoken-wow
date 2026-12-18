@@ -43,6 +43,9 @@ export type DesignSample = {
   voicedAt?: string;
 };
 
+/** A version's take of its slot's reference transcript, for designers to hear beside the game clip. */
+export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits"> & { voicedAt: string };
+
 export type ClipMark = "good" | "off";
 
 /**
@@ -193,6 +196,8 @@ export type Design = {
   analysis: Record<string, unknown> | null;
   samples: DesignSample[];
   sampledAt: string | null;
+  /** Absent until the reference text is voiced in this version. */
+  referenceSample?: ReferenceSample;
   /** Oldest first: the last is the version's verdict. */
   reviews: Review[];
   /** Whether players hear this version on /listen now: its slot's newest showing is of it. */

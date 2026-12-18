@@ -267,11 +267,17 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       pointSlot(slot.name, design.voiceId!);
     });
 
+  const directed = direction.trim() ? { direction: direction.trim() } : {};
+  const lineCost = (text: string) => fill(t.lineCost, { credits: Math.max(1, Math.round(text.length * rate)), model });
   const voice = (lines: "same" | "other", position?: number) =>
     act(position === undefined ? "sample" : `sample-${position}-${lines}`, `/api/voices/design/${design.id}/samples`, {
-      body: { lines, position, ...(direction.trim() ? { direction: direction.trim() } : {}) },
+      body: { lines, position, ...directed },
     });
   const voicesLines = can && hasVoice && holds;
+  // The take's own text once voiced: it carries the accent tag and direction that are charged for.
+  const reference = design.referenceSample?.text ?? slot.referenceText;
+  const voiceReference = () =>
+    act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: directed });
 
   /**
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
@@ -621,7 +627,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                                   {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
                                   <span>
                                     {lines === "same" ? t.resampleLine : t.resampleLineOther}
-                                    <span className="vd-menu-cost">{fill(t.lineCost, { credits: Math.max(1, Math.round(sample.text.length * rate)), model })}</span>
+                                    <span className="vd-menu-cost">{lineCost(sample.text)}</span>
                                   </span>
                                 </button>
                               ))}
@@ -641,6 +647,39 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     </li>
                   );
                 })}
+                {(slot.referenceText && hasVoice) || design.referenceSample ? (
+                  <li className="vd-sample">
+                    <div className="vd-sample-text">
+                      <span className="vd-npc">{t.referenceLine}</span>
+                      <p className="bs-text">{reference}</p>
+                    </div>
+                    <div className="vd-sample-play">
+                      {design.referenceSample ? (
+                        <PlayButton
+                          clip={{ src: audio(design.referenceSample.sha256), title: slot.name, meta: `${tag} · ${t.referenceLine}`, subtitle: design.referenceSample.text }}
+                        >
+                          {tag}
+                        </PlayButton>
+                      ) : null}
+                      <ReferenceClip slot={slot} />
+                      {voicesLines ? (
+                        <>
+                          <button type="button" className="bs-btn vd-line-again" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
+                            {busy === "reference" ? (
+                              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                            ) : design.referenceSample ? (
+                              <RefreshCw size={14} aria-hidden="true" />
+                            ) : (
+                              <AudioLines size={14} aria-hidden="true" />
+                            )}
+                            {design.referenceSample ? t.referenceVoiceAgain : t.referenceVoice}
+                          </button>
+                          <span className="vd-cost">{lineCost(reference ?? "")}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </li>
+                ) : null}
               </ul>
               {can && hasVoice ? (
                 <div className="vd-step">

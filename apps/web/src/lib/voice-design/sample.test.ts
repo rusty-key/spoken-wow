@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { sampleDesign } = await import("./sample");
+const { sampleDesign, sampleReference } = await import("./sample");
 import type { CorpusLine } from "@/lib/corpus";
 import type { SampleDeps } from "./sample";
 import type { Design } from "./types";
@@ -48,6 +48,9 @@ function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): Sam
     })),
     keepAudio: async (data) => data.length.toString(16).padStart(64, "0"),
     replace: vi.fn(async () => {}),
+    transcript: async () => "Lok'tar, stranger. What brings you here?",
+    shapeReference: async (_lang, _settings, slot, text, direction) => `${direction ? `${direction} ` : ""}[${slot}] ${text}`,
+    replaceReference: vi.fn(async () => {}),
     lock: (_id, work) => work(),
     ...over,
   };
@@ -203,5 +206,25 @@ describe("sampleDesign", () => {
   it("needs a saved voice", async () => {
     const d = deps({ voiceId: null, holderId: null });
     await expect(sampleDesign(input, d)).rejects.toThrow(/no voice/);
+  });
+});
+
+describe("sampleReference", () => {
+  it("voices the whole reference transcript, shaped for the slot, and keeps it apart from the sample lines", async () => {
+    const d = deps();
+    await sampleReference({ ...input, direction: "[whispering]" }, d);
+    const text = "[whispering] [orc-male-shady] Lok'tar, stranger. What brings you here?";
+    expect(d.speak).toHaveBeenCalledWith(expect.objectContaining({ text, voiceId: "voice-9" }));
+    expect(d.replaceReference).toHaveBeenCalledWith("enUS", "d1", { sha256: text.length.toString(16).padStart(64, "0"), text, characters: text.length, credits: 7 });
+    expect(d.replace).not.toHaveBeenCalled();
+  });
+
+  it("refuses a slot with no reference text, and anybody but the holder, before spending", async () => {
+    const none = deps({}, { transcript: async () => null });
+    await expect(sampleReference(input, none)).rejects.toThrow(/no fish.audio reference/);
+    const other = deps({ holderId: "u2", holderName: "Bo" });
+    await expect(sampleReference(input, other)).rejects.toThrow(/Bo's ElevenLabs account/);
+    expect(none.speak).not.toHaveBeenCalled();
+    expect(other.speak).not.toHaveBeenCalled();
   });
 });

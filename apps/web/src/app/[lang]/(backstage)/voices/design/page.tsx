@@ -24,7 +24,7 @@ import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
-import { listReferences } from "@/lib/voices/references";
+import { listReferences, referenceText } from "@/lib/voices/references";
 import { listSamples } from "@/lib/voices/samples";
 import { slots, type VoiceSlot } from "@/lib/voices/slots";
 
@@ -115,6 +115,7 @@ export default async function Page({
       lineCount: slot.lineCount,
       npcs: slotNpcs(own, slot.name),
       reference: referenceUrl(slot.name),
+      referenceText: referenceText(references.get(slot.name)),
       candidates,
       sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
       previewLines,

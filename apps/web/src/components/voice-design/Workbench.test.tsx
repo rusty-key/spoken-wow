@@ -69,6 +69,7 @@ const slot = (name: string, designs: Design[]): SlotView => ({
   lineCount: 10,
   npcs: ["Grunt"],
   reference: null,
+  referenceText: null,
   candidates: [],
   previewLines: {},
   sampleChars: 300,
@@ -386,6 +387,58 @@ test("a sample line is heard and judged against the take the designer picks from
 
   await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   expect(screen.getByText("Gemini, v1 vs take 2")).toBeTruthy();
+});
+
+test("the reference clip's text copies, and is voiced in the version beside the game clip", async () => {
+  const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1" };
+  const transcript = "Lok'tar, stranger.";
+  const fetch = vi.fn(async (_url: string, _init?: RequestInit) =>
+    Response.json({ design: { ...saved, referenceSample: { sha256: "c".repeat(64), text: transcript, characters: 18, credits: 9, voicedAt: "2026-12-18T00:00:00Z" } } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [saved]), reference: "/ref.mp3", referenceText: transcript }] }]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  await userEvent.click(screen.getAllByRole("button", { name: "Copy the reference clip's text" })[0]);
+  expect(writeText).toHaveBeenCalledWith(transcript);
+
+  await userEvent.click(screen.getByRole("button", { name: "Voice the reference text" }));
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toContain("/api/voices/design/orc-male-shady-1/reference-sample");
+  expect(JSON.parse(init!.body as string)).toEqual({});
+  expect(await screen.findByRole("button", { name: "Voice the reference text again" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "v1" })).toBeTruthy();
+});
+
+test("a voiced reference take stays playable after the version's voice is deleted", () => {
+  const take = { sha256: "c".repeat(64), text: "[gruff] Lok'tar.", characters: 16, credits: 9, voicedAt: "2026-12-18T00:00:00Z" };
+  const gone = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", voiceDeletedAt: "2026-12-18T01:00:00Z", referenceSample: take };
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [gone]), reference: "/ref.mp3", referenceText: "Lok'tar." }] }]}
+        live={{}}
+        viewer={{ id: "u1", designs: true, admin: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getByText("[gruff] Lok'tar.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "v1" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Voice the reference text/ })).toBeNull();
 });
 
 test("Delete older voices asks first, then deletes every older version's voice the viewer holds and says which failed", async () => {
