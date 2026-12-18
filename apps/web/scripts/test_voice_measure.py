@@ -107,6 +107,21 @@ def test_draws_the_view_as_a_png(tmp_path):
     assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def test_draws_the_reference_and_the_version_alone(tmp_path):
+    pytest.importorskip("matplotlib")
+    pytest.importorskip("librosa")
+    reference, new = tmp_path / "reference.wav", tmp_path / "new.wav"
+    tone(reference, 90, seconds=9, rate=22050)
+    tone(new, 140, rate=22050)
+    out = tmp_path / "view.png"
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), "--view-pair", str(out), str(reference), str(new), "v3"],
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(done.stdout) == {"image": True}
+    assert out.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
 def test_says_why_the_view_failed(tmp_path):
     pytest.importorskip("matplotlib")
     bad = tmp_path / "bad.wav"

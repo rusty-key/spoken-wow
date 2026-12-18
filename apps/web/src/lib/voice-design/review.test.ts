@@ -39,6 +39,7 @@ describe("parseReview", () => {
           { by: "gemini", note: "x", against: "2" },
           { by: "gemini", note: "y", position: 2 },
           { by: "gemini", note: "z", position: "0" },
+          { by: "claude", note: "slower than the game reference", against: "reference" },
         ],
       },
       design,
@@ -54,6 +55,7 @@ describe("parseReview", () => {
       { by: "gemini", note: "x" },
       { by: "gemini", note: "y" },
       { by: "gemini", note: "z" },
+      { by: "claude", note: "slower than the game reference", against: "reference" },
     ]);
   });
 

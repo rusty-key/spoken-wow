@@ -28,7 +28,7 @@ function parseObservations(value: unknown, samples: number): Observation[] {
       by: by as Judge,
       note: note.trim().slice(0, MAX_OBSERVATION),
       ...(kept.length ? { fixes: kept, ...(adopted === true ? { adopted } : {}) } : {}),
-      ...(isTakeVersion(against) ? { against } : {}),
+      ...(isTakeVersion(against) || against === "reference" ? { against } : {}),
       ...(line === undefined ? {} : { position: line }),
     };
   });

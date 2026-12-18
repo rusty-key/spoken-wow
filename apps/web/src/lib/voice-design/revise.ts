@@ -91,13 +91,14 @@ export async function reviseDesign(
   // else the line they marked off; else the first.
   // A line voiced since the verdict may be another line in the same place, whose take N is unrelated.
   const held = heldSamples(last, design);
-  const picked = last?.observations.findLast((seen) => seen.against !== undefined && seen.position !== undefined && held.has(seen.position));
+  const picked = last?.observations.findLast((seen) => typeof seen.against === "number" && seen.position !== undefined && held.has(seen.position));
   const marks = heldSampleMarks(last, design);
   const chosen =
     design.samples.find((sample) => sample.position === picked?.position) ??
     design.samples.find((sample) => marks[`sample:${sample.position}`] === "off") ??
     design.samples[0];
-  const take = picked?.against;
+  // The reference text has no line to hear, so only an earlier take of a line is picked.
+  const take = typeof picked?.against === "number" ? picked.against : undefined;
 
   const [reference, sample, live, designs, archetype] = await Promise.all([
     deps.reference(design.slot, input.lang),

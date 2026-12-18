@@ -1,5 +1,5 @@
 import type { ReviewStatus } from "./groups";
-import type { Weight } from "./judging";
+import type { Against, Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -44,7 +44,11 @@ export type DesignSample = {
 };
 
 /** A version's take of its slot's reference transcript, for designers to hear beside the game clip. */
-export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits"> & { voicedAt: string };
+export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits"> & {
+  voicedAt: string;
+  /** The reference's clipHash when voiced; absent on takes voiced before it was kept. */
+  clipHash?: string;
+};
 
 export type ClipMark = "good" | "off";
 
@@ -162,8 +166,8 @@ export type Observation = {
   fixes?: string[];
   /** Revise reads adopted fixes as the reviewer's wishes; verdicts from before the choice keep them as suggestions. */
   adopted?: boolean;
-  /** The earlier take of the line it was compared with; absent for the live take. */
-  against?: number;
+  /** The earlier take of the line it was compared with, or the game reference clip; absent for the live take. */
+  against?: Against;
   /** The sample line compared, so revise can hear the same take; absent on observations from before it was kept. */
   position?: number;
 };

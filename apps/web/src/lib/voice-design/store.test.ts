@@ -118,12 +118,12 @@ describe("a design version", () => {
     const made = await design("orc-male-shaman");
     await store.saveVoice(lang, made.id, { chosenPreview: 0, voiceId: "v-1", voiceName: "design-orc-male-shaman-v1", holderId: user.id });
     await store.replaceReferenceSample(lang, made.id, { sha256: SHA(20), text: "Lok'tar.", characters: 8, credits: 4 });
-    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(21), text: "Lok'tar!", characters: 8, credits: 4 });
+    await store.replaceReferenceSample(lang, made.id, { sha256: SHA(21), text: "Lok'tar!", characters: 8, credits: 4, clipHash: "hash-2" });
     await store.replaceSamples(lang, made.id, [
       { position: 0, sha256: SHA(22), lineId: "q:1:accept", text: "Hello.", npcName: "Shaman", characters: 6, credits: 3 },
     ], { model: "eleven_v4", settings: {} });
     const read = (await store.readDesign(lang, made.id))!;
-    expect(read.referenceSample).toMatchObject({ sha256: SHA(21), text: "Lok'tar!", characters: 8, credits: 4 });
+    expect(read.referenceSample).toMatchObject({ sha256: SHA(21), text: "Lok'tar!", characters: 8, credits: 4, clipHash: "hash-2" });
     expect(read.samples.map((s) => s.sha256)).toEqual([SHA(22)]);
     expect(await store.isDesignAudio(lang, SHA(21))).toBe(true);
 
