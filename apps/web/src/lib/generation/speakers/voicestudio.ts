@@ -6,6 +6,7 @@ import "server-only";
 
 import { parseCloneName } from "@/lib/voices/clone-name";
 import { loadRoster } from "@/lib/voices/roster-store";
+import { usedVoices } from "@/lib/voices/slots";
 import type { Lang } from "@/lib/lang";
 
 import { failure, classifyUpstream, type Failure } from "../errors";
@@ -145,7 +146,7 @@ function cachedProfiles(service: Service, fetchImpl: Fetch): Promise<VoiceProfil
 
 async function listProfiles(service: Service, fetchImpl: Fetch, lang: Lang): Promise<ReadonlyMap<string, string>> {
   const [profiles, roster] = await Promise.all([cachedProfiles(service, fetchImpl), loadRoster(lang)]);
-  const slots = new Set(roster.voiceNames);
+  const slots = usedVoices(roster);
   const found = new Map<string, string>();
   for (const profile of profiles) {
     const name = profile.name;

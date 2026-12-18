@@ -28,15 +28,11 @@ const key = (...parts: (string | null)[]) => parts.map((part) => part ?? "").joi
 export class Roster {
   readonly races: string[];
   readonly voiceNames: string[];
-  /**
-   * The voices some combination is read by. A voice no assignment names keeps its row for its
-   * takes, as a type's bare voice does once the type has flavors, but nothing speaks in it.
-   */
-  readonly readVoices: ReadonlySet<string>;
   private readonly byRace: Map<string, RosterData["races"][number]>;
   private readonly byVoice: Map<string, RosterData["voices"][number]>;
   private readonly byCombination: Map<string, string>;
   private readonly flavorsByGroup: Map<string, string[]>;
+  private readonly readVoices: ReadonlySet<string>;
 
   constructor(readonly data: RosterData) {
     this.races = sorted(data.races.map((race) => race.key));
@@ -91,6 +87,11 @@ export class Roster {
       this.byCombination.get(key(race, null, null)) ??
       null
     );
+  }
+
+  /** A voice no assignment names keeps its row for its takes, but nothing speaks in it. */
+  isRead(name: string): boolean {
+    return this.readVoices.has(name);
   }
 
   isVoice(name: string): boolean {
