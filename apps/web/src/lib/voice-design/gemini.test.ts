@@ -231,7 +231,9 @@ describe("describeDifference", () => {
 
   it("names an earlier take the reviewer picked as the target, and says nothing of one otherwise", () => {
     const picked = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, take: 2 });
-    expect(picked).toContain("the second recording is not the live take: it is take 2 of the line");
+    expect(picked).toContain("Second: take 2 of this line, an earlier take the reviewer picked as the target, not what players hear now.");
+    expect(picked).toContain("Take 2 is the target");
+    expect(picked).not.toContain("live take");
     expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true })).not.toContain("take 2");
   });
 

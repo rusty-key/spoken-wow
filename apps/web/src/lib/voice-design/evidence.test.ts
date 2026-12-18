@@ -23,6 +23,12 @@ describe("evidenceTable", () => {
     expect(table).toContain("v2 / live take: 1.11 (above 1 is slower)");
   });
 
+  it("names an earlier take the reviewer picked in its column and the ratio", () => {
+    const table = evidenceTable({ ...TAUREN, target: "take 2" });
+    expect(table).toContain("| measure | reference (game) | take 2 | v2 |");
+    expect(table).toContain("v2 / take 2: 1.11 (above 1 is slower)");
+  });
+
   it("says nothing when nothing was measured", () => {
     expect(evidenceTable({ reference: null, live: null, sample: null, label: "v1" })).toBe("");
   });

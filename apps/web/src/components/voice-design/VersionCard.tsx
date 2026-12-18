@@ -13,7 +13,7 @@ import { designName, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import { heldSampleMarks, JUDGE_KEY, JUDGE_NAME, JUDGES, noteKey, type ClipMark, type Design, type Judge, type Measures, type Observation } from "@/lib/voice-design/types";
 
-import CompareTake from "./CompareTake";
+import CompareTake, { takeLabel } from "./CompareTake";
 import DifferencePanel, { type Answer } from "./DifferencePanel";
 import ErrorText from "./ErrorText";
 import { keepStored, readStored, session } from "./stored";
@@ -152,7 +152,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [observations, setObservations] = useState<Observation[]>([]);
   // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to live.
   const [against, setAgainst] = useState<Record<string, number | null>>({});
-  const againstOf = (sample: { position: number; lineId: string }): number | null => against[`${sample.position}:${sample.lineId}`] ?? null;
+  const takeKey = (sample: { position: number; lineId: string }) => `${sample.position}:${sample.lineId}`;
   if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join()) {
     setMarksFor({ review: last?.id, takes });
     if (marksFor.review === last?.id) {
@@ -279,11 +279,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    */
   const addToReview = (difference: JudgedDifference, take: number | null) => {
     const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
-    const against = take === null ? {} : { against: take };
     setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === against.against)
+      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (take ?? undefined))
         ? current
-        : [...current, { by: difference.by, note: difference.note, ...fixes, ...against }],
+        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(take === null ? {} : { against: take }) }],
     );
     if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
   };
@@ -544,7 +543,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               <ul className="vd-cliplist">
                 {design.samples.map((sample) => {
                   const now = live[sample.lineId];
-                  const take = againstOf(sample);
+                  const take = against[takeKey(sample)] ?? null;
                   const key = `sample:${sample.position}`;
                   return (
                     <li key={sample.position} className="vd-sample">
@@ -566,7 +565,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             canPick={can}
                             disabled={busy !== null}
                             onPick={(picked) => {
-                              setAgainst((current) => ({ ...current, [`${sample.position}:${sample.lineId}`]: picked }));
+                              setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }));
                               // An answer about another take would read as one about this one.
                               setDifferences((current) => ({ ...current, [sample.position]: {} }));
                             }}
@@ -634,7 +633,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         <DifferencePanel
                           answers={differences[sample.position]}
                           version={tag}
-                          against={take === null ? t.liveTake : fill(t.takeN, { n: take })}
+                          against={takeLabel(t, take)}
                           can={can}
                           onAdd={(difference) => addToReview(difference, take)}
                         />

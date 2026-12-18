@@ -146,6 +146,8 @@ export const JUDGE_KEY: Record<Judge, "gemini" | "anthropic"> = { gemini: "gemin
  * A What's different finding added to a verdict: how the version's take sounds next to the live
  * take. A description of the version, never a wish: "slower" here means the reviewer may want faster.
  */
+export const isTakeVersion = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1;
+
 export type Observation = {
   by: Judge;
   note: string;

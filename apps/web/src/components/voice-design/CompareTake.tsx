@@ -17,6 +17,10 @@ import { send, useWorkbenchPlace } from "./context";
 
 type Row = Pick<Take, "version" | "isCurrent" | "createdAt" | "createdByName">;
 
+type Words = ReturnType<typeof useUiText>["voiceDesign"];
+
+export const takeLabel = (t: Words, take: number | null): string => (take === null ? t.liveTake : fill(t.takeN, { n: take }));
+
 const takeAudioUrl = (place: Place, lineId: string, version: number) =>
   withLang(place, `/api/voices/design/takes/audio?${new URLSearchParams({ line: lineId, version: String(version) })}`);
 
@@ -46,15 +50,15 @@ export default function CompareTake({
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const label = take === null ? t.liveTake : fill(t.takeN, { n: take });
+  const label = takeLabel(t, take);
 
   async function load() {
     setError(null);
-    setList(null);
     try {
       const { takes } = await send<{ takes: Row[] }>(withLang(place, `/api/voices/design/takes?${new URLSearchParams({ line: lineId })}`), { method: "GET" });
       setList(takes);
     } catch (err) {
+      setList(null);
       setError(err instanceof Error ? err.message : String(err));
     }
   }
@@ -99,7 +103,7 @@ export default function CompareTake({
               >
                 <Check size={14} aria-hidden="true" style={{ visibility: chosen ? "visible" : "hidden" }} />
                 <span>
-                  {fill(t.takeN, { n: row.version })}
+                  {takeLabel(t, row.version)}
                   <span className="vd-menu-cost">
                     {[row.isCurrent ? t.liveTake : null, when(row.createdAt), row.createdByName].filter(Boolean).join(" · ")}
                   </span>

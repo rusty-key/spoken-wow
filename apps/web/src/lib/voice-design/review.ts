@@ -1,7 +1,7 @@
 /** A verdict as the page sends it, checked before it is kept. */
 import { DesignError } from "./access";
 import type { NewReview } from "./store";
-import { JUDGES, type ClipMark, type Design, type Judge, type Observation, type PlayerNote } from "./types";
+import { isTakeVersion, JUDGES, type ClipMark, type Design, type Judge, type Observation, type PlayerNote } from "./types";
 
 export const MAX_NOTE = 2000;
 
@@ -22,8 +22,7 @@ function parseObservations(value: unknown): Observation[] {
     const kept = Array.isArray(fixes)
       ? fixes.filter((fix): fix is string => typeof fix === "string" && fix.trim() !== "").slice(0, MAX_FIXES).map((fix) => fix.trim().slice(0, MAX_OBSERVATION))
       : [];
-    const take = typeof against === "number" && Number.isInteger(against) && against >= 1 ? { against } : {};
-    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}), ...take };
+    return { by: by as Judge, note: note.trim().slice(0, MAX_OBSERVATION), ...(kept.length ? { fixes: kept } : {}), ...(isTakeVersion(against) ? { against } : {}) };
   });
 }
 

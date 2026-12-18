@@ -12,7 +12,7 @@ import { livePath, takePath } from "@/lib/takes/store";
 
 import type { Analysis, Design } from "./types";
 
-export async function liveTake(line: CorpusLine, lang: Lang, version?: number): Promise<Buffer | null> {
+export async function lineTake(line: CorpusLine, lang: Lang, version?: number): Promise<Buffer | null> {
   const file = audioRelPath(line);
   const bytes = version === undefined ? await livePath("quests", file, lang) : await takePath("quests", file, version, lang);
   if (bytes.kind === "blob") return blobBytes(bytes.key, bytes.lang ?? lang);

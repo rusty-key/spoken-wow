@@ -10,6 +10,8 @@ type Evidence = {
   sample: Measures | null;
   /** The designed version's column, "v3". */
   label: string;
+  /** The compared take's column, when not the live take: "take 2". */
+  target?: string;
 };
 
 const ROWS: { key: keyof Measures; label: string; digits: number }[] = [
@@ -47,7 +49,7 @@ export function durationRatio(evidence: Pick<Evidence, "live" | "sample">): numb
 export function evidenceTable(evidence: Evidence): string {
   const columns = [
     ["reference (game)", evidence.reference],
-    ["live take", evidence.live],
+    [evidence.target ?? "live take", evidence.live],
     [evidence.label, evidence.sample],
   ] as const;
   const rows = ROWS.filter((row) => columns.some(([, m]) => typeof m?.[row.key] === "number")).map(
@@ -65,6 +67,6 @@ export function evidenceTable(evidence: Evidence): string {
     `| measure | ${columns.map(([label]) => label).join(" | ")} |`,
     `|---|${columns.map(() => "---").join("|")}|`,
     ...rows,
-    ...(ratio === null ? [] : [`\nDuration of the same line, ${evidence.label} / live take: ${ratio.toFixed(2)} (above 1 is slower).`]),
+    ...(ratio === null ? [] : [`\nDuration of the same line, ${evidence.label} / ${evidence.target ?? "live take"}: ${ratio.toFixed(2)} (above 1 is slower).`]),
   ].join("\n");
 }

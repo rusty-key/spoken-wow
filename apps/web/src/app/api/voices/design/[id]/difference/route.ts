@@ -7,7 +7,7 @@ import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireApiKey } from "@/lib/generation/authz";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { differenceFromLive } from "@/lib/voice-design/difference";
-import { JUDGE_KEY, JUDGES, type Judge } from "@/lib/voice-design/types";
+import { isTakeVersion, JUDGE_KEY, JUDGES, type Judge } from "@/lib/voice-design/types";
 
 export const dynamic = "force-dynamic";
 // Claude at high effort reading a picture takes longer than Gemini listening.
@@ -25,11 +25,11 @@ export async function POST(request: Request, context: Context) {
   const position = body?.position;
   if (typeof position !== "number" || !Number.isInteger(position) || position < 0) return bad("position must be a sample line's position");
   const take = body?.take;
-  if (take !== undefined && !(typeof take === "number" && Number.isInteger(take) && take >= 1)) return bad("take must be a take's version");
+  if (take !== undefined && !isTakeVersion(take)) return bad("take must be a take's version");
   const { key, denied: noKey } = await requireApiKey(session.user.id, JUDGE_KEY[by]);
   if (noKey) return noKey;
   try {
-    return Response.json({ difference: await differenceFromLive({ lang, id, position, apiKey: key, by, take: take as number | undefined }) });
+    return Response.json({ difference: await differenceFromLive({ lang, id, position, apiKey: key, by, take }) });
   } catch (error) {
     return failed(error);
   }
