@@ -66,11 +66,10 @@ export function heldSamples(review: { createdAt: string } | undefined, design: S
   );
 }
 
-/** A verdict's marks on the sample lines it heard as they are now. */
 export function heldSampleMarks(review: { createdAt: string; clips: Record<string, ClipMark> } | undefined, design: SampledDesign): Record<string, ClipMark> {
   if (!review) return {};
-  const held = heldSamples(review, design);
-  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => key.startsWith("sample:") && held.has(Number(key.slice("sample:".length)))));
+  const held = new Set([...heldSamples(review, design)].map((position) => `sample:${position}`));
+  return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
 }
 
 /** A player's answer to "Does this fit the character?" on /listen. */

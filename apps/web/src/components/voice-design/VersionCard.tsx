@@ -208,7 +208,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       setClips(currentMarks(design));
       setDifferences({});
     }
-    // Observations describe the takes that were compared; any take voiced again clears them all, the simplest safe rule.
+    // Observations describe the takes compared, so any take voiced again clears them.
     setObservations([]);
   }
   const [busy, setBusy] = useState<string | null>(null);

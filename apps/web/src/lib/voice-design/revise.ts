@@ -27,7 +27,6 @@ export type ReviseDeps = {
   reference: (slot: string, lang: Lang) => Promise<Buffer | null>;
   audio: (sha256: string, lang: Lang) => Promise<Buffer | null>;
   line: (lang: Lang, lineId: string) => Promise<CorpusLine | null>;
-  /** The line's live take, or its take `version` when given. */
   live: (line: CorpusLine, lang: Lang, version?: number) => Promise<Buffer | null>;
   measure: typeof measureAudio;
   analysis: (lang: Lang, id: string) => Promise<Analysis | null>;

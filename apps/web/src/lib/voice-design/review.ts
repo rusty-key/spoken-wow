@@ -22,15 +22,14 @@ function parseObservations(value: unknown, samples: number): Observation[] {
     const kept = Array.isArray(fixes)
       ? fixes.filter((fix): fix is string => typeof fix === "string" && fix.trim() !== "").slice(0, MAX_FIXES).map((fix) => fix.trim().slice(0, MAX_OBSERVATION))
       : [];
-    if (position !== undefined && !(Number.isInteger(position) && (position as number) >= 0 && (position as number) < samples)) {
-      throw new DesignError("an observation's line is not one of the version's", 400);
-    }
+    // Dropped, not refused: a line voiced away since must not cost the whole verdict.
+    const line = typeof position === "number" && Number.isInteger(position) && position >= 0 && position < samples ? position : undefined;
     return {
       by: by as Judge,
       note: note.trim().slice(0, MAX_OBSERVATION),
       ...(kept.length ? { fixes: kept, ...(adopted === true ? { adopted } : {}) } : {}),
       ...(isTakeVersion(against) ? { against } : {}),
-      ...(position === undefined ? {} : { position: position as number }),
+      ...(line === undefined ? {} : { position: line }),
     };
   });
 }
