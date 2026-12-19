@@ -549,6 +549,28 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
   expect(JSON.parse(String(init.body)).observations[0]).not.toHaveProperty("adopted");
 });
 
+test("shows a judge still working beside the one that answered, then its error", async () => {
+  let geminiFails: (response: Response) => void = () => {};
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) =>
+      JSON.parse(String(init.body)).by === "gemini"
+        ? new Promise<Response>((resolve) => (geminiFails = resolve))
+        : Response.json({ difference: { by: "claude", summary: "Higher.", note: "higher", wish: "lower", aspects: [] } }),
+    ),
+  );
+  render(card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }));
+
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  expect(within(await screen.findByRole("region", { name: "Claude read" })).getByText("Higher.")).toBeTruthy();
+  const gemini = screen.getByRole("region", { name: "Gemini heard" });
+  expect(within(gemini).getByText("Waiting for the answer")).toBeTruthy();
+
+  geminiFails(new Response(" " + JSON.stringify({ error: "Gemini failed (503): overloaded" })));
+  expect(await within(gemini).findByText(/Gemini failed \(503\): overloaded/)).toBeTruthy();
+  expect(within(gemini).queryByText("Waiting for the answer")).toBeNull();
+});
+
 test("asks what differs between the reference clip and this version's take of its words, and keeps the finding as one against the clip", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"

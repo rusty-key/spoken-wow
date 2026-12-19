@@ -3001,6 +3001,7 @@ const ptBR: Dictionary = {
     differenceToReviewTitle: "Adiciona isto à avaliação como observação de como {v} soa ao lado da gravação atual, e põe o oposto na sua nota como desejo para editar.",
     differenceGemini: "O que o Gemini ouviu",
     differenceClaude: "O que o Claude leu",
+    differenceWaiting: "Aguardando a resposta",
     differenceReference: "referência",
     mattersHigh: "Importa muito",
     mattersMedium: "Importa um pouco",

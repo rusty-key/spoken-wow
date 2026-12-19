@@ -2999,6 +2999,7 @@ const koKR: Dictionary = {
     differenceToReviewTitle: "{v}가 라이브 테이크에 비해 어떻게 들리는지를 관찰로 리뷰에 추가하고, 그 반대를 고칠 수 있는 바람으로 메모에 넣습니다.",
     differenceGemini: "Gemini가 들은 것",
     differenceClaude: "Claude가 읽은 것",
+    differenceWaiting: "답변을 기다리는 중",
     differenceReference: "참고",
     mattersHigh: "매우 중요",
     mattersMedium: "다소 중요",

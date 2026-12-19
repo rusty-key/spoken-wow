@@ -3002,6 +3002,7 @@ const frFR: Dictionary = {
     differenceToReviewTitle: "Ajoute ceci à l'avis comme observation de ce que donne {v} à côté de la prise en ligne, et met l'inverse dans ta note comme souhait à modifier.",
     differenceGemini: "Ce que Gemini a entendu",
     differenceClaude: "Ce que Claude a lu",
+    differenceWaiting: "En attente de la réponse",
     differenceReference: "référence",
     mattersHigh: "Important",
     mattersMedium: "Assez important",

@@ -3001,6 +3001,7 @@ const esES: Dictionary = {
     differenceToReviewTitle: "Añade esto a la revisión como observación de cómo suena {v} junto a la toma actual, y pone lo contrario en tu nota como deseo para editar.",
     differenceGemini: "Lo que oyó Gemini",
     differenceClaude: "Lo que leyó Claude",
+    differenceWaiting: "Esperando la respuesta",
     differenceReference: "referencia",
     mattersHigh: "Importa mucho",
     mattersMedium: "Importa algo",

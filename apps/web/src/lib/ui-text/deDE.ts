@@ -3004,6 +3004,7 @@ const deDE: Dictionary = {
     differenceToReviewTitle: "Fügt dies dem Urteil als Beobachtung hinzu, wie {v} neben der Live-Aufnahme klingt, und setzt das Gegenteil als Wunsch zum Bearbeiten in deine Notiz.",
     differenceGemini: "Gemini hörte",
     differenceClaude: "Claude las",
+    differenceWaiting: "Antwort steht noch aus",
     differenceReference: "Referenz",
     mattersHigh: "Wichtig",
     mattersMedium: "Etwas wichtig",
