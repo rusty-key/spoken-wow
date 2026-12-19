@@ -1111,7 +1111,6 @@ test("takes a ticked theme as the reason for Needs work, without a note", async 
   };
   render(card({ ...DESIGN, isPublic: true, showings: [notesRound(1)], feedbackSummary: summary }));
   expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
-  // The theme's text ticks it too, not only the box.
   await userEvent.click(screen.getByText("Two players want less rasp."));
   expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(false);
   expect(screen.getByText("Goes with your verdict: themes 1")).toBeTruthy();

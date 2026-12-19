@@ -292,8 +292,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     note.trim() ? t.unsavedNote : null,
   ].filter((part) => part !== null);
   const pending = unsaved.length > 0;
-  // Needs work must say what to change: ticked themes and notes say it as well as a typed note does.
-  // An observation only says it once a fix is kept; alone it describes the take, not a wish.
+  // Needs work must say what to change. An observation says it only once a fix is kept; alone it describes the take.
   const hasReason =
     note.trim() !== "" || pickedPlayers.length > 0 || pickedThemeIndexes.length > 0 || observations.some((seen) => keptFixes(seen).length > 0);
   // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
