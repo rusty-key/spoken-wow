@@ -19,7 +19,7 @@ export type RaceEntry = { race: string; label: string; slots: IndexSlot[] };
 
 export const raceAnchor = (race: string) => `race-${race}`;
 
-export const slotAnchor = (slot: string) => `slot-${slot}`;
+const slotAnchor = (slot: string) => `slot-${slot}`;
 
 function Spinner({ label }: { label: string }) {
   return (
@@ -63,10 +63,7 @@ export default memo(function VoiceIndex({
   const label = donenessLabels(t);
   const busy = new Set(running.flatMap((job) => job.slots));
 
-  // A folded race's voices are not on the page, so they cannot be the one being read.
-  const order = races.map((entry) => [entry.race, ...(folded.has(entry.race) ? [] : entry.slots.map((slot) => slot.name))].join("\t")).join("\n");
   useEffect(() => {
-    const entries = order ? order.split("\n").map((line) => line.split("\t")) : [];
     let frame = 0;
     // What is being read is the last heading to pass the top third of the window, or the first
     // race while none has: at the top of the page that is the one coming up.
@@ -77,13 +74,15 @@ export default memo(function VoiceIndex({
         const element = document.getElementById(id);
         return element !== null && element.getBoundingClientRect().top <= line;
       };
-      let reading: Reading = { race: entries[0]?.[0] ?? null, slot: null };
-      for (const [race, ...slots] of entries) {
+      let reading: Reading = { race: races[0]?.race ?? null, slot: null };
+      for (const { race, slots } of races) {
         if (!passed(raceAnchor(race))) break;
         reading = { race, slot: null };
-        for (const slot of slots) {
-          if (!passed(slotAnchor(slot))) break;
-          reading = { race, slot };
+        // A folded race's voices are not on the page, so none of them is being read.
+        if (folded.has(race)) continue;
+        for (const { name } of slots) {
+          if (!passed(slotAnchor(name))) break;
+          reading = { race, slot: name };
         }
       }
       setCurrent((was) => (was.race === reading.race && was.slot === reading.slot ? was : reading));
@@ -99,7 +98,7 @@ export default memo(function VoiceIndex({
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [order]);
+  }, [races, folded]);
 
   // The index scrolls on its own, as a strip wider than a narrow window or a rail taller than a
   // wide one: keep what is marked on it.

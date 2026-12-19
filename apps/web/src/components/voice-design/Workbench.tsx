@@ -109,6 +109,28 @@ const picked = (groups: GroupView[], narrowing: Narrowing) =>
 
 const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
 
+const NO_FOLDS: Record<string, boolean> = {};
+
+/** True is folded; a name not in it takes the caller's default. */
+function useStoredFolds(key: string) {
+  const [folds, setFolds] = useState<Record<string, boolean>>(NO_FOLDS);
+  // Read after mount, so the server's render matches the first client one.
+  useEffect(() => {
+    const stored = readStored(local, key);
+    setFolds(stored && typeof stored === "object" ? Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")) : NO_FOLDS);
+  }, [key]);
+  const fold = useCallback(
+    (names: string[], folded: boolean) =>
+      setFolds((current) => {
+        const next = { ...current, ...Object.fromEntries(names.map((name) => [name, folded])) };
+        keepStored(local, key, next);
+        return next;
+      }),
+    [key],
+  );
+  return [folds, fold] as const;
+}
+
 /** Drawn again only when its own slot or fold changes, not on every keystroke or play elsewhere. */
 const Slot = memo(SlotRow);
 
@@ -211,7 +233,6 @@ function Bench({
     setFilter(next.filter);
     setPlayers(next.players);
     setQuery(next.query);
-    setNarrowedFolds({});
     startTransition(() => setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) })));
     // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
     const url = new URL(window.location.href);
@@ -232,45 +253,10 @@ function Bench({
     return () => clearTimeout(timer);
   }, [query]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
-  const [folds, setFolds] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    const stored = readStored(local, foldsKey(lang));
-    if (stored && typeof stored === "object") {
-      setFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
-    }
-  }, [lang]);
-  const keepFolds = useCallback(
-    (change: Record<string, boolean>) =>
-      setFolds((current) => {
-        const next = { ...current, ...change };
-        keepStored(local, foldsKey(lang), next);
-        return next;
-      }),
-    [lang],
-  );
-  const foldSlots = useCallback((slots: string[], fold: boolean) => keepFolds(Object.fromEntries(slots.map((slot) => [slot, fold]))), [keepFolds]);
+  const [folds, foldSlots] = useStoredFolds(foldsKey(lang));
   const toggleSlot = useCallback((slot: string, fold: boolean) => foldSlots([slot], fold), [foldSlots]);
   const openSlot = useCallback((slot: string) => foldSlots([slot], false), [foldSlots]);
-  const [raceFolds, setRaceFolds] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    const stored = readStored(local, raceFoldsKey(lang));
-    if (stored && typeof stored === "object") {
-      setRaceFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
-    }
-  }, [lang]);
-  const foldRaces = useCallback(
-    (races: string[], fold: boolean) =>
-      setRaceFolds((current) => {
-        const next = { ...current, ...Object.fromEntries(races.map((race) => [race, fold])) };
-        keepStored(local, raceFoldsKey(lang), next);
-        return next;
-      }),
-    [lang],
-  );
-  // While narrowed every race opens, so matches are never hidden by a fold kept from before; folds
-  // made then last only until the narrowing changes.
-  const [narrowedFolds, setNarrowedFolds] = useState<Record<string, boolean>>({});
+  const [raceFolds, foldRaces] = useStoredFolds(raceFoldsKey(lang));
   const { running, activity } = useJobs();
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
@@ -321,27 +307,39 @@ function Bench({
   );
   const byRace = useMemo(() => {
     const races = new Map<string, SlotView[]>();
-    for (const { group, slots } of shown) races.set(group.race, [...(races.get(group.race) ?? []), ...slots]);
+    for (const { group, slots } of shown) {
+      const race = races.get(group.race);
+      if (race) race.push(...slots);
+      else races.set(group.race, [...slots]);
+    }
     return races;
   }, [shown]);
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
 
   // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
   const isFolded = useCallback((slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed), [folds, narrowed]);
-  // Races start folded, so the page opens as a list of them.
-  const shownRaces = [...byRace.keys()];
-  const foldedRaces = useMemo(
-    () => new Set([...byRace.keys()].filter((race) => (narrowed ? (narrowedFolds[race] ?? false) : (raceFolds[race] ?? true)))),
-    [byRace, raceFolds, narrowedFolds, narrowed],
-  );
+  // While narrowed every race opens, so a fold kept from before never hides a match; a fold made
+  // then lasts only until the narrowing changes.
+  const scope = `${filter}\n${players}\n${needle}`;
+  const [scoped, setScoped] = useState({ scope, folds: NO_FOLDS });
+  if (scoped.scope !== scope) setScoped({ scope, folds: NO_FOLDS });
+  const narrowedFolds = scoped.scope === scope ? scoped.folds : NO_FOLDS;
   const foldNarrowed = useCallback(
-    (races: string[], fold: boolean) => setNarrowedFolds((current) => ({ ...current, ...Object.fromEntries(races.map((race) => [race, fold])) })),
+    (races: string[], fold: boolean) =>
+      setScoped((current) => ({ ...current, folds: { ...current.folds, ...Object.fromEntries(races.map((race) => [race, fold])) } })),
     [],
   );
-  const toggleRace = useCallback((race: string, fold: boolean) => (narrowed ? foldNarrowed : foldRaces)([race], fold), [narrowed, foldNarrowed, foldRaces]);
-  const shownSlots = [...byRace.values()].flat();
+  const foldRacesShown = narrowed ? foldNarrowed : foldRaces;
+  // Races start folded, so the page opens as a list of them.
+  const shownRaces = useMemo(() => [...byRace.keys()], [byRace]);
+  const foldedRaces = useMemo(
+    () => new Set(shownRaces.filter((race) => (narrowed ? (narrowedFolds[race] ?? false) : (raceFolds[race] ?? true)))),
+    [shownRaces, raceFolds, narrowedFolds, narrowed],
+  );
+  const toggleRace = useCallback((race: string, fold: boolean) => foldRacesShown([race], fold), [foldRacesShown]);
+  const shownSlots = useMemo(() => [...byRace.values()].flat(), [byRace]);
   const anyOpen = shownRaces.some((race) => !foldedRaces.has(race));
-  const foldShown = () => (narrowed ? foldNarrowed : foldRaces)(shownRaces, anyOpen);
+  const foldShown = () => foldRacesShown(shownRaces, anyOpen);
   const raceNames = ui.catalogue.facets.race;
   // Kept between renders so the index, drawn for every shown slot, skips a keystroke or a play.
   const raceEntries = useMemo(
