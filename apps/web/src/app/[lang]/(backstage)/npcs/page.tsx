@@ -5,11 +5,12 @@ import NpcEditor from "@/components/NpcEditor";
 import { LinkTabs } from "@/components/StatusTabs";
 import TypesEditor from "@/components/TypesEditor";
 import { Contained, Wide } from "@/components/Width";
-import { clientOf } from "@/lib/contributions/client";
+import type { ClientFamily } from "@/lib/contributions/client";
 import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
+import { listNpcClients } from "@/lib/npc/clients";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -45,10 +46,11 @@ export default async function Page({
 
   const tab = admin && (await searchParams).tab === "types" ? "types" : "npcs";
   const npcs = tab === "npcs";
-  const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
+  const [t, roster, resolutions, clients, bodies, languageDirections] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     npcs ? listResolutions() : [],
+    npcs ? listNpcClients() : new Map<string, ClientFamily[]>(),
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
   ]);
@@ -79,8 +81,7 @@ export default async function Page({
           <NpcEditor
             initial={resolutions.map((row) => ({
               ...summaryFromResolution(row, roster),
-              // The client whose guess filed the NPC; none for one only the extract names.
-              client: row.build ? clientOf(row.build).family : null,
+              clients: clients.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
               bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
               direction: row.direction ?? null,
               languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,

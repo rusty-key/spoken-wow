@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { buildFilterOf, buildOptions, clientFilterOf, clientOf, matchesBuild, matchesClient } from "./client";
+import {
+  buildFilterOf, buildOptions, clientFilterOf, clientOf, matchesBuild, matchesClient, matchesClients,
+} from "./client";
 
 describe("the build filter", () => {
   it("reads only a build number off the query string", () => {
@@ -83,5 +85,28 @@ describe("client filters", () => {
   it("narrows to one family", () => {
     expect(matchesClient("retail", "retail")).toBe(true);
     expect(matchesClient("era", "retail")).toBe(false);
+  });
+});
+
+describe("matchesClients", () => {
+  // Sylvanas: a TBC Anniversary player sent her first, then Forever players did.
+  it("shows an NPC under every client that sent it", () => {
+    const families = ["anniversary", "forever"] as const;
+    expect(matchesClients(families, "forever")).toBe(true);
+    expect(matchesClients(families, "anniversary")).toBe(true);
+    expect(matchesClients(families, "era")).toBe(false);
+  });
+
+  it("keeps an NPC in focus when any of its clients is Era or Forever", () => {
+    expect(matchesClients(["anniversary", "forever"], "focus")).toBe(true);
+    expect(matchesClients(["anniversary", "forever"], "low-effort")).toBe(false);
+    expect(matchesClients(["anniversary", "retail"], "focus")).toBe(false);
+    expect(matchesClients(["anniversary", "retail"], "low-effort")).toBe(true);
+  });
+
+  it("reads an NPC no client sent as a row with no client", () => {
+    for (const filter of ["focus", "low-effort", "era", "all"] as const) {
+      expect(matchesClients([], filter)).toBe(matchesClient(null, filter));
+    }
   });
 });

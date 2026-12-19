@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { useUiText } from "@/components/UiTextProvider";
 import Pagination from "@/components/Pagination";
 import ClientSelect from "@/components/ClientSelect";
-import { clientFilterOf, DEFAULT_CLIENT_FILTER, matchesClient, type ClientFamily, type ClientFilter } from "@/lib/contributions/client";
+import { clientFilterOf, DEFAULT_CLIENT_FILTER, matchesClients, type ClientFamily, type ClientFilter } from "@/lib/contributions/client";
 import { flavorOptionsFor, summaryFromResolution, summaryFromBody } from "@/lib/contributions/speaker";
 import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
@@ -374,11 +374,11 @@ export default function NpcEditor({
   ownDirections,
 }: {
   /**
-   * Each with the client family whose guess filed it, null for one only the extract names, its
-   * bodies where it is split by body, its global direction and the page language's own.
+   * Each with the clients it is in, its bodies where it is split by body, its global direction
+   * and the page language's own.
    */
   initial: (NpcSummary & {
-    client: ClientFamily | null;
+    clients: ClientFamily[];
     bodies: NpcBodyAnswer[];
     direction: string | null;
     languageDirection: string | null;
@@ -572,7 +572,7 @@ export default function NpcEditor({
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return initial
-      .filter((npc) => matchesClient(npc.client, client))
+      .filter((npc) => matchesClients(npc.clients, client))
       .map((npc) => saved[key(npc.npcKind, npc.npcId)] ?? npc)
       .filter(
         (npc) =>
