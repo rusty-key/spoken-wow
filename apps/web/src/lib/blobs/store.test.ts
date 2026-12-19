@@ -63,6 +63,40 @@ describe("writing to R2", () => {
   });
 });
 
+describe("reading from R2", () => {
+  const unavailable = () =>
+    new Response(
+      `<?xml version="1.0" encoding="UTF-8"?><Error><Code>ServiceUnavailable</Code><Message>Please look at https://www.cloudflarestatus.com for issues or contact customer support.</Message></Error>`,
+      { status: 503 },
+    );
+
+  it("asks again after a connection failure and a 5xx", async () => {
+    const sent = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(unavailable())
+      .mockResolvedValueOnce(new Response("ok", { status: 200, headers: { "content-length": "2" } }));
+    vi.stubGlobal("fetch", sent);
+    await expect(r2Blobs(R2).get("references/x")).resolves.toMatchObject({ size: 2 });
+    expect(sent).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks again after a 5xx to a HEAD", async () => {
+    const sent = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { "content-length": "7" } }));
+    vi.stubGlobal("fetch", sent);
+    await expect(r2Blobs(R2).head("references/x")).resolves.toEqual({ size: 7 });
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
+  it("names the bucket as unavailable, with its error code, when it stays down", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async () => unavailable()));
+    await expect(r2Blobs(R2).get("references/x")).rejects.toThrow(
+      "storage bucket b is unavailable: GET references/x answered HTTP 503 ServiceUnavailable",
+    );
+  });
+});
+
 describe("reading a range", () => {
   const text = async (body: ReadableStream<Uint8Array> | null) => (body ? new Response(body).text() : null);
 
