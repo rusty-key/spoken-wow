@@ -15,10 +15,12 @@ import type { JudgedDifference } from "@/lib/voice-design/difference";
 import type { Against } from "@/lib/voice-design/judging";
 import {
   heldSampleMarks,
+  isTheme,
   JUDGE_KEY,
   JUDGE_NAME,
   JUDGES,
   noteKey,
+  pickedThemes,
   type ClipMark,
   type Design,
   type DirectedTake,
@@ -273,11 +275,17 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     // Read once per card: later changes are this tab's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Only notes and themes still listed: one hidden or summarised away since it was ticked has no box left to untick.
+  const pickedPlayers = design.showings.flatMap((showing) =>
+    showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
+  );
+  const pickedThemeIndexes = pickedThemes(design.feedbackSummary, picked);
   const saved = currentMarks(design);
   const changedMarks = [...new Set([...Object.keys(saved), ...Object.keys(clips)])].filter((key) => saved[key] !== clips[key]).length;
   const unsaved = [
     changedMarks > 0 ? fill(t.unsavedMarks, { n: changedMarks }) : null,
-    picked.size > 0 ? fill(t.unsavedPicked, { n: picked.size }) : null,
+    pickedPlayers.length > 0 ? fill(t.unsavedPicked, { n: pickedPlayers.length }) : null,
+    pickedThemeIndexes.length > 0 ? fill(t.unsavedThemes, { n: pickedThemeIndexes.length }) : null,
     observations.length > 0 ? fill(t.unsavedObservations, { n: observations.length }) : null,
     note.trim() ? t.unsavedNote : null,
   ].filter((part) => part !== null);
@@ -977,9 +985,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     <ul className="vd-review-players" aria-label={t.pickedNotesLabel}>
                       {review.players.map((pick, index) => (
                         <li key={index}>
-                          <span className="vd-tag" data-verdict={pick.verdict}>
-                            {verdictLabel[pick.verdict]}
-                          </span>{" "}
+                          {isTheme(pick) ? (
+                            <span className="bs-label">{pick.theme}</span>
+                          ) : (
+                            <span className="vd-tag" data-verdict={pick.verdict}>
+                              {verdictLabel[pick.verdict]}
+                            </span>
+                          )}{" "}
                           {pick.note}
                         </li>
                       ))}
@@ -1073,11 +1085,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     data-status={value}
                     disabled={busy !== null || (value === "needs-work" && !note.trim())}
                     onClick={async () => {
-                      // Only notes still listed: one hidden since it was ticked has no box left to untick.
-                      const players = design.showings.flatMap((showing) =>
-                        showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
-                      );
-                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, { body: { status: value, note, clips, players, observations: observations.map(toSend) } });
+                      const themes = { summary: design.feedbackSummary?.createdAt, indexes: pickedThemeIndexes };
+                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, {
+                        body: { status: value, note, clips, players: pickedPlayers, themes, observations: observations.map(toSend) },
+                      });
                       if (ok) {
                         setNote("");
                         setPicked(new Set());
