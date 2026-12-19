@@ -31,8 +31,18 @@ describe("verifyGeminiKey", () => {
   });
 });
 
+/** Gemini's streamed answer: the text in two chunks, then the finish and the token counts. */
+const sse = (text: string, finish = "STOP") => {
+  const half = Math.ceil(text.length / 2);
+  const chunks = [
+    { candidates: [{ content: { parts: [{ text: text.slice(0, half) }] } }] },
+    { candidates: [{ content: { parts: [{ text: text.slice(half) }] }, finishReason: finish }], usageMetadata: { thoughtsTokenCount: 900, candidatesTokenCount: 40 } },
+  ];
+  return new Response(chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\r\n\r\n`).join(""), { headers: { "Content-Type": "text/event-stream" } });
+};
+
 const answer = (voices: Record<string, object>) =>
-  Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ voices, rankings: {} }) }] } }] });
+  sse(JSON.stringify({ voices, rankings: {} }));
 const voice = { voice_design_prompt: "A gruff orc.", preview_text: "x".repeat(120) };
 
 describe("blindLabels", () => {
@@ -98,7 +108,7 @@ describe("compareBlind", () => {
     });
     expect(result.voices.A.voice_design_prompt).toBe("A gruff orc.");
     const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`);
+    expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`);
     expect(GEMINI_MODEL).toBe("gemini-3.1-pro-preview");
     expect(init.headers).toMatchObject({ "x-goog-api-key": "k" });
     const body = JSON.parse(String(init.body));
@@ -120,7 +130,7 @@ describe("compareBlind", () => {
   });
 
   it("refuses an answer that is not JSON", async () => {
-    const fetchImpl = vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: "Sure! Here" }] } }] }));
+    const fetchImpl = vi.fn(async () => sse("Sure! Here"));
     await expect(compareBlind({ apiKey: "k", prompt: "p", clips: [{ label: "A", audio: Buffer.from("a") }], fetchImpl })).rejects.toThrow(/JSON/);
   });
 
@@ -149,6 +159,31 @@ describe("compareBlind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
+  it("logs the timing, tokens and finish of each answer", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await compareBlind({ apiKey: "k", prompt: "p", clips: [{ label: "A", audio: Buffer.from("a") }], fetchImpl: vi.fn(async () => answer({ A: voice })) });
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^\[gemini\] answered in .*first text at .*finish STOP, thinking 900 tokens, answer 40 tokens/));
+    log.mockRestore();
+  });
+
+  it("logs the end of an answer cut off by the timeout, to tell a loop from a stall", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"voices": {\n\n\n\n' }] } }] })}\r\n\r\n`));
+      },
+      pull(controller) {
+        controller.error(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+      },
+    });
+    await expect(
+      compareBlind({ apiKey: "k", prompt: "p", clips: [{ label: "A", audio: Buffer.from("a") }], fetchImpl: vi.fn(async () => new Response(body)) }),
+    ).rejects.toThrow("aborted due to timeout");
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/^\[gemini\] cut off after .*finish none.*ends "\{\\"voices\\": \{\\n\\n\\n\\n"$/));
+    error.mockRestore();
+  });
+
   it("asks for no consonant or effect wording, and no fixed ending", () => {
     const prompt = buildPrompt({ race: "troll", gender: "male", flavors: [{ label: "A", npcs: [], measures: null }] });
     expect(prompt).toContain("Never describe consonants or sibilants");
@@ -158,7 +193,7 @@ describe("compareBlind", () => {
 });
 
 const reply = (answer: unknown) =>
-  vi.fn(async (_url: string, _init: RequestInit) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+  vi.fn(async (_url: string, _init: RequestInit) => sse(JSON.stringify(answer)));
 
 const heard = (fetchImpl: ReturnType<typeof reply>, call = 0) =>
   JSON.parse(String(fetchImpl.mock.calls[call][1].body))
@@ -297,7 +332,7 @@ describe("describeReferenceDifference", () => {
 });
 
 describe("writeDirections", () => {
-  const said = (body: object) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] });
+  const said = (body: object) => sse(JSON.stringify(body));
 
   it("sends the prompt and the original, and reads the directed line and its notes", async () => {
     const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) =>

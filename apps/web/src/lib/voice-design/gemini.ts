@@ -119,11 +119,56 @@ Return JSON only:
 }`;
 }
 
-type Candidate = { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+type Usage = { thoughtsTokenCount?: number; candidatesTokenCount?: number; promptTokenCount?: number };
+type Chunk = { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; usageMetadata?: Usage };
 
 /** Gemini answers 429 well before a burst of a few requests; spaced retries get through. */
 const RETRY_DELAYS_MS = [2_000, 6_000];
 const RETRIED = new Set([429, 500, 502, 503, 504]);
+
+const seconds = (from: number) => `${((Date.now() - from) / 1000).toFixed(1)}s`;
+
+/**
+ * The answer read as it streams. A call that runs out of time otherwise leaves nothing to tell a
+ * stall from a long think or an answer looping on itself, so each call logs its timing, tokens
+ * and finish reason, and a cut-off one also the tail of what had come.
+ */
+async function readStream(response: Response, started: number): Promise<string> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let pending = "";
+  let usage: Usage = {};
+  let finish = "none";
+  let firstText: string | null = null;
+  const facts = () =>
+    `headers at ${headersAt}, first text at ${firstText ?? "never"}, finish ${finish}, ` +
+    `thinking ${usage.thoughtsTokenCount ?? "?"} tokens, answer ${usage.candidatesTokenCount ?? "?"} tokens, ${text.length} characters`;
+  const headersAt = seconds(started);
+  try {
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      pending += decoder.decode(chunk.value, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const data = JSON.parse(line.slice(5)) as Chunk;
+        const candidate = data.candidates?.[0];
+        const said = candidate?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+        if (said && firstText === null) firstText = seconds(started);
+        text += said;
+        if (candidate?.finishReason) finish = candidate.finishReason;
+        if (data.usageMetadata) usage = data.usageMetadata;
+      }
+    }
+  } catch (error) {
+    console.error(`[gemini] cut off after ${seconds(started)}: ${facts()}; ends ${JSON.stringify(text.slice(-500))}`);
+    throw error;
+  }
+  console.log(`[gemini] answered in ${seconds(started)}: ${facts()}`);
+  if (finish !== "STOP") console.error(`[gemini] stopped for ${finish}; ends ${JSON.stringify(text.slice(-500))}`);
+  return text;
+}
 
 /**
  * One Gemini call answered in JSON. Retried on rate limits and outages, one request at a time.
@@ -135,24 +180,31 @@ export async function generateJson(
   const fetchImpl = input.fetchImpl ?? globalThis.fetch;
   const sleep = input.sleep ?? ((ms: number) => wait(ms));
   let response: Response | null = null;
+  let started = Date.now();
   for (const delay of [...RETRY_DELAYS_MS, null]) {
-    response = await fetchImpl(`${input.baseUrl ?? GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
-      body: JSON.stringify({
-        contents: [{ parts: input.parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-      }),
-      signal: AbortSignal.timeout(COMPARE_TIMEOUT_MS),
-    });
+    started = Date.now();
+    try {
+      response = await fetchImpl(`${input.baseUrl ?? GEMINI_BASE_URL}/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: input.parts }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        }),
+        signal: AbortSignal.timeout(COMPARE_TIMEOUT_MS),
+      });
+    } catch (error) {
+      console.error(`[gemini] no answer started after ${seconds(started)}`);
+      throw error;
+    }
     if (response.ok || delay === null || !RETRIED.has(response.status)) break;
+    console.error(`[gemini] answered ${response.status} after ${seconds(started)}; trying again`);
     await response.body?.cancel();
     await sleep(delay);
   }
   if (!response!.ok) throw await failure(response!, "Gemini");
 
-  const body = (await response!.json()) as Candidate;
-  const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+  const text = await readStream(response!, started);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
