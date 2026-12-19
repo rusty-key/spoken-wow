@@ -470,7 +470,7 @@ function Bench({
     <ActivityContext.Provider value={activity}>
       <WorkbenchContext.Provider value={context}>
         <PlayerContext.Provider value={player}>
-          <div className="vd-layout">
+          <div className="vd-layout" data-player={playing ? "" : undefined}>
             <VoiceIndex races={raceEntries} running={running} folded={foldedRaces} onToggleRace={toggleRace} onOpen={openSlot} />
             <div className="vd-main">
               <div className="vd-toolbar">
