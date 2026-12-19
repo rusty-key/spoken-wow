@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 
-import { DRAFTING_RULES, parseAspects, REFERENCE_RULE, targetName, targetRule, text, WEIGHTS, type Against, type Difference } from "./judging";
+import { DRAFTING_RULES, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, WEIGHTS, type Against, type Difference } from "./judging";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
@@ -32,8 +32,6 @@ export async function verifyAnthropicKey(key: string, options: ClaudeOptions = {
   }
   return { tier: null };
 }
-
-export type ClaudeDifference = Difference & { fixes: string[] };
 
 type ClaudeDifferenceInput = {
   slot: string;
@@ -186,7 +184,7 @@ export async function askClaudeJson(input: {
 }
 
 /** Malformed aspects and fixes are dropped. */
-export function parseClaudeDifference(raw: string): ClaudeDifference {
+export function parseClaudeDifference(raw: string): Difference {
   const answer = parseJsonAnswer(raw);
   if (!text(answer?.summary)) throw new Error("Claude returned no summary of the difference");
   const aspects = parseAspects(answer!.aspects);
@@ -195,11 +193,11 @@ export function parseClaudeDifference(raw: string): ClaudeDifference {
     note: text(answer!.note),
     wish: text(answer!.wish),
     aspects,
-    fixes: Array.isArray(answer!.fixes) ? (answer!.fixes as unknown[]).map(text).filter(Boolean) : [],
+    fixes: parseFixes(answer!.fixes),
   };
 }
 
-export async function describeDifferenceClaude(input: ClaudeDifferenceInput & { apiKey: string } & ClaudeOptions): Promise<ClaudeDifference> {
+export async function describeDifferenceClaude(input: ClaudeDifferenceInput & { apiKey: string } & ClaudeOptions): Promise<Difference> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (input.image) content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: input.image.toString("base64") } });
   content.push({ type: "text", text: buildClaudeDifferenceText({ ...input, hasImage: input.image !== null }) });

@@ -23,6 +23,8 @@ export type Difference = {
   /** The same point as what the next version should do: the reviewer edits it into the note. */
   wish: string;
   aspects: Aspect[];
+  /** Changes to the version's Voice Design prompt; the reviewer picks which to keep. */
+  fixes: string[];
 };
 
 /**
@@ -50,6 +52,9 @@ export const REFERENCE_RULE = `The game reference is the target: the original ac
 export const targetName = (take?: Against): string => (take === undefined ? LIVE_TARGET : take === "reference" ? REFERENCE_TARGET : `take ${take}`);
 
 export const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** Blank or non-string fixes are dropped. */
+export const parseFixes = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 
 /** A judge's aspects, checked: ones missing a side are dropped, an empty reference or unknown weight left out. */
 export function parseAspects(value: unknown): Aspect[] {
