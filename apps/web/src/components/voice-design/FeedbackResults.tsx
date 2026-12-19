@@ -114,30 +114,12 @@ export default function FeedbackResults({
           <ol className="vd-summary-themes">
             {summary.categories.map((category, index) => {
               const key = themeKey(summary.createdAt, index);
-              const body = (
-                <>
-                  <span className="vd-theme-head">
-                    <span className="vd-theme-name">{category.name}</span>
-                    <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((note) => visible.has(note)).length })}</span>
-                    {/* Tapped to read why on touch, which inside the row's label would tick the theme too. */}
-                    <span
-                      className="vd-tag vd-tip"
-                      data-useful={category.usefulness}
-                      data-tip={category.why}
-                      tabIndex={0}
-                      onClick={(event) => event.preventDefault()}
-                    >
-                      {t[USEFUL[category.usefulness]]}
-                    </span>
-                  </span>
-                  <span className="vd-theme-summary">{category.summary}</span>
-                </>
-              );
+              // The whole row ticks: the box alone is a small target beside a paragraph.
+              const Row = can ? "label" : "div";
               return (
-                <li key={index} data-picked={picked.has(key) || undefined}>
-                  {/* The whole row ticks: the box alone is a small target beside a paragraph. */}
-                  {can ? (
-                    <label className="vd-theme">
+                <li key={index}>
+                  <Row className="vd-theme" data-picked={(can && picked.has(key)) || undefined}>
+                    {can ? (
                       <Checkbox
                         className="vd-pick"
                         aria-label={fill(t.pickThemeFor, { theme: category.name })}
@@ -146,13 +128,25 @@ export default function FeedbackResults({
                         disabled={disabled}
                         onCheckedChange={(on) => onPick(key, on === true)}
                       />
-                      <span className="vd-theme-body">{body}</span>
-                    </label>
-                  ) : (
-                    <div className="vd-theme">
-                      <span className="vd-theme-body">{body}</span>
-                    </div>
-                  )}
+                    ) : null}
+                    <span className="vd-theme-body">
+                      <span className="vd-theme-head">
+                        <span className="vd-theme-name">{category.name}</span>
+                        <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((note) => visible.has(note)).length })}</span>
+                        {/* Tapped to read why on touch, which inside the row's label would tick the theme too. */}
+                        <span
+                          className="vd-tag vd-tip"
+                          data-useful={category.usefulness}
+                          data-tip={category.why}
+                          tabIndex={0}
+                          onClick={(event) => event.preventDefault()}
+                        >
+                          {t[USEFUL[category.usefulness]]}
+                        </span>
+                      </span>
+                      <span className="bs-text vd-theme-summary">{category.summary}</span>
+                    </span>
+                  </Row>
                 </li>
               );
             })}

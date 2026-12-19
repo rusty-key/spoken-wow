@@ -2623,15 +2623,11 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   line-height: 19px;
 }
 .vd-theme {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
   gap: 10px;
   margin: 0 -6px;
   padding: 6px;
   border-radius: 6px;
-}
-.vd-theme:has(.vd-theme-body:only-child) {
-  grid-template-columns: 1fr;
 }
 label.vd-theme {
   cursor: pointer;
@@ -2639,15 +2635,18 @@ label.vd-theme {
 label.vd-theme:hover {
   background: rgba(255, 255, 255, 0.03);
 }
-[data-picked] > .vd-theme {
+.vd-theme[data-picked] {
   background: color-mix(in srgb, var(--bs-gold) 7%, transparent);
 }
 .vd-theme .vd-pick {
+  flex: none;
   align-self: start;
   margin-top: 2px;
 }
 .vd-theme-body {
   display: grid;
+  flex: 1;
+  min-width: 0;
   gap: 2px;
 }
 .vd-theme-head {
@@ -2912,7 +2911,6 @@ label.vd-theme:hover {
 }
 .vd-verdict-row .vd-note-input {
   flex: 1 1 280px;
-  width: auto;
 }
 .vd-verdict-actions {
   display: inline-flex;
