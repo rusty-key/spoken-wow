@@ -60,9 +60,9 @@ export function blobKey(prefix: BlobPrefix, sha256: string): string {
 }
 
 /**
- * A take whose PUT fails has no hash, and its language cannot release. Sending again is safe: the
- * key is the bytes' hash and the PUT never overwrites. fetch rejects with a TypeError when no
- * response came back.
+ * R2 answers 5xx in bursts, and a take whose PUT fails has no hash, or whose GET fails no encoding,
+ * so its language cannot release. Sending again is safe: a read changes nothing, and a PUT's key is
+ * the bytes' hash and it never overwrites. fetch rejects with a TypeError when no response came back.
  */
 async function sendWithRetries(send: () => Promise<Response>): Promise<Response> {
   for (const delay of [1000, 3000]) {
@@ -193,7 +193,7 @@ export function s3Blobs(env: S3Config): BlobStore {
     return length === null ? fail("GET (no Content-Length)", key, res) : Number(length);
   };
   const head = async (key: string) => {
-    const res = await signed(at(key), { method: "HEAD" });
+    const res = await sendWithRetries(() => signed(at(key), { method: "HEAD" }));
     if (res.status === 404) return null;
     if (!res.ok) await fail("HEAD", key, res);
     return { size: await lengthOf(key, res) };
@@ -227,7 +227,7 @@ export function s3Blobs(env: S3Config): BlobStore {
     },
     async get(key, wanted) {
       const range = wanted && ("suffix" in wanted ? `bytes=-${wanted.suffix}` : `bytes=${wanted.start}-${wanted.end ?? ""}`);
-      const res = await signed(at(key), range ? { headers: { range } } : undefined);
+      const res = await sendWithRetries(() => signed(at(key), range ? { headers: { range } } : undefined));
       if (res.status === 404) return null;
       const contentType = res.headers.get("content-type") ?? "application/octet-stream";
       if (res.status === 416) {
