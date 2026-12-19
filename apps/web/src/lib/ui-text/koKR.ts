@@ -3043,7 +3043,7 @@ const koKR: Dictionary = {
     resampleMore: "녹음 옵션 더 보기",
     sampleDirectionLabel: "연기 지시",
     sampleDirectionPlaceholder: "연기 지시, 예: 강한 스코틀랜드 억양",
-    sampleDirectionTitle: "NPC 고유의 연기 지시처럼 녹음하는 모든 대사에 붙습니다. 비워 두면 재생성 때와 같은 방식으로 대사를 들을 수 있습니다.",
+    sampleDirectionTitle: "음성 페이지에서 정한 이 슬롯의 억양으로 시작하며, NPC 고유의 연기 지시처럼 녹음하는 모든 대사에 붙습니다. 비우면 억양 없이 목소리를 들을 수 있습니다.",
     sampleCost: "{model}과 이 언어의 내 설정으로 약 {credits} 크레딧.",
     sampleCostOwn: "{model}과 이 음성 전용 설정으로 약 {credits} 크레딧.",
     sampleSettings: "음성 설정",

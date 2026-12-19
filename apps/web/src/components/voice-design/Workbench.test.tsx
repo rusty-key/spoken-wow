@@ -74,6 +74,7 @@ const slot = (name: string, designs: Design[]): SlotView => ({
   npcs: ["Grunt"],
   reference: null,
   referenceText: null,
+  direction: "",
   candidates: [],
   previewLines: {},
   sampleChars: 300,
@@ -500,7 +501,7 @@ test("the reference clip's text copies, and is voiced in the version beside the 
   await userEvent.click(screen.getByRole("button", { name: "Voice the reference text" }));
   const [url, init] = fetch.mock.calls[0];
   expect(url).toContain("/api/voices/design/orc-male-shady-1/reference-sample");
-  expect(JSON.parse(init!.body as string)).toEqual({});
+  expect(JSON.parse(init!.body as string)).toEqual({ direction: "" });
   expect(await screen.findByRole("button", { name: "Voice the reference text again" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "v1" })).toBeTruthy();
 });

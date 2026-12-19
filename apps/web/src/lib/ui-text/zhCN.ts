@@ -2997,7 +2997,7 @@ const zhCN: Dictionary = {
     resampleMore: "更多配音选项",
     sampleDirectionLabel: "演绎指示",
     sampleDirectionPlaceholder: "演绎指示，例如：浓重的苏格兰口音",
-    sampleDirectionTitle: "像 NPC 自己的演绎指示一样加到每句配音台词上。留空则按重新生成时的方式配音。",
+    sampleDirectionTitle: "初始为语音页为该声音设定的口音，并像 NPC 自己的演绎指示一样加到每句配音台词上。清空即可听到不带口音的声音。",
     sampleCost: "约 {credits} 积分，使用 {model} 和你在该语言的设置。",
     sampleCostOwn: "约 {credits} 积分，使用 {model} 和这个声音的专属设置。",
     sampleSettings: "声音设置",

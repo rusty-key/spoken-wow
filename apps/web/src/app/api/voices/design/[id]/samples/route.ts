@@ -3,11 +3,11 @@ import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { heldOpen } from "@/lib/held-open";
 import { requestPlace } from "@/lib/lang-server";
 import { requireApiKey } from "@/lib/generation/authz";
-import { SettingsError, validateDirection } from "@/lib/generation/settings";
+import { SettingsError } from "@/lib/generation/settings";
 import { lineIndex } from "@/lib/quests/catalogue";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { liveTakes } from "@/lib/voice-design/live";
-import { sampleDesign, type SampleLines } from "@/lib/voice-design/sample";
+import { sampleDesign, sampleDirectionOf, type SampleDirection, type SampleLines } from "@/lib/voice-design/sample";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -26,10 +26,9 @@ export async function POST(request: Request, context: Context) {
     return bad("say which sample line");
   }
   const position = body?.position as number | undefined;
-  const typed = typeof body?.direction === "string" ? body.direction.trim() : "";
-  let direction: string | undefined;
+  let direction: SampleDirection | undefined;
   try {
-    direction = typed ? validateDirection(typed, "direction") : undefined;
+    direction = sampleDirectionOf(body?.direction);
   } catch (error) {
     if (error instanceof SettingsError) return bad(error.message);
     throw error;

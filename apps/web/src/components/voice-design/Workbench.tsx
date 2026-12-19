@@ -34,6 +34,8 @@ export type SlotView = {
   reference: string | null;
   /** What is said in the reference clip: its fish.audio transcript, or null without one. */
   referenceText: string | null;
+  /** The slot's accent direction from the voices page, as typed there; empty without one. */
+  direction: string;
   candidates: string[];
   /** The slot's lines that preview texts were taken from, by text. */
   previewLines: Record<string, { lineId: string; npcName: string; src: string }>;

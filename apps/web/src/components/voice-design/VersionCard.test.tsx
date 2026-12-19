@@ -74,9 +74,9 @@ const context: Workbench = {
 /** A verdict button: the sample lines' marks are named Good too. */
 const verdict = (name: string) => within(screen.getByRole("textbox", { name: "Note" }).closest(".vd-review-form") as HTMLElement).getByRole("button", { name });
 
-const card = (design: Design, over: Partial<Workbench> = {}, pointedVoiceId: string | null = null) => (
+const card = (design: Design, over: Partial<Workbench> = {}, pointedVoiceId: string | null = null, direction = "") => (
   <WorkbenchContext.Provider value={{ ...context, ...over }}>
-    <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design], pointedVoiceId } as unknown as SlotView} newest />
+    <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, direction, reference: null, previewLines: {}, designs: [design], pointedVoiceId } as unknown as SlotView} newest />
   </WorkbenchContext.Provider>
 );
 
@@ -399,7 +399,7 @@ test("takes the tag off the version players heard before, once another is shown"
   const updateDesign = vi.fn();
   render(
     <WorkbenchContext.Provider value={{ ...context, updateDesign }}>
-      <VersionCard design={DESIGN} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [DESIGN, before] } as unknown as SlotView} newest />
+      <VersionCard design={DESIGN} slot={{ name: DESIGN.slot, sampleChars: 0, direction: "", reference: null, previewLines: {}, designs: [DESIGN, before] } as unknown as SlotView} newest />
     </WorkbenchContext.Provider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Show to players" }));
@@ -414,11 +414,11 @@ test("voices the same lines again in one press, and other lines from the button'
 
   await userEvent.click(screen.getByRole("button", { name: "Voice the lines again" }));
   expect(sent()[0]).toContain("/api/voices/design/d1/samples");
-  expect(JSON.parse(String(sent()[1].body))).toEqual({ lines: "same" });
+  expect(JSON.parse(String(sent()[1].body))).toEqual({ lines: "same", direction: "" });
 
   await userEvent.click(screen.getByRole("button", { name: "More ways to voice" }));
   await userEvent.click(await screen.findByRole("button", { name: "Voice other lines" }));
-  expect(JSON.parse(String(sent()[1].body))).toEqual({ lines: "other" });
+  expect(JSON.parse(String(sent()[1].body))).toEqual({ lines: "other", direction: "" });
 });
 
 test("voices one line again, or another line in its place, and keeps the marks on the lines left as they were", async () => {
@@ -432,10 +432,10 @@ test("voices one line again, or another line in its place, and keeps the marks o
   expect(fetchMock).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: /^Voice this line again/ }).textContent).toMatch(/About \d+ credits/);
   await userEvent.click(screen.getByRole("button", { name: /^Voice this line again/ }));
-  expect(sent()).toEqual({ lines: "same", position: 1 });
+  expect(sent()).toEqual({ lines: "same", position: 1, direction: "" });
   await userEvent.click(screen.getByRole("button", { name: "Voice line 1 again" }));
   await userEvent.click(screen.getByRole("button", { name: /^Voice another line here/ }));
-  expect(sent()).toEqual({ lines: "other", position: 0 });
+  expect(sent()).toEqual({ lines: "other", position: 0, direction: "" });
 
   rerender(card({ ...DESIGN, samples: [sample(0, "d"), sample(1, "b"), sample(2, "c")], sampledAt: "2026-11-27T00:00:00Z" }));
   await userEvent.click(verdict("Good"));
@@ -468,6 +468,22 @@ test("voices the lines with a direction typed before pressing, as long as it sta
 
   await userEvent.click(screen.getByRole("button", { name: "Voice the lines again" }));
   expect(sent()).toEqual({ lines: "same", direction: "thick Scottish accent" });
+});
+
+test("starts the direction from the slot's accent, and voices the lines clean once it is cleared", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(card(DESIGN, {}, null, "Scottish accent"));
+  const sent = () => JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body));
+  const field = screen.getByRole("textbox", { name: "Direction" });
+  expect((field as HTMLInputElement).value).toBe("Scottish accent");
+
+  await userEvent.click(screen.getByRole("button", { name: "Voice the lines again" }));
+  expect(sent()).toEqual({ lines: "same", direction: "Scottish accent" });
+
+  await userEvent.clear(field);
+  await userEvent.click(screen.getByRole("button", { name: "Voice the lines again" }));
+  expect(sent()).toEqual({ lines: "same", direction: "" });
 });
 
 test("asks Gemini and Claude what differs, side by side, and adds both findings at once as observations with their opposites as the wish", async () => {
@@ -593,7 +609,7 @@ test("asks what differs between the reference clip and this version's take of it
     <WorkbenchContext.Provider value={context}>
       <VersionCard
         design={design}
-        slot={{ name: design.slot, sampleChars: 0, reference: "/ref.mp3", referenceText: "Walk with the Earth Mother.", previewLines: {}, designs: [design] } as unknown as SlotView}
+        slot={{ name: design.slot, sampleChars: 0, direction: "", reference: "/ref.mp3", referenceText: "Walk with the Earth Mother.", previewLines: {}, designs: [design] } as unknown as SlotView}
         newest
       />
     </WorkbenchContext.Provider>
@@ -636,7 +652,7 @@ test("does not take an observation without a kept fix as the reason for Needs wo
     <WorkbenchContext.Provider value={context}>
       <VersionCard
         design={voiced}
-        slot={{ name: voiced.slot, sampleChars: 0, reference: "/ref.mp3", referenceText: "Walk with the Earth Mother.", previewLines: {}, designs: [voiced] } as unknown as SlotView}
+        slot={{ name: voiced.slot, sampleChars: 0, direction: "", reference: "/ref.mp3", referenceText: "Walk with the Earth Mother.", previewLines: {}, designs: [voiced] } as unknown as SlotView}
         newest
       />
     </WorkbenchContext.Provider>,
@@ -699,7 +715,7 @@ test("goes back from a picked version, but not once players were shown it", () =
   const picked = { ...DESIGN, previews: [], chosenPreview: null, analysis: { picked: true } };
   const withSlot = (design: Design) => (
     <WorkbenchContext.Provider value={context}>
-      <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [design, older] } as unknown as SlotView} newest />
+      <VersionCard design={design} slot={{ name: design.slot, sampleChars: 0, direction: "", reference: null, previewLines: {}, designs: [design, older] } as unknown as SlotView} newest />
     </WorkbenchContext.Provider>
   );
   render(withSlot(picked));
@@ -763,7 +779,7 @@ test("goes back to the version before, after asking, when none of the previews i
   const older = { ...DESIGN, id: "d0", version: 1 };
   render(
     <WorkbenchContext.Provider value={{ ...context, removeDesign }}>
-      <VersionCard design={unsaved} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [unsaved, older] } as unknown as SlotView} newest />
+      <VersionCard design={unsaved} slot={{ name: DESIGN.slot, sampleChars: 0, direction: "", reference: null, previewLines: {}, designs: [unsaved, older] } as unknown as SlotView} newest />
     </WorkbenchContext.Provider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Delete and go back to v1" }));
@@ -782,7 +798,7 @@ test("offers no way back once a preview is saved, or with no version before", ()
   const unsaved = { ...DESIGN, voiceId: null, voiceName: null, holderId: null, chosenPreview: null, samples: [] };
   render(
     <WorkbenchContext.Provider value={context}>
-      <VersionCard design={unsaved} slot={{ name: DESIGN.slot, sampleChars: 0, reference: null, previewLines: {}, designs: [unsaved] } as unknown as SlotView} newest />
+      <VersionCard design={unsaved} slot={{ name: DESIGN.slot, sampleChars: 0, direction: "", reference: null, previewLines: {}, designs: [unsaved] } as unknown as SlotView} newest />
     </WorkbenchContext.Provider>,
   );
   expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();

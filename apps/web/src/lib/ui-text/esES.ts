@@ -3045,7 +3045,7 @@ const esES: Dictionary = {
     resampleMore: "Más opciones de locución",
     sampleDirectionLabel: "Dirección",
     sampleDirectionPlaceholder: "Dirección, p. ej. fuerte acento escocés",
-    sampleDirectionTitle: "Se añade a cada frase locutada, como la dirección propia de un PNJ. Déjala vacía para oír las frases como las locutaría la regeneración.",
+    sampleDirectionTitle: "Empieza con el acento de la voz en la página de Voces y se añade a cada frase locutada, como la dirección propia de un PNJ. Bórrala para oír la voz sin él.",
     sampleCost: "Unos {credits} créditos con {model}, tus ajustes para este idioma.",
     sampleCostOwn: "Unos {credits} créditos con {model}, los ajustes propios de esta voz.",
     sampleSettings: "Ajustes de voz",

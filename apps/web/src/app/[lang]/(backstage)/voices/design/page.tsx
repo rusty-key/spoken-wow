@@ -5,7 +5,9 @@ import BackstagePage from "@/components/backstage/BackstagePage";
 import Workbench, { type GroupView, type SlotView } from "@/components/voice-design/Workbench";
 import { apiKeyStatus } from "@/lib/api-key";
 import type { CorpusLine } from "@/lib/corpus";
+import { bareDirection, directionFor } from "@/lib/generation/narration";
 import { readPreference } from "@/lib/generation/preference";
+import { currentConfig } from "@/lib/generation/settings";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
@@ -50,7 +52,7 @@ export default async function Page({
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
-  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
+  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers, { raceTags }] = await Promise.all([
     slots(lang),
     listDesigns(lang),
     listReferences(lang),
@@ -62,6 +64,7 @@ export default async function Page({
     readPreference(userId, lang),
     listSampleSettings(lang),
     pointersOf(lang, userId),
+    currentConfig(lang),
   ]);
   const [own, ...slotSettings] = await priced([
     { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
@@ -115,6 +118,7 @@ export default async function Page({
       npcs: slotNpcs(own, slot.name),
       reference: referenceUrl(slot.name),
       referenceText: referenceText(references.get(slot.name)),
+      direction: bareDirection(directionFor(slot.name, raceTags) ?? ""),
       candidates,
       sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
       previewLines,

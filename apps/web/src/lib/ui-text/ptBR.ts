@@ -3045,7 +3045,7 @@ const ptBR: Dictionary = {
     resampleMore: "Mais opções de gravação",
     sampleDirectionLabel: "Direção",
     sampleDirectionPlaceholder: "Direção, ex.: sotaque escocês forte",
-    sampleDirectionTitle: "Adicionada a cada fala gravada, como a direção própria de um PNJ. Deixe vazio para ouvir as falas como a regeneração as gravaria.",
+    sampleDirectionTitle: "Começa com o sotaque da voz definido na página Vozes e é adicionada a cada fala gravada, como a direção própria de um PNJ. Apague para ouvir a voz sem ele.",
     sampleCost: "Cerca de {credits} créditos com {model}, suas configurações para este idioma.",
     sampleCostOwn: "Cerca de {credits} créditos com {model}, os ajustes próprios desta voz.",
     sampleSettings: "Ajustes de voz",

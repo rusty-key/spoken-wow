@@ -3048,7 +3048,7 @@ const deDE: Dictionary = {
     resampleMore: "Weitere Optionen zum Vertonen",
     sampleDirectionLabel: "Regieanweisung",
     sampleDirectionPlaceholder: "Regieanweisung, z. B. starker schottischer Akzent",
-    sampleDirectionTitle: "Wird jeder vertonten Zeile mitgegeben, wie die eigene Regieanweisung eines NPCs. Leer lassen, um die Zeilen so zu hören, wie die Neuvertonung sie spricht.",
+    sampleDirectionTitle: "Beginnt mit dem Akzent des Slots von der Stimmen-Seite und geht an jede vertonte Zeile, wie die eigene Regieanweisung eines NPCs. Leeren, um die Stimme ohne ihn zu hören.",
     sampleCost: "Etwa {credits} Credits mit {model}, deinen Einstellungen für diese Sprache.",
     sampleCostOwn: "Etwa {credits} Credits mit {model}, den eigenen Einstellungen dieser Stimme.",
     sampleSettings: "Stimmeinstellungen",
