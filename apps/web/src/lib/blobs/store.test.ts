@@ -63,6 +63,26 @@ describe("writing to R2", () => {
   });
 });
 
+describe("reading from R2", () => {
+  it("asks again after a connection failure and a 5xx", async () => {
+    const sent = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response("<Error><Code>ServiceUnavailable</Code></Error>", { status: 503 }))
+      .mockResolvedValueOnce(new Response("bytes", { status: 200, headers: { "content-length": "5" } }));
+    vi.stubGlobal("fetch", sent);
+    const got = await r2Blobs(R2).get("takes/x");
+    expect(await new Response(got!.body).text()).toBe("bytes");
+    expect(sent).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask again for an object that is not there", async () => {
+    const sent = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", sent);
+    expect(await r2Blobs(R2).get("takes/x")).toBeNull();
+    expect(sent).toHaveBeenCalledOnce();
+  });
+});
+
 describe("reading a range", () => {
   const text = async (body: ReadableStream<Uint8Array> | null) => (body ? new Response(body).text() : null);
 
