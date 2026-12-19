@@ -1,8 +1,7 @@
 /**
- * A JSON answer that may take minutes. Cloudflare answers 524 when the origin sends nothing for
- * 100 seconds, whatever the route's own limit, so the headers go at once and a space every few
- * seconds until the answer is ready. JSON ignores the leading spaces. The status is sent before
- * the work ends, so it is always 200 and a failure is the `error` in the body `fail` makes.
+ * Cloudflare answers 524 when the origin sends nothing for 100 seconds, so a slow answer sends its
+ * headers at once and a space every few seconds; JSON ignores leading spaces. The 200 goes before
+ * the work ends, so a failure is the `error` in the body.
  */
 const HOLD_INTERVAL_MS = 15_000;
 
