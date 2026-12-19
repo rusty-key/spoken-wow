@@ -60,10 +60,14 @@ export function parseReview(body: unknown, design: Pick<Design, "previews" | "sa
     if (!found) continue;
     players.push({ verdict: found.verdict, note: found.note });
   }
-  for (const name of Array.isArray(input.themes) ? input.themes : []) {
-    // Summarised again since it was ticked: the verdict still stands without it.
-    const theme = design.feedbackSummary?.categories.find((category) => category.name === name);
-    if (theme) players.push({ theme: theme.name, note: theme.summary });
+  const themes = (input.themes ?? {}) as { summary?: unknown; indexes?: unknown };
+  const summary = design.feedbackSummary;
+  // Summarised again since they were ticked: the verdict still stands without them.
+  if (summary && themes.summary === summary.createdAt && Array.isArray(themes.indexes)) {
+    for (const index of new Set(themes.indexes)) {
+      const theme = Number.isInteger(index) ? summary.categories[index as number] : undefined;
+      if (theme) players.push({ theme: theme.name, note: theme.summary });
+    }
   }
   const observations = parseObservations(input.observations, design.samples.length);
   return { status: input.status, note, bestPreview: (best as number | null | undefined) ?? null, clips, players, observations, userId };

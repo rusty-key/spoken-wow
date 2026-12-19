@@ -2905,6 +2905,7 @@ const zhTW: Dictionary = {
     unsavedLead: "給出評價後才會儲存：",
     unsavedMarks: "標記 {n}",
     unsavedPicked: "玩家備註 {n}",
+    unsavedThemes: "主題 {n}",
     unsavedObservations: "觀察 {n}",
     unsavedNote: "你的備註",
     hideNoteConfirm: "隱藏這則備註？它的投票仍然計入。",

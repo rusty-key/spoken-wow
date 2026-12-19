@@ -2915,6 +2915,7 @@ const esES: Dictionary = {
     unsavedLead: "Se guarda solo con tu veredicto:",
     unsavedMarks: "marcas {n}",
     unsavedPicked: "notas de jugadores {n}",
+    unsavedThemes: "temas {n}",
     unsavedObservations: "observaciones {n}",
     unsavedNote: "tu nota",
     hideNoteConfirm: "¿Ocultar esta nota? Su voto sigue contando.",

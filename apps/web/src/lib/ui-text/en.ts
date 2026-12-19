@@ -3003,6 +3003,7 @@ export const EN = {
     unsavedLead: "Not saved until you give a verdict:",
     unsavedMarks: "marks {n}",
     unsavedPicked: "player notes {n}",
+    unsavedThemes: "themes {n}",
     unsavedObservations: "observations {n}",
     unsavedNote: "your note",
     hideNoteConfirm: "Hide this note? Its vote still counts.",

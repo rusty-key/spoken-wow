@@ -2867,6 +2867,7 @@ const zhCN: Dictionary = {
     unsavedLead: "给出评价后才会保存：",
     unsavedMarks: "标记 {n}",
     unsavedPicked: "玩家备注 {n}",
+    unsavedThemes: "主题 {n}",
     unsavedObservations: "观察 {n}",
     unsavedNote: "你的备注",
     hideNoteConfirm: "隐藏这条备注？它的投票仍然计入。",

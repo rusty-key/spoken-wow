@@ -2916,6 +2916,7 @@ const frFR: Dictionary = {
     unsavedLead: "Enregistré seulement avec ton verdict :",
     unsavedMarks: "marques {n}",
     unsavedPicked: "notes de joueurs {n}",
+    unsavedThemes: "thèmes {n}",
     unsavedObservations: "observations {n}",
     unsavedNote: "ta note",
     hideNoteConfirm: "Masquer cette note ? Son vote compte toujours.",

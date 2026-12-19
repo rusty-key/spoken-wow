@@ -2918,6 +2918,7 @@ const deDE: Dictionary = {
     unsavedLead: "Erst mit deinem Urteil gespeichert:",
     unsavedMarks: "Markierungen {n}",
     unsavedPicked: "Spielernotizen {n}",
+    unsavedThemes: "Themen {n}",
     unsavedObservations: "Beobachtungen {n}",
     unsavedNote: "deine Notiz",
     hideNoteConfirm: "Diese Notiz ausblenden? Ihre Stimme zählt weiter.",

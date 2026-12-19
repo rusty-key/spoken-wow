@@ -73,7 +73,7 @@ export default function FeedbackResults({
   const notes = notesOf(design.showings);
   const visible = new Set(notes.map(({ key }) => key));
   const themes = summary ? themesOf(summary) : null;
-  const useful = summary ? summary.categories.filter((category) => category.usefulness === "high").map((category) => category.name) : [];
+  const useful = summary ? summary.categories.flatMap((category, index) => (category.usefulness === "high" ? [themeKey(summary.createdAt, index)] : [])) : [];
   const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, themes!, key, note) === "new").length : notes.length;
   return (
     <section className="vd-feedback" aria-label={t.feedbackLabel}>
@@ -104,8 +104,8 @@ export default function FeedbackResults({
                 type="button"
                 className="bs-btn bs-btn-text"
                 title={t.pickUsefulTitle}
-                disabled={disabled || useful.every((name) => picked.has(themeKey(name)))}
-                onClick={() => useful.forEach((name) => onPick(themeKey(name), true))}
+                disabled={disabled || useful.every((key) => picked.has(key))}
+                onClick={() => useful.forEach((key) => onPick(key, true))}
               >
                 {t.pickUseful}
               </button>
@@ -119,9 +119,9 @@ export default function FeedbackResults({
                     className="vd-pick"
                     aria-label={fill(t.pickThemeFor, { theme: category.name })}
                     title={t.pickThemeTitle}
-                    checked={picked.has(themeKey(category.name))}
+                    checked={picked.has(themeKey(summary.createdAt, index))}
                     disabled={disabled}
-                    onCheckedChange={(on) => onPick(themeKey(category.name), on === true)}
+                    onCheckedChange={(on) => onPick(themeKey(summary.createdAt, index), on === true)}
                   />
                 ) : null}{" "}
                 <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>

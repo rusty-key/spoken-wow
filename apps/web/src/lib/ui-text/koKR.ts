@@ -2913,6 +2913,7 @@ const koKR: Dictionary = {
     unsavedLead: "평가를 내려야 저장됩니다:",
     unsavedMarks: "표시 {n}",
     unsavedPicked: "플레이어 메모 {n}",
+    unsavedThemes: "주제 {n}",
     unsavedObservations: "관찰 {n}",
     unsavedNote: "내 메모",
     hideNoteConfirm: "이 메모를 숨길까요? 투표는 계속 집계됩니다.",

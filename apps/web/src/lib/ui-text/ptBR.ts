@@ -2915,6 +2915,7 @@ const ptBR: Dictionary = {
     unsavedLead: "Só é salvo com o seu veredito:",
     unsavedMarks: "marcas {n}",
     unsavedPicked: "notas de jogadores {n}",
+    unsavedThemes: "temas {n}",
     unsavedObservations: "observações {n}",
     unsavedNote: "sua nota",
     hideNoteConfirm: "Ocultar esta nota? O voto continua contando.",

@@ -976,14 +976,35 @@ test("sends the summary's ticked themes with the verdict and shows them under it
   expect(screen.getByRole("checkbox", { name: "Use the theme dislike for the next version" }).getAttribute("aria-checked")).toBe("false");
   await userEvent.click(screen.getByRole("checkbox", { name: "Use the theme deeper for the next version" }));
   await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "less rasp");
+  expect(screen.getByText("themes 1", { exact: false })).toBeTruthy();
   await userEvent.click(verdict("Needs work"));
-  expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).themes).toEqual(["too raspy"]);
+  expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).themes).toEqual({ summary: "2026-11-27T10:00:00Z", indexes: [0] });
 
   const reviewed = { ...DESIGN.reviews[0], id: 2, players: [{ theme: "too raspy", note: "Two players want less rasp." }] };
   rerender(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)], feedbackSummary: summary, reviews: [reviewed] }));
   const verdicts = within(screen.getByRole("list", { name: "Verdicts" }));
   expect(verdicts.getByText("too raspy")).toBeTruthy();
   expect(verdicts.getByText("Two players want less rasp.", { exact: false })).toBeTruthy();
+});
+
+test("forgets a ticked theme once the summary is made again, even under the same name", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const summary = (createdAt: string, text: string) => ({
+    categories: [{ name: "accent", summary: text, usefulness: "high" as const, why: "w", notes: ["7|a:0"] }],
+    read: { "7|a:0": "note 0" },
+    createdByName: "Ann",
+    createdAt,
+  });
+  const { rerender } = render(card({ ...DESIGN, isPublic: true, showings: [notesRound(1)], feedbackSummary: summary("2026-11-27T10:00:00Z", "Three want an accent.") }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Use the theme accent for the next version" }));
+
+  rerender(card({ ...DESIGN, isPublic: true, showings: [notesRound(1)], feedbackSummary: summary("2026-11-28T10:00:00Z", "Two want no accent.") }));
+  expect(screen.getByRole("checkbox", { name: "Use the theme accent for the next version" }).getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByText("themes 1", { exact: false })).toBeNull();
+  await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "accent");
+  await userEvent.click(verdict("Needs work"));
+  expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).themes.indexes).toEqual([]);
 });
 
 test("keeps a ticked note in view when its round is folded", async () => {

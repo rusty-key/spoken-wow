@@ -2916,6 +2916,7 @@ const ruRU: Dictionary = {
     unsavedLead: "Сохранится только вместе с вердиктом:",
     unsavedMarks: "отметки {n}",
     unsavedPicked: "заметки игроков {n}",
+    unsavedThemes: "темы {n}",
     unsavedObservations: "наблюдения {n}",
     unsavedNote: "ваша заметка",
     hideNoteConfirm: "Скрыть эту заметку? Голос всё равно учитывается.",

@@ -25,10 +25,19 @@ describe("parseReview", () => {
     expect(review.players).toEqual([{ verdict: "off", note: "too soft" }]);
   });
 
-  it("keeps the summary's themes picked for the next version, and drops one summarised away since", () => {
-    const summarised = { ...(design as object), feedbackSummary: { categories: [{ name: "too raspy", summary: "31 players want less rasp." }] } } as never;
-    const review = parseReview({ status: "needs-work", note: "less rasp", themes: ["too raspy", "gone"] }, summarised, "u1");
+  const summarised = {
+    ...(design as object),
+    feedbackSummary: { createdAt: "2026-12-19T10:00:00Z", categories: [{ name: "too raspy", summary: "31 players want less rasp." }, { name: "too raspy", summary: "2 like the rasp." }] },
+  } as never;
+
+  it("keeps the summary's themes picked for the next version, each once", () => {
+    const review = parseReview({ status: "needs-work", note: "less rasp", themes: { summary: "2026-12-19T10:00:00Z", indexes: [0, 0, 7, "1"] } }, summarised, "u1");
     expect(review.players).toEqual([{ theme: "too raspy", note: "31 players want less rasp." }]);
+  });
+
+  it("drops themes picked on a summary made again since, and keeps the verdict", () => {
+    const review = parseReview({ status: "needs-work", note: "less rasp", themes: { summary: "2026-12-18T10:00:00Z", indexes: [0] } }, summarised, "u1");
+    expect(review.players).toEqual([]);
   });
 
   it("keeps What's different's findings apart from the reviewer's own note", () => {
