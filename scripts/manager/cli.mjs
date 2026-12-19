@@ -57,7 +57,10 @@ try {
     const cacheFile = join(DIST, ".manager-hashes.json");
     const cache = loadHashCache(cacheFile);
     try {
-      await publishFromEnv({ packs: managerFolders(), distDir: DIST, cache, dryRun, onlyPresent, allowRemovals });
+      await publishFromEnv({
+        packs: managerFolders(), distDir: DIST, cache, dryRun, onlyPresent, allowRemovals,
+        autoNotes: process.env.AUTO_RELEASE_NOTES === "1",
+      });
     } finally {
       // Without dist/ there is nothing to cache, and the write would hide publish's own error.
       if (existsSync(DIST)) saveHashCache(cacheFile, cache);

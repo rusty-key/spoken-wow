@@ -164,13 +164,13 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
 
   const ours = ownRun(view, lang);
 
-  async function release(section: ReleaseSection, bump: ReleaseBump, notes: string) {
+  async function release(section: ReleaseSection, bump: ReleaseBump) {
     setPressing(true);
     setError(null);
     const response = await fetch(withLang(place, `/api/releases`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ section, bump, notes }),
+      body: JSON.stringify({ section, bump }),
     }).catch(() => null);
     let refused: string | null = null;
     if (!response) refused = "Could not reach the server.";
@@ -261,7 +261,7 @@ function Panel({ lang, initial, icons }: { lang: Lang; initial: ReleaseView; ico
             }
             waitingFor={running && ours?.section !== section ? holdUp : null}
             bumpable={view.onDroplet}
-            onRelease={(bump, notes) => void release(section, bump, notes)}
+            onRelease={(bump) => void release(section, bump)}
           />
         ))}
       </div>
@@ -305,7 +305,7 @@ function SectionCard({
   waitingFor: string | null;
   /** Whether the review may offer patch, minor and major (ReleaseView.onDroplet). */
   bumpable: boolean;
-  onRelease: (bump: ReleaseBump, notes: string) => void;
+  onRelease: (bump: ReleaseBump) => void;
 }) {
   const t = useUiText();
   const date = useLocalDates();

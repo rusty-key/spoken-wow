@@ -580,6 +580,66 @@ test("a release's notes are in index-v2.json with the rev they describe, and not
   assert.equal(indexV2(store).packs[folder].notes, undefined);
 });
 
+test("automatic notes describe the actual voice and text delta against the live pack", async () => {
+  const store = memoryStore();
+  const folder = packs[0].folder;
+  const files = {
+    [`${folder}.toc`]: toc("1.0.0"),
+    "Sounds/unchanged.ogg": "same",
+    "Sounds/revoiced.ogg": "old take",
+    "generated/line_text_table.lua": 'Pack.LineTextByFileName = {\n\t["12-accept"] = "Old wording",\n\t["13-accept"] = "Untouched wording"\n}',
+    "generated/esES/npc_name_lookups.lua": 'Pack.Names = {\n\t[2] = "Old name"\n}',
+  };
+  await run(store, dist({ ...files, "Sounds/removed.ogg": "removed take" }));
+  const next = dist({
+    ...files,
+    "Sounds/revoiced.ogg": "new take",
+    "Sounds/new/01.ogg": "first sentence",
+    "Sounds/new/02.ogg": "second sentence",
+    "generated/line_text_table.lua": files["generated/line_text_table.lua"].replace("Old wording", "New wording"),
+    "generated/esES/npc_name_lookups.lua": files["generated/esES/npc_name_lookups.lua"].replace("Old name", "Corrected name"),
+  });
+  await run(store, next, { autoNotes: true, bump: "patch", now: later });
+  const notes = indexV2(store).packs[folder].notes;
+  assert.match(notes, /Added voice: 1/);
+  assert.match(notes, /Updated voice: 1/);
+  assert.match(notes, /Removed voice: 1/);
+  assert.match(notes, /Quest 12, accept «New wording»/);
+  assert.match(notes, /Updated NPC name · 2 «Corrected name»/);
+  assert.doesNotMatch(notes, /untouched|unchanged|Old wording|Old name|Pack information/i);
+  assert.equal(index(store).packs[folder].notes, undefined);
+  await run(store, next, { autoNotes: true, bump: "patch", now: new Date(later.getTime() + 60_000) });
+  assert.equal(indexV2(store).packs[folder].notes, notes);
+});
+
+test("a text-only release gets notes even when the audio is unchanged", async () => {
+  const store = memoryStore();
+  const files = {
+    [`${packs[0].folder}.toc`]: toc("1.0.0"),
+    "Sounds/42.ogg": "same audio",
+  };
+  const pack = (text) => dist({
+    ...files,
+    "Data/Sounds.lua": `pack = {\n\t[42] = { file = "42", len = 2, text = "${text}" },\n}`,
+  });
+  await run(store, pack("Old text"));
+  await run(store, pack("Corrected text"), { autoNotes: true, now: later });
+  const notes = indexV2(store).packs[packs[0].folder].notes;
+  assert.match(notes, /Updated text: 1/);
+  assert.match(notes, /42 «Corrected text»/);
+  assert.doesNotMatch(notes, /voice|Old text/);
+});
+
+test("automatic notes keep full counts when the channel's text limit trims details", async () => {
+  const store = memoryStore();
+  const files = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`Sounds/${i}.ogg`, "voice"]));
+  await run(store, dist({ [`${packs[0].folder}.toc`]: toc("1.0.0"), ...files }), { autoNotes: true });
+  const notes = indexV2(store).packs[packs[0].folder].notes;
+  assert.ok(notes.length <= 5000);
+  assert.match(notes, /Added voice: 600/);
+  assert.match(notes, /\d+ more changes included in the counts above\.$/);
+});
+
 test("a publish that finds index.json behind index-v2.json brings it up to date", async () => {
   const store = memoryStore();
   const d = dist({ "SpokenPlacesAudio_deDE.toc": "toc", "s/1.ogg": "one" });
@@ -639,10 +699,14 @@ test("a staged publish leaves both indexes as they were, with its manifest and b
 
 test("a staged release carries its notes into what promoting lists", async () => {
   const store = memoryStore();
-  const out = await stage(store, { "s/1.ogg": "eins" }, { notes: "Erste Version" });
-  assert.equal(out.staged.packs[stimmenFolder].notes, "Erste Version");
+  const out = await stage(store, {
+    "Sounds/s/1.ogg": "eins",
+    "Data/Sounds.lua": 'pack = {\n\t[1] = { file = "s\\\\1", len = 2, text = "Erste Stimme" },\n}',
+  }, { autoNotes: true });
+  const notes = out.staged.packs[stimmenFolder].notes;
+  assert.match(notes, /Added voice · s\/1 «Erste Stimme»/);
   await promoting(store, out.staged);
-  assert.equal(indexV2(store).packs[stimmenFolder].notes, "Erste Version");
+  assert.equal(indexV2(store).packs[stimmenFolder].notes, notes);
 });
 
 test("a staged publish of nothing new stages nothing", async () => {
