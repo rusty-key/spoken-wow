@@ -34,7 +34,7 @@ function parseObservations(value: unknown, samples: number): Observation[] {
   });
 }
 
-export function parseReview(body: unknown, design: Pick<Design, "previews" | "samples" | "showings">, userId: string): NewReview {
+export function parseReview(body: unknown, design: Pick<Design, "previews" | "samples" | "showings" | "feedbackSummary">, userId: string): NewReview {
   const input = (body ?? {}) as Record<string, unknown>;
   if (input.status !== "good" && input.status !== "needs-work") throw new DesignError("a verdict is good or needs-work", 400);
   const note = typeof input.note === "string" ? input.note.trim() : "";
@@ -59,6 +59,11 @@ export function parseReview(body: unknown, design: Pick<Design, "previews" | "sa
     // Hidden since it was ticked, by this reviewer or another: the verdict still stands without it.
     if (!found) continue;
     players.push({ verdict: found.verdict, note: found.note });
+  }
+  for (const name of Array.isArray(input.themes) ? input.themes : []) {
+    // Summarised again since it was ticked: the verdict still stands without it.
+    const theme = design.feedbackSummary?.categories.find((category) => category.name === name);
+    if (theme) players.push({ theme: theme.name, note: theme.summary });
   }
   const observations = parseObservations(input.observations, design.samples.length);
   return { status: input.status, note, bestPreview: (best as number | null | undefined) ?? null, clips, players, observations, userId };

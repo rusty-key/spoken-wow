@@ -11,7 +11,7 @@ import { failure } from "@/lib/voices/elevenlabs";
 
 import { sameWords } from "./directions-text";
 import { DRAFTING_RULES, parseAspects, REFERENCE_RULE, targetName, targetRule, text, type Difference } from "./judging";
-import { JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
+import { isTheme, JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -294,7 +294,13 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
   if (entry.reviews.length === 0) lines.push("  - not reviewed");
   for (const review of entry.reviews) {
     lines.push(`  - verdict ${review.status}. Reviewer's note: ${review.note ? `"${review.note}" [${state}]` : "(none)"}`);
-    for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`);
+    for (const pick of review.players) {
+      lines.push(
+        isTheme(pick)
+          ? `    Players' theme the reviewer chose to act on [${state}]: "${pick.theme}: ${pick.note}"`
+          : `    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`,
+      );
+    }
     for (const seen of review.observations) {
       const against =
         seen.against === undefined
@@ -341,7 +347,7 @@ export function buildRevisePrompt(input: ReviseInput): string {
   return `You are a casting director revising a designed voice for ${input.slot} (World of Warcraft NPCs; who uses it: ${input.archetype || "(unknown)"}).
 ${v}'s verdict: ${input.status}.
 
-History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the take it was compared with, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than that take, which is usually what the reviewer wants fixed).
+History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes and themes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the take it was compared with, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than that take, which is usually what the reviewer wants fixed).
 ${input.history.flatMap((entry) => historyLines(entry, input.version)).join("\n")}
 
 How to use the history:

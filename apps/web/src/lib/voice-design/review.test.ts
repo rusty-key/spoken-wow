@@ -25,6 +25,12 @@ describe("parseReview", () => {
     expect(review.players).toEqual([{ verdict: "off", note: "too soft" }]);
   });
 
+  it("keeps the summary's themes picked for the next version, and drops one summarised away since", () => {
+    const summarised = { ...(design as object), feedbackSummary: { categories: [{ name: "too raspy", summary: "31 players want less rasp." }] } } as never;
+    const review = parseReview({ status: "needs-work", note: "less rasp", themes: ["too raspy", "gone"] }, summarised, "u1");
+    expect(review.players).toEqual([{ theme: "too raspy", note: "31 players want less rasp." }]);
+  });
+
   it("keeps What's different's findings apart from the reviewer's own note", () => {
     const review = parseReview(
       {

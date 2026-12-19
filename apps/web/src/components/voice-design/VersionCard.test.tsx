@@ -956,6 +956,36 @@ test("counts only the notes still shown under a theme, once one is hidden", () =
   expect(within(screen.getByRole("region", { name: "Summary of players' notes" })).getByText("Notes: 2")).toBeTruthy();
 });
 
+test("sends the summary's ticked themes with the verdict and shows them under it", async () => {
+  const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
+  vi.stubGlobal("fetch", fetchMock);
+  const summary = {
+    categories: [
+      { name: "too raspy", summary: "Two players want less rasp.", usefulness: "high" as const, why: "w", notes: ["7|a:0", "7|a:1"] },
+      { name: "deeper", summary: "One wants it deeper.", usefulness: "high" as const, why: "w", notes: [] },
+      { name: "dislike", summary: "One dislikes it.", usefulness: "low" as const, why: "w", notes: [] },
+    ],
+    read: { "7|a:0": "note 0", "7|a:1": "note 1" },
+    createdByName: "Ann",
+    createdAt: "2026-11-27T10:00:00Z",
+  };
+  const { rerender } = render(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)], feedbackSummary: summary }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Use the useful themes" }));
+  expect(screen.getByRole("checkbox", { name: "Use the theme too raspy for the next version" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: "Use the theme dislike for the next version" }).getAttribute("aria-checked")).toBe("false");
+  await userEvent.click(screen.getByRole("checkbox", { name: "Use the theme deeper for the next version" }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "less rasp");
+  await userEvent.click(verdict("Needs work"));
+  expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).themes).toEqual(["too raspy"]);
+
+  const reviewed = { ...DESIGN.reviews[0], id: 2, players: [{ theme: "too raspy", note: "Two players want less rasp." }] };
+  rerender(card({ ...DESIGN, isPublic: true, showings: [notesRound(2)], feedbackSummary: summary, reviews: [reviewed] }));
+  const verdicts = within(screen.getByRole("list", { name: "Verdicts" }));
+  expect(verdicts.getByText("too raspy")).toBeTruthy();
+  expect(verdicts.getByText("Two players want less rasp.", { exact: false })).toBeTruthy();
+});
+
 test("keeps a ticked note in view when its round is folded", async () => {
   render(card({ ...DESIGN, isPublic: true, showings: [notesRound(5)] }));
   await userEvent.click(screen.getByRole("button", { name: "Show all 5 notes" }));

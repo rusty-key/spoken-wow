@@ -154,8 +154,16 @@ export type FeedbackSummary = {
   createdAt: string;
 };
 
-/** A player's note a reviewer picked to act on, as it read when picked. */
-export type PlayerNote = { verdict: Verdict; note: string };
+/**
+ * What players said that a reviewer picked to act on, as it read when picked: one player's note, or
+ * a theme of the summary with its summary as the note.
+ */
+export type PlayerNote = { verdict: Verdict; note: string } | { theme: string; note: string };
+
+export const isTheme = (pick: PlayerNote): pick is Extract<PlayerNote, { theme: string }> => "theme" in pick;
+
+/** What a summary theme is named by across the page and the verdict's picks. */
+export const themeKey = (name: string) => `theme|${name}`;
 
 /** Who compared the takes in What's different: Gemini listens, Claude reads a picture and numbers. */
 export type Judge = "gemini" | "claude";

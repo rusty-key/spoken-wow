@@ -214,6 +214,7 @@ describe("reviseVoice", () => {
           players: [
             { verdict: "off" as const, note: "sounds like a normal human" },
             { verdict: "fits" as const, note: "perfect gruffness" },
+            { theme: "too raspy", note: "31 players want less rasp." },
           ],
         },
       ],
@@ -235,7 +236,7 @@ describe("reviseVoice", () => {
 
   it("tells Gemini every version's notes, the siblings' notes and the old prompt", () => {
     const text = buildRevisePrompt({ ...input, hasReference: true, hasLive: true });
-    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
+    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Players' theme the reviewer chose to act on [open]: \"too raspy: 31 players want less rasp.\"", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
       expect(text).toContain(part);
     }
     // An old version's prompt is cut short; the one revised is given whole.

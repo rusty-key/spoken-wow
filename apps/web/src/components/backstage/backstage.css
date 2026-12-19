@@ -2601,6 +2601,19 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-summary-themes .bs-text {
   margin: 2px 0 0;
 }
+.vd-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.vd-summary-head .vd-muted {
+  margin: 0;
+}
+.vd-summary-themes .vd-pick {
+  vertical-align: middle;
+}
 .vd-tag[data-useful="high"] {
   background: color-mix(in srgb, var(--bs-green) 14%, transparent);
   color: var(--bs-green-text);

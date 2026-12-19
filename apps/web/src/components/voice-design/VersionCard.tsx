@@ -15,10 +15,12 @@ import type { JudgedDifference } from "@/lib/voice-design/difference";
 import type { Against } from "@/lib/voice-design/judging";
 import {
   heldSampleMarks,
+  isTheme,
   JUDGE_KEY,
   JUDGE_NAME,
   JUDGES,
   noteKey,
+  themeKey,
   type ClipMark,
   type Design,
   type DirectedTake,
@@ -967,9 +969,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     <ul className="vd-review-players" aria-label={t.pickedNotesLabel}>
                       {review.players.map((pick, index) => (
                         <li key={index}>
-                          <span className="vd-tag" data-verdict={pick.verdict}>
-                            {verdictLabel[pick.verdict]}
-                          </span>{" "}
+                          {isTheme(pick) ? (
+                            <span className="bs-label">{pick.theme}</span>
+                          ) : (
+                            <span className="vd-tag" data-verdict={pick.verdict}>
+                              {verdictLabel[pick.verdict]}
+                            </span>
+                          )}{" "}
                           {pick.note}
                         </li>
                       ))}
@@ -1067,7 +1073,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       const players = design.showings.flatMap((showing) =>
                         showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
                       );
-                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, { body: { status: value, note, clips, players, observations: observations.map(toSend) } });
+                      const themes = (design.feedbackSummary?.categories ?? []).filter((category) => picked.has(themeKey(category.name))).map((category) => category.name);
+                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, {
+                        body: { status: value, note, clips, players, themes, observations: observations.map(toSend) },
+                      });
                       if (ok) {
                         setNote("");
                         setPicked(new Set());
