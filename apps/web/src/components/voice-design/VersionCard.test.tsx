@@ -621,6 +621,33 @@ test("asks what differs between the reference clip and this version's take of it
   expect(screen.queryByRole("list", { name: "Observations" })).toBeNull();
 });
 
+test("does not take an observation without a kept fix as the reason for Needs work", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ difference: { by: "gemini", summary: "Lighter.", note: "lighter than the game reference", wish: "heavier", aspects: [], fixes: [] } }),
+    ),
+  );
+  const voiced = { ...DESIGN, referenceSample: { sha256: "r".repeat(64), text: "Walk with the Earth Mother.", characters: 27, credits: 27, voicedAt: "2026-11-27T00:00:00Z" } };
+  render(
+    <WorkbenchContext.Provider value={context}>
+      <VersionCard
+        design={voiced}
+        slot={{ name: voiced.slot, sampleChars: 0, reference: "/ref.mp3", referenceText: "Walk with the Earth Mother.", previewLines: {}, designs: [voiced] } as unknown as SlotView}
+        newest
+      />
+    </WorkbenchContext.Provider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  await screen.findByRole("region", { name: "Gemini heard" });
+  await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
+  // Adding fills the note with the wish; without it the observation only says how the take sounds.
+  await userEvent.clear(screen.getByRole("textbox", { name: "Note" }));
+  expect(within(screen.getByRole("list", { name: "Observations" })).getByText("lighter than the game reference")).toBeTruthy();
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("Needs work takes a note, or a ticked theme or player note.")).toBeTruthy();
+});
+
 test("drops the observations added to a review when the lines are voiced again", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"
@@ -995,6 +1022,18 @@ test("sends the summary's ticked themes with the verdict and shows them under it
   expect(verdicts.getByText("Two players want less rasp.", { exact: false })).toBeTruthy();
 });
 
+test("shows why a theme is useful without ticking it", async () => {
+  const summary = {
+    categories: [{ name: "too raspy", summary: "Two players want less rasp.", usefulness: "high" as const, why: "Names what to change", notes: [] }],
+    read: {},
+    createdByName: "Ann",
+    createdAt: "2026-11-27T10:00:00Z",
+  };
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(1)], feedbackSummary: summary }));
+  await userEvent.click(within(screen.getByRole("region", { name: "Summary of players' notes" })).getByText("Useful"));
+  expect(screen.getByRole("checkbox", { name: "Use the theme too raspy for the next version" }).getAttribute("aria-checked")).toBe("false");
+});
+
 test("forgets a ticked theme once the summary is made again, even under the same name", async () => {
   const fetchMock = vi.fn(async () => Response.json({ design: DESIGN }));
   vi.stubGlobal("fetch", fetchMock);
@@ -1053,11 +1092,27 @@ test("asks for a note before Needs work, and says what goes with the verdict unt
   render(card(DESIGN));
   expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
   expect((verdict("Good") as HTMLButtonElement).disabled).toBe(false);
-  expect(screen.queryByText(/Not saved until you give a verdict/)).toBeNull();
+  expect(screen.getByText("Needs work takes a note, or a ticked theme or player note.")).toBeTruthy();
+  expect(screen.queryByText(/Goes with your verdict/)).toBeNull();
 
   await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "too noble");
   expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(false);
-  expect(screen.getByText("Not saved until you give a verdict: your note")).toBeTruthy();
+  expect(screen.getByText("Goes with your verdict: your note")).toBeTruthy();
+  expect(screen.queryByText(/Needs work takes a note/)).toBeNull();
+});
+
+test("takes a ticked theme as the reason for Needs work, without a note", async () => {
+  const summary = {
+    categories: [{ name: "too raspy", summary: "Two players want less rasp.", usefulness: "high" as const, why: "w", notes: ["7|a:0"] }],
+    read: { "7|a:0": "note 0" },
+    createdByName: "Ann",
+    createdAt: "2026-11-27T10:00:00Z",
+  };
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(1)], feedbackSummary: summary }));
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
+  await userEvent.click(screen.getByText("Two players want less rasp."));
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByText("Goes with your verdict: themes 1")).toBeTruthy();
 });
 
 test("keeps a review in progress through a reload, but not onto a newer verdict", async () => {
