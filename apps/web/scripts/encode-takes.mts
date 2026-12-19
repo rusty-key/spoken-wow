@@ -72,12 +72,13 @@ for (const source of sources) {
     found += count;
     if (dryRun) continue;
     const bar = progress("encoded", count);
-    // 500 at a time, the ones that failed before last: once a round tries none that had not, every
-    // take has had its turn.
+    // 500 at a time, the ones that failed before last. Once a round tries none that had not and
+    // encodes none, every take has had its turn: a rerun after an outage finds only takes that
+    // failed before, and goes on while they encode.
     for (;;) {
       const round = await encodeMissingForPack(source, lang, teamId, BUDGET_MS, ahead?.profile, jobs, () => bar.add(1));
       encoded += round.encoded;
-      if (round.fresh === 0) break;
+      if (round.fresh === 0 && round.encoded === 0) break;
     }
     bar.end();
   }
