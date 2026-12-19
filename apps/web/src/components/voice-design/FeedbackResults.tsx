@@ -113,7 +113,7 @@ export default function FeedbackResults({
           </div>
           <ol className="vd-summary-themes">
             {summary.categories.map((category, index) => (
-              <li key={index}>
+              <li key={index} className="vd-theme">
                 {can ? (
                   <Checkbox
                     className="vd-pick"
@@ -123,12 +123,17 @@ export default function FeedbackResults({
                     disabled={disabled}
                     onCheckedChange={(on) => onPick(themeKey(summary.createdAt, index), on === true)}
                   />
-                ) : null}{" "}
-                <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
-                  {t[USEFUL[category.usefulness]]}
-                </span>{" "}
-                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((key) => visible.has(key)).length })}</span>
-                <p className="bs-text">{category.summary}</p>
+                ) : null}
+                <div className="vd-theme-body">
+                  <p className="vd-theme-head">
+                    <span className="vd-theme-name">{category.name}</span>
+                    <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
+                      {t[USEFUL[category.usefulness]]}
+                    </span>
+                    <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((key) => visible.has(key)).length })}</span>
+                  </p>
+                  <p className="vd-theme-text">{category.summary}</p>
+                </div>
               </li>
             ))}
           </ol>

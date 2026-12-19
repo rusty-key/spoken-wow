@@ -2606,24 +2606,22 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   align-items: center;
   gap: 6px 12px;
 }
+.vd-feedback-head .bs-label {
+  margin: 0;
+}
 .vd-summary {
   display: grid;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: 10px;
+  padding: 10px 12px 12px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
 }
 .vd-summary-themes {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
-  line-height: 19px;
-}
-.vd-summary-themes .bs-text {
-  margin: 2px 0 0;
 }
 .vd-summary-head {
   display: flex;
@@ -2635,8 +2633,42 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-summary-head .vd-muted {
   margin: 0;
 }
-.vd-summary-themes .vd-pick {
-  vertical-align: middle;
+/* The checkbox is a flex box, so in inline text it took a line of its own above its theme. */
+.vd-theme {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.vd-theme > .vd-pick {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.vd-theme-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.vd-theme-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+}
+.vd-theme-name {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.vd-theme-text {
+  max-width: 75ch;
+  margin: 0;
+  color: var(--bs-text-2);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
 }
 .vd-tag[data-useful="high"] {
   background: color-mix(in srgb, var(--bs-green) 14%, transparent);
@@ -2985,10 +3017,17 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   margin: 2px 0 8px;
   font-size: 12px;
 }
+/* Takes a first line's height, so it sits level with the words beside it, not below them; the press area stays 28px. */
 .vd-review-remove {
   width: 28px;
   height: 28px;
-  align-self: center;
+  align-self: flex-start;
+  margin-block: -4.5px;
+}
+/* After an observation's words, not on a line of its own below them. */
+.vd-observations .vd-review-remove {
+  display: inline-grid;
+  vertical-align: middle;
 }
 .vd-revise-all {
   display: flex;
