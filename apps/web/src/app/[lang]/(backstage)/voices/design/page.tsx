@@ -20,7 +20,7 @@ import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from 
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
 import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { forViewer, sentDesigns } from "@/lib/voice-design/sent";
-import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
+import { listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
@@ -50,10 +50,9 @@ export default async function Page({
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
+  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
     slots(lang),
     listDesigns(lang),
-    latestAnalyses(lang),
     listReferences(lang),
     corpus(lang),
     lineIndex(lang),
@@ -124,11 +123,7 @@ export default async function Page({
       pointedVoiceId: pointers.get(slot.name) ?? null,
     };
   };
-  const groups: GroupView[] = slotGroups(all).map((group) => ({
-    ...group,
-    analysis: analyses.get(group.group) ?? null,
-    slots: group.slots.map(view),
-  }));
+  const groups: GroupView[] = slotGroups(all).map((group) => ({ ...group, slots: group.slots.map(view) }));
 
   return (
     <BackstagePage title={fill(t.title, { lang: langName(lang) })} description={t.lede} back={{ href: "/voices", label: ui.menu.voices }} width="wide">

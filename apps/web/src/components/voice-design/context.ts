@@ -45,7 +45,6 @@ export type Workbench = {
   setRemixSettings: (settings: RemixSettings) => void;
   /** `live` holds the live takes of lines the design was just voiced on. */
   updateDesign: (designs: Design | Design[], live?: Record<string, string>) => void;
-  updateAnalysis: (analysis: Analysis) => void;
   /** Drops a deleted version from its slot, so the one before is the slot's newest again. */
   removeDesign: (design: Design) => void;
   /** The slot's voice for the viewer's account is now this one. */

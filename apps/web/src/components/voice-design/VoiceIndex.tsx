@@ -19,7 +19,7 @@ export type RaceEntry = { race: string; label: string; slots: IndexSlot[] };
 
 export const raceAnchor = (race: string) => `race-${race}`;
 
-const slotAnchor = (slot: string) => `slot-${slot}`;
+export const slotAnchor = (slot: string) => `slot-${slot}`;
 
 function Spinner({ label }: { label: string }) {
   return (
@@ -30,7 +30,7 @@ function Spinner({ label }: { label: string }) {
   );
 }
 
-function FoldToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+export function FoldToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
   return (
     <button type="button" className="vd-fold-toggle vd-index-toggle" aria-expanded={open} aria-label={label} title={label} onClick={onClick}>
       <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />
@@ -38,44 +38,55 @@ function FoldToggle({ open, label, onClick }: { open: boolean; label: string; on
   );
 }
 
-/** The race being read is marked, so the list also says where on the page the reader is. */
+type Reading = { race: string | null; slot: string | null };
+
+/**
+ * The race and voice being read are marked, so the list also says where on the page the reader
+ * is. A race folded here is folded on the page too: the list mirrors it.
+ */
 export default memo(function VoiceIndex({
   races,
   running,
+  folded,
+  onToggleRace,
   onOpen,
 }: {
   races: RaceEntry[];
   running: Running[];
+  folded: ReadonlySet<string>;
+  onToggleRace: (race: string, fold: boolean) => void;
   onOpen: (slot: string) => void;
 }) {
   const t = useUiText().voiceDesign;
-  const [current, setCurrent] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const toggleRace = (race: string) =>
-    setCollapsed((was) => {
-      const next = new Set(was);
-      if (!next.delete(race)) next.add(race);
-      return next;
-    });
+  const [current, setCurrent] = useState<Reading>({ race: null, slot: null });
   const nav = useRef<HTMLElement>(null);
   const label = donenessLabels(t);
   const busy = new Set(running.flatMap((job) => job.slots));
 
-  const order = races.map((entry) => entry.race).join("\n");
+  // A folded race's voices are not on the page, so they cannot be the one being read.
+  const order = races.map((entry) => [entry.race, ...(folded.has(entry.race) ? [] : entry.slots.map((slot) => slot.name))].join("\t")).join("\n");
   useEffect(() => {
-    const names = order ? order.split("\n") : [];
+    const entries = order ? order.split("\n").map((line) => line.split("\t")) : [];
     let frame = 0;
-    // The race being read is the last whose heading has passed the top third of the window, or
-    // the first race while none has: at the top of the page that is the one coming up.
+    // What is being read is the last heading to pass the top third of the window, or the first
+    // race while none has: at the top of the page that is the one coming up.
     const update = () => {
       frame = 0;
       const line = window.innerHeight / 3;
-      let reading = names[0] ?? null;
-      for (const race of names) {
-        const heading = document.getElementById(raceAnchor(race));
-        if (heading && heading.getBoundingClientRect().top <= line) reading = race;
+      const passed = (id: string) => {
+        const element = document.getElementById(id);
+        return element !== null && element.getBoundingClientRect().top <= line;
+      };
+      let reading: Reading = { race: entries[0]?.[0] ?? null, slot: null };
+      for (const [race, ...slots] of entries) {
+        if (!passed(raceAnchor(race))) break;
+        reading = { race, slot: null };
+        for (const slot of slots) {
+          if (!passed(slotAnchor(slot))) break;
+          reading = { race, slot };
+        }
       }
-      setCurrent(reading);
+      setCurrent((was) => (was.race === reading.race && was.slot === reading.slot ? was : reading));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -90,12 +101,19 @@ export default memo(function VoiceIndex({
     };
   }, [order]);
 
-  // On a narrow screen the index is a strip wider than the window: keep the marked race on it.
+  // The index scrolls on its own, as a strip wider than a narrow window or a rail taller than a
+  // wide one: keep what is marked on it.
   useEffect(() => {
-    const strip = nav.current;
-    const link = strip?.querySelector<HTMLElement>('.vd-index-race > .vd-index-row > [aria-current="location"]');
-    if (!strip || !link || strip.scrollWidth <= strip.clientWidth) return;
-    strip.scrollLeft = link.offsetLeft - (strip.clientWidth - link.offsetWidth) / 2;
+    const index = nav.current;
+    const race = index?.querySelector<HTMLElement>('.vd-index-race > .vd-index-row > [aria-current="location"]');
+    if (!index || !race) return;
+    if (index.scrollWidth > index.clientWidth) {
+      index.scrollLeft = race.offsetLeft - (index.clientWidth - race.offsetWidth) / 2;
+      return;
+    }
+    const link = index.querySelector<HTMLElement>('.vd-index-slot[aria-current="location"]') ?? race;
+    const top = link.getBoundingClientRect().top - index.getBoundingClientRect().top;
+    if (top < 0 || top + link.offsetHeight > index.clientHeight) index.scrollTop += top - (index.clientHeight - link.offsetHeight) / 2;
   }, [current]);
 
   if (races.length === 0 && running.length === 0) return null;
@@ -127,7 +145,7 @@ export default memo(function VoiceIndex({
       <ul className="vd-index-list">
         {races.map(({ race, label: name, slots }) => {
           const worst = URGENCY.find((state) => slots.some((slot) => slot.doneness === state)) ?? "none";
-          const open = !collapsed.has(race);
+          const open = !folded.has(race);
           const raceBusy = slots.some((slot) => busy.has(slot.name));
           return (
             <li key={race} className="vd-index-race">
@@ -135,9 +153,9 @@ export default memo(function VoiceIndex({
                 <FoldToggle
                   open={open}
                   label={fill(open ? t.foldVoicesOf : t.unfoldVoicesOf, { race: name })}
-                  onClick={() => toggleRace(race)}
+                  onClick={() => onToggleRace(race, open)}
                 />
-                <a href={`#${raceAnchor(race)}`} className="vd-index-link" aria-current={current === race ? "location" : undefined}>
+                <a href={`#${raceAnchor(race)}`} className="vd-index-link" aria-current={current.race === race ? "location" : undefined}>
                   <span className="vd-index-dot" data-status={worst} aria-hidden="true" />
                   <span className="vd-index-name">{name}</span>
                   <span className="sr-only">{label[worst]}</span>
@@ -149,7 +167,12 @@ export default memo(function VoiceIndex({
                 {slots.map((slot) => (
                   <li key={slot.name} className="vd-index-row">
                     {/* A voice looked for is a voice to work on, so going to it opens it. */}
-                    <a href={`#${slotAnchor(slot.name)}`} className="vd-index-link vd-index-slot" onClick={() => onOpen(slot.name)}>
+                    <a
+                      href={`#${slotAnchor(slot.name)}`}
+                      className="vd-index-link vd-index-slot"
+                      aria-current={current.slot === slot.name ? "location" : undefined}
+                      onClick={() => onOpen(slot.name)}
+                    >
                       <span className="vd-index-dot" data-status={slot.doneness} aria-hidden="true" />
                       <span className="vd-index-name">{slot.name}</span>
                       <span className="sr-only">{label[slot.doneness]}</span>
