@@ -1819,19 +1819,33 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-index-busy + .vd-index-count {
   margin-left: 0;
 }
-/* The strip over a narrow screen has room for the races alone; toasts still say how each job went. */
+/* The strip over a narrow screen has room for the races and a count of the jobs running; toasts
+ * still say how each job went. */
+.vd-index:has(> .vd-jobs) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .vd-index-slots,
 .vd-index-toggle,
-.vd-jobs {
+.vd-jobs-list {
   display: none;
 }
+/* Pinned to the start of the strip and the top of the rail, so work running is in view however
+ * far the index is scrolled. */
 .vd-jobs {
-  margin-bottom: 8px;
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  background: var(--background);
 }
 .vd-jobs-title {
   display: flex;
+  align-items: center;
   gap: 6px;
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 500;
@@ -1840,7 +1854,6 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   margin-left: 0;
 }
 .vd-jobs-list {
-  display: flex;
   flex-direction: column;
   gap: 4px;
   margin: 0;
@@ -1907,8 +1920,19 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
     display: inline-grid;
     margin: 0;
   }
-  .vd-jobs {
+  .vd-index:has(> .vd-jobs) {
     display: block;
+  }
+  .vd-jobs {
+    padding-bottom: 8px;
+  }
+  .vd-jobs-title {
+    margin-bottom: 4px;
+  }
+  .vd-jobs-list {
+    display: flex;
+    max-height: 40vh;
+    overflow-y: auto;
   }
   .vd-index-slot {
     min-height: 26px;
