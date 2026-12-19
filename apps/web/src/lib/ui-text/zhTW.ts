@@ -2991,6 +2991,7 @@ const zhTW: Dictionary = {
     differenceToReviewTitle: "把它作為觀察加入評審：{v} 與目前錄音相比聽起來如何；並把相反的說法作為可編輯的願望放進你的備註。",
     differenceGemini: "Gemini 聽到的",
     differenceClaude: "Claude 讀到的",
+    differenceWaiting: "等待回答",
     differenceReference: "參考",
     mattersHigh: "很重要",
     mattersMedium: "有些重要",

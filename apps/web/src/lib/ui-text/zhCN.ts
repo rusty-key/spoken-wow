@@ -2953,6 +2953,7 @@ const zhCN: Dictionary = {
     differenceToReviewTitle: "把它作为观察加入评审：{v} 与当前录音相比听起来如何；并把相反的说法作为可编辑的愿望放进你的备注。",
     differenceGemini: "Gemini 听到的",
     differenceClaude: "Claude 读到的",
+    differenceWaiting: "等待回答",
     differenceReference: "参考",
     mattersHigh: "很重要",
     mattersMedium: "有些重要",

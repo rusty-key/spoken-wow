@@ -3089,6 +3089,7 @@ export const EN = {
     differenceToReviewTitle: "Adds this to the review as an observation of how {v} sounds next to the live take, and puts the opposite in your note as a wish to edit.",
     differenceGemini: "Gemini heard",
     differenceClaude: "Claude read",
+    differenceWaiting: "Waiting for the answer",
     differenceReference: "reference",
     mattersHigh: "Matters a lot",
     mattersMedium: "Matters some",

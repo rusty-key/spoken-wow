@@ -3002,6 +3002,7 @@ const ruRU: Dictionary = {
     differenceToReviewTitle: "Добавляет это в отзыв как наблюдение о том, как {v} звучит рядом с текущей озвучкой, и вписывает противоположное в вашу заметку как пожелание для правки.",
     differenceGemini: "Что услышал Gemini",
     differenceClaude: "Что прочитал Claude",
+    differenceWaiting: "Ждём ответа",
     differenceReference: "образец",
     mattersHigh: "Очень важно",
     mattersMedium: "Отчасти важно",

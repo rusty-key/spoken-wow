@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
@@ -12,7 +12,8 @@ import ErrorText from "./ErrorText";
 const MATTERS = { high: "mattersHigh", medium: "mattersMedium", low: "mattersLow" } as const satisfies Record<Weight, string>;
 const HEADING = { gemini: "differenceGemini", claude: "differenceClaude" } as const satisfies Record<Judge, string>;
 
-export type Answer = { difference: JudgedDifference } | { error: string };
+/** `pending` while the judge is still working, so a slow one shows beside the one that answered. */
+export type Answer = { difference: JudgedDifference } | { error: string } | { pending: true };
 
 export default function DifferencePanel({
   answers,
@@ -38,7 +39,11 @@ export default function DifferencePanel({
         return (
           <section key={judge} className="vd-difference-judge" aria-label={heading}>
             <p className="bs-label">{heading}</p>
-            {"error" in answer ? (
+            {"pending" in answer ? (
+              <p className="bs-text vd-muted">
+                <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t.differenceWaiting}
+              </p>
+            ) : "error" in answer ? (
               <ErrorText message={answer.error} />
             ) : (
               <>

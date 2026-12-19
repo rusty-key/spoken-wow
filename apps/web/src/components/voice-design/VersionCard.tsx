@@ -438,14 +438,15 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       const failed = answers.flatMap((answer) => ("error" in answer ? [answer.error] : []));
       job.end(failed.length > 0 && failed.length === answers.length ? failed.join("\n") : undefined);
     });
+  const asking = (): Partial<Record<Judge, Answer>> => Object.fromEntries(judges.map((judge) => [judge, { pending: true }]));
   const compare = (position: number, take: number | null) => {
-    setDifferences((current) => ({ ...current, [position]: {} }));
+    setDifferences((current) => ({ ...current, [position]: asking() }));
     return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
       setDifferences((current) => ({ ...current, [position]: { ...current[position], [by]: answer } })),
     );
   };
   const compareReference = (sha256: string) => {
-    setReferenceDifference({ sha256, answers: {} });
+    setReferenceDifference({ sha256, answers: asking() });
     return askJudges("difference-reference", { reference: true }, (by, answer) =>
       setReferenceDifference((current) => (current?.sha256 === sha256 ? { sha256, answers: { ...current.answers, [by]: answer } } : current)),
     );
