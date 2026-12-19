@@ -28,8 +28,10 @@ describe("POST /api/voices/design/[id]/difference", () => {
     expect(early?.status).toBe(200);
 
     const reader = early!.body!.getReader();
+    const first = new TextDecoder().decode((await reader.read()).value);
+    expect(first).toBe(" ");
     await vi.advanceTimersByTimeAsync(95_000);
-    const held = new TextDecoder().decode((await reader.read()).value);
+    const held = first + new TextDecoder().decode((await reader.read()).value);
     expect(held.trim()).toBe("");
 
     answer({ said: "brighter", by: "gemini" });

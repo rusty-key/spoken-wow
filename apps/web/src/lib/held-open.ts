@@ -11,6 +11,8 @@ export function heldOpen(work: () => Promise<Response>, intervalMs = HOLD_INTERV
   let timer: ReturnType<typeof setInterval> | undefined;
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
+      // Next.js sends the headers with the first chunk, not before.
+      controller.enqueue(encoder.encode(" "));
       timer = setInterval(() => controller.enqueue(encoder.encode(" ")), intervalMs);
       let answer: string;
       try {
