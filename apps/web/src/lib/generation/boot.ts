@@ -76,7 +76,7 @@ export function ensureQueueRunning(): void {
    * install its, at the cost that nothing closes the HTTP server first: requests in flight
    * when this exits are cut rather than drained.
    *
-   * `kill_timeout: 30000`, because pm2's default is 1600 ms - shorter than a single
+   * A long `kill_timeout`, because pm2's default is 1600 ms - shorter than a single
    * ElevenLabs call, so without it every reload SIGKILLs mid-generation and the handover
    * degrades to lease reclaim.
    */
