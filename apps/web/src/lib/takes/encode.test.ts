@@ -41,19 +41,17 @@ function clip(name: string, data: Buffer): string {
   return file;
 }
 
-/** A take hotter than the soft profile lets through: a sine 1 dB under full scale. */
-function loud(): string {
-  const out = path.join(dir, "loud.mp3");
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "aevalsrc=0.89*sin(2*PI*1000*t):d=2:s=44100", "-b:a", "128k", out]);
+/** A 1 kHz sine at `amplitude` of full scale. */
+function sine(name: string, amplitude: number): string {
+  const out = path.join(dir, `${name}.mp3`);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `aevalsrc=${amplitude}*sin(2*PI*1000*t):d=2:s=44100`, "-b:a", "128k", out]);
   return out;
 }
 
+/** A take hotter than the soft profile lets through: 1 dB under full scale. */
+const loud = () => sine("loud", 0.89);
 /** A take the level profile lifts by about 10 dB. */
-function quiet(): string {
-  const out = path.join(dir, "quiet.mp3");
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "aevalsrc=0.06*sin(2*PI*1000*t):d=2:s=44100", "-b:a", "128k", out]);
-  return out;
-}
+const quiet = () => sine("quiet", 0.06);
 
 /** An Ogg's integrated loudness and its peak, in LUFS and dBFS. */
 function levels(ogg: Buffer): { loudness: number; peak: number } {

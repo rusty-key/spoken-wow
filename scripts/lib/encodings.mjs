@@ -25,6 +25,8 @@ export const PROFILES = [PLAIN, SOFT, LEVEL];
 // Mono first, in the chain as in its measure: ffmpeg's -ac 1 after it downmixes at another level.
 const MONO = "aformat=channel_layouts=mono";
 export const SOFT_EQ = "equalizer=f=6500:t=q:w=1.0:g=-3.5";
+// What the soft profile measures through, so its gain fits the clip that ships.
+const SOFT_BEFORE = `${MONO},${SOFT_EQ}`;
 export const SOFT_CEILING_LUFS = -18;
 // -3 dBFS. At -2 dBFS, 2 of the 300 newest enUS takes still decoded past full scale.
 const LIMITER = "alimiter=limit=0.708:level=0:attack=1:release=50";
@@ -49,14 +51,18 @@ export function parseLoudness(stderr) {
 /** The soft chain for a take measured at `loudness` LUFS after its EQ. */
 export function softChain(loudness) {
   const gain = loudness === null ? 0 : Math.min(0, SOFT_CEILING_LUFS - loudness);
-  return `${MONO},${SOFT_EQ},volume=${gain.toFixed(2)}dB,${LIMITER}`;
+  return gainChain(SOFT_BEFORE, gain);
 }
 
 /** The level chain for a take measured at `loudness` LUFS. */
 export function levelChain(loudness) {
   const measured = loudness !== null && loudness > UNMEASURED_LUFS;
   const gain = measured ? Math.min(LEVEL_MAX_LIFT_DB, LEVEL_LUFS - loudness) : 0;
-  return `${MONO},volume=${gain.toFixed(2)}dB,${LIMITER}`;
+  return gainChain(MONO, gain);
+}
+
+function gainChain(before, gain) {
+  return `${before},volume=${gain.toFixed(2)}dB,${LIMITER}`;
 }
 
 /** The loudness of `input` once through the filters `before`. */
@@ -96,7 +102,7 @@ export async function inputFormat(file) {
  */
 export async function filterArgs(profile, input, ffmpeg = "ffmpeg") {
   if (profile === PLAIN) return [];
-  if (profile === SOFT) return ["-af", softChain(await measure(ffmpeg, input, `${MONO},${SOFT_EQ}`))];
+  if (profile === SOFT) return ["-af", softChain(await measure(ffmpeg, input, SOFT_BEFORE))];
   if (profile === LEVEL) return ["-af", levelChain(await measure(ffmpeg, input, MONO))];
   throw new Error(`unknown encoding profile ${profile}`);
 }

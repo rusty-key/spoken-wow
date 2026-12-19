@@ -224,7 +224,7 @@ else
       head -c4 "$1" | grep -q '^OggS' && in=ogg
       if [ "$FORMAT" = ogg ]; then
         local filter=() chain
-        if [ "$ENCODE" = ogg-q0-44k-soft ] || [ "$ENCODE" = ogg-q0-44k-level ]; then
+        if [[ $ENCODE == ogg-q0-44k-* ]]; then
           # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
           chain="$(node --input-type=module -e '
             const { filterArgs } = await import(process.argv[1]);
