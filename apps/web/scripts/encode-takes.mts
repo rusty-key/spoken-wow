@@ -3,7 +3,7 @@
  *
  *   cd apps/web
  *   DATABASE_URL=postgres://… npx tsx --conditions=react-server \
- *     scripts/encode-takes.mts [--dry-run] [--team=<slug> --profile=<profile>] [places readables bosses]
+ *     scripts/encode-takes.mts [--dry-run] [--jobs=<n>] [--team=<slug> --profile=<profile>] [places readables bosses]
  *
  * A release stops on a live take without an Ogg, and a press encodes for only 30 seconds, so
  * takes committed before their section's packs shipped Ogg are encoded here with no time limit.
@@ -20,6 +20,7 @@ import type { Lang } from "@/lib/lang";
 import { SOURCES, type Source } from "@/lib/sections";
 import { encodeMissingForPack } from "@/lib/takes/encode";
 
+import { progress } from "../../../pipelines/lib/bulk.mjs";
 import { PROFILE_SQL, profileOption } from "./profile-option.mts";
 
 if (!process.env.DATABASE_URL) {
@@ -30,7 +31,13 @@ if (!process.env.DATABASE_URL) {
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const ahead = await profileOption(args);
-const named = args.filter((arg) => arg !== "--dry-run" && !arg.startsWith("--team=") && !arg.startsWith("--profile="));
+// Takes encoded at once. Run from a workstation, each mostly waits on the bucket and the database.
+const jobs = Number(args.find((arg) => arg.startsWith("--jobs="))?.slice("--jobs=".length) ?? 1);
+if (!Number.isInteger(jobs) || jobs < 1) {
+  console.error("--jobs takes a whole number of takes to encode at once, 1 or more");
+  process.exit(2);
+}
+const named = args.filter((arg) => arg !== "--dry-run" && !/^--(team|profile|jobs)=/.test(arg));
 const unknown = named.filter((arg) => !(SOURCES as readonly string[]).includes(arg));
 if (unknown.length) {
   console.error(`not a section: ${unknown.join(", ")}`);
@@ -64,14 +71,15 @@ for (const source of sources) {
     console.log(`${source} ${lang} (team ${teamId}): ${count} takes without an Ogg`);
     found += count;
     if (dryRun) continue;
+    const bar = progress("encoded", count);
     // 500 at a time, the ones that failed before last: once a round tries none that had not, every
     // take has had its turn.
     for (;;) {
-      const round = await encodeMissingForPack(source, lang, teamId, BUDGET_MS, ahead?.profile);
+      const round = await encodeMissingForPack(source, lang, teamId, BUDGET_MS, ahead?.profile, jobs, () => bar.add(1));
       encoded += round.encoded;
-      console.log(`  ${round.encoded} encoded`);
       if (round.fresh === 0) break;
     }
+    bar.end();
   }
 }
 

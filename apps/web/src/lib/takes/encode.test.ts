@@ -159,6 +159,28 @@ describe.skipIf(!tools)("encodeForPack", () => {
     }
   });
 
+  it("encodes several takes at once for a backfill, and reports each one", async () => {
+    const restore = useArchiveForTests(memoryBlobs(), "r2");
+    const masters = [0.1, 0.2, 0.3].map((amplitude, i) => fs.readFileSync(sine(`jobs-${i}`, amplitude)));
+    const shas = masters.map((master) => sha256Of(master));
+    const files = masters.map(() => `gossip/${Math.random().toString(16).slice(2)}encode-jobs.mp3`);
+    try {
+      for (const [i, master] of masters.entries()) await commitTake("quests", files[i], master, { lineId: `g:encode-jobs-${i}` });
+      await db().query(`delete from "take_encoding" where "sha256" = any($1)`, [shas]);
+
+      const reported: boolean[] = [];
+      const { encoded } = await encodeMissingForPack("quests", "enUS", await english(), 60_000, undefined, 3, (ok) => reported.push(ok));
+      expect(encoded).toBeGreaterThanOrEqual(3);
+      expect(reported.filter(Boolean).length).toBe(encoded);
+      const { rows } = await db().query(`select "sha256" from "take_encoding" where "source" = 'quests' and "sha256" = any($1)`, [shas]);
+      expect(rows).toHaveLength(3);
+    } finally {
+      restore();
+      await db().query(`delete from "take_encoding" where "sha256" = any($1)`, [shas]);
+      await asSystem.query(`delete from "take" where "file" = any($1)`, [files]);
+    }
+  });
+
   it("encodes a live take whose encoding failed at commit, before a release", async () => {
     const bucket = memoryBlobs();
     const restore = useArchiveForTests(bucket, "r2");

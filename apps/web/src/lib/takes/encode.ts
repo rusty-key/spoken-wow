@@ -326,7 +326,8 @@ async function hashRecording(
  * past day: a caller that goes on while those are left reaches every take once.
  *
  * In the team's profile, or in `profile`: encoding a team's takes in a profile before it switches to
- * it, so its next release does not stop on a whole pack of takes without one.
+ * it, so its next release does not stop on a whole pack of takes without one. A backfill passes
+ * `jobs` above 1, since each take mostly waits on the bucket, the database and the encoder.
  */
 export async function encodeMissingForPack(
   source: Source,
@@ -334,6 +335,8 @@ export async function encodeMissingForPack(
   team: TeamId,
   budgetMs = 30_000,
   profile?: string,
+  jobs = 1,
+  onTake?: (encoded: boolean) => void,
 ): Promise<{ encoded: number; fresh: number }> {
   const until = Date.now() + budgetMs;
   profile ??= await profileOf(team);
@@ -366,9 +369,15 @@ export async function encodeMissingForPack(
     [source, lang, profile, FAILED, team],
   );
   const counts = { encoded: 0, fresh: 0 };
-  for (const { sha256, failedBefore, recorded, format, archiveFile, ...take } of missing) {
+  const queue = [...missing];
+  // Out of takes, or out of time: every worker stops.
+  let stopped = false;
+  const encodeNext = async () => {
+    const next = queue.shift();
+    if (!next) return false;
+    const { sha256, failedBefore, recorded, format, archiveFile, ...take } = next;
     const left = until - Date.now();
-    if (left <= 0) break;
+    if (left <= 0) return false;
     let timer: NodeJS.Timeout | undefined;
     const outOfTime = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), left)));
     // As the team: where the language has several, nobody else finds where its take is kept.
@@ -388,10 +397,16 @@ export async function encodeMissingForPack(
     });
     const result = await Promise.race([encoded, outOfTime]);
     clearTimeout(timer);
-    if (result === "late") break;
+    if (result === "late") return false;
     if (result) counts.encoded++;
     if (!failedBefore) counts.fresh++;
-  }
+    onTake?.(result);
+    return true;
+  };
+  const worker = async () => {
+    while (!stopped) if (!(await encodeNext())) stopped = true;
+  };
+  await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker));
   return counts;
 }
 
