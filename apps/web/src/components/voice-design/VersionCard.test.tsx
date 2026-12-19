@@ -1054,11 +1054,28 @@ test("asks for a note before Needs work, and says what goes with the verdict unt
   render(card(DESIGN));
   expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
   expect((verdict("Good") as HTMLButtonElement).disabled).toBe(false);
-  expect(screen.queryByText(/Not saved until you give a verdict/)).toBeNull();
+  expect(screen.getByText("Needs work takes a note, or a ticked theme or player note.")).toBeTruthy();
+  expect(screen.queryByText(/Goes with your verdict/)).toBeNull();
 
   await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "too noble");
   expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(false);
-  expect(screen.getByText("Not saved until you give a verdict: your note")).toBeTruthy();
+  expect(screen.getByText("Goes with your verdict: your note")).toBeTruthy();
+  expect(screen.queryByText(/Needs work takes a note/)).toBeNull();
+});
+
+test("takes a ticked theme as the reason for Needs work, without a note", async () => {
+  const summary = {
+    categories: [{ name: "too raspy", summary: "Two players want less rasp.", usefulness: "high" as const, why: "w", notes: ["7|a:0"] }],
+    read: { "7|a:0": "note 0" },
+    createdByName: "Ann",
+    createdAt: "2026-11-27T10:00:00Z",
+  };
+  render(card({ ...DESIGN, isPublic: true, showings: [notesRound(1)], feedbackSummary: summary }));
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(true);
+  // The theme's text ticks it too, not only the box.
+  await userEvent.click(screen.getByText("Two players want less rasp."));
+  expect((verdict("Needs work") as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByText("Goes with your verdict: themes 1")).toBeTruthy();
 });
 
 test("keeps a review in progress through a reload, but not onto a newer verdict", async () => {

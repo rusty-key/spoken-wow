@@ -2615,15 +2615,54 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-summary-themes {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 13px;
   line-height: 19px;
 }
-.vd-summary-themes .bs-text {
-  margin: 2px 0 0;
+.vd-theme {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: 6px;
+}
+.vd-theme:has(.vd-theme-body:only-child) {
+  grid-template-columns: 1fr;
+}
+label.vd-theme {
+  cursor: pointer;
+}
+label.vd-theme:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+[data-picked] > .vd-theme {
+  background: color-mix(in srgb, var(--bs-gold) 7%, transparent);
+}
+.vd-theme .vd-pick {
+  align-self: start;
+  margin-top: 2px;
+}
+.vd-theme-body {
+  display: grid;
+  gap: 2px;
+}
+.vd-theme-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.vd-theme-name {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.vd-theme-summary {
+  max-width: 75ch;
+  color: var(--bs-text-2);
 }
 .vd-summary-head {
   display: flex;
@@ -2634,9 +2673,6 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-summary-head .vd-muted {
   margin: 0;
-}
-.vd-summary-themes .vd-pick {
-  vertical-align: middle;
 }
 .vd-tag[data-useful="high"] {
   background: color-mix(in srgb, var(--bs-green) 14%, transparent);
@@ -2867,6 +2903,16 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-more-menu button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.vd-verdict-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.vd-verdict-row .vd-note-input {
+  flex: 1 1 280px;
+  width: auto;
 }
 .vd-verdict-actions {
   display: inline-flex;

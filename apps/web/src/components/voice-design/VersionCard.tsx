@@ -290,6 +290,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     note.trim() ? t.unsavedNote : null,
   ].filter((part) => part !== null);
   const pending = unsaved.length > 0;
+  // Needs work must say what to change: ticked themes and notes say it as well as a typed note does.
+  const hasReason = note.trim() !== "" || pickedPlayers.length > 0 || pickedThemeIndexes.length > 0 || observations.length > 0;
   // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
   useEffect(() => {
     if (draftLoaded) keepStored(session, draftKey, pending ? { for: draftFor, note, clips, picked: [...picked], observations } : null);
@@ -1063,44 +1065,47 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   }
                 />
               ) : null}
-              <input
-                className="vd-note-input"
-                value={note}
-                maxLength={2000}
-                placeholder={t.notePlaceholder}
-                aria-label={t.noteLabel}
-                onChange={(event) => setNote(event.target.value)}
-              />
+              <div className="vd-verdict-row">
+                <input
+                  className="vd-note-input"
+                  value={note}
+                  maxLength={2000}
+                  placeholder={t.notePlaceholder}
+                  aria-label={t.noteLabel}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <div className="vd-verdict-actions" title={design.reviews.length > 0 ? t.addReviewTitle : undefined}>
+                  {(["good", "needs-work"] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="bs-btn vd-verdict-option"
+                      data-status={value}
+                      disabled={busy !== null || (value === "needs-work" && !hasReason)}
+                      onClick={async () => {
+                        const themes = { summary: design.feedbackSummary?.createdAt, indexes: pickedThemeIndexes };
+                        const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, {
+                          body: { status: value, note, clips, players: pickedPlayers, themes, observations: observations.map(toSend) },
+                        });
+                        if (ok) {
+                          setNote("");
+                          setPicked(new Set());
+                          setObservations([]);
+                        }
+                      }}
+                    >
+                      {busy === `review-${value}` ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
+                      {value === "good" ? t.statusGood : t.statusNeedsWork}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {pending ? (
                 <p className="vd-muted vd-unsaved">
                   {t.unsavedLead} {unsaved.join(" · ")}
                 </p>
               ) : null}
-              <div className="vd-verdict-actions" title={design.reviews.length > 0 ? t.addReviewTitle : undefined}>
-                {(["good", "needs-work"] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="bs-btn vd-verdict-option"
-                    data-status={value}
-                    disabled={busy !== null || (value === "needs-work" && !note.trim())}
-                    onClick={async () => {
-                      const themes = { summary: design.feedbackSummary?.createdAt, indexes: pickedThemeIndexes };
-                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, {
-                        body: { status: value, note, clips, players: pickedPlayers, themes, observations: observations.map(toSend) },
-                      });
-                      if (ok) {
-                        setNote("");
-                        setPicked(new Set());
-                        setObservations([]);
-                      }
-                    }}
-                  >
-                    {busy === `review-${value}` ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
-                    {value === "good" ? t.statusGood : t.statusNeedsWork}
-                  </button>
-                ))}
-              </div>
+              {hasReason ? null : <p className="vd-muted vd-unsaved">{t.needsWorkHint}</p>}
             </div>
           ) : null}
 

@@ -112,25 +112,43 @@ export default function FeedbackResults({
             ) : null}
           </div>
           <ol className="vd-summary-themes">
-            {summary.categories.map((category, index) => (
-              <li key={index}>
-                {can ? (
-                  <Checkbox
-                    className="vd-pick"
-                    aria-label={fill(t.pickThemeFor, { theme: category.name })}
-                    title={t.pickThemeTitle}
-                    checked={picked.has(themeKey(summary.createdAt, index))}
-                    disabled={disabled}
-                    onCheckedChange={(on) => onPick(themeKey(summary.createdAt, index), on === true)}
-                  />
-                ) : null}{" "}
-                <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
-                  {t[USEFUL[category.usefulness]]}
-                </span>{" "}
-                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((key) => visible.has(key)).length })}</span>
-                <p className="bs-text">{category.summary}</p>
-              </li>
-            ))}
+            {summary.categories.map((category, index) => {
+              const key = themeKey(summary.createdAt, index);
+              const body = (
+                <>
+                  <span className="vd-theme-head">
+                    <span className="vd-theme-name">{category.name}</span>
+                    <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((note) => visible.has(note)).length })}</span>
+                    <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
+                      {t[USEFUL[category.usefulness]]}
+                    </span>
+                  </span>
+                  <span className="vd-theme-summary">{category.summary}</span>
+                </>
+              );
+              return (
+                <li key={index} data-picked={picked.has(key) || undefined}>
+                  {/* The whole row ticks: the box alone is a small target beside a paragraph. */}
+                  {can ? (
+                    <label className="vd-theme">
+                      <Checkbox
+                        className="vd-pick"
+                        aria-label={fill(t.pickThemeFor, { theme: category.name })}
+                        title={t.pickThemeTitle}
+                        checked={picked.has(key)}
+                        disabled={disabled}
+                        onCheckedChange={(on) => onPick(key, on === true)}
+                      />
+                      <span className="vd-theme-body">{body}</span>
+                    </label>
+                  ) : (
+                    <div className="vd-theme">
+                      <span className="vd-theme-body">{body}</span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </section>
       ) : null}
