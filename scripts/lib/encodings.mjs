@@ -14,14 +14,27 @@ export const PLAIN = "ogg-q0-44k";
  */
 export const SOFT = "ogg-q0-44k-soft";
 
-export const PROFILES = [PLAIN, SOFT];
+/**
+ * PLAIN with every take brought to one loudness, and the same limiter. Voices come back from the
+ * providers up to 15 dB apart, so without it players reach for the volume between two NPCs.
+ */
+export const LEVEL = "ogg-q0-44k-level";
+
+export const PROFILES = [PLAIN, SOFT, LEVEL];
 
 // Mono first, in the chain as in its measure: ffmpeg's -ac 1 after it downmixes at another level.
 const MONO = "aformat=channel_layouts=mono";
 export const SOFT_EQ = "equalizer=f=6500:t=q:w=1.0:g=-3.5";
 export const SOFT_CEILING_LUFS = -18;
 // -3 dBFS. At -2 dBFS, 2 of the 300 newest enUS takes still decoded past full scale.
-const SOFT_LIMITER = "alimiter=limit=0.708:level=0:attack=1:release=50";
+const LIMITER = "alimiter=limit=0.708:level=0:attack=1:release=50";
+
+/** SOFT's ceiling, so a hot voice is as loud in either profile. */
+export const LEVEL_LUFS = SOFT_CEILING_LUFS;
+/** The quietest of 586 deDE takes needed 11.3 dB. Past this a clip is a breath or noise, not a voice. */
+export const LEVEL_MAX_LIFT_DB = 12;
+/** ebur128's floor, which it also reports for a clip too short or too quiet to measure. */
+const UNMEASURED_LUFS = -70;
 
 export function isProfile(profile) {
   return PROFILES.includes(profile);
@@ -36,12 +49,20 @@ export function parseLoudness(stderr) {
 /** The soft chain for a take measured at `loudness` LUFS after its EQ. */
 export function softChain(loudness) {
   const gain = loudness === null ? 0 : Math.min(0, SOFT_CEILING_LUFS - loudness);
-  return `${MONO},${SOFT_EQ},volume=${gain.toFixed(2)}dB,${SOFT_LIMITER}`;
+  return `${MONO},${SOFT_EQ},volume=${gain.toFixed(2)}dB,${LIMITER}`;
 }
 
-function measure(ffmpeg, input) {
+/** The level chain for a take measured at `loudness` LUFS. */
+export function levelChain(loudness) {
+  const measured = loudness !== null && loudness > UNMEASURED_LUFS;
+  const gain = measured ? Math.min(LEVEL_MAX_LIFT_DB, LEVEL_LUFS - loudness) : 0;
+  return `${MONO},volume=${gain.toFixed(2)}dB,${LIMITER}`;
+}
+
+/** The loudness of `input` once through the filters `before`. */
+function measure(ffmpeg, input, before) {
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, "-af", `${MONO},${SOFT_EQ},ebur128`, "-f", "null", "-"], {
+    const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, "-af", `${before},ebur128`, "-f", "null", "-"], {
       stdio: ["ignore", "ignore", "pipe"],
       timeout: 60_000,
     });
@@ -75,6 +96,7 @@ export async function inputFormat(file) {
  */
 export async function filterArgs(profile, input, ffmpeg = "ffmpeg") {
   if (profile === PLAIN) return [];
-  if (profile === SOFT) return ["-af", softChain(await measure(ffmpeg, input))];
+  if (profile === SOFT) return ["-af", softChain(await measure(ffmpeg, input, `${MONO},${SOFT_EQ}`))];
+  if (profile === LEVEL) return ["-af", levelChain(await measure(ffmpeg, input, MONO))];
   throw new Error(`unknown encoding profile ${profile}`);
 }

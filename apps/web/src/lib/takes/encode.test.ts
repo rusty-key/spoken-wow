@@ -24,7 +24,7 @@ const { db, closeDb } = await import("@/lib/db");
 const { memoryBlobs, sha256Of, useArchiveForTests } = await import("@/lib/blobs/store");
 const encodeModule = await import("./encode");
 const { PROFILE, encodeArchivedForPack, encodeForPack, encodeMissingForPack, encodeOgg, oggDurationSec } = encodeModule;
-const { SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
+const { LEVEL, LEVEL_LUFS, SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
 const { commitTake } = await import("./commit");
 const { asSystem, dropLang, dropTeam, newTeamIn, plainTeam, uniqueLang } = await import("@/lib/teams/testing");
 const { recordedDirOf } = await import("./adapters");
@@ -311,6 +311,38 @@ describe.skipIf(!tools)("encodeForPack", () => {
       expect(Math.abs(quiet.loudness - plain.loudness)).toBeLessThan(0.5);
     } finally {
       restore();
+    }
+  });
+
+  it("encodes a team that ships the level profile with its quiet takes turned up", async () => {
+    const bucket = memoryBlobs();
+    const restore = useArchiveForTests(bucket, "r2");
+    const master = fs.readFileSync(tone());
+    const sha = sha256Of(master);
+    const file = `gossip/${Math.random().toString(16).slice(2)}encode-level.mp3`;
+    const english = await plainTeam("enUS");
+    const team = await newTeamIn("enUS", false, "encode-level");
+    try {
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await asTeam("enUS", english, () => commitTake("quests", file, master, { lineId: "g:encode-level" }));
+      await asSystem.query(`update "take" set "teamId" = $2 where "file" = $1`, [file, team]);
+      await asSystem.query(`update "team" set "packProfile" = $2 where "id" = $1`, [team, LEVEL]);
+
+      await encodeMissingForPack("quests", "enUS", team);
+      const { rows } = await db().query<{ profile: string; encodedSha256: string }>(
+        `select "profile", "encodedSha256" from "take_encoding" where "source" = 'quests' and "sha256" = $1 order by "profile"`,
+        [sha],
+      );
+      expect(rows.map((row) => row.profile)).toEqual([PROFILE, LEVEL]);
+      const [plain, level] = rows.map((row) => levels(bucket.objects.get(`encodings/${row.encodedSha256}`)!.data));
+      expect(plain.loudness).toBeLessThan(LEVEL_LUFS - 2);
+      expect(Math.abs(level.loudness - LEVEL_LUFS)).toBeLessThan(0.5);
+    } finally {
+      restore();
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await asSystem.query(`delete from "activity" where "subject" = $1`, [file]);
+      await asSystem.query(`delete from "take" where "file" = $1`, [file]);
+      await dropTeam(team);
     }
   });
 

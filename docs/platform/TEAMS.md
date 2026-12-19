@@ -373,13 +373,17 @@ encoder reads:
   brightness `eleven_v4` has over `eleven_v3` on the same line and voice. A take louder than
   −18 LUFS is turned down to it, and a quieter one is left alone. A limiter at −3 dBFS keeps the
   Ogg from clipping, which `oggenc` otherwise pushes past full scale on hot takes.
+- `ogg-q0-44k-level`: every take at about −18 LUFS, loud ones turned down and quiet ones up by at
+  most 12 dB, with the same limiter and no cut at 6.5 kHz. For a team whose voices differ in
+  loudness from one NPC to the next. One gain for the whole take, so a quiet NPC beside a loud
+  narrator in one line stays quieter.
 
 Only the packs change: the site keeps and plays the takes as they were voiced. Encodings are kept
 per profile, so a team's switch re-encodes its live takes, and its players download every clip once
 more. A release stops on a live take with no encoding in its team's profile, so encode first, then
 switch. The scripts are not in a deployed release, so run them from a checkout with production's
 `app.env` and its `DATABASE_URL` reaching production's database (through an ssh tunnel), with
-`SPOKEN_ARCHIVE_STORE=r2`; `--jobs=<n>` cuts n takes at once:
+`SPOKEN_ARCHIVE_STORE=r2`; `--jobs=<n>` cuts n takes at once. For the soft profile:
 
 ```sh
 cd apps/web
