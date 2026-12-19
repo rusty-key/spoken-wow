@@ -67,7 +67,7 @@ export default function DifferencePanel({
                     </li>
                   ))}
                 </ul>
-                {answer.difference.fixes?.length ? (
+                {answer.difference.fixes.length ? (
                   <>
                     <p className="bs-label">{t.differenceFixes}</p>
                     <ul>

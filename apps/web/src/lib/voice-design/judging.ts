@@ -9,6 +9,18 @@ const quoted = (words: readonly string[]) => words.map((word) => `"${word}"`).jo
 export const DRAFTING_RULES = `- Never describe consonants or sibilants (no ${quoted(SIBILANT_WORDS)}): it makes every s harsh.
 - Never describe post-processing (${EFFECT_WORDS.join(", ")}, filters). Describe a clean voice.`;
 
+/** Without them the fixes edit a prompt the judge never saw, against no wishes. */
+export type Directing = { prompt: string; notes: string[] };
+
+export const directingText = (v: string, input: Directing) => `${v}'s Voice Design prompt: "${input.prompt}"
+Reviewers' notes on ${v}, oldest first: ${input.notes.length > 0 ? JSON.stringify(input.notes) : "(none yet)"}`;
+
+/** `indent` nests the rules under a bullet. */
+export const fixesAsk = (indent = "") => `one to four concrete changes to the version's Voice Design prompt: which words to remove and which to add. They must keep these rules:
+${DRAFTING_RULES.replace(/^/gm, indent)}`;
+
+export const notesBear = (evidence: string) => `The reviewers' notes say what they want. Point out ${evidence} that bears on them.`;
+
 /** How much an aspect's difference matters for directing the voice. */
 export type Weight = "high" | "medium" | "low";
 

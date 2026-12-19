@@ -531,6 +531,9 @@ test("asks Gemini and Claude what differs, side by side, and adds both findings 
   await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   // The observation never lands in the note: only its opposite does, for the reviewer to edit.
   expect(note.value).toBe("too young; keep the scottish accent strong throughout; lower and fuller");
+  // Pressed again, nothing new: the wishes are not repeated.
+  await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
+  expect(note.value).toBe("too young; keep the scottish accent strong throughout; lower and fuller");
   const observations = screen.getByRole("list", { name: "Observations" });
   expect(within(observations).getByText("scottish accent fades after the first words")).toBeTruthy();
   expect(within(observations).getByText("Claude, v2 vs live")).toBeTruthy();

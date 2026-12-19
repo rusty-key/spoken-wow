@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 
-import { DRAFTING_RULES, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, WEIGHTS, type Against, type Difference } from "./judging";
+import { directingText, fixesAsk, notesBear, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, WEIGHTS, type Against, type Difference, type Directing } from "./judging";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
@@ -39,16 +39,13 @@ type ClaudeDifferenceInput = {
   /** The line as sent to the designed voice. */
   text: string;
   archetype: string;
-  prompt: string;
-  /** The reviewers' own notes on the version, oldest first. */
-  notes: string[];
   /** evidenceTable's output; "" when nothing was measured. */
   numbers: string;
   /** The PNG; null when the site could not draw it. */
   image: Buffer | null;
   /** What is compared with, when not the live take: an earlier take, or the game reference saying the same words. */
   take?: Against;
-};
+} & Directing;
 
 function recordings(take?: Against): string {
   if (take === "reference") {
@@ -105,9 +102,8 @@ Return:
 - note: the difference that matters most, as an observation of how the designed version departs from ${target}, not as a wish. Under 80 characters, lowercase, no full stop ("higher and thinner than ${target}, no chest").
 - wish: the same point said as what the next version should do to come closer to ${target} ("lower, rounder, more chest"). Under 80 characters, lowercase, no full stop.
 - aspects: one per aspect that differs (pitch, pace, cadence, intonation, emphasis, body and resonance, chest, nasality, breathiness, roughness, brightness${quality}...): how ${target} is (in live), how the designed version is (in new)${reference}. Concrete, with numbers. Say how much each matters for directing this character (high, medium or low), and order them from the one that matters most.
-- fixes: one to four concrete changes to the version's Voice Design prompt: which words to remove and which to add. They must keep these rules:
-${DRAFTING_RULES.replace(/^/gm, "  ")}
-The reviewers' notes say what they want. Point out the evidence that bears on them.`;
+- fixes: ${fixesAsk("  ")}
+${notesBear("the evidence")}`;
 }
 
 export const CLAUDE_SYSTEM = claudeSystem();
@@ -116,8 +112,7 @@ export function buildClaudeDifferenceText(input: Omit<ClaudeDifferenceInput, "im
   const v = `v${input.version}`;
   return `Slot: ${input.slot} (who uses it: ${input.archetype || "(unknown)"}). Version under review: ${v}.
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
-${v}'s Voice Design prompt: "${input.prompt}"
-Reviewers' notes on ${v}, oldest first: ${input.notes.length > 0 ? JSON.stringify(input.notes) : "(none yet)"}
+${directingText(v, input)}
 ${input.hasImage ? "The picture is above." : "No picture this time: the measurements alone."}
 ${input.numbers ? `Measurements (openSMILE eGeMAPS means over each recording, and the site's s-level, room and level):\n${input.numbers}` : "No measurements this time: the picture alone."}
 How does ${v} depart from ${targetName(input.take)}, the target?`;

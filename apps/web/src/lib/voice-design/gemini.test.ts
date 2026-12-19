@@ -318,7 +318,7 @@ describe("describeDifference", () => {
     const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing });
     expect(text).toContain(`v3's Voice Design prompt: "A bright elven voice."`);
     expect(text).toContain(`Reviewers' notes on v3, oldest first: ["too airy"]`);
-    expect(text).toContain("fixes: one to four concrete changes");
+    expect(text).toContain("fixes, to bring v3 closer to the live take: one to four concrete changes");
     expect(text).toContain("Never describe consonants");
     expect(text).toContain('"fixes": ["..."]');
     expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, prompt: "p", notes: [] })).toContain("Reviewers' notes on v3, oldest first: (none yet)");

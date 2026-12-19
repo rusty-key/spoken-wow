@@ -10,7 +10,7 @@ import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
 import { sameWords } from "./directions-text";
-import { DRAFTING_RULES, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, type Difference } from "./judging";
+import { directingText, DRAFTING_RULES, fixesAsk, notesBear, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, type Difference, type Directing } from "./judging";
 import { JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -412,9 +412,6 @@ const DIRECTION_ASPECTS = [
   "recording quality",
 ] as const;
 
-/** The version's prompt and the reviewers' notes, so the fixes edit the real prompt toward what the reviewers want. */
-export type Directing = { prompt: string; notes: string[] };
-
 function differenceAsk(input: { version: number; target: string; aspects: readonly string[]; reference: string } & Directing): string {
   const v = `v${input.version}`;
   const { target } = input;
@@ -424,11 +421,9 @@ Leave out an aspect only where they sound the same. Be concrete ("the Scottish a
 For each aspect, say how much the difference matters for directing this character: high, medium or low. Order the aspects from the one that matters most.
 Also write note: the one difference that matters most, as an observation of how ${v} sounds next to ${target} (not a wish), under 80 characters, lowercase, no full stop ("scottish accent fades after the first words", "sounds younger and thinner").
 And wish: the same point said as what the next version should do to come closer to ${target}, under 80 characters, lowercase, no full stop ("keep the scottish accent strong throughout", "older and fuller").
-And fixes: one to four concrete changes to ${v}'s Voice Design prompt that bring it closer to ${target}: which words to remove and which to add. They must keep these rules:
-${DRAFTING_RULES}
-${v}'s Voice Design prompt: "${input.prompt}"
-Reviewers' notes on ${v}, oldest first: ${input.notes.length > 0 ? JSON.stringify(input.notes) : "(none yet)"}
-The reviewers' notes say what they want. Point out what you hear that bears on them.
+And fixes, to bring ${v} closer to ${target}: ${fixesAsk()}
+${directingText(v, input)}
+${notesBear("what you hear")}
 Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.reference}", "live": "how ${target} sounds", "new": "how ${v} sounds", "matters": "high|medium|low"}], "fixes": ["..."]}`;
 }
 

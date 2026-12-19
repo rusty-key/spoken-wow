@@ -409,15 +409,23 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
   const addToReview = (differences: JudgedDifference[], against: Against | null, position?: number) => {
-    for (const difference of differences) {
-      const fixes = difference.fixes.length ? { fixes: difference.fixes } : {};
-      setObservations((current) =>
-        current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position)
-          ? current
-          : [...current, { by: difference.by, note: difference.note, ...fixes, ...(against === null ? {} : { against }), ...(position === undefined ? {} : { position }) }],
-      );
-      if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
-    }
+    // Adding again after a retried judge answers must not repeat the findings and wishes already in.
+    const fresh = differences.filter(
+      (difference) => !observations.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position),
+    );
+    if (fresh.length === 0) return;
+    setObservations((current) => [
+      ...current,
+      ...fresh.map((difference) => ({
+        by: difference.by,
+        note: difference.note,
+        ...(difference.fixes.length ? { fixes: difference.fixes } : {}),
+        ...(against === null ? {} : { against }),
+        ...(position === undefined ? {} : { position }),
+      })),
+    ]);
+    const wishes = fresh.map((difference) => difference.wish).filter(Boolean);
+    if (wishes.length) setNote((current) => [current.trim(), ...wishes].filter(Boolean).join("; "));
   };
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
