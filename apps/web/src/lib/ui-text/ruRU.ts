@@ -3005,7 +3005,7 @@ const ruRU: Dictionary = {
     differenceGemini: "Что услышал Gemini",
     differenceClaude: "Что прочитал Claude",
     differenceWaiting: "Ждём ответа",
-    differenceReference: "образец",
+    differenceReference: "Образец",
     mattersHigh: "Очень важно",
     mattersMedium: "Отчасти важно",
     mattersLow: "Мелочь",

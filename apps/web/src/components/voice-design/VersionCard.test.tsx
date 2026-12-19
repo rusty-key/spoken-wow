@@ -517,7 +517,9 @@ test("asks Gemini and Claude what differs, side by side, and adds both findings 
   expect(within(gemini).getByText("The Scottish accent fades after the first words.")).toBeTruthy();
   expect(within(gemini).getByText(/faint Scots/)).toBeTruthy();
   expect(within(gemini).getByText("Matters a lot")).toBeTruthy();
-  expect(within(claude).getByText(/reference: 89 Hz/)).toBeTruthy();
+  const reference = within(claude).getByText("Reference");
+  expect(reference.tagName).toBe("DT");
+  expect(reference.nextElementSibling?.textContent).toBe("89 Hz");
   expect(within(claude).getByText("Add 'deep chest voice'.")).toBeTruthy();
   expect((within(claude).getByRole("img") as HTMLImageElement).src).toBe("data:image/png;base64,iVBORw0KGgo=");
   expect(screen.getByRole("button", { name: "What's different?" }).compareDocumentPosition(gemini) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -606,7 +608,8 @@ test("asks what differs between the reference clip and this version's take of it
     ["/api/voices/design/d1/difference", { reference: true, by: "gemini" }],
   ]);
   const gemini = await screen.findByRole("region", { name: "Gemini heard" });
-  expect(within(gemini).getByText(/Reference clip: huge/)).toBeTruthy();
+  // The finding names the clip as the side it compares with.
+  expect(within(gemini).getByText("Reference clip", { selector: "dt" }).nextElementSibling?.textContent).toBe("huge");
   await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   expect(within(screen.getByRole("list", { name: "Observations" })).getByText("Gemini, v2 vs reference clip")).toBeTruthy();
 

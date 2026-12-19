@@ -46,31 +46,46 @@ export default function DifferencePanel({
           <section key={judge} className="vd-difference-judge" aria-label={heading}>
             <p className="bs-label">{heading}</p>
             {"pending" in answer ? (
-              <p className="bs-text vd-muted">
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t.differenceWaiting}
+              <p className="vd-waiting vd-muted">
+                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                <span>{t.differenceWaiting}</span>
               </p>
             ) : "error" in answer ? (
               <ErrorText message={answer.error} />
             ) : (
               <>
                 <p className="bs-text">{answer.difference.summary}</p>
-                <ul>
+                <ul className="vd-aspects">
                   {answer.difference.aspects.map((aspect, index) => (
                     <li key={index}>
-                      {aspect.matters ? (
-                        <span className="vd-tag" data-matters={aspect.matters}>
-                          {t[MATTERS[aspect.matters]]}
-                        </span>
-                      ) : null}{" "}
-                      <span className="bs-label">{aspect.aspect}</span> {against}: {aspect.live} · {version}: {aspect.new}
-                      {aspect.reference ? ` · ${t.differenceReference}: ${aspect.reference}` : ""}
+                      <p className="vd-aspect-head">
+                        <span className="vd-aspect-name">{aspect.aspect}</span>
+                        {aspect.matters ? (
+                          <span className="vd-tag" data-matters={aspect.matters}>
+                            {t[MATTERS[aspect.matters]]}
+                          </span>
+                        ) : null}
+                      </p>
+                      <dl className="vd-aspect-sides">
+                        <dt>{against}</dt>
+                        <dd>{aspect.live}</dd>
+                        <dt>{version}</dt>
+                        <dd>{aspect.new}</dd>
+                        {/* Against the reference clip itself, this row would repeat the first. */}
+                        {aspect.reference && aspect.reference !== aspect.live ? (
+                          <>
+                            <dt>{t.differenceReference}</dt>
+                            <dd>{aspect.reference}</dd>
+                          </>
+                        ) : null}
+                      </dl>
                     </li>
                   ))}
                 </ul>
                 {answer.difference.fixes.length ? (
                   <>
-                    <p className="bs-label">{t.differenceFixes}</p>
-                    <ul>
+                    <p className="bs-label vd-difference-fixes">{t.differenceFixes}</p>
+                    <ul className="vd-fix-list">
                       {answer.difference.fixes.map((fix, index) => (
                         <li key={index}>{fix}</li>
                       ))}

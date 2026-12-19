@@ -3004,7 +3004,7 @@ const esMX: Dictionary = {
     differenceGemini: "Lo que escuchó Gemini",
     differenceClaude: "Lo que leyó Claude",
     differenceWaiting: "Esperando la respuesta",
-    differenceReference: "referencia",
+    differenceReference: "Referencia",
     mattersHigh: "Importa mucho",
     mattersMedium: "Importa algo",
     mattersLow: "Menor",
