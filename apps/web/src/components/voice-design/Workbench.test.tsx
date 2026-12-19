@@ -369,7 +369,7 @@ test("plays the game's clip and the corpus line a preview text came from beside 
 test("lines voiced for the first time show their live takes without a reload", async () => {
   const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1" };
   const line = { position: 0, sha256: "a".repeat(64), lineId: "q:9:accept", text: "Lok'tar", npcName: "Grukk", characters: 7, credits: 4 };
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ design: { ...saved, samples: [line], sampledAt: "2026-11-26T01:00:00Z" }, live: { "q:9:accept": "/api/quests/audio/q9.mp3" } })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ design: { ...saved, samples: [line], sampledAt: "2026-11-26T01:00:00Z" }, live: { "q:9:accept": { src: "/api/quests/audio/q9.mp3", original: null } } })));
   render(
     <LangProvider lang="enUS">
       <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
@@ -394,7 +394,7 @@ test("a sample line is heard and judged against the take the designer picks from
     <LangProvider lang="enUS">
       <Workbench
         groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]}
-        live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
+        live={{ "q:9:accept": { src: "/api/quests/audio/q9.mp3", original: null } }}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}
@@ -417,6 +417,39 @@ test("a sample line is heard and judged against the take the designer picks from
   expect(screen.getByText("Gemini, v1 vs take 2")).toBeTruthy();
 });
 
+test("a sample line is heard against its take in the original voice until another is picked", async () => {
+  const line = { position: 0, sha256: "a".repeat(64), lineId: "q:9:accept", text: "Lok'tar", npcName: "Grukk", characters: 7, credits: 4 };
+  const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", samples: [line], sampledAt: "2026-12-01T01:00:00Z" };
+  const take = (version: number, isCurrent: boolean) => ({ version, isCurrent, origin: "generated", createdAt: "2026-11-20T00:00:00Z", createdByName: "Ann" });
+  const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+    url.includes("/takes?")
+      ? Response.json({ takes: [take(3, true), take(2, false)] })
+      : Response.json({ difference: { by: "gemini", summary: "s", note: "n", wish: "w", aspects: [], fixes: [] } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <LangProvider lang="enUS">
+      <Workbench
+        groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]}
+        live={{ "q:9:accept": { src: "/api/quests/audio/q9.mp3", original: 2 } }}
+        viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
+        keys={KEYS}
+        own={OWN}
+        sampleSettings={{}}
+      />
+    </LangProvider>,
+  );
+  expect(screen.getByRole("button", { name: "Take 2" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "In game now" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
+  const asked = fetch.mock.calls.find(([url]) => url.includes("/difference"))!;
+  expect(JSON.parse(asked[1]!.body as string)).toEqual({ position: 0, by: "gemini", take: 2 });
+
+  await userEvent.click(screen.getByRole("button", { name: "Compare with another take of this line" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Take 3/ }));
+  expect(screen.getByRole("button", { name: "In game now" })).toBeTruthy();
+});
+
 test("What's different ends in a failure toast when every judge fails", async () => {
   const line = { position: 0, sha256: "a".repeat(64), lineId: "q:9:accept", text: "Lok'tar", npcName: "Grukk", characters: 7, credits: 4 };
   const saved = { ...design("orc-male-shady", 1, null), voiceId: "v", voiceName: "n", holderId: "u1", samples: [line], sampledAt: "2026-11-26T01:00:00Z" };
@@ -425,7 +458,7 @@ test("What's different ends in a failure toast when every judge fails", async ()
     <LangProvider lang="enUS">
       <Workbench
         groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]}
-        live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
+        live={{ "q:9:accept": { src: "/api/quests/audio/q9.mp3", original: null } }}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
         own={OWN}

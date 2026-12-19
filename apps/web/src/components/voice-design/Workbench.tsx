@@ -11,7 +11,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay, type SlotGroup } from "@/lib/voice-design/groups";
 import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSettings } from "@/lib/voice-design/limits";
-import type { Design } from "@/lib/voice-design/types";
+import type { Design, LiveSample } from "@/lib/voice-design/types";
 
 import { ActivityContext, errorText, useJobs } from "./activity";
 import DeleteOlder, { olderVoices } from "./DeleteOlder";
@@ -181,7 +181,7 @@ function RaceBlock({
 
 type WorkbenchProps = {
   groups: GroupView[];
-  live: Record<string, string>;
+  live: Record<string, LiveSample>;
   viewer: WorkbenchState["viewer"];
   keys: WorkbenchState["keys"];
   own: WorkbenchState["own"];
@@ -363,7 +363,7 @@ function Bench({
   }, []);
   const player = useMemo(() => ({ play, isPlaying: (src: string) => sounding && playing?.src === src }), [play, sounding, playing]);
 
-  const updateDesign = useCallback((changed: Design | Design[], takes?: Record<string, string>) => {
+  const updateDesign = useCallback((changed: Design | Design[], takes?: Record<string, LiveSample>) => {
     if (takes) setLive((current) => ({ ...current, ...takes }));
     const designs = [changed].flat();
     setGroups((current) =>

@@ -37,6 +37,6 @@ export async function POST(request: Request, context: Context) {
   return heldOpen(async () => {
     const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
     // The page knew live takes only for lines sampled before it loaded.
-    return { design, live: liveTakes(await requestPlace(lang), await lineIndex(lang), design.samples) };
+    return { design, live: await liveTakes(await requestPlace(lang), lang, await lineIndex(lang), design.samples) };
   }, failed);
 }

@@ -502,7 +502,7 @@ test("asks Gemini and Claude what differs, side by side, and adds both findings 
   });
   vi.stubGlobal("fetch", fetchMock);
   render(
-    card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }),
+    card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": { src: "/live/1.mp3", original: null } } }),
   );
   expect(screen.getAllByRole("button", { name: "What's different?" })).toHaveLength(1);
 
@@ -564,7 +564,7 @@ test("shows a judge still working beside the one that answered, then its error",
         : Response.json({ difference: { by: "claude", summary: "Higher.", note: "higher", wish: "lower", aspects: [], fixes: [] } }),
     ),
   );
-  render(card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }));
+  render(card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": { src: "/live/1.mp3", original: null } } }));
 
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   expect(within(await screen.findByRole("region", { name: "Claude read" })).getByText("Higher.")).toBeTruthy();
@@ -656,7 +656,7 @@ test("drops the observations added to a review when the lines are voiced again",
   );
   vi.stubGlobal("fetch", fetchMock);
   const view = (design: Design) => (
-    card(design, { live: { "q:1": "/live/1.mp3" } })
+    card(design, { live: { "q:1": { src: "/live/1.mp3", original: null } } })
   );
   const { rerender } = render(view(DESIGN));
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
@@ -674,7 +674,7 @@ test("drops the observations when only one line is voiced again: they name no li
       : Response.json({ design: DESIGN }),
   );
   vi.stubGlobal("fetch", fetchMock);
-  const view = (design: Design) => card(design, { live: { "q:1": "/live/1.mp3" } });
+  const view = (design: Design) => card(design, { live: { "q:1": { src: "/live/1.mp3", original: null } } });
   const { rerender } = render(view(DESIGN));
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   await userEvent.click(await screen.findByRole("button", { name: "Add to review" }));
@@ -714,7 +714,7 @@ test("shows one judge's failure beside the other's answer, and asks only the jud
   );
   vi.stubGlobal("fetch", fetchMock);
   const { rerender } = render(
-    card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }),
+    card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": { src: "/live/1.mp3", original: null } } }),
   );
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   expect(await screen.findByText("Faster.")).toBeTruthy();
@@ -722,7 +722,7 @@ test("shows one judge's failure beside the other's answer, and asks only the jud
 
   fetchMock.mockClear();
   rerender(
-    card(DESIGN, { keys: { ...context.keys, gemini: false, anthropic: true }, live: { "q:1": "/live/1.mp3" } }),
+    card(DESIGN, { keys: { ...context.keys, gemini: false, anthropic: true }, live: { "q:1": { src: "/live/1.mp3", original: null } } }),
   );
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init.body)).by)).toEqual(["claude"]);
@@ -1130,7 +1130,7 @@ test("keeps a review in progress through a reload, but not onto a newer verdict"
 });
 
 test("writes stage directions from a line's live take, refuses changed words, and voices the line beside its take", async () => {
-  const live = { "q:0": "/live/q0.mp3" };
+  const live = { "q:0": { src: "/live/q0.mp3", original: null } };
   const directedLine = "[grudging] line [long pause] a";
   const voiced = { ...DESIGN, samples: [{ ...sample(0, "a"), directed: { sha256: "9".repeat(64), text: directedLine, characters: 30, credits: 15, voicedAt: "2026-12-18T00:00:00Z" } }, sample(1, "b"), sample(2, "c")] };
   const updateDesign = vi.fn();
@@ -1168,7 +1168,7 @@ test("writes stage directions from a line's live take, refuses changed words, an
 });
 
 test("drops stage directions written from one original when another take is picked to compare with", async () => {
-  const live = { "q:0": "/live/q0.mp3" };
+  const live = { "q:0": { src: "/live/q0.mp3", original: null } };
   vi.stubGlobal("fetch", vi.fn(async (url: string) =>
     String(url).includes("/takes?")
       ? Response.json({ takes: [{ version: 2, isCurrent: false, createdAt: "2026-11-01T00:00:00Z", createdByName: null }, { version: 3, isCurrent: true, createdAt: "2026-11-02T00:00:00Z", createdByName: null }] })

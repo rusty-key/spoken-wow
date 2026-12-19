@@ -26,6 +26,7 @@ import {
   type DirectedTake,
   type DirectionTarget,
   type Judge,
+  type LiveSample,
   type Measures,
   type Observation,
 } from "@/lib/voice-design/types";
@@ -228,7 +229,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   // Kept with the take they describe: the reference text voiced again leaves them behind.
   const [referenceDifference, setReferenceDifference] = useState<{ sha256: string; answers: Partial<Record<Judge, Answer>> } | null>(null);
   const [observations, setObservations] = useState<DraftObservation[]>([]);
-  // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to live.
+  // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to its default.
   const [against, setAgainst] = useState<Record<string, number | null>>({});
   const takeKey = (sample: { position: number; lineId: string }) => `${sample.position}:${sample.lineId}`;
   if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join() || marksFor.referenceTake !== referenceTake) {
@@ -336,7 +337,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     run(
       what,
       async () => {
-        const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(place, url), init);
+        const { design, live } = await send<{ design: Design; live?: Record<string, LiveSample> }>(withLang(place, url), init);
         updateDesign(design, live);
       },
       label,
@@ -754,7 +755,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               <ul className="vd-cliplist">
                 {design.samples.map((sample) => {
                   const now = live[sample.lineId];
-                  const take = against[takeKey(sample)] ?? null;
+                  // A pick of the live take is null, which `??` would swap for the default.
+                  const take = Object.hasOwn(against, takeKey(sample)) ? against[takeKey(sample)] : (now?.original ?? null);
                   const key = `sample:${sample.position}`;
                   return (
                     <li key={sample.position} className="vd-sample">
@@ -770,7 +772,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         {now ? (
                           <CompareTake
                             lineId={sample.lineId}
-                            live={now}
+                            live={now.src}
                             take={take}
                             title={sample.npcName ?? slot.name}
                             subtitle={sample.text}

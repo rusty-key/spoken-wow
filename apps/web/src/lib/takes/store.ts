@@ -68,6 +68,24 @@ export async function listTakes(
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
+/** The newest take of each file made before `before`, by file; a file with none is left out. */
+export async function newestTakesBefore(
+  source: Source,
+  files: readonly string[],
+  before: Date,
+  lang: Lang = BASE_LANG,
+): Promise<Map<string, { version: number; isCurrent: boolean }>> {
+  if (files.length === 0) return new Map();
+  const rows = await readAs<{ file: string; version: number; isCurrent: boolean }>(
+    lang,
+    `select distinct on ("file") "file", "version", "isCurrent" from "take"
+      where "source" = $1 and "lang" = $2 and "file" = any($3) and "createdAt" < $4
+      order by "file", "version" desc`,
+    [source, lang, [...files], before],
+  );
+  return new Map(rows.map(({ file, ...take }) => [file, take]));
+}
+
 /** One section's live take of one file, with how many takes that file has. */
 export type LiveTake = {
   lineId: string;
