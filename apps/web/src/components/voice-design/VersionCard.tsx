@@ -257,7 +257,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
-  const [direction, setDirection] = useState("");
+  const [direction, setDirection] = useState(slot.direction);
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [lineMenu, setLineMenu] = useState<number | null>(null);
   const [directing, setDirecting] = useState<DirectionTarget | null>(null);
@@ -365,7 +365,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       pointSlot(slot.name, design.voiceId!);
     });
 
-  const directed = direction.trim() ? { direction: direction.trim() } : {};
+  // Always sent, empty too: it stands in for the slot's accent, so clearing it is heard clean.
+  const directed = { direction: direction.trim() };
   const lineCost = (text: string) => fill(t.lineCost, { credits: Math.max(1, Math.round(text.length * rate)), model });
   const voice = (lines: "same" | "other", position?: number) =>
     act(

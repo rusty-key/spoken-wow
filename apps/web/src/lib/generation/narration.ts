@@ -98,6 +98,14 @@ export function directionFor(voice: string, tags: Record<string, string>): strin
   return own.length > 0 ? own.join(" ") : undefined;
 }
 
+/** `tags` without the entries directionFor reads for `voice`, so another voice in its line keeps its own. */
+export function withoutDirectionFor(voice: string, tags: Record<string, string>): Record<string, string> {
+  const rest = { ...tags };
+  delete rest[raceOf(voice)];
+  delete rest[voice];
+  return rest;
+}
+
 /**
  * The NPC direction for a file, only when every NPC speaking it has the same one: a gossip file
  * is shared by every NPC of a voice saying the same words, and one pirate must not make it a

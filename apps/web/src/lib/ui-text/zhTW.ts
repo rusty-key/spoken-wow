@@ -3035,7 +3035,7 @@ const zhTW: Dictionary = {
     resampleMore: "更多配音選項",
     sampleDirectionLabel: "演繹指示",
     sampleDirectionPlaceholder: "演繹指示，例如：濃重的蘇格蘭口音",
-    sampleDirectionTitle: "像 NPC 自己的演繹指示一樣加到每句配音台詞上。留空則按重新生成時的方式配音。",
+    sampleDirectionTitle: "初始為語音頁為該聲音設定的口音，並像 NPC 自己的演繹指示一樣加到每句配音台詞上。清空即可聽到不帶口音的聲音。",
     sampleCost: "約 {credits} 點數，使用 {model} 與你在此語言的設定。",
     sampleCostOwn: "約 {credits} 點數，使用 {model} 與這個聲音的專屬設定。",
     sampleSettings: "聲音設定",

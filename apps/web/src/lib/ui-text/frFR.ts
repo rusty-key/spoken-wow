@@ -3046,7 +3046,7 @@ const frFR: Dictionary = {
     resampleMore: "Autres options de doublage",
     sampleDirectionLabel: "Direction",
     sampleDirectionPlaceholder: "Direction, par ex. fort accent écossais",
-    sampleDirectionTitle: "Ajoutée à chaque réplique doublée, comme la direction propre d’un PNJ. Laissez vide pour entendre les répliques comme la régénération les doublerait.",
+    sampleDirectionTitle: "Commence par l’accent de la voix défini sur la page Voix et s’ajoute à chaque réplique doublée, comme la direction propre d’un PNJ. Videz-la pour entendre la voix sans lui.",
     sampleCost: "Environ {credits} crédits avec {model}, vos réglages pour cette langue.",
     sampleCostOwn: "Environ {credits} crédits avec {model}, les réglages propres à cette voix.",
     sampleSettings: "Réglages de voix",

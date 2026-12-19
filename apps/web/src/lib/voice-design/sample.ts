@@ -8,7 +8,9 @@ import "server-only";
 import type { CorpusLine } from "@/lib/corpus";
 import { shapedText } from "@/lib/generation/files";
 import { sentVoiceSettings } from "@/lib/generation/config";
+import { withoutDirectionFor } from "@/lib/generation/narration";
 import { npcDirections } from "@/lib/generation/npc-direction";
+import { validateDirection } from "@/lib/generation/settings";
 import { readPreference, speakingConfig, type ElevenLabsSettings } from "@/lib/generation/preference";
 import { elevenLabsSpeaker } from "@/lib/generation/speakers/elevenlabs";
 import type { Spoken } from "@/lib/generation/speakers/speaker";
@@ -32,35 +34,58 @@ export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
   slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   lines: (lang: Lang) => Promise<readonly CorpusLine[]>;
-  /**
-   * What the caller's request would send for a line, shaped as regeneration shapes it, with
-   * `direction` spoken as the NPC's own would be.
-   */
-  shaper: (lang: Lang, settings: ElevenLabsSettings, direction?: string) => Promise<(line: CorpusLine) => string>;
+  /** What the caller's request would send for a line, shaped as regeneration shapes it. */
+  shaper: (lang: Lang, settings: ElevenLabsSettings, direction?: SampleDirection) => Promise<(line: CorpusLine) => string>;
   settings: (userId: string, lang: Lang) => Promise<ElevenLabsSettings>;
   override: (lang: Lang, slot: string) => Promise<SampleSettings | null>;
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
   reference: (slot: string, lang: Lang) => Promise<{ transcript: string; clipHash: string } | null>;
-  /** The transcript as the caller's request would send it, with the slot's accent and `direction`. */
-  shapeReference: (lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: string) => Promise<string>;
+  /** The transcript as the caller's request would send it. */
+  shapeReference: (lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: SampleDirection) => Promise<string>;
   replaceReference: typeof replaceReferenceSample;
   lock: <T>(id: string, work: () => Promise<T>) => Promise<T>;
 };
 
-async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: string): Promise<(line: CorpusLine) => string> {
+/** A stored, bracketed direction, or null for none. */
+export type SampleDirection = string | null;
+
+/** A request's direction: absent leaves the slot's own, empty asks for none. Throws SettingsError. */
+export function sampleDirectionOf(value: unknown): SampleDirection | undefined {
+  if (typeof value !== "string") return undefined;
+  const typed = value.trim();
+  return typed ? validateDirection(typed, "direction") : null;
+}
+
+/**
+ * The accent tags and NPC direction a sample line is shaped with. Without `direction`, the slot's
+ * own from the voices page, as regeneration sends it. With one, it stands in for the slot's own,
+ * so the page can start from the accent and drop it to hear the voice clean.
+ */
+export function sampleDirections(
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+  direction: SampleDirection | undefined,
+): { raceTags: Record<string, string>; npc: string | undefined } {
+  if (direction === undefined) return { raceTags, npc };
+  return { raceTags: withoutDirectionFor(voice, raceTags), npc: [direction, npc].filter(Boolean).join(" ") || undefined };
+}
+
+async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: SampleDirection): Promise<(line: CorpusLine) => string> {
   const [config, overrides, npcDirectionOf] = await Promise.all([speakingConfig(settings, lang), readOverrides(lang), npcDirections(lang)]);
   return (line) => {
     const source = sampleText(overrideOf(overrides, audioRelPath(line))?.text ?? line.text);
-    const npc = [npcDirectionOf(line), direction].filter(Boolean).join(" ") || undefined;
-    return shapedText(source, lang, line, "elevenlabs", config.raceTags, npc);
+    const { raceTags, npc } = sampleDirections(line.voice, config.raceTags, npcDirectionOf(line), direction);
+    return shapedText(source, lang, line, "elevenlabs", raceTags, npc);
   };
 }
 
-async function shapeReference(lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: string): Promise<string> {
+async function shapeReference(lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: SampleDirection): Promise<string> {
   const config = await speakingConfig(settings, lang);
-  return shapedText(text, lang, { voice: slot, playerGender: null }, "elevenlabs", config.raceTags, direction);
+  const { raceTags, npc } = sampleDirections(slot, config.raceTags, undefined, direction);
+  return shapedText(text, lang, { voice: slot, playerGender: null }, "elevenlabs", raceTags, npc);
 }
 
 /** What every voicing of a version's line reads and calls, so a directed take is voiced as a sample is. */
@@ -102,8 +127,8 @@ type SampleInput = {
   lines?: SampleLines;
   /** One line alone, by its position: the others are kept as they are. */
   position?: number;
-  /** A direction to try on top of what regeneration would send, in its stored, bracketed form. */
-  direction?: string;
+  /** In place of the slot's own direction from the voices page, in its stored, bracketed form; null for none. */
+  direction?: SampleDirection;
 };
 
 /** The holder alone, on their own key: the voice is in their account, and nobody spends a teammate's credits. */

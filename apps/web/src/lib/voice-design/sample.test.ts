@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { sampleDesign, sampleReference } = await import("./sample");
+const { sampleDesign, sampleDirectionOf, sampleDirections, sampleReference } = await import("./sample");
 import type { CorpusLine } from "@/lib/corpus";
 import type { SampleDeps } from "./sample";
 import type { Design } from "./types";
@@ -226,5 +226,32 @@ describe("sampleReference", () => {
     await expect(sampleReference(input, other)).rejects.toThrow(/Bo's ElevenLabs account/);
     expect(none.speak).not.toHaveBeenCalled();
     expect(other.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe("sampleDirections", () => {
+  const TAGS = { dwarf: "[Scottish accent]", "dwarf-male-young": "[young]", gnome: "[squeaky]" };
+
+  it("keeps the slot's own accent when no direction is asked for", () => {
+    expect(sampleDirections("dwarf-male-young", TAGS, "[drunk]", undefined)).toEqual({ raceTags: TAGS, npc: "[drunk]" });
+  });
+
+  it("puts the direction asked for in place of the slot's accent, before the NPC's own", () => {
+    expect(sampleDirections("dwarf-male-young", TAGS, "[drunk]", "[Irish accent]")).toEqual({
+      raceTags: { gnome: "[squeaky]" },
+      npc: "[Irish accent] [drunk]",
+    });
+  });
+
+  it("drops the slot's accent for a cleared direction", () => {
+    expect(sampleDirections("dwarf-male-young", TAGS, undefined, null)).toEqual({ raceTags: { gnome: "[squeaky]" }, npc: undefined });
+  });
+});
+
+describe("sampleDirectionOf", () => {
+  it("leaves the slot's own for no direction, none for an empty one, and brackets a typed one", () => {
+    expect(sampleDirectionOf(undefined)).toBeUndefined();
+    expect(sampleDirectionOf("  ")).toBeNull();
+    expect(sampleDirectionOf(" Scottish accent ")).toBe("[Scottish accent]");
   });
 });

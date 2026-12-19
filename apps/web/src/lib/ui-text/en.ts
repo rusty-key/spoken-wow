@@ -3133,7 +3133,7 @@ export const EN = {
     resampleMore: "More ways to voice",
     sampleDirectionLabel: "Direction",
     sampleDirectionPlaceholder: "Direction, e.g. thick Scottish accent",
-    sampleDirectionTitle: "Added to every line voiced, as an NPC's own direction is. Leave it empty to hear the lines as regeneration would voice them.",
+    sampleDirectionTitle: "Starts as the slot's accent from the Voices page and goes on every line voiced, as an NPC's own direction does. Clear it to hear the voice without it.",
     sampleCost: "About {credits} credits with {model}, your settings for this language.",
     sampleCostOwn: "About {credits} credits with {model}, this voice's own settings.",
     sampleSettings: "Voice settings",
