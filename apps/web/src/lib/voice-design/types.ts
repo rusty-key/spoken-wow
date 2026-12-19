@@ -162,10 +162,7 @@ export type PlayerNote = { verdict: Verdict; note: string } | { theme: string; n
 
 export const isTheme = (pick: PlayerNote): pick is Extract<PlayerNote, { theme: string }> => "theme" in pick;
 
-/**
- * What a summary theme is named by across the page and the verdict's picks. By position in its own
- * summary, not by name: a summary made again may reuse a name for other words, and names repeat.
- */
+/** By position in its own summary, not by name: a summary made again may reuse a name for other words, and names repeat. */
 export const themeKey = (summaryAt: string, index: number) => `theme|${summaryAt}|${index}`;
 
 /** The current summary's themes among the picks; picks from an earlier summary match none. */
