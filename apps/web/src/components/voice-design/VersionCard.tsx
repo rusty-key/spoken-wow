@@ -991,7 +991,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       {review.players.map((pick, index) => (
                         <li key={index}>
                           {isTheme(pick) ? (
-                            <span className="bs-label">{pick.theme}</span>
+                            <span className="vd-theme-name">{pick.theme}</span>
                           ) : (
                             <span className="vd-tag" data-verdict={pick.verdict}>
                               {verdictLabel[pick.verdict]}

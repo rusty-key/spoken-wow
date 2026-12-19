@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Loader2, Search, Wand2 } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
@@ -11,10 +11,9 @@ import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay, type SlotGroup } from "@/lib/voice-design/groups";
 import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSettings } from "@/lib/voice-design/limits";
-import type { Analysis, Design } from "@/lib/voice-design/types";
+import type { Design } from "@/lib/voice-design/types";
 
 import { ActivityContext, errorText, useJobs } from "./activity";
-import AnalysePanel, { CompareBlindButton, useCompareBlind } from "./AnalysePanel";
 import DeleteOlder, { olderVoices } from "./DeleteOlder";
 import ImportForm from "./ImportForm";
 import InlineConfirm from "./InlineConfirm";
@@ -48,7 +47,7 @@ export type SlotView = {
   partial?: boolean;
 };
 
-export type GroupView = SlotGroup & { analysis: Analysis | null; slots: SlotView[] };
+export type GroupView = SlotGroup & { slots: SlotView[] };
 
 
 type Filter = "all" | Doneness;
@@ -63,12 +62,13 @@ const isPlayersFilter = (value: string | undefined): value is PlayersFilter =>
 const REMIX_KEY = "spoken.voiceDesign.remix";
 /** Per language: the slots are a language's own. */
 const foldsKey = (lang: string) => `spoken.voiceDesign.folds.${lang}`;
+const raceFoldsKey = (lang: string) => `spoken.voiceDesign.races.${lang}`;
 
 const toNeedle = (text: string) => text.trim().toLowerCase();
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** The game's name for a race or gender where the site has one; a creature type without one reads as its key. */
+/** The game's name for a race where the site has one; a creature type without one reads as its key. */
 const named = (names: Record<string, string>, key: string) => names[key] ?? capital(key);
 
 /** What a search matches: the slot's name and who uses it, and the prompt and notes of each version on the page. */
@@ -109,50 +109,73 @@ const picked = (groups: GroupView[], narrowing: Narrowing) =>
 
 const doneness = (slot: SlotView): Doneness => donenessOf(slot.designs[0] ?? null);
 
+const NO_FOLDS: Record<string, boolean> = {};
+
+/** True is folded; a name not in it takes the caller's default. */
+function useStoredFolds(key: string) {
+  const [folds, setFolds] = useState<Record<string, boolean>>(NO_FOLDS);
+  // Read after mount, so the server's render matches the first client one.
+  useEffect(() => {
+    const stored = readStored(local, key);
+    setFolds(stored && typeof stored === "object" ? Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")) : NO_FOLDS);
+  }, [key]);
+  const fold = useCallback(
+    (names: string[], folded: boolean) =>
+      setFolds((current) => {
+        const next = { ...current, ...Object.fromEntries(names.map((name) => [name, folded])) };
+        keepStored(local, key, next);
+        return next;
+      }),
+    [key],
+  );
+  return [folds, fold] as const;
+}
+
 /** Drawn again only when its own slot or fold changes, not on every keystroke or play elsewhere. */
 const Slot = memo(SlotRow);
 
-/**
- * A race-gender's slots. A bare type with one slot has no header: the race's heading already
- * names it, and one slot has nothing to compare blind.
- */
-function GroupBlock({
-  group,
+/** Ordered as the index lists them, so jumping from it lands where expected. */
+function RaceBlock({
+  race,
+  name,
   slots,
+  open,
+  toggleRace,
   isFolded,
   toggleSlot,
 }: {
-  group: GroupView;
-  /** The group's slots the narrowing shows; `group.slots` is all of them, which Compare blind hears. */
+  race: string;
+  name: string;
   slots: SlotView[];
+  open: boolean;
+  toggleRace: (race: string, fold: boolean) => void;
   isFolded: (slot: SlotView) => boolean;
   toggleSlot: (slot: string, fold: boolean) => void;
 }) {
-  const text = useUiText();
-  const t = text.voiceDesign;
-  const facets = text.catalogue.facets;
-  const compare = useCompareBlind(group.group, group.slots.map((slot) => slot.name));
+  const t = useUiText().voiceDesign;
   const states = slots.map(doneness);
   const status = donenessLabels(t);
   // Worded like the filter chips, label then count, so no language needs a plural form.
   const counts = DONENESS.map((state) => [state, states.filter((s) => s === state).length] as const).filter(([, n]) => n > 0);
-  const headed = group.gender !== null || group.slots.length > 1;
   return (
-    <div className="vd-group">
-      {headed ? (
-        <div className="vd-group-head">
-          <span className="vd-group-title">{group.gender ? named(facets.gender, group.gender) : named(facets.race, group.race)}</span>
-          <span className="vd-group-counts">{counts.map(([state, n]) => `${status[state]} ${n}`).join(" · ")}</span>
-          {group.slots.length > 1 ? <CompareBlindButton compare={compare} analysis={group.analysis} slots={group.slots} /> : null}
+    <section className="vd-race" aria-labelledby={`${raceAnchor(race)}-title`}>
+      <div id={raceAnchor(race)} className="vd-race-head">
+        <h2 id={`${raceAnchor(race)}-title`} className="vd-race-title">
+          <button type="button" className="vd-race-toggle" aria-expanded={open} onClick={() => toggleRace(race, open)}>
+            <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
+            {name}
+          </button>
+        </h2>
+        <span className="vd-race-counts">{counts.map(([state, n]) => `${status[state]} ${n}`).join(" · ")}</span>
+      </div>
+      {open ? (
+        <div className="vd-race-slots">
+          {slots.map((slot) => (
+            <Slot key={slot.name} slot={slot} doneness={doneness(slot)} open={!isFolded(slot)} onToggle={toggleSlot} />
+          ))}
         </div>
       ) : null}
-      <div className="vd-group-body">
-        <AnalysePanel analysis={group.analysis} compare={compare} group={group.group} />
-        {slots.map((slot) => (
-          <Slot key={slot.name} slot={slot} doneness={doneness(slot)} open={!isFolded(slot)} onToggle={toggleSlot} />
-        ))}
-      </div>
-    </div>
+    </section>
   );
 }
 
@@ -230,26 +253,10 @@ function Bench({
     return () => clearTimeout(timer);
   }, [query]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  // Folds the reader chose, by slot: true is folded. A slot not in it takes the default below.
-  const [folds, setFolds] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    const stored = readStored(local, foldsKey(lang));
-    if (stored && typeof stored === "object") {
-      setFolds(Object.fromEntries(Object.entries(stored).filter(([, folded]) => typeof folded === "boolean")));
-    }
-  }, [lang]);
-  const keepFolds = useCallback(
-    (change: Record<string, boolean>) =>
-      setFolds((current) => {
-        const next = { ...current, ...change };
-        keepStored(local, foldsKey(lang), next);
-        return next;
-      }),
-    [lang],
-  );
-  const foldSlots = useCallback((slots: string[], fold: boolean) => keepFolds(Object.fromEntries(slots.map((slot) => [slot, fold]))), [keepFolds]);
+  const [folds, foldSlots] = useStoredFolds(foldsKey(lang));
   const toggleSlot = useCallback((slot: string, fold: boolean) => foldSlots([slot], fold), [foldSlots]);
   const openSlot = useCallback((slot: string) => foldSlots([slot], false), [foldSlots]);
+  const [raceFolds, foldRaces] = useStoredFolds(raceFoldsKey(lang));
   const { running, activity } = useJobs();
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
@@ -299,25 +306,48 @@ function Bench({
     [groups, kept],
   );
   const byRace = useMemo(() => {
-    const races = new Map<string, typeof shown>();
-    for (const entry of shown) races.set(entry.group.race, [...(races.get(entry.group.race) ?? []), entry]);
+    const races = new Map<string, SlotView[]>();
+    for (const { group, slots } of shown) {
+      const race = races.get(group.race);
+      if (race) race.push(...slots);
+      else races.set(group.race, [...slots]);
+    }
     return races;
   }, [shown]);
   const narrowed = filter !== "all" || players !== "all" || needle !== "";
 
   // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
   const isFolded = useCallback((slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed), [folds, narrowed]);
-  const shownSlots = shown.flatMap(({ slots }) => slots);
-  const anyOpen = shownSlots.some((slot) => !isFolded(slot));
-  const foldShown = () => foldSlots(shownSlots.map((slot) => slot.name), anyOpen);
+  // While narrowed every race opens, so a fold kept from before never hides a match; a fold made
+  // then lasts only until the narrowing changes.
+  const scope = `${filter}\n${players}\n${needle}`;
+  const [scoped, setScoped] = useState({ scope, folds: NO_FOLDS });
+  if (scoped.scope !== scope) setScoped({ scope, folds: NO_FOLDS });
+  const narrowedFolds = scoped.scope === scope ? scoped.folds : NO_FOLDS;
+  const foldNarrowed = useCallback(
+    (races: string[], fold: boolean) =>
+      setScoped((current) => ({ ...current, folds: { ...current.folds, ...Object.fromEntries(races.map((race) => [race, fold])) } })),
+    [],
+  );
+  const foldRacesShown = narrowed ? foldNarrowed : foldRaces;
+  // Races start folded, so the page opens as a list of them.
+  const shownRaces = useMemo(() => [...byRace.keys()], [byRace]);
+  const foldedRaces = useMemo(
+    () => new Set(shownRaces.filter((race) => (narrowed ? (narrowedFolds[race] ?? false) : (raceFolds[race] ?? true)))),
+    [shownRaces, raceFolds, narrowedFolds, narrowed],
+  );
+  const toggleRace = useCallback((race: string, fold: boolean) => foldRacesShown([race], fold), [foldRacesShown]);
+  const shownSlots = useMemo(() => [...byRace.values()].flat(), [byRace]);
+  const anyOpen = shownRaces.some((race) => !foldedRaces.has(race));
+  const foldShown = () => foldRacesShown(shownRaces, anyOpen);
   const raceNames = ui.catalogue.facets.race;
   // Kept between renders so the index, drawn for every shown slot, skips a keystroke or a play.
   const raceEntries = useMemo(
     () =>
-      [...byRace].map(([race, entries]) => ({
+      [...byRace].map(([race, slots]) => ({
         race,
         label: named(raceNames, race),
-        slots: entries.flatMap(({ slots }) => slots.map((slot) => ({ name: slot.name, doneness: doneness(slot) }))),
+        slots: slots.map((slot) => ({ name: slot.name, doneness: doneness(slot) })),
       })),
     [byRace, raceNames],
   );
@@ -389,8 +419,6 @@ function Bench({
       // The version below may have come in part; the slot fetches itself whole again.
       removeDesign: (removed: Design) =>
         editSlot(removed.slot, (slot) => ({ ...slot, designs: slot.designs.filter((design) => design.id !== removed.id), partial: true })),
-      updateAnalysis: (analysis: Analysis) =>
-        setGroups((current) => current.map((group) => (group.group === analysis.group ? { ...group, analysis } : group))),
       pointSlot: (name: string, voiceId: string) => editSlot(name, (slot) => ({ ...slot, pointedVoiceId: voiceId })),
       fillSlot,
     }),
@@ -443,7 +471,7 @@ function Bench({
       <WorkbenchContext.Provider value={context}>
         <PlayerContext.Provider value={player}>
           <div className="vd-layout">
-            <VoiceIndex races={raceEntries} running={running} onOpen={openSlot} />
+            <VoiceIndex races={raceEntries} running={running} folded={foldedRaces} onToggleRace={toggleRace} onOpen={openSlot} />
             <div className="vd-main">
               <div className="vd-toolbar">
                 <div className="bs-chips" role="group" aria-label={t.filterLabel}>
@@ -479,7 +507,7 @@ function Bench({
                     ))}
                   </div>
                 ) : null}
-                <button type="button" className="bs-btn" disabled={shownSlots.length === 0} onClick={foldShown}>
+                <button type="button" className="bs-btn" disabled={shownRaces.length === 0} onClick={foldShown}>
                   {anyOpen ? <ChevronsDownUp size={14} aria-hidden="true" /> : <ChevronsUpDown size={14} aria-hidden="true" />}
                   {anyOpen ? t.collapseAll : t.expandAll}
                 </button>
@@ -549,15 +577,17 @@ function Bench({
                 </div>
               ) : null}
 
-              {[...byRace].map(([race, entries]) => (
-                <section key={race} className="vd-race" aria-labelledby={raceAnchor(race)}>
-                  <h2 id={raceAnchor(race)} className="vd-race-title">
-                    {named(ui.catalogue.facets.race, race)}
-                  </h2>
-                  {entries.map(({ group, slots }) => (
-                      <GroupBlock key={group.group} group={group} slots={slots} isFolded={isFolded} toggleSlot={toggleSlot} />
-                    ))}
-                </section>
+              {[...byRace].map(([race, slots]) => (
+                <RaceBlock
+                  key={race}
+                  race={race}
+                  name={named(raceNames, race)}
+                  slots={slots}
+                  open={!foldedRaces.has(race)}
+                  toggleRace={toggleRace}
+                  isFolded={isFolded}
+                  toggleSlot={toggleSlot}
+                />
               ))}
 
               {deletable || viewer.admin ? (

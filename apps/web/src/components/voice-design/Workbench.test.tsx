@@ -16,10 +16,14 @@ vi.mock("next/navigation", () => ({
 
 afterEach(cleanup);
 
-// Folds are kept in the browser, so each test starts with an empty storage of its own. jsdom's
-// storage carries one test's folds into the next, and under newer Node a global one does nothing.
+const RACES_KEY = "spoken.voiceDesign.races.enUS";
+
+// Folds are kept in the browser, so each test starts with a storage of its own. jsdom's storage
+// carries one test's folds into the next, and under newer Node a global one does nothing. Races
+// start folded, so the tests open theirs: most look at the slots inside.
 beforeEach(() => {
-  const kept = new Map<string, string>();
+  const open = Object.fromEntries(["orc", "elemental", "nathrezim", "spirithealer", "bloodelf"].map((race) => [race, false]));
+  const kept = new Map<string, string>([[RACES_KEY, JSON.stringify(open)]]);
   const storage = {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => void kept.set(key, String(value)),
@@ -82,7 +86,6 @@ const ORC_MALE = { group: "orc-male", race: "orc", gender: "male" };
 const groups: GroupView[] = [
   {
     ...ORC_MALE,
-    analysis: null,
     slots: [
       slot("orc-male-guard", [design("orc-male-guard", 1, "good")]),
       slot("orc-male-shady", [design("orc-male-shady", 2, "needs-work", "too noble"), design("orc-male-shady", 1, "needs-work", "sounds female")]),
@@ -117,8 +120,8 @@ test("shows a type with no gender under its own name, its flavors beside its own
     <LangProvider lang="enUS">
       <Workbench
         groups={[
-          { group: "elemental", race: "elemental", gender: null, analysis: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
-          { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [])] },
+          { group: "elemental", race: "elemental", gender: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
+          { group: "nathrezim", race: "nathrezim", gender: null, slots: [slot("nathrezim", [])] },
         ]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
@@ -173,7 +176,7 @@ test("keeps the version players hear on the page, folded, until a newer one is s
   const heard = { ...design("orc-male-shady", 1, null), isPublic: true };
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), heard])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), heard])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   const shady = screen.getByRole("article", { name: "orc-male-shady" });
@@ -191,7 +194,7 @@ test("keeps the version players hear on the page, folded, until a newer one is s
 test("searches only the versions on the page", async () => {
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), design("orc-male-shady", 1, null)])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [design("orc-male-shady", 2, null), design("orc-male-shady", 1, null)])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.type(screen.getByRole("searchbox"), "orc-male-shady v1");
@@ -200,7 +203,7 @@ test("searches only the versions on the page", async () => {
 
 test("Revise puts Gemini's draft into a form that was already open", async () => {
   const sampled = { ...design("orc-male-shady", 2, "needs-work", "too noble"), samples: [{ position: 0, sha256: "a".repeat(64), lineId: "q:1", text: "t", npcName: null, characters: 1, credits: 1 }] };
-  const revisable: GroupView[] = [{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [sampled])] }];
+  const revisable: GroupView[] = [{ ...ORC_MALE, slots: [slot("orc-male-shady", [sampled])] }];
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ revision: { heard: "h", prompt: "Gemini's new prompt", preview_text: "y".repeat(120), archetype: "a" } })));
   Element.prototype.scrollIntoView = () => {};
   render(
@@ -224,7 +227,7 @@ test("Draft v1 from the clip fills the first version's form from Gemini hearing 
   vi.stubGlobal("fetch", fetch);
   Element.prototype.scrollIntoView = () => {};
   const clipped: GroupView[] = [
-    { ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-peon", []), reference: "/clip.mp3" }, slot("orc-male-boy", [])] },
+    { ...ORC_MALE, slots: [{ ...slot("orc-male-peon", []), reference: "/clip.mp3" }, slot("orc-male-boy", [])] },
   ];
   render(
     <LangProvider lang="enUS">
@@ -250,7 +253,7 @@ test("Generate opens the new version with an empty note and closes a draft left 
   Element.prototype.scrollIntoView = () => {};
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [v2])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [v2])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -285,7 +288,7 @@ test("Generate all asks first with the cost, then makes each needs-work slot's n
   );
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [shady]), slot("orc-male-grunt", [grunt])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [shady]), slot("orc-male-grunt", [grunt])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(within(screen.getByRole("group", { name: "Show slots" })).getByRole("button", { name: /^Needs work/ }));
@@ -326,7 +329,7 @@ test("a clip's button pauses it while it plays and resumes it after", async () =
   const voiced = { ...design("orc-male-shady", 1, null), previews: [{ generatedVoiceId: "g", sha256: "a".repeat(64), measures: null }] };
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [voiced])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [voiced])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   const preview = screen.getByRole("button", { name: "Preview 1" });
@@ -347,7 +350,7 @@ test("plays the game's clip and the corpus line a preview text came from beside 
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [picked]), reference: "/ref.mp3", previewLines: { [picked.previewText]: line } }] }]}
+        groups={[{ ...ORC_MALE, slots: [{ ...slot("orc-male-shady", [picked]), reference: "/ref.mp3", previewLines: { [picked.previewText]: line } }] }]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
@@ -369,7 +372,7 @@ test("lines voiced for the first time show their live takes without a reload", a
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ design: { ...saved, samples: [line], sampledAt: "2026-11-26T01:00:00Z" }, live: { "q:9:accept": "/api/quests/audio/q9.mp3" } })));
   render(
     <LangProvider lang="enUS">
-      <Workbench groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+      <Workbench groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
     </LangProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Voice 3 lines" }));
@@ -390,7 +393,7 @@ test("a sample line is heard and judged against the take the designer picks from
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]}
+        groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]}
         live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
@@ -421,7 +424,7 @@ test("What's different ends in a failure toast when every judge fails", async ()
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ ...ORC_MALE, analysis: null, slots: [slot("orc-male-shady", [saved])] }]}
+        groups={[{ ...ORC_MALE, slots: [slot("orc-male-shady", [saved])] }]}
         live={{ "q:9:accept": "/api/quests/audio/q9.mp3" }}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
@@ -448,7 +451,7 @@ test("the reference clip's text copies, and is voiced in the version beside the 
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [saved]), reference: "/ref.mp3", referenceText: transcript }] }]}
+        groups={[{ ...ORC_MALE, slots: [{ ...slot("orc-male-shady", [saved]), reference: "/ref.mp3", referenceText: transcript }] }]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
@@ -474,7 +477,7 @@ test("a voiced reference take stays playable after the version's voice is delete
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-shady", [gone]), reference: "/ref.mp3", referenceText: "Lok'tar." }] }]}
+        groups={[{ ...ORC_MALE, slots: [{ ...slot("orc-male-shady", [gone]), reference: "/ref.mp3", referenceText: "Lok'tar." }] }]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}
@@ -493,7 +496,6 @@ test("Delete older voices asks first, then deletes every older version's voice t
   const slots: GroupView[] = [
     {
       ...ORC_MALE,
-      analysis: null,
       slots: [
         slot("orc-male-shady", [held(design("orc-male-shady", 3, null)), held(design("orc-male-shady", 2, "needs-work")), held(design("orc-male-shady", 1, "needs-work"))]),
         slot("orc-male-guard", [held(design("orc-male-guard", 2, null)), held(design("orc-male-guard", 1, "good"), "u2")]),
@@ -533,7 +535,6 @@ test("narrows to the slots players say mostly don't fit, and keeps it in the URL
         groups={[
           {
             ...ORC_MALE,
-            analysis: null,
             slots: [
               slot("orc-male-guard", [voted("orc-male-guard", { fits: 4, close: 0, off: 1, skip: 0 })]),
               slot("orc-male-shady", [voted("orc-male-shady", { fits: 0, close: 1, off: 3, skip: 2 })]),
@@ -557,7 +558,7 @@ test("narrows to the slots players say mostly don't fit, and keeps it in the URL
   expect(slotsShown()).toEqual(["orc-male-guard"]);
 });
 
-test("folds each slot from its header, and every slot at once", async () => {
+test("folds each slot from its header, and every race at once", async () => {
   workbench();
   const shady = () => screen.getByRole("article", { name: "orc-male-shady" });
   expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
@@ -569,23 +570,65 @@ test("folds each slot from its header, and every slot at once", async () => {
   expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
 
   await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
-  expect(screen.queryByText(/^Prompt of/)).toBeNull();
-  expect(slotsShown()).toHaveLength(3);
+  expect(slotsShown()).toEqual([]);
   await userEvent.click(screen.getByRole("button", { name: "Expand all" }));
-  expect(screen.getByText("Prompt of orc-male-guard v1")).toBeTruthy();
+  expect(slotsShown()).toHaveLength(3);
   expect(screen.getByText("Prompt of orc-male-shady v2")).toBeTruthy();
 });
 
-test("collapses a race's voices in the index, and opens a voice picked there", async () => {
+test("starts with every race folded, and keeps a race opened across a reload", async () => {
+  window.localStorage.removeItem(RACES_KEY);
+  workbench();
+  expect(slotsShown()).toEqual([]);
+  expect(screen.getByRole("button", { name: "Expand all" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Orc" }));
+  expect(slotsShown()).toHaveLength(3);
+  cleanup();
+  workbench();
+  expect(slotsShown()).toHaveLength(3);
+});
+
+test("opens every race while a search or filter looks, even one folded by hand", async () => {
+  workbench();
+  await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+  await userEvent.type(screen.getByRole("searchbox"), "noble");
+  expect(slotsShown()).toEqual(["orc-male-shady"]);
+
+  // A fold made while searching lasts only as long as the search.
+  await userEvent.click(screen.getByRole("button", { name: "Orc" }));
+  expect(slotsShown()).toEqual([]);
+  await userEvent.type(screen.getByRole("searchbox"), "x");
+  await userEvent.clear(screen.getByRole("searchbox"));
+  expect(slotsShown()).toEqual([]);
+  await userEvent.type(screen.getByRole("searchbox"), "noble");
+  expect(slotsShown()).toEqual(["orc-male-shady"]);
+});
+
+test("folds a race from its heading or the index, the other following", async () => {
+  workbench();
+  const index = within(screen.getByRole("navigation", { name: "Voices" }));
+  await userEvent.click(screen.getByRole("button", { name: "Orc" }));
+  expect(slotsShown()).toEqual([]);
+  expect(index.queryByRole("link", { name: /orc-male-shady/ })).toBeNull();
+  await userEvent.click(index.getByRole("button", { name: "Expand the Orc voices" }));
+  expect(slotsShown()).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "Orc" }).getAttribute("aria-expanded")).toBe("true");
+});
+
+test("marks in the index the voice being read, not only its race", () => {
+  // jsdom lays nothing out, so every heading reads as past the top: the last voice is the one read.
+  workbench();
+  const index = within(screen.getByRole("navigation", { name: "Voices" }));
+  expect(index.getByRole("link", { name: /orc-male-standard/ }).getAttribute("aria-current")).toBe("location");
+  expect(index.getByRole("link", { name: /orc-male-shady/ }).getAttribute("aria-current")).toBeNull();
+  expect(index.getByRole("link", { name: /^Orc/ }).getAttribute("aria-current")).toBe("location");
+});
+
+test("opens a voice picked in the index", async () => {
   workbench();
   const index = within(screen.getByRole("navigation", { name: "Voices" }));
   const shady = () => screen.getByRole("article", { name: "orc-male-shady" });
   const shadyLink = () => index.getByRole("link", { name: /orc-male-shady/ });
-
-  await userEvent.click(index.getByRole("button", { name: "Collapse the Orc voices" }));
-  expect(index.queryByRole("link", { name: /orc-male-shady/ })).toBeNull();
-  expect(within(shady()).getByText("Prompt of orc-male-shady v2")).toBeTruthy();
-  await userEvent.click(index.getByRole("button", { name: "Expand the Orc voices" }));
 
   await userEvent.click(within(shady()).getByRole("button", { name: "orc-male-shady" }));
   expect(within(shady()).queryByText("Prompt of orc-male-shady v2")).toBeNull();
@@ -597,7 +640,7 @@ test("collapses a race's voices in the index, and opens a voice picked there", a
 test("lists a long action in the index with its voice marked busy while it runs, then says how it went", async () => {
   let answer: (response: Response) => void = () => {};
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
-  const clipped: GroupView[] = [{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-peon", []), reference: "/clip.mp3" }] }];
+  const clipped: GroupView[] = [{ ...ORC_MALE, slots: [{ ...slot("orc-male-peon", []), reference: "/clip.mp3" }] }];
   render(
     <LangProvider lang="enUS">
       <Workbench groups={clipped} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
@@ -614,16 +657,6 @@ test("lists a long action in the index with its voice marked busy while it runs,
   expect(screen.getAllByText("Gemini is busy").length).toBeGreaterThan(0);
   expect(index.queryByRole("region", { name: "In progress" })).toBeNull();
   expect(index.getByRole("link", { name: /orc-male-peon/ }).textContent).not.toContain("Working…");
-});
-
-test("puts Compare blind in the group's header, and says beside it why it cannot run", async () => {
-  workbench();
-  const head = screen.getByText("Male").closest(".vd-group-head") as HTMLElement;
-  const button = within(head).getByRole("button", { name: "Compare blind" }) as HTMLButtonElement;
-  expect(button.title).toContain("never clone them");
-  expect(button.disabled).toBe(true);
-  expect(within(head).getByText("Needs reference clips for at least two flavors")).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Blind comparison" })).toBeNull();
 });
 
 test("shows only a folded slot's name, not who uses it", async () => {
@@ -654,13 +687,13 @@ test("a slot folded or opened by hand stays so whatever the filter", async () =>
   expect(within(guard()).getByText("Prompt of orc-male-guard v1")).toBeTruthy();
 });
 
-test("lists the races and their voices to jump to, and gives a lone slot of a type no group header of its own", () => {
+test("lists the races and their voices to jump to", () => {
   render(
     <LangProvider lang="enUS">
       <Workbench
         groups={[
-          { group: "elemental", race: "elemental", gender: null, analysis: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
-          { group: "nathrezim", race: "nathrezim", gender: null, analysis: null, slots: [slot("nathrezim", [design("nathrezim", 1, "needs-work")])] },
+          { group: "elemental", race: "elemental", gender: null, slots: [slot("elemental", []), slot("elemental-earth", [])] },
+          { group: "nathrezim", race: "nathrezim", gender: null, slots: [slot("nathrezim", [design("nathrezim", 1, "needs-work")])] },
         ]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
@@ -679,11 +712,6 @@ test("lists the races and their voices to jump to, and gives a lone slot of a ty
     "#slot-nathrezim",
   ]);
   expect(index.getByRole("link", { name: /Nathrezim/ }).textContent).toContain("Needs work");
-
-  const nathrezim = screen.getByRole("region", { name: "Nathrezim" });
-  expect(within(nathrezim).queryByRole("button", { name: "Compare blind" })).toBeNull();
-  expect(nathrezim.querySelector(".vd-group-head")).toBeNull();
-  expect(within(screen.getByRole("region", { name: "Elemental" })).getByRole("button", { name: "Compare blind" })).toBeTruthy();
 });
 
 test("keeps a slot folded across a reload of the page", async () => {
@@ -702,13 +730,13 @@ test("says in each slot's header which step comes next", () => {
   expect(within(standard).queryByText(/^Step/)).toBeNull();
 });
 
-test("names races as the game does, and counts a group's slots by state without plurals", () => {
+test("names races as the game does, and counts a race's slots by state without plurals", () => {
   render(
     <LangProvider lang="enUS">
       <Workbench
         groups={[
-          { group: "spirithealer", race: "spirithealer", gender: null, analysis: null, slots: [slot("spirithealer", [])] },
-          { group: "bloodelf-female", race: "bloodelf", gender: "female", analysis: null, slots: [slot("bloodelf-female", [design("bloodelf-female", 1, "good")])] },
+          { group: "spirithealer", race: "spirithealer", gender: null, slots: [slot("spirithealer", [])] },
+          { group: "bloodelf-female", race: "bloodelf", gender: "female", slots: [slot("bloodelf-female", [design("bloodelf-female", 1, "good")])] },
         ]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
@@ -719,8 +747,7 @@ test("names races as the game does, and counts a group's slots by state without 
     </LangProvider>,
   );
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Spirit healer", "Blood elf"]);
-  const head = screen.getByText("Female").closest(".vd-group-head") as HTMLElement;
-  expect(within(head).getByText("Good 1")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Blood elf" })).getByText("Good 1")).toBeTruthy();
 });
 
 test("counts each filter within the search, and clears both from an empty result", async () => {
@@ -746,7 +773,7 @@ test("fetches a slot the page sent in part the first time it opens", async () =>
   render(
     <LangProvider lang="enUS">
       <Workbench
-        groups={[{ ...ORC_MALE, analysis: null, slots: [{ ...slot("orc-male-guard", [design("orc-male-guard", 1, "good")]), partial: true }] }]}
+        groups={[{ ...ORC_MALE, slots: [{ ...slot("orc-male-guard", [design("orc-male-guard", 1, "good")]), partial: true }] }]}
         live={{}}
         viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }}
         keys={KEYS}

@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 
+import { XIcon } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,6 +18,8 @@ import { cn } from "@/lib/utils";
  * few seconds - the information is worth glancing at. The one thing a toast may offer is to take
  * back what it reports, for a change saved on a single click; such a toast stays longer, and
  * none goes while the pointer or the keyboard is on it, so its Undo can be reached in time.
+ * A sticky toast reports work that ended while the reader looked elsewhere, so it waits to be
+ * closed.
  */
 export type ToastTone = "info" | "error";
 
@@ -26,6 +30,8 @@ type Toast = {
   detail?: string;
   /** Takes back what the toast reports; offered until the toast goes. */
   undo?: () => void;
+  /** Stays until closed. */
+  sticky?: boolean;
 };
 
 const MAX_VISIBLE = 3;
@@ -69,7 +75,7 @@ export function Toaster({ children }: { children: React.ReactNode }) {
       // exactly what a cached preview followed by an error does.
       const id = nextId++;
       setToasts((current) => [...current, { ...toast, id }].slice(-MAX_VISIBLE));
-      schedule(id, toast.undo ? UNDO_MS : DISMISS_MS);
+      if (!toast.sticky) schedule(id, toast.undo ? UNDO_MS : DISMISS_MS);
     },
     [schedule],
   );
@@ -90,9 +96,9 @@ export function Toaster({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             onMouseEnter={() => hold(toast.id)}
-            onMouseLeave={() => schedule(toast.id, LINGER_MS)}
+            onMouseLeave={() => toast.sticky || schedule(toast.id, LINGER_MS)}
             onFocus={() => hold(toast.id)}
-            onBlur={() => schedule(toast.id, LINGER_MS)}
+            onBlur={() => toast.sticky || schedule(toast.id, LINGER_MS)}
             className={cn(
               "bg-popover text-popover-foreground pointer-events-auto rounded-md border px-3 py-2 text-sm shadow-lg",
               toast.tone === "error" && "border-destructive/40 bg-destructive/10 text-destructive",
@@ -117,6 +123,17 @@ export function Toaster({ children }: { children: React.ReactNode }) {
                   }}
                 >
                   Undo
+                </button>
+              )}
+              {toast.sticky && (
+                <button
+                  type="button"
+                  aria-label="Close"
+                  title="Close"
+                  className="text-muted-foreground hover:text-foreground -my-0.5 -mr-1 rounded p-0.5"
+                  onClick={() => drop(toast.id)}
+                >
+                  <XIcon className="size-4" />
                 </button>
               )}
             </div>
