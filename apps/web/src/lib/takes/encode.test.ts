@@ -48,6 +48,13 @@ function loud(): string {
   return out;
 }
 
+/** A take the level profile lifts by about 10 dB. */
+function quiet(): string {
+  const out = path.join(dir, "quiet.mp3");
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "aevalsrc=0.06*sin(2*PI*1000*t):d=2:s=44100", "-b:a", "128k", out]);
+  return out;
+}
+
 /** An Ogg's integrated loudness and its peak, in LUFS and dBFS. */
 function levels(ogg: Buffer): { loudness: number; peak: number } {
   const file = clip(`levels-${Math.random().toString(16).slice(2)}.ogg`, ogg);
@@ -317,7 +324,7 @@ describe.skipIf(!tools)("encodeForPack", () => {
   it("encodes a team that ships the level profile with its quiet takes turned up", async () => {
     const bucket = memoryBlobs();
     const restore = useArchiveForTests(bucket, "r2");
-    const master = fs.readFileSync(tone());
+    const master = fs.readFileSync(quiet());
     const sha = sha256Of(master);
     const file = `gossip/${Math.random().toString(16).slice(2)}encode-level.mp3`;
     const english = await plainTeam("enUS");
@@ -335,7 +342,7 @@ describe.skipIf(!tools)("encodeForPack", () => {
       );
       expect(rows.map((row) => row.profile)).toEqual([PROFILE, LEVEL]);
       const [plain, level] = rows.map((row) => levels(bucket.objects.get(`encodings/${row.encodedSha256}`)!.data));
-      expect(plain.loudness).toBeLessThan(LEVEL_LUFS - 2);
+      expect(plain.loudness).toBeLessThan(LEVEL_LUFS - 6);
       expect(Math.abs(level.loudness - LEVEL_LUFS)).toBeLessThan(0.5);
     } finally {
       restore();

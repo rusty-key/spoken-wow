@@ -31,7 +31,7 @@ const LIMITER = "alimiter=limit=0.708:level=0:attack=1:release=50";
 
 /** SOFT's ceiling, so a hot voice is as loud in either profile. */
 export const LEVEL_LUFS = SOFT_CEILING_LUFS;
-/** The quietest of 586 deDE takes needed 11.3 dB. Past this a clip is a breath or noise, not a voice. */
+/** The quietest of 586 deDE takes needed 11.3 dB. A clip that needs more is a breath or noise, not a voice, so its lift stops here. */
 export const LEVEL_MAX_LIFT_DB = 12;
 /** ebur128's floor, which it also reports for a clip too short or too quiet to measure. */
 const UNMEASURED_LUFS = -70;
