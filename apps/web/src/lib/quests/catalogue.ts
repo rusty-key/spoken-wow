@@ -100,12 +100,18 @@ async function stampOf(lang: Lang): Promise<string> {
 
 /**
  * A speaker row keeps the name its client showed, so one another language wrote names the NPC in
- * that language. The NPC's English name stands in for it where English has one.
+ * that language. The NPC's English name stands in for it where English has one. An English row
+ * is written with no name when English has none yet, and then shows any language's.
  */
-const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' then r."npcName" else coalesce(
+const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' and r."npcName" <> '' then r."npcName" else coalesce(
     (select en."name" from "entity_name" en
       where en."kind" = r."npcType" and en."entityId" = r."npcId"::text
-        and en."lang" = '${BASE_LANG}' and en."isCurrent"), r."npcName") end`;
+        and en."lang" = '${BASE_LANG}' and en."isCurrent"),
+    nullif(r."npcName", ''),
+    (select o."name" from "entity_name" o
+      where o."kind" = r."npcType" and o."entityId" = r."npcId"::text and o."isCurrent"
+      order by o."lang" limit 1),
+    'npc ' || r."npcId") end`;
 
 /**
  * Who speaks each line, whichever language wrote the speaker: a speaker is a fact about the

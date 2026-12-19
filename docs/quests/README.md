@@ -1384,7 +1384,11 @@ and updates its own kind, and leaves every other answer, a player's client inclu
 somebody named says more than a model, and replacing it would take the NPC's voice away.
 Names are per language, in `entity_name`. A moderator can rename an NPC there, in the language their
 rights are checked in (English unless the request names another), and the import leaves an
-edited English name alone.
+edited English name alone. An accepted contribution names its quest and NPC in its own client's
+language, English included, where that language has no name yet. An NPC's English name comes only
+from English: every pack shows it where its own language has none, so a speaker written to an
+English line before English names the NPC carries no name, and the site and the export show another
+language's until there is an English one.
 
 Every line several NPCs speak is spoken in each one's own voice. The file already made keeps
 the voice it was made in, the one its speakers were written with; each other voice among them

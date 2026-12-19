@@ -169,3 +169,19 @@ def test_a_lone_body_is_no_split_and_is_not_exported(cur):
     cur.execute("""insert into "npc_body" ("npcKind", "npcId", "race", "sex", "flavor", "provenance")
                    values ('creature', %s, 'human', 3, 'warrior', 'moderator')""", (npc_id,))
     assert exported_bodies(cur, npc_id) == []
+
+
+def test_a_speaker_the_site_could_not_name_in_english_takes_its_english_name_once_there_is_one(cur):
+    line(cur, f"q:{QUEST}:accept")
+    speaker(cur, f"q:{QUEST}:accept", "enUS", 0, QUEST + 1)
+    speaker(cur, f"q:{QUEST}:accept", "enUS", 1, QUEST + 2)
+    cur.execute("""update "quest_line_speaker" set "npcName" = '' where "lineId" = %s""", (f"q:{QUEST}:accept",))
+    cur.execute("""delete from "entity_name" where "kind" = 'creature' and "entityId" = any(%s)""",
+                ([str(QUEST + 1), str(QUEST + 2)],))
+    cur.execute("""insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
+                   values ('creature', %(one)s, 'deDE', 1, true, 'contributed', 'Deutscher Name'),
+                          ('creature', %(one)s, 'enUS', 1, true, 'contributed', 'English Name'),
+                          ('creature', %(two)s, 'deDE', 1, true, 'contributed', 'Deutscher Name')""",
+                {"one": str(QUEST + 1), "two": str(QUEST + 2)})
+    names = [(row[1], row[2]) for row in _speaker_rows(cur) if row[9] == f"q:{QUEST}:accept"]
+    assert names == [(QUEST + 1, "English Name"), (QUEST + 2, "Deutscher Name")]
