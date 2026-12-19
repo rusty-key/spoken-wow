@@ -62,7 +62,7 @@ export function useJobs(): { running: Running[]; activity: Activity } {
         },
         end: (error) => {
           setRunning((list) => list.filter((entry) => entry.id !== id));
-          toast({ tone: error ? "error" : "info", title: titleOf(job), detail: error ?? t.jobDone });
+          toast({ tone: error ? "error" : "info", title: titleOf(job), detail: error ?? t.jobDone, sticky: true });
         },
       };
     };
