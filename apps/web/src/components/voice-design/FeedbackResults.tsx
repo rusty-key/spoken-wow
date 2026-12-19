@@ -119,7 +119,14 @@ export default function FeedbackResults({
                   <span className="vd-theme-head">
                     <span className="vd-theme-name">{category.name}</span>
                     <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((note) => visible.has(note)).length })}</span>
-                    <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
+                    {/* Tapped to read why on touch, which inside the row's label would tick the theme too. */}
+                    <span
+                      className="vd-tag vd-tip"
+                      data-useful={category.usefulness}
+                      data-tip={category.why}
+                      tabIndex={0}
+                      onClick={(event) => event.preventDefault()}
+                    >
                       {t[USEFUL[category.usefulness]]}
                     </span>
                   </span>

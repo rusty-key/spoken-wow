@@ -291,7 +291,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   ].filter((part) => part !== null);
   const pending = unsaved.length > 0;
   // Needs work must say what to change: ticked themes and notes say it as well as a typed note does.
-  const hasReason = note.trim() !== "" || pickedPlayers.length > 0 || pickedThemeIndexes.length > 0 || observations.length > 0;
+  // An observation only says it once a fix is kept; alone it describes the take, not a wish.
+  const hasReason =
+    note.trim() !== "" || pickedPlayers.length > 0 || pickedThemeIndexes.length > 0 || observations.some((seen) => toSend(seen).adopted);
   // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
   useEffect(() => {
     if (draftLoaded) keepStored(session, draftKey, pending ? { for: draftFor, note, clips, picked: [...picked], observations } : null);
