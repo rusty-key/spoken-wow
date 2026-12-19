@@ -41,7 +41,6 @@ function clip(name: string, data: Buffer): string {
   return file;
 }
 
-/** A 1 kHz sine at `amplitude` of full scale. */
 function sine(name: string, amplitude: number): string {
   const out = path.join(dir, `${name}.mp3`);
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `aevalsrc=${amplitude}*sin(2*PI*1000*t):d=2:s=44100`, "-b:a", "128k", out]);

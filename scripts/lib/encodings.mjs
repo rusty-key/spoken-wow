@@ -54,7 +54,6 @@ export function softChain(loudness) {
   return gainChain(SOFT_BEFORE, gain);
 }
 
-/** The level chain for a take measured at `loudness` LUFS. */
 export function levelChain(loudness) {
   const measured = loudness !== null && loudness > UNMEASURED_LUFS;
   const gain = measured ? Math.min(LEVEL_MAX_LIFT_DB, LEVEL_LUFS - loudness) : 0;
@@ -65,7 +64,6 @@ function gainChain(before, gain) {
   return `${before},volume=${gain.toFixed(2)}dB,${LIMITER}`;
 }
 
-/** The loudness of `input` once through the filters `before`. */
 function measure(ffmpeg, input, before) {
   return new Promise((resolve, reject) => {
     const child = spawn(ffmpeg, ["-nostdin", "-hide_banner", "-nostats", ...input, "-af", `${before},ebur128`, "-f", "null", "-"], {
