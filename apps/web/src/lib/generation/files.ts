@@ -123,8 +123,10 @@ export function shapedText(
   layout: Layout,
   raceTags: Record<string, string>,
   npc: string | undefined,
+  /** Said in place of the voice's own direction from `raceTags`; null for none. */
+  own: string | null | undefined = directionFor(line.voice, raceTags),
 ): string {
-  return SHAPE[layout](sentText(text, lang, line.playerGender), directionFor(line.voice, raceTags), {
+  return SHAPE[layout](sentText(text, lang, line.playerGender), own ?? undefined, {
     raceTags,
     npc,
   });

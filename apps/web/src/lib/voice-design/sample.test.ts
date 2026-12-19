@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { sampleDesign, sampleDirectionOf, sampleDirections, sampleReference } = await import("./sample");
+const { sampleDesign, sampleDirectionOf, sampleReference } = await import("./sample");
+const { shapedText } = await import("@/lib/generation/files");
 import type { CorpusLine } from "@/lib/corpus";
 import type { SampleDeps } from "./sample";
 import type { Design } from "./types";
@@ -229,22 +230,20 @@ describe("sampleReference", () => {
   });
 });
 
-describe("sampleDirections", () => {
-  const TAGS = { dwarf: "[Scottish accent]", "dwarf-male-young": "[young]", gnome: "[squeaky]" };
+describe("a sample's direction in place of the slot's own", () => {
+  const TAGS = { dwarf: "[Scottish accent]", "dwarf-male-young": "[young]" };
+  const shape = (text: string, own?: string | null, npc?: string) => shapedText(text, "enUS", { voice: "dwarf-male", playerGender: null }, "elevenlabs", TAGS, npc, own);
 
-  it("keeps the slot's own accent when no direction is asked for", () => {
-    expect(sampleDirections("dwarf-male-young", TAGS, "[drunk]", undefined)).toEqual({ raceTags: TAGS, npc: "[drunk]" });
+  it("sends the slot's own unchanged, said once, when the field is left as it starts", () => {
+    expect(shape("Hello. How are you?", "[Scottish accent]")).toBe(shape("Hello. How are you?"));
   });
 
-  it("puts the direction asked for in place of the slot's accent, before the NPC's own", () => {
-    expect(sampleDirections("dwarf-male-young", TAGS, "[drunk]", "[Irish accent]")).toEqual({
-      raceTags: { gnome: "[squeaky]" },
-      npc: "[Irish accent] [drunk]",
-    });
+  it("drops the slot's accent for a cleared direction, keeping another voice's in the line", () => {
+    expect(shape("Hello. _dwarf-male-young_ Hi.", null)).toBe("Hello. _dwarf-male-young_ [Scottish accent] [young] Hi.");
   });
 
-  it("drops the slot's accent for a cleared direction", () => {
-    expect(sampleDirections("dwarf-male-young", TAGS, undefined, null)).toEqual({ raceTags: { gnome: "[squeaky]" }, npc: undefined });
+  it("puts another direction before the NPC's own", () => {
+    expect(shape("Hello.", "[Irish accent]", "[drunk]")).toBe("[Irish accent] [drunk] Hello.");
   });
 });
 
@@ -253,5 +252,10 @@ describe("sampleDirectionOf", () => {
     expect(sampleDirectionOf(undefined)).toBeUndefined();
     expect(sampleDirectionOf("  ")).toBeNull();
     expect(sampleDirectionOf(" Scottish accent ")).toBe("[Scottish accent]");
+  });
+
+  it("brackets words typed after a slot's tags, and refuses a bracket without its pair", () => {
+    expect(sampleDirectionOf("[Scottish accent] [young] drunk")).toBe("[Scottish accent] [young] [drunk]");
+    expect(() => sampleDirectionOf("[Scottish accent drunk")).toThrow(/without its pair/);
   });
 });
