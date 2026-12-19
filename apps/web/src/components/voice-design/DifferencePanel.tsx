@@ -26,11 +26,17 @@ export default function DifferencePanel({
   version: string;
   against: string;
   can: boolean;
-  onAdd: (difference: JudgedDifference) => void;
+  onAdd: (differences: JudgedDifference[]) => void;
 }) {
   const t = useUiText().voiceDesign;
   const judges = JUDGES.filter((judge) => answers[judge]);
   if (judges.length === 0) return null;
+  // Offered once every judge is done, so one click adds both findings and neither is left behind.
+  const waiting = judges.some((judge) => "pending" in answers[judge]!);
+  const found = judges.flatMap((judge) => {
+    const answer = answers[judge]!;
+    return "difference" in answer && answer.difference.note ? [answer.difference] : [];
+  });
   return (
     <div className="vd-difference">
       {judges.map((judge) => {
@@ -61,7 +67,7 @@ export default function DifferencePanel({
                     </li>
                   ))}
                 </ul>
-                {answer.difference.fixes?.length ? (
+                {answer.difference.fixes.length ? (
                   <>
                     <p className="bs-label">{t.differenceFixes}</p>
                     <ul>
@@ -79,22 +85,17 @@ export default function DifferencePanel({
                     <img className="vd-difference-picture" loading="lazy" src={`data:image/png;base64,${answer.difference.image}`} alt={t.differencePicture} />
                   </details>
                 ) : null}
-                {can && answer.difference.note ? (
-                  <button
-                    type="button"
-                    className="bs-btn vd-tip"
-                    data-tip={fill(t.differenceToReviewTitle, { v: version })}
-                    onClick={() => onAdd(answer.difference)}
-                  >
-                    <Plus size={14} aria-hidden="true" />
-                    {t.differenceToReview}
-                  </button>
-                ) : null}
               </>
             )}
           </section>
         );
       })}
+      {can && !waiting && found.length > 0 ? (
+        <button type="button" className="bs-btn vd-tip" data-tip={fill(t.differenceToReviewTitle, { v: version })} onClick={() => onAdd(found)}>
+          <Plus size={14} aria-hidden="true" />
+          {t.differenceToReview}
+        </button>
+      ) : null}
     </div>
   );
 }

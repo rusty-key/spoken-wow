@@ -416,14 +416,24 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
-  const addToReview = (difference: JudgedDifference, against: Against | null, position?: number) => {
-    const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
-    setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position)
-        ? current
-        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(against === null ? {} : { against }), ...(position === undefined ? {} : { position }) }],
+  const addToReview = (differences: JudgedDifference[], against: Against | null, position?: number) => {
+    // Adding again after a retried judge answers must not repeat the findings and wishes already in.
+    const fresh = differences.filter(
+      (difference) => !observations.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position),
     );
-    if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
+    if (fresh.length === 0) return;
+    setObservations((current) => [
+      ...current,
+      ...fresh.map((difference) => ({
+        by: difference.by,
+        note: difference.note,
+        ...(difference.fixes.length ? { fixes: difference.fixes } : {}),
+        ...(against === null ? {} : { against }),
+        ...(position === undefined ? {} : { position }),
+      })),
+    ]);
+    const wishes = fresh.map((difference) => difference.wish).filter(Boolean);
+    if (wishes.length) setNote((current) => [current.trim(), ...wishes].filter(Boolean).join("; "));
   };
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
@@ -825,7 +835,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                           version={tag}
                           against={takeLabel(t, take)}
                           can={can}
-                          onAdd={(difference) => addToReview(difference, take, sample.position)}
+                          onAdd={(differences) => addToReview(differences, take, sample.position)}
                         />
                       ) : null}
                       {now ? directionsPanel(sample.position, sample.text, sample.directed, takeLabel(t, take), take) : null}
@@ -877,7 +887,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       ? directionsPanel("reference", design.referenceSample.text, design.referenceSample.directed, t.gameReference, null)
                       : null}
                     {referenceAnswers ? (
-                      <DifferencePanel answers={referenceAnswers} version={tag} against={t.gameReference} can={can} onAdd={(difference) => addToReview(difference, "reference")} />
+                      <DifferencePanel answers={referenceAnswers} version={tag} against={t.gameReference} can={can} onAdd={(differences) => addToReview(differences, "reference")} />
                     ) : null}
                   </li>
                 ) : null}

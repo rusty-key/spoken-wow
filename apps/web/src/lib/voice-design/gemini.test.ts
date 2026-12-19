@@ -259,7 +259,8 @@ describe("reviseVoice", () => {
 });
 
 describe("describeDifference", () => {
-  const input = { apiKey: "k", slot: "bloodelf-female", version: 3, text: "t", live: Buffer.from("live"), sample: Buffer.from("new") };
+  const directing = { prompt: "A bright elven voice.", notes: ["too airy"] };
+  const input = { apiKey: "k", slot: "bloodelf-female", version: 3, text: "t", live: Buffer.from("live"), sample: Buffer.from("new"), ...directing };
 
   it("reads the observation and its opposite as the wish, kept apart, and each aspect's weight", async () => {
     const fetchImpl = reply({
@@ -271,6 +272,7 @@ describe("describeDifference", () => {
         { aspect: "Recording", reference: "", live: "clean", new: "clean", matters: "whatever" },
         { aspect: "Broken" },
       ],
+      fixes: ["Remove 'breathy'.", "", 3],
     });
     const said = await describeDifference({ ...input, reference: Buffer.from("ref"), fetchImpl: fetchImpl as never });
     expect(said).toEqual({
@@ -281,6 +283,7 @@ describe("describeDifference", () => {
         { aspect: "Cadence", reference: "clipped, short pauses", live: "brisk", new: "long pauses after every phrase", matters: "high" },
         { aspect: "Recording", live: "clean", new: "clean" },
       ],
+      fixes: ["Remove 'breathy'."],
     });
     expect(heard(fetchImpl)).toEqual(["ref", "live", "new"]);
   });
@@ -293,15 +296,15 @@ describe("describeDifference", () => {
   });
 
   it("names an earlier take the reviewer picked as the target, and says nothing of one otherwise", () => {
-    const picked = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, take: 2 });
+    const picked = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, take: 2, ...directing });
     expect(picked).toContain("Second: take 2 of this line, an earlier take the reviewer picked as the target, not what players hear now.");
     expect(picked).toContain("Take 2 is the target");
     expect(picked).not.toContain("live take");
-    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true })).not.toContain("take 2");
+    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing })).not.toContain("take 2");
   });
 
   it("asks for the observation apart from the wish, and goes through what a director listens for", () => {
-    const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true });
+    const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing });
     expect(text).toMatch(/as an observation of how v3 sounds next to the live take \(not a wish\)/);
     // The live take is the goal: the reference never makes it "lack" anything.
     expect(text).toContain("The live take is the target");
@@ -311,18 +314,28 @@ describe("describeDifference", () => {
       expect(text).toContain(part);
     }
   });
+
+  it("asks for prompt changes to the version's own prompt, with the reviewers' notes, like Claude", () => {
+    const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing });
+    expect(text).toContain(`v3's Voice Design prompt: "A bright elven voice."`);
+    expect(text).toContain(`Reviewers' notes on v3, oldest first: ["too airy"]`);
+    expect(text).toContain("fixes, to bring v3 closer to the live take: one to four concrete changes");
+    expect(text).toContain("Never describe consonants");
+    expect(text).toContain('"fixes": ["..."]');
+    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, prompt: "p", notes: [] })).toContain("Reviewers' notes on v3, oldest first: (none yet)");
+  });
 });
 
 describe("describeReferenceDifference", () => {
   it("hears the game reference, then the version saying the same words", async () => {
-    const fetchImpl = reply({ summary: "s", note: "n", wish: "w", aspects: [] });
-    const input = { apiKey: "k", slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", reference: Buffer.from("ref"), sample: Buffer.from("new") };
-    expect(await describeReferenceDifference({ ...input, fetchImpl: fetchImpl as never })).toEqual({ summary: "s", note: "n", wish: "w", aspects: [] });
+    const fetchImpl = reply({ summary: "s", note: "n", wish: "w", aspects: [], fixes: ["Add 'deep'."] });
+    const input = { apiKey: "k", slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", reference: Buffer.from("ref"), sample: Buffer.from("new"), prompt: "p", notes: [] };
+    expect(await describeReferenceDifference({ ...input, fetchImpl: fetchImpl as never })).toEqual({ summary: "s", note: "n", wish: "w", aspects: [], fixes: ["Add 'deep'."] });
     expect(heard(fetchImpl)).toEqual(["ref", "new"]);
   });
 
   it("makes the reference the target and leaves out what the game's processing did", () => {
-    const text = buildReferenceDifferencePrompt({ slot: "tauren-male", version: 3, text: "Walk with the Earth Mother." });
+    const text = buildReferenceDifferencePrompt({ slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", prompt: "p", notes: [] });
     expect(text).toContain("The game reference is the target");
     expect(text).toContain("never ask the designed version for them");
     expect(text).toMatch(/as an observation of how v3 sounds next to the game reference \(not a wish\)/);

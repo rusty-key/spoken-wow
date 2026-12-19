@@ -471,7 +471,7 @@ test("voices the lines with a direction typed before pressing, as long as it sta
   expect(sent()).toEqual({ lines: "same", direction: "thick Scottish accent" });
 });
 
-test("asks Gemini and Claude what differs, side by side, and adds a finding as an observation with its opposite as the wish", async () => {
+test("asks Gemini and Claude what differs, side by side, and adds both findings at once as observations with their opposites as the wish", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
     if (body.by === "gemini") {
@@ -482,6 +482,7 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
           note: "scottish accent fades after the first words",
           wish: "keep the scottish accent strong throughout",
           aspects: [{ aspect: "Accent", live: "broad Scots", new: "faint Scots", matters: "high" }],
+          fixes: ["Add 'thick Scottish accent throughout'."],
         },
       });
     }
@@ -524,15 +525,21 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
 
   const note = screen.getByRole("textbox", { name: "Note" }) as HTMLInputElement;
   await userEvent.type(note, "too young");
-  await userEvent.click(within(gemini).getByRole("button", { name: "Add to review" }));
-  await userEvent.click(within(claude).getByRole("button", { name: "Add to review" }));
+  expect(within(gemini).getByText("Add 'thick Scottish accent throughout'.")).toBeTruthy();
+  // One button for both judges, so neither finding is left behind.
+  expect(screen.getAllByRole("button", { name: "Add to review" })).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   // The observation never lands in the note: only its opposite does, for the reviewer to edit.
+  expect(note.value).toBe("too young; keep the scottish accent strong throughout; lower and fuller");
+  // Pressed again, nothing new: the wishes are not repeated.
+  await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   expect(note.value).toBe("too young; keep the scottish accent strong throughout; lower and fuller");
   const observations = screen.getByRole("list", { name: "Observations" });
   expect(within(observations).getByText("scottish accent fades after the first words")).toBeTruthy();
   expect(within(observations).getByText("Claude, v2 vs live")).toBeTruthy();
-  // Claude's prompt changes come along ticked; one the reviewer disagrees with is left out.
-  const fixes = within(observations).getByRole("list", { name: "Prompt changes you want" });
+  // Each judge's prompt changes come along ticked; one the reviewer disagrees with is left out.
+  const [geminiFixes, fixes] = within(observations).getAllByRole("list", { name: "Prompt changes you want" });
+  expect(within(geminiFixes).getByRole("checkbox", { name: "Add 'thick Scottish accent throughout'." }).getAttribute("aria-checked")).toBe("true");
   expect(within(fixes).getByRole("checkbox", { name: "Add 'deep chest voice'." }).getAttribute("aria-checked")).toBe("true");
   await userEvent.click(within(fixes).getByRole("checkbox", { name: "Remove 'bellow'." }));
 
@@ -542,11 +549,10 @@ test("asks Gemini and Claude what differs, side by side, and adds a finding as a
     status: "needs-work",
     note: "too young; keep the scottish accent strong throughout; lower and fuller",
     observations: [
-      { by: "gemini", note: "scottish accent fades after the first words" },
+      { by: "gemini", note: "scottish accent fades after the first words", fixes: ["Add 'thick Scottish accent throughout'."], adopted: true },
       { by: "claude", note: "higher and thinner than the live take", fixes: ["Add 'deep chest voice'."], adopted: true },
     ],
   });
-  expect(JSON.parse(String(init.body)).observations[0]).not.toHaveProperty("adopted");
 });
 
 test("shows a judge still working beside the one that answered, then its error", async () => {
@@ -556,7 +562,7 @@ test("shows a judge still working beside the one that answered, then its error",
     vi.fn(async (_url: string, init: RequestInit) =>
       JSON.parse(String(init.body)).by === "gemini"
         ? new Promise<Response>((resolve) => (geminiFails = resolve))
-        : Response.json({ difference: { by: "claude", summary: "Higher.", note: "higher", wish: "lower", aspects: [] } }),
+        : Response.json({ difference: { by: "claude", summary: "Higher.", note: "higher", wish: "lower", aspects: [], fixes: [] } }),
     ),
   );
   render(card(DESIGN, { keys: { ...context.keys, anthropic: true }, live: { "q:1": "/live/1.mp3" } }));
@@ -565,16 +571,19 @@ test("shows a judge still working beside the one that answered, then its error",
   expect(within(await screen.findByRole("region", { name: "Claude read" })).getByText("Higher.")).toBeTruthy();
   const gemini = screen.getByRole("region", { name: "Gemini heard" });
   expect(within(gemini).getByText("Waiting for the answer")).toBeTruthy();
+  // Offered only once both are done, so adding never leaves the slow one's finding behind.
+  expect(screen.queryByRole("button", { name: "Add to review" })).toBeNull();
 
   geminiFails(new Response(" " + JSON.stringify({ error: "Gemini failed (503): overloaded" })));
   expect(await within(gemini).findByText(/Gemini failed \(503\): overloaded/)).toBeTruthy();
   expect(within(gemini).queryByText("Waiting for the answer")).toBeNull();
+  expect(screen.getByRole("button", { name: "Add to review" })).toBeTruthy();
 });
 
 test("asks what differs between the reference clip and this version's take of its words, and keeps the finding as one against the clip", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"
-      ? Response.json({ difference: { by: "gemini", summary: "Lighter.", note: "lighter than the game reference", wish: "heavier", aspects: [{ aspect: "Body", live: "huge", new: "light" }] } })
+      ? Response.json({ difference: { by: "gemini", summary: "Lighter.", note: "lighter than the game reference", wish: "heavier", aspects: [{ aspect: "Body", live: "huge", new: "light" }], fixes: [] } })
       : Response.json({ design: DESIGN }),
   );
   vi.stubGlobal("fetch", fetchMock);
@@ -599,7 +608,7 @@ test("asks what differs between the reference clip and this version's take of it
   ]);
   const gemini = await screen.findByRole("region", { name: "Gemini heard" });
   expect(within(gemini).getByText(/Reference clip: huge/)).toBeTruthy();
-  await userEvent.click(within(gemini).getByRole("button", { name: "Add to review" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   expect(within(screen.getByRole("list", { name: "Observations" })).getByText("Gemini, v2 vs reference clip")).toBeTruthy();
 
   await userEvent.click(verdict("Needs work"));
@@ -616,7 +625,7 @@ test("asks what differs between the reference clip and this version's take of it
 test("drops the observations added to a review when the lines are voiced again", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"
-      ? Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } })
+      ? Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [], fixes: [] } })
       : Response.json({ design: DESIGN }),
   );
   vi.stubGlobal("fetch", fetchMock);
@@ -635,7 +644,7 @@ test("drops the observations added to a review when the lines are voiced again",
 test("drops the observations when only one line is voiced again: they name no line", async () => {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "gemini"
-      ? Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [] } })
+      ? Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [], fixes: [] } })
       : Response.json({ design: DESIGN }),
   );
   vi.stubGlobal("fetch", fetchMock);
@@ -675,7 +684,7 @@ test("shows one judge's failure beside the other's answer, and asks only the jud
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
     JSON.parse(String(init.body)).by === "claude"
       ? Response.json({ error: "Claude reads a picture and measurements of the takes, and the site could not make either" }, { status: 503 })
-      : Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster", wish: "slower", aspects: [] } }),
+      : Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster", wish: "slower", aspects: [], fixes: [] } }),
   );
   vi.stubGlobal("fetch", fetchMock);
   const { rerender } = render(

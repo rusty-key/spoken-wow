@@ -23,7 +23,7 @@ const DESIGN = {
   ],
 } as unknown as Design;
 
-const SAID = { summary: "accent fades", note: "accent fades", wish: "keep the accent strong", aspects: [] };
+const SAID = { summary: "accent fades", note: "accent fades", wish: "keep the accent strong", aspects: [], fixes: ["Add 'strong Scottish accent'."] };
 
 function deps(over: Partial<DifferenceDeps> = {}): DifferenceDeps {
   return {
@@ -50,7 +50,8 @@ describe("differenceFromLive", () => {
     const d = deps();
     expect(await differenceFromLive(input, d)).toEqual({ ...SAID, by: "gemini" });
     const [call] = vi.mocked(d.describe).mock.calls[0];
-    expect(call).toMatchObject({ apiKey: "k", slot: "dwarf-male-guard", version: 4, text: "Halt." });
+    // The same prompt and reviewers' notes Claude gets, so Gemini's prompt changes edit the real prompt.
+    expect(call).toMatchObject({ apiKey: "k", slot: "dwarf-male-guard", version: 4, text: "Halt.", prompt: "A dwarf guard.", notes: ["accent too weak"] });
     expect([call.reference?.toString(), call.live.toString(), call.sample.toString()]).toEqual(["ref", "live g:abc", "new b"]);
     expect(d.describeClaude).not.toHaveBeenCalled();
   });
@@ -126,7 +127,7 @@ describe("differenceFromReference", () => {
     const d = deps({ read: async () => VOICED });
     expect(await differenceFromReference(asked, d)).toEqual({ ...SAID, by: "gemini" });
     const [call] = vi.mocked(d.describeReference).mock.calls[0];
-    expect(call).toMatchObject({ apiKey: "k", slot: "dwarf-male-guard", version: 4, text: "[thick Scottish accent] Well met." });
+    expect(call).toMatchObject({ apiKey: "k", slot: "dwarf-male-guard", version: 4, text: "[thick Scottish accent] Well met.", prompt: "A dwarf guard.", notes: ["accent too weak"] });
     expect([call.reference.toString(), call.sample.toString()]).toEqual(["window", "new c"]);
     expect(d.describe).not.toHaveBeenCalled();
   });
