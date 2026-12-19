@@ -3092,7 +3092,7 @@ export const EN = {
     differenceGemini: "Gemini heard",
     differenceClaude: "Claude read",
     differenceWaiting: "Waiting for the answer",
-    differenceReference: "reference",
+    differenceReference: "Reference",
     mattersHigh: "Matters a lot",
     mattersMedium: "Matters some",
     mattersLow: "Minor",

@@ -3005,7 +3005,7 @@ const frFR: Dictionary = {
     differenceGemini: "Ce que Gemini a entendu",
     differenceClaude: "Ce que Claude a lu",
     differenceWaiting: "En attente de la réponse",
-    differenceReference: "référence",
+    differenceReference: "Référence",
     mattersHigh: "Important",
     mattersMedium: "Assez important",
     mattersLow: "Mineur",

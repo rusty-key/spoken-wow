@@ -126,7 +126,7 @@ function Marks({ line, value, onChange, disabled }: { line: number; value: ClipM
 function DifferenceButton({ title, working, disabled, onClick }: { title: string; working: boolean; disabled: boolean; onClick: () => void }) {
   const t = useUiText().voiceDesign;
   return (
-    <button type="button" className="bs-btn" title={title} disabled={disabled} onClick={onClick}>
+    <button type="button" className="bs-btn bs-btn-text" title={title} disabled={disabled} onClick={onClick}>
       {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <GitCompare size={14} aria-hidden="true" />}
       {t.difference}
     </button>
@@ -383,7 +383,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const directionsButton = (target: DirectionTarget) => (
     <button
       type="button"
-      className="bs-btn"
+      className="bs-btn bs-btn-text"
       aria-expanded={directing === target}
       title={t.directionsTitle}
       disabled={busy !== null}
@@ -666,7 +666,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     >
                       {t.liveTake}
                     </PlayButton>
-                    <span className="vd-muted">{previewLine.npcName}</span>
+                    <span className="vd-muted vd-clip-wide">{previewLine.npcName}</span>
                   </li>
                 ) : null}
                 {design.previews.map((preview, index) => (
@@ -676,34 +676,38 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     >
                       {previewName(index)}
                     </PlayButton>
-                    {!can ? null : !hasVoice ? (
-                      saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
-                    ) : holds && design.chosenPreview !== index ? (
-                      <InlineConfirm
-                        question={fill(t.replaceConfirm, { n: index + 1 })}
-                        label={t.replaceVoice}
-                        open={confirmReplace === index}
-                        working={busy === `save-${index}`}
-                        disabled={busy !== null}
-                        onCancel={() => setConfirmReplace(null)}
-                        onConfirm={async () => {
-                          await save(index);
-                          setConfirmReplace(null);
-                        }}
-                        trigger={saveButton(index, false, () => setConfirmReplace(index))}
-                      />
-                    ) : null}
-                    {recommended === index && design.previews.length > 1 ? (
-                      <span className="vd-tag" title={t.recommendedTitle}>
-                        {t.recommended}
-                      </span>
-                    ) : null}
-                    {design.chosenPreview === index && hasVoice ? (
-                      <span className="vd-tag vd-tag-state" title={t.savedTitle}>
-                        {t.saved}
-                      </span>
-                    ) : null}
+                    <span className="vd-clip-action">
+                      {!can ? null : !hasVoice ? (
+                        saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
+                      ) : holds && design.chosenPreview !== index ? (
+                        <InlineConfirm
+                          question={fill(t.replaceConfirm, { n: index + 1 })}
+                          label={t.replaceVoice}
+                          open={confirmReplace === index}
+                          working={busy === `save-${index}`}
+                          disabled={busy !== null}
+                          onCancel={() => setConfirmReplace(null)}
+                          onConfirm={async () => {
+                            await save(index);
+                            setConfirmReplace(null);
+                          }}
+                          trigger={saveButton(index, false, () => setConfirmReplace(index))}
+                        />
+                      ) : null}
+                    </span>
                     <MeasureLine measures={preview.measures} />
+                    <span className="vd-clip-tags">
+                      {recommended === index && design.previews.length > 1 ? (
+                        <span className="vd-tag" title={t.recommendedTitle}>
+                          {t.recommended}
+                        </span>
+                      ) : null}
+                      {design.chosenPreview === index && hasVoice ? (
+                        <span className="vd-tag vd-tag-state" title={t.savedTitle}>
+                          {t.saved}
+                        </span>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -765,75 +769,81 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         <p className="bs-text">{sample.text}</p>
                       </div>
                       <div className="vd-sample-play">
-                        <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
-                          {tag}
-                        </PlayButton>
-                        {directedPlay(sample.directed, sample.lineId, sample.npcName ?? slot.name)}
-                        {now ? (
-                          <CompareTake
-                            lineId={sample.lineId}
-                            live={now.src}
-                            take={take}
-                            title={sample.npcName ?? slot.name}
-                            subtitle={sample.text}
-                            canPick={can}
-                            disabled={busy !== null}
-                            onPick={(picked) => {
-                              setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }));
-                              // An answer about another take would read as one about this one.
-                              setDifferences((current) => ({ ...current, [sample.position]: {} }));
-                            }}
-                          />
-                        ) : (
-                          <span className="vd-muted">{t.noLiveTake}</span>
-                        )}
-                        {now && can ? (
-                          <DifferenceButton
-                            title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
-                            working={busy === `difference-${sample.position}`}
-                            disabled={busy !== null || judges.length === 0}
-                            onClick={() => void compare(sample.position, take)}
-                          />
-                        ) : null}
-                        {now && can ? directionsButton(sample.position) : null}
-                        {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
-                        {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
-                        {voicesLines ? (
-                          <Popover open={lineMenu === sample.position} onOpenChange={(on) => setLineMenu(on ? sample.position : null)}>
-                            <PopoverTrigger asChild>
-                              <button
-                                type="button"
-                                className="bs-btn vd-line-again"
-                                aria-label={fill(t.lineAgainFor, { n: sample.position + 1 })}
-                                disabled={busy !== null || !keys.elevenlabs}
-                              >
-                                {busy?.startsWith(`sample-${sample.position}-`) ? (
-                                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <RefreshCw size={14} aria-hidden="true" />
-                                )}
-                                {t.lineAgain}
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" side="top" className="vd-more-menu">
-                              {(["same", "other"] as const).map((lines) => (
-                                <button
-                                  key={lines}
-                                  type="button"
-                                  onClick={() => {
-                                    setLineMenu(null);
-                                    void voice(lines, sample.position);
-                                  }}
-                                >
-                                  {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
-                                  <span>
-                                    {lines === "same" ? t.resampleLine : t.resampleLineOther}
-                                    <span className="vd-menu-cost">{lineCost(sample.text)}</span>
-                                  </span>
-                                </button>
-                              ))}
-                            </PopoverContent>
-                          </Popover>
+                        <div className="vd-sample-row">
+                          <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
+                            {tag}
+                          </PlayButton>
+                          {directedPlay(sample.directed, sample.lineId, sample.npcName ?? slot.name)}
+                          {now ? (
+                            <CompareTake
+                              lineId={sample.lineId}
+                              live={now.src}
+                              take={take}
+                              title={sample.npcName ?? slot.name}
+                              subtitle={sample.text}
+                              canPick={can}
+                              disabled={busy !== null}
+                              onPick={(picked) => {
+                                setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }));
+                                // An answer about another take would read as one about this one.
+                                setDifferences((current) => ({ ...current, [sample.position]: {} }));
+                              }}
+                            />
+                          ) : (
+                            <span className="vd-muted">{t.noLiveTake}</span>
+                          )}
+                          {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        </div>
+                        {(now && can) || voicesLines ? (
+                          <div className="vd-sample-row">
+                            {now && can ? (
+                              <DifferenceButton
+                                title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
+                                working={busy === `difference-${sample.position}`}
+                                disabled={busy !== null || judges.length === 0}
+                                onClick={() => void compare(sample.position, take)}
+                              />
+                            ) : null}
+                            {now && can ? directionsButton(sample.position) : null}
+                            {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
+                            {voicesLines ? (
+                              <Popover open={lineMenu === sample.position} onOpenChange={(on) => setLineMenu(on ? sample.position : null)}>
+                                <PopoverTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className="bs-btn vd-line-again"
+                                    aria-label={fill(t.lineAgainFor, { n: sample.position + 1 })}
+                                    disabled={busy !== null || !keys.elevenlabs}
+                                  >
+                                    {busy?.startsWith(`sample-${sample.position}-`) ? (
+                                      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <RefreshCw size={14} aria-hidden="true" />
+                                    )}
+                                    {t.lineAgain}
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent align="end" side="top" className="vd-more-menu">
+                                  {(["same", "other"] as const).map((lines) => (
+                                    <button
+                                      key={lines}
+                                      type="button"
+                                      onClick={() => {
+                                        setLineMenu(null);
+                                        void voice(lines, sample.position);
+                                      }}
+                                    >
+                                      {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
+                                      <span>
+                                        {lines === "same" ? t.resampleLine : t.resampleLineOther}
+                                        <span className="vd-menu-cost">{lineCost(sample.text)}</span>
+                                      </span>
+                                    </button>
+                                  ))}
+                                </PopoverContent>
+                              </Popover>
+                            ) : null}
+                          </div>
                         ) : null}
                       </div>
                       {differences[sample.position] ? (
@@ -856,26 +866,31 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       <p className="bs-text">{reference}</p>
                     </div>
                     <div className="vd-sample-play">
-                      {design.referenceSample ? (
-                        <PlayButton
-                          clip={{ src: audio(design.referenceSample.sha256), title: slot.name, meta: `${tag} · ${t.referenceLine}`, subtitle: design.referenceSample.text }}
-                        >
-                          {tag}
-                        </PlayButton>
-                      ) : null}
-                      {directedPlay(design.referenceSample?.directed, t.referenceLine, slot.name)}
-                      <ReferenceClip slot={slot} />
-                      {design.referenceSample && slot.reference && can ? (
-                        <DifferenceButton
-                          title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
-                          working={busy === "difference-reference"}
-                          disabled={busy !== null || judges.length === 0}
-                          onClick={() => void compareReference(design.referenceSample!.sha256)}
-                        />
-                      ) : null}
+                      <div className="vd-sample-row">
+                        {design.referenceSample ? (
+                          <PlayButton
+                            clip={{ src: audio(design.referenceSample.sha256), title: slot.name, meta: `${tag} · ${t.referenceLine}`, subtitle: design.referenceSample.text }}
+                          >
+                            {tag}
+                          </PlayButton>
+                        ) : null}
+                        {directedPlay(design.referenceSample?.directed, t.referenceLine, slot.name)}
+                        <ReferenceClip slot={slot} />
+                      </div>
+                      <div className="vd-sample-row">
+                        {design.referenceSample && slot.reference && can ? (
+                          <DifferenceButton
+                            title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
+                            working={busy === "difference-reference"}
+                            disabled={busy !== null || judges.length === 0}
+                            onClick={() => void compareReference(design.referenceSample!.sha256)}
+                          />
+                        ) : null}
+                        {can && design.referenceSample && slot.reference ? directionsButton("reference") : null}
+                      </div>
                       {voicesLines ? (
-                        <>
-                          <button type="button" className="bs-btn vd-line-again" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
+                        <div className="vd-sample-row">
+                          <button type="button" className="bs-btn" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
                             {busy === "reference" ? (
                               <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                             ) : design.referenceSample ? (
@@ -886,9 +901,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {design.referenceSample ? t.referenceVoiceAgain : t.referenceVoice}
                           </button>
                           <span className="vd-cost">{lineCost(reference ?? "")}</span>
-                        </>
+                        </div>
                       ) : null}
-                      {can && design.referenceSample && slot.reference ? directionsButton("reference") : null}
                     </div>
                     {slot.reference && design.referenceSample
                       ? directionsPanel("reference", design.referenceSample.text, design.referenceSample.directed, t.gameReference, null)
@@ -900,7 +914,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                 ) : null}
               </ul>
               {can && hasVoice ? (
-                <div className="vd-step">
+                <div className="vd-step vd-voice-lines">
                   <SampleSettingsDialog slot={slot.name} holds={holds} disabled={busy !== null} />
                   {holds ? (
                     <>
@@ -914,40 +928,42 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         disabled={busy !== null}
                         onChange={(event) => setDirection(event.target.value)}
                       />
-                      <span className={cn(again && "vd-split")}>
-                        <button
-                          type="button"
-                          className={cn("bs-btn", next === "sample" && "bs-btn-primary")}
-                          title={design.isPublic ? t.resampleShownTitle : undefined}
-                          disabled={busy !== null || !keys.elevenlabs}
-                          onClick={() => void voice("same")}
-                        >
-                          <SampleIcon size={14} className={busy === "sample" ? "animate-spin" : undefined} aria-hidden="true" />
-                          {again ? t.resample : t.sample}
-                        </button>
-                        {again ? (
-                          <Popover open={linesMenuOpen} onOpenChange={setLinesMenuOpen}>
-                            <PopoverTrigger asChild>
-                              <button type="button" className="bs-btn" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
-                                <ChevronDown size={14} aria-hidden="true" />
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="start" side="top" className="vd-more-menu">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setLinesMenuOpen(false);
-                                  void voice("other");
-                                }}
-                              >
-                                <Shuffle size={14} aria-hidden="true" />
-                                {t.resampleOther}
-                              </button>
-                            </PopoverContent>
-                          </Popover>
-                        ) : null}
+                      <span className="vd-voice-go">
+                        <span className={cn(again && "vd-split")}>
+                          <button
+                            type="button"
+                            className={cn("bs-btn", next === "sample" && "bs-btn-primary")}
+                            title={design.isPublic ? t.resampleShownTitle : undefined}
+                            disabled={busy !== null || !keys.elevenlabs}
+                            onClick={() => void voice("same")}
+                          >
+                            <SampleIcon size={14} className={busy === "sample" ? "animate-spin" : undefined} aria-hidden="true" />
+                            {again ? t.resample : t.sample}
+                          </button>
+                          {again ? (
+                            <Popover open={linesMenuOpen} onOpenChange={setLinesMenuOpen}>
+                              <PopoverTrigger asChild>
+                                <button type="button" className="bs-btn" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
+                                  <ChevronDown size={14} aria-hidden="true" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent align="start" side="top" className="vd-more-menu">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLinesMenuOpen(false);
+                                    void voice("other");
+                                  }}
+                                >
+                                  <Shuffle size={14} aria-hidden="true" />
+                                  {t.resampleOther}
+                                </button>
+                              </PopoverContent>
+                            </Popover>
+                          ) : null}
+                        </span>
+                        <span className="vd-cost">{fill(slotSettings ? t.sampleCostOwn : t.sampleCost, { credits: Math.round(sampleChars * rate), model })}</span>
                       </span>
-                      <span className="vd-cost">{fill(slotSettings ? t.sampleCostOwn : t.sampleCost, { credits: Math.round(sampleChars * rate), model })}</span>
                     </>
                   ) : (
                     <span className="vd-muted">{fill(t.holderOnly, { who: design.holderName ?? t.someone })}</span>

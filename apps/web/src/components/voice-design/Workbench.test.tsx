@@ -411,7 +411,8 @@ test("a sample line is heard and judged against the take the designer picks from
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   const asked = fetch.mock.calls.find(([url]) => url.includes("/difference"))!;
   expect(JSON.parse(asked[1]!.body as string)).toEqual({ position: 0, by: "gemini", take: 2 });
-  expect(await screen.findByText(/Take 2: high · v1: low/)).toBeTruthy();
+  expect((await screen.findByText("Take 2", { selector: "dt" })).nextElementSibling?.textContent).toBe("high");
+  expect(screen.getByText("v1", { selector: "dt" }).nextElementSibling?.textContent).toBe("low");
 
   await userEvent.click(screen.getByRole("button", { name: "Add to review" }));
   expect(screen.getByText("Gemini, v1 vs take 2")).toBeTruthy();

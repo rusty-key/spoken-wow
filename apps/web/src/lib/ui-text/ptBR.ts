@@ -3004,7 +3004,7 @@ const ptBR: Dictionary = {
     differenceGemini: "O que o Gemini ouviu",
     differenceClaude: "O que o Claude leu",
     differenceWaiting: "Aguardando a resposta",
-    differenceReference: "referência",
+    differenceReference: "Referência",
     mattersHigh: "Importa muito",
     mattersMedium: "Importa um pouco",
     mattersLow: "Menor",
