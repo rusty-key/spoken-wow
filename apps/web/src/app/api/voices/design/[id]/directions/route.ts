@@ -6,6 +6,7 @@
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { directionsFor, voiceDirected } from "@/lib/voice-design/directions";
 import { isTakeVersion, type DirectionTarget } from "@/lib/voice-design/types";
@@ -33,11 +34,7 @@ export async function POST(request: Request, context: Context) {
   if (take !== undefined && !isTakeVersion(take)) return bad("take must be a take's version");
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  try {
-    return Response.json({ directions: await directionsFor({ lang, id, target, take, apiKey: key }) });
-  } catch (error) {
-    return failed(error);
-  }
+  return heldOpen(async () => ({ directions: await directionsFor({ lang, id, target, take, apiKey: key }) }), failed);
 }
 
 export async function PUT(request: Request, context: Context) {
@@ -50,9 +47,6 @@ export async function PUT(request: Request, context: Context) {
   if (typeof body?.text !== "string" || !body.text.trim()) return bad("text is the directed line");
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
-  try {
-    return Response.json({ design: await voiceDirected({ lang, id, target, text: body.text, userId: session.user.id, apiKey: key }) });
-  } catch (error) {
-    return failed(error);
-  }
+  const text = body.text;
+  return heldOpen(async () => ({ design: await voiceDirected({ lang, id, target, text, userId: session.user.id, apiKey: key }) }), failed);
 }

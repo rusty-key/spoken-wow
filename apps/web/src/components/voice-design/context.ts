@@ -100,14 +100,15 @@ export async function send<T>(url: string, init: { method?: string; body?: unkno
     body: init.body instanceof FormData ? init.body : init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const text = await response.text().catch(() => "");
-  let body: T & { error?: string };
+  let body: (T & { error?: string }) | null = null;
   try {
     body = JSON.parse(text) as T & { error?: string };
   } catch {
-    body = {} as T & { error?: string };
+    // A slow route sends its 200 before its work ends, so an answer cut off midway is still ok.
   }
-  if (response.ok) return body;
-  if (body.error) throw new Error(body.error);
+  // That same early 200 means a slow route's failure is an error in the body.
+  if (body?.error) throw new Error(body.error);
+  if (response.ok && body) return body;
   const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
   const said = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
   const status = `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;

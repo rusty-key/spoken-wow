@@ -68,10 +68,9 @@ describe("POST /api/voices/design", () => {
     expect(designVersion).not.toHaveBeenCalled();
   });
 
-  it("answers a refusal of the request with its own status", async () => {
+  it("says a refusal of the request in the body", async () => {
     designVersion.mockRejectedValueOnce(new DesignError("the preview text must be 100 to 1000 characters", 400));
     const response = await POST(new Request(url, { method: "POST", body: JSON.stringify(body) }));
-    expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "the preview text must be 100 to 1000 characters" });
   });
 });
