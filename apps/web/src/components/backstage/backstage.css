@@ -1910,6 +1910,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
     background: none;
     box-shadow: none;
   }
+  /* The player is fixed over the bottom of the window and would hide the rail's last races. 88px is its height. */
+  .vd-layout[data-player] > .vd-index {
+    max-height: calc(100vh - 32px - 88px);
+  }
   .vd-index-list {
     flex-direction: column;
   }
