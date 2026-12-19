@@ -64,7 +64,6 @@ const context: Workbench = {
   drafts: {},
   setDraft: () => {},
   updateDesign: () => {},
-  updateAnalysis: () => {},
   removeDesign: () => {},
   pointSlot: () => {},
   fillSlot: () => {},
