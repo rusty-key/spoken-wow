@@ -136,9 +136,9 @@ function RaceBlock({
   // Worded like the filter chips, label then count, so no language needs a plural form.
   const counts = DONENESS.map((state) => [state, states.filter((s) => s === state).length] as const).filter(([, n]) => n > 0);
   return (
-    <section className="vd-race" aria-labelledby={raceAnchor(race)}>
-      <div className="vd-race-head">
-        <h2 id={raceAnchor(race)} className="vd-race-title">
+    <section className="vd-race" aria-labelledby={`${raceAnchor(race)}-title`}>
+      <div id={raceAnchor(race)} className="vd-race-head">
+        <h2 id={`${raceAnchor(race)}-title`} className="vd-race-title">
           <button type="button" className="vd-race-toggle" aria-expanded={open} onClick={() => toggleRace(race, open)}>
             <ChevronRight className="vd-chevron" size={16} aria-hidden="true" />
             {name}
@@ -211,6 +211,7 @@ function Bench({
     setFilter(next.filter);
     setPlayers(next.players);
     setQuery(next.query);
+    setNarrowedFolds({});
     startTransition(() => setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) })));
     // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
     const url = new URL(window.location.href);
@@ -267,7 +268,9 @@ function Bench({
       }),
     [lang],
   );
-  const toggleRace = useCallback((race: string, fold: boolean) => foldRaces([race], fold), [foldRaces]);
+  // While narrowed every race opens, so matches are never hidden by a fold kept from before; folds
+  // made then last only until the narrowing changes.
+  const [narrowedFolds, setNarrowedFolds] = useState<Record<string, boolean>>({});
   const { running, activity } = useJobs();
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [remixSettings, setRemixSettings] = useState<RemixSettings>(REMIX_DEFAULTS);
@@ -325,12 +328,20 @@ function Bench({
 
   // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
   const isFolded = useCallback((slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed), [folds, narrowed]);
-  // Races start folded, so the page opens as a list of them, unless the reader narrowed to find something.
+  // Races start folded, so the page opens as a list of them.
   const shownRaces = [...byRace.keys()];
-  const foldedRaces = useMemo(() => new Set([...byRace.keys()].filter((race) => raceFolds[race] ?? !narrowed)), [byRace, raceFolds, narrowed]);
+  const foldedRaces = useMemo(
+    () => new Set([...byRace.keys()].filter((race) => (narrowed ? (narrowedFolds[race] ?? false) : (raceFolds[race] ?? true)))),
+    [byRace, raceFolds, narrowedFolds, narrowed],
+  );
+  const foldNarrowed = useCallback(
+    (races: string[], fold: boolean) => setNarrowedFolds((current) => ({ ...current, ...Object.fromEntries(races.map((race) => [race, fold])) })),
+    [],
+  );
+  const toggleRace = useCallback((race: string, fold: boolean) => (narrowed ? foldNarrowed : foldRaces)([race], fold), [narrowed, foldNarrowed, foldRaces]);
   const shownSlots = [...byRace.values()].flat();
   const anyOpen = shownRaces.some((race) => !foldedRaces.has(race));
-  const foldShown = () => foldRaces(shownRaces, anyOpen);
+  const foldShown = () => (narrowed ? foldNarrowed : foldRaces)(shownRaces, anyOpen);
   const raceNames = ui.catalogue.facets.race;
   // Kept between renders so the index, drawn for every shown slot, skips a keystroke or a play.
   const raceEntries = useMemo(

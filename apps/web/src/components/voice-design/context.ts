@@ -8,7 +8,7 @@ import type { KeyProvider } from "@/lib/generation/providers";
 import type { Revision } from "@/lib/voice-design/gemini";
 import type { RemixSettings } from "@/lib/voice-design/limits";
 import type { PricedSettings } from "@/lib/voice-design/sample-settings";
-import type { Analysis, Design } from "@/lib/voice-design/types";
+import type { Design } from "@/lib/voice-design/types";
 
 export type Playing = { src: string; title: string; meta?: string; subtitle?: string };
 

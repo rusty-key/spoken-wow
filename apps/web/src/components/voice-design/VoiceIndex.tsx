@@ -30,7 +30,7 @@ function Spinner({ label }: { label: string }) {
   );
 }
 
-export function FoldToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+function FoldToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
   return (
     <button type="button" className="vd-fold-toggle vd-index-toggle" aria-expanded={open} aria-label={label} title={label} onClick={onClick}>
       <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />

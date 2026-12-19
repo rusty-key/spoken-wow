@@ -588,9 +588,18 @@ test("starts with every race folded, and keeps a race opened across a reload", a
   expect(slotsShown()).toHaveLength(3);
 });
 
-test("opens a folded race while a search or filter looks for it", async () => {
-  window.localStorage.removeItem(RACES_KEY);
+test("opens every race while a search or filter looks, even one folded by hand", async () => {
   workbench();
+  await userEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+  await userEvent.type(screen.getByRole("searchbox"), "noble");
+  expect(slotsShown()).toEqual(["orc-male-shady"]);
+
+  // A fold made while searching lasts only as long as the search.
+  await userEvent.click(screen.getByRole("button", { name: "Orc" }));
+  expect(slotsShown()).toEqual([]);
+  await userEvent.type(screen.getByRole("searchbox"), "x");
+  await userEvent.clear(screen.getByRole("searchbox"));
+  expect(slotsShown()).toEqual([]);
   await userEvent.type(screen.getByRole("searchbox"), "noble");
   expect(slotsShown()).toEqual(["orc-male-shady"]);
 });
