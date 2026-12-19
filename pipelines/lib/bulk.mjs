@@ -47,12 +47,27 @@ export function progress(label, total) {
   };
   if (total > 0) show(0);
   let done = 0;
+  // A warning printed mid-run would start on the counter's line and run into it, so the counter
+  // steps aside for it and comes back below.
+  const restore = [];
+  if (tty && total > 0) {
+    for (const method of ["log", "warn", "error"]) {
+      const original = console[method];
+      console[method] = (...args) => {
+        process.stderr.write("\r\x1b[K");
+        original(...args);
+        show(done);
+      };
+      restore.push(() => (console[method] = original));
+    }
+  }
   return {
     add(n) {
       done += n;
       show(done);
     },
     end() {
+      for (const undo of restore) undo();
       if (tty && total > 0) process.stderr.write("\n");
     },
   };
