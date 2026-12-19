@@ -384,7 +384,7 @@ test("a sample line is heard and judged against the take the designer picks from
   const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
     url.includes("/takes?")
       ? Response.json({ takes: [take(3, true), take(2, false)] })
-      : Response.json({ difference: { by: "gemini", summary: "older", note: "older", wish: "younger", aspects: [{ aspect: "pitch", live: "high", new: "low", reference: "", matters: "high" }] } }),
+      : Response.json({ difference: { by: "gemini", summary: "older", note: "older", wish: "younger", aspects: [{ aspect: "pitch", live: "high", new: "low", reference: "", matters: "high" }], fixes: [] } }),
   );
   vi.stubGlobal("fetch", fetch);
   render(

@@ -54,8 +54,10 @@ const LIVE: DifferenceDeps = {
   describeClaude: describeDifferenceClaude,
 };
 
-/** Claude's answer also carries its prompt changes and the picture it read, base64, for the reviewer to see. */
-export type JudgedDifference = Difference & { by: Judge; fixes?: string[]; image?: string | null };
+/** Claude's answer also carries the picture it read, base64, for the reviewer to see. */
+export type JudgedDifference = Difference & { by: Judge; image?: string | null };
+
+const directing = (design: Design) => ({ prompt: design.prompt, notes: design.reviews.map((review) => review.note).filter(Boolean) });
 
 export async function differenceFromLive(
   input: { lang: Lang; id: string; position: number; apiKey: string; by: Judge; take?: number },
@@ -78,7 +80,7 @@ export async function differenceFromLive(
     // Without the game clip Gemini still compares the two takes; accent and persona lose their anchor.
     const read = await reading;
     const reference = read instanceof Error ? null : read;
-    const said = await deps.describe({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: sample.text, reference, live, sample: audio, take: input.take });
+    const said = await deps.describe({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: sample.text, reference, live, sample: audio, take: input.take, ...directing(design) });
     return { ...said, by: "gemini" };
   }
 
@@ -113,8 +115,7 @@ async function askClaude(
     version: design.version,
     text: input.text,
     archetype,
-    prompt: design.prompt,
-    notes: design.reviews.map((review) => review.note).filter(Boolean),
+    ...directing(design),
     numbers,
     image,
     take: input.take,
@@ -140,7 +141,7 @@ export async function differenceFromReference(
   const reference = clip.audio;
 
   if (input.by === "gemini") {
-    const said = await deps.describeReference({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: voiced.text, reference, sample: audio });
+    const said = await deps.describeReference({ apiKey: input.apiKey, slot: design.slot, version: design.version, text: voiced.text, reference, sample: audio, ...directing(design) });
     return { ...said, by: "gemini" };
   }
 
