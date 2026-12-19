@@ -8,7 +8,7 @@ import type { KeyProvider } from "@/lib/generation/providers";
 import type { Revision } from "@/lib/voice-design/gemini";
 import type { RemixSettings } from "@/lib/voice-design/limits";
 import type { PricedSettings } from "@/lib/voice-design/sample-settings";
-import type { Design } from "@/lib/voice-design/types";
+import type { Design, LiveSample } from "@/lib/voice-design/types";
 
 export type Playing = { src: string; title: string; meta?: string; subtitle?: string };
 
@@ -37,14 +37,14 @@ export type Workbench = {
   sampleSettings: Record<string, PricedSettings>;
   setSampleSettings: (slot: string, settings: PricedSettings | null) => void;
   /** A sampled line's live take, by line id. */
-  live: Record<string, string>;
+  live: Record<string, LiveSample>;
   drafts: Record<string, Draft>;
   setDraft: (slot: string, draft: Draft | null) => void;
   /** Voice Remix's settings, one set for the page; every remix sends them. */
   remixSettings: RemixSettings;
   setRemixSettings: (settings: RemixSettings) => void;
   /** `live` holds the live takes of lines the design was just voiced on. */
-  updateDesign: (designs: Design | Design[], live?: Record<string, string>) => void;
+  updateDesign: (designs: Design | Design[], live?: Record<string, LiveSample>) => void;
   /** Drops a deleted version from its slot, so the one before is the slot's newest again. */
   removeDesign: (design: Design) => void;
   /** The slot's voice for the viewer's account is now this one. */

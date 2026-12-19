@@ -31,6 +31,9 @@ export type Measures = PreviewMetrics & {
 
 export type DesignPreview = { generatedVoiceId: string; sha256: string; measures: Measures | null };
 
+/** A sampled line's live take, and the version of its take in the original voice when that is another one. */
+export type LiveSample = { src: string; original: number | null };
+
 export type DesignSample = {
   position: number;
   sha256: string;

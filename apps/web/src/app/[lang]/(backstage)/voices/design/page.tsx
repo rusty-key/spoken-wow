@@ -95,7 +95,7 @@ export default async function Page({
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
-  const live = liveTakes(place, index, designs.flatMap((design) => design.samples));
+  const live = await liveTakes(place, lang, index, designs.flatMap((design) => design.samples));
 
   const view = (slot: VoiceSlot): SlotView => {
     const own = byVoice.get(slot.name) ?? [];
