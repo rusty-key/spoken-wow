@@ -34,13 +34,7 @@ export async function POST(request: Request, context: Context) {
   if (take !== undefined && !isTakeVersion(take)) return bad("take must be a take's version");
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  return heldOpen(async () => {
-    try {
-      return Response.json({ directions: await directionsFor({ lang, id, target, take, apiKey: key }) });
-    } catch (error) {
-      return failed(error);
-    }
-  });
+  return heldOpen(async () => ({ directions: await directionsFor({ lang, id, target, take, apiKey: key }) }), failed);
 }
 
 export async function PUT(request: Request, context: Context) {
@@ -54,11 +48,5 @@ export async function PUT(request: Request, context: Context) {
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
   const text = body.text;
-  return heldOpen(async () => {
-    try {
-      return Response.json({ design: await voiceDirected({ lang, id, target, text, userId: session.user.id, apiKey: key }) });
-    } catch (error) {
-      return failed(error);
-    }
-  });
+  return heldOpen(async () => ({ design: await voiceDirected({ lang, id, target, text, userId: session.user.id, apiKey: key }) }), failed);
 }

@@ -17,11 +17,5 @@ export async function POST(request: Request) {
 
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  return heldOpen(async () => {
-    try {
-      return Response.json({ draft: await draftFromClip({ lang, slot, apiKey: key }) });
-    } catch (error) {
-      return failed(error);
-    }
-  });
+  return heldOpen(async () => ({ draft: await draftFromClip({ lang, slot, apiKey: key }) }), failed);
 }

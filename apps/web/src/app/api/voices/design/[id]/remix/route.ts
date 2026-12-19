@@ -21,9 +21,9 @@ export async function POST(request: Request, context: Context) {
   if (typeof settings === "string") return Response.json({ error: settings }, { status: 400 });
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
-  return heldOpen(async () => {
-    try {
-      const made = await remixVersion({
+  return heldOpen(
+    () =>
+      remixVersion({
         lang,
         id,
         changes: text("changes"),
@@ -34,10 +34,7 @@ export async function POST(request: Request, context: Context) {
         archetype: text("archetype") || null,
         userId: session.user.id,
         apiKey: key,
-      });
-      return Response.json(made);
-    } catch (error) {
-      return failed(error);
-    }
-  });
+      }),
+    failed,
+  );
 }

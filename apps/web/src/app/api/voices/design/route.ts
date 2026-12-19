@@ -30,9 +30,9 @@ export async function POST(request: Request) {
 
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
-  return heldOpen(async () => {
-    try {
-      const made = await designVersion({
+  return heldOpen(
+    () =>
+      designVersion({
         lang,
         slot: text("slot"),
         prompt: text("prompt"),
@@ -42,10 +42,7 @@ export async function POST(request: Request) {
         archetype: text("archetype") || null,
         userId: session.user.id,
         apiKey: key,
-      });
-      return Response.json(made);
-    } catch (error) {
-      return failed(error);
-    }
-  });
+      }),
+    failed,
+  );
 }

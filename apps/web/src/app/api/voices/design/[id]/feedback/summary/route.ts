@@ -19,20 +19,16 @@ export async function POST(request: Request, context: Context) {
   const { key, denied: noKey } = await requireApiKey(session.user.id, "anthropic");
   if (noKey) return noKey;
   return heldOpen(async () => {
-    try {
-      const design = await readDesign(lang, id);
-      if (!design) throw new DesignError("no such design", 404);
-      const notes = notesOf(design.showings);
-      if (notes.length === 0) throw new DesignError(`players have left no notes on v${design.version} to summarise`);
-      const categories = await summariseFeedback({ apiKey: key, slot: design.slot, version: design.version, prompt: design.prompt, notes });
-      const read = Object.fromEntries(notes.map(({ key, note }) => [key, note.note]));
-      await saveFeedbackSummary(lang, id, { categories, read, model: CLAUDE_MODEL, userId: session.user.id });
-      // Deleted while Claude answered: the save wrote nothing.
-      const saved = await readDesign(lang, id);
-      if (!saved) throw new DesignError("no such design", 404);
-      return Response.json({ design: saved });
-    } catch (error) {
-      return failed(error);
-    }
-  });
+    const design = await readDesign(lang, id);
+    if (!design) throw new DesignError("no such design", 404);
+    const notes = notesOf(design.showings);
+    if (notes.length === 0) throw new DesignError(`players have left no notes on v${design.version} to summarise`);
+    const categories = await summariseFeedback({ apiKey: key, slot: design.slot, version: design.version, prompt: design.prompt, notes });
+    const read = Object.fromEntries(notes.map(({ key, note }) => [key, note.note]));
+    await saveFeedbackSummary(lang, id, { categories, read, model: CLAUDE_MODEL, userId: session.user.id });
+    // Deleted while Claude answered: the save wrote nothing.
+    const saved = await readDesign(lang, id);
+    if (!saved) throw new DesignError("no such design", 404);
+    return { design: saved };
+  }, failed);
 }

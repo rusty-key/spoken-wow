@@ -36,13 +36,9 @@ export async function POST(request: Request, context: Context) {
   const { key, denied: noKey } = await requireApiKey(session.user.id, JUDGE_KEY[by]);
   if (noKey) return noKey;
   return heldOpen(async () => {
-    try {
-      const difference = reference
-        ? await differenceFromReference({ lang, id, apiKey: key, by })
-        : await differenceFromLive({ lang, id, position: position as number, apiKey: key, by, take });
-      return Response.json({ difference });
-    } catch (error) {
-      return failed(error);
-    }
-  });
+    const difference = reference
+      ? await differenceFromReference({ lang, id, apiKey: key, by })
+      : await differenceFromLive({ lang, id, position: position as number, apiKey: key, by, take });
+    return { difference };
+  }, failed);
 }

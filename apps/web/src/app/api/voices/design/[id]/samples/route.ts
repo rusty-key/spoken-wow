@@ -20,22 +20,23 @@ export async function POST(request: Request, context: Context) {
   if (denied) return denied;
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
+  const body = objectOf(await bodyOf(request));
+  const lines: SampleLines = body?.lines === "other" ? "other" : "same";
+  if (body?.position !== undefined && !(Number.isInteger(body.position) && (body.position as number) >= 0)) {
+    return bad("say which sample line");
+  }
+  const position = body?.position as number | undefined;
+  const typed = typeof body?.direction === "string" ? body.direction.trim() : "";
+  let direction: string | undefined;
+  try {
+    direction = typed ? validateDirection(typed, "direction") : undefined;
+  } catch (error) {
+    if (error instanceof SettingsError) return bad(error.message);
+    throw error;
+  }
   return heldOpen(async () => {
-    try {
-      const body = objectOf(await bodyOf(request));
-      const lines: SampleLines = body?.lines === "other" ? "other" : "same";
-      if (body?.position !== undefined && !(Number.isInteger(body.position) && (body.position as number) >= 0)) {
-        return bad("say which sample line");
-      }
-      const position = body?.position as number | undefined;
-      const typed = typeof body?.direction === "string" ? body.direction.trim() : "";
-      const direction = typed ? validateDirection(typed, "direction") : undefined;
-      const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
-      // The page knew live takes only for lines sampled before it loaded.
-      return Response.json({ design, live: liveTakes(await requestPlace(lang), await lineIndex(lang), design.samples) });
-    } catch (error) {
-      if (error instanceof SettingsError) return Response.json({ error: error.message }, { status: 400 });
-      return failed(error);
-    }
-  });
+    const design = await sampleDesign({ lang, id, userId: session.user.id, apiKey: key, lines, position, direction });
+    // The page knew live takes only for lines sampled before it loaded.
+    return { design, live: liveTakes(await requestPlace(lang), await lineIndex(lang), design.samples) };
+  }, failed);
 }

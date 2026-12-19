@@ -15,11 +15,5 @@ export async function POST(request: Request, context: Context) {
   if (denied) return denied;
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  return heldOpen(async () => {
-    try {
-      return Response.json({ revision: await reviseDesign({ lang, id, apiKey: key }) });
-    } catch (error) {
-      return failed(error);
-    }
-  });
+  return heldOpen(async () => ({ revision: await reviseDesign({ lang, id, apiKey: key }) }), failed);
 }
