@@ -10,6 +10,7 @@ import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
+import { filtersOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -33,7 +34,7 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
@@ -46,7 +47,8 @@ export default async function Page({
   const renames = await canHere(viewer, "text", lang);
   if (!admin && !ownDirections && !renames) notFound();
 
-  const tab = admin && (await searchParams).tab === "types" ? "types" : "npcs";
+  const search = await searchParams;
+  const tab = admin && search.tab === "types" ? "types" : "npcs";
   const npcs = tab === "npcs";
   const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
     readingLang(lang).then(uiText),
@@ -55,6 +57,17 @@ export default async function Page({
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
   ]);
+  const all = resolutions.map((row) => ({
+    ...summaryFromResolution(row, roster),
+    client: row.build ? clientOf(row.build).family : null,
+    bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
+    direction: row.direction ?? null,
+    languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
+  }));
+  const view = pageOfNpcs(all, roster, filtersOf((name) => {
+    const value = search[name];
+    return Array.isArray(value) ? value[0] : value;
+  }));
 
   return (
     <main className="pt-6 pb-24">
@@ -81,14 +94,11 @@ export default async function Page({
           <TypesEditor initial={roster.data} />
         ) : (
           <NpcEditor
-            initial={resolutions.map((row) => ({
-              ...summaryFromResolution(row, roster),
-              // The client whose guess filed the NPC; none for one only the extract names.
-              client: row.build ? clientOf(row.build).family : null,
-              bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
-              direction: row.direction ?? null,
-              languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
-            }))}
+            initial={view.rows}
+            total={view.total}
+            all={all.length}
+            page={view.page}
+            pages={view.pages}
             roster={roster.data}
             readOnly={!admin}
             renames={renames}

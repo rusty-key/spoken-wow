@@ -2542,6 +2542,8 @@ const esES: Dictionary = {
     man: "hombre",
     missingType: "Falta el tipo",
     nameLabel: "Nombre del PNJ",
+    lookupQuests: "Misiones",
+    lookupContributions: "Aportes",
     nameFallback: "Aún no hay nombre en {lang}, así que se muestra el de {from}. Guárdalo sin cambios para conservarlo como nombre en {lang}.",
     namePlaceholder: "Nombre, tal como lo enseña el juego",
     newFlavor: "Personaje nuevo",
