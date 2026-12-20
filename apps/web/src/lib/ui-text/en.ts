@@ -1380,6 +1380,7 @@ export const EN = {
     intro: "Who every NPC is, and the direction its lines are performed with.",
     introAdmin: "Who every NPC is, and which voice reads each type. An answer here voices every line that NPC speaks, in every language; an NPC whose type no voice reads has none until it gets one.",
     introOwnDirections: "A direction of this language's own replaces the global one in this language only.",
+    introNames: "Each NPC's name can be corrected in this language.",
     tabTypes: "Types",
     directionSave: "Save",
     directionClear: "Clear",

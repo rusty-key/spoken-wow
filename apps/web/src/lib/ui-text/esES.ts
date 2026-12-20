@@ -2523,6 +2523,7 @@ const esES: Dictionary = {
     intro: "Quién es cada PNJ y con qué indicación se interpretan sus líneas.",
     introAdmin: "Quién es cada PNJ y qué voz lee cada tipo. Una respuesta aquí pone voz a cada línea de ese PNJ, en todos los idiomas; un PNJ cuyo tipo no lee ninguna voz no tiene voz hasta que la reciba.",
     introOwnDirections: "Una indicación propia de este idioma sustituye a la global solo en este idioma.",
+    introNames: "Puedes corregir el nombre de cada PNJ en este idioma.",
     tabTypes: "Tipos",
     directionClear: "Vaciar",
     directionLabel: "Indicación del PNJ",

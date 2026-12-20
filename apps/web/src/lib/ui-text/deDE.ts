@@ -2526,6 +2526,7 @@ const deDE: Dictionary = {
     intro: "Wer jeder NPC ist und mit welcher Anweisung seine Zeilen gesprochen werden.",
     introAdmin: "Wer jeder NPC ist und welche Stimme jeden Typ spricht. Eine Antwort hier vertont jede Zeile dieses NPCs in jeder Sprache; ein NPC, dessen Typ keine Stimme spricht, bleibt stumm, bis er eine bekommt.",
     introOwnDirections: "Eine eigene Anweisung dieser Sprache ersetzt die globale, nur in dieser Sprache.",
+    introNames: "Den Namen jedes NPCs kannst du in dieser Sprache korrigieren.",
     tabTypes: "Typen",
     directionClear: "Leeren",
     directionLabel: "NPC-Anweisung",

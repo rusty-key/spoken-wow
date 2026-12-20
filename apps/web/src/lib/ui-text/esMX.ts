@@ -2523,6 +2523,7 @@ const esMX: Dictionary = {
     intro: "Quién es cada PNJ y con qué dirección se interpretan sus líneas.",
     introAdmin: "Quién es cada PNJ y qué voz lee cada tipo. Una respuesta aquí le da voz a cada línea de ese PNJ, en todos los idiomas; un PNJ cuyo tipo no lee ninguna voz no tiene voz hasta que reciba una.",
     introOwnDirections: "Una dirección propia de este idioma reemplaza a la global solo en este idioma.",
+    introNames: "Puedes corregir el nombre de cada PNJ en este idioma.",
     tabTypes: "Tipos",
     directionClear: "Borrar",
     directionLabel: "Dirección del PNJ",

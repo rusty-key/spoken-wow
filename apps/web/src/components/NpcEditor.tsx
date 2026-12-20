@@ -371,6 +371,7 @@ export default function NpcEditor({
   initial,
   roster: rosterData,
   readOnly,
+  renames,
   ownDirections,
 }: {
   /**
@@ -385,8 +386,10 @@ export default function NpcEditor({
   })[];
   /** The roster, for SpeakerCell's pickers, and grown by their "New" entries. */
   roster: RosterData;
-  /** No controls but the language's own directions: who an NPC is is the admin's to answer. */
+  /** No controls but the names and the language's own directions: who an NPC is is the admin's to answer. */
   readOnly: boolean;
+  /** Whether names can be edited, in the page's language: its text maintainers' as well as the admin's. */
+  renames: boolean;
   /** Whether to show and set the page language's own directions. */
   ownDirections: boolean;
 }) {
@@ -476,7 +479,7 @@ export default function NpcEditor({
     async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
       // Every row here came from the npc table, so npcKind is never null and the route's
       // required kind is always the row's own.
-      const response = await fetch("/api/npcs", {
+      const response = await fetch(withLang(place, "/api/npcs"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...answer, npcKind: npc.npcKind, npcId: npc.npcId }),
@@ -489,7 +492,7 @@ export default function NpcEditor({
       }));
       return true;
     },
-    [roster],
+    [place, roster],
   );
 
   const save = useCallback(
@@ -763,7 +766,7 @@ export default function NpcEditor({
                     <NameCell
                       key={npc.npcName ?? ""}
                       name={npc.npcName}
-                      readOnly={readOnly}
+                      readOnly={!renames}
                       busy={busy === k || bulk !== null}
                       onSave={(npcName) => void save(npc, { npcName })}
                     />

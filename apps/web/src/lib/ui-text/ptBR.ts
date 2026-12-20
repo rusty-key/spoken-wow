@@ -2523,6 +2523,7 @@ const ptBR: Dictionary = {
     intro: "Quem é cada NPC e com que instrução suas falas são interpretadas.",
     introAdmin: "Quem é cada NPC e qual voz lê cada tipo. Uma resposta aqui dá voz a cada fala desse NPC, em todos os idiomas; um NPC cujo tipo nenhuma voz lê fica sem voz até ganhar uma.",
     introOwnDirections: "Uma instrução própria deste idioma substitui a global só neste idioma.",
+    introNames: "Você pode corrigir o nome de cada NPC neste idioma.",
     tabTypes: "Tipos",
     directionClear: "Limpar",
     directionLabel: "Instrução do NPC",

@@ -255,6 +255,20 @@ describe("listResolutions", () => {
       ["item", "moderator"],
     ]);
   });
+
+  it("names each NPC in the language asked for, and in English where that has no name", async () => {
+    await upsertResolution(resolution());
+    await upsertResolution(resolution({ npcKind: "gameobject" }));
+    await db().query(
+      `insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
+       values ('creature', $1, 'deDE', 1, true, 'edited', 'Eberton Schattentotem')`,
+      [String(npcId)],
+    );
+    const names = async (lang?: "deDE") =>
+      (await listResolutions(lang)).filter((row) => row.npcId === npcId).map((row) => row.npcName);
+    expect(await names("deDE")).toEqual(["Eberton Schattentotem", "Boarton Shadetotem"]);
+    expect(await names()).toEqual(["Boarton Shadetotem", "Boarton Shadetotem"]);
+  });
 });
 
 describe("npc invariants", () => {

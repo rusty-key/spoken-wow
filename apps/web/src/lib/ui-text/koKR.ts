@@ -2521,6 +2521,7 @@ const koKR: Dictionary = {
     intro: "각 NPC가 누구인지, 그리고 대사를 어떤 지시문으로 연기하는지.",
     introAdmin: "각 NPC가 누구인지, 그리고 각 유형을 어떤 목소리가 읽는지. 여기서 정한 답은 그 NPC의 모든 대사를 모든 언어에서 읽게 합니다. 유형을 읽는 목소리가 없는 NPC는 목소리가 생길 때까지 소리가 없습니다.",
     introOwnDirections: "이 언어 고유의 지시문은 이 언어에서만 전역 지시문을 대신합니다.",
+    introNames: "각 NPC의 이름을 이 언어로 고칠 수 있습니다.",
     tabTypes: "유형",
     directionClear: "지우기",
     directionLabel: "NPC 지시문",

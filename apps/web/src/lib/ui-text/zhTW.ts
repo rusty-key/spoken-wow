@@ -2513,6 +2513,7 @@ const zhTW: Dictionary = {
     intro: "每個 NPC 是誰，以及它的台詞用什麼指示演出。",
     introAdmin: "每個 NPC 是誰，以及每個類型由哪個聲線朗讀。這裡的答案會為這個 NPC 在所有語言中的每則台詞配音；類型沒有聲線朗讀的 NPC，在得到聲線之前都沒有聲音。",
     introOwnDirections: "這個語言自己的指示只在這個語言中取代全域指示。",
+    introNames: "可以在這個語言中更正每個 NPC 的名字。",
     tabTypes: "類型",
     directionClear: "清除",
     directionLabel: "NPC 指示",

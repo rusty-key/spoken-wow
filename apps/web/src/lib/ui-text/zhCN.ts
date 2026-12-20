@@ -2475,6 +2475,7 @@ const zhCN: Dictionary = {
     intro: "每位 NPC 是谁，以及其台词以什么指示演绎。",
     introAdmin: "每位 NPC 是谁，以及每个类型由哪个声线朗读。这里的答案会为该 NPC 在所有语言中的每条台词配音；类型没有声线朗读的 NPC 在获得声线之前没有声音。",
     introOwnDirections: "本语言自己的指示仅在本语言中替代全局指示。",
+    introNames: "可以在本语言中更正每个 NPC 的名字。",
     tabTypes: "类型",
     directionClear: "清除",
     directionLabel: "NPC 指示",

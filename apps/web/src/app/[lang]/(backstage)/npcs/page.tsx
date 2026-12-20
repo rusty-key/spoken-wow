@@ -25,7 +25,8 @@ export const dynamic = "force-dynamic";
 /**
  * Every NPC and who it is, and the types an NPC can be with the voice each is read by. An answer
  * here holds in every language, so it is the global admin's alone. Whoever configures the page's
- * language reads the NPCs and sets their directions in that language.
+ * language reads the NPCs and sets their directions in that language, and its text maintainers
+ * name them in it.
  */
 export default async function Page({
   params,
@@ -39,16 +40,18 @@ export default async function Page({
   const session = await currentSession();
   if (!session || !(await aiAllowedIn(lang))) notFound();
   const admin = isAdmin(session.user.role);
+  const viewer = await viewerOf(session);
   // English's own direction is the global one, which only the admin sets.
-  const ownDirections = lang !== BASE_LANG && can(await viewerOf(session), "configure", lang);
-  if (!admin && !ownDirections) notFound();
+  const ownDirections = lang !== BASE_LANG && can(viewer, "configure", lang);
+  const renames = can(viewer, "text", lang);
+  if (!admin && !ownDirections && !renames) notFound();
 
   const tab = admin && (await searchParams).tab === "types" ? "types" : "npcs";
   const npcs = tab === "npcs";
   const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
-    npcs ? listResolutions() : [],
+    npcs ? listResolutions(lang) : [],
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
   ]);
@@ -60,6 +63,7 @@ export default async function Page({
         <p className="text-muted-foreground mt-1 mb-5 text-sm">
           {admin ? t.npc.introAdmin : t.npc.intro}
           {ownDirections ? ` ${t.npc.introOwnDirections}` : null}
+          {renames && !admin ? ` ${t.npc.introNames}` : null}
         </p>
       </Contained>
       <Wide>
@@ -87,6 +91,7 @@ export default async function Page({
             }))}
             roster={roster.data}
             readOnly={!admin}
+            renames={renames}
             ownDirections={ownDirections}
           />
         )}
