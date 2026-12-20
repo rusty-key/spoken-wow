@@ -656,6 +656,29 @@ describe("a line whose spoken text has been rewritten", () => {
     ]);
   });
 
+  it("narrates a line that is only a direction without the NPC's own voice", async () => {
+    const { options, calls } = stub({ voices: { "narrator-male": "voice-narrator-male" } });
+
+    const result = await regenerate(STAGE_DIRECTION, options);
+
+    expect(result.ok).toBe(true);
+    const dialogue = calls.find((call) => call.url.endsWith("/v1/text-to-dialogue/with-timestamps"));
+    const body = dialogue!.body as { inputs: { voice_id: string }[] };
+    expect(body.inputs.map((input) => input.voice_id)).toEqual(["voice-narrator-male"]);
+  });
+
+  it("voices a line a marker hands whole to another slot without the NPC's own voice", async () => {
+    const { options, calls } = stub({ voices: { "dwarf-male-grim": "voice-dwarf-male-grim" } });
+    await writeOverride("enUS", await fileFor(SOLO), SOLO, "_dwarf-male-grim_ Ho Ho!", null);
+
+    const result = await regenerate(SOLO, options);
+
+    expect(result.ok).toBe(true);
+    const dialogue = calls.find((call) => call.url.endsWith("/v1/text-to-dialogue/with-timestamps"));
+    const body = dialogue!.body as { inputs: { voice_id: string }[] };
+    expect(body.inputs.map((input) => input.voice_id)).toEqual(["voice-dwarf-male-grim"]);
+  });
+
   it("refuses a marker naming a slot that does not exist, before spending anything", async () => {
     const { options, calls } = stub();
     await writeOverride("enUS", await fileFor(SOLO), SOLO, "Hi. _goblin-male-zany_ Wizbang here!", null);

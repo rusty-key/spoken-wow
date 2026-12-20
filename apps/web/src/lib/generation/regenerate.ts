@@ -146,17 +146,6 @@ export async function regenerateLine(
     return { ok: false, failure: failure("auth", voices.error) };
   }
 
-  const voiceId = voices.ids.get(line.voice);
-  if (!voiceId) {
-    return {
-      ok: false,
-      failure: failure(
-        "voice-missing",
-        `${speaker.missing(line.voice)}. Create it on /voices before generating this line.`,
-      ),
-    };
-  }
-
   const outcome = await withTakeLock("quests", file, async (): Promise<RegenerateResult> => {
     const [config, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
     // Inside spokenText and not bolted on at the request, because these are characters the
@@ -187,12 +176,16 @@ export async function regenerateLine(
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
+    // Only the slots that read a word: a line the narrator or a marked slot reads whole needs
+    // no voice for the NPC it belongs to.
     for (const slot of new Set(parts.map((part) => part.slot))) {
       if (voices.ids.has(slot)) continue;
       const why =
-        slot === NARRATOR_VOICE && narrated
-          ? "a line with stage directions"
-          : "a line that hands a stretch to it";
+        slot === line.voice
+          ? "this line"
+          : slot === NARRATOR_VOICE && narrated
+            ? "a line with stage directions"
+            : "a line that hands a stretch to it";
       return {
         ok: false,
         failure: failure(
@@ -201,6 +194,8 @@ export async function regenerateLine(
         ),
       };
     }
+
+    const voiceId = voices.ids.get(line.voice) ?? voices.ids.get(parts[0].slot)!;
 
     const speech = await speaker.speak({
       turns: multi

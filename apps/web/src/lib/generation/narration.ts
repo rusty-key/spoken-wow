@@ -298,6 +298,15 @@ export function slotOf(segment: Segment, voice: string): string {
 }
 
 /**
+ * Every slot that reads part of a line spoken in `voice`, in order of first use. `voice` itself
+ * is absent when the narrator or a marked slot reads every word, so a line needs no voice for
+ * an NPC who never speaks in it.
+ */
+export function slotsOf(text: string, voice: string): string[] {
+  return [...new Set(segments(text).map((segment) => slotOf(segment, voice)))];
+}
+
+/**
  * The direction a segment is spoken with, for a provider that takes it beside the text. It must
  * match what the text carries for the others: a marked stretch takes only its own slot's, and
  * the line's own voice takes its slot's and then the NPC's.

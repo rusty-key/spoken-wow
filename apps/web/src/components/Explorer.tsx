@@ -32,7 +32,7 @@ import { RECORDED, type Recorded } from "@/lib/recordings/live";
 import { BROADCAST_STATUSES } from "@/lib/broadcast/status";
 import type { Facets } from "@/lib/facets";
 import { levelFromParam, sourcesFromParam } from "@/lib/line-fields";
-import { NARRATOR_VOICE } from "@/lib/generation/narration";
+import { NARRATOR_VOICE, slotsOf } from "@/lib/generation/narration";
 import { PROVIDER_NAME } from "@/lib/generation/providers";
 import { isS3FishModel } from "@/lib/generation/layout";
 import {
@@ -596,14 +596,12 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       if (pinned ? pinned.noApiKey : status.noApiKey) {
         return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} ${target === "voicestudio" ? "connection" : "key"} on your account — set one in your profile`;
       }
-      if (!voices.includes(line.voice)) {
-        return missing(line.voice);
-      }
-      // A narrated line needs both voices, and the server refuses it for the same reason.
-      if (line.narration && !voices.includes(NARRATOR_VOICE)) {
-        return `Narrated line: ${missing(NARRATOR_VOICE)}`;
-      }
-      return null;
+      // The slots that read a word, as the server checks them: a line the narrator or a marked
+      // slot reads whole needs no voice for the NPC it belongs to.
+      const absent = slotsOf(line.override ?? line.text, line.voice).find((slot) => !voices.includes(slot));
+      if (!absent) return null;
+      if (absent === line.voice) return missing(absent);
+      return `${absent === NARRATOR_VOICE ? "Narrated line" : "Marked line"}: ${missing(absent)}`;
     },
     [status],
   );

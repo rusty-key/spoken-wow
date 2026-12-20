@@ -10,6 +10,7 @@ import {
   npcDirection,
   restoresOnlyNarration,
   segments,
+  slotsOf,
   voiceAfter,
 } from "./narration";
 
@@ -166,6 +167,24 @@ describe("narratorOnly", () => {
 
   it("is false for a narrator line a marker hands to an NPC's voice", () => {
     expect(narratorOnly("narrator-male", "The box crackles. _goblin-male-zany_ Hello, friend!")).toBe(false);
+  });
+});
+
+describe("slotsOf", () => {
+  it("is the NPC's own slot for an ordinary line", () => {
+    expect(slotsOf("Aye, lad.", "dwarf-male-gruff")).toEqual(["dwarf-male-gruff"]);
+  });
+
+  it("adds the narrator for a stage direction", () => {
+    expect(slotsOf("<He spits.> Aye, lad.", "dwarf-male-gruff")).toEqual(["narrator-male", "dwarf-male-gruff"]);
+  });
+
+  it("leaves out the NPC's own slot when the narrator reads every word", () => {
+    expect(slotsOf("<The box hums softly.>", "dwarf-male-gruff")).toEqual(["narrator-male"]);
+  });
+
+  it("leaves out the NPC's own slot when a marker hands it the whole line", () => {
+    expect(slotsOf("_orc-male-shady_ Psst.", "dwarf-male-gruff")).toEqual(["orc-male-shady"]);
   });
 });
 
