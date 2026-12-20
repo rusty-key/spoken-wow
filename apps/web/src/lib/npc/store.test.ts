@@ -265,9 +265,9 @@ describe("listResolutions", () => {
       [String(npcId)],
     );
     const names = async (lang?: "deDE") =>
-      (await listResolutions(lang)).filter((row) => row.npcId === npcId).map((row) => row.npcName);
-    expect(await names("deDE")).toEqual(["Eberton Schattentotem", "Boarton Shadetotem"]);
-    expect(await names()).toEqual(["Boarton Shadetotem", "Boarton Shadetotem"]);
+      (await listResolutions(lang)).filter((row) => row.npcId === npcId).map((row) => [row.npcName, row.npcNameLang]);
+    expect(await names("deDE")).toEqual([["Eberton Schattentotem", "deDE"], ["Boarton Shadetotem", "enUS"]]);
+    expect(await names()).toEqual([["Boarton Shadetotem", "enUS"], ["Boarton Shadetotem", "enUS"]]);
   });
 });
 

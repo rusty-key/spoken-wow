@@ -2499,6 +2499,7 @@ const zhCN: Dictionary = {
     man: "男性",
     missingType: "缺少类型",
     nameLabel: "NPC 名称",
+    nameFallback: "还没有{lang}名字，所以显示{from}名字。原样保存即可把它定为{lang}名字。",
     namePlaceholder: "名称，与游戏里显示的一致",
     newFlavor: "新角色类型",
     newGender: "新性别",
