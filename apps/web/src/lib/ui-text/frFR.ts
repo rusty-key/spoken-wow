@@ -2548,6 +2548,8 @@ const frFR: Dictionary = {
     man: "homme",
     missingType: "Type manquant",
     nameLabel: "Nom du PNJ",
+    lookupQuests: "Quêtes",
+    lookupContributions: "Contributions",
     nameFallback: "Pas encore de nom en {lang}, le nom en {from} est donc affiché. Enregistrez-le tel quel pour le garder comme nom en {lang}.",
     namePlaceholder: "Nom, tel que le jeu l'affiche",
     newFlavor: "Nouveau personnage",

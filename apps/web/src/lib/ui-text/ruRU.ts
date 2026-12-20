@@ -2548,6 +2548,8 @@ const ruRU: Dictionary = {
     man: "мужчина",
     missingType: "Не хватает типа",
     nameLabel: "Имя персонажа",
+    lookupQuests: "Задания",
+    lookupContributions: "Вклады",
     nameFallback: "Имени на языке «{lang}» пока нет, поэтому показано имя на языке «{from}». Сохраните его без изменений, чтобы оставить как имя на языке «{lang}».",
     namePlaceholder: "Имя, как его показывает игра",
     newFlavor: "Новый характер",

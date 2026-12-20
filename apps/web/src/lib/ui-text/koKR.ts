@@ -2545,6 +2545,8 @@ const koKR: Dictionary = {
     man: "남자",
     missingType: "유형 없음",
     nameLabel: "NPC 이름",
+    lookupQuests: "퀘스트",
+    lookupContributions: "기여",
     nameFallback: "아직 {lang} 이름이 없어 {from} 이름을 보여 줍니다. 그대로 저장하면 {lang} 이름으로 남습니다.",
     namePlaceholder: "게임에 표시되는 이름",
     newFlavor: "새 캐릭터",

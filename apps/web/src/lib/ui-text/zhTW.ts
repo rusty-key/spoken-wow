@@ -2537,6 +2537,8 @@ const zhTW: Dictionary = {
     man: "男性",
     missingType: "缺少類型",
     nameLabel: "NPC 名稱",
+    lookupQuests: "任務",
+    lookupContributions: "貢獻",
     nameFallback: "還沒有{lang}名字，所以顯示{from}名字。原樣儲存即可把它定為{lang}名字。",
     namePlaceholder: "名稱，如遊戲所示",
     newFlavor: "新增角色類型",
