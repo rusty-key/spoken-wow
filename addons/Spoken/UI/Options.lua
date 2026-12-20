@@ -738,7 +738,11 @@ local function Build()
     end
     layout:Checkbox(L.OPT_MUTE_WITH_TOGGLE_SOUND, L.OPT_MUTE_WITH_TOGGLE_SOUND_TIP,
         function() return audio().MuteWithToggleSound end,
-        function(v) audio().MuteWithToggleSound = v end)
+        function(v)
+            audio().MuteWithToggleSound = v
+            -- The key's mute would outlast the setting until the key was pressed again.
+            if not v and Addon.db.char.MutedWithGameSound then SoundQueue:SetMuted(false) end
+        end)
     if Settings.KEYBINDINGS_CATEGORY_ID then
         layout:Button(L.OPT_KEYS_SET, 160, function()
             pcall(Settings.OpenToCategory, Settings.KEYBINDINGS_CATEGORY_ID)

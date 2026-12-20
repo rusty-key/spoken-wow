@@ -63,8 +63,6 @@ Defaults = {
             AutoToggleDialog = true,
             -- Off, nothing is queued in a battleground or arena (Addon:ReadsHere).
             ReadInBattlegrounds = true,
-            -- The game's Toggle Sound key (Ctrl+S, Cmd+S on a Mac) mutes Spoken too, and the next
-            -- press brings it back (SoundQueue.lua).
             MuteWithToggleSound = false,
             -- A short sound in the pause between one line and the next (#142): at a quest hub a hand-in
             -- and the next pickup otherwise run together, often in the same NPC's voice.
