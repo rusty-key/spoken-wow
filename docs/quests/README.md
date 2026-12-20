@@ -1397,10 +1397,11 @@ in the explorer and generated like any line. Changing an NPC's voice moves it to
 voice's line. A pack points a giver at its voice's file only once that file has audio in the
 store (`tts_cli/voice_files.py`). A quest giver is found through `QuestFileLookupByNPCID` and
 `QuestFileLookupByObjectID`, and the addon falls back to the moment's own file when no
-installed pack has it. The gossip pack also maps the original gossip stem to the speaker's current
-recording through `GossipFileLookupByNPCID` and `GossipFileLookupByObjectID`. The addon asks these
-tables after matching the words, so text shipped with the addon can still find a voice recorded
-later. The greeting tables keyed by name use the line's original file, since same-named NPCs can
+installed pack has it. A gossip replacement can be stored under a localized or merged alias.
+The gossip pack maps the original stem to that recording through `GossipFileLookupByNPCID`
+and `GossipFileLookupByObjectID`. The addon asks these tables after matching the words, so
+text shipped with the addon can still find a voice recorded later. The greeting tables keyed
+by name use the line's original file, since same-named NPCs can
 differ in voice. A follow-up's lookup names the speaker's own file by NPC and BroadcastText ID.
 Progress text is split like the rest.
 

@@ -16,8 +16,8 @@ falls back to (npc_bodies.sex_bodies), which the per-sex tables are built from.
 """
 import os
 
-from tts_cli.naming import (moment_of, subfolder_from_line_id, variant_file_name,
-                            variant_line_id)
+from tts_cli.naming import (moment_of, split_player_gender_prefix, subfolder_from_line_id,
+                            variant_file_name, variant_line_id)
 from tts_cli.npc_bodies import body_name, sex_bodies
 
 
@@ -51,7 +51,7 @@ def stored_stems(store_files) -> set:
     return {os.path.splitext(rel)[0] for rel in store_files}
 
 
-def with_voice_files(corpus: dict, stems: set) -> dict:
+def with_voice_files(corpus: dict, stems: set, gossip_aliases: dict = None) -> dict:
     """The corpus with each row moved to its NPC's own voice's file, where that
     file has audio among `stems`. The rest are as they were."""
     voices = npc_voices(corpus)
@@ -63,29 +63,11 @@ def with_voice_files(corpus: dict, stems: set) -> dict:
     for line in corpus["lines"]:
         written.setdefault(line["lineId"], line["voice"])
 
-    def moved(line):
-        voice = (body_voice.get((line["npcType"], line["npcId"], line.get("npcBody")))
-                 or voices.get((line["npcType"], line["npcId"])))
-        if not voice or voice == written[line["lineId"]]:
-            return None
-        file_name = variant_file_name(line["fileName"], voice)
-        return {**line, "lineId": variant_line_id(line["lineId"], voice), "fileName": file_name,
-                "voice": voice}
-
     # A line's player-gender versions move together, once each has its file: their tables hold
     # one name for both, and the addon adds the player's m-/f- to it, so moving one alone would
     # send the other player to a file that does not exist.
     def together(line):
         return (line["npcType"], line["npcId"], line.get("npcBody"), moment_of(line["lineId"]))
-
-    # Every player reaches a file the addon can find: their m-/f- one, else the plain one. A
-    # language pack's store holds its own text's forms, which need not be English's.
-    def reachable(line, file_name):
-        folder = subfolder_from_line_id(line["lineId"])
-        if moment_of(line["lineId"]) != line["lineId"]:
-            return f"{folder}/{file_name}" in stems or f"{folder}/{file_name[2:]}" in stems
-        return f"{folder}/{file_name}" in stems or all(
-            f"{folder}/{g}-{file_name}" in stems for g in ("m", "f"))
 
     # A split NPC's row is a row per body.
     def split(line):
@@ -93,10 +75,30 @@ def with_voice_files(corpus: dict, stems: set) -> dict:
                 for body, sex, _, fallback in bodies.get((line["npcType"], line["npcId"]), ())] or [line]
 
     rows = [row for line in corpus["lines"] for row in split(line)]
-    ready = {}
-    for line in rows:
-        candidate = moved(line)
-        stored = candidate is not None and reachable(line, candidate["fileName"])
-        ready[together(line)] = ready.get(together(line), True) and stored
-    lines = [moved(line) if ready[together(line)] else line for line in rows]
-    return {**corpus, "lines": lines}
+    groups = {}
+    for index, line in enumerate(rows):
+        groups.setdefault(together(line), []).append(index)
+
+    aliases = gossip_aliases or {}
+    for (kind, npc, body, _), indexes in groups.items():
+        voice = body_voice.get((kind, npc, body)) or voices.get((kind, npc))
+        group = [rows[index] for index in indexes]
+        if not voice or any(voice == written[line["lineId"]] for line in group):
+            continue
+
+        folder = subfolder_from_line_id(group[0]["lineId"])
+        base = split_player_gender_prefix(group[0]["fileName"])[1]
+        alternates = aliases.get(base, ()) if folder == "gossip" else ()
+        prefixes = [split_player_gender_prefix(line["fileName"])[0] for line in group]
+        required = ("m-", "f-") if "" in prefixes else prefixes
+        for stem in (base, *alternates):
+            replacement = variant_file_name(stem, voice)
+            if f"{folder}/{replacement}" not in stems and not all(
+                f"{folder}/{prefix}{replacement}" in stems for prefix in required
+            ):
+                continue
+            for index, line, prefix in zip(indexes, group, prefixes):
+                rows[index] = {**line, "lineId": variant_line_id(line["lineId"], voice),
+                               "fileName": f"{prefix}{replacement}", "voice": voice}
+            break
+    return {**corpus, "lines": rows}

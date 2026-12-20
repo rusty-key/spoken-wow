@@ -18,8 +18,8 @@ from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
 from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossip_hash_from_line_id,
-                            moment_of, quest_moment_stem, quest_stem_from_line_id,
-                            several_wordings, split_voice, subfolder_from_line_id,
+                            moment_of, quest_moment_stem, quest_stem_from_line_id, several_wordings,
+                            split_player_gender_prefix, split_voice, subfolder_from_line_id,
                             variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
 from tts_cli.store import (SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder, quest_titles,
@@ -312,8 +312,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
             if kind not in gossip_by_id:
                 continue
             text = escape_lua_string(line["originalText"])
-            # The bare hash: the addon adds the gender prefix when resolving.
-            digest = gossip_hash_from_line_id(line["lineId"])
+            # Keep the lookup key on the original line even if the recording uses an alias.
+            _, digest = split_player_gender_prefix(line["fileName"])
             own = gossip_hash_from_line_id(base_id)
             if line.get("npcBody") and kind == "creature":
                 gossip_by_body.setdefault(line["npcId"], {}).setdefault(line["npcBody"], {})[own] = digest
@@ -412,11 +412,10 @@ LOCALE_TABLES = {
 def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
     """One client locale's gossip tables, as {output filename: (lua table name, data)}.
 
-    Keyed by the locale's text and pointing at the English line's hash, which names the
-    file in every pack. A row is joined to the corpus on its moment and originalText -- the
-    English text is what a translated row is anchored to, and the language's own text may
-    make one line of English's two or two of its one -- so it takes its speakers from the
-    corpus, and a row whose English has since changed is dropped.
+    The locale's text points at the selected recording's stem. A row joins the corpus
+    on its moment and English text. A translation can split or combine the English
+    player-gender variants, so it takes its speakers from the corpus and drops rows whose
+    English has changed.
     """
     texts = {}
     for row in rows:
@@ -431,7 +430,8 @@ def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
         if kind not in tables:
             continue
         # A split NPC's bodies find the line's own stem, and GossipFileLookupByNPCBody the rest.
-        stem = gossip_hash_from_line_id(base_id if line.get("npcBody") else line["lineId"])
+        stem = (gossip_hash_from_line_id(base_id) if line.get("npcBody")
+                else split_player_gender_prefix(line["fileName"])[1])
         for text in texts.get((moment_of(base_id), line["originalText"]), ()):
             tables[kind].setdefault(line["npcId"], {})[escape_lua_string(text)] = stem
     return {filename: (table_name, tables[kind])

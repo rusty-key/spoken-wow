@@ -190,6 +190,12 @@ def variant_file_name(file_name: str, voice: str) -> str:
     return f"{file_name}-{voice}"
 
 
+def split_player_gender_prefix(file_name: str) -> tuple[str, str]:
+    if file_name.startswith(("m-", "f-")):
+        return file_name[:2], file_name[2:]
+    return "", file_name
+
+
 def split_voice(line_id: str) -> tuple:
     """(the line id it is a voice of, the voice), or (line_id, None) for a plain one."""
     base, separator, voice = line_id.partition(VOICE_SEPARATOR)
