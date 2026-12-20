@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { LiteButton, LiteCheckbox, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
+import { LiteButton, LiteCheckbox, ON_ROW_HOVER, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
 import { NewFlavorForm, NewGenderForm, NewTypeForm, type RosterEdits } from "@/components/RosterEdits";
 import SearchSelect from "@/components/SearchSelect";
 import { useUiText } from "@/components/UiTextProvider";
@@ -42,7 +42,6 @@ const PROVENANCE_PILLS: Record<Provenance, { short: string }> = {
   none: { short: "?" },
 };
 
-/** The letter a provenance's pill shows, for a legend of them. */
 export function provenanceShort(provenance: Provenance): string {
   return PROVENANCE_PILLS[provenance].short;
 }
@@ -133,7 +132,7 @@ export default function SpeakerCell({
   readOnly,
   busy,
   lockType = false,
-  editClassName,
+  revealOnRowHover = false,
   onSave,
 }: {
   npc: NpcSummary;
@@ -145,8 +144,8 @@ export default function SpeakerCell({
   busy: boolean;
   /** Race and gender are the row's key, not an answer: only the flavor and doubt are offered. */
   lockType?: boolean;
-  /** For the settled answer's Edit: /npcs hides it until its row is hovered. */
-  editClassName?: string;
+  /** Hide the settled answer's Edit until its row (`group/row`) is hovered or focused. */
+  revealOnRowHover?: boolean;
   onSave: (answer: SpeakerAnswer) => void;
 }) {
   const [race, setRace] = useState(npc.race ?? "");
@@ -199,7 +198,7 @@ export default function SpeakerCell({
           <span>{speaker(npc)}</span>
           <ProvenanceBadge provenance={npc.provenance} />
           {npc.doubtful ? <DoubtBadge /> : null}
-          <LiteButton className={cn(ROW_BUTTON, editClassName)} onClick={() => setEditing(true)}>
+          <LiteButton className={cn(ROW_BUTTON, revealOnRowHover && ON_ROW_HOVER)} onClick={() => setEditing(true)}>
             {words.edit}
           </LiteButton>
         </div>

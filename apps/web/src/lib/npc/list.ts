@@ -1,9 +1,9 @@
 /**
- * /npcs's view: which NPCs its filters keep, in what order, and which page of them shows.
- *
- * Applied on the server, which sends the browser one page rather than every NPC on file. Free of
- * node imports: NpcEditor reads the same URL with these to draw its filters and sort headers.
+ * /npcs's view: which NPCs its filters keep, in what order, and which page shows. Applied on the
+ * server, so the browser gets one page rather than every NPC on file. Free of node imports, as
+ * the editor reads the same URL with it.
  */
+import { pageOf } from "../contributions/query";
 import { flavorOptionsFor } from "../contributions/speaker";
 import { clientFilterOf, matchesClient, type ClientFamily, type ClientFilter } from "../contributions/client";
 import type { NpcSummary } from "../contributions/triage";
@@ -13,19 +13,17 @@ import type { NpcBodyAnswer } from "./store";
 
 export const PAGE_SIZE = 100;
 
-/** An NPC as /npcs lists it. */
 export type NpcRow = NpcSummary & {
   /** The client family whose guess filed it; null for one only the extract names. */
   client: ClientFamily | null;
-  /** Its bodies, where it is split by body. */
   bodies: NpcBodyAnswer[];
   direction: string | null;
   /** The page language's own direction. */
   languageDirection: string | null;
 };
 
-export type SortColumn = "id" | "name";
-export type Sort = { column: SortColumn; direction: "asc" | "desc" };
+type SortColumn = "id" | "name";
+type Sort = { column: SortColumn; direction: "asc" | "desc" };
 
 /** `?sort=name`, `?sort=-id`: the column, descending when signed. By id, ascending, unsaid. */
 export function sortOf(param: string | null | undefined): Sort {
@@ -45,20 +43,22 @@ export function nextSort(current: Sort, column: SortColumn): Sort {
   return { column, direction: current.direction === "asc" ? "desc" : "asc" };
 }
 
+const collator = new Intl.Collator();
+
 /** Unnamed NPCs last either way, as nothing to read. */
 function compare(sort: Sort): (a: NpcSummary, b: NpcSummary) => number {
   const sign = sort.direction === "asc" ? 1 : -1;
   if (sort.column === "id") return (a, b) => sign * (a.npcId - b.npcId);
   return (a, b) => {
     if (!a.npcName || !b.npcName) return Number(!a.npcName) - Number(!b.npcName);
-    return sign * a.npcName.localeCompare(b.npcName) || a.npcId - b.npcId;
+    return sign * collator.compare(a.npcName, b.npcName) || a.npcId - b.npcId;
   };
 }
 
-export const PROGRESSES = ["unfinished", "doubtful", "finished"] as const;
-export type Progress = (typeof PROGRESSES)[number];
+const PROGRESSES = ["unfinished", "doubtful", "finished"] as const;
+type Progress = (typeof PROGRESSES)[number];
 
-export function isProgress(value: unknown): value is Progress {
+function isProgress(value: unknown): value is Progress {
   return (PROGRESSES as readonly unknown[]).includes(value);
 }
 
@@ -90,7 +90,7 @@ function matchesSpeaker(npc: NpcRow, roster: Roster, type: string | undefined, v
   );
 }
 
-export type NpcFilters = {
+type NpcFilters = {
   query: string;
   provenance: Provenance | undefined;
   progress: Progress | undefined;
@@ -114,7 +114,7 @@ export function filtersOf(get: (name: string) => string | null | undefined): Npc
     voice: get("voice") || undefined,
     client: clientFilterOf(get("client")),
     sort: sortOf(get("sort")),
-    page: Math.max(1, Math.floor(Number(get("page")) || 1)),
+    page: pageOf(get("page")),
   };
 }
 

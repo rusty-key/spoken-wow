@@ -1,17 +1,18 @@
 "use client";
 
 /**
- * /npcs: one page of the NPCs on file, one row each, with the triage table's own speaker
- * controls. The server filters and pages them (lib/npc/list.ts); this writes the view to the URL.
+ * /npcs: one page of the NPCs on file, with the triage table's speaker controls. The server
+ * filters and pages them; this writes the view to the URL.
  */
 import { ExternalLinkIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import { LiteButton, LiteCheckbox, ON_ROW_HOVER, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useHistoryMode } from "@/components/useHistoryMode";
+import { useSearchBox } from "@/components/useSearchBox";
 import { useRosterEdits } from "@/components/RosterEdits";
 import SortHeader from "@/components/SortHeader";
 import SpeakerCell, { provenanceShort, type SpeakerAnswer } from "@/components/SpeakerCell";
@@ -79,6 +80,7 @@ function NameCell({
   const words = t.npc;
   const lang = useLang();
   const [draft, setDraft] = useState<string | null>(null);
+  const fallbackHint = from ? fill(words.nameFallback, { lang: langName(lang), from: langName(from) }) : "";
   if (draft === null) {
     return (
       <div className={ROW_LINE}>
@@ -90,10 +92,10 @@ function NameCell({
             <Badge
               variant="outline"
               className="text-muted-foreground cursor-help px-1.5 py-0 text-[0.7rem] leading-5"
-              title={fill(words.nameFallback, { lang: langName(lang), from: langName(from) })}
+              title={fallbackHint}
             >
               <span aria-hidden>{langName(from)}</span>
-              <span className="sr-only">{fill(words.nameFallback, { lang: langName(lang), from: langName(from) })}</span>
+              <span className="sr-only">{fallbackHint}</span>
             </Badge>
           </>
         ) : (
@@ -329,7 +331,6 @@ export default function NpcEditor({
   renames,
   ownDirections,
 }: {
-  /** The page of NPCs the URL's view asks for. */
   initial: NpcRow[];
   /** How many NPCs the view matches, and how many there are. */
   total: number;
@@ -376,8 +377,8 @@ export default function NpcEditor({
       if (name !== "page") search.delete("page");
       const next = search.toString();
       const url = next ? `${pathname}?${next}` : pathname;
-      // The search box writes as it is typed; see useHistoryMode. Only a new page scrolls up,
-      // since the pager sits under the table and the next page would open at its last row.
+      // Only a new page scrolls up: the pager sits under the table, so the next page would
+      // open at its last row.
       const scroll = name === "page";
       startLoading(() => {
         if (historyMode(name === "q") === "push") router.push(url, { scroll });
@@ -386,45 +387,16 @@ export default function NpcEditor({
     },
     [historyMode, params, pathname, router],
   );
-  // The box answers each keystroke; the URL, and with it the server, only once typing pauses.
-  const [typed, setTyped] = useState(query);
-  const searchBox = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    // Back and Forward change the query under the box; typing must not be overwritten by a
-    // page that answers an earlier keystroke.
-    if (document.activeElement !== searchBox.current) setTyped(query);
-  }, [query]);
-  useEffect(() => {
-    if (typed === query) return;
-    const timer = setTimeout(() => setParam("q", typed || undefined), 300);
-    return () => clearTimeout(timer);
-  }, [typed, query, setParam]);
+  const [typed, setTyped] = useSearchBox(query, (next) => setParam("q", next.trim() || undefined));
   /** What this session saved, over the server's rows, keyed by NPC. */
   const [saved, setSaved] = useState<Record<string, NpcSummary>>({});
   /** Each split this session saved, over the server's, keyed by NPC. */
   const [savedBodies, setSavedBodies] = useState<Record<string, NpcBodyAnswer[]>>({});
-  const initialBodies = useMemo(
-    () => new Map(initial.filter((row) => row.bodies.length).map((row) => [key(row.npcKind, row.npcId), row.bodies])),
-    [initial],
-  );
   /** Each direction this session saved, over the server's, keyed by directionKey. */
   const [savedDirections, setSavedDirections] = useState<Record<string, string | null>>({});
-  const initialDirections = useMemo(
-    () =>
-      new Map(
-        initial.flatMap((row) => {
-          const k = key(row.npcKind, row.npcId);
-          return [
-            [directionKey(k, false), row.direction],
-            [directionKey(k, true), row.languageDirection],
-          ] as const;
-        }),
-      ),
-    [initial],
-  );
-  const directionOf = (k: string, inLanguage: boolean) => {
-    const dk = directionKey(k, inLanguage);
-    return dk in savedDirections ? savedDirections[dk] : (initialDirections.get(dk) ?? null);
+  const directionOf = (npc: NpcRow, inLanguage: boolean) => {
+    const dk = directionKey(key(npc.npcKind, npc.npcId), inLanguage);
+    return dk in savedDirections ? savedDirections[dk] : inLanguage ? npc.languageDirection : npc.direction;
   };
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -533,13 +505,11 @@ export default function NpcEditor({
     [post, words],
   );
 
-  // Not rebuilt when only `busy` or `failed` changes.
   // A row keeps its place after a save even where the answer no longer matches the view, so it
   // does not vanish under the pointer; the next page the server sends leaves it out.
-  const shown = useMemo(() => initial.map((npc) => saved[key(npc.npcKind, npc.npcId)] ?? npc), [initial, saved]);
+  const shown = useMemo(() => initial.map((npc) => ({ ...npc, ...saved[key(npc.npcKind, npc.npcId)] })), [initial, saved]);
   const typeOptions = useMemo(() => roster.races.map((race) => ({ value: race, label: race })), [roster]);
   const voiceOptions = useMemo(() => roster.voiceNames.map((name) => ({ value: name, label: name })), [roster]);
-  const goToPage = (next: number) => setParam("page", next > 1 ? String(next) : undefined);
 
   // Only rows still on screen count, as in the triage table: a ticked row a filter now hides
   // must not be saved by a button that no longer shows it.
@@ -561,7 +531,6 @@ export default function NpcEditor({
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input
-          ref={searchBox}
           type="search"
           placeholder={words.searchPlaceholder}
           aria-label={words.searchPlaceholder}
@@ -647,9 +616,8 @@ export default function NpcEditor({
         <p className="text-muted-foreground mb-2 text-xs">
           {PROVENANCES.map((option) => `${provenanceShort(option)} ${words.provenance[option]}`).join(" · ")}
         </p>
-        {/* Its own scroller, so a narrow window scrolls the table and not the page around it.
-            Positioned, or the tags' screen-reader text, placed absolutely, widens the page. */}
-        <div className="relative overflow-x-auto">
+        {/* Its own scroller, so a narrow window scrolls the table and not the page around it. */}
+        <div className="overflow-x-auto">
         <table
           aria-busy={loading}
           className={cn("w-fit border-separate border-spacing-0 text-sm transition-opacity", loading && "opacity-60")}
@@ -735,12 +703,12 @@ export default function NpcEditor({
                       edits={edits}
                       readOnly={readOnly}
                       busy={busy === k || bulk !== null}
-                      editClassName={ON_ROW_HOVER}
+                      revealOnRowHover
                       onSave={(answer) => void save(npc, answer)}
                     />
                     <BodyCells
                       npc={npc}
-                      bodies={savedBodies[k] ?? initialBodies.get(k) ?? []}
+                      bodies={savedBodies[k] ?? npc.bodies}
                       roster={roster}
                       edits={edits}
                       busy={busy === k || bulk !== null}
@@ -752,7 +720,7 @@ export default function NpcEditor({
                   </td>
                   <td className="pr-3 text-xs">
                     <DirectionCell
-                      direction={directionOf(k, false)}
+                      direction={directionOf(npc, false)}
                       busy={busy === k || bulk !== null}
                       label={words.directionLabel}
                       title={words.directionAdd}
@@ -762,7 +730,7 @@ export default function NpcEditor({
                   {ownDirections ? (
                     <td className="pr-3 text-xs">
                       <DirectionCell
-                        direction={directionOf(k, true)}
+                        direction={directionOf(npc, true)}
                         busy={busy === k || bulk !== null}
                         label={languageDirectionLabel}
                         title={languageDirectionTitle}
@@ -791,7 +759,7 @@ export default function NpcEditor({
         </div>
         </>
       )}
-      <Pagination page={page} pageCount={pages} onPage={goToPage} />
+      <Pagination page={page} pageCount={pages} onPage={(next) => setParam("page", next > 1 ? String(next) : undefined)} />
     </>
   );
 }
