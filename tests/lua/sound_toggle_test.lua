@@ -15,7 +15,10 @@ local SPOKEN = here .. "/../../addons/Spoken/"
 local env, quests = H.Fresh(stub, SPOKEN)
 local Q = env.SoundQueue
 
-local function Press() _G.Sound_ToggleSound() end
+-- Spoken follows the switch a frame after it changes.
+local function Frame() stub.Advance(0.05) end
+local function Press() _G.Sound_ToggleSound(); Frame() end
+local function Switch(on) _G.SetCVar("Sound_EnableSFX", on); Frame() end
 local function Clear() Q:RemoveAllSoundsFromQueue(); stub.Advance(5) end
 
 local audio = env.Addon.db.profile.Audio
@@ -74,24 +77,62 @@ Clear()
 
 ---------------------------------------------------------------- the switch, not the key
 -- A player who rebound the key, or switches Sound Effects in the game's Sound settings.
-_G.SetCVar("Sound_EnableSFX", 0)
+Switch(0)
 Expect("Sound Effects switched off in the game's settings mutes Spoken", Q:IsMuted(), true)
-_G.SetCVar("Sound_EnableSFX", 1)
+Switch(1)
 Expect("...and switched on again brings Spoken back", Q:IsMuted(), false)
 
 audio.MuteWithToggleSound = false
-_G.SetCVar("Sound_EnableSFX", 0)
+Switch(0)
 Expect("off, the switch leaves Spoken speaking", Q:IsMuted(), false)
-_G.SetCVar("Sound_EnableSFX", 1)
+Switch(1)
 audio.MuteWithToggleSound = true
 
 audio.MuteWithToggleSound = false
-_G.SetCVar("Sound_EnableSFX", 0)
+Switch(0)
 audio.MuteWithToggleSound = true
 Q:FollowGameSound()
 Expect("turned on while the game's sound is off, Spoken is muted at once", Q:IsMuted(), true)
-_G.SetCVar("Sound_EnableSFX", 1)
+Switch(1)
 Expect("...and comes back with it", Q:IsMuted(), false)
+
+---------------------------------------------------------------- back on mid-line
+-- The key switches Dialog on after effects: a line resumed before then would hold no mute of
+-- it, and the NPC's voice would talk over the line.
+quests:Enqueue(H.Clip({ length = 10 }))
+stub.Advance(1)
+Press()
+Frame()
+Press()
+stub.Advance(1)
+Expect("back on mid-line, Spoken speaks again", Q:IsMuted(), false)
+Expect("...and the game's dialogue is muted under its line", world.cvars.Sound_EnableDialog, "0")
+Clear()
+
+---------------------------------------------------------------- an older options panel
+-- It names the change by the box's label rather than the CVar.
+world.cvars.Sound_EnableSFX = "0"
+stub.FireEvent("CVAR_UPDATE", "ENABLE_SFX", "0")
+Frame()
+Expect("Sound Effects switched off on an older options panel mutes Spoken", Q:IsMuted(), true)
+world.cvars.Sound_EnableSFX = "1"
+stub.FireEvent("CVAR_UPDATE", "ENABLE_SFX", "1")
+Frame()
+Expect("...and switched on brings it back", Q:IsMuted(), false)
+
+---------------------------------------------------------------- login
+-- The switch is the account's and the mute the character's: another character can turn the
+-- game's sound back on while this one is logged out.
+Switch(0)
+world.cvars.Sound_EnableSFX = "1"
+stub.FireEvent("PLAYER_LOGIN")
+Frame()
+Expect("logging in with the game's sound back on brings Spoken back", Q:IsMuted(), false)
+world.cvars.Sound_EnableSFX = "0"
+stub.FireEvent("PLAYER_LOGIN")
+Frame()
+Expect("logging in with it off mutes Spoken", Q:IsMuted(), true)
+Switch(1)
 
 ---------------------------------------------------------------- all sound off
 world.cvars.Sound_EnableAllSound = "0"

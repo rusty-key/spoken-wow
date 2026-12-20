@@ -1296,12 +1296,19 @@ function SoundQueue:FollowGameSound()
     end
 end
 
+-- The CVar, or on older option panels the box's label.
+local SFX_NAMES = { sound_enablesfx = true, enable_sfx = true }
+
+-- The switch is the account's and the mute the character's: another character can turn the
+-- game's sound back on while this one is logged out. CVAR_UPDATE comes inside the key's first
+-- write, so following waits a frame: a line resumed before the key switches Dialog on holds no
+-- mute of it, and the NPC's voice talks over the line.
 local gameSound = CreateFrame("Frame")
 gameSound:RegisterEvent("CVAR_UPDATE")
-gameSound:SetScript("OnEvent", function(_, _, name)
-    if type(name) == "string" and string.lower(name) == "sound_enablesfx" then
-        SoundQueue:FollowGameSound()
-    end
+gameSound:RegisterEvent("PLAYER_LOGIN")
+gameSound:SetScript("OnEvent", function(_, event, name)
+    if event == "CVAR_UPDATE" and not (type(name) == "string" and SFX_NAMES[string.lower(name)]) then return end
+    C_Timer.After(0, function() SoundQueue:FollowGameSound() end)
 end)
 
 -- The key switches dialog with the rest, so a Dialog mute Spoken holds is the player's now, and
