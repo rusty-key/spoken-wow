@@ -1281,13 +1281,14 @@ end
 
 -- The game's Toggle Sound key (Ctrl+S) switches effects, ambience and dialog and leaves Master,
 -- where Spoken speaks by default: a player who pressed it to silence the game still heard every
--- line. Only a mute the key took is lifted by it, so one the player set stays.
+-- line. Only a mute the key took is lifted by it, so one the player set stays. It is lifted with
+-- the setting off too: a player who updated while muted by the key has no other way back.
 if Sound_ToggleSound then
     hooksecurefunc("Sound_ToggleSound", function()
         if GetCVar("Sound_EnableAllSound") == "0" or not Addon.db then return end
         SoundUtils:ReleaseChannels()
         if GetCVar("Sound_EnableSFX") == "0" then
-            if SoundQueue:SetMuted(true) then
+            if Addon.db.profile.Audio.MuteWithToggleSound and SoundQueue:SetMuted(true) then
                 Addon.db.char.MutedWithGameSound = true
             end
         elseif Addon.db.char.MutedWithGameSound then
