@@ -46,19 +46,22 @@ export type NpcResolution = {
   updatedAt: string;
 };
 
-/** The language an NPC's shown name is in: English where English names it. */
-const NAME = `(select e."name" from "entity_name" e
+/** An NPC's shown name: `lang`'s (an SQL expression) where it has one, else English's, else any. */
+const nameIn = (lang: string) => `(select e."name" from "entity_name" e
                 where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
-                order by e."lang" <> '${BASE_LANG}', e."lang" limit 1)`;
+                order by e."lang" <> ${lang}, e."lang" <> '${BASE_LANG}', e."lang" limit 1)`;
 
-const COLUMNS = `n."npcKind", n."npcId", ${NAME} as "npcName", n."race", n."gender", n."flavor",
+const columnsIn = (lang: string) => `n."npcKind", n."npcId", ${nameIn(lang)} as "npcName", n."race", n."gender", n."flavor",
                  n."provenance", n."confirmed", n."doubtful", n."modelFileId", n."sex",
                  n."creatureType", n."build", n."note", n."resolvedBy", n."direction", n."updatedAt"::text`;
 
-export async function getResolution(kind: NpcRowKind, npcId: number): Promise<NpcResolution | null> {
+const COLUMNS = columnsIn(`'${BASE_LANG}'`);
+
+/** Named in `lang` where it has a name there, else in English. */
+export async function getResolution(kind: NpcRowKind, npcId: number, lang: Lang = BASE_LANG): Promise<NpcResolution | null> {
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n where n."npcKind" = $1 and n."npcId" = $2`,
-    [kind, npcId],
+    `select ${columnsIn("$3")} from "npc" n where n."npcKind" = $1 and n."npcId" = $2`,
+    [kind, npcId, lang],
   );
   return rows[0] ?? null;
 }
@@ -293,11 +296,13 @@ export async function getResolutions(
 
 /**
  * Every NPC on file, for /npcs: every one the extract carries and every one a contribution
- * named, items included -- an item starts quests, and its type picks who reads them.
+ * named, items included -- an item starts quests, and its type picks who reads them. Named in
+ * `lang` where it can be, since that is the language a rename there is saved in.
  */
-export async function listResolutions(): Promise<NpcResolution[]> {
+export async function listResolutions(lang: Lang = BASE_LANG): Promise<NpcResolution[]> {
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n order by n."npcId", n."npcKind"`,
+    `select ${columnsIn("$1")} from "npc" n order by n."npcId", n."npcKind"`,
+    [lang],
   );
   return rows;
 }

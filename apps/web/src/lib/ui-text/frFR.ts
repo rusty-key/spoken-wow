@@ -2524,6 +2524,7 @@ const frFR: Dictionary = {
     intro: "Qui est chaque PNJ, et la consigne avec laquelle ses répliques sont jouées.",
     introAdmin: "Qui est chaque PNJ, et quelle voix lit chaque type. Une réponse ici fait parler chaque réplique de ce PNJ, dans toutes les langues ; un PNJ dont aucune voix ne lit le type n'en a pas tant qu'il n'en reçoit pas.",
     introOwnDirections: "Une consigne propre à cette langue remplace la consigne globale dans cette langue seulement.",
+    introNames: "Le nom de chaque PNJ peut être corrigé dans cette langue.",
     tabTypes: "Types",
     directionClear: "Vider",
     directionLabel: "Consigne du PNJ",
