@@ -1,5 +1,5 @@
--- The game's Toggle Sound key (Ctrl+S) silences Spoken too, and the next press brings it back.
--- Run with `make test-player`.
+-- With Toggle Sound Key Mutes Spoken on, the game's Toggle Sound key (Ctrl+S) silences Spoken
+-- too, and the next press brings it back. Off by default. Run with `make test-player`.
 --
 -- The key switches effects, ambience and dialog off and leaves Master alone, which is where
 -- Spoken speaks by default: a player who pressed it to silence the game still heard every line.
@@ -16,6 +16,23 @@ local Q = env.SoundQueue
 
 local function Press() _G.Sound_ToggleSound() end
 local function Clear() Q:RemoveAllSoundsFromQueue(); stub.Advance(5) end
+
+local audio = env.Addon.db.profile.Audio
+
+---------------------------------------------------------------- off by default
+Expect("the setting is off by default", audio.MuteWithToggleSound, false)
+Press()
+Expect("off, the key leaves Spoken speaking", Q:IsMuted(), false)
+Press()
+
+---------------------------------------------------------------- a mute taken before the setting went off
+audio.MuteWithToggleSound = true
+Press()
+audio.MuteWithToggleSound = false
+Press()
+Expect("turned off while the key's mute holds, the next press still lifts it", Q:IsMuted(), false)
+
+audio.MuteWithToggleSound = true
 
 ---------------------------------------------------------------- mid-line
 local clip = H.Clip({ length = 5 })

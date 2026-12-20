@@ -3,8 +3,9 @@
  * page's language (`?lang=`, English when absent). /npcs and the triage queue
  * (api/contributions/npc) both post here.
  *
- * Admin only: the answer is the same in every language and picks the voice of every line the
- * NPC speaks, so no language's moderator decides it for the others. Refused when the roster has
+ * A name alone may also come from the language's text maintainers: it is that language's text.
+ * The voice is admin only: the answer is the same in every language and picks the voice of every
+ * line the NPC speaks, so no language's moderator decides it for the others. Refused when the roster has
  * no place for it -- a type it does not have, a gender a genderless type cannot have, a flavor
  * the type is not voiced in -- because such an answer would voice nothing.
  *
@@ -20,7 +21,7 @@
  * check is satisfied by "moderator" whether or not the row is confirmed.
  */
 import { recordActivity } from "@/lib/activity/store";
-import { requireAdmin } from "@/lib/generation/authz";
+import { requireAdmin, requireIn } from "@/lib/generation/authz";
 import { INT32_MAX } from "@/lib/npc/npc";
 import { getResolution, NPC_ROW_KINDS, renameNpc, resolutionKey, upsertResolution, type NpcRowKind } from "@/lib/npc/store";
 import { loadRoster } from "@/lib/voices/roster-store";
@@ -32,11 +33,18 @@ export const dynamic = "force-dynamic";
 // mistyped or pasted id from being just as oversized, and the same out-of-range insert would
 // fail the same way.
 
-export async function POST(request: Request) {
-  const { lang, session, denied } = await requireAdmin(request);
-  if (denied) return denied;
+const text = (value: unknown, max: number) =>
+  typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 
+export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  // A name is its own answer: renaming an NPC confirms nothing about its voice.
+  const npcName = text(body.npcName, 200);
+  const answersVoice = ["race", "gender", "flavor", "doubtful", "note"].some((field) => field in body);
+  // A post with neither is a bare confirmation of the voice, so it is the admin's as well.
+  const renameOnly = npcName !== null && !answersVoice;
+  const { lang, session, denied } = renameOnly ? await requireIn(request, "text") : await requireAdmin(request);
+  if (denied) return denied;
 
   const npcKind = (NPC_ROW_KINDS as readonly string[]).includes(body.npcKind as string)
     ? (body.npcKind as NpcRowKind)
@@ -50,17 +58,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "unknown npc" }, { status: 400 });
   }
 
-  const text = (value: unknown, max: number) =>
-    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
-
   // What the client reported is kept even when a moderator overrules it: it is evidence about
   // the NPC, and the next person to look may want to know what the guess was based on.
   const existing = await getResolution(npcKind, npcId);
 
-  // A name is its own answer: renaming an NPC confirms nothing about its voice.
-  const npcName = text(body.npcName, 200);
-  const answersVoice = ["race", "gender", "flavor", "doubtful", "note"].some((field) => field in body);
-  if (npcName && !answersVoice && !existing) return Response.json({ error: "unknown npc" }, { status: 404 });
+  if (renameOnly && !existing) return Response.json({ error: "unknown npc" }, { status: 404 });
 
   // Absent from the body and sent-as-empty are different answers, and the form now posts race,
   // gender and flavor independently: a moderator confirming "this is a tauren male" has no
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
   }
 
   if (npcName) await renameNpc(npcKind, npcId, npcName, session.user.id, lang);
-  if (npcName && !answersVoice) return Response.json({ resolution: await getResolution(npcKind, npcId) });
+  if (renameOnly) return Response.json({ resolution: await getResolution(npcKind, npcId, lang) });
 
   const row = await upsertResolution({
     npcKind,
@@ -120,5 +122,6 @@ export async function POST(request: Request) {
     },
   });
 
-  return Response.json({ resolution: row });
+  // Read again for the name in the page's language, which is the one the editor shows.
+  return Response.json({ resolution: await getResolution(npcKind, npcId, lang) });
 }

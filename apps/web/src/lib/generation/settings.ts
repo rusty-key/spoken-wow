@@ -20,7 +20,6 @@ import { bareDirection } from "@/lib/generation/narration";
 import { queryAs, readAs, teamOrEnglish } from "@/lib/teams/store";
 
 import {
-  isSeedStrategy,
   UNIT_INTERVAL,
   type GenerationConfig,
   type VoiceSettings,
@@ -43,7 +42,6 @@ export type EffectiveSettings = {
 type Row = {
   modelId: string;
   voiceSettings: VoiceSettings;
-  seedStrategy: string;
   raceTags: Record<string, string> | null;
   updatedAt: string;
   updatedBy: string | null;
@@ -61,7 +59,7 @@ const baseRowTeam = (lang: Lang) => teamOrEnglish(lang);
 async function readBase(lang: Lang): Promise<Row | undefined> {
   const rows = await queryIn<Row>(
     await baseRowTeam(lang),
-    `select "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy"
+    `select "modelId", "voiceSettings", "raceTags", "updatedAt", "updatedBy"
        from "generation_setting" where ${TEAM_ROWS}`,
   );
   return rows[0];
@@ -77,9 +75,6 @@ function baseSettings(row: Row | undefined): EffectiveSettings {
     config: {
       modelId: row.modelId,
       voiceSettings: row.voiceSettings,
-      // Defended rather than trusted: the column is text, and a strategy the code does not
-      // implement must fall back to a working one instead of throwing mid-generation.
-      seedStrategy: isSeedStrategy(row.seedStrategy) ? row.seedStrategy : defaults.seedStrategy,
       // Empty, not the committed tags, when the column is null: a row written by the release
       // before this column existed said nothing about accents, and inheriting the file's
       // tags would start tagging lines that nobody asked to have tagged.
@@ -104,7 +99,7 @@ async function readLanguageSettings(lang: Lang): Promise<EffectiveSettings> {
     readBase(lang).then(baseSettings),
     readAs<Row>(
       lang,
-      `select "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy"
+      `select "modelId", "voiceSettings", "raceTags", "updatedAt", "updatedBy"
          from "generation_setting_locale" where "lang" = $1`,
       [lang],
     ),
@@ -123,7 +118,6 @@ async function readLanguageSettings(lang: Lang): Promise<EffectiveSettings> {
     config: {
       modelId: row.modelId,
       voiceSettings: row.voiceSettings,
-      seedStrategy: isSeedStrategy(row.seedStrategy) ? row.seedStrategy : english.config.seedStrategy,
       raceTags: row.raceTags ?? {},
     },
     source: "database",
@@ -178,14 +172,9 @@ export function validateConfig(input: unknown): GenerationConfig {
   }
   voiceSettings.use_speaker_boost = values.use_speaker_boost;
 
-  if (!isSeedStrategy(raw.seedStrategy)) {
-    throw new SettingsError(`unknown seed strategy ${JSON.stringify(raw.seedStrategy)}`);
-  }
-
   return {
     modelId: modelId.trim(),
     voiceSettings,
-    seedStrategy: raw.seedStrategy,
     raceTags: validateRaceTags(raw.raceTags),
   };
 }
@@ -253,21 +242,20 @@ async function upsertLanguage(
   lang: Lang,
   config: GenerationConfig,
   updatedBy: string | null,
-  columns: ("modelId" | "voiceSettings" | "seedStrategy" | "raceTags")[],
+  columns: ("modelId" | "voiceSettings" | "raceTags")[],
 ): Promise<void> {
   const set = columns.map((column) => `"${column}" = excluded."${column}"`).join(", ");
   await queryAs(
     lang,
     `insert into "generation_setting_locale"
-       ("lang", "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy")
-     values ($1, $2, $3, $4, $5, now(), $6)
+       ("lang", "modelId", "voiceSettings", "raceTags", "updatedAt", "updatedBy")
+     values ($1, $2, $3, $4, now(), $5)
      on conflict ("teamId", "lang") do update set
        ${set}, "updatedAt" = excluded."updatedAt", "updatedBy" = excluded."updatedBy"`,
     [
       lang,
       config.modelId,
       JSON.stringify(config.voiceSettings),
-      config.seedStrategy,
       JSON.stringify(config.raceTags),
       updatedBy,
     ],
@@ -311,8 +299,8 @@ export async function writeRaceTags(
   await queryIn(
     team,
     `insert into "generation_setting"
-       ("teamId", "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedAt", "updatedBy")
-     values ($6, $1, $2, $3, $4, now(), $5)
+       ("teamId", "modelId", "voiceSettings", "raceTags", "updatedAt", "updatedBy")
+     values ($5, $1, $2, $3, now(), $4)
      on conflict ("teamId") do update set
        "raceTags"  = excluded."raceTags",
        "updatedAt" = excluded."updatedAt",
@@ -320,7 +308,6 @@ export async function writeRaceTags(
     [
       defaults.modelId,
       JSON.stringify(defaults.voiceSettings),
-      defaults.seedStrategy,
       JSON.stringify(tags),
       updatedBy,
       team,

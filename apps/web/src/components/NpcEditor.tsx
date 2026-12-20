@@ -16,6 +16,7 @@ import { useHistoryMode } from "@/components/useHistoryMode";
 import { useRosterEdits } from "@/components/RosterEdits";
 import SortHeader from "@/components/SortHeader";
 import SpeakerCell, { type SpeakerAnswer } from "@/components/SpeakerCell";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,8 @@ import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
 import type { Roster, RosterData } from "@/lib/voices/roster";
 import type { NpcSummary } from "@/lib/contributions/triage";
-import { langName, localeHref, withLang } from "@/lib/lang";
+import { langName, localeHref, withLang, type Lang } from "@/lib/lang";
+import { cn } from "@/lib/utils";
 import { isProvenance, PROVENANCES, sexOf, type NpcRowKind, type Provenance, type Sex } from "@/lib/npc/npc";
 import type { NpcResolution, NpcBodyAnswer } from "@/lib/npc/store";
 import type { UiText } from "@/lib/ui-text/en";
@@ -137,27 +139,57 @@ function matchesSpeaker(
 /** A voice answer, or a name: the route saves each on its own. */
 type Answer = SpeakerAnswer & { npcName?: string };
 
-/** An NPC's name with a moderator's Edit, which saves over whatever named it. */
+/**
+ * Out of sight until the row is hovered or holds focus: a button on each of a hundred rows reads
+ * as noise. Shown always where nothing can hover.
+ */
+const ON_ROW_HOVER =
+  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
+
+/**
+ * An NPC's name with its Edit. A name from another language, shown while the page's has none, is
+ * marked as such, and saving it unchanged makes it the page language's own.
+ */
 function NameCell({
   name,
+  from,
   readOnly,
   busy,
   onSave,
 }: {
   name: string | null;
+  /** The language `name` is in, where it is not the page's. */
+  from: Lang | null;
   readOnly: boolean;
   busy: boolean;
-  onSave: (name: string) => void;
+  /** Resolves to whether the save went through. */
+  onSave: (name: string) => Promise<boolean>;
 }) {
   const t = useUiText();
   const words = t.npc;
+  const lang = useLang();
   const [draft, setDraft] = useState<string | null>(null);
   if (draft === null) {
     return (
       <div className={ROW_LINE}>
-        <span>{name ?? <span className="text-muted-foreground">{t.dashboard.unnamed}</span>}</span>
+        {name === null ? (
+          <span className="text-muted-foreground">{t.dashboard.unnamed}</span>
+        ) : from ? (
+          <>
+            <span className="text-muted-foreground">{name}</span>
+            <Badge
+              variant="outline"
+              className="text-muted-foreground cursor-help px-1.5 py-0 text-[0.7rem] leading-5"
+              title={fill(words.nameFallback, { lang: langName(lang), from: langName(from) })}
+            >
+              {langName(from)}
+            </Badge>
+          </>
+        ) : (
+          <span>{name}</span>
+        )}
         {readOnly ? null : (
-          <LiteButton className={ROW_BUTTON} onClick={() => setDraft(name ?? "")}>
+          <LiteButton className={cn(ROW_BUTTON, ON_ROW_HOVER)} onClick={() => setDraft(name ?? "")}>
             {words.edit}
           </LiteButton>
         )}
@@ -165,13 +197,15 @@ function NameCell({
     );
   }
   const trimmed = draft.trim();
+  const close = () => setDraft(null);
   return (
     <form
-      className={ROW_LINE}
-      onSubmit={(event) => {
+      className={cn(ROW_LINE, "w-full")}
+      onSubmit={async (event) => {
         event.preventDefault();
-        if (trimmed && trimmed !== name) onSave(trimmed);
-        setDraft(null);
+        if (!trimmed || (trimmed === name && !from)) return close();
+        // Open until the save lands, so a failed one is still there to retry.
+        if (await onSave(trimmed)) close();
       }}
     >
       <input
@@ -179,12 +213,18 @@ function NameCell({
         autoFocus
         maxLength={200}
         value={draft}
+        disabled={busy}
+        // Sized by the column rather than by itself, so opening it does not push the others.
+        size={1}
         onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === "Escape" && setDraft(null)}
-        className="border-input bg-background h-7 w-44 rounded-md border px-2"
+        onKeyDown={(event) => event.key === "Escape" && close()}
+        className="border-input bg-background h-7 min-w-24 flex-1 rounded-md border px-2 disabled:opacity-50"
       />
       <LiteButton type="submit" className={ROW_BUTTON} disabled={busy || !trimmed}>
         {words.save}
+      </LiteButton>
+      <LiteButton variant="ghost" className={ROW_BUTTON} disabled={busy} onClick={close}>
+        {words.cancel}
       </LiteButton>
     </form>
   );
@@ -231,7 +271,7 @@ function DirectionCell({
     return (
       <div className={ROW_LINE}>
         {shown}
-        <LiteButton className={ROW_BUTTON} onClick={() => setDraft(bare)} title={title}>
+        <LiteButton className={cn(ROW_BUTTON, ON_ROW_HOVER)} onClick={() => setDraft(bare)} title={title}>
           {bare ? words.edit : words.add}
         </LiteButton>
       </div>
@@ -371,6 +411,7 @@ export default function NpcEditor({
   initial,
   roster: rosterData,
   readOnly,
+  renames,
   ownDirections,
 }: {
   /**
@@ -385,8 +426,10 @@ export default function NpcEditor({
   })[];
   /** The roster, for SpeakerCell's pickers, and grown by their "New" entries. */
   roster: RosterData;
-  /** No controls but the language's own directions: who an NPC is is the admin's to answer. */
+  /** No controls but the names and the language's own directions: who an NPC is is the admin's to answer. */
   readOnly: boolean;
+  /** Whether names can be edited, in the page's language: its text maintainers' as well as the admin's. */
+  renames: boolean;
   /** Whether to show and set the page language's own directions. */
   ownDirections: boolean;
 }) {
@@ -476,7 +519,7 @@ export default function NpcEditor({
     async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
       // Every row here came from the npc table, so npcKind is never null and the route's
       // required kind is always the row's own.
-      const response = await fetch("/api/npcs", {
+      const response = await fetch(withLang(place, "/api/npcs"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...answer, npcKind: npc.npcKind, npcId: npc.npcId }),
@@ -489,17 +532,18 @@ export default function NpcEditor({
       }));
       return true;
     },
-    [roster],
+    [place, roster],
   );
 
   const save = useCallback(
-    async (npc: NpcSummary, answer: Answer) => {
+    async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
       const k = key(npc.npcKind, npc.npcId);
       setBusy(k);
       setFailed(null);
       const ok = await post(npc, answer);
       setBusy(null);
       if (!ok) setFailed(k);
+      return ok;
     },
     [post],
   );
@@ -733,7 +777,7 @@ export default function NpcEditor({
             {shown.map((npc) => {
               const k = key(npc.npcKind, npc.npcId);
               return (
-                <tr key={k} className="align-middle [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
+                <tr key={k} className="group/row align-middle [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
                   {readOnly ? null : (
                     <td className="pr-2">
                       <Checkbox
@@ -761,11 +805,12 @@ export default function NpcEditor({
                   </td>
                   <td className="pr-3 text-xs">
                     <NameCell
-                      key={npc.npcName ?? ""}
+                      key={`${npc.npcName ?? ""}:${npc.npcNameLang ?? ""}`}
                       name={npc.npcName}
-                      readOnly={readOnly}
+                      from={npc.npcNameLang && npc.npcNameLang !== lang ? (npc.npcNameLang as Lang) : null}
+                      readOnly={!renames}
                       busy={busy === k || bulk !== null}
-                      onSave={(npcName) => void save(npc, { npcName })}
+                      onSave={(npcName) => save(npc, { npcName })}
                     />
                   </td>
                   <td className="pr-3 text-xs">

@@ -63,6 +63,7 @@ Defaults = {
             AutoToggleDialog = true,
             -- Off, nothing is queued in a battleground or arena (Addon:ReadsHere).
             ReadInBattlegrounds = true,
+            MuteWithToggleSound = false,
             -- A short sound in the pause between one line and the next (#142): at a quest hub a hand-in
             -- and the next pickup otherwise run together, often in the same NPC's voice.
             -- Off by default, as the queue has always played without it.

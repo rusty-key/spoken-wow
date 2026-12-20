@@ -722,7 +722,7 @@ what your account has actually been charged, and every response reports its exac
 the panel sums as it runs. Until there is anything to calibrate from it shows the list rate
 as an upper bound and says so.
 
-Settings — model, stability, similarity, style, seed strategy — are global and live on
+Settings — model, stability, similarity, style — are global and live on
 `/voices`, admin-only. They override `voice/generation.json`, which stays what the Python CLI
 reads, so the two can drift; the page shows which is in force.
 
@@ -1382,8 +1382,10 @@ with a moderator answer from the file, and lists every answer it kept over a dif
 A dump answer that knows only the creature's model (`model-77`) fills an NPC nobody answered
 and updates its own kind, and leaves every other answer, a player's client included: a race
 somebody named says more than a model, and replacing it would take the NPC's voice away.
-Names are per language, in `entity_name`. A moderator can rename an NPC there, in the language their
-rights are checked in (English unless the request names another), and the import leaves an
+Names are per language, in `entity_name`. On `/npcs` an admin, or a text maintainer of the page's
+language, renames an NPC in that language, English included, and the page shows each NPC's name in
+it where it has one. A name from another language is marked with that language, and saving it
+unchanged makes it the page language's own. A text maintainer sees the rest of the page read-only. The import leaves an
 edited English name alone. An accepted contribution names its quest and NPC in its own client's
 language, English included, where that language has no name yet. An NPC's English name comes only
 from English: every pack shows it where its own language has none, so a speaker written to an

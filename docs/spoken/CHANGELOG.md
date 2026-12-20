@@ -7,6 +7,11 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**
   *([anon1231823](https://github.com/anon1231823))*
 
+## 3.15.1 — 2026-12-20
+
+- **The game's Toggle Sound key (Ctrl+S, Cmd+S on a Mac) no longer mutes Spoken unless you turn it on,**
+  under Keys in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+
 ## 3.15.0 — 2026-12-17
 
 - **Voice Only shows playback buttons, as the subtitles do, while a line plays.** Drag them anywhere,

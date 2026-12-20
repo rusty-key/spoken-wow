@@ -39,7 +39,6 @@ function take(text: string, fields: Partial<Parameters<typeof commitTake>[3]> = 
     lineId: "g:commit-test",
     voice: "dwarf-male",
     modelId: "eleven_v3",
-    seed: 7,
     characters: text.length,
     credits: 3,
     settings: { stability: 0.5 },
@@ -93,14 +92,13 @@ describe("the first take of a line", () => {
     await take("first");
 
     const { rows } = await asSystem.query(
-      `select "voice", "modelId", "seed"::int, "characters", "credits", "settings"
+      `select "voice", "modelId", "characters", "credits", "settings"
          from "take" where "file" = $1`,
       [file],
     );
     expect(rows[0]).toEqual({
       voice: "dwarf-male",
       modelId: "eleven_v3",
-      seed: 7,
       characters: 5,
       credits: 3,
       settings: { stability: 0.5 },
