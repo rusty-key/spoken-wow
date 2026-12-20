@@ -731,10 +731,10 @@ export default function NpcEditor({
           aria-busy={loading}
           className={cn("w-fit border-separate border-spacing-0 text-sm transition-opacity", loading && "opacity-60")}
         >
-          <thead className="text-muted-foreground text-left text-xs">
+          <thead className="text-muted-foreground text-left align-top text-xs">
             <tr>
               {readOnly ? null : (
-                <th className="border-b py-2 pr-2 align-middle font-normal">
+                <th className="border-b py-2 pr-2 font-normal">
                   <LiteCheckbox
                     aria-label={words.selectAll}
                     checked={allTicked}
@@ -766,7 +766,7 @@ export default function NpcEditor({
             {shown.map((npc, index) => {
               const k = key(npc.npcKind, npc.npcId);
               return (
-                <tr key={k} className="group/row hover:bg-muted/30 align-middle [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
+                <tr key={k} className="group/row hover:bg-muted/30 align-top [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
                   {readOnly ? null : (
                     <td className="pr-2">
                       <LiteCheckbox
@@ -778,20 +778,23 @@ export default function NpcEditor({
                     </td>
                   )}
                   <td className="pr-3 text-xs whitespace-nowrap">
+                    {/* As tall as a row of buttons, so top-aligned cells share a first line. */}
+                    <div className={ROW_LINE}>
                     <span className="font-mono">{npc.npcId}</span>
                     {npc.npcKind === "gameobject" ? (
                       <span className="text-muted-foreground">{words.object}</span>
-                    ) : null}{" "}
+                    ) : null}
                     <a
                       href={wowheadEntityUrl(lang, npc.npcKind ?? "creature", npc.npcId)}
                       target="_blank"
                       rel="noreferrer"
                       title={words.wowhead}
                       aria-label={words.wowhead}
-                      className="text-muted-foreground hover:text-foreground inline-flex p-1 align-middle"
+                      className="text-muted-foreground hover:text-foreground inline-flex p-1"
                     >
                       <ExternalLinkIcon className="size-3.5" />
                     </a>
+                    </div>
                   </td>
                   <td className="pr-3 text-xs">
                     <NameCell
@@ -851,7 +854,8 @@ export default function NpcEditor({
                       />
                     </td>
                   ) : null}
-                  <td className="text-right whitespace-nowrap">
+                  <td className="whitespace-nowrap">
+                    <div className={cn(ROW_LINE, "justify-end")}>
                     {lookups(npc.npcId, client, words).map(({ label, path, where }) => (
                       <a
                         key={label}
@@ -863,6 +867,7 @@ export default function NpcEditor({
                         {label}
                       </a>
                     ))}
+                    </div>
                   </td>
                 </tr>
               );
