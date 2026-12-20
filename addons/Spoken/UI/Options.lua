@@ -736,6 +736,9 @@ local function Build()
             Bind(name, key)
         end, L.OPT_KEY_SET_TIP, { press = L.OPT_KEY_PRESS })
     end
+    layout:Checkbox(L.OPT_MUTE_WITH_TOGGLE_SOUND, L.OPT_MUTE_WITH_TOGGLE_SOUND_TIP,
+        function() return audio().MuteWithToggleSound end,
+        function(v) audio().MuteWithToggleSound = v end)
     if Settings.KEYBINDINGS_CATEGORY_ID then
         layout:Button(L.OPT_KEYS_SET, 160, function()
             pcall(Settings.OpenToCategory, Settings.KEYBINDINGS_CATEGORY_ID)
