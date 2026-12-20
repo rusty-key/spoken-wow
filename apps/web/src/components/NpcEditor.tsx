@@ -6,7 +6,7 @@
  */
 import { ExternalLinkIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
 import { LiteButton, LiteCheckbox, ON_ROW_HOVER, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
@@ -30,7 +30,7 @@ import type { Roster, RosterData } from "@/lib/voices/roster";
 import type { NpcSummary } from "@/lib/contributions/triage";
 import { langName, localeHref, withLang, type Lang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
-import { filtersOf, nextSort, sortParam, type NpcRow } from "@/lib/npc/list";
+import { filtersOf, NAME_STATES, nextSort, sortParam, type NameState, type NpcRow } from "@/lib/npc/list";
 import { PROVENANCES, sexOf, type NpcRowKind, type Sex } from "@/lib/npc/npc";
 import type { NpcResolution, NpcBodyAnswer } from "@/lib/npc/store";
 import type { UiText } from "@/lib/ui-text/en";
@@ -59,86 +59,139 @@ type Answer = SpeakerAnswer & { npcName?: string };
 
 /**
  * An NPC's name with its Edit. A name from another language, shown while the page's has none, is
- * marked as such, and saving it unchanged makes it the page language's own.
+ * marked as such and can be kept as the page language's own. Where the page's language has no
+ * name yet, the controls show without a hover: that row is the work.
  */
 function NameCell({
+  rowKey,
   name,
   from,
   readOnly,
   busy,
   onSave,
+  onDone,
 }: {
+  /** Marks the cell's first control, so a finished row can hand focus to the next. */
+  rowKey: string;
   name: string | null;
   /** The language `name` is in, where it is not the page's. */
   from: Lang | null;
   readOnly: boolean;
   busy: boolean;
-  /** Resolves to whether the save went through. */
-  onSave: (name: string) => Promise<boolean>;
+  /** Resolves to why the save was refused, or null when it went through. */
+  onSave: (name: string) => Promise<string | null>;
+  /** After a save: on to the next row. */
+  onDone: () => void;
 }) {
   const t = useUiText();
   const words = t.npc;
   const lang = useLang();
   const [draft, setDraft] = useState<string | null>(null);
-  const fallbackHint = from ? fill(words.nameFallback, { lang: langName(lang), from: langName(from) }) : "";
+  const [error, setError] = useState<string | null>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    // Back to the Edit that opened the form, or keyboard focus falls to the top of the page.
+    if (draft === null && refocus.current) {
+      refocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [draft]);
+  const owned = name !== null && !from;
+  const tag = from ? (
+    <Badge
+      variant="outline"
+      className="text-muted-foreground cursor-help px-1.5 py-0 text-[0.7rem] leading-5"
+      title={fill(words.nameFallback, { lang: langName(lang), from: langName(from) })}
+    >
+      <span aria-hidden>{langName(from)}</span>
+      <span className="sr-only">{fill(words.nameFallbackShort, { lang: langName(lang), from: langName(from) })}</span>
+    </Badge>
+  ) : null;
+  const submit = async (value: string) => {
+    setError(null);
+    const refused = await onSave(value);
+    if (refused) return setError(refused);
+    setDraft(null);
+    onDone();
+  };
   if (draft === null) {
     return (
-      <div className={ROW_LINE}>
-        {name === null ? (
-          <span className="text-muted-foreground">{t.dashboard.unnamed}</span>
-        ) : from ? (
-          <>
-            <span className="text-muted-foreground">{name}</span>
-            <Badge
-              variant="outline"
-              className="text-muted-foreground cursor-help px-1.5 py-0 text-[0.7rem] leading-5"
-              title={fallbackHint}
-            >
-              <span aria-hidden>{langName(from)}</span>
-              <span className="sr-only">{fallbackHint}</span>
-            </Badge>
-          </>
-        ) : (
-          <span>{name}</span>
-        )}
-        {readOnly ? null : (
-          <LiteButton className={cn(ROW_BUTTON, ON_ROW_HOVER)} onClick={() => setDraft(name ?? "")}>
-            {words.edit}
-          </LiteButton>
-        )}
+      <div>
+        <div className={ROW_LINE}>
+          {name === null ? (
+            <span className="text-muted-foreground">{t.dashboard.unnamed}</span>
+          ) : (
+            <span className={from ? "text-muted-foreground" : undefined}>{name}</span>
+          )}
+          {tag}
+          {readOnly ? null : (
+            <>
+              <LiteButton
+                ref={editButton}
+                data-name-row={rowKey}
+                className={cn(ROW_BUTTON, owned && ON_ROW_HOVER)}
+                aria-label={fill(words.editNameOf, { name: name ?? t.dashboard.unnamed })}
+                onClick={() => setDraft(name ?? "")}
+              >
+                {words.edit}
+              </LiteButton>
+              {from && name ? (
+                <LiteButton
+                  variant="ghost"
+                  className={ROW_BUTTON}
+                  disabled={busy}
+                  title={fill(words.keepNameTitle, { lang: langName(lang), from: langName(from) })}
+                  aria-label={fill(words.keepNameOf, { name, lang: langName(lang) })}
+                  onClick={() => void submit(name)}
+                >
+                  {words.keepName}
+                </LiteButton>
+              ) : null}
+            </>
+          )}
+        </div>
+        {error ? <p className="text-destructive mt-1" role="alert">{error}</p> : null}
       </div>
     );
   }
   const trimmed = draft.trim();
-  const close = () => setDraft(null);
+  const close = () => {
+    refocus.current = true;
+    setError(null);
+    setDraft(null);
+  };
   return (
     <form
-      className={cn(ROW_LINE, "w-full")}
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         if (!trimmed || (trimmed === name && !from)) return close();
-        // Open until the save lands, so a failed one is still there to retry.
-        if (await onSave(trimmed)) close();
+        // Open until the save lands, so a refused one is still there to fix.
+        void submit(trimmed);
       }}
     >
-      <input
-        aria-label={words.nameLabel}
-        autoFocus
-        maxLength={200}
-        value={draft}
-        disabled={busy}
-        // Sized by the column rather than by itself, so opening it does not push the others.
-        size={1}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === "Escape" && close()}
-        className="border-input bg-background h-7 min-w-24 flex-1 rounded-md border px-2 disabled:opacity-50"
-      />
-      <LiteButton type="submit" className={ROW_BUTTON} disabled={busy || !trimmed}>
-        {words.save}
-      </LiteButton>
-      <LiteButton variant="ghost" className={ROW_BUTTON} disabled={busy} onClick={close}>
-        {words.cancel}
-      </LiteButton>
+      <div className={cn(ROW_LINE, "w-full")}>
+        <input
+          aria-label={fill(words.nameIn, { lang: langName(lang) })}
+          autoFocus
+          maxLength={200}
+          value={draft}
+          disabled={busy}
+          // Sized by the column rather than by itself, so opening it does not push the others.
+          size={1}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => event.key === "Escape" && close()}
+          className="border-input bg-background h-7 min-w-24 flex-1 rounded-md border px-2 disabled:opacity-50"
+        />
+        {tag}
+        <LiteButton type="submit" className={ROW_BUTTON} disabled={busy || !trimmed}>
+          {words.save}
+        </LiteButton>
+        <LiteButton variant="ghost" className={ROW_BUTTON} disabled={busy} onClick={close}>
+          {words.cancel}
+        </LiteButton>
+      </div>
+      {error ? <p className="text-destructive mt-1" role="alert">{error}</p> : null}
     </form>
   );
 }
@@ -326,6 +379,8 @@ export default function NpcEditor({
   all,
   page,
   pages,
+  unnamed,
+  defaultName,
   roster: rosterData,
   readOnly,
   renames,
@@ -337,6 +392,10 @@ export default function NpcEditor({
   all: number;
   page: number;
   pages: number;
+  /** How many NPCs in the client bin are still shown in another language's name. */
+  unnamed: number;
+  /** The name filter an absent `?name=` means. */
+  defaultName: NameState | undefined;
   /** The roster, for SpeakerCell's pickers, and grown by their "New" entries. */
   roster: RosterData;
   /** No controls but the names and the language's own directions: who an NPC is is the admin's to answer. */
@@ -362,10 +421,15 @@ export default function NpcEditor({
   const router = useRouter();
   // The filters live in the URL, so a reload or a shared link keeps the view, and the server
   // reads them to send the page they ask for.
-  const { query, provenance, progress, type, voice, client, sort } = useMemo(
-    () => filtersOf((name) => params.get(name)),
-    [params],
+  const { query, provenance, progress, type, voice, client, name: nameState, sort } = useMemo(
+    () => filtersOf((name) => params.get(name), defaultName),
+    [params, defaultName],
   );
+  const nameChips = useMemo(
+    () => NAME_STATES.map((state) => ({ value: state, label: fill(words.nameStates[state], { lang: language }) })),
+    [words, language],
+  );
+  const filtered = Boolean(query || provenance || progress || type || voice || nameState || params.get("client"));
   const historyMode = useHistoryMode();
   const [loading, startLoading] = useTransition();
   const setParam = useCallback(
@@ -407,9 +471,9 @@ export default function NpcEditor({
   /** What the last bulk run came to, until the next one starts. */
   const [bulkOutcome, setBulkOutcome] = useState<string | null>(null);
 
-  /** One answer, posted and taken into `saved`. True when it landed. */
+  /** One answer, posted and taken into `saved`. Resolves to why it was refused, or null. */
   const post = useCallback(
-    async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
+    async (npc: NpcSummary, answer: Answer): Promise<string | null> => {
       // Every row here came from the npc table, so npcKind is never null and the route's
       // required kind is always the row's own.
       const response = await fetch(withLang(place, "/api/npcs"), {
@@ -417,26 +481,39 @@ export default function NpcEditor({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...answer, npcKind: npc.npcKind, npcId: npc.npcId }),
       }).catch(() => null);
-      if (!response?.ok) return false;
-      const { resolution } = (await response.json()) as { resolution: NpcResolution };
+      const body = (await response?.json().catch(() => null)) as { resolution?: NpcResolution; error?: string } | null;
+      if (!response?.ok || !body?.resolution) return body?.error ?? words.failed;
+      const resolution = body.resolution;
       setSaved((current) => ({
         ...current,
         [key(npc.npcKind, npc.npcId)]: summaryFromResolution(resolution, roster),
       }));
-      return true;
+      return null;
     },
-    [place, roster],
+    [place, roster, words.failed],
   );
 
   const save = useCallback(
-    async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
+    async (npc: NpcSummary, answer: Answer): Promise<string | null> => {
       const k = key(npc.npcKind, npc.npcId);
       setBusy(k);
       setFailed(null);
-      const ok = await post(npc, answer);
+      const refused = await post(npc, answer);
       setBusy(null);
-      if (!ok) setFailed(k);
-      return ok;
+      if (refused) setFailed(k);
+      return refused;
+    },
+    [post],
+  );
+
+  /** A name's own error shows under it, so it does not take the row's general one. */
+  const saveName = useCallback(
+    async (npc: NpcSummary, npcName: string): Promise<string | null> => {
+      const k = key(npc.npcKind, npc.npcId);
+      setBusy(k);
+      const refused = await post(npc, { npcName });
+      setBusy(null);
+      return refused;
     },
     [post],
   );
@@ -490,7 +567,7 @@ export default function NpcEditor({
       setBulk({ doubtful, done: 0, total: npcs.length });
       const refused: string[] = [];
       for (const [index, npc] of npcs.entries()) {
-        if (!(await post(npc, { doubtful }))) refused.push(key(npc.npcKind, npc.npcId));
+        if (await post(npc, { doubtful })) refused.push(key(npc.npcKind, npc.npcId));
         setBulk({ doubtful, done: index + 1, total: npcs.length });
       }
       setBulk(null);
@@ -519,6 +596,16 @@ export default function NpcEditor({
   // A genderless type is a whole answer without one.
   const savable = selectedRows.filter((npc) => npc.race && (npc.gender || roster.isGenderless(npc.race)));
   const allTicked = shown.length > 0 && selectedRows.length === shown.length;
+  // Read-only, the global direction is a column of blanks on most pages: shown where one is set.
+  const globalDirections = !readOnly || shown.some((npc) => directionOf(npc, false));
+  /** After a name is saved, on to the next row's, so a run of names needs no pointer. */
+  const focusNameAfter = (index: number) =>
+    setTimeout(() => {
+      for (const npc of shown.slice(index + 1)) {
+        const next = document.querySelector<HTMLElement>(`[data-name-row="${key(npc.npcKind, npc.npcId)}"]`);
+        if (next) return next.focus();
+      }
+    });
   const toggle = (k: string, on: boolean) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -552,8 +639,18 @@ export default function NpcEditor({
         />
         <FilterChip label={words.type} value={type} options={typeOptions} onChange={(next) => setParam("type", next)} />
         <FilterChip label={words.voice} value={voice} options={voiceOptions} onChange={(next) => setParam("voice", next)} />
+        {renames ? (
+          <FilterChip
+            label={words.nameFilter}
+            value={nameState}
+            options={nameChips}
+            // With a default in force, clearing has to say "all", or the default comes back.
+            onChange={(next) => setParam("name", next ?? (defaultName ? "all" : undefined))}
+          />
+        ) : null}
         <span className="text-muted-foreground text-xs" role="status">
           {fill(words.shownOf, { n: total, all })}
+          {renames ? ` · ${fill(words.namesLeft, { n: unnamed, lang: language })}` : null}
         </span>
         <ClientSelect
           value={client}
@@ -610,7 +707,19 @@ export default function NpcEditor({
       ) : null}
 
       {total === 0 ? (
-        <p className="text-muted-foreground text-sm">{words.nothing}</p>
+        <div className="text-muted-foreground flex items-center gap-3 text-sm">
+          <p>{filtered ? words.nothingMatches : words.nothing}</p>
+          {filtered ? (
+            <LiteButton
+              className={ROW_BUTTON}
+              onClick={() =>
+                startLoading(() => router.push(defaultName ? `${pathname}?name=all` : pathname, { scroll: false }))
+              }
+            >
+              {words.clearFilters}
+            </LiteButton>
+          ) : null}
+        </div>
       ) : (
         <>
         <p className="text-muted-foreground mb-2 text-xs">
@@ -622,10 +731,10 @@ export default function NpcEditor({
           aria-busy={loading}
           className={cn("w-fit border-separate border-spacing-0 text-sm transition-opacity", loading && "opacity-60")}
         >
-          <thead className="text-muted-foreground text-left text-xs">
+          <thead className="text-muted-foreground text-left align-top text-xs">
             <tr>
               {readOnly ? null : (
-                <th className="border-b py-2 pr-2 align-middle font-normal">
+                <th className="border-b py-2 pr-2 font-normal">
                   <LiteCheckbox
                     aria-label={words.selectAll}
                     checked={allTicked}
@@ -646,18 +755,18 @@ export default function NpcEditor({
                 {words.columnName}
               </SortHeader>
               <th className="border-b py-2 pr-3 font-normal">{words.columnSpeaker}</th>
-              <th className="border-b py-2 pr-3 font-normal">{words.columnDirection}</th>
+              {globalDirections ? <th className="border-b py-2 pr-3 font-normal">{words.columnDirection}</th> : null}
               {ownDirections ? (
                 <th className="border-b py-2 pr-3 font-normal">{fill(words.columnLanguageDirection, { lang: language })}</th>
               ) : null}
-              <th className="border-b py-2 font-normal" />
+              <th className="border-b py-2 text-right font-normal">{words.columnLines}</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((npc) => {
+            {shown.map((npc, index) => {
               const k = key(npc.npcKind, npc.npcId);
               return (
-                <tr key={k} className="group/row align-middle [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
+                <tr key={k} className="group/row hover:bg-muted/30 align-top [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
                   {readOnly ? null : (
                     <td className="pr-2">
                       <LiteCheckbox
@@ -669,29 +778,34 @@ export default function NpcEditor({
                     </td>
                   )}
                   <td className="pr-3 text-xs whitespace-nowrap">
+                    {/* As tall as a row of buttons, so top-aligned cells share a first line. */}
+                    <div className={ROW_LINE}>
                     <span className="font-mono">{npc.npcId}</span>
                     {npc.npcKind === "gameobject" ? (
                       <span className="text-muted-foreground">{words.object}</span>
-                    ) : null}{" "}
+                    ) : null}
                     <a
                       href={wowheadEntityUrl(lang, npc.npcKind ?? "creature", npc.npcId)}
                       target="_blank"
                       rel="noreferrer"
                       title={words.wowhead}
                       aria-label={words.wowhead}
-                      className="text-muted-foreground hover:text-foreground inline-flex p-1 align-middle"
+                      className="text-muted-foreground hover:text-foreground inline-flex p-1"
                     >
                       <ExternalLinkIcon className="size-3.5" />
                     </a>
+                    </div>
                   </td>
                   <td className="pr-3 text-xs">
                     <NameCell
                       key={`${npc.npcName ?? ""}:${npc.npcNameLang ?? ""}`}
+                      rowKey={k}
                       name={npc.npcName}
                       from={npc.npcNameLang && npc.npcNameLang !== lang ? (npc.npcNameLang as Lang) : null}
                       readOnly={!renames}
                       busy={busy === k || bulk !== null}
-                      onSave={(npcName) => save(npc, { npcName })}
+                      onSave={(npcName) => saveName(npc, npcName)}
+                      onDone={() => focusNameAfter(index)}
                     />
                   </td>
                   <td className="pr-3 text-xs">
@@ -718,15 +832,17 @@ export default function NpcEditor({
                       <p className="text-destructive mt-1" role="alert">{words.failed}</p>
                     ) : null}
                   </td>
-                  <td className="pr-3 text-xs">
-                    <DirectionCell
-                      direction={directionOf(npc, false)}
-                      busy={busy === k || bulk !== null}
-                      label={words.directionLabel}
-                      title={words.directionAdd}
-                      onSave={readOnly ? undefined : (direction) => postDirection(npc, direction, false)}
-                    />
-                  </td>
+                  {globalDirections ? (
+                    <td className="pr-3 text-xs">
+                      <DirectionCell
+                        direction={directionOf(npc, false)}
+                        busy={busy === k || bulk !== null}
+                        label={words.directionLabel}
+                        title={words.directionAdd}
+                        onSave={readOnly ? undefined : (direction) => postDirection(npc, direction, false)}
+                      />
+                    </td>
+                  ) : null}
                   {ownDirections ? (
                     <td className="pr-3 text-xs">
                       <DirectionCell
@@ -738,7 +854,8 @@ export default function NpcEditor({
                       />
                     </td>
                   ) : null}
-                  <td className="text-right whitespace-nowrap">
+                  <td className="whitespace-nowrap">
+                    <div className={cn(ROW_LINE, "justify-end")}>
                     {lookups(npc.npcId, client, words).map(({ label, path, where }) => (
                       <a
                         key={label}
@@ -750,6 +867,7 @@ export default function NpcEditor({
                         {label}
                       </a>
                     ))}
+                    </div>
                   </td>
                 </tr>
               );
