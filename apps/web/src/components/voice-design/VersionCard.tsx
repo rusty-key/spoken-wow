@@ -515,7 +515,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     run(
       what,
       async () => {
-        const draft = toDraft(await stage("Gemini revision", revision));
+        const draft = toDraft(await stage("Revision", revision));
         try {
           updateDesign(await stage(step, () => make(draft)));
           setDraft(slot.name, null);
