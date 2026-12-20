@@ -261,8 +261,8 @@ describe("foundTeam, a known language", () => {
     const lang = code();
     const a = await known(lang);
     await asSystem.query(
-      `insert into "generation_setting_locale" ("teamId", "lang", "modelId", "voiceSettings", "seedStrategy")
-       values ($1, $2, 'eleven_v3', '{}', 'none')`,
+      `insert into "generation_setting_locale" ("teamId", "lang", "modelId", "voiceSettings")
+       values ($1, $2, 'eleven_v3', '{}')`,
       [a, lang],
     );
     const founded = await found(input(lang, { settings: "copy" }));

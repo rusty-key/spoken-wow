@@ -2,7 +2,7 @@
  * Turning a line's text into an mp3.
  *
  * The only generator there is. The Python CLI had its own, synthesize.py, whose payload
- * this still matches -- same model, same optional seed, no output_format, and the same
+ * this still matches -- same model, no output_format, and the same
  * voice_settings less what a model does not take (config.ts voiceSettingsOf) -- because much of the archive was cut by it, and the addon resolves a
  * sound by filename and cannot tell which made it. That generator is retired: every take
  * is cut here, by the site.
@@ -58,7 +58,6 @@ export type SpeechRequest = {
   text: string;
   modelId: string;
   voiceSettings: VoiceSettings;
-  seed: number | null;
   /**
    * The pronunciation dictionary to apply, or null for none.
    *
@@ -87,7 +86,6 @@ export type DialogueRequest = {
   modelId: string;
   /** The only setting the endpoint documents. See buildDialoguePayload. */
   stability: number;
-  seed: number | null;
   dictionary?: DictionaryLocator | null;
   /**
    * ISO 639-1, as the API takes it: "pt" for ptBR (lib/lang's elevenLabs code). English when
@@ -144,9 +142,6 @@ export function buildPayload(request: SpeechRequest): Record<string, unknown> {
     model_id: request.modelId,
     voice_settings: sentVoiceSettings(request.modelId, request.voiceSettings),
   };
-  // Omitted rather than sent as null when the strategy is "none": Python omits the key, and
-  // a null seed is a value ElevenLabs would have to interpret.
-  if (request.seed !== null) payload.seed = request.seed;
   // Not recorded on the take as a field of its own: it is the take's language (take.lang)
   // spelled the way the API wants, sent whenever the model -- which IS recorded -- takes it.
   if (acceptsLanguage(request.modelId)) {
@@ -184,7 +179,6 @@ export function buildDialoguePayload(request: DialogueRequest): Record<string, u
     model_id: request.modelId,
     settings: { stability: request.stability },
   };
-  if (request.seed !== null) payload.seed = request.seed;
   if (acceptsLanguage(request.modelId)) {
     payload.language_code = request.languageCode ?? CORPUS_LANGUAGE;
   }

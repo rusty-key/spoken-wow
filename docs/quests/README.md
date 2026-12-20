@@ -722,7 +722,7 @@ what your account has actually been charged, and every response reports its exac
 the panel sums as it runs. Until there is anything to calibrate from it shows the list rate
 as an upper bound and says so.
 
-Settings — model, stability, similarity, style, seed strategy — are global and live on
+Settings — model, stability, similarity, style — are global and live on
 `/voices`, admin-only. They override `voice/generation.json`, which stays what the Python CLI
 reads, so the two can drift; the page shows which is in force.
 

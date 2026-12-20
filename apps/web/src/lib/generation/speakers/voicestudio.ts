@@ -213,7 +213,6 @@ export function voiceStudioSpeaker(service: Service, fetchImpl: Fetch = publicFe
   return {
     provider: "voicestudio",
     modelId: service.model,
-    seedStrategy: "none",
 
     async voices(lang: Lang): Promise<Voices> {
       try {
