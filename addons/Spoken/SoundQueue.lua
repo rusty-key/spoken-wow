@@ -1279,18 +1279,14 @@ function SoundQueue:ToggleMuted()
     return self:SetMuted(not self:IsMuted())
 end
 
--- The game's sound is switched off at Sound Effects, which leaves Master on, where Spoken speaks
--- by default: a player who silenced the game still heard every line. The switch is followed
--- rather than the Toggle Sound key, as players rebind the key, flip the switch in the game's
--- Sound settings, and hit Ctrl+S by accident with Ctrl as a modifier. Only a mute this took is
--- lifted by it, so one the player set stays. It is lifted with the setting off too: a player
--- who turned the setting off while muted this way has no other way back.
+-- Sound Effects off leaves Master on, where Spoken speaks by default, so a player who silenced
+-- the game still heard every line. The switch is followed, not the Toggle Sound key, as players
+-- rebind the key or flip the switch in the game's settings. Only a mute this took is lifted, so
+-- one the player set stays.
 function SoundQueue:FollowGameSound()
     if not Addon.db or SoundUtils:IsMutedByPlayer("SFX") then return end
-    if GetCVar("Sound_EnableSFX") == "0" then
-        if Addon.db.profile.Audio.MuteWithToggleSound and self:SetMuted(true) then
-            Addon.db.char.MutedWithGameSound = true
-        end
+    if GetCVar("Sound_EnableSFX") == "0" and Addon.db.profile.Audio.MuteWithToggleSound then
+        if self:SetMuted(true) then Addon.db.char.MutedWithGameSound = true end
     elseif Addon.db.char.MutedWithGameSound then
         self:SetMuted(false)
     end
@@ -1306,9 +1302,10 @@ local SFX_NAMES = { sound_enablesfx = true, enable_sfx = true }
 local gameSound = CreateFrame("Frame")
 gameSound:RegisterEvent("CVAR_UPDATE")
 gameSound:RegisterEvent("PLAYER_LOGIN")
+local function Follow() SoundQueue:FollowGameSound() end
 gameSound:SetScript("OnEvent", function(_, event, name)
     if event == "CVAR_UPDATE" and not (type(name) == "string" and SFX_NAMES[string.lower(name)]) then return end
-    C_Timer.After(0, function() SoundQueue:FollowGameSound() end)
+    C_Timer.After(0, Follow)
 end)
 
 -- The key switches dialog with the rest, so a Dialog mute Spoken holds is the player's now, and

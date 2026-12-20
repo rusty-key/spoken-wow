@@ -924,8 +924,6 @@ local function Build()
         function() return audio().MuteWithToggleSound end,
         function(v)
             audio().MuteWithToggleSound = v
-            -- The mute would otherwise outlast the setting until the game's sound came back.
-            if not v and Addon.db.char.MutedWithGameSound then SoundQueue:SetMuted(false) end
             SoundQueue:FollowGameSound()
         end)
 

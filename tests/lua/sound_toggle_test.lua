@@ -85,24 +85,21 @@ Expect("...and switched on again brings Spoken back", Q:IsMuted(), false)
 audio.MuteWithToggleSound = false
 Switch(0)
 Expect("off, the switch leaves Spoken speaking", Q:IsMuted(), false)
-Switch(1)
-audio.MuteWithToggleSound = true
-
-audio.MuteWithToggleSound = false
-Switch(0)
 audio.MuteWithToggleSound = true
 Q:FollowGameSound()
 Expect("turned on while the game's sound is off, Spoken is muted at once", Q:IsMuted(), true)
+audio.MuteWithToggleSound = false
+Q:FollowGameSound()
+Expect("turned off while it holds, Spoken speaks again at once", Q:IsMuted(), false)
+audio.MuteWithToggleSound = true
+Q:FollowGameSound()
 Switch(1)
 Expect("...and comes back with it", Q:IsMuted(), false)
 
 ---------------------------------------------------------------- back on mid-line
--- The key switches Dialog on after effects: a line resumed before then would hold no mute of
--- it, and the NPC's voice would talk over the line.
 quests:Enqueue(H.Clip({ length = 10 }))
 stub.Advance(1)
 Press()
-Frame()
 Press()
 stub.Advance(1)
 Expect("back on mid-line, Spoken speaks again", Q:IsMuted(), false)
@@ -121,8 +118,6 @@ Frame()
 Expect("...and switched on brings it back", Q:IsMuted(), false)
 
 ---------------------------------------------------------------- login
--- The switch is the account's and the mute the character's: another character can turn the
--- game's sound back on while this one is logged out.
 Switch(0)
 world.cvars.Sound_EnableSFX = "1"
 stub.FireEvent("PLAYER_LOGIN")
