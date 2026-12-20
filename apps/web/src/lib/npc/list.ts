@@ -22,14 +22,16 @@ export type NpcRow = NpcSummary & {
   languageDirection: string | null;
   /** Its English name, which search also matches where the page's language is another. */
   englishName: string | null;
+  nameState: NameState;
 };
 
 export const NAME_STATES = ["other", "none", "own"] as const;
 /** Named in the page's language, shown in another's while it has none, or not named at all. */
 export type NameState = (typeof NAME_STATES)[number];
+export type NameFilter = NameState | "all";
 
-function isNameState(value: unknown): value is NameState {
-  return (NAME_STATES as readonly unknown[]).includes(value);
+function isNameFilter(value: unknown): value is NameFilter {
+  return value === "all" || (NAME_STATES as readonly unknown[]).includes(value);
 }
 
 export function nameStateOf(npc: NpcSummary, lang: string): NameState {
@@ -113,22 +115,22 @@ type NpcFilters = {
   type: string | undefined;
   voice: string | undefined;
   client: ClientFilter;
-  name: NameState | undefined;
+  name: NameFilter;
   sort: Sort;
   page: number;
 };
 
 /**
- * The view a URL asks for. Absent is the default client bin, and `defaultName` where given, so
- * "all" is written out for either.
+ * The view a URL asks for. Absent is the default client bin and `defaultName`, so "all" is
+ * written out for either where it is not the default.
  */
 export function filtersOf(
   get: (name: string) => string | null | undefined,
-  defaultName?: NameState,
+  defaultName: NameFilter = "all",
 ): NpcFilters {
   const speaker = get("speaker");
   const progress = get("progress");
-  const name = get("name") ?? defaultName;
+  const name = get("name");
   return {
     query: get("q") ?? "",
     provenance: isProvenance(speaker) ? speaker : undefined,
@@ -136,7 +138,7 @@ export function filtersOf(
     type: get("type") || undefined,
     voice: get("voice") || undefined,
     client: clientFilterOf(get("client")),
-    name: isNameState(name) ? name : undefined,
+    name: isNameFilter(name) ? name : defaultName,
     sort: sortOf(get("sort")),
     page: pageOf(get("page")),
   };
@@ -147,27 +149,22 @@ function matchesQuery(npc: NpcRow, needle: string): boolean {
   return [npc.npcName, npc.englishName].some((name) => name?.toLowerCase().includes(needle));
 }
 
-/**
- * The page of `rows` the filters ask for in `lang`, with how many matched in all and how many of
- * the client bin's NPCs are still shown in another language's name.
- */
+/** The page of `rows` the filters ask for, with how many matched in all. */
 export function pageOfNpcs(
   rows: NpcRow[],
   roster: Roster,
   filters: NpcFilters,
-  lang: string,
-): { rows: NpcRow[]; total: number; page: number; pages: number; unnamed: number } {
+): { rows: NpcRow[]; total: number; page: number; pages: number } {
   const needle = filters.query.trim().toLowerCase();
-  const inBin = rows.filter((npc) => matchesClient(npc.client, filters.client));
-  const matching = inBin
+  const matching = rows
+    .filter((npc) => matchesClient(npc.client, filters.client))
     .filter((npc) => matchesQuery(npc, needle))
-    .filter((npc) => !filters.name || nameStateOf(npc, lang) === filters.name)
+    .filter((npc) => filters.name === "all" || npc.nameState === filters.name)
     .filter((npc) => !filters.provenance || npc.provenance === filters.provenance)
     .filter((npc) => !filters.progress || progressOf(npc, roster) === filters.progress)
     .filter((npc) => matchesSpeaker(npc, roster, filters.type, filters.voice))
     .sort(compare(filters.sort));
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const page = Math.min(filters.page, pages);
-  const unnamed = inBin.filter((npc) => nameStateOf(npc, lang) === "other").length;
-  return { rows: matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: matching.length, page, pages, unnamed };
+  return { rows: matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: matching.length, page, pages };
 }

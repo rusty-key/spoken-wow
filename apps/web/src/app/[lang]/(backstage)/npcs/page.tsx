@@ -10,7 +10,8 @@ import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
-import { filtersOf, pageOfNpcs } from "@/lib/npc/list";
+import { matchesClient } from "@/lib/contributions/client";
+import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
@@ -48,30 +49,39 @@ export default async function Page({
   if (!admin && !ownDirections && !renames) notFound();
 
   const search = await searchParams;
+  const param = (name: string) => {
+    const value = search[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
   const tab = admin && search.tab === "types" ? "types" : "npcs";
   const npcs = tab === "npcs";
   const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
-    npcs ? listResolutions(lang) : [],
+    // English names are only read to match a search against.
+    npcs ? listResolutions(lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
   ]);
-  const all = resolutions.map((row) => ({
-    ...summaryFromResolution(row, roster),
+  const all = resolutions.map((row) => {
+    const summary = summaryFromResolution(row, roster);
+    return {
+    ...summary,
     client: row.build ? clientOf(row.build).family : null,
     bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     direction: row.direction ?? null,
     languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
     englishName: row.englishName ?? null,
-  }));
+    nameState: nameStateOf(summary, lang),
+    };
+  });
   // A maintainer who is not the admin comes here for the names their language still lacks.
-  const defaultName = renames && !admin ? "other" : undefined;
-  const filters = filtersOf((name) => {
-    const value = search[name];
-    return Array.isArray(value) ? value[0] : value;
-  }, defaultName);
-  const view = pageOfNpcs(all, roster, filters, lang);
+  const defaultName = renames && !admin ? "other" : "all";
+  const filters = filtersOf(param, defaultName);
+  const view = pageOfNpcs(all, roster, filters);
+  const inBin = all.filter((row) => matchesClient(row.client, filters.client));
+  // Decided over every NPC, not the page shown, so the column does not come and go with paging.
+  const anyDirection = all.some((row) => row.direction);
 
   return (
     <main className="pt-6 pb-24">
@@ -103,7 +113,8 @@ export default async function Page({
             all={all.length}
             page={view.page}
             pages={view.pages}
-            unnamed={view.unnamed}
+            unnamed={inBin.filter((row) => row.nameState === "other").length}
+            anyDirection={anyDirection}
             defaultName={defaultName}
             roster={roster.data}
             readOnly={!admin}
