@@ -447,11 +447,11 @@ test("offers one line again only to the voice's holder", () => {
   expect(screen.queryByRole("button", { name: "Voice line 1 again" })).toBeNull();
 });
 
-test("says a picked voice came from ElevenLabs, and offers neither remix nor delete for it", () => {
+test("says a picked voice came from ElevenLabs, and offers remix but not delete for it", () => {
   render(card({ ...DESIGN, prompt: "", previewText: "", previews: [], chosenPreview: null, voiceName: "Grizzled Orc", analysis: { picked: true } }));
   expect(screen.getByText(/Picked from ElevenLabs: Grizzled Orc/)).toBeTruthy();
   expect(screen.queryByText("Prompt")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Remix from review" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Remix from review" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Delete from ElevenLabs" })).toBeNull();
   expect(screen.getAllByRole("button", { name: /^Voice line \d again$/ })).toHaveLength(3);
 });

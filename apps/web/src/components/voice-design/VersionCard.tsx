@@ -498,7 +498,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const revision = () => requestRevision(place, design, fill(t.geminiRevision, { v: tag }));
   const revise = () => run("revise", async () => setDraft(slot.name, await revision()), t.revise);
   // Only the holder can remix: the voice is in their account and the call spends from their key.
-  const remixable = hasVoice && holds && !fromAccount;
+  const remixable = hasVoice && holds;
   const remixDraft = (from: Partial<Draft>) => ({
     prompt: design.prompt,
     previewText: design.previewText,
