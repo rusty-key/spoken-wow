@@ -38,7 +38,7 @@ _G.GetQuestsCompleted = function() return {} end
 local VO = stub.LoadQuests(QUESTS, SPOKEN)
 VO.Addon:OnInitialize()
 local ns = {}
-for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "UI/QuestsTab" }) do
+for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "QuestHistory", "UI/QuestsTab" }) do
     assert(loadfile(QUESTS .. file .. ".lua"))("Spoken_Quests", ns)
 end
 local HIGH_ORDER, WINDSHAPER, CLASSIC_ALLIANCE = 2 ^ 32, 2 ^ 33, 1 + 4 + 8 + 64

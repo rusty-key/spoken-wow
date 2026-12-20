@@ -1,7 +1,6 @@
 -- The quests in Azeroth's Compendium, Spoken's window: every quest
--- this character's race and class may take. A quest is found once this character has started it:
--- completed, or in its quest log, which is marked in progress on its row and its page. Until then
--- it is greyed and does not open, unless Unlock Unstarted Quests is on.
+-- this character can discover. Completed quests, logged quests and alternatives to completed
+-- choices open under Started Only. Only completions and logged quests contribute to progress.
 --
 -- The list is the Compendium's banners and lines. Banners are for continents and types:
 -- one for each continent, Other Lands for the zones on no continent, Battlegrounds, then the
@@ -15,8 +14,8 @@
 --
 -- The page shows what is chosen. A quest's is its title, where it is and its words, its offer and
 -- its hand-in each under the face and name of who says it, with Play where a voice pack has it,
--- or L.QUEST_NOT_FOUND where it does not open. Its hand-in waits until
--- it is completed, unless Unlock Unstarted Quests is on. A banner's or line's is its name,
+-- or L.QUEST_NOT_FOUND where it does not open. The hand-in also opens for discovered alternatives.
+-- A banner's or line's is its name,
 -- what holds it and its count on one line, and an empty page with its mark, the quests being on the left to
 -- choose. A place is "In" its holder; a section, a class, profession or event and Place Unknown
 -- are no place and are named as they are. The sections have nothing above them: their line is the
@@ -33,6 +32,7 @@
 
 local _, ns = ...
 local VO = VoiceOver
+local History = ns.QuestHistory
 
 local QuestsTab = {}
 VO.QuestsTab = QuestsTab
@@ -150,31 +150,63 @@ end
 -- The client's title once it has one, else the English; asked for once where it is not loaded,
 -- and the list drawn again when it arrives (QUEST_DATA_LOAD_RESULT).
 local titles, asked = {}, {}
+local titleQueue, titlePending = {}, false
+local function RequestTitleBatch()
+    titlePending = false
+    for _ = 1, 10 do
+        local id = next(titleQueue)
+        if not id then return end
+        titleQueue[id] = nil
+        C_QuestLog.RequestLoadQuestByID(id)
+    end
+    if next(titleQueue) then
+        titlePending = true
+        C_Timer.After(0.1, RequestTitleBatch)
+    end
+end
+
+local function RequestTitle(id)
+    if asked[id] or not (C_QuestLog and C_QuestLog.RequestLoadQuestByID) then return end
+    asked[id] = true
+    titleQueue[id] = true
+    if not titlePending then
+        titlePending = true
+        C_Timer.After(0, RequestTitleBatch)
+    end
+end
+
 local function Title(id, ask)
     if titles[id] then return titles[id] end
     -- Packs before the client: a client knows only the quests it has shown, in its own language,
     -- and Classic's cannot be asked for the rest.
+    local quest = Quests()[id]
     local language, chosen = VO.Language:GetTextLanguage()
     local packed = (chosen and Spoken and Spoken.TextIn and Spoken:TextIn(language, "quests", "titles", id))
-        or (language ~= VO.Language.BASE and VO.DataModules:PackTitle(id, language))
+        or ((language ~= VO.Language.BASE or not quest) and VO.DataModules:PackTitle(id, language))
     if packed then
         titles[id] = packed
         return packed
     end
     local kept = Kept()
     local title = kept and kept[id] and kept[id].title
-    if not title and Locale() ~= "enUS" and C_QuestLog and C_QuestLog.GetTitleForQuestID then
+    if not title and (Locale() ~= "enUS" or not quest) and C_QuestLog and C_QuestLog.GetTitleForQuestID then
         title = C_QuestLog.GetTitleForQuestID(id)
-        if (type(title) ~= "string" or title == "") and ask and not asked[id] and C_QuestLog.RequestLoadQuestByID then
-            asked[id] = true
-            C_QuestLog.RequestLoadQuestByID(id)
+        if (type(title) ~= "string" or title == "") and ask and not asked[id] then
+            if quest and C_QuestLog.RequestLoadQuestByID then
+                asked[id] = true
+                C_QuestLog.RequestLoadQuestByID(id)
+            elseif not quest then
+                RequestTitle(id)
+            end
         end
+    end
+    if not quest and (type(title) ~= "string" or title == "") then
+        return History.Title(id) or tostring(id)
     end
     if type(title) == "string" and title ~= "" then
         titles[id] = title
         return title
     end
-    local quest = Quests()[id]
     return quest and quest[1] or tostring(id)
 end
 
@@ -196,57 +228,32 @@ local function Has(mask, id, bits)
 end
 
 local function Allowed(quest)
-    if quest.races then
+    if quest.races and quest.races > 0 then
         local _, _, race = UnitRace("player")
         if not Has(quest.races, race, RACE_BITS) then return false end
     end
-    if quest.classes then
+    if quest.classes and quest.classes > 0 then
         local _, _, class = UnitClass("player")
         if not Has(quest.classes, class) then return false end
     end
     return true
 end
 
+local function AllowsAlternative(id, provider)
+    return Allowed({ races = provider.requiredRaces(id), classes = provider.requiredClasses(id) })
+end
+
 local function OnThisClient(id)
     return not VERSION or VERSION.Variant == "forever" or id < QUEST_LIMIT
 end
 
--- What the game says this character has completed, read again on each refresh: the whole list
--- where the client gives one, else asked quest by quest.
-local completed
-local function ReadCompleted()
-    completed = nil
-    local ids = C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs and C_QuestLog.GetAllCompletedQuestIDs()
-    if type(ids) == "table" then
-        completed = {}
-        for _, id in ipairs(ids) do completed[id] = true end
-        return
-    end
-    local done = GetQuestsCompleted and GetQuestsCompleted()
-    if type(done) == "table" then
-        completed = {}
-        for id, yes in pairs(done) do
-            if yes then completed[id] = true end
-        end
-    end
-end
-
--- Whether this character has completed `id`, asked now: what the tab last read may be from before
--- the quest was handed in.
-local function CompletedNow(id)
-    local ask = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
-    if ask then return ask(id) and true or false end
-    local done = GetQuestsCompleted and GetQuestsCompleted()
-    return type(done) == "table" and done[id] and true or false
-end
-
 local function Completed(id)
-    if completed then return completed[id] == true end
-    return CompletedNow(id)
+    return History.completed[id] == true
 end
 
 -- The quests in this character's quest log, read again on each refresh.
 local inLog = {}
+local collapsed, collapsedCount
 local Index
 local function ReadLog()
     local log, listed = {}, 0
@@ -273,9 +280,13 @@ local function ReadLog()
     end
     -- Classic's log does not list the quests under a header the player has collapsed.
     if type(quests) == "number" and listed < quests and C_QuestLog and C_QuestLog.IsOnQuest then
-        for id in pairs(Index().all) do
-            if C_QuestLog.IsOnQuest(id) then log[id] = true end
+        if not collapsed or collapsedCount ~= quests then
+            collapsed, collapsedCount = {}, quests
+            for id in pairs(Index().all) do
+                if C_QuestLog.IsOnQuest(id) then collapsed[id] = true end
+            end
         end
+        for id in pairs(collapsed) do log[id] = true end
     end
     local changed = false
     for id in pairs(log) do if not inLog[id] then changed = true end end
@@ -289,7 +300,7 @@ local function InProgress(id)
 end
 
 local function Found(id)
-    return Completed(id) or inLog[id] == true
+    return Completed(id) or inLog[id] == true or History.alternatives[id] == true
 end
 
 local function Matches(text)
@@ -378,33 +389,39 @@ local function Named(sort)
     return sort ~= nil and (names[sort] ~= nil or GROUP_NAMES[sort] ~= nil)
 end
 
--- Every quest this character may take, by where it is: index.zones[mapID], index.sorts[sort],
--- index.elsewhere, and `all`. A quest only in zones this client does not know is in none of them:
--- the list could never show it, so it counts nowhere. Built once: neither the data, the client's
--- maps nor the character's race and class change in a session.
+-- A historical ID with no usable place still needs a row under Place Unknown.
 local index
+local function IndexQuest(id, quest, discovered)
+    if index.all[id] then return end
+    quest = quest or {}
+    local zones = KnownZones(quest)
+    if #zones > 0 then
+        for _, mapID in ipairs(zones) do
+            index.zones[mapID] = index.zones[mapID] or {}
+            table.insert(index.zones[mapID], id)
+        end
+    elseif Named(quest.sort) then
+        index.sorts[quest.sort] = index.sorts[quest.sort] or {}
+        table.insert(index.sorts[quest.sort], id)
+    elseif discovered or not quest.zones or #quest.zones == 0 then
+        table.insert(index.elsewhere, id)
+    else
+        return
+    end
+    index.all[id] = true
+    if discovered and not quest[1] then Title(id, true) end
+    return true
+end
+
 function Index()
     if index then return index end
     index = { zones = {}, sorts = {}, elsewhere = {}, all = {} }
-    for id, quest in pairs(Quests()) do
-        if OnThisClient(id) and Allowed(quest) then
-            local zones = KnownZones(quest)
-            if quest.zones and #quest.zones > 0 then
-                if #zones > 0 then index.all[id] = true end
-                for _, mapID in ipairs(zones) do
-                    index.zones[mapID] = index.zones[mapID] or {}
-                    table.insert(index.zones[mapID], id)
-                end
-            elseif Named(quest.sort) then
-                index.all[id] = true
-                index.sorts[quest.sort] = index.sorts[quest.sort] or {}
-                table.insert(index.sorts[quest.sort], id)
-            else
-                index.all[id] = true
-                table.insert(index.elsewhere, id)
-            end
-        end
+    local quests = Quests()
+    for id, quest in pairs(quests) do
+        if OnThisClient(id) and Allowed(quest) then IndexQuest(id, quest) end
     end
+    for id in pairs(History.completed) do IndexQuest(id, quests[id], true) end
+    for id in pairs(History.alternatives) do IndexQuest(id, quests[id], true) end
     return index
 end
 
@@ -469,19 +486,19 @@ local function SetOf(ids)
     return set
 end
 
--- Found out of all, and how many of the found are in progress. Of what is listed: under Voiced
--- Only, the quests no pack has are left out of the count as they are of the rows.
+-- An alternative opens its group under Started Only without increasing its completion count.
 local function Tally(set)
-    local found, total, going = 0, 0, 0
+    local found, total, going, done = 0, 0, 0, 0
     local voicedOnly = OnlyVoiced()
     for id in pairs(set) do
         if not voicedOnly or AnyVoiced(id) then
             total = total + 1
             if Found(id) then found = found + 1 end
             if InProgress(id) then going = going + 1 end
+            if Completed(id) then done = done + 1 end
         end
     end
-    return found, total, going
+    return found, total, going, done
 end
 
 -- Whether a line or banner counting `found` of `total` is left out: Started Only with none
@@ -609,12 +626,11 @@ end
 local function Shows(id)
     local english = Quests()[id] and Quests()[id][1]
     return not (OnlyFound() and not Found(id)) and not (OnlyVoiced() and not AnyVoiced(id))
-        and (not Filtering() or Matches(Title(id)) or Matches(english))
+        and (not Filtering() or tonumber(filter) == id or Matches(Title(id)) or Matches(english))
 end
 
 -- A line counts its completed quests; those under way are counted apart.
-local function Counted(item, found, total, going)
-    local done = found - going
+local function Counted(item, found, total, going, done)
     item.style = "group"
     -- `found`, completed or under way, is what opens: a chain with one quest started has that to show.
     item.count, item.total, item.goingCount, item.found = done, total, going, found
@@ -629,7 +645,7 @@ local function ChainRows(where, first, ids, nest, nth)
     InOrder(ids)
     local key = where .. ":" .. first
     local label = ChainLabel(first, nth, filter == "")
-    local found, total, going = Tally(SetOf(ids))
+    local found, total, going, done = Tally(SetOf(ids))
     if Unlisted(found, total) then return {} end
     local inside = Whole(filter ~= "" and Matches(label), function()
         local out = {}
@@ -642,7 +658,7 @@ local function ChainRows(where, first, ids, nest, nth)
     end)
     if Filtering() and #inside == 0 then return {} end
     return Rows(Counted({ kind = "chain", key = key, ids = ids, first = first, nth = nth, label = label, nest = nest,
-        where = where, open = #inside > 0 }, found, total, going), inside, "c" .. key)
+        where = where, open = #inside > 0 }, found, total, going, done), inside, "c" .. key)
 end
 
 -- The quests in one place (`where`): each chain of two or more of them first, by name, then the
@@ -747,7 +763,7 @@ local function DungeonRows(mapID, byDungeon, nest)
         if na == nb then return a < b end
         return na < nb
     end)
-    local found, total, going = Tally(SetOf(all))
+    local found, total, going, done = Tally(SetOf(all))
     if Unlisted(found, total) then return {} end
     local key, searching = DungeonKey(mapID), filter ~= ""
     local label = #dungeons == 1 and DungeonName(dungeons[1]) or L.QUESTS_DUNGEONS
@@ -760,7 +776,7 @@ local function DungeonRows(mapID, byDungeon, nest)
         end
         for _, dungeon in ipairs(dungeons) do
             local ids, dkey, name = byDungeon[dungeon], DungeonKey(mapID, dungeon), DungeonName(dungeon)
-            local f, t, g = Tally(SetOf(ids))
+            local f, t, g, d = Tally(SetOf(ids))
             local leaves = Whole(searching and Matches(name), function()
                 local rows = {}
                 if dungeonOpen[dkey] or Searched() then Leaves(ids, nest + 2, rows, dkey) end
@@ -768,7 +784,7 @@ local function DungeonRows(mapID, byDungeon, nest)
             end)
             if not Unlisted(f, t) and not (Filtering() and #leaves == 0) then
                 for _, row in ipairs(Rows(Counted({ kind = "dungeon", key = dkey, dungeon = dungeon, ids = ids, label = name,
-                    nest = nest + 1, open = #leaves > 0 }, f, t, g), leaves, "d" .. dkey)) do
+                    nest = nest + 1, open = #leaves > 0 }, f, t, g, d), leaves, "d" .. dkey)) do
                     table.insert(out, row)
                 end
             end
@@ -778,14 +794,14 @@ local function DungeonRows(mapID, byDungeon, nest)
     if Filtering() and #inside == 0 then return {} end
     return Rows(Counted({ kind = "dungeons", key = key, ids = all, label = label, nest = nest,
         dungeon = #dungeons == 1 and dungeons[1] or nil,
-        open = #inside > 0 }, found, total, going), inside, "d" .. key)
+        open = #inside > 0 }, found, total, going, done), inside, "d" .. key)
 end
 
 -- A zone's line, and under it when it is open its city's line, its dungeons' and raids' line or
 -- line, its chains' lines and its quests. A city's line opens on its own, and shows only while its
 -- zone is open.
 local function ZoneRows(mapID, nest)
-    local found, total, going = Tally(QuestsIn(mapID))
+    local found, total, going, done = Tally(QuestsIn(mapID))
     if Unlisted(found, total) then return {} end
     local open = openZones[mapID] == true
     local inside = Whole(filter ~= "" and Matches(C.MapName(mapID)), function()
@@ -803,13 +819,13 @@ local function ZoneRows(mapID, nest)
     end)
     if Filtering() and #inside == 0 then return {} end
     return Rows(Counted({ kind = "zone", mapID = mapID, label = C.MapName(mapID), nest = nest,
-        open = (open or Searched()) and #inside > 0 }, found, total, going), inside, "z" .. mapID)
+        open = (open or Searched()) and #inside > 0 }, found, total, going, done), inside, "z" .. mapID)
 end
 
 -- A sort's line in its section's banner (Mage, Cooking, Lunar Festival), or Place Unknown's.
 local function GroupRows(kind, key, label, ids)
     if not ids or #ids == 0 then return {} end
-    local found, total, going = Tally(SetOf(ids))
+    local found, total, going, done = Tally(SetOf(ids))
     if Unlisted(found, total) then return {} end
     local leaves = Whole(filter ~= "" and Matches(label), function()
         local out = {}
@@ -818,7 +834,7 @@ local function GroupRows(kind, key, label, ids)
     end)
     if Filtering() and #leaves == 0 then return {} end
     return Rows(Counted({ kind = kind, key = key, label = label, nest = 0, open = #leaves > 0 },
-        found, total, going), leaves, "g" .. key)
+        found, total, going, done), leaves, "g" .. key)
 end
 
 -- A section's quests, and the sorts it holds.
@@ -839,7 +855,7 @@ end
 
 local function SectionRows(section)
     local set, sorts = SectionSet(section.key)
-    local found, total, going = Tally(set)
+    local found, total, _, done = Tally(set)
     if total == 0 or Unlisted(found, total) then return {} end
     local searching = filter ~= ""
     local inside = AsLeft(searching and Matches(L[section.label]), function()
@@ -853,7 +869,7 @@ local function SectionRows(section)
     end)
     if searching and #inside == 0 then return {} end
     local rows = { { style = "banner", kind = "section", key = section.key, label = L[section.label],
-        count = found - going, found = found, total = total, open = #inside > 0 } }
+        count = done, found = found, total = total, open = #inside > 0 } }
     for _, row in ipairs(inside) do table.insert(rows, row) end
     return rows
 end
@@ -872,7 +888,7 @@ end
 local function ZoneBanner(key, label, zones)
     local set = {}
     for _, mapID in ipairs(zones) do QuestsIn(mapID, set) end
-    local found, total, going = Tally(set)
+    local found, total, _, done = Tally(set)
     if total == 0 or Unlisted(found, total) then return {} end
     local searching = filter ~= ""
     local inside = AsLeft(searching and Matches(label), function()
@@ -886,7 +902,7 @@ local function ZoneBanner(key, label, zones)
     end)
     if searching and #inside == 0 then return {} end
     local rows = { { style = "banner", kind = "section", key = key, label = label,
-        count = found - going, found = found, total = total, open = #inside > 0 } }
+        count = done, found = found, total = total, open = #inside > 0 } }
     for _, row in ipairs(inside) do table.insert(rows, row) end
     return rows
 end
@@ -908,7 +924,7 @@ local function BuildRows()
         local zones = ZonesOn(continent)
         local set = {}
         for _, mapID in ipairs(zones) do QuestsIn(mapID, set) end
-        local found, total, going = Tally(set)
+        local found, total, _, done = Tally(set)
         local rows = AsLeft(searching and Matches(C.MapName(continent)), function()
             local out = {}
             if searching or continentOpen[continent] then
@@ -920,7 +936,7 @@ local function BuildRows()
         end)
         if not Unlisted(found, total) and (not searching or #rows > 0) then
             table.insert(out, { style = "banner", kind = "continent", mapID = continent, label = C.MapName(continent),
-                count = found - going, found = found, total = total, open = #rows > 0 })
+                count = done, found = found, total = total, open = #rows > 0 })
             Add(rows)
         end
     end
@@ -1046,7 +1062,7 @@ end
 -- Unstarted Quests on, where the player chose to see everything. `now` asks the game: with the
 -- window shut, the tab's last refresh may predate the hand-in.
 local function Shows(id, moment, now)
-    return moment ~= "complete" or (now and CompletedNow or Completed)(id) or Unlocked()
+    return moment ~= "complete" or History.alternatives[id] or (now and History.IsCompleted or Completed)(id) or Unlocked()
 end
 
 -- Reads stored text only, so a row can ask it on every render.
@@ -1304,9 +1320,9 @@ local function Where(id)
 end
 
 local function Count(set)
-    local found, total, going = Tally(set)
-    if going > 0 then return L.QUESTS_FOUND_GOING_FMT:format(found - going, total, going) end
-    return L.QUESTS_FOUND_FMT:format(found, total)
+    local _, total, going, done = Tally(set)
+    if going > 0 then return L.QUESTS_FOUND_GOING_FMT:format(done, total, going) end
+    return L.QUESTS_FOUND_FMT:format(done, total)
 end
 
 -- What holds a selection, one level up the list, or nil for a banner: a quest's zone or sort, a
@@ -1638,7 +1654,6 @@ end
 
 function QuestsTab:Refresh(scrollToSelection)
     if not list then return end
-    ReadCompleted()
     ReadLog()
     local voicing = Voicing()
     if voicing ~= voicedFor then voicedSeen, voicedFor = {}, voicing end
@@ -1705,7 +1720,7 @@ end
 -- Whether this character has started `id`, asked now: what the tab last read may be from before
 -- the quest was handed in.
 local function StartedNow(id)
-    if CompletedNow(id) then return true end
+    if History.alternatives[id] or History.IsCompleted(id) then return true end
     if C_QuestLog and C_QuestLog.IsOnQuest then return C_QuestLog.IsOnQuest(id) and true or false end
     return GetQuestLogIndexByID ~= nil and (GetQuestLogIndexByID(id) or 0) > 0
 end
@@ -1733,7 +1748,7 @@ end
 --- shows though Started Only or Voiced Only leaves its row out; the list keeps its filters.
 function QuestsTab:Open(questID)
     if not C then return end
-    local quest = questID and Index().all[questID] and Quests()[questID]
+    local quest = questID and Index().all[questID] and (Quests()[questID] or {})
     if quest then
         selection = { quest = questID }
         local zone = KnownZones(quest)[1]
@@ -1779,7 +1794,21 @@ local function Visible()
     return QuestsTab.panel ~= nil and QuestsTab.panel:IsVisible()
 end
 
-local function OnEvent(_, event, a)
+local function HistoryChanged(ids)
+    local quests = Quests()
+    for id in pairs(ids) do
+        if not History.completed[id] and not History.alternatives[id] then
+            index, following, collapsed = nil, nil, nil
+        elseif index and IndexQuest(id, quests[id], true) then
+            following, collapsed = nil, nil
+        elseif not quests[id] then
+            Title(id, true)
+        end
+    end
+    if Visible() then QuestsTab:Refresh() end
+end
+
+local function OnEvent(_, event, a, success)
     a = VO.NotSecret(a)
     if event == "QUEST_DETAIL" then
         QuestsTab:Keep("accept", GetQuestText and VO.NotSecret(GetQuestText()), GetTitleText and VO.NotSecret(GetTitleText()))
@@ -1789,20 +1818,30 @@ local function OnEvent(_, event, a)
     elseif event == "QUEST_COMPLETE" then
         QuestsTab:Keep("complete", GetRewardText and VO.NotSecret(GetRewardText()), GetTitleText and VO.NotSecret(GetTitleText()))
     elseif event == "QUEST_TURNED_IN" then
-        if Visible() then QuestsTab:Refresh() end
+        collapsed = nil
+        History.TurnedIn(a)
+        History.Schedule()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        History.Schedule()
+    elseif event == "QUEST_QUERY_COMPLETE" then
+        History.Schedule()
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then
+        if event == "QUEST_REMOVED" then History.Schedule() end
         -- QUEST_LOG_UPDATE comes with every objective done, and in bursts: the list is drawn again
         -- once, a moment after the last, and only when the quests in the log have changed.
         if not QuestsTab.logPending and Visible() and C_Timer and C_Timer.After then
             QuestsTab.logPending = true
             C_Timer.After(0.3, function()
                 QuestsTab.logPending = false
+                collapsed = nil
                 if Visible() and ReadLog() then QuestsTab:Refresh() end
             end)
+        elseif not Visible() then
+            collapsed = nil
         end
     elseif event == "QUEST_DATA_LOAD_RESULT" then
         -- Titles arrive one by one: the list is drawn again once, a moment after the last.
-        if asked[a] and not QuestsTab.pending and Visible() and C_Timer and C_Timer.After then
+        if success ~= false and asked[a] and not QuestsTab.pending and Visible() and C_Timer and C_Timer.After then
             QuestsTab.pending = true
             C_Timer.After(0.3, function()
                 QuestsTab.pending = false
@@ -1816,6 +1855,10 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
+    local char = VO.Addon.db.char
+    char.QuestHistory = char.QuestHistory or {}
+    History.Start(char.QuestHistory, Quests(), AllowsAlternative, HistoryChanged)
+    History.EnterWorld()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,
         -- The first tab, before Zones (1) and Books (2).
@@ -1840,7 +1883,8 @@ function QuestsTab:Setup()
     })
     local frame = CreateFrame("Frame")
     for _, event in ipairs({ "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_TURNED_IN",
-        "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED" }) do
+        "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_QUERY_COMPLETE",
+        "PLAYER_ENTERING_WORLD" }) do
         pcall(frame.RegisterEvent, frame, event)
     end
     frame:SetScript("OnEvent", OnEvent)

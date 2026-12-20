@@ -1401,7 +1401,7 @@ end
 M.DeepCopy = DeepCopy
 
 -- Enough of AceDB for migrations to be testable: an existing saved table named `name`
--- is read the way AceDB reads it -- profiles.Default over the defaults, the first char
+-- is read the way AceDB reads it -- profiles.Default over the defaults, the chosen char
 -- entry over the char defaults, global as is -- and the db keeps a handle to it.
 local function Merge(base, over)
     local out = DeepCopy(base or {})
@@ -1435,7 +1435,7 @@ libs["AceDB-3.0"] = {
         local startName = M.StartProfile or "Default"
         sv.profiles[startName] = Merge(defaults.profile, sv.profiles[startName])
         sv.char = sv.char or {}
-        local charKey = next(sv.char) or "Tester - Realm"
+        local charKey = M.StartCharacter or next(sv.char) or "Tester - Realm"
         sv.char[charKey] = Merge(defaults.char, sv.char[charKey])
         sv.global = sv.global or {}
         local db = { profile = sv.profiles[startName], char = sv.char[charKey], global = sv.global, sv = sv,

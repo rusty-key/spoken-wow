@@ -1926,20 +1926,38 @@ Two generated files feed it, both committed so the addon never needs a database:
   text; where givers' texts differ, the one most of the moment's lines have, ties to the first in
   the corpus; ignored lines, and the quests the hand corrections `remove`, are left out. About 3.3 MB, parsed at every login on those clients.
 
-The tab lists only the quests this character's race and class may take. A quest is found once
-the client says it is completed (`C_QuestLog.GetAllCompletedQuestIDs`, else
-`GetQuestsCompleted`, else `IsQuestFlaggedCompleted` one at a time) or while it is in the quest
-log (`C_QuestLog.GetInfo` where the client has it, else `GetQuestLogTitle`; where a collapsed
-header hides some, `C_QuestLog.IsOnQuest` for each quest). A quest in the log and not completed
-is in progress: the gossip window's quest mark before its title, and the mark and "In progress"
-after where it is on its page; zone and group counts include it, and a page's count says how many of them
-are in progress. The list follows the log while it is open (`QUEST_LOG_UPDATE`,
-`QUEST_ACCEPTED`, `QUEST_REMOVED`, drawn again once a burst is over and only when the log's
-quests changed). The rest are locked unless Unlock Unstarted Quests is on, which Spoken's page
-shows in its Compendium section. The filter menu holds Started Only, on until it is turned off (`FoundOnly` unset reads as on; the setting is the account's), and Voiced Only, which leaves
-out the quests no voice pack has the offer, the progress or the hand-in of, with any line or banner left with nothing, and counts
-only what it lists. That switch and both filters are kept in
-`SpokenQuestsSettings.global.Compendium`.
+Search by quest name or exact quest ID. Completed quests are listed even when Spoken's catalogue
+does not have them. Entries without place data appear under Other → Place Unknown. Names can
+come from the game, a pack, or the optional quest database. Until a name is available, search by
+ID. A quest can be found with no text or recording.
+
+`QuestHistory.lua` reads `C_QuestLog.GetAllCompletedQuestIDs` after entering the world and
+supports the legacy `GetQuestsCompleted` and `QueryQuestsCompleted` APIs. `QUEST_TURNED_IN`
+records the ID immediately. Delayed refreshes also pick up completion flags the client sends
+later. The historical scan processes IDs in batches and adds them to
+`SpokenQuestsSettings.char[character].QuestHistory`. Empty or partial snapshots do not erase
+saved entries. When only `IsQuestFlaggedCompleted` exists, Spoken can check IDs it already knows.
+Quests omitted entirely by the client, including old repeatable quests whose flags were reset,
+cannot be recovered from native history. The API can also report flags the game awarded without
+a separate turn-in.
+
+With [QuestieDB](https://github.com/Questie/QuestieDB/blob/master/docs/api.md) enabled,
+Spoken asks `GetLibQuestieDB(6, addonName)` for the active client's quest data. Both quests
+must list each other in `Quest.exclusiveTo`, be one-time quests, and the alternative must
+match the character's race and class. A prerequisite, follow-up, or one-way lockout alone
+never reveals a quest. Only actual completions reveal alternatives. Their offer, progress,
+and hand-in can play without adding to the character's completion count.
+
+Spoken rebuilds alternatives from saved completions in batches on login and checks new
+turn-ins as they arrive. When QuestieDB supports correction notifications (contract 7),
+quest corrections also refresh the choices. On contract 6, reload to pick up later corrections.
+Without a compatible QuestieDB, completed quests remain searchable and playable, and Spoken
+does not automatically unlock alternatives. Questie itself is optional.
+
+The catalogue is filtered by character race and class. Quests in the current log show as in
+progress until completed. Started Only also shows revealed alternatives. Unlock Unstarted Quests
+opens the remaining entries. Voiced Only keeps entries with at least one recording in the
+installed packs. Those settings live in `SpokenQuestsSettings.global.Compendium`.
 
 The list is the Compendium's banners and lines. Its top level is a banner for each continent, holding a line
 for each zone with quests (a city a line inside its zone's); an Other Lands banner holding
@@ -2034,9 +2052,9 @@ Another addon plays a quest through Spoken's `HasStory`, `PlayStory`, `IsPlaying
 `VoiceOver.QuestsTab`, whose methods are not frozen. The tab registers the teller as it is added;
 `StoryClip` in `UI/QuestsTab.lua` builds the clip: what shift-click on the quest's row would queue,
 the first part shown that a pack voices, with Quests on, for a quest whose page shows its words
-(`QuestsTab:Has`: this character may take it, and it is started or Unlock Unstarted Quests is on).
-The hand-in counts once the game says the quest is completed, asked then rather than read from the
-tab's last refresh. Every part a pack voices is the story's to `IsPlayingStory` and `StopStory`, so a
+(`QuestsTab:Has`: it is started, is a revealed choice, or Unlock Unstarted Quests is on).
+The hand-in is available for completed quests and revealed alternatives. Every part a pack
+voices is the story's to `IsPlayingStory` and `StopStory`, so a
 part played from the page counts too.
 
 Open in Azeroth's Compendium (`UI/OpenInCompendium.lua`) is Spoken Places' lore-page button for
