@@ -1,8 +1,9 @@
--- With Toggle Sound Key Mutes Spoken on, the game's Toggle Sound key (Ctrl+S) silences Spoken
--- too, and the next press brings it back. Off by default. Run with `make test-player`.
+-- With Mute With the Game's Sound on, switching the game's Sound Effects off silences Spoken too,
+-- by the Toggle Sound key (Ctrl+S) or in the game's settings, and switching them on brings it
+-- back. Off by default. Run with `make test-player`.
 --
--- The key switches effects, ambience and dialog off and leaves Master alone, which is where
--- Spoken speaks by default: a player who pressed it to silence the game still heard every line.
+-- The switch leaves Master alone, which is where Spoken speaks by default: a player who
+-- silenced the game still heard every line.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
 local stub = require("wow_client_stub")
@@ -70,6 +71,27 @@ Expect("Ctrl+S mid-line, the game's dialogue stays off", world.cvars.Sound_Enabl
 Press()
 Expect("...until it is pressed again", world.cvars.Sound_EnableDialog, "1")
 Clear()
+
+---------------------------------------------------------------- the switch, not the key
+-- A player who rebound the key, or switches Sound Effects in the game's Sound settings.
+_G.SetCVar("Sound_EnableSFX", 0)
+Expect("Sound Effects switched off in the game's settings mutes Spoken", Q:IsMuted(), true)
+_G.SetCVar("Sound_EnableSFX", 1)
+Expect("...and switched on again brings Spoken back", Q:IsMuted(), false)
+
+audio.MuteWithToggleSound = false
+_G.SetCVar("Sound_EnableSFX", 0)
+Expect("off, the switch leaves Spoken speaking", Q:IsMuted(), false)
+_G.SetCVar("Sound_EnableSFX", 1)
+audio.MuteWithToggleSound = true
+
+audio.MuteWithToggleSound = false
+_G.SetCVar("Sound_EnableSFX", 0)
+audio.MuteWithToggleSound = true
+Q:FollowGameSound()
+Expect("turned on while the game's sound is off, Spoken is muted at once", Q:IsMuted(), true)
+_G.SetCVar("Sound_EnableSFX", 1)
+Expect("...and comes back with it", Q:IsMuted(), false)
 
 ---------------------------------------------------------------- all sound off
 world.cvars.Sound_EnableAllSound = "0"

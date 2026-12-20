@@ -1279,21 +1279,36 @@ function SoundQueue:ToggleMuted()
     return self:SetMuted(not self:IsMuted())
 end
 
--- The game's Toggle Sound key (Ctrl+S) switches effects, ambience and dialog and leaves Master,
--- where Spoken speaks by default: a player who pressed it to silence the game still heard every
--- line. Only a mute the key took is lifted by it, so one the player set stays. It is lifted with
--- the setting off too: a player who updated while muted by the key has no other way back.
+-- The game's sound is switched off at Sound Effects, which leaves Master on, where Spoken speaks
+-- by default: a player who silenced the game still heard every line. The switch is followed
+-- rather than the Toggle Sound key, as players rebind the key, flip the switch in the game's
+-- Sound settings, and hit Ctrl+S by accident with Ctrl as a modifier. Only a mute this took is
+-- lifted by it, so one the player set stays. It is lifted with the setting off too: a player
+-- who turned the setting off while muted this way has no other way back.
+function SoundQueue:FollowGameSound()
+    if not Addon.db or SoundUtils:IsMutedByPlayer("SFX") then return end
+    if GetCVar("Sound_EnableSFX") == "0" then
+        if Addon.db.profile.Audio.MuteWithToggleSound and self:SetMuted(true) then
+            Addon.db.char.MutedWithGameSound = true
+        end
+    elseif Addon.db.char.MutedWithGameSound then
+        self:SetMuted(false)
+    end
+end
+
+local gameSound = CreateFrame("Frame")
+gameSound:RegisterEvent("CVAR_UPDATE")
+gameSound:SetScript("OnEvent", function(_, _, name)
+    if type(name) == "string" and string.lower(name) == "sound_enablesfx" then
+        SoundQueue:FollowGameSound()
+    end
+end)
+
+-- The key switches dialog with the rest, so a Dialog mute Spoken holds is the player's now, and
+-- lifting it when the line ends would switch their NPC voices back on.
 if Sound_ToggleSound then
     hooksecurefunc("Sound_ToggleSound", function()
-        if GetCVar("Sound_EnableAllSound") == "0" or not Addon.db then return end
-        SoundUtils:ReleaseChannels()
-        if GetCVar("Sound_EnableSFX") == "0" then
-            if Addon.db.profile.Audio.MuteWithToggleSound and SoundQueue:SetMuted(true) then
-                Addon.db.char.MutedWithGameSound = true
-            end
-        elseif Addon.db.char.MutedWithGameSound then
-            SoundQueue:SetMuted(false)
-        end
+        if GetCVar("Sound_EnableAllSound") ~= "0" then SoundUtils:ReleaseChannels() end
     end)
 end
 

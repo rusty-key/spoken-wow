@@ -736,13 +736,6 @@ local function Build()
             Bind(name, key)
         end, L.OPT_KEY_SET_TIP, { press = L.OPT_KEY_PRESS })
     end
-    layout:Checkbox(L.OPT_MUTE_WITH_TOGGLE_SOUND, L.OPT_MUTE_WITH_TOGGLE_SOUND_TIP,
-        function() return audio().MuteWithToggleSound end,
-        function(v)
-            audio().MuteWithToggleSound = v
-            -- The key's mute would outlast the setting until the key was pressed again.
-            if not v and Addon.db.char.MutedWithGameSound then SoundQueue:SetMuted(false) end
-        end)
     if Settings.KEYBINDINGS_CATEGORY_ID then
         layout:Button(L.OPT_KEYS_SET, 160, function()
             pcall(Settings.OpenToCategory, Settings.KEYBINDINGS_CATEGORY_ID)
@@ -927,6 +920,14 @@ local function Build()
             function(v) audio().KeepTalkingInBackground = v end,
             function() BackgroundSound:Sync() end)
     end
+    layout:Checkbox(L.OPT_MUTE_WITH_GAME_SOUND, L.OPT_MUTE_WITH_GAME_SOUND_TIP,
+        function() return audio().MuteWithToggleSound end,
+        function(v)
+            audio().MuteWithToggleSound = v
+            -- The mute would otherwise outlast the setting until the game's sound came back.
+            if not v and Addon.db.char.MutedWithGameSound then SoundQueue:SetMuted(false) end
+            SoundQueue:FollowGameSound()
+        end)
 
     -- Each sound's level under Turn Other Sounds Down. A section of its own rather than indented
     -- under its switch: an indented slider starts its bar out of line with every other control.
