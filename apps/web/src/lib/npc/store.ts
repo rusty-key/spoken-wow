@@ -45,6 +45,8 @@ export type NpcResolution = {
   resolvedBy: string | null;
   /** Bracketed. Every read carries it; optional because tests build a resolution by hand. */
   direction?: string | null;
+  /** Its English name, where listResolutions read it. */
+  englishName?: string | null;
   updatedAt: string;
 };
 
@@ -307,7 +309,11 @@ export async function getResolutions(
  */
 export async function listResolutions(lang: Lang = BASE_LANG): Promise<NpcResolution[]> {
   const { rows } = await db().query<NpcResolution>(
-    `select ${columnsIn("$1")} from "npc" n order by n."npcId", n."npcKind"`,
+    `select ${columnsIn("$1")},
+            (select e."name" from "entity_name" e
+              where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
+                and e."lang" = '${BASE_LANG}') as "englishName"
+       from "npc" n order by n."npcId", n."npcKind"`,
     [lang],
   );
   return rows;

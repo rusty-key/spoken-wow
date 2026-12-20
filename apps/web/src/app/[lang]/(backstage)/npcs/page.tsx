@@ -63,11 +63,15 @@ export default async function Page({
     bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     direction: row.direction ?? null,
     languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
+    englishName: row.englishName ?? null,
   }));
-  const view = pageOfNpcs(all, roster, filtersOf((name) => {
+  // A maintainer who is not the admin comes here for the names their language still lacks.
+  const defaultName = renames && !admin ? "other" : undefined;
+  const filters = filtersOf((name) => {
     const value = search[name];
     return Array.isArray(value) ? value[0] : value;
-  }));
+  }, defaultName);
+  const view = pageOfNpcs(all, roster, filters, lang);
 
   return (
     <main className="pt-6 pb-24">
@@ -99,6 +103,8 @@ export default async function Page({
             all={all.length}
             page={view.page}
             pages={view.pages}
+            unnamed={view.unnamed}
+            defaultName={defaultName}
             roster={roster.data}
             readOnly={!admin}
             renames={renames}
