@@ -49,8 +49,6 @@ export function fishSpeaker(options: FishOptions & { settings: FishSettings }): 
   return {
     provider: "fish",
     modelId: settings.model,
-    // fish.audio takes no seed, so there is nothing to hold steady.
-    seedStrategy: "none",
 
     async voices(lang: Lang): Promise<Voices> {
       const references = await listReferences(lang);

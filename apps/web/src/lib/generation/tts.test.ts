@@ -27,7 +27,6 @@ const REQUEST = {
   text: "Hmm. The mines are not safe.",
   modelId: "eleven_multilingual_v2",
   voiceSettings: { ...SETTINGS },
-  seed: 1163733943,
 };
 
 /** An alignment of `text`, each character 0.1s after the one before. */
@@ -73,7 +72,6 @@ describe("buildPayload", () => {
       text: "Hmm. The mines are not safe.",
       model_id: "eleven_multilingual_v2",
       voice_settings: SETTINGS,
-      seed: 1163733943,
     });
   });
 
@@ -133,10 +131,9 @@ describe("buildPayload", () => {
     ]);
   });
 
-  // Python omits the key entirely when the strategy is "none"; sending null would be a value
-  // ElevenLabs has to interpret rather than a field it never sees.
-  it("omits the seed rather than sending null", () => {
-    expect(buildPayload({ ...REQUEST, seed: null })).not.toHaveProperty("seed");
+  // A fixed seed made every regeneration of a line repeat the same take, a looping one included.
+  it("sends no seed", () => {
+    expect(buildPayload(REQUEST)).not.toHaveProperty("seed");
   });
 
   it("does not set an output format, so both sides take the API's default", () => {
@@ -318,7 +315,6 @@ const base = {
   ],
   modelId: "eleven_v3",
   stability: 0.5,
-  seed: null,
   dictionary: null,
 };
 
@@ -337,9 +333,8 @@ describe("buildDialoguePayload", () => {
     expect(buildDialoguePayload(base).settings).toEqual({ stability: 0.5 });
   });
 
-  it("omits the seed when there is none, matching buildPayload", () => {
-    expect("seed" in buildDialoguePayload(base)).toBe(false);
-    expect(buildDialoguePayload({ ...base, seed: 7 }).seed).toBe(7);
+  it("sends no seed, matching buildPayload", () => {
+    expect(buildDialoguePayload(base)).not.toHaveProperty("seed");
   });
 
   it("carries a pronunciation dictionary with its version pinned", () => {

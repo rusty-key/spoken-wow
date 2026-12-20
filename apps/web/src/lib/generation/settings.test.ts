@@ -13,7 +13,6 @@ const VALID = {
     style: 0,
     use_speaker_boost: true,
   },
-  seedStrategy: "npc",
   raceTags: { dwarf: "[Scottish accent]" },
 };
 
@@ -123,10 +122,9 @@ describe("validateConfig", () => {
     }
   });
 
-  it("refuses a seed strategy nothing implements", () => {
-    expect(() => validateConfig({ ...VALID, seedStrategy: "per-line" })).toThrow(
-      /unknown seed strategy/,
-    );
+  // Saved preferences still carry the setting that was removed; they must keep reading.
+  it("ignores a seed strategy", () => {
+    expect(validateConfig({ ...VALID, seedStrategy: "npc" })).toEqual(VALID);
   });
 
   it("refuses an empty or missing model id", () => {
@@ -146,7 +144,7 @@ describe("validateConfig", () => {
   });
 
   it("refuses a body with no voiceSettings", () => {
-    expect(() => validateConfig({ modelId: "m", seedStrategy: "npc" })).toThrow(/voiceSettings/);
+    expect(() => validateConfig({ modelId: "m" })).toThrow(/voiceSettings/);
   });
 
   // Anything the form does not send is dropped rather than carried into the database, where
@@ -250,14 +248,13 @@ describe("writeRaceTags", () => {
   it("leaves the rest of an existing row alone", async () => {
     await writeRaceTags({}, null);
     await asSystem.query(
-      `update "generation_setting" set "modelId" = 'eleven_flash_v2_5', "seedStrategy" = 'none' where "teamId" = (select "id" from "team" where "slug" = 'english')`,
+      `update "generation_setting" set "modelId" = 'eleven_flash_v2_5' where "teamId" = (select "id" from "team" where "slug" = 'english')`,
     );
 
     await writeRaceTags({ orc: "[gruff]" }, null);
 
     const settings = await readSettings();
     expect(settings.config.modelId).toBe("eleven_flash_v2_5");
-    expect(settings.config.seedStrategy).toBe("none");
     expect(settings.config.raceTags).toEqual({ orc: "[gruff]" });
   });
 
