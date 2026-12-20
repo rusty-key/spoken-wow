@@ -89,6 +89,16 @@ describe("a preference", () => {
     });
   });
 
+  // The previous release refuses ElevenLabs settings without one, and reads the defaults instead.
+  it("saves a seed strategy the previous release can read", async () => {
+    await writeGenerationSettings(USER, { elevenlabs: ELEVEN, fish: FISH });
+    const { rows } = await db().query<{ elevenlabs: Record<string, unknown> }>(
+      `select "elevenlabs" from "generation_preference" where "userId" = $1`,
+      [USER],
+    );
+    expect(rows[0].elevenlabs.seedStrategy).toBe("none");
+  });
+
   it("activates a provider in one language only", async () => {
     await writeProvider(USER, "deDE", "elevenlabs");
     expect((await readPreference(USER, "deDE")).provider).toBe("elevenlabs");
