@@ -913,12 +913,39 @@ function DataModules:GetObjectName(type, id)
     end
 end
 
+local function QuestStem(id, moment)
+    return format("%d-%s", id, moment)
+end
+
+-- Voiced Only checks thousands of lines. Only build a speaker GUID and fill player tokens
+-- where a pack or the client's wording table can select a different file.
+function DataModules:HasQuestVariants(id, moment)
+    local stem = QuestStem(id, moment)
+    local own = GossipText and GossipText.QuestWordingLookup
+    if own and own[stem] then return true end
+    for _, module in self:GetModules() do
+        local words = TextLookup(module, "QuestWordingLookup")
+        if (words and words[stem])
+            or (module.QuestFileLookupByNPCID and module.QuestFileLookupByNPCID[stem])
+            or (module.QuestFileLookupByObjectID and module.QuestFileLookupByObjectID[stem])
+            or (module.QuestFileLookupByNPCBody and module.QuestFileLookupByNPCBody[stem])
+            or (module.QuestFileLookupByNPCSex and module.QuestFileLookupByNPCSex[stem]) then
+            return true
+        end
+    end
+    return false
+end
+
 --- A quest moment's file: `{questID}-{event}`, or, where the moment has more than one wording
 --- in the client's language, the wording the screen shows, matched as gossip is and none below
 --- the floor. Text in another language cannot be compared to the screen, so a client with no
 --- wordings in its own plays the moment's file, as it always has.
 local function QuestFile(soundData, event)
-    local stem = format("%d-%s", soundData.questID, event)
+    local stem = QuestStem(soundData.questID, event)
+    -- The Compendium can display English for a quest whose window this client never saw.
+    if soundData.textLocale and soundData.textLocale ~= Language:GetClientLanguage() then
+        return stem
+    end
     -- An empty text is what a quest reader answers when it has none to give.
     local text = soundData.text ~= "" and soundData.text or nil
     local wordings = text and CollectTexts("QuestWordingLookup", stem, true, {})

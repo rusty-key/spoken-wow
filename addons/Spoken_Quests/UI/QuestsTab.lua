@@ -134,6 +134,7 @@ end
 
 -- Whether a voice pack has a part of a quest, as its page's Play finds one.
 local AnyVoiced
+local voicedSeen, voicedFor = {}, nil
 
 -- The words and titles kept in this client's language, by quest: { title, accept = { text, sex } ... }.
 -- None on an English client: the English shipped is what it would keep.
@@ -997,24 +998,13 @@ end
 local EVENTS = { accept = VO.Enums.SoundEvent.QuestAccept, progress = VO.Enums.SoundEvent.QuestProgress,
     complete = VO.Enums.SoundEvent.QuestComplete }
 
--- One part's words, in the client's language where its window was seen, or nil. A pack's words
--- first, so the page reads what Play says.
--- The words matching reads: a moment with several wordings resolves by them, never by a pack's.
-local function SeenText(id, moment)
-    local stored, seen = Stored(id, moment)
-    return stored and QuestsTab:Fill(stored), seen
-end
-
 -- A text pack's words in the Text Language come after a pack's own, as on the captions.
-local function PartText(id, moment)
-    local text, seen = SeenText(id, moment)
-    local soundData = { event = EVENTS[moment], questID = id, text = text }
-    VO.DataModules:PrepareSound(soundData)
+local function PartText(soundData)
     if soundData.packText then return QuestsTab:Fill(soundData.packText) end
     -- On Auto too, a window this client never showed leaves only the English, and the packs in its
     -- language carry the words of lines they have no recording of.
     local language, chosen = VO.Language:GetTextLanguage()
-    local unseen = text and not seen and not chosen and language ~= VO.Language.BASE
+    local unseen = soundData.text and not chosen and soundData.textLocale ~= language
     return VO.DataModules:TextPackText(soundData, unseen and language or nil) or soundData.text
 end
 
@@ -1031,6 +1021,7 @@ function QuestsTab:Keep(moment, text, title)
     end
     if type(text) == "string" and text ~= "" then
         kept[id][moment] = { text = Generalise(text, English(id)[moment]), sex = Sex() }
+        voicedSeen[id] = nil
     end
 end
 
@@ -1049,10 +1040,6 @@ local function Clips(id, moment)
         end
     end
     return out
-end
-
-local function Voiced(id, moment)
-    return VO.DataModules:PrepareSound({ event = EVENTS[moment], questID = id }) and true or false
 end
 
 -- The hand-in tells how a quest ends: it shows once the quest is completed, or with Unlock
@@ -1086,15 +1073,22 @@ local function SpeakerName(kind, speaker)
     return speaker and VO.DataModules:GetObjectName(kind, speaker) or nil
 end
 
--- What the player is given to play one moment of a quest, named and pictured for who says it.
-local function SoundData(id, moment, origin)
-    local Enums = VO.Enums
+-- A pack may have only this speaker's recording or only one wording.
+local function PartSound(id, moment)
     local kind, speaker = Speaker(id, moment)
-    local name = SpeakerName(kind, speaker) or Title(id)
-    local guid = speaker and Enums.GUID:CanHaveID(kind) and VO.Utils:MakeGUID(kind, speaker) or nil
-    return { event = EVENTS[moment], questID = id, title = Title(id), name = name, unitGUID = guid,
-        unitIsObjectOrItem = speaker ~= nil and not Enums.GUID:IsCreature(kind), text = SeenText(id, moment),
-        origin = origin }
+    local guid = speaker and VO.Enums.GUID:CanHaveID(kind) and VO.Utils:MakeGUID(kind, speaker) or nil
+    local stored, seen = Stored(id, moment)
+    return { event = EVENTS[moment], questID = id, unitGUID = guid, text = stored and QuestsTab:Fill(stored),
+        textLocale = seen and Locale() or VO.Language.BASE }, kind, speaker
+end
+
+local function SoundData(id, moment, origin)
+    local data, kind, speaker = PartSound(id, moment)
+    data.origin = origin
+    data.title = Title(id)
+    data.name = SpeakerName(kind, speaker) or data.title
+    data.unitIsObjectOrItem = speaker ~= nil and not VO.Enums.GUID:IsCreature(kind)
+    return data
 end
 
 -- Whether a voice pack has any of a quest (Voiced Only), and a quest played from its row
@@ -1103,21 +1097,24 @@ end
 local PLAY = {
     has = function(id)
         for _, moment in ipairs(MOMENTS) do
-            if Voiced(id, moment) then return true end
+            local soundData = VO.DataModules:HasQuestVariants(id, moment) and PartSound(id, moment)
+                or { event = EVENTS[moment], questID = id }
+            if VO.DataModules:PrepareSound(soundData) then return true end
         end
         return false
     end,
     -- One part, the first a pack voices: the parts are said at different times, not as one
     -- speech. Its words go with it, for the window to show. Nothing where a part of the quest is
     -- queued already: one part of a quest at a time.
-    -- `queued`: behind what the queue already holds, not played at once.
-    start = function(id, queued)
+    start = function(id)
         if #Clips(id) > 0 then return end
         for _, moment in ipairs(MOMENTS) do
-            if Shows(id, moment) and Voiced(id, moment) then
+            if Shows(id, moment) then
                 local soundData = SoundData(id, moment, "Azeroth's Compendium")
-                if queued then VO.Player:Enqueue(soundData, true) else VO.Player:PlayNow(soundData) end
-                return
+                if VO.DataModules:PrepareSound(soundData) then
+                    VO.Player:EnqueuePrepared(soundData, true)
+                    return
+                end
             end
         end
     end,
@@ -1225,9 +1222,8 @@ end
 
 -- Who says one moment, for its face: the creature SoundData names, else the object or item with
 -- the quest's item where an item offers it, else no one (the book).
-local function FaceSpeaker(id, moment)
+local function FaceSpeaker(id, moment, kind, speaker)
     local Enums = VO.Enums
-    local kind, speaker = Speaker(id, moment)
     local bullet = BULLETS[moment]
     if not speaker then return { bullet = bullet } end
     if Enums.GUID:IsCreature(kind) then
@@ -1244,9 +1240,10 @@ local function Parts(id)
     local parts = {}
     local reportsHidden = Spoken and Spoken.AreReportButtonsHidden and Spoken:AreReportButtonsHidden()
     for _, moment in ipairs(MOMENTS) do
-        local shows = Shows(id, moment)
-        local voiced = shows and Voiced(id, moment)
-        local text = shows and PartText(id, moment) or voiced and L.QUEST_PART_NO_TEXT
+        local soundData, kind, speaker
+        if Shows(id, moment) then soundData, kind, speaker = PartSound(id, moment) end
+        local voiced = soundData and VO.DataModules:PrepareSound(soundData)
+        local text = soundData and PartText(soundData) or voiced and L.QUEST_PART_NO_TEXT
         if text then
             local buttons = PartButtons(moment)
             local list = {}
@@ -1258,11 +1255,11 @@ local function Parts(id)
                 PaintPartPlay(buttons.play)
                 list = { buttons.report, buttons.play }
             end
-            local name, speaker = PartName(moment), SpeakerName(Speaker(id, moment))
+            local name, speakerName = PartName(moment), SpeakerName(kind, speaker)
             local face = PartFace(moment)
-            if face then face:SetSpeaker(FaceSpeaker(id, moment)) end
+            if face then face:SetSpeaker(FaceSpeaker(id, moment, kind, speaker)) end
             -- Who speaks is the heading, over which part it is: Description or Completion.
-            local who = face and speaker and speaker ~= "" and speaker or nil
+            local who = face and speakerName and speakerName ~= "" and speakerName or nil
             table.insert(parts, { heading = who or name, text = text, buttons = list, face = face,
                 caption = who and name or nil })
         end
@@ -1270,12 +1267,8 @@ local function Parts(id)
     return #parts > 0 and parts or nil
 end
 
--- Asked once while the packs and the voice languages stay as they are: Voiced Only asks it of every
--- quest under every banner, on every keystroke of a search. A pack loading, or a language chosen on
--- Spoken's page, voices other quests and asks again (Voicing).
-local voicedSeen, voicedFor = {}, nil
-
--- What decides which quests a pack voices: the packs loaded and the languages a line is looked up in.
+-- Reuse Voiced Only across searches until a pack loads or the player changes voices.
+-- A new wording invalidates only its quest.
 local function Voicing()
     local packs = 0
     for _ in VO.DataModules:GetModules() do packs = packs + 1 end
@@ -1528,7 +1521,7 @@ end
 
 local function OnClick(row)
     if row.kind == "quest" and IsShiftKeyDown and IsShiftKeyDown() then
-        PLAY.start(row.quest, true)
+        PLAY.start(row.quest)
         return
     end
     if row.kind == "quest" then

@@ -2,6 +2,11 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
+## Unreleased
+
+- **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**
+  *([anon1231823](https://github.com/anon1231823))*
+
 ## 3.15.0 — 2026-12-17
 
 - **Voice Only shows playback buttons, as the subtitles do, while a line plays.** Drag them anywhere,

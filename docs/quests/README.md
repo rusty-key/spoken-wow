@@ -2014,9 +2014,15 @@ not: the site's report page takes a line with no recording) and its Play (where 
 it) at the right on the face's middle. A creature the client has not cached
 shows the book until it has, one never cached or no one known keeps the book, and an object or
 an item shows the quest's item, else a posted notice. Shift-click on a quest's row hands its first part
-shown that a pack voices (its accept line, then its progress, then its complete line) to `Player:Enqueue`, behind
-what the queue holds, and leaves the selection and the page as they were; a line already queued
-is not queued again. The page shown with no quest chosen says so.
+shown that a pack voices (offer, progress, then hand-in) to `Player:EnqueuePrepared` behind
+what the queue holds. It leaves the selection and page as they were and skips a quest already queued.
+The page shown with no quest chosen says so.
+
+Play, shift-click and Voiced Only use the installed packs for the part's speaker and wording.
+A pack update can add, replace or remove a recording even for a quest completed years ago.
+After a reload the tab checks availability again as needed. Where a line has several wordings,
+the text the client showed picks the recording. If a translated client has only English text
+to display, the tab asks for the default recording.
 
 A zone's, city's, continent's or dungeon's page has no words of its own: its count under the title,
 and the faction's seal. Its story is on the Places tab.
