@@ -13,7 +13,7 @@ import { viewerOf } from "@/lib/grants/store";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
-import { aiAllowedIn } from "@/lib/teams/kind";
+import { aiAllowedIn, canHere } from "@/lib/teams/kind";
 import { uiText } from "@/lib/ui-text";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -43,7 +43,7 @@ export default async function Page({
   const viewer = await viewerOf(session);
   // English's own direction is the global one, which only the admin sets.
   const ownDirections = lang !== BASE_LANG && can(viewer, "configure", lang);
-  const renames = can(viewer, "text", lang);
+  const renames = await canHere(viewer, "text", lang);
   if (!admin && !ownDirections && !renames) notFound();
 
   const tab = admin && (await searchParams).tab === "types" ? "types" : "npcs";

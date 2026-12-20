@@ -181,7 +181,9 @@ describe("POST /api/npcs", () => {
     admin = false;
     maintains = ["ptBR"];
 
-    expect((await POST(post({ npcKind: "creature", npcId, npcName: "Guarda" }, "ptBR"))).status).toBe(200);
+    const renamed = await POST(post({ npcKind: "creature", npcId, npcName: "Guarda" }, "ptBR"));
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).resolution.npcName).toBe("Guarda");
     expect((await POST(post({ npcKind: "creature", npcId, npcName: "Wache" }, "deDE"))).status).toBe(403);
     expect((await POST(post({ npcKind: "creature", npcId, npcName: "Guarda", race: "human" }, "ptBR"))).status).toBe(403);
     expect((await POST(post({ npcKind: "creature", npcId }, "ptBR"))).status).toBe(403);

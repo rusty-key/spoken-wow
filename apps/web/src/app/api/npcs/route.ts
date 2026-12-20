@@ -3,9 +3,9 @@
  * page's language (`?lang=`, English when absent). /npcs and the triage queue
  * (api/contributions/npc) both post here.
  *
- * A name alone is the language's text maintainers' too: it is that language's text, as a quest's
- * title is. The voice is admin only: the answer is the same in every language and picks the voice
- * of every line the NPC speaks, so no language's moderator decides it for the others. Refused when the roster has
+ * A name alone may also come from the language's text maintainers: it is that language's text.
+ * The voice is admin only: the answer is the same in every language and picks the voice of every
+ * line the NPC speaks, so no language's moderator decides it for the others. Refused when the roster has
  * no place for it -- a type it does not have, a gender a genderless type cannot have, a flavor
  * the type is not voiced in -- because such an answer would voice nothing.
  *
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
   }
 
   if (npcName) await renameNpc(npcKind, npcId, npcName, session.user.id, lang);
-  if (renameOnly) return Response.json({ resolution: await getResolution(npcKind, npcId) });
+  if (renameOnly) return Response.json({ resolution: await getResolution(npcKind, npcId, lang) });
 
   const row = await upsertResolution({
     npcKind,
@@ -122,5 +122,6 @@ export async function POST(request: Request) {
     },
   });
 
-  return Response.json({ resolution: row });
+  // Read again for the name in the page's language, which is the one the editor shows.
+  return Response.json({ resolution: await getResolution(npcKind, npcId, lang) });
 }

@@ -57,10 +57,11 @@ const columnsIn = (lang: string) => `n."npcKind", n."npcId", ${nameIn(lang)} as 
 
 const COLUMNS = columnsIn(`'${BASE_LANG}'`);
 
-export async function getResolution(kind: NpcRowKind, npcId: number): Promise<NpcResolution | null> {
+/** Named in `lang` where it has a name there, else in English. */
+export async function getResolution(kind: NpcRowKind, npcId: number, lang: Lang = BASE_LANG): Promise<NpcResolution | null> {
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n where n."npcKind" = $1 and n."npcId" = $2`,
-    [kind, npcId],
+    `select ${columnsIn("$3")} from "npc" n where n."npcKind" = $1 and n."npcId" = $2`,
+    [kind, npcId, lang],
   );
   return rows[0] ?? null;
 }
