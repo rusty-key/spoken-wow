@@ -10,7 +10,10 @@ import shutil
 
 import pytest
 
-from tts_cli.build import DEVELOPER_LIST, GOSSIP_TEXT_TABLES, build_module, icon_source
+from tts_cli.build import DEVELOPER_LIST, GOSSIP_LOOKUP_TABLES, build_module, icon_source
+from tts_cli.factions import pack_stems
+from tts_cli.store import stored_files
+from tts_cli.voice_files import stored_stems, with_voice_files
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -551,7 +554,7 @@ def test_locale_text_without_a_language_is_refused(tmp_path):
         build_module(CORPUS, store, str(tmp_path / "dist"), "Mod", locale_text=MX_TEXT)
 
 
-GOSSIP_TEXT_FILES = tuple(name + ".lua" for name in GOSSIP_TEXT_TABLES)
+GOSSIP_LOOKUP_FILES = tuple(name + ".lua" for name in GOSSIP_LOOKUP_TABLES)
 
 
 @pytest.mark.parametrize("stored, include, carried", [
@@ -561,16 +564,31 @@ GOSSIP_TEXT_FILES = tuple(name + ".lua" for name in GOSSIP_TEXT_TABLES)
     ("gossip/abc123.ogg", {"gossip/abc123"}, True),  # Gossip
     ("gossip/abc123.ogg", {"quests/5-accept", "gossip/abc123"}, True),
 ])
-def test_only_a_pack_with_gossip_audio_carries_the_gossip_text_tables(tmp_path, stored, include,
-                                                                     carried):
+def test_only_a_pack_with_gossip_audio_carries_the_gossip_lookup_tables(tmp_path, stored, include, carried):
     # A pack without gossip audio would only pay to parse them.
     build_module(CORPUS, _store(tmp_path, stored), str(tmp_path / "dist"), "Mod", include=include)
 
     toc = _toc(tmp_path)
-    for name in GOSSIP_TEXT_FILES:
+    for name in GOSSIP_LOOKUP_FILES:
         assert (f"generated\\{name}" in toc) is carried
     assert "generated\\quest_id_lookups.lua" in toc
     assert "generated\\npc_body_gossip_file_lookups.lua" in toc
+
+
+def test_gossip_pack_ships_a_replacement_with_its_original_lookup_key(tmp_path):
+    store = _store(tmp_path, "gossip/abc123.ogg", "gossip/abc123-guard.ogg")
+    line = dict(CORPUS["lines"][1], voice="human-male-standard")
+    corpus = with_voice_files({
+        "lines": [line],
+        "npcs": [{"npcType": "creature", "npcId": 68, "voice": "guard"}],
+    }, stored_stems(stored_files(store)))
+    build_module(corpus, store, str(tmp_path / "dist"), "Mod",
+                 include=pack_stems(corpus, {}, "gossip"))
+    table = _generated(tmp_path, "npc_gossip_voice_lookups.lua")
+    assert "Mod.GossipFileLookupByNPCID" in table
+    assert '["abc123"] = "abc123-guard"' in table
+    assert '["abc123-guard"]' in _sound_length_table(tmp_path)
+    assert (tmp_path / "dist/Mod/generated/sounds/gossip/abc123-guard.ogg").is_file()
 
 
 def test_a_language_s_pack_names_its_speakers_in_its_own_language(tmp_path):

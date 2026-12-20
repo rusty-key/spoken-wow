@@ -53,9 +53,10 @@ pack calls into it.
    The other languages' words cannot match the screen's, so there an NPC with one line plays it,
    and an NPC with several plays one only where it clears the floor; otherwise nothing plays and
    the window offers Contribute.
-4. `PrepareSound` finds the file in the voice language, then the fallback language, trying the
-   line's aliases and the player's `m-` or `f-` variant, and applies the Thrall recording if
-   that setting is on.
+4. `PrepareSound` finds the file in the voice language, then the fallback language. Within
+   each voice, the pack's recording for the specific NPC or object takes precedence over
+   the line's original recording and its aliases. It tries the player's `m-` or `f-` variant
+   and applies the Thrall recording if that setting is on.
 5. The line is queued on the `gossip` source with priority `low`. A greeting waits for the
    NPC's own greeting to finish where NPC Voice Before Reading is on. With DialogueUI's window up,
    the read waits until the window is fully shown.
@@ -63,6 +64,9 @@ pack calls into it.
 When the player picks an option, the next page is read whatever Read Greetings says: the
 once-per settings hold back only the greeting an NPC opens with. The page is labelled with the
 option picked.
+
+After a pack update and reload, Listen and automatic playback use the updated recording.
+Listen can replay an already-heard greeting even when Read Greetings limits automatic playback.
 
 ## Settings
 

@@ -239,6 +239,7 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     """
     gossip_by_id = {"creature": {}, "gameobject": {}}
     gossip_by_name = {"creature": {}, "gameobject": {}}
+    gossip_voices = {"creature": {}, "gameobject": {}}
     questlog = {"creature": {}, "gameobject": {}, "item": {}}
     names = {"creature": {}, "gameobject": {}, "item": {}}
     quest_ids = {}
@@ -325,6 +326,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
                 sex_of[line["npcId"]] = GENDER_SEX[npc["gender"]]
                 if npc.get("race"):
                     bodies_of[line["npcId"]] = {body_name(npc["race"], npc["gender"]): True}
+            if voice and not line.get("npcBody"):
+                gossip_voices[kind].setdefault(line["npcId"], {})[own] = digest
             gossip_by_id[kind].setdefault(line["npcId"], {})[text] = digest
             # Same-named NPCs of different voices share one entry here, so it names the line's
             # own file, never a voice's that only some of them speak.
@@ -369,6 +372,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         "item_name_lookups": ("ItemNameLookupByItemID", names["item"]),
         "followup_lookups": ("FollowupLookup", followup),
         "npc_quest_file_lookups": ("QuestFileLookupByNPCID", quest_files["creature"]),
+        "npc_gossip_voice_lookups": ("GossipFileLookupByNPCID", gossip_voices["creature"]),
+        "object_gossip_voice_lookups": ("GossipFileLookupByObjectID", gossip_voices["gameobject"]),
         "quest_wording_lookups": ("QuestWordingLookup", wordings),
         "object_quest_file_lookups": ("QuestFileLookupByObjectID", quest_files["gameobject"]),
         "npc_sex_gossip_file_lookups": ("GossipFileLookupByNPCSex", gossip_by_sex),
@@ -385,8 +390,9 @@ def build_tables(corpus: dict, ignored=()) -> dict:
 
 #: Every entry names gossip audio, directly or through GossipAliases, so only a pack holding
 #: gossip carries these. The body and sex tables stay in every pack: quest lines read them too.
-GOSSIP_TEXT_TABLES = ("npc_gossip_file_lookups", "object_gossip_file_lookups",
-                      "npc_name_gossip_file_lookups", "object_name_gossip_file_lookups")
+GOSSIP_LOOKUP_TABLES = ("npc_gossip_file_lookups", "object_gossip_file_lookups",
+                        "npc_name_gossip_file_lookups", "object_name_gossip_file_lookups",
+                        "npc_gossip_voice_lookups", "object_gossip_voice_lookups")
 
 
 def carries_gossip(include) -> bool:
@@ -529,7 +535,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `include` is a set of store-relative stems ('quests/5-accept', no extension) and makes
     this one pack of several: the store is staged once and built into a pack per side of the
     war. None means everything in the store. The lookup tables are not narrowed with it, except
-    GOSSIP_TEXT_TABLES - they map text to ids and hashes rather than to files, and
+    GOSSIP_LOOKUP_TABLES, which ship only with gossip audio. Elsewhere,
     an entry whose audio is in a pack the player did not install simply finds no length and
     stays quiet. See tts_cli/factions.py.
 
@@ -581,7 +587,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     tables = build_tables(corpus, ignored)
     if not carries_gossip(include):
-        for name in GOSSIP_TEXT_TABLES:
+        for name in GOSSIP_LOOKUP_TABLES:
             del tables[name]
     written = []
     for filename, (table_name, data) in sorted(tables.items()):
