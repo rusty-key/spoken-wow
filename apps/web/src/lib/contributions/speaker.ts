@@ -26,6 +26,7 @@ export function summaryFromResolution(resolution: NpcResolution, roster: Roster)
     npcKind: resolution.npcKind,
     npcId: resolution.npcId,
     npcName: resolution.npcName,
+    npcNameLang: resolution.npcNameLang,
     race: resolution.race,
     gender: resolution.gender,
     flavor: resolution.flavor,

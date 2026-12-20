@@ -1371,6 +1371,7 @@ export const EN = {
     questContributions: "quest contributions",
     failed: "That didn't go through -- try again.",
     nameLabel: "NPC name",
+    nameFallback: "No {lang} name yet, so the {from} one is shown. Save it unchanged to keep it as the {lang} name.",
     directionLabel: "NPC direction",
     directionPlaceholder: "pirate accent",
     directionAdd: "A direction sent in front of every line only this NPC speaks, after its voice's",

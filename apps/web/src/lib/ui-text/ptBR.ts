@@ -2547,6 +2547,7 @@ const ptBR: Dictionary = {
     man: "homem",
     missingType: "Falta o tipo",
     nameLabel: "Nome do NPC",
+    nameFallback: "Ainda não há nome em {lang}, então o nome em {from} é mostrado. Salve sem mudar para mantê-lo como nome em {lang}.",
     namePlaceholder: "Nome, como o jogo mostra",
     newFlavor: "Personagem novo",
     newGender: "Gênero novo",

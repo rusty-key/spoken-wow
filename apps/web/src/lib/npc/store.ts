@@ -28,6 +28,8 @@ export type NpcResolution = {
   npcId: number;
   /** English where English names it, otherwise whichever language does. */
   npcName: string | null;
+  /** The language npcName is in. Optional because tests build a resolution by hand. */
+  npcNameLang?: string | null;
   race: string | null;
   gender: string | null;
   flavor: string | null;
@@ -46,12 +48,16 @@ export type NpcResolution = {
   updatedAt: string;
 };
 
-/** An NPC's shown name: `lang`'s (an SQL expression) where it has one, else English's, else any. */
-const nameIn = (lang: string) => `(select e."name" from "entity_name" e
+/**
+ * A column of an NPC's shown name: `lang`'s (an SQL expression) where it has one, else English's,
+ * else any.
+ */
+const nameIn = (lang: string, column: "name" | "lang") => `(select e."${column}" from "entity_name" e
                 where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
                 order by e."lang" <> ${lang}, e."lang" <> '${BASE_LANG}', e."lang" limit 1)`;
 
-const columnsIn = (lang: string) => `n."npcKind", n."npcId", ${nameIn(lang)} as "npcName", n."race", n."gender", n."flavor",
+const columnsIn = (lang: string) => `n."npcKind", n."npcId", ${nameIn(lang, "name")} as "npcName",
+                 ${nameIn(lang, "lang")} as "npcNameLang", n."race", n."gender", n."flavor",
                  n."provenance", n."confirmed", n."doubtful", n."modelFileId", n."sex",
                  n."creatureType", n."build", n."note", n."resolvedBy", n."direction", n."updatedAt"::text`;
 

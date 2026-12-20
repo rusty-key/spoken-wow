@@ -2550,6 +2550,7 @@ const deDE: Dictionary = {
     man: "Mann",
     missingType: "Typ fehlt",
     nameLabel: "NPC-Name",
+    nameFallback: "Noch kein Name auf {lang}, daher steht hier der auf {from}. Speichere ihn unverändert, um ihn als Namen auf {lang} zu übernehmen.",
     namePlaceholder: "Name, wie das Spiel ihn zeigt",
     newFlavor: "Neuer Charakter",
     newGender: "Neues Geschlecht",
