@@ -372,11 +372,7 @@ describe("a line whose audio already exists", () => {
   });
 });
 
-/**
- * The reason canonicalNpcId exists. Six NPCs speak q:109:accept and share one mp3, so the
- * seed must not depend on which of them the button was pressed for - Python's seeds from
- * whichever row it happened to process.
- */
+/** Six NPCs speak q:109:accept and share one mp3. */
 describe("a line several NPCs share", () => {
   it("sends no seed, and says how many others are affected", async () => {
     const { options, calls } = stub();
@@ -389,7 +385,7 @@ describe("a line several NPCs share", () => {
     const speakers = (await corpus()).lines.filter((line) => line.lineId === SHARED).length;
     expect(result.sharedWith).toBe(speakers - 1);
 
-    // A seed fixed per NPC made every regeneration repeat the same take, a looping one included.
+    // With a seed, every regeneration repeats the same take, flaws included.
     expect(calls.find((c) => c.url.includes("text-to-speech"))!.body).not.toHaveProperty("seed");
   });
 });

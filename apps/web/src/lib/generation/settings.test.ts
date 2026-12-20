@@ -122,7 +122,7 @@ describe("validateConfig", () => {
     }
   });
 
-  // Saved preferences still carry the setting that was removed; they must keep reading.
+  // Saved preferences may carry a seedStrategy, which must not stop them reading.
   it("ignores a seed strategy", () => {
     expect(validateConfig({ ...VALID, seedStrategy: "npc" })).toEqual(VALID);
   });
@@ -273,8 +273,8 @@ describe("base settings across teams", () => {
     const other = await newTeamIn("enUS", false);
     try {
       await asSystem.query(
-        `insert into "generation_setting" ("teamId", "modelId", "voiceSettings", "seedStrategy", "raceTags")
-         values ($1, 'eleven_v3', '{}', 'none', $2)`,
+        `insert into "generation_setting" ("teamId", "modelId", "voiceSettings", "raceTags")
+         values ($1, 'eleven_v3', '{}', $2)`,
         [other, JSON.stringify({ dwarf: "[their own]" })],
       );
       const english = await plainTeam("enUS");

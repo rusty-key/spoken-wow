@@ -131,7 +131,7 @@ describe("buildPayload", () => {
     ]);
   });
 
-  // A fixed seed made every regeneration of a line repeat the same take, a looping one included.
+  // With a seed, every regeneration repeats the same take, flaws included.
   it("sends no seed", () => {
     expect(buildPayload(REQUEST)).not.toHaveProperty("seed");
   });
