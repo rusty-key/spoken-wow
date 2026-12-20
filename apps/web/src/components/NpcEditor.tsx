@@ -30,7 +30,7 @@ import type { Roster, RosterData } from "@/lib/voices/roster";
 import type { NpcSummary } from "@/lib/contributions/triage";
 import { langName, localeHref, withLang, type Lang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
-import { filtersOf, NAME_STATES, nextSort, sortParam, type NameState, type NpcRow } from "@/lib/npc/list";
+import { filtersOf, NAME_STATES, nextSort, sortParam, type NameFilter, type NameState, type NpcRow } from "@/lib/npc/list";
 import { PROVENANCES, sexOf, type NpcRowKind, type Sex } from "@/lib/npc/npc";
 import type { NpcResolution, NpcBodyAnswer } from "@/lib/npc/store";
 import type { UiText } from "@/lib/ui-text/en";
@@ -97,7 +97,6 @@ function NameCell({
       editButton.current?.focus();
     }
   }, [draft]);
-  const owned = name !== null && !from;
   const tag = from ? (
     <Badge
       variant="outline"
@@ -111,7 +110,7 @@ function NameCell({
   const submit = async (value: string) => {
     setError(null);
     const refused = await onSave(value);
-    if (refused) return setError(refused);
+    if (refused !== null) return setError(refused);
     setDraft(null);
     onDone();
   };
@@ -130,7 +129,7 @@ function NameCell({
               <LiteButton
                 ref={editButton}
                 data-name-row={rowKey}
-                className={cn(ROW_BUTTON, owned && ON_ROW_HOVER)}
+                className={cn(ROW_BUTTON, name !== null && !from && ON_ROW_HOVER)}
                 aria-label={fill(words.editNameOf, { name: name ?? t.dashboard.unnamed })}
                 onClick={() => setDraft(name ?? "")}
               >
@@ -158,7 +157,6 @@ function NameCell({
   const trimmed = draft.trim();
   const close = () => {
     refocus.current = true;
-    setError(null);
     setDraft(null);
   };
   return (
@@ -381,6 +379,7 @@ export default function NpcEditor({
   pages,
   unnamed,
   defaultName,
+  anyDirection,
   roster: rosterData,
   readOnly,
   renames,
@@ -395,7 +394,8 @@ export default function NpcEditor({
   /** How many NPCs in the client bin are still shown in another language's name. */
   unnamed: number;
   /** The name filter an absent `?name=` means. */
-  defaultName: NameState | undefined;
+  defaultName: NameFilter;
+  anyDirection: boolean;
   /** The roster, for SpeakerCell's pickers, and grown by their "New" entries. */
   roster: RosterData;
   /** No controls but the names and the language's own directions: who an NPC is is the admin's to answer. */
@@ -425,11 +425,11 @@ export default function NpcEditor({
     () => filtersOf((name) => params.get(name), defaultName),
     [params, defaultName],
   );
-  const nameChips = useMemo(
-    () => NAME_STATES.map((state) => ({ value: state, label: fill(words.nameStates[state], { lang: language }) })),
-    [words, language],
-  );
-  const filtered = Boolean(query || provenance || progress || type || voice || nameState || params.get("client"));
+  const nameChips = NAME_STATES.map((state) => ({ value: state, label: fill(words.nameStates[state], { lang: language }) }));
+  // The default name filter narrows the view as much as one picked; a bare URL means nothing else.
+  const filtered = nameState !== "all" || params.size > 0;
+  /** Writes the name filter, leaving the URL bare at the default. */
+  const nameParam = (next: NameFilter) => (next === defaultName ? undefined : next);
   const historyMode = useHistoryMode();
   const [loading, startLoading] = useTransition();
   const setParam = useCallback(
@@ -493,26 +493,19 @@ export default function NpcEditor({
     [place, roster, words.failed],
   );
 
+  /**
+   * `post`, holding the row while it runs. A name shows its own refusal under it, so only a voice
+   * answer's takes the row's general one.
+   */
   const save = useCallback(
     async (npc: NpcSummary, answer: Answer): Promise<string | null> => {
       const k = key(npc.npcKind, npc.npcId);
+      const general = answer.npcName === undefined;
       setBusy(k);
-      setFailed(null);
+      if (general) setFailed(null);
       const refused = await post(npc, answer);
       setBusy(null);
-      if (refused) setFailed(k);
-      return refused;
-    },
-    [post],
-  );
-
-  /** A name's own error shows under it, so it does not take the row's general one. */
-  const saveName = useCallback(
-    async (npc: NpcSummary, npcName: string): Promise<string | null> => {
-      const k = key(npc.npcKind, npc.npcId);
-      setBusy(k);
-      const refused = await post(npc, { npcName });
-      setBusy(null);
+      if (general && refused !== null) setFailed(k);
       return refused;
     },
     [post],
@@ -567,7 +560,7 @@ export default function NpcEditor({
       setBulk({ doubtful, done: 0, total: npcs.length });
       const refused: string[] = [];
       for (const [index, npc] of npcs.entries()) {
-        if (await post(npc, { doubtful })) refused.push(key(npc.npcKind, npc.npcId));
+        if ((await post(npc, { doubtful })) !== null) refused.push(key(npc.npcKind, npc.npcId));
         setBulk({ doubtful, done: index + 1, total: npcs.length });
       }
       setBulk(null);
@@ -596,15 +589,17 @@ export default function NpcEditor({
   // A genderless type is a whole answer without one.
   const savable = selectedRows.filter((npc) => npc.race && (npc.gender || roster.isGenderless(npc.race)));
   const allTicked = shown.length > 0 && selectedRows.length === shown.length;
-  // Read-only, the global direction is a column of blanks on most pages: shown where one is set.
-  const globalDirections = !readOnly || shown.some((npc) => directionOf(npc, false));
-  /** After a name is saved, on to the next row's, so a run of names needs no pointer. */
+  // Read-only, the global direction is a column of blanks unless some NPC has one.
+  const globalDirections = !readOnly || anyDirection;
+  /**
+   * After a name is saved, on to the next row's, so a run of names needs no pointer. A tick
+   * later, as the saved row remounts first.
+   */
   const focusNameAfter = (index: number) =>
     setTimeout(() => {
-      for (const npc of shown.slice(index + 1)) {
-        const next = document.querySelector<HTMLElement>(`[data-name-row="${key(npc.npcKind, npc.npcId)}"]`);
-        if (next) return next.focus();
-      }
+      const next = shown[index + 1];
+      if (!next) return;
+      document.querySelector<HTMLElement>(`[data-name-row="${CSS.escape(key(next.npcKind, next.npcId))}"]`)?.focus();
     });
   const toggle = (k: string, on: boolean) =>
     setSelected((current) => {
@@ -642,10 +637,10 @@ export default function NpcEditor({
         {renames ? (
           <FilterChip
             label={words.nameFilter}
-            value={nameState}
+            value={nameState === "all" ? undefined : nameState}
             options={nameChips}
             // With a default in force, clearing has to say "all", or the default comes back.
-            onChange={(next) => setParam("name", next ?? (defaultName ? "all" : undefined))}
+            onChange={(next) => setParam("name", nameParam((next as NameState | undefined) ?? "all"))}
           />
         ) : null}
         <span className="text-muted-foreground text-xs" role="status">
@@ -713,7 +708,10 @@ export default function NpcEditor({
             <LiteButton
               className={ROW_BUTTON}
               onClick={() =>
-                startLoading(() => router.push(defaultName ? `${pathname}?name=all` : pathname, { scroll: false }))
+                startLoading(() => {
+                  const name = nameParam("all");
+                  router.push(name ? `${pathname}?name=${name}` : pathname, { scroll: false });
+                })
               }
             >
               {words.clearFilters}
@@ -801,10 +799,10 @@ export default function NpcEditor({
                       key={`${npc.npcName ?? ""}:${npc.npcNameLang ?? ""}`}
                       rowKey={k}
                       name={npc.npcName}
-                      from={npc.npcNameLang && npc.npcNameLang !== lang ? (npc.npcNameLang as Lang) : null}
+                      from={npc.nameState === "other" ? (npc.npcNameLang as Lang) : null}
                       readOnly={!renames}
                       busy={busy === k || bulk !== null}
-                      onSave={(npcName) => saveName(npc, npcName)}
+                      onSave={(npcName) => save(npc, { npcName })}
                       onDone={() => focusNameAfter(index)}
                     />
                   </td>

@@ -45,7 +45,7 @@ export type NpcResolution = {
   resolvedBy: string | null;
   /** Bracketed. Every read carries it; optional because tests build a resolution by hand. */
   direction?: string | null;
-  /** Its English name, where listResolutions read it. */
+  /** Its English name, where listResolutions was asked for it. */
   englishName?: string | null;
   updatedAt: string;
 };
@@ -305,15 +305,20 @@ export async function getResolutions(
 /**
  * Every NPC on file, for /npcs: every one the extract carries and every one a contribution
  * named, items included -- an item starts quests, and its type picks who reads them. Named in
- * `lang` where it can be, since that is the language a rename there is saved in.
+ * `lang` where it can be, since that is the language a rename there is saved in. English names
+ * too only when asked: they cost a lookup per NPC.
  */
-export async function listResolutions(lang: Lang = BASE_LANG): Promise<NpcResolution[]> {
+export async function listResolutions(
+  lang: Lang = BASE_LANG,
+  { englishNames = false }: { englishNames?: boolean } = {},
+): Promise<NpcResolution[]> {
+  const english = englishNames
+    ? `, (select e."name" from "entity_name" e
+           where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
+             and e."lang" = '${BASE_LANG}') as "englishName"`
+    : "";
   const { rows } = await db().query<NpcResolution>(
-    `select ${columnsIn("$1")},
-            (select e."name" from "entity_name" e
-              where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
-                and e."lang" = '${BASE_LANG}') as "englishName"
-       from "npc" n order by n."npcId", n."npcKind"`,
+    `select ${columnsIn("$1")}${english} from "npc" n order by n."npcId", n."npcKind"`,
     [lang],
   );
   return rows;
