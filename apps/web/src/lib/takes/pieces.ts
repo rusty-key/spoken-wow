@@ -272,6 +272,7 @@ export async function cutMissingForPack(
   failed: Set<string> = new Set(),
   profile?: string,
   jobs = 1,
+  onTake?: (cut: boolean) => void,
 ): Promise<{ cut: number; tried: number }> {
   const until = Date.now() + budgetMs;
   profile ??= await profileOf(team);
@@ -308,8 +309,10 @@ export async function cutMissingForPack(
       const { sha256, ...take } = next;
       counts.tried++;
       // As the team: where the language has several, nobody else finds where its take is kept.
-      if (await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }))) counts.cut++;
+      const cut = await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }));
+      if (cut) counts.cut++;
       else failed.add(sha256);
+      onTake?.(cut);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker));
