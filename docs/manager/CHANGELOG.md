@@ -2,6 +2,11 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Add Spoken Manager to your Linux applications menu.** Choose Add to Applications when the
+  AppImage first opens. *([anon1231823](https://github.com/anon1231823))*
+
 ## 0.4.0 — 2026-12-17
 
 - **See how many voiced lines a voice pack update adds, re-voices or removes.** Click the

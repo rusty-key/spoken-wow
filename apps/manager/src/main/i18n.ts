@@ -134,6 +134,9 @@ const EN = {
   'updater.checkFailed': 'Could not check for a newer manager. Check your connection and try again.',
   'updater.notInstalled': 'The manager can only update itself when it is installed.',
 
+  'appImageMenu.question': 'Add Spoken Manager to your applications menu?',
+  'appImageMenu.add': 'Add to Applications',
+  'appImageMenu.skip': 'Skip',
   'tray.show': 'Show Spoken Manager',
   'tray.quit': 'Quit Spoken Manager'
 }
@@ -256,6 +259,9 @@ const ZH_CN: Record<MessageKey, string> = {
   'updater.checkFailed': '无法检查是否有新的管理器版本。请检查网络连接后重试。',
   'updater.notInstalled': '管理器只有在安装后才能真正自我更新。',
 
+  'appImageMenu.question': '要将 Spoken 管理器添加到应用程序菜单吗？',
+  'appImageMenu.add': '添加到应用程序菜单',
+  'appImageMenu.skip': '跳过',
   'tray.show': '显示 Spoken 管理器',
   'tray.quit': '退出 Spoken 管理器'
 }
@@ -377,6 +383,9 @@ const DE: Record<MessageKey, string> = {
   'updater.checkFailed': 'Es konnte nicht nach einem neuen Manager gesucht werden. Prüfe deine Verbindung und versuche es erneut.',
   'updater.notInstalled': 'Der Manager kann sich nur selbst aktualisieren, wenn er installiert ist.',
 
+  'appImageMenu.question': 'Spoken Manager zum Anwendungsmenü hinzufügen?',
+  'appImageMenu.add': 'Zum Anwendungsmenü hinzufügen',
+  'appImageMenu.skip': 'Überspringen',
   'tray.show': 'Spoken Manager anzeigen',
   'tray.quit': 'Spoken Manager beenden'
 }
@@ -495,6 +504,9 @@ const ES: Record<MessageKey, string> = {
   'updater.checkFailed': 'No se pudo buscar un administrador nuevo. Comprueba tu conexión e inténtalo de nuevo.',
   'updater.notInstalled': 'El administrador solo puede actualizarse a sí mismo cuando está instalado.',
 
+  'appImageMenu.question': '¿Añadir Spoken Manager al menú de aplicaciones?',
+  'appImageMenu.add': 'Añadir a Aplicaciones',
+  'appImageMenu.skip': 'Omitir',
   'tray.show': 'Mostrar Spoken Manager',
   'tray.quit': 'Salir de Spoken Manager'
 }
@@ -613,6 +625,9 @@ const FR: Record<MessageKey, string> = {
   'updater.checkFailed': 'Impossible de rechercher un nouveau Manager. Vérifie ta connexion et réessaie.',
   'updater.notInstalled': 'Le Manager ne peut se mettre à jour que lorsqu’il est installé.',
 
+  'appImageMenu.question': 'Ajouter Spoken Manager au menu des applications ?',
+  'appImageMenu.add': 'Ajouter aux applications',
+  'appImageMenu.skip': 'Ignorer',
   'tray.show': 'Afficher Spoken Manager',
   'tray.quit': 'Quitter Spoken Manager'
 }
@@ -731,6 +746,9 @@ const KO: Record<MessageKey, string> = {
   'updater.checkFailed': '새 Manager를 확인할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
   'updater.notInstalled': 'Manager는 설치된 경우에만 스스로 업데이트할 수 있습니다.',
 
+  'appImageMenu.question': 'Spoken Manager를 애플리케이션 메뉴에 추가할까요?',
+  'appImageMenu.add': '애플리케이션 메뉴에 추가',
+  'appImageMenu.skip': '건너뛰기',
   'tray.show': 'Spoken Manager 표시',
   'tray.quit': 'Spoken Manager 종료'
 }
@@ -849,6 +867,9 @@ const PT: Record<MessageKey, string> = {
   'updater.checkFailed': 'Não foi possível verificar um novo Manager. Verifique sua conexão e tente novamente.',
   'updater.notInstalled': 'O Manager só pode atualizar a si mesmo quando está instalado.',
 
+  'appImageMenu.question': 'Adicionar o Spoken Manager ao menu de aplicativos?',
+  'appImageMenu.add': 'Adicionar aos aplicativos',
+  'appImageMenu.skip': 'Pular',
   'tray.show': 'Mostrar Spoken Manager',
   'tray.quit': 'Sair do Spoken Manager'
 }
@@ -967,6 +988,9 @@ const RU: Record<MessageKey, string> = {
   'updater.checkFailed': 'Не удалось проверить наличие нового менеджера. Проверьте подключение и повторите попытку.',
   'updater.notInstalled': 'Менеджер может обновлять себя только после установки.',
 
+  'appImageMenu.question': 'Добавить Spoken Manager в меню приложений?',
+  'appImageMenu.add': 'Добавить в меню приложений',
+  'appImageMenu.skip': 'Пропустить',
   'tray.show': 'Показать Spoken Manager',
   'tray.quit': 'Выйти из Spoken Manager'
 }
@@ -1085,6 +1109,9 @@ const ZH_TW: Record<MessageKey, string> = {
   'updater.checkFailed': '無法檢查新的管理器。請檢查連線後重試。',
   'updater.notInstalled': '管理器只有在安裝後才能自行更新。',
 
+  'appImageMenu.question': '要將 Spoken 管理器加入應用程式選單嗎？',
+  'appImageMenu.add': '加入應用程式選單',
+  'appImageMenu.skip': '略過',
   'tray.show': '顯示 Spoken 管理器',
   'tray.quit': '退出 Spoken 管理器'
 }

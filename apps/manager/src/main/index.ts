@@ -3,9 +3,10 @@
 // Sharing on, the lines Spoken collected, sent to spoken.quest (share.ts), and, only for a
 // language admin who signs in, the site and that admin's stores (contributor.ts).
 import path from 'node:path'
-import { app, BrowserWindow, Menu, nativeImage, net, safeStorage, session, shell, Tray, type NativeImage } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, net, safeStorage, session, shell, Tray, type NativeImage } from 'electron'
 import { CHANNELS, type UpdaterState } from '../shared/api'
 import type { Settings } from '../shared/types'
+import { offerAppImageMenu } from './appimage-menu'
 import { windowChrome } from './chrome'
 import type { SecretBox } from './contributor-store'
 import { shouldUseAppImageLibsecret } from './desktop'
@@ -35,6 +36,7 @@ const DEV_URL = process.env.ELECTRON_RENDERER_URL
 let service: ManagerService | null = null
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let appImageMenuChecked = false
 const iconPath = (): string => path.join(app.getAppPath(), 'build', 'icon.png')
 // Each state is sent once, so a window opened later (macOS, from the Dock) reads it from the snapshot.
 let updaterState: UpdaterState = { state: 'idle' }
@@ -227,6 +229,22 @@ function createWindow(startHidden = false): BrowserWindow {
   })
   win.on('maximize', () => win.webContents.send(CHANNELS.windowMaximized, true))
   win.on('unmaximize', () => win.webContents.send(CHANNELS.windowMaximized, false))
+
+  win.once('show', () => {
+    if (!app.isPackaged || appImageMenuChecked) return
+    appImageMenuChecked = true
+    void offerAppImageMenu('spoken-manager', app.getPath('userData'), async () => {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question',
+        title: 'Spoken Manager',
+        message: t('appImageMenu.question'),
+        buttons: [t('appImageMenu.add'), t('appImageMenu.skip')],
+        defaultId: 1,
+        cancelId: 1
+      })
+      return response === 0
+    }).catch((err) => log('Could not register the AppImage launcher:', err))
+  })
 
   win.once('ready-to-show', () => {
     if (!startHidden) win.show()
