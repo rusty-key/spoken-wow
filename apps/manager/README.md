@@ -39,6 +39,17 @@ Fedora users can install the `.rpm` with `sudo dnf install ./Spoken-Manager-*-li
 `.tar.gz`, `.deb` and `.rpm` builds work without the AppImage updater and should be updated through
 their package manager or by downloading a newer release.
 
+### Add the AppImage to your Linux application menu
+
+On CachyOS, open **CachyOS Package Installer**, enable **AppImage** in its settings if needed, and
+drop the downloaded Spoken Manager AppImage onto the **AppImage** page. Confirm the installation.
+On other distributions, use an [AppImage desktop integration tool](https://docs.appimage.org/user-guide/run-appimages.html#integrating-appimages-into-the-desktop).
+
+The AppImage bundles a `.desktop` file and the Spoken Manager icon. The installer registers a
+launcher from them in your user applications directory, usually `~/.local/share/applications`,
+with a command that opens the installed AppImage. Search for **Spoken Manager** in your application
+menu and select its icon to launch it.
+
 ## Where it looks for the game
 
 Windows: the registry, Battle.net's install list, the usual `Program Files` folders and every fixed
