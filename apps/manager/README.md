@@ -44,12 +44,8 @@ their package manager or by downloading a newer release.
 Choose **Add to Applications** when Spoken Manager asks on its first visible launch. You can
 then search for **Spoken Manager** or pin its icon from your desktop's application menu.
 
-On CachyOS, open **CachyOS Package Installer**, enable **AppImage** in its settings if needed, and
-drop the downloaded Spoken Manager AppImage onto the **AppImage** page. Confirm the installation.
-On other distributions, use an [AppImage desktop integration tool](https://docs.appimage.org/user-guide/run-appimages.html#integrating-appimages-into-the-desktop).
-
-The AppImage bundles a `.desktop` file and the Spoken Manager icon. The installer registers a
-launcher from them in your user applications directory, usually `~/.local/share/applications`,
+The AppImage bundles a `.desktop` file and the Spoken Manager icon. After you accept, Spoken Manager
+registers a launcher from them in your user applications directory, usually `~/.local/share/applications`,
 with a command that opens the installed AppImage. Search for **Spoken Manager** in your application
 menu and select its icon to launch it.
 
