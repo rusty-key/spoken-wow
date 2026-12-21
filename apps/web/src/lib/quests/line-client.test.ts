@@ -72,10 +72,21 @@ describe("markClients", () => {
     expect(clientsOf([line("g:ccc", null, 5)])).toEqual({ "g:ccc#5": null });
   });
 
-  it("takes a quest the Classic extract lacks, below the ceiling, as TBC whatever sent it", () => {
-    // q:8326 is Sunstrider Isle; Wowhead's TBC pages came in with a Forever build.
-    expect(clientsOf([line("q:8326:accept", 8326, 2), line("q:9463:accept", 9463)])).toEqual({
-      "q:8326:accept#2": "anniversary",
+  it("takes a quest below TBC's ids that the extract lacks as the client that sent it", () => {
+    // q:490 is Bounty: Gnarlpine Furbolg, which Forever offers in Teldrassil.
+    expect(
+      clientsOf([line("q:490:accept", 490, 2), line("q:490:progress", 490, 1), line("q:490:complete", 490)]),
+    ).toEqual({
+      "q:490:accept#2": "forever",
+      "q:490:progress#1": "anniversary",
+      "q:490:complete#null": null,
+    });
+  });
+
+  it("takes a quest in TBC's id range that the extract lacks as TBC whatever sent it", () => {
+    // q:8325 is Reclaiming Sunstrider Isle; Wowhead's TBC pages came in with a Forever build.
+    expect(clientsOf([line("q:8325:accept", 8325, 2), line("q:9463:accept", 9463)])).toEqual({
+      "q:8325:accept#2": "anniversary",
       "q:9463:accept#null": "anniversary",
     });
   });
@@ -85,6 +96,7 @@ describe("the client filter", () => {
   const corpus = {
     lines: markClients(
       [
+        line("q:490:accept", 490, 2),
         line("q:1324:accept", 1324),
         line("q:9463:accept", 9463),
         line("q:94237:accept", 94237, 2),
@@ -97,10 +109,10 @@ describe("the client filter", () => {
     search(corpus, new Set(), filters).lines.map((row) => row.lineId).sort();
 
   it("shows Era + Forever by default, the way the Contributions pages do", () => {
-    expect(ids({})).toEqual(["q:1324:accept", "q:94237:accept"]);
+    expect(ids({})).toEqual(["q:1324:accept", "q:490:accept", "q:94237:accept"]);
     expect(ids({ client: "low-effort" })).toEqual(["g:aaa", "q:9463:accept"]);
     expect(ids({ client: "anniversary" })).toEqual(["q:9463:accept"]);
-    expect(ids({ client: "all" })).toHaveLength(4);
+    expect(ids({ client: "all" })).toHaveLength(5);
   });
 
   it("finds any line by its id, so a report or contribution link still reaches it", () => {

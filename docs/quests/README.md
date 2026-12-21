@@ -571,10 +571,11 @@ row of a quest the extract has, whoever sent its speaker. Any other speaker a co
 has that contribution's `build`; one with no build counts as focus. A line keeps the client of
 whoever sent it first, since a later identical upload only counts on that row. A quest the
 Classic extract has no row for,
-with an id below 13000, is TBC Anniversary whatever sent it (the extract ends at 9665, Season of
-Discovery starts at 78000, Forever's own quests at 80000), which catches the Wowhead imports and
-their Forever build. Gossip has no quest id, so gossip scraped from Wowhead's TBC pages still
-reads as Forever.
+with an id from 8325 up to 13000, is TBC Anniversary whatever sent it (the extract ends at 9665,
+Season of Discovery starts at 78000, Forever's own quests at 80000), which catches the Wowhead
+imports and their Forever build. Below 8325 the `build` decides, because Forever offers old quests
+the extract lacks, such as 490, Bounty: Gnarlpine Furbolg. Gossip has no quest id, so gossip
+scraped from Wowhead's TBC pages still reads as Forever.
 
 **Gossip is a source, not an explorer of its own.** The source filter takes several values,
 written `?source=accept,gossip`, so one view holds an NPC's greetings beside their quest text.
