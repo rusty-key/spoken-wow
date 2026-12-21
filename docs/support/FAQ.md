@@ -19,7 +19,7 @@ Restart the game afterwards.
 
 Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not.
 
-If the window or subtitles show but you hear nothing, Spoken may be muted. The game's Toggle Sound key (Ctrl+S) mutes Spoken too: press Ctrl+S again, or type `/sp mute off`.
+If the window or subtitles show but you hear nothing, Spoken may be muted: type `/sp mute off`. With **Mute With the Game's Sound** turned on (under Playback in Spoken's settings), Spoken also goes quiet while the game's Sound Effects are off, such as after the Toggle Sound key (Ctrl+S): turn the game's sound back on. On Spoken 3.15.0 and older, Ctrl+S always mutes Spoken: press Ctrl+S again.
 
 ## Which voice packs do I need?
 
@@ -135,7 +135,7 @@ No: the game gives addons no way to see a Discord voice channel. Stop it yoursel
 
 ## How do I mute Spoken without turning it off?
 
-Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. The game's Toggle Sound key (Ctrl+S) mutes Spoken too, and pressing it again brings Spoken back. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings.
+Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings. To have Spoken go quiet along with the game, turn on **Mute With the Game's Sound** under Playback in Spoken's settings: Spoken then follows the game's Sound Effects switch, whichever key or setting turns it off, such as Toggle Sound (Ctrl+S). It is off by default; on Spoken 3.15.0 and older, Ctrl+S always mutes Spoken.
 
 ## Place stories stop when I enter combat
 
@@ -186,6 +186,10 @@ No game client runs in languages such as Italian or Polish, so Spoken never pick
 
 Yes, where a language has packs from more than one team. Install them from the Spoken Manager's **Voice Packs** page, where each team's packs say who made them. Each team's pack is a voice of its own under **Voices, in Order**, named "Deutsch · {team}", beside the language's own "Deutsch". Put the one you want first; the voices after it fill in the lines it has not recorded.
 
+## What is the difference between Auto and English in Voices, in Order?
+
+An entry such as "Auto (English)" under **Voices, in Order** follows your game client's language, so on an English client it is the same voice as "English". Keep only one of them in the list.
+
 ## A line has the wrong voice, a mispronounced name or wrong text
 
 Press the **Report** (bug) button on the subtitles or the window while the line plays, or on its page in Azeroth's Compendium. It gives you a short link to that exact line on spoken.quest, with the text, the audio and a form. Copy the link and open it in your browser.
@@ -196,7 +200,7 @@ First update Spoken, since many errors are already fixed. Then post in the **#bu
 
 ## How can I send lines that have no voice?
 
-- The easiest: install the Spoken Manager, the desktop app (https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The Manager sends lines only while it is running; it has an option to start with your computer and minimize to the tray. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
+- The easiest: install the Spoken Manager, the desktop app (https://spoken.quest/#install), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The Manager sends lines only while it is running; it has an option to start with your computer and minimize to the tray. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
 - Or press **Contribute** when Spoken shows it, open the link and press Send.
 - Or turn on **Collect Missing Lines** in Spoken's settings (or `/sp collect`), play as usual, log out or `/reload`, then upload `WTF/Account/<your account>/SavedVariables/SpokenContributions.lua` at https://spoken.quest/contribute
 
