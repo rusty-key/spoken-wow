@@ -1019,7 +1019,12 @@ The pack build reads no database, so the list is exported:
 
 ```bash
 make quests-export-ignores    # database -> corpus/ignored.json; commit it
+make quests-export-ignores LOCALE=koKR   # -> build/quests/koKR/ignored.json, for koKR's pack
 ```
+
+A language's pack leaves out the lines ignored everywhere and the ones ignored in that language,
+by the language as a whole or by the team releasing it. That team is `SPOKEN_RELEASE_TEAM` when
+set, which a release sets, and otherwise the team with the language's plain packs.
 
 That file is what `tts_cli/ignores.py` reads. `build` leaves both the audio and the lookup
 entries out of the module; the takes themselves stay in the archive. **A file is only excluded when every line addressing it is ignored**, so ignoring one
@@ -1384,8 +1389,9 @@ and updates its own kind, and leaves every other answer, a player's client inclu
 somebody named says more than a model, and replacing it would take the NPC's voice away.
 Names are per language, in `entity_name`. On `/npcs` an admin, or a text maintainer of the page's
 language, renames an NPC in that language, English included, and the page shows each NPC's name in
-it where it has one. A name from another language is marked with that language, and saving it
-unchanged makes it the page language's own. A text maintainer sees the rest of the page read-only. The import leaves an
+it where it has one. A name from another language is marked with that language, and Keep makes it
+the page language's own. The Name filter finds those names, and a text maintainer who is not
+the admin lands on them by default. A text maintainer sees the rest of the page read-only. The import leaves an
 edited English name alone. An accepted contribution names its quest and NPC in its own client's
 language, English included, where that language has no name yet. An NPC's English name comes only
 from English: every pack shows it where its own language has none, so a speaker written to an

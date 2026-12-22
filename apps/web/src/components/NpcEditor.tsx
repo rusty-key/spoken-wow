@@ -1,37 +1,37 @@
 "use client";
 
 /**
- * /npcs: every NPC on file, one row each, with the triage table's own speaker
- * controls. `initial` is NpcSummary, built server-side (npcSummaryFrom), so nothing from
- * the npc table beyond what is rendered crosses into the client.
+ * /npcs: one page of the NPCs on file, with the triage table's speaker controls. The server
+ * filters and pages them; this writes the view to the URL.
  */
-import { SearchIcon } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { ExternalLinkIcon } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import FilterChip, { type ChipOption } from "@/components/FilterChip";
-import { LiteButton, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
+import { LiteButton, LiteCheckbox, ON_ROW_HOVER, ROW_BUTTON, ROW_LINE } from "@/components/LiteControls";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { useHistoryMode } from "@/components/useHistoryMode";
+import { useSearchBox } from "@/components/useSearchBox";
 import { useRosterEdits } from "@/components/RosterEdits";
 import SortHeader from "@/components/SortHeader";
-import SpeakerCell, { type SpeakerAnswer } from "@/components/SpeakerCell";
+import SpeakerCell, { provenanceShort, type SpeakerAnswer } from "@/components/SpeakerCell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useUiText } from "@/components/UiTextProvider";
 import Pagination from "@/components/Pagination";
 import ClientSelect from "@/components/ClientSelect";
-import { clientFilterOf, DEFAULT_CLIENT_FILTER, matchesClient, type ClientFamily, type ClientFilter } from "@/lib/contributions/client";
-import { flavorOptionsFor, summaryFromResolution, summaryFromBody } from "@/lib/contributions/speaker";
+import { DEFAULT_CLIENT_FILTER, type ClientFilter } from "@/lib/contributions/client";
+import { summaryFromResolution, summaryFromBody } from "@/lib/contributions/speaker";
 import { bareDirection } from "@/lib/generation/narration";
 import { fill } from "@/lib/site-text/format";
 import type { Roster, RosterData } from "@/lib/voices/roster";
 import type { NpcSummary } from "@/lib/contributions/triage";
 import { langName, localeHref, withLang, type Lang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
-import { isProvenance, PROVENANCES, sexOf, type NpcRowKind, type Provenance, type Sex } from "@/lib/npc/npc";
+import { filtersOf, NAME_STATES, nextSort, sortParam, type NameFilter, type NameState, type NpcRow } from "@/lib/npc/list";
+import { PROVENANCES, sexOf, type NpcRowKind, type Sex } from "@/lib/npc/npc";
 import type { NpcResolution, NpcBodyAnswer } from "@/lib/npc/store";
 import type { UiText } from "@/lib/ui-text/en";
 import { wowheadEntityUrl } from "@/lib/wowhead";
@@ -48,184 +48,148 @@ function directionKey(npcKey: string, inLanguage: boolean): string {
 const provenanceOptions = (words: UiText["npc"]): ChipOption[] =>
   PROVENANCES.map((option) => ({ value: option, label: words.provenance[option] }));
 
-const PAGE_SIZE = 100;
-
-type SortColumn = "id" | "name";
-type Sort = { column: SortColumn; direction: "asc" | "desc" };
-
-/** `?sort=name`, `?sort=-id`: the column, descending when signed. By id, ascending, unsaid. */
-function sortOf(param: string | null): Sort {
-  const direction = param?.startsWith("-") ? "desc" : "asc";
-  const column = param?.replace(/^-/, "");
-  return { column: column === "name" ? "name" : "id", direction };
-}
-
-function sortParam(sort: Sort): string | undefined {
-  if (sort.column === "id" && sort.direction === "asc") return undefined;
-  return `${sort.direction === "desc" ? "-" : ""}${sort.column}`;
-}
-
-/** A click on the column in force flips it; on another, sorts by that one ascending. */
-function nextSort(current: Sort, column: SortColumn): Sort {
-  if (current.column !== column) return { column, direction: "asc" };
-  return { column, direction: current.direction === "asc" ? "desc" : "asc" };
-}
-
-/** Unnamed NPCs last either way, as nothing to read. */
-function compare(sort: Sort): (a: NpcSummary, b: NpcSummary) => number {
-  const sign = sort.direction === "asc" ? 1 : -1;
-  if (sort.column === "id") return (a, b) => sign * (a.npcId - b.npcId);
-  return (a, b) => {
-    if (!a.npcName || !b.npcName) return Number(!a.npcName) - Number(!b.npcName);
-    return sign * a.npcName.localeCompare(b.npcName) || a.npcId - b.npcId;
-  };
-}
-
-const PROGRESSES = ["unfinished", "doubtful", "finished"] as const;
-type Progress = (typeof PROGRESSES)[number];
-
-function isProgress(value: unknown): value is Progress {
-  return (PROGRESSES as readonly unknown[]).includes(value);
-}
-
 const PROGRESS_CHIP_OPTIONS = (words: UiText["npc"]): ChipOption[] => [
   { value: "unfinished", label: words.progress.unfinished },
   { value: "doubtful", label: words.progress.doubtful },
   { value: "finished", label: words.progress.finished },
 ];
 
-/**
- * Whether this NPC's voice still has a blank to fill: type, gender where the type has genders,
- * or a flavor its type and gender offer. A confirmed row with every field null is settled rather
- * than blank -- someone decided it has no type (see SpeakerCell's speakerNote) -- so it counts
- * as finished.
- */
-function unfinished(npc: NpcSummary, roster: Roster): boolean {
-  if (npc.confirmed && !npc.race && !npc.gender && !npc.flavor) return false;
-  if (!npc.race) return true;
-  if (!npc.gender && !roster.isGenderless(npc.race)) return true;
-  // The roster as it stands, not npc.flavorOptions from page load: a flavor made since counts.
-  return !npc.flavor && flavorOptionsFor(npc.race, npc.gender, roster).length > 0;
-}
-
-/**
- * Where an NPC stands for the progress filter. A blank outranks a doubt, being the more
- * pressing thing to fill, and "finished" means neither.
- */
-function progressOf(npc: NpcSummary, roster: Roster): Progress {
-  if (unfinished(npc, roster)) return "unfinished";
-  return npc.doubtful ? "doubtful" : "finished";
-}
-
-/**
- * Whether the NPC, or any body it is split into, is of this type or read by this voice. Each
- * filter matches on its own when the other is unset.
- */
-function matchesSpeaker(
-  npc: NpcSummary,
-  bodies: NpcBodyAnswer[],
-  roster: Roster,
-  type: string | undefined,
-  voice: string | undefined,
-): boolean {
-  if (!type && !voice) return true;
-  return [npc, ...bodies].some(
-    (answer) =>
-      (!type || answer.race === type) &&
-      (!voice || roster.voiceFor(answer.race, answer.gender, answer.flavor) === voice),
-  );
-}
-
 /** A voice answer, or a name: the route saves each on its own. */
 type Answer = SpeakerAnswer & { npcName?: string };
 
 /**
- * Out of sight until the row is hovered or holds focus: a button on each of a hundred rows reads
- * as noise. Shown always where nothing can hover.
- */
-const ON_ROW_HOVER =
-  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
-
-/**
  * An NPC's name with its Edit. A name from another language, shown while the page's has none, is
- * marked as such, and saving it unchanged makes it the page language's own.
+ * marked as such and can be kept as the page language's own. Where the page's language has no
+ * name yet, the controls show without a hover: that row is the work.
  */
 function NameCell({
+  rowKey,
   name,
   from,
   readOnly,
   busy,
   onSave,
+  onDone,
 }: {
+  /** Marks the cell's first control, so a finished row can hand focus to the next. */
+  rowKey: string;
   name: string | null;
   /** The language `name` is in, where it is not the page's. */
   from: Lang | null;
   readOnly: boolean;
   busy: boolean;
-  /** Resolves to whether the save went through. */
-  onSave: (name: string) => Promise<boolean>;
+  /** Resolves to why the save was refused, or null when it went through. */
+  onSave: (name: string) => Promise<string | null>;
+  /** After a save: on to the next row. */
+  onDone: () => void;
 }) {
   const t = useUiText();
   const words = t.npc;
   const lang = useLang();
   const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    // Back to the Edit that opened the form, or keyboard focus falls to the top of the page.
+    if (draft === null && refocus.current) {
+      refocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [draft]);
+  const tag = from ? (
+    <Badge
+      variant="outline"
+      className="text-muted-foreground cursor-help px-1.5 py-0 text-[0.7rem] leading-5"
+      title={fill(words.nameFallback, { lang: langName(lang), from: langName(from) })}
+    >
+      <span aria-hidden>{langName(from)}</span>
+      <span className="sr-only">{fill(words.nameFallbackShort, { lang: langName(lang), from: langName(from) })}</span>
+    </Badge>
+  ) : null;
+  const submit = async (value: string) => {
+    setError(null);
+    const refused = await onSave(value);
+    if (refused !== null) return setError(refused);
+    setDraft(null);
+    onDone();
+  };
   if (draft === null) {
     return (
-      <div className={ROW_LINE}>
-        {name === null ? (
-          <span className="text-muted-foreground">{t.dashboard.unnamed}</span>
-        ) : from ? (
-          <>
-            <span className="text-muted-foreground">{name}</span>
-            <Badge
-              variant="outline"
-              className="text-muted-foreground cursor-help px-1.5 py-0 text-[0.7rem] leading-5"
-              title={fill(words.nameFallback, { lang: langName(lang), from: langName(from) })}
-            >
-              {langName(from)}
-            </Badge>
-          </>
-        ) : (
-          <span>{name}</span>
-        )}
-        {readOnly ? null : (
-          <LiteButton className={cn(ROW_BUTTON, ON_ROW_HOVER)} onClick={() => setDraft(name ?? "")}>
-            {words.edit}
-          </LiteButton>
-        )}
+      <div>
+        <div className={ROW_LINE}>
+          {name === null ? (
+            <span className="text-muted-foreground">{t.dashboard.unnamed}</span>
+          ) : (
+            <span className={from ? "text-muted-foreground" : undefined}>{name}</span>
+          )}
+          {tag}
+          {readOnly ? null : (
+            <>
+              <LiteButton
+                ref={editButton}
+                data-name-row={rowKey}
+                className={cn(ROW_BUTTON, name !== null && !from && ON_ROW_HOVER)}
+                aria-label={fill(words.editNameOf, { name: name ?? t.dashboard.unnamed })}
+                onClick={() => setDraft(name ?? "")}
+              >
+                {words.edit}
+              </LiteButton>
+              {from && name ? (
+                <LiteButton
+                  variant="ghost"
+                  className={ROW_BUTTON}
+                  disabled={busy}
+                  title={fill(words.keepNameTitle, { lang: langName(lang), from: langName(from) })}
+                  aria-label={fill(words.keepNameOf, { name, lang: langName(lang) })}
+                  onClick={() => void submit(name)}
+                >
+                  {words.keepName}
+                </LiteButton>
+              ) : null}
+            </>
+          )}
+        </div>
+        {error ? <p className="text-destructive mt-1" role="alert">{error}</p> : null}
       </div>
     );
   }
   const trimmed = draft.trim();
-  const close = () => setDraft(null);
+  const close = () => {
+    refocus.current = true;
+    setDraft(null);
+  };
   return (
     <form
-      className={cn(ROW_LINE, "w-full")}
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault();
         if (!trimmed || (trimmed === name && !from)) return close();
-        // Open until the save lands, so a failed one is still there to retry.
-        if (await onSave(trimmed)) close();
+        // Open until the save lands, so a refused one is still there to fix.
+        void submit(trimmed);
       }}
     >
-      <input
-        aria-label={words.nameLabel}
-        autoFocus
-        maxLength={200}
-        value={draft}
-        disabled={busy}
-        // Sized by the column rather than by itself, so opening it does not push the others.
-        size={1}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => event.key === "Escape" && close()}
-        className="border-input bg-background h-7 min-w-24 flex-1 rounded-md border px-2 disabled:opacity-50"
-      />
-      <LiteButton type="submit" className={ROW_BUTTON} disabled={busy || !trimmed}>
-        {words.save}
-      </LiteButton>
-      <LiteButton variant="ghost" className={ROW_BUTTON} disabled={busy} onClick={close}>
-        {words.cancel}
-      </LiteButton>
+      <div className={cn(ROW_LINE, "w-full")}>
+        <input
+          aria-label={fill(words.nameIn, { lang: langName(lang) })}
+          autoFocus
+          maxLength={200}
+          value={draft}
+          disabled={busy}
+          // Sized by the column rather than by itself, so opening it does not push the others.
+          size={1}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => event.key === "Escape" && close()}
+          className="border-input bg-background h-7 min-w-24 flex-1 rounded-md border px-2 disabled:opacity-50"
+        />
+        {tag}
+        <LiteButton type="submit" className={ROW_BUTTON} disabled={busy || !trimmed}>
+          {words.save}
+        </LiteButton>
+        <LiteButton variant="ghost" className={ROW_BUTTON} disabled={busy} onClick={close}>
+          {words.cancel}
+        </LiteButton>
+      </div>
+      {error ? <p className="text-destructive mt-1" role="alert">{error}</p> : null}
     </form>
   );
 }
@@ -238,8 +202,8 @@ function lookups(npcId: number, client: ClientFilter, words: UiText["npc"]): { l
   const search = `q=${npcId}&filter=npc`;
   const contributed = client === DEFAULT_CLIENT_FILTER ? search : `${search}&client=${client}`;
   return [
-    { label: "Q", path: `/quests?${search}`, where: words.questsExplorer },
-    { label: "CQ", path: `/contributions/quests?${contributed}`, where: words.questContributions },
+    { label: words.lookupQuests, path: `/quests?${search}`, where: words.questsExplorer },
+    { label: words.lookupContributions, path: `/contributions/quests?${contributed}`, where: words.questContributions },
   ];
 }
 
@@ -308,7 +272,7 @@ function DirectionCell({
           {trimmed || !bare ? words.directionSave : words.directionClear}
         </LiteButton>
       </div>
-      {error ? <p className="text-destructive mt-1">{error}</p> : null}
+      {error ? <p className="text-destructive mt-1" role="alert">{error}</p> : null}
     </form>
   );
 }
@@ -409,21 +373,29 @@ function BodyCells({
 
 export default function NpcEditor({
   initial,
+  total,
+  all,
+  page,
+  pages,
+  unnamed,
+  defaultName,
+  anyDirection,
   roster: rosterData,
   readOnly,
   renames,
   ownDirections,
 }: {
-  /**
-   * Each with the client family whose guess filed it, null for one only the extract names, its
-   * bodies where it is split by body, its global direction and the page language's own.
-   */
-  initial: (NpcSummary & {
-    client: ClientFamily | null;
-    bodies: NpcBodyAnswer[];
-    direction: string | null;
-    languageDirection: string | null;
-  })[];
+  initial: NpcRow[];
+  /** How many NPCs the view matches, and how many there are. */
+  total: number;
+  all: number;
+  page: number;
+  pages: number;
+  /** How many NPCs in the client bin are still shown in another language's name. */
+  unnamed: number;
+  /** The name filter an absent `?name=` means. */
+  defaultName: NameFilter;
+  anyDirection: boolean;
   /** The roster, for SpeakerCell's pickers, and grown by their "New" entries. */
   roster: RosterData;
   /** No controls but the names and the language's own directions: who an NPC is is the admin's to answer. */
@@ -446,23 +418,20 @@ export default function NpcEditor({
   const { roster } = edits;
   const pathname = usePathname();
   const params = useSearchParams();
-  // The filters live in the URL, so a reload or a shared link keeps the view. Written with
-  // native history calls rather than the router, for places/Explorer.tsx's reason: the rows
-  // are all here already, and Next re-renders useSearchParams() from a native history call.
-  const query = params.get("q") ?? "";
-  const speakerParam = params.get("speaker");
-  const provenance = isProvenance(speakerParam) ? speakerParam : undefined;
-  const progressParam = params.get("progress");
-  const progress = isProgress(progressParam) ? progressParam : undefined;
-  // Taken as written rather than checked against the roster: FilterChip shows an unknown value
-  // as itself, and it matches nothing.
-  const type = params.get("type") || undefined;
-  const voice = params.get("voice") || undefined;
-  // Absent is the default bin, so "all" is written out.
-  const client = clientFilterOf(params.get("client"));
-  const sortValue = params.get("sort");
-  const sort = useMemo(() => sortOf(sortValue), [sortValue]);
+  const router = useRouter();
+  // The filters live in the URL, so a reload or a shared link keeps the view, and the server
+  // reads them to send the page they ask for.
+  const { query, provenance, progress, type, voice, client, name: nameState, sort } = useMemo(
+    () => filtersOf((name) => params.get(name), defaultName),
+    [params, defaultName],
+  );
+  const nameChips = NAME_STATES.map((state) => ({ value: state, label: fill(words.nameStates[state], { lang: language }) }));
+  // The default name filter narrows the view as much as one picked; a bare URL means nothing else.
+  const filtered = nameState !== "all" || params.size > 0;
+  /** Writes the name filter, leaving the URL bare at the default. */
+  const nameParam = (next: NameFilter) => (next === defaultName ? undefined : next);
   const historyMode = useHistoryMode();
+  const [loading, startLoading] = useTransition();
   const setParam = useCallback(
     (name: string, value: string | undefined) => {
       const search = new URLSearchParams(params.toString());
@@ -472,38 +441,26 @@ export default function NpcEditor({
       if (name !== "page") search.delete("page");
       const next = search.toString();
       const url = next ? `${pathname}?${next}` : pathname;
-      // The search box writes per keystroke; see useHistoryMode.
-      if (historyMode(name === "q") === "push") window.history.pushState(null, "", url);
-      else window.history.replaceState(null, "", url);
+      // Only a new page scrolls up: the pager sits under the table, so the next page would
+      // open at its last row.
+      const scroll = name === "page";
+      startLoading(() => {
+        if (historyMode(name === "q") === "push") router.push(url, { scroll });
+        else router.replace(url, { scroll });
+      });
     },
-    [historyMode, params, pathname],
+    [historyMode, params, pathname, router],
   );
+  const [typed, setTyped] = useSearchBox(query, (next) => setParam("q", next.trim() || undefined));
   /** What this session saved, over the server's rows, keyed by NPC. */
   const [saved, setSaved] = useState<Record<string, NpcSummary>>({});
   /** Each split this session saved, over the server's, keyed by NPC. */
   const [savedBodies, setSavedBodies] = useState<Record<string, NpcBodyAnswer[]>>({});
-  const initialBodies = useMemo(
-    () => new Map(initial.filter((row) => row.bodies.length).map((row) => [key(row.npcKind, row.npcId), row.bodies])),
-    [initial],
-  );
   /** Each direction this session saved, over the server's, keyed by directionKey. */
   const [savedDirections, setSavedDirections] = useState<Record<string, string | null>>({});
-  const initialDirections = useMemo(
-    () =>
-      new Map(
-        initial.flatMap((row) => {
-          const k = key(row.npcKind, row.npcId);
-          return [
-            [directionKey(k, false), row.direction],
-            [directionKey(k, true), row.languageDirection],
-          ] as const;
-        }),
-      ),
-    [initial],
-  );
-  const directionOf = (k: string, inLanguage: boolean) => {
-    const dk = directionKey(k, inLanguage);
-    return dk in savedDirections ? savedDirections[dk] : (initialDirections.get(dk) ?? null);
+  const directionOf = (npc: NpcRow, inLanguage: boolean) => {
+    const dk = directionKey(key(npc.npcKind, npc.npcId), inLanguage);
+    return dk in savedDirections ? savedDirections[dk] : inLanguage ? npc.languageDirection : npc.direction;
   };
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -514,9 +471,9 @@ export default function NpcEditor({
   /** What the last bulk run came to, until the next one starts. */
   const [bulkOutcome, setBulkOutcome] = useState<string | null>(null);
 
-  /** One answer, posted and taken into `saved`. True when it landed. */
+  /** One answer, posted and taken into `saved`. Resolves to why it was refused, or null. */
   const post = useCallback(
-    async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
+    async (npc: NpcSummary, answer: Answer): Promise<string | null> => {
       // Every row here came from the npc table, so npcKind is never null and the route's
       // required kind is always the row's own.
       const response = await fetch(withLang(place, "/api/npcs"), {
@@ -524,26 +481,32 @@ export default function NpcEditor({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...answer, npcKind: npc.npcKind, npcId: npc.npcId }),
       }).catch(() => null);
-      if (!response?.ok) return false;
-      const { resolution } = (await response.json()) as { resolution: NpcResolution };
+      const body = (await response?.json().catch(() => null)) as { resolution?: NpcResolution; error?: string } | null;
+      if (!response?.ok || !body?.resolution) return body?.error ?? words.failed;
+      const resolution = body.resolution;
       setSaved((current) => ({
         ...current,
         [key(npc.npcKind, npc.npcId)]: summaryFromResolution(resolution, roster),
       }));
-      return true;
+      return null;
     },
-    [place, roster],
+    [place, roster, words.failed],
   );
 
+  /**
+   * `post`, holding the row while it runs. A name shows its own refusal under it, so only a voice
+   * answer's takes the row's general one.
+   */
   const save = useCallback(
-    async (npc: NpcSummary, answer: Answer): Promise<boolean> => {
+    async (npc: NpcSummary, answer: Answer): Promise<string | null> => {
       const k = key(npc.npcKind, npc.npcId);
+      const general = answer.npcName === undefined;
       setBusy(k);
-      setFailed(null);
-      const ok = await post(npc, answer);
+      if (general) setFailed(null);
+      const refused = await post(npc, answer);
       setBusy(null);
-      if (!ok) setFailed(k);
-      return ok;
+      if (general && refused !== null) setFailed(k);
+      return refused;
     },
     [post],
   );
@@ -597,7 +560,7 @@ export default function NpcEditor({
       setBulk({ doubtful, done: 0, total: npcs.length });
       const refused: string[] = [];
       for (const [index, npc] of npcs.entries()) {
-        if (!(await post(npc, { doubtful }))) refused.push(key(npc.npcKind, npc.npcId));
+        if ((await post(npc, { doubtful })) !== null) refused.push(key(npc.npcKind, npc.npcId));
         setBulk({ doubtful, done: index + 1, total: npcs.length });
       }
       setBulk(null);
@@ -612,37 +575,11 @@ export default function NpcEditor({
     [post, words],
   );
 
-  // Not rebuilt when only `busy` or `failed` changes.
-  const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return initial
-      .filter((npc) => matchesClient(npc.client, client))
-      .map((npc) => saved[key(npc.npcKind, npc.npcId)] ?? npc)
-      .filter(
-        (npc) =>
-          !needle || String(npc.npcId).includes(needle) || (npc.npcName ?? "").toLowerCase().includes(needle),
-      )
-      .filter((npc) => !provenance || npc.provenance === provenance)
-      .filter((npc) => !progress || progressOf(npc, roster) === progress)
-      .filter((npc) => {
-        const k = key(npc.npcKind, npc.npcId);
-        return matchesSpeaker(npc, savedBodies[k] ?? initialBodies.get(k) ?? [], roster, type, voice);
-      })
-      .sort(compare(sort));
-  }, [initial, client, saved, savedBodies, initialBodies, query, provenance, progress, type, voice, sort, roster]);
+  // A row keeps its place after a save even where the answer no longer matches the view, so it
+  // does not vanish under the pointer; the next page the server sends leaves it out.
+  const shown = useMemo(() => initial.map((npc) => ({ ...npc, ...saved[key(npc.npcKind, npc.npcId)] })), [initial, saved]);
   const typeOptions = useMemo(() => roster.races.map((race) => ({ value: race, label: race })), [roster]);
   const voiceOptions = useMemo(() => roster.voiceNames.map((name) => ({ value: name, label: name })), [roster]);
-
-  // A page at a time: every row is a SpeakerCell with its own selects, and all of them at once
-  // made the first load and every tick slow.
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(Math.max(1, Math.floor(Number(params.get("page")) || 1)), pages);
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  // The pager sits under the table, so the next page would otherwise open at its last row.
-  const goToPage = (next: number) => {
-    setParam("page", next > 1 ? String(next) : undefined);
-    window.scrollTo({ top: 0 });
-  };
 
   // Only rows still on screen count, as in the triage table: a ticked row a filter now hides
   // must not be saved by a button that no longer shows it.
@@ -652,6 +589,18 @@ export default function NpcEditor({
   // A genderless type is a whole answer without one.
   const savable = selectedRows.filter((npc) => npc.race && (npc.gender || roster.isGenderless(npc.race)));
   const allTicked = shown.length > 0 && selectedRows.length === shown.length;
+  // Read-only, the global direction is a column of blanks unless some NPC has one.
+  const globalDirections = !readOnly || anyDirection;
+  /**
+   * After a name is saved, on to the next row's, so a run of names needs no pointer. A tick
+   * later, as the saved row remounts first.
+   */
+  const focusNameAfter = (index: number) =>
+    setTimeout(() => {
+      const next = shown[index + 1];
+      if (!next) return;
+      document.querySelector<HTMLElement>(`[data-name-row="${CSS.escape(key(next.npcKind, next.npcId))}"]`)?.focus();
+    });
   const toggle = (k: string, on: boolean) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -662,13 +611,14 @@ export default function NpcEditor({
 
   return (
     <>
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input
           type="search"
           placeholder={words.searchPlaceholder}
-          value={query}
-          onChange={(event) => setParam("q", event.target.value)}
-          className="h-8 max-w-xs text-sm"
+          aria-label={words.searchPlaceholder}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          className="h-8 w-full text-sm sm:max-w-xs"
         />
         <FilterChip
           label={words.speaker}
@@ -684,8 +634,18 @@ export default function NpcEditor({
         />
         <FilterChip label={words.type} value={type} options={typeOptions} onChange={(next) => setParam("type", next)} />
         <FilterChip label={words.voice} value={voice} options={voiceOptions} onChange={(next) => setParam("voice", next)} />
-        <span className="text-muted-foreground text-xs">
-          {fill(words.shownOf, { n: rows.length, all: initial.length })}
+        {renames ? (
+          <FilterChip
+            label={words.nameFilter}
+            value={nameState === "all" ? undefined : nameState}
+            options={nameChips}
+            // With a default in force, clearing has to say "all", or the default comes back.
+            onChange={(next) => setParam("name", nameParam((next as NameState | undefined) ?? "all"))}
+          />
+        ) : null}
+        <span className="text-muted-foreground text-xs" role="status">
+          {fill(words.shownOf, { n: total, all })}
+          {renames ? ` · ${fill(words.namesLeft, { n: unnamed, lang: language })}` : null}
         </span>
         <ClientSelect
           value={client}
@@ -693,8 +653,8 @@ export default function NpcEditor({
         />
       </div>
 
-      {rows.length > 0 && !readOnly ? (
-        <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2 text-xs">
+      {total > 0 && !readOnly ? (
+        <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2 text-xs" role="status">
           {bulk ? (
             <span className="text-muted-foreground">
               {fill(bulk.doubtful ? words.savingDoubtful : words.saving, {
@@ -741,20 +701,47 @@ export default function NpcEditor({
         </div>
       ) : null}
 
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{words.nothing}</p>
+      {total === 0 ? (
+        <div className="text-muted-foreground flex items-center gap-3 text-sm">
+          <p>{filtered ? words.nothingMatches : words.nothing}</p>
+          {filtered ? (
+            <LiteButton
+              className={ROW_BUTTON}
+              onClick={() =>
+                startLoading(() => {
+                  const name = nameParam("all");
+                  router.push(name ? `${pathname}?name=${name}` : pathname, { scroll: false });
+                })
+              }
+            >
+              {words.clearFilters}
+            </LiteButton>
+          ) : null}
+        </div>
       ) : (
-        <table className="w-fit border-separate border-spacing-0 text-sm">
-          <thead className="text-muted-foreground text-left text-xs">
+        <>
+        <p className="text-muted-foreground mb-2 text-xs">
+          {PROVENANCES.map((option) => `${provenanceShort(option)} ${words.provenance[option]}`).join(" · ")}
+        </p>
+        {/* Its own scroller, so a narrow window scrolls the table and not the page around it. */}
+        <div className="overflow-x-auto">
+        <table
+          aria-busy={loading}
+          className={cn("w-fit border-separate border-spacing-0 text-sm transition-opacity", loading && "opacity-60")}
+        >
+          <thead className="text-muted-foreground text-left align-top text-xs">
             <tr>
               {readOnly ? null : (
-                <th className="border-b py-2 pr-2 align-middle font-normal">
-                  <Checkbox
+                <th className="border-b py-2 pr-2 font-normal">
+                  <LiteCheckbox
                     aria-label={words.selectAll}
-                    checked={allTicked ? true : selectedRows.length > 0 ? "indeterminate" : false}
+                    checked={allTicked}
+                    ref={(box) => {
+                      if (box) box.indeterminate = !allTicked && selectedRows.length > 0;
+                    }}
                     disabled={bulk !== null}
-                    onCheckedChange={(on) =>
-                      setSelected(on === true ? new Set(shown.map((npc) => key(npc.npcKind, npc.npcId))) : new Set())
+                    onChange={(event) =>
+                      setSelected(event.target.checked ? new Set(shown.map((npc) => key(npc.npcKind, npc.npcId))) : new Set())
                     }
                   />
                 </th>
@@ -766,51 +753,57 @@ export default function NpcEditor({
                 {words.columnName}
               </SortHeader>
               <th className="border-b py-2 pr-3 font-normal">{words.columnSpeaker}</th>
-              <th className="border-b py-2 pr-3 font-normal">{words.columnDirection}</th>
+              {globalDirections ? <th className="border-b py-2 pr-3 font-normal">{words.columnDirection}</th> : null}
               {ownDirections ? (
                 <th className="border-b py-2 pr-3 font-normal">{fill(words.columnLanguageDirection, { lang: language })}</th>
               ) : null}
-              <th className="border-b py-2 font-normal" />
+              <th className="border-b py-2 text-right font-normal">{words.columnLines}</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((npc) => {
+            {shown.map((npc, index) => {
               const k = key(npc.npcKind, npc.npcId);
               return (
-                <tr key={k} className="group/row align-middle [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
+                <tr key={k} className="group/row hover:bg-muted/30 align-top [&>td]:border-b [&>td]:py-1.5 [&>td]:leading-5">
                   {readOnly ? null : (
                     <td className="pr-2">
-                      <Checkbox
+                      <LiteCheckbox
                         aria-label={fill(words.selectFor, { id: npc.npcId })}
                         checked={selected.has(k)}
                         disabled={bulk !== null}
-                        onCheckedChange={(on) => toggle(k, on === true)}
+                        onChange={(event) => toggle(k, event.target.checked)}
                       />
                     </td>
                   )}
                   <td className="pr-3 text-xs whitespace-nowrap">
+                    {/* As tall as a row of buttons, so top-aligned cells share a first line. */}
+                    <div className={ROW_LINE}>
                     <span className="font-mono">{npc.npcId}</span>
                     {npc.npcKind === "gameobject" ? (
                       <span className="text-muted-foreground">{words.object}</span>
-                    ) : null}{" "}
+                    ) : null}
                     <a
                       href={wowheadEntityUrl(lang, npc.npcKind ?? "creature", npc.npcId)}
                       target="_blank"
                       rel="noreferrer"
                       title={words.wowhead}
-                      className="text-muted-foreground hover:underline"
+                      aria-label={words.wowhead}
+                      className="text-muted-foreground hover:text-foreground inline-flex p-1"
                     >
-                      wh↗
+                      <ExternalLinkIcon className="size-3.5" />
                     </a>
+                    </div>
                   </td>
                   <td className="pr-3 text-xs">
                     <NameCell
                       key={`${npc.npcName ?? ""}:${npc.npcNameLang ?? ""}`}
+                      rowKey={k}
                       name={npc.npcName}
-                      from={npc.npcNameLang && npc.npcNameLang !== lang ? (npc.npcNameLang as Lang) : null}
+                      from={npc.nameState === "other" ? (npc.npcNameLang as Lang) : null}
                       readOnly={!renames}
                       busy={busy === k || bulk !== null}
                       onSave={(npcName) => save(npc, { npcName })}
+                      onDone={() => focusNameAfter(index)}
                     />
                   </td>
                   <td className="pr-3 text-xs">
@@ -822,33 +815,36 @@ export default function NpcEditor({
                       edits={edits}
                       readOnly={readOnly}
                       busy={busy === k || bulk !== null}
+                      revealOnRowHover
                       onSave={(answer) => void save(npc, answer)}
                     />
                     <BodyCells
                       npc={npc}
-                      bodies={savedBodies[k] ?? initialBodies.get(k) ?? []}
+                      bodies={savedBodies[k] ?? npc.bodies}
                       roster={roster}
                       edits={edits}
                       busy={busy === k || bulk !== null}
                       onPost={readOnly ? undefined : (body) => void postBody(npc, body)}
                     />
                     {failed === k ? (
-                      <p className="text-destructive mt-1">{words.failed}</p>
+                      <p className="text-destructive mt-1" role="alert">{words.failed}</p>
                     ) : null}
                   </td>
-                  <td className="pr-3 text-xs">
-                    <DirectionCell
-                      direction={directionOf(k, false)}
-                      busy={busy === k || bulk !== null}
-                      label={words.directionLabel}
-                      title={words.directionAdd}
-                      onSave={readOnly ? undefined : (direction) => postDirection(npc, direction, false)}
-                    />
-                  </td>
+                  {globalDirections ? (
+                    <td className="pr-3 text-xs">
+                      <DirectionCell
+                        direction={directionOf(npc, false)}
+                        busy={busy === k || bulk !== null}
+                        label={words.directionLabel}
+                        title={words.directionAdd}
+                        onSave={readOnly ? undefined : (direction) => postDirection(npc, direction, false)}
+                      />
+                    </td>
+                  ) : null}
                   {ownDirections ? (
                     <td className="pr-3 text-xs">
                       <DirectionCell
-                        direction={directionOf(k, true)}
+                        direction={directionOf(npc, true)}
                         busy={busy === k || bulk !== null}
                         label={languageDirectionLabel}
                         title={languageDirectionTitle}
@@ -856,27 +852,30 @@ export default function NpcEditor({
                       />
                     </td>
                   ) : null}
-                  <td className="text-right whitespace-nowrap">
+                  <td className="whitespace-nowrap">
+                    <div className={cn(ROW_LINE, "justify-end")}>
                     {lookups(npc.npcId, client, words).map(({ label, path, where }) => (
                       <a
                         key={label}
                         href={localeHref(place, path)}
                         title={fill(words.findLines, { where })}
                         aria-label={fill(words.findIn, { name: npc.npcName ?? npc.npcId, where })}
-                        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 p-1 text-xs"
+                        className="text-muted-foreground hover:text-foreground p-1 text-xs hover:underline"
                       >
-                        <SearchIcon className="size-3.5" />
                         {label}
                       </a>
                     ))}
+                    </div>
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        </div>
+        </>
       )}
-      <Pagination page={page} pageCount={pages} onPage={goToPage} />
+      <Pagination page={page} pageCount={pages} onPage={(next) => setParam("page", next > 1 ? String(next) : undefined)} />
     </>
   );
 }
