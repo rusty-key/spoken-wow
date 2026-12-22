@@ -224,7 +224,6 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const takes = design.samples.map((sample) => sample.sha256);
   const referenceTake = design.referenceSample?.sha256;
   const [marksFor, setMarksFor] = useState({ review: last?.id, takes, referenceTake });
-  // Each judge's answer, by sample position; lines voiced again are other takes, so they go too.
   // Each judge's answer, by sample position, with the takes it compared: an answer arriving after the line was
   // voiced again, or compared with another take, would read as one about the takes shown now.
   const [differences, setDifferences] = useState<Record<number, { takes: string; answers: Partial<Record<Judge, Answer>> }>>({});
@@ -243,7 +242,6 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       setClips(Object.fromEntries(Object.entries(clips).filter(([key]) => keeps(key))));
     } else {
       setClips(currentMarks(design));
-      setDifferences({});
     }
     // Observations describe the takes compared, so any take voiced again clears them.
     setObservations([]);
@@ -450,6 +448,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [comparing, setComparing] = useState<ReadonlySet<string>>(new Set());
   const askJudges = async (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) => {
     setComparing((current) => new Set(current).add(step));
+    setError(null);
     try {
       const job = start({ label: t.difference, slots: [slot.name] });
       const answers = await Promise.all(
@@ -479,7 +478,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const compare = (position: number, sha256: string, take: number | null) => {
     const takes = comparedTakes(sha256, take);
     setDifferences((current) => ({ ...current, [position]: { takes, answers: asking() } }));
-    return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
+    return askJudges(`difference-${position}|${takes}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
       setDifferences((current) =>
         current[position]?.takes === takes ? { ...current, [position]: { takes, answers: { ...current[position].answers, [by]: answer } } } : current,
       ),
@@ -604,7 +603,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
       <span className="sr-only" role="status">
-        {busy ? t.busyStatus : ""}
+        {busy || comparing.size > 0 ? t.busyStatus : ""}
       </span>
       <header className={cn("vd-version-head", folded && "vd-version-head-fold", !open && "vd-version-head-closed")} onClick={folded ? () => setOpen(!open) : undefined}>
         {folded ? (
@@ -749,7 +748,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     label={fill(t.backDelete, { v: tag })}
                     open={confirmBack}
                     working={busy === "back"}
-                    disabled={busy !== null}
+                    disabled={busy !== null || comparing.size > 0}
                     onCancel={() => setConfirmBack(false)}
                     onConfirm={() =>
                       void run("back", async () => {
@@ -758,7 +757,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       })
                     }
                     trigger={
-                      <button type="button" className="bs-btn" title={t.backTitle} disabled={busy !== null} onClick={() => setConfirmBack(true)}>
+                      <button type="button" className="bs-btn" title={t.backTitle} disabled={busy !== null || comparing.size > 0} onClick={() => setConfirmBack(true)}>
                         <Undo2 size={14} aria-hidden="true" />
                         {fill(t.back, { previous: `v${slot.designs[1].version}` })}
                       </button>
@@ -812,8 +811,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {now && can ? (
                               <DifferenceButton
                                 title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
-                                working={comparing.has(`difference-${sample.position}`)}
-                                disabled={busy !== null || comparing.has(`difference-${sample.position}`) || judges.length === 0}
+                                working={comparing.has(`difference-${sample.position}|${comparedTakes(sample.sha256, take)}`)}
+                                disabled={busy !== null || comparing.has(`difference-${sample.position}|${comparedTakes(sample.sha256, take)}`) || judges.length === 0}
                                 onClick={() => void compare(sample.position, sample.sha256, take)}
                               />
                             ) : null}

@@ -597,17 +597,23 @@ test("shows a judge still working beside the one that answered, then its error",
   expect(screen.getByRole("button", { name: "Add to review" })).toBeTruthy();
 });
 
-test("gives the verdict while a judge is still answering What's different", async () => {
+test("gives the verdict while a judge is still answering What's different, and shows the answer when it comes", async () => {
+  let answer: (response: Response) => void = () => {};
+  const reviewed = { ...DESIGN, reviews: [...DESIGN.reviews, { ...DESIGN.reviews[0], id: 2, status: "good" as const }] };
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
-    JSON.parse(String(init.body)).by === "gemini" ? new Promise<Response>(() => {}) : Response.json({ design: DESIGN }),
+    JSON.parse(String(init.body)).by === "gemini" ? new Promise<Response>((resolve) => (answer = resolve)) : Response.json({ design: reviewed }),
   );
   vi.stubGlobal("fetch", fetchMock);
-  render(card(DESIGN, { live: { "q:1": { src: "/live/1.mp3", original: null } } }));
+  const view = (design: Design) => card(design, { live: { "q:1": { src: "/live/1.mp3", original: null } } });
+  const { rerender } = render(view(DESIGN));
   await userEvent.click(screen.getByRole("button", { name: "What's different?" }));
   expect(await screen.findByText("Waiting for the answer")).toBeTruthy();
 
   await userEvent.click(verdict("Good"));
   expect(JSON.parse(String((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].body))).toMatchObject({ status: "good" });
+  rerender(view(reviewed));
+  answer(Response.json({ difference: { by: "gemini", summary: "Faster.", note: "faster than the live take", wish: "slower", aspects: [], fixes: [] } }));
+  expect(await screen.findByText("Faster.")).toBeTruthy();
 });
 
 test("keeps a late answer off a line voiced again while the judges were listening to the old take", async () => {
