@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**
+  *([anon1231823](https://github.com/anon1231823))*
 - **Mute With the Game's Sound follows the game's Sound Effects switch,** whichever key or setting
   turns it off. Find it under Playback in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
 
