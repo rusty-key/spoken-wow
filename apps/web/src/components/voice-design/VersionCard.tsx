@@ -224,9 +224,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const takes = design.samples.map((sample) => sample.sha256);
   const referenceTake = design.referenceSample?.sha256;
   const [marksFor, setMarksFor] = useState({ review: last?.id, takes, referenceTake });
-  // Each judge's answer, by sample position, with the takes it compared: an answer arriving after the line was
-  // voiced again, or compared with another take, would read as one about the takes shown now.
-  const [differences, setDifferences] = useState<Record<number, { takes: string; answers: Partial<Record<Judge, Answer>> }>>({});
+  // By position, with the takes compared: a late answer, or one about another take, would read as one about the takes shown.
+  const [differences, setDifferences] = useState<Record<number, { step: string; answers: Partial<Record<Judge, Answer>> }>>({});
   // Kept with the take they describe: the reference text voiced again leaves them behind.
   const [referenceDifference, setReferenceDifference] = useState<{ sha256: string; answers: Partial<Record<Judge, Answer>> } | null>(null);
   const [observations, setObservations] = useState<DraftObservation[]>([]);
@@ -444,7 +443,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
-  // Not under `busy`: the judges can take minutes, and nothing else on the card waits on their answer.
+  // Not under `busy`: the judges can take minutes, and the verdict and voicing need not wait for them.
   const [comparing, setComparing] = useState<ReadonlySet<string>>(new Set());
   const askJudges = async (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) => {
     setComparing((current) => new Set(current).add(step));
@@ -474,19 +473,20 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     }
   };
   const asking = (): Partial<Record<Judge, Answer>> => Object.fromEntries(judges.map((judge) => [judge, { pending: true }]));
-  const comparedTakes = (sha256: string, take: number | null) => `${sha256}|${take ?? "live"}`;
+  const compareStep = (position: number, sha256: string, take: number | null) => `difference-${position}|${sha256}|${take ?? "live"}`;
+  const referenceStep = (sha256: string) => `difference-reference|${sha256}`;
   const compare = (position: number, sha256: string, take: number | null) => {
-    const takes = comparedTakes(sha256, take);
-    setDifferences((current) => ({ ...current, [position]: { takes, answers: asking() } }));
-    return askJudges(`difference-${position}|${takes}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
+    const step = compareStep(position, sha256, take);
+    setDifferences((current) => ({ ...current, [position]: { step, answers: asking() } }));
+    return askJudges(step, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
       setDifferences((current) =>
-        current[position]?.takes === takes ? { ...current, [position]: { takes, answers: { ...current[position].answers, [by]: answer } } } : current,
+        current[position]?.step === step ? { ...current, [position]: { step, answers: { ...current[position].answers, [by]: answer } } } : current,
       ),
     );
   };
   const compareReference = (sha256: string) => {
     setReferenceDifference({ sha256, answers: asking() });
-    return askJudges("difference-reference", { reference: true }, (by, answer) =>
+    return askJudges(referenceStep(sha256), { reference: true }, (by, answer) =>
       setReferenceDifference((current) => (current?.sha256 === sha256 ? { sha256, answers: { ...current.answers, [by]: answer } } : current)),
     );
   };
@@ -776,7 +776,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   const now = live[sample.lineId];
                   // A pick of the live take is null, which `??` would swap for the default.
                   const take = Object.hasOwn(against, takeKey(sample)) ? against[takeKey(sample)] : (now?.original ?? null);
-                  const answers = differences[sample.position]?.takes === comparedTakes(sample.sha256, take) ? differences[sample.position].answers : null;
+                  const step = compareStep(sample.position, sample.sha256, take);
+                  const answers = differences[sample.position]?.step === step ? differences[sample.position].answers : null;
                   const key = `sample:${sample.position}`;
                   return (
                     <li key={sample.position} className="vd-sample">
@@ -811,8 +812,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {now && can ? (
                               <DifferenceButton
                                 title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
-                                working={comparing.has(`difference-${sample.position}|${comparedTakes(sample.sha256, take)}`)}
-                                disabled={busy !== null || comparing.has(`difference-${sample.position}|${comparedTakes(sample.sha256, take)}`) || judges.length === 0}
+                                working={comparing.has(step)}
+                                disabled={busy !== null || comparing.has(step) || judges.length === 0}
                                 onClick={() => void compare(sample.position, sample.sha256, take)}
                               />
                             ) : null}
@@ -893,8 +894,8 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         {design.referenceSample && slot.reference && can ? (
                           <DifferenceButton
                             title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
-                            working={comparing.has("difference-reference")}
-                            disabled={busy !== null || comparing.has("difference-reference") || judges.length === 0}
+                            working={comparing.has(referenceStep(design.referenceSample.sha256))}
+                            disabled={busy !== null || comparing.has(referenceStep(design.referenceSample.sha256)) || judges.length === 0}
                             onClick={() => void compareReference(design.referenceSample!.sha256)}
                           />
                         ) : null}
