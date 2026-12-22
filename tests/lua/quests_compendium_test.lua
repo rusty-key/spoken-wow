@@ -1137,6 +1137,16 @@ do
     testPack.SoundLengthLookupByFileName["7-accept-w1"], testPack.SoundLengthLookupByFileName["7-accept"] = 2, nil
     Tab:Refresh()
     Expect("the matching wording alone enables Play", acceptPlay:IsEnabled(), true)
+    -- A British client keeps what it showed, and Spoken reads it as English.
+    SpokenQuestsText[KOBOLDS].accept = acceptWords
+    stub.SetLocale("enGB")
+    stub.world.questID = KOBOLDS
+    Tab:Keep("accept", "Back again.")
+    stub.world.questID = shownQuest
+    Tab:Refresh()
+    Expect("a British client's kept wording enables its Play", acceptPlay:IsEnabled(), true)
+    VO.Addon.db.global.CompendiumText.enGB = nil
+    stub.SetLocale("enUS")
     testPack.SoundLengthLookupByFileName["7-accept"] = 2
     testPack.TextByFileName, testPack.QuestWordingLookup = nil, nil
     testPack.SoundLengthLookupByFileName["7-accept-w1"] = nil

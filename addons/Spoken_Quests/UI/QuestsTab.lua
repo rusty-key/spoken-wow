@@ -1079,7 +1079,7 @@ local function PartSound(id, moment)
     local guid = speaker and VO.Enums.GUID:CanHaveID(kind) and VO.Utils:MakeGUID(kind, speaker) or nil
     local stored, seen = Stored(id, moment)
     return { event = EVENTS[moment], questID = id, unitGUID = guid, text = stored and QuestsTab:Fill(stored),
-        textLocale = seen and Locale() or VO.Language.BASE }, kind, speaker
+        textLocale = seen and VO.Language:GetClientLanguage() or VO.Language.BASE }, kind, speaker
 end
 
 local function SoundData(id, moment, origin)
