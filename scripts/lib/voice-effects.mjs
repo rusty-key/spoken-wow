@@ -79,8 +79,8 @@ const ROOM_TRIM_DB = -2.5;
  * afir rescales the room unless told not to, which would override the step's dB. ffmpeg 6 (the
  * droplet's) takes gtype=none, ffmpeg 7 and later irnorm=-1; both give the same room within 0.2 dB.
  */
-export const AFIR_RAW_V6 = "gtype=none";
-export const AFIR_RAW_V7 = "irnorm=-1";
+const AFIR_RAW_V6 = "gtype=none";
+const AFIR_RAW_V7 = "irnorm=-1";
 const afirRawCache = new Map();
 
 export function afirRawFor(ffmpeg = "ffmpeg") {
@@ -97,6 +97,8 @@ export function afirRawFor(ffmpeg = "ffmpeg") {
   return afirRawCache.get(ffmpeg);
 }
 const num = (x) => Number(x.toFixed(6)).toString();
+// The impulse runs past the tail so its decay reaches silence instead of stopping mid-ring.
+const irSec = (s) => s.tailSec * 1.3;
 
 /** Empty steps give a plain pass-through, so callers need no special case. */
 export function effectsGraph(steps, { input = "0:a", output = "fx", afirRaw = AFIR_RAW_V6 } = {}) {
@@ -104,15 +106,15 @@ export function effectsGraph(steps, { input = "0:a", output = "fx", afirRaw = AF
   let n = 0;
   const label = () => `v${n++}`;
   let cur = label();
-  const tail = steps.filter((s) => s.kind === "reverb").reduce((t, s) => t + s.preDelayMs / 1000 + s.tailSec * 1.3, 0);
+  const tail = steps.filter((s) => s.kind === "reverb").reduce((t, s) => t + s.preDelayMs / 1000 + irSec(s), 0);
   // Room for the reverb to ring out after the last word, instead of being cut off with it.
   chains.push(`[${input}]aformat=channel_layouts=mono,aresample=${RATE}${tail ? `,apad=pad_dur=${num(tail)}` : ""}[${cur}]`);
-  steps.forEach((s, i) => {
+  for (const s of steps) {
     const next = label();
     if (s.kind === "lowshelf") {
       chains.push(`[${cur}]lowshelf=f=${num(s.freqHz)}:g=${num(s.gainDb)}[${next}]`);
     } else if (s.kind === "double") {
-      const [d0, d1, d2, c1, c2] = [label(), label(), label(), label(), label()];
+      const [d0, d1, d2, c1, c2, mix] = [label(), label(), label(), label(), label(), label()];
       const copy = (from, to, cents, ms, speed, depth) =>
         // in_gain=0 keeps only the delayed copy.
         `[${from}]asetrate=${num(RATE * 2 ** (cents / 1200))},aresample=${RATE},chorus=0:1:${num(ms)}:1:${speed}:${depth}[${to}]`;
@@ -120,8 +122,8 @@ export function effectsGraph(steps, { input = "0:a", output = "fx", afirRaw = AF
       chains.push(copy(d1, c1, s.cents, s.delayMs, 0.17, 2));
       chains.push(copy(d2, c2, -s.cents, s.delay2Ms, 0.23, 2.5));
       // Two copies that do not line up add up about 3 dB above one, so each sits 3 dB lower.
-      chains.push(`[${c1}][${c2}]amix=inputs=2:normalize=0:duration=first,lowpass=f=6000,volume=${num(db(s.levelDb - 3))}[c${i}]`);
-      chains.push(`[${d0}][c${i}]amix=inputs=2:normalize=0:duration=first[${next}]`);
+      chains.push(`[${c1}][${c2}]amix=inputs=2:normalize=0:duration=first,lowpass=f=6000,volume=${num(db(s.levelDb - 3))}[${mix}]`);
+      chains.push(`[${d0}][${mix}]amix=inputs=2:normalize=0:duration=first[${next}]`);
     } else if (s.kind === "reverb") {
       const [dry, send, ir, wet] = [label(), label(), label(), label()];
       // Seeded, so the room is the same every run. Scaled to unit energy (power a^2/3, the lowpass
@@ -130,7 +132,7 @@ export function effectsGraph(steps, { input = "0:a", output = "fx", afirRaw = AF
       const k = 6.9078 / s.tailSec;
       chains.push(`[${cur}]asplit=2[${dry}][${send}]`);
       chains.push(
-        `anoisesrc=d=${num(s.tailSec * 1.3)}:c=white:r=${RATE}:a=1:seed=7:n=64,` +
+        `anoisesrc=d=${num(irSec(s))}:c=white:r=${RATE}:a=1:seed=7:n=64,` +
           `lowpass=f=${num(s.rollOffHz)},volume='${num(a)}*exp(-${num(k)}*t)':eval=frame,` +
           `afade=t=in:d=0.01${s.preDelayMs ? `,adelay=${num(s.preDelayMs)}` : ""}[${ir}]`,
       );
@@ -138,7 +140,7 @@ export function effectsGraph(steps, { input = "0:a", output = "fx", afirRaw = AF
       chains.push(`[${dry}][${wet}]amix=inputs=2:normalize=0:duration=first[${next}]`);
     }
     cur = next;
-  });
+  }
   chains.push(`[${cur}]anull[${output}]`);
   return chains.join(";");
 }
