@@ -19,7 +19,7 @@ Restart the game afterwards.
 
 Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not.
 
-If the window or subtitles show but you hear nothing, Spoken may be muted: type `/sp mute off`. With **Mute With the Game's Sound** turned on (under Playback in Spoken's settings), Spoken also goes quiet while the game's Sound Effects are off, such as after the Toggle Sound key (Ctrl+S): turn the game's sound back on. On Spoken 3.15.0 and older, Ctrl+S always mutes Spoken: press Ctrl+S again.
+If the window or subtitles show but you hear nothing, Spoken may be muted: type `/sp mute off`. If you pressed the game's Toggle Sound key (Ctrl+S), press it again: on Spoken 3.14.0 and 3.15.0 it always mutes Spoken, and from 3.15.1 only with **Toggle Sound Key Mutes Spoken** turned on (under Keys in Spoken's settings).
 
 ## Which voice packs do I need?
 
@@ -135,7 +135,7 @@ No: the game gives addons no way to see a Discord voice channel. Stop it yoursel
 
 ## How do I mute Spoken without turning it off?
 
-Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings. To have Spoken go quiet along with the game, turn on **Mute With the Game's Sound** under Playback in Spoken's settings: Spoken then follows the game's Sound Effects switch, whichever key or setting turns it off, such as Toggle Sound (Ctrl+S). It is off by default; on Spoken 3.15.0 and older, Ctrl+S always mutes Spoken.
+Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings. To have the game's Toggle Sound key (Ctrl+S) mute Spoken too, turn on **Toggle Sound Key Mutes Spoken** under Keys in Spoken's settings; pressing the key again brings Spoken back. It is off by default; on Spoken 3.14.0 and 3.15.0, Ctrl+S always mutes Spoken.
 
 ## Place stories stop when I enter combat
 
