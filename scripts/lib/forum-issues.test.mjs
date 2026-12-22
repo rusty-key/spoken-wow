@@ -59,12 +59,79 @@ test("a post with only pictures, or whose first message is gone, still files", (
   assert.match(issueFor({ guild: "111", thread, starter: null, tagNames: [] }).body, /Posted by \*\*someone\*\*/);
 });
 
-test("a closed issue tells the post fixed, not planned, or a duplicate with no tag", () => {
-  const url = "https://github.com/o/r/issues/5";
-  assert.equal(closedReply({ state_reason: "completed", html_url: url }).tag, "Fixed");
-  assert.equal(closedReply({ state_reason: "not_planned", html_url: url }).tag, "Not planned");
-  assert.equal(closedReply({ state_reason: "duplicate", html_url: url }).tag, null);
-  assert.match(closedReply({ state_reason: "completed", html_url: url }).content, /issues\/5/);
+const url = "https://github.com/o/r/issues/5";
+const closedAt = "2026-12-11T20:10:57Z";
+const closedIssue = (state_reason) => ({ state_reason, html_url: url, closed_at: closedAt });
+const comment = (body, created_at = "2026-12-11T20:10:00Z", extra = {}) =>
+  ({ body, created_at, author_association: "OWNER", user: { login: "rusty-key", type: "User" }, ...extra });
+
+test("a closed issue tags the post Fixed, Not planned, or nothing for a duplicate", () => {
+  assert.equal(closedReply(closedIssue("completed")).tag, "Fixed");
+  assert.equal(closedReply(closedIssue("not_planned")).tag, "Not planned");
+  assert.equal(closedReply(closedIssue("duplicate")).tag, null);
+});
+
+test("a closed issue relays the maintainer's comment instead of promising a release", () => {
+  const reply = closedReply(closedIssue("completed"), { comments: [comment("Not a Spoken issue, it came from another addon.")] });
+  assert.equal(reply.content, `This was closed as done: ${url}\n> Not a Spoken issue, it came from another addon.`);
+});
+
+test("the latest maintainer comment up to the close is the one relayed", () => {
+  const reply = closedReply(closedIssue("completed"), {
+    comments: [
+      comment("Looking into it.", "2026-12-10T09:00:00Z", { author_association: "MEMBER" }),
+      comment("Fixed on the site,\nthe zhTW line is voiced again.", "2026-12-11T20:10:57Z", { author_association: "COLLABORATOR" }),
+      comment("Thanks, works now!", "2026-12-11T20:12:00Z", { author_association: "NONE" }),
+      comment("Reopen if it comes back.", "2026-12-12T08:00:00Z"),
+    ],
+  });
+  assert.equal(reply.content, `This was closed as done: ${url}\n> Fixed on the site,\n> the zhTW line is voiced again.`);
+});
+
+test("players, outside contributors and bots do not speak for the project", () => {
+  const reply = closedReply(closedIssue("completed"), {
+    comments: [
+      comment("Me too!", undefined, { author_association: "NONE" }),
+      comment("I sent a PR for this.", undefined, { author_association: "CONTRIBUTOR" }),
+      comment("Labeled.", undefined, { user: { login: "github-actions[bot]", type: "Bot" } }),
+    ],
+  });
+  assert.equal(reply.content, `This was closed as done: ${url}`);
+});
+
+test("with no maintainer comment, the reply promises nothing", () => {
+  assert.equal(closedReply(closedIssue("completed")).content, `This was closed as done: ${url}`);
+  assert.doesNotMatch(closedReply(closedIssue("completed")).content, /release|fixed/i);
+  assert.equal(closedReply(closedIssue("not_planned")).content,
+    `This one won't be done, I'm afraid. The issue says why: ${url}`);
+  assert.equal(closedReply(closedIssue("duplicate")).content, `This one is already tracked in another issue: ${url}`);
+});
+
+test("a duplicate links the issue it duplicates", () => {
+  const duplicateOf = "https://github.com/o/r/issues/3";
+  assert.equal(closedReply(closedIssue("duplicate"), { duplicateOf }).content,
+    `This one is already tracked in another issue: ${duplicateOf}`);
+  assert.equal(closedReply(closedIssue("duplicate"), { duplicateOf, comments: [comment("Same as the Ctrl+S one.")] }).content,
+    `This one is already tracked in another issue: ${duplicateOf}\n> Same as the Ctrl+S one.`);
+});
+
+test("the relayed comment drops a Claude signature and links issue numbers", () => {
+  const reply = closedReply(closedIssue("duplicate"), { comments: [comment("Duplicate of #3.\n\n— Claude\n")] });
+  assert.equal(reply.content,
+    `This one is already tracked in another issue: ${url}\n> Duplicate of [#3](https://github.com/o/r/issues/3).`);
+});
+
+test("the relayed comment pings nobody", () => {
+  const reply = closedReply(closedIssue("completed"), { comments: [comment("@everyone see <@123> and @here")] });
+  assert.doesNotMatch(reply.content, /@(everyone|here)|<@\d/);
+  assert.match(reply.content, /@​everyone/);
+});
+
+test("a long comment is cut to fit one Discord message", () => {
+  const reply = closedReply(closedIssue("completed"), { comments: [comment("word ".repeat(1000))] });
+  assert.ok(reply.content.length <= 2000, `${reply.content.length}`);
+  assert.ok(reply.content.startsWith(`This was closed as done: ${url}\n> word word`));
+  assert.ok(reply.content.endsWith("…"));
 });
 
 test("a 🐛 issue quotes the message after the ones before it, and its footer links the message", () => {
