@@ -95,6 +95,13 @@ describe("reading from R2", () => {
       "storage bucket b is unavailable: GET references/x answered HTTP 503 ServiceUnavailable",
     );
   });
+
+  it("does not ask again for an object that is not there", async () => {
+    const sent = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", sent);
+    expect(await r2Blobs(R2).get("references/x")).toBeNull();
+    expect(sent).toHaveBeenCalledOnce();
+  });
 });
 
 describe("reading a range", () => {
