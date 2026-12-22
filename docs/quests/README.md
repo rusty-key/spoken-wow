@@ -1023,7 +1023,8 @@ make quests-export-ignores LOCALE=koKR   # -> build/quests/koKR/ignored.json, fo
 ```
 
 A language's pack leaves out the lines ignored everywhere and the ones ignored in that language,
-by the language as a whole or by the team releasing it.
+by the language as a whole or by the team releasing it. That team is `SPOKEN_RELEASE_TEAM` when
+set, which a release sets, and otherwise the team with the language's plain packs.
 
 That file is what `tts_cli/ignores.py` reads. `build` leaves both the audio and the lookup
 entries out of the module; the takes themselves stay in the archive. **A file is only excluded when every line addressing it is ignored**, so ignoring one
