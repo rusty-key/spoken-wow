@@ -7,7 +7,7 @@ import "server-only";
 import { recordActivity } from "@/lib/activity/store";
 import { queryIn, TEAM_ROWS, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
-import { asTeamOf, readAs } from "@/lib/teams/store";
+import { asTeamOf, readAsActing } from "@/lib/teams/store";
 
 import { EffectsError, formatEffects, parseEffects } from "../../../../../scripts/lib/voice-effects.mjs";
 import { effectKeyProblem, type EffectsMap } from "./effects-keys";
@@ -36,9 +36,9 @@ export function validateEffects(raw: unknown): EffectsMap {
   return out;
 }
 
-/** The language's map as its own team reads it, for the editor. */
+/** The map of the team a save writes to, so the editor never shows one team and saves another. */
 export async function readEffects(lang: Lang): Promise<EffectsMap> {
-  const rows = await readAs<{ key: string; effects: string }>(lang, `select "key", "effects" from "voice_effect" where "lang" = $1 order by "key"`, [lang]);
+  const rows = await readAsActing<{ key: string; effects: string }>(lang, `select "key", "effects" from "voice_effect" where "lang" = $1 order by "key"`, [lang]);
   return Object.fromEntries(rows.map((row) => [row.key, row.effects]));
 }
 

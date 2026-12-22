@@ -212,7 +212,7 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return { what: t.ignoreCleared, quote: null };
     case "setting.changed":
       return {
-        what: str(d.setting) === "raceTags" ? t.settingRaceTags : t.settingGeneration,
+        what: str(d.setting) === "raceTags" ? t.settingRaceTags : str(d.setting) === "voiceEffects" ? t.settingVoiceEffects : t.settingGeneration,
         quote: null,
       };
     case "voice.cloned":

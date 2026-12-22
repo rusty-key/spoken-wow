@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,20 +21,33 @@ export default function VoiceEffectsEditor({ initialLang }: { initialLang: strin
   const toast = useToast();
   const [lang, setLang] = useState(initialLang);
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A reply for a language no longer selected would put its rows under the new one, and the
+  // next save would write them there.
+  const current = useRef(lang);
 
-  const load = useCallback(async (code: string) => {
-    setRows(null);
-    const response = await fetch(`/api/voices/effects?lang=${code}`);
-    const body = response.ok ? ((await response.json()) as { effects: EffectsMap }) : { effects: {} };
-    setRows(toRows(body.effects));
-  }, []);
   useEffect(() => {
-    void load(lang);
-  }, [lang, load]);
+    current.current = lang;
+    setRows(null);
+    setLoadFailed(false);
+    void (async () => {
+      const response = await fetch(`/api/voices/effects?lang=${lang}`).catch(() => null);
+      const body = response?.ok ? ((await response.json().catch(() => null)) as { effects: EffectsMap } | null) : null;
+      if (current.current !== lang) return;
+      // Rows left null keep Save off: an empty table saved after a failed load would delete every effect.
+      if (body?.effects) setRows(toRows(body.effects));
+      else setLoadFailed(true);
+    })();
+  }, [lang]);
 
-  const keyProblem = (key: string) => (key.trim() ? effectKeyProblem(key.trim()) : null);
-  const blocked = !rows || rows.some((row) => keyProblem(row.key) !== null);
+  const keyProblem = (row: Row, i: number): string | null => {
+    const key = row.key.trim();
+    if (!key) return row.effects.trim() ? t.missingKey : null;
+    if (rows!.some((other, j) => j < i && other.key.trim() === key)) return t.duplicateKey;
+    return effectKeyProblem(key);
+  };
+  const blocked = !rows || rows.some((row, i) => keyProblem(row, i) !== null);
 
   async function save() {
     if (!rows) return;
@@ -60,7 +73,7 @@ export default function VoiceEffectsEditor({ initialLang }: { initialLang: strin
       <div className="flex items-end gap-3">
         <div>
           <Label htmlFor="voice-effects-lang">{t.language}</Label>
-          <select id="voice-effects-lang" className="border-input bg-background mt-1 block h-8 rounded-md border px-2 text-sm" value={lang} onChange={(event) => setLang(event.target.value)}>
+          <select id="voice-effects-lang" disabled={busy} className="border-input bg-background mt-1 block h-8 rounded-md border px-2 text-sm" value={lang} onChange={(event) => setLang(event.target.value)}>
             {BUILTIN.map((language) => (
               <option key={language.code} value={language.code}>
                 {language.name}
@@ -70,7 +83,9 @@ export default function VoiceEffectsEditor({ initialLang }: { initialLang: strin
         </div>
       </div>
       <p className="text-muted-foreground font-mono text-xs whitespace-pre-line">{t.format}</p>
-      {rows === null ? null : rows.length === 0 ? (
+      {loadFailed ? (
+        <p className="text-destructive rounded-lg border border-dashed p-6 text-sm">{t.loadFailed}</p>
+      ) : rows === null ? null : rows.length === 0 ? (
         <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-sm">{t.empty}</p>
       ) : (
         <table className="w-full text-sm">
@@ -83,7 +98,7 @@ export default function VoiceEffectsEditor({ initialLang }: { initialLang: strin
           </thead>
           <tbody>
             {rows.map((row, i) => {
-              const problem = keyProblem(row.key);
+              const problem = keyProblem(row, i);
               const set = (patch: Partial<Row>) => setRows(rows.map((other, j) => (j === i ? { ...other, ...patch } : other)));
               return (
                 <tr key={i} className="align-top">

@@ -77,6 +77,9 @@ export const EN = {
       save: "Save",
       saved: "Voice effects saved",
       saveFailed: "Could not save the voice effects",
+      loadFailed: "Could not load the voice effects. Reload to try again.",
+      duplicateKey: "This key is already used above.",
+      missingKey: "Name a race or voice slot.",
     },
     teamReleasesLede:
       "A release of a team that is not official builds and uploads its packs, then waits here. Nothing reaches the Spoken Manager until you approve it, and each new version waits for you again.",
@@ -2061,6 +2064,7 @@ export const EN = {
       ignoreCleared: "stopped ignoring a line",
       settingRaceTags: "changed the race tags",
       settingGeneration: "changed the generation settings",
+      settingVoiceEffects: "changed the voice effects",
       voiceCloned: "cloned the voice “{subject}”",
       voiceClonedSamples: "cloned the voice “{subject}” from {n} samples",
       voiceAdopted: "set the voice “{subject}” from their account",
