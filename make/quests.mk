@@ -427,8 +427,8 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 export-chatter-lines: ## corpus chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
 
-export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh export
-	@$(QUESTS_CLI) export-ignores $(ARGS)
+export-ignores: ## line_ignore -> corpus/ignored.json, or build/quests/$(LOCALE)/ignored.json with LOCALE
+	@$(QUESTS_CLI) export-ignores --lang $(or $(LOCALE),enUS) $(ARGS)
 
 # THE DROPLET IS UPSTREAM FOR EVERYTHING THE APP WRITES.
 #

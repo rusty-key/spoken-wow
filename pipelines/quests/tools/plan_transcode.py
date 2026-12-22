@@ -27,9 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import mutagen.mp3  # noqa: E402
 import mutagen.oggvorbis  # noqa: E402
 
-from tts_cli.ignores import DEFAULT_IGNORED_PATH, ignored_files  # noqa: E402
 from tts_cli.corpus import DEFAULT_CORPUS_PATH, load_corpus  # noqa: E402
-from tts_cli.ignores import load_ignored  # noqa: E402
+from tts_cli.ignores import BASE_LANG, ignored_files, ignored_path, load_ignored  # noqa: E402
 from tts_cli.store import SUBFOLDERS  # noqa: E402
 
 #: Above this, in kbps, a clip is worth transcoding into its own format again. Chosen just
@@ -70,7 +69,8 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--store", default="audio")
     parser.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
-    parser.add_argument("--ignored", default=DEFAULT_IGNORED_PATH)
+    parser.add_argument("--language", default=BASE_LANG)
+    parser.add_argument("--ignored", default=None, help="default: --language's export-ignores list")
     parser.add_argument("--format", default="mp3", choices=("mp3", "ogg"),
                         help="the format the pack will ship (default: mp3)")
     parser.add_argument("--threshold", type=int, default=DEFAULT_THRESHOLD,
@@ -79,7 +79,7 @@ def main() -> None:
     args = parser.parse_args()
 
     target = "." + args.format
-    skip = set(ignored_files(load_corpus(args.corpus), load_ignored(args.ignored)))
+    skip = set(ignored_files(load_corpus(args.corpus), load_ignored(args.ignored or ignored_path(args.language))))
 
     encode = copy = 0
     for sub in SUBFOLDERS:
