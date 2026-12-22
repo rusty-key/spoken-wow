@@ -95,7 +95,6 @@ const zhTW: Dictionary = {
     },
     voiceEffects: {
       lede: "語音包編碼時套用到該語音片段的後製處理。鍵可以是種族、種族加性別或語音槽位；片段使用與其語音相符的最具體的鍵。",
-      language: "語言",
       key: "種族或語音槽位",
       settings: "設定",
       format: "依序排列的步驟，以 \";\" 分隔：\nlowshelf=Hz:dB\ndouble=dB:音分:ms:ms\nreverb=dB:預延遲 ms:尾音 s:高頻滾降 Hz",
@@ -105,7 +104,6 @@ const zhTW: Dictionary = {
       save: "儲存",
       saved: "已儲存語音效果",
       saveFailed: "無法儲存語音效果",
-      loadFailed: "無法載入語音效果，請重新整理頁面。",
       duplicateKey: "上面已經用過這個鍵。",
       missingKey: "請填寫種族或語音槽位。",
     },

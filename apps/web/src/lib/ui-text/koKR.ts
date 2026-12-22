@@ -95,7 +95,6 @@ const koKR: Dictionary = {
     },
     voiceEffects: {
       lede: "팩을 인코딩할 때 음성의 클립에 적용되는 후처리입니다. 키는 종족, 종족과 성별, 또는 음성 슬롯이며, 클립은 음성과 일치하는 가장 구체적인 키를 사용합니다.",
-      language: "언어",
       key: "종족 또는 음성 슬롯",
       settings: "설정",
       format: "순서대로 \";\"로 구분한 단계:\nlowshelf=Hz:dB\ndouble=dB:센트:ms:ms\nreverb=dB:프리딜레이 ms:잔향 s:고음 감쇠 Hz",
@@ -105,7 +104,6 @@ const koKR: Dictionary = {
       save: "저장",
       saved: "음성 효과를 저장했습니다",
       saveFailed: "음성 효과를 저장하지 못했습니다",
-      loadFailed: "음성 효과를 불러오지 못했습니다. 페이지를 새로고침하세요.",
       duplicateKey: "이 키는 위에서 이미 사용 중입니다.",
       missingKey: "종족이나 음성 슬롯을 입력하세요.",
     },

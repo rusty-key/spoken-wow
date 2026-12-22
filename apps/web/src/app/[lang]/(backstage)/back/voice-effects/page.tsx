@@ -9,6 +9,7 @@ import { pageLang, readingLang } from "@/lib/lang-server";
 import { isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { uiText } from "@/lib/ui-text";
+import { readEffects } from "@/lib/voices/effects";
 
 export const metadata: Metadata = { title: "Voice effects · Spoken" };
 
@@ -19,13 +20,14 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const session = await currentSession();
   if (!session || !isAdmin(session.user.role)) notFound();
   const lang = await pageLang(params);
-  const t = (await uiText(await readingLang(lang))).admin.voiceEffects;
+  const [ui, effects] = await Promise.all([uiText(await readingLang(lang)), readEffects(lang)]);
+  const t = ui.admin.voiceEffects;
   return (
     <main className="pb-36">
       <BackHeaderView tab="voice-effects" description={t.lede} />
       <Toaster>
         <Contained className="pt-6">
-          <VoiceEffectsEditor initialLang={lang} />
+          <VoiceEffectsEditor initial={effects} />
         </Contained>
       </Toaster>
     </main>

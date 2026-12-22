@@ -36,29 +36,27 @@ export function validateEffects(raw: unknown): EffectsMap {
   return out;
 }
 
+type Row = { key: string; effects: string };
+const toMap = (rows: Row[]): EffectsMap => Object.fromEntries(rows.map((row) => [row.key, row.effects]));
+
 /** The map of the team a save writes to, so the editor never shows one team and saves another. */
 export async function readEffects(lang: Lang): Promise<EffectsMap> {
-  const rows = await readAsActing<{ key: string; effects: string }>(lang, `select "key", "effects" from "voice_effect" where "lang" = $1 order by "key"`, [lang]);
-  return Object.fromEntries(rows.map((row) => [row.key, row.effects]));
+  return toMap(await readAsActing<Row>(lang, `select "key", "effects" from "voice_effect" where "lang" = $1 order by "key"`, [lang]));
 }
 
 /** The map a team's pack in `lang` is encoded with. */
 export async function effectsOf(team: TeamId, lang: Lang): Promise<EffectsMap> {
-  const rows = await queryIn<{ key: string; effects: string }>(
-    team,
-    `select "key", "effects" from "voice_effect" where ${TEAM_ROWS} and "lang" = $1`,
-    [lang],
-  );
-  return Object.fromEntries(rows.map((row) => [row.key, row.effects]));
+  return toMap(await queryIn<Row>(team, `select "key", "effects" from "voice_effect" where ${TEAM_ROWS} and "lang" = $1`, [lang]));
 }
 
 /** The whole map at once: removing an entry is as much an edit as adding one, and a merge could not say it. */
 export async function writeEffects(lang: Lang, effects: EffectsMap, userId: string): Promise<void> {
   await asTeamOf(lang, async (client) => {
     await client.query(`delete from "voice_effect" where "lang" = $1`, [lang]);
-    for (const [key, value] of Object.entries(effects)) {
-      await client.query(`insert into "voice_effect" ("lang", "key", "effects", "updatedBy") values ($1, $2, $3, $4)`, [lang, key, value, userId]);
-    }
+    await client.query(
+      `insert into "voice_effect" ("lang", "key", "effects", "updatedBy") select $1, "key", "effects", $4 from unnest($2::text[], $3::text[]) as t("key", "effects")`,
+      [lang, Object.keys(effects), Object.values(effects), userId],
+    );
   });
   await recordActivity({ kind: "setting.changed", lang, actorId: userId, detail: { setting: "voiceEffects" } });
 }

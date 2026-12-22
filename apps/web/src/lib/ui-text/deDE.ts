@@ -95,7 +95,6 @@ const deDE: Dictionary = {
     },
     voiceEffects: {
       lede: "Nachbearbeitung, die die Clips einer Stimme bekommen, wenn ihr Paket kodiert wird. Ein Schlüssel ist ein Volk, ein Volk und Geschlecht oder ein Stimmplatz; ein Clip nimmt den genauesten Schlüssel, der zu seiner Stimme passt.",
-      language: "Sprache",
       key: "Volk oder Stimmplatz",
       settings: "Einstellungen",
       format: "Schritte der Reihe nach, getrennt durch \";\":\nlowshelf=Hz:dB\ndouble=dB:Cent:ms:ms\nreverb=dB:Vorverzögerung ms:Ausklang s:Höhenabsenkung Hz",
@@ -105,7 +104,6 @@ const deDE: Dictionary = {
       save: "Speichern",
       saved: "Stimmeffekte gespeichert",
       saveFailed: "Die Stimmeffekte konnten nicht gespeichert werden",
-      loadFailed: "Die Stimmeffekte konnten nicht geladen werden. Lade die Seite neu.",
       duplicateKey: "Dieser Schlüssel steht schon weiter oben.",
       missingKey: "Gib ein Volk oder einen Stimmplatz an.",
     },

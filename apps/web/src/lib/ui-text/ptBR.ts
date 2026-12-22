@@ -95,7 +95,6 @@ const ptBR: Dictionary = {
     },
     voiceEffects: {
       lede: "Processamento que os trechos de uma voz recebem quando o pacote dela é codificado. Uma chave é uma raça, uma raça e um gênero, ou um espaço de voz; um trecho usa a chave mais específica que combina com a voz dele.",
-      language: "Idioma",
       key: "Raça ou espaço de voz",
       settings: "Configurações",
       format: "Etapas, em ordem, separadas por \";\":\nlowshelf=Hz:dB\ndouble=dB:cents:ms:ms\nreverb=dB:pré-atraso ms:cauda s:corte de agudos Hz",
@@ -105,7 +104,6 @@ const ptBR: Dictionary = {
       save: "Salvar",
       saved: "Efeitos de voz salvos",
       saveFailed: "Não foi possível salvar os efeitos de voz",
-      loadFailed: "Não foi possível carregar os efeitos de voz. Recarregue a página.",
       duplicateKey: "Esta chave já está em uso acima.",
       missingKey: "Informe uma raça ou um slot de voz.",
     },

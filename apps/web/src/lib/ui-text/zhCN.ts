@@ -94,7 +94,6 @@ const zhCN: Dictionary = {
     },
     voiceEffects: {
       lede: "语音包编码时对该语音片段应用的后期处理。键可以是种族、种族加性别或语音槽位；片段使用与其语音匹配的最具体的键。",
-      language: "语言",
       key: "种族或语音槽位",
       settings: "设置",
       format: "按顺序排列的步骤，用 \";\" 分隔：\nlowshelf=Hz:dB\ndouble=dB:音分:ms:ms\nreverb=dB:预延迟 ms:尾音 s:高频滚降 Hz",
@@ -104,7 +103,6 @@ const zhCN: Dictionary = {
       save: "保存",
       saved: "已保存语音效果",
       saveFailed: "无法保存语音效果",
-      loadFailed: "无法加载语音效果，请刷新页面。",
       duplicateKey: "上面已经用过这个键。",
       missingKey: "请填写种族或语音槽位。",
     },

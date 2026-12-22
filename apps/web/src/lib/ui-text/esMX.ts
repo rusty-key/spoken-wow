@@ -95,7 +95,6 @@ const esMX: Dictionary = {
     },
     voiceEffects: {
       lede: "Procesamiento que reciben los clips de una voz cuando se codifica su paquete. Una clave es una raza, una raza y un género o un espacio de voz; un clip toma la clave más específica que coincide con su voz.",
-      language: "Idioma",
       key: "Raza o espacio de voz",
       settings: "Configuración",
       format: "Pasos, en orden, separados por \";\":\nlowshelf=Hz:dB\ndouble=dB:cents:ms:ms\nreverb=dB:retardo previo ms:cola s:corte de agudos Hz",
@@ -105,7 +104,6 @@ const esMX: Dictionary = {
       save: "Guardar",
       saved: "Efectos de voz guardados",
       saveFailed: "No se pudieron guardar los efectos de voz",
-      loadFailed: "No se pudieron cargar los efectos de voz. Recarga la página.",
       duplicateKey: "Esta clave ya se usa más arriba.",
       missingKey: "Indica una raza o un espacio de voz.",
     },

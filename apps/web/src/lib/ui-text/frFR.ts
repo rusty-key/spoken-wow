@@ -95,7 +95,6 @@ const frFR: Dictionary = {
     },
     voiceEffects: {
       lede: "Traitement appliqué aux extraits d'une voix quand son pack est encodé. Une clé est une race, une race et un genre, ou un emplacement de voix ; un extrait prend la clé la plus précise qui correspond à sa voix.",
-      language: "Langue",
       key: "Race ou emplacement de voix",
       settings: "Réglages",
       format: "Étapes, dans l'ordre, séparées par « ; » :\nlowshelf=Hz:dB\ndouble=dB:cents:ms:ms\nreverb=dB:pré-délai ms:queue s:coupure des aigus Hz",
@@ -105,7 +104,6 @@ const frFR: Dictionary = {
       save: "Enregistrer",
       saved: "Effets de voix enregistrés",
       saveFailed: "Impossible d'enregistrer les effets de voix",
-      loadFailed: "Impossible de charger les effets de voix. Rechargez la page.",
       duplicateKey: "Cette clé est déjà utilisée plus haut.",
       missingKey: "Indiquez une race ou un emplacement de voix.",
     },

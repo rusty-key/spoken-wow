@@ -67,7 +67,6 @@ export const EN = {
     },
     voiceEffects: {
       lede: "Post-processing a voice's clips get when its pack is encoded. A key is a race, a race and gender, or a voice slot; a clip takes the most specific key its voice matches.",
-      language: "Language",
       key: "Race or voice slot",
       settings: "Settings",
       format: "Steps, in order, separated by \";\":\nlowshelf=Hz:dB\ndouble=dB:cents:ms:ms\nreverb=dB:pre-delay ms:tail s:roll-off Hz",
@@ -77,7 +76,6 @@ export const EN = {
       save: "Save",
       saved: "Voice effects saved",
       saveFailed: "Could not save the voice effects",
-      loadFailed: "Could not load the voice effects. Reload to try again.",
       duplicateKey: "This key is already used above.",
       missingKey: "Name a race or voice slot.",
     },
