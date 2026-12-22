@@ -65,6 +65,20 @@ export const EN = {
       done: "Done: {imported} imported, {skipped} skipped.",
       failed: "{n} failed:",
     },
+    voiceEffects: {
+      lede: "Post-processing a voice's clips get when its pack is encoded. A key is a race, a race and gender, or a voice slot; a clip takes the most specific key its voice matches.",
+      key: "Race or voice slot",
+      settings: "Settings",
+      format: "Steps, in order, separated by \";\":\nlowshelf=Hz:dB\ndouble=dB:cents:ms:ms\nreverb=dB:pre-delay ms:tail s:roll-off Hz",
+      empty: "No voice effects in this language.",
+      add: "Add a voice",
+      remove: "Remove",
+      save: "Save",
+      saved: "Voice effects saved",
+      saveFailed: "Could not save the voice effects",
+      duplicateKey: "This key is already used above.",
+      missingKey: "Name a race or voice slot.",
+    },
     teamReleasesLede:
       "A release of a team that is not official builds and uploads its packs, then waits here. Nothing reaches the Spoken Manager until you approve it, and each new version waits for you again.",
     teamsLede:
@@ -82,6 +96,7 @@ export const EN = {
       packsTitle: "Community packs",
       downloads: "Downloads",
       agreements: "Agreements",
+      voiceEffects: "Voice effects",
     },
     downloads: {
       lede: "What Spoken Managers fetched from packs.spoken.quest. Cloudflare samples busy hours, so the counts are estimates.",
@@ -2047,6 +2062,7 @@ export const EN = {
       ignoreCleared: "stopped ignoring a line",
       settingRaceTags: "changed the race tags",
       settingGeneration: "changed the generation settings",
+      settingVoiceEffects: "changed the voice effects",
       voiceCloned: "cloned the voice “{subject}”",
       voiceClonedSamples: "cloned the voice “{subject}” from {n} samples",
       voiceAdopted: "set the voice “{subject}” from their account",
