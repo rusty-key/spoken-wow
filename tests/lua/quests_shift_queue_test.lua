@@ -43,7 +43,7 @@ local VO = stub.LoadQuests(QUESTS, SPOKEN)
 VO.Addon:OnInitialize()
 local Spoken = _G.Spoken
 local ns = {}
-for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "UI/QuestsTab" }) do
+for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "QuestHistory", "UI/QuestsTab" }) do
     assert(loadfile(QUESTS .. file .. ".lua"))("Spoken_Quests", ns)
 end
 -- Each quest on its own row, not inside its chain's.

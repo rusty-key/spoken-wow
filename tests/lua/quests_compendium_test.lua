@@ -86,9 +86,16 @@ QuestMapFrame.DetailsFrame = CreateFrame("Frame", nil, QuestMapFrame)
 QuestMapFrame.DetailsFrame.BackFrame = CreateFrame("Frame", nil, QuestMapFrame.DetailsFrame)
 _G.QuestMapFrame_ShowQuestDetails = function(questID) QuestMapFrame.DetailsFrame.questID = questID end
 local ns = {}
-for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "Data/QuestFaces", "UI/QuestsTab", "UI/OpenInCompendium" }) do
+local function LoadTab(ns)
+    for _, file in ipairs({ "QuestHistory", "UI/QuestsTab" }) do
+        assert(loadfile(QUESTS .. file .. ".lua"))("Spoken_Quests", ns)
+    end
+end
+for _, file in ipairs({ "Data/Compendium", "Data/QuestText", "Data/QuestFaces" }) do
     assert(loadfile(QUESTS .. file .. ".lua"))("Spoken_Quests", ns)
 end
+LoadTab(ns)
+assert(loadfile(QUESTS .. "UI/OpenInCompendium.lua"))("Spoken_Quests", ns)
 -- The shipped data links each quest to the one before it in its chain: Lost Necklace, Pie for
 -- Billy, Back to Billy, then Goldtooth. Only that chain is kept here, so the rest of the tree
 -- reads as single quests; and one made up, crossing from Elwynn Forest into Westfall: The
@@ -133,6 +140,13 @@ Expect("no tab before the world is up", C:Tab("quests"), nil)
 stub.FireEvent("PLAYER_ENTERING_WORLD")
 Expect("the quests are a tab of Azeroth's Compendium once it is", C:Tab("quests") ~= nil and C:Tab("quests").label, L.COMPENDIUM_QUESTS)
 Expect("Era does not list Forever quests", Tab:Lists(ERA_FOREVER_QUEST), false)
+local function Complete(id)
+    completed[id] = true
+    stub.FireEvent("QUEST_TURNED_IN", id)
+end
+local function ResetCompletion(id)
+    completed[id], VO.Addon.db.char.QuestHistory[id] = nil, nil
+end
 -- A map with no quests and nothing above it.
 stub.world.playerMapID = 9999
 Tab:Open()
@@ -572,7 +586,7 @@ questLog = {}
 Tab:Refresh()
 
 -- Completing one in the world finds it.
-completed[CANDLES] = true
+Complete(CANDLES)
 Tab:Refresh()
 Expect("a quest completed since opens", RowFor("Kobold Candles").row.locked, false)
 Click("Kobold Candles")
@@ -683,7 +697,8 @@ Expect("...none completed, none of the share", ChainRow("Lost Necklace").row.non
     and ChainRow("Lost Necklace").count.text:match("• (%d+)%%$"), "0")
 local zoneRow = RowFor("Westfall")
 Expect("a zone with none completed: its line greyed", zoneRow ~= nil and zoneRow.row.none, true)
-completed[NECKLACE], completed[PIE] = true, true
+Complete(NECKLACE)
+Complete(PIE)
 questLog = { BACK }
 Tab:Refresh()
 Expect("...how many are in progress before them, by the quest mark", ChainRow("Lost Necklace").count.text,
@@ -720,7 +735,8 @@ do
     ClickChain("Lost Necklace")
     ClickChain("Lost Necklace")
 end
-completed[BACK], completed[GOLDTOOTH] = true, true
+Complete(BACK)
+Complete(GOLDTOOTH)
 questLog = {}
 Tab:Refresh()
 Expect("a chain all completed gets the gold tick after its numbers, no share", ChainRow("Lost Necklace").status:IsShown()
@@ -740,7 +756,7 @@ Expect("a search finds a quest inside its chain", Has(list, "Pie for Billy") and
     and RowOfQuest(NECKLACE), nil)
 box:SetText("")
 box.hooks.OnTextChanged[1](box)
-for _, id in ipairs({ NECKLACE, PIE, BACK, GOLDTOOTH }) do completed[id] = nil end
+for _, id in ipairs({ NECKLACE, PIE, BACK, GOLDTOOTH }) do ResetCompletion(id) end
 VO.Addon.db.global.Compendium.FoundOnly = true
 Tab:Refresh()
 Expect("Started Only leaves out a chain with nothing started", ChainRow("Lost Necklace"), nil)
@@ -1032,7 +1048,8 @@ do
     -- Kobold Candles under way, its hand-in alone voiced: no story until it is handed in, asked of the
     -- game then though the tab has not read the log again.
     local log, done = questLog, completed[CANDLES]
-    questLog, completed[CANDLES] = { CANDLES }, nil
+    questLog = { CANDLES }
+    ResetCompletion(CANDLES)
     testPack.SoundLengthLookupByFileName["60-complete"] = 2
     Expect("a quest under way whose hand-in alone is voiced has none yet", Spoken:HasStory("quest", CANDLES), false)
     completed[CANDLES] = true
@@ -1040,7 +1057,8 @@ do
     Expect("...PlayStory then playing the hand-in", tostring(Spoken:PlayStory("quest", CANDLES)) .. " " .. Names(),
         "true 60-complete")
     Spoken:StopAll()
-    completed[CANDLES], testPack.SoundLengthLookupByFileName["60-complete"], questLog = done, nil, log
+    completed[CANDLES], VO.Addon.db.char.QuestHistory[CANDLES] = done, done
+    testPack.SoundLengthLookupByFileName["60-complete"], questLog = nil, log
 
     Spoken:SetPartOn("quests", false)
     Expect("with Quests switched off there is none", tostring(Spoken:HasStory("quest", KOBOLDS)) .. " "
@@ -1171,10 +1189,10 @@ do
     Expect("...its words back once the corpus has them", PageWords() ~= SpokenCompendium.NotWritten(), true)
 end
 ClickChain("Lost Necklace")
-completed[NECKLACE] = true
+Complete(NECKLACE)
 Tab:Refresh()
 Expect("a chain's page has no Play, even with a voiced quest started: its quests are on the left", page.play, nil)
-completed[NECKLACE] = nil
+ResetCompletion(NECKLACE)
 ClickChain("Lost Necklace")
 
 -- Voiced Only, after Started Only in the filter menu: the quests no voice pack has are left out,
@@ -1644,7 +1662,7 @@ do
     VO.Addon.db.global.Compendium.VoicedOnly = true
     VO.Addon.db.global.CompendiumText.esMX = { [ONU] = { complete = { text = "Palabras de Onu.", sex = 2 } } }
 
-    local function Reload(version, pack)
+    local function Reload(version, pack, openID)
         stub.ResetTimers()
         stub.ResetSound()
         stub.SetAddOns({ { folder = "Alliance", meta = { ["X-SpokenQuests-DataModule-Version"] = "1",
@@ -1653,10 +1671,10 @@ do
         VO.Addon:OnInitialize()
         pack.GetSoundPath = function(_, name) return version .. "\\" .. name .. ".ogg" end
         VO.DataModules:Register("Alliance", pack)
-        assert(loadfile(QUESTS .. "UI/QuestsTab.lua"))("Spoken_Quests", {})
+        LoadTab({})
         Spoken, Tab, L = _G.Spoken, VO.QuestsTab, VO.L
         Tab:Setup()
-        Tab:Open(ONU)
+        Tab:Open(openID or ONU)
         panel, page = Tab.panel, Tab.panel.page
     end
 
@@ -1673,7 +1691,7 @@ do
         local button = PartButton(heading, "play")
         if button:IsEnabled() then button.scripts.OnClick(button) end
         Spoken:StopAll()
-        return stub.world.played[1]
+        return stub.world.played[#stub.world.played]
     end
 
     Reload("1.0.0", { SoundLengthLookupByFileName = {} })
@@ -1717,6 +1735,96 @@ do
     Tab:Refresh()
     Expect("learning an unvoiced wording disables Play", PartButton(L.QUEST_PART_ACCEPT, "play"):IsEnabled(), false)
     Expect("...and removes the quest from Voiced Only", Has(Shown(), "Onu"), false)
+
+    local SPARK, LEAD, ALTERNATIVE = 87491, 94484, 94493
+    local choices = { [LEAD] = { ALTERNATIVE }, [ALTERNATIVE] = { LEAD } }
+    local function None() return 0 end
+    _G.GetLibQuestieDB = function(contract, addon)
+        if contract ~= 6 or addon ~= "Spoken_Quests" then return nil end
+        return { Quest = {
+            exclusiveTo = function(id) return choices[id] end,
+            requiredClasses = None, requiredRaces = None, questFlags = None, specialFlags = None,
+        } }
+    end
+    local ready, requests, bulkReads = false, 0, 0
+    _G.GetQuestsCompleted = nil
+    _G.C_QuestLog = {
+        GetAllCompletedQuestIDs = function()
+            bulkReads = bulkReads + 1
+            return ready and { SPARK, LEAD, SPARK } or {}
+        end,
+        GetTitleForQuestID = function(id)
+            if id == SPARK and requests > 0 then return "Spark of Freedom" end
+        end,
+        RequestLoadQuestByID = function(id)
+            if id == SPARK then requests = requests + 1 end
+            stub.FireEvent("QUEST_DATA_LOAD_RESULT", id, true)
+        end,
+    }
+    stub.SetClient("16001")
+    Expect("Spark of Freedom is absent from the shipped catalogue", shipped[SPARK], nil)
+    VO.Addon.db.global.Compendium.FoundOnly = true
+    VO.Addon.db.global.Compendium.VoicedOnly = false
+    Reload("2.0.0", { SoundLengthLookupByFileName = {} }, SPARK)
+    Expect("history can be empty when the world first opens", Tab:Lists(SPARK), false)
+    ready = true
+    stub.Advance(5)
+    local function HistorySearch(query)
+        for _, child in ipairs(panel.children or {}) do
+            if child.template == "SearchBoxTemplate" then
+                child:SetText(query)
+                child.hooks.OnTextChanged[1](child)
+                return Shown()
+            end
+        end
+    end
+    local reads = bulkReads
+    Expect("a previously completed quest outside the catalogue is searchable by name",
+        Has(HistorySearch("spark of freedom"), "Spark of Freedom"), true)
+    Expect("...and by exact ID under Started Only", Has(HistorySearch("87491"), "Spark of Freedom"), true)
+    Expect("...and repeated renders do not reread the native history", bulkReads, reads)
+    local _, count = HistorySearch("87491"):gsub("Spark of Freedom", "")
+    Expect("repeated native IDs yield one quest row", count, 1)
+    Expect("the missing recording does not lock the quest", RowFor("Spark of Freedom").row.locked, false)
+    Expect("the actual completion still gets its tick", RowFor("Spark of Freedom").row.done, true)
+    Expect("the known choice opens under Started Only", Has(HistorySearch(tostring(ALTERNATIVE)), "A Sacrifice in Vain"), true)
+    Expect("the alternative is open but not completed",
+        tostring(RowFor("A Sacrifice in Vain").row.locked) .. "|" .. tostring(RowFor("A Sacrifice in Vain").row.done),
+        "false|false")
+    Expect("only the branch the player completed enters saved history", VO.Addon.db.char.QuestHistory[ALTERNATIVE], nil)
+    Expect("an ordinary follow-up remains locked", Tab:Has(94485), false)
+
+    ready = false
+    Reload("2.1.0", {
+        SoundLengthLookupByFileName = { ["87491-complete"] = 2, ["94493-complete"] = 2 },
+        TextByFileName = { ["87491-complete"] = "La libertad.", ["94493-complete"] = "El sacrificio." },
+    }, SPARK)
+    Expect("persisted historical discovery plays a newly installed recording even with an empty API snapshot",
+        Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\87491-complete.ogg]])
+    Tab:Open(ALTERNATIVE)
+    Expect("the exclusive alternative can play its hand-in without a completion flag",
+        Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.1.0\94493-complete.ogg]])
+    Reload("2.2.0", {
+        SoundLengthLookupByFileName = { ["87491-complete"] = 2 },
+    }, SPARK)
+    Expect("a replacement recording plays from the latest pack",
+        Play(L.QUEST_PART_COMPLETE), [[Interface\AddOns\Alliance\2.2.0\87491-complete.ogg]])
+    Reload("2.3.0", { SoundLengthLookupByFileName = {} }, SPARK)
+    Expect("removing the recording keeps the historical entry open", Tab:Has(SPARK), true)
+    Expect("removing the alternative recording keeps its entry open", Tab:Has(ALTERNATIVE), true)
+
+    stub.StartCharacter = "AnotherCharacter - Realm"
+    Reload("2.4.0", { SoundLengthLookupByFileName = {} }, SPARK)
+    Expect("another character does not inherit the historical discovery", Tab:Lists(SPARK), false)
+    Expect("another character does not inherit the exclusive discovery", Tab:Has(ALTERNATIVE), false)
+    stub.StartCharacter = "Tester - Realm"
+    Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
+    Expect("returning to the original character keeps their history", Tab:Has(SPARK), true)
+    _G.GetLibQuestieDB = nil
+    Reload("2.5.0", { SoundLengthLookupByFileName = {} }, SPARK)
+    Expect("removing QuestieDB keeps real completions", Tab:Has(SPARK), true)
+    Expect("removing QuestieDB leaves undiscovered alternatives locked", Tab:Has(ALTERNATIVE), false)
+    stub.StartCharacter = nil
 end
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
