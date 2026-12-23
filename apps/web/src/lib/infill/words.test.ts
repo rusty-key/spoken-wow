@@ -22,6 +22,14 @@ describe("placeholders", () => {
     expect(placeholdersOf("Hail, $c.", "Hail there, adventurer.", null)).toBeNull();
   });
 
+  it("places a line whose stage direction the take leaves out, and one that says it", () => {
+    const line = "<The Hero looks you over.>$b$bYou are a $c, no doubt.";
+    expect(placeholdersOf(line, "\nYou are a adventurer, no doubt.", null)).toEqual([{ word: 3, kind: "class", written: "$c," }]);
+    expect(placeholdersOf(line, "<The Hero looks you over.>\n\nYou are a adventurer, no doubt.", null)).toEqual([
+      { word: 8, kind: "class", written: "$c," },
+    ]);
+  });
+
   it("reads the side of a $g branch the take was made for", () => {
     expect(placeholdersOf("Well, $glad:young lass;, a $c?", "Well, young lass, a adventurer?", "f")).toEqual([
       { word: 4, kind: "class", written: "$c?" },

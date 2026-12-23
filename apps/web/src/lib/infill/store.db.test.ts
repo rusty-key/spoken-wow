@@ -7,15 +7,23 @@ import { afterAll, afterEach, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+const file = `quests/test-${randomBytes(6).toString("hex")}.mp3`;
+const line = { originalText: "Hail, $c.", text: "Hail, adventurer.", playerGender: null };
+vi.mock("@/lib/audio", async (original) => ({
+  ...(await original<object>()),
+  fileIndex: async () => new Map([[file, line]]),
+}));
+
 const { closeDb, queryIn } = await import("@/lib/db");
 const { asSystem, dropLang, dropTeam, newTeamIn, testUser, uniqueLang } = await import("@/lib/teams/testing");
 const { addClip, infillTake, isInfillAudio } = await import("./store");
 
-const file = `quests/test-${randomBytes(6).toString("hex")}.mp3`;
 const sha = () => randomBytes(32).toString("hex");
 
 afterEach(async () => {
-  await asSystem.query(`delete from "infill_clip" where "file" = $1`, [file]);
+  for (const table of ["infill_clip", "take", "line_override"]) {
+    await asSystem.query(`delete from "${table}" where "file" = $1`, [file]);
+  }
 });
 afterAll(closeDb);
 
@@ -42,5 +50,24 @@ it("keeps a clip for English's team alone, and serves only audio a clip names", 
 });
 
 it("has no take for a file no $r or $c line names", async () => {
-  expect(await infillTake(file)).toBeNull();
+  expect(await infillTake("quests/none.mp3")).toBeNull();
+});
+
+it("says what a take voiced from an override says, not the line its row shows", async () => {
+  await asSystem.query(
+    `insert into "take" ("source", "lang", "file", "lineId", "version", "isCurrent", "origin", "bytes", "spokenHash", "shownText", "teamId")
+     values ('quests', 'enUS', $1, 'q:test', 1, true, 'generated', 1, 'said', 'Hail, adventurer.', team_of_lang('enUS'))`,
+    [file],
+  );
+  const override = (hash: string) =>
+    asSystem.query(
+      `insert into "line_override" ("file", "lineId", "text", "lang", "spokenHashes", "teamId")
+       values ($1, 'q:test', 'Greetings, $c.', 'enUS', array[$2], team_of_lang('enUS'))
+       on conflict ("teamId", "lang", "file") do update set "spokenHashes" = excluded."spokenHashes"`,
+      [file, hash],
+    );
+  await override("not voiced yet");
+  expect((await infillTake(file))?.shown).toBe("Hail, adventurer.");
+  await override("said");
+  expect((await infillTake(file))?.shown).toBe("Greetings, adventurer.");
 });

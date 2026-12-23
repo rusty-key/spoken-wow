@@ -1081,7 +1081,11 @@ word times and can be adjusted; a changed "a" or "an" is said again with it.
 Each attempt is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
 keeps two clips under the archive's `designs/`: the take with only the new words cut in, and
 fish.audio's whole answer, whose kept parts have been through its codec. A clip made from an older
-take than the live one is shown as outdated. The code is `apps/web/src/lib/infill/`.
+take than the live one is shown as outdated.
+
+A take voiced from an override is placed on the override's words, and refused where they are not the
+line's. The take only records a hash of what it said, so once that override is edited or deleted the
+take is read as the line itself. The code is `apps/web/src/lib/infill/`.
 
 ### Reporting a line
 

@@ -12,7 +12,8 @@ import type { CorpusLine } from "@/lib/corpus";
 import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
-import { livePath } from "@/lib/takes/store";
+import { overrideOf } from "@/lib/quests/override";
+import { takePath } from "@/lib/takes/store";
 import { queryAs, readAs } from "@/lib/teams/store";
 import { fishCost } from "@/lib/voices/fish";
 
@@ -21,21 +22,37 @@ import { hasToken, kindsIn, placeholdersOf, type Reader, type Span } from "./wor
 
 const PAGE_SIZE = 25;
 
-type LiveRow = { file: string; version: number; shownText: string | null; wordTimes: number[] | null };
+type LiveRow = { file: string; version: number; shownText: string | null; spokenHash: string | null; wordTimes: number[] | null };
+/** A live take, and the override it was voiced from. */
+type LiveTake = LiveRow & { override: string | null };
 
 export type InfillTake = { line: CorpusLine; shown: string; version: number; wordTimes: number[] | null };
 
-function liveRows(files: string[]): Promise<LiveRow[]> {
-  return readAs<LiveRow>(
+async function liveTakes(files: string[]): Promise<LiveTake[]> {
+  const takes = await readAs<LiveRow>(
     BASE_LANG,
-    `select "file", "version", "shownText", "wordTimes" from "take"
+    `select "file", "version", "shownText", "spokenHash", "wordTimes" from "take"
       where "source" = 'quests' and "lang" = $1 and "isCurrent" and "file" = any($2)`,
     [BASE_LANG, files],
   );
+  const overrides = await readAs<{ file: string; text: string; spokenHashes: string[] }>(
+    BASE_LANG,
+    `select "file", "text", "spokenHashes" from "line_override" where "lang" = $1 and "spokenHashes" && $2::text[]`,
+    [BASE_LANG, takes.flatMap((take) => take.spokenHash ?? [])],
+  );
+  const byFile = new Map(overrides.map((row) => [row.file, row]));
+  return takes.map((take) => {
+    const override = overrideOf(byFile, take.file);
+    const spoken = override?.spokenHashes.some((hash) => hash === take.spokenHash);
+    return { ...take, override: spoken ? override!.text : null };
+  });
 }
 
-const shownBy = (line: CorpusLine, take?: LiveRow) =>
-  take?.shownText ?? speakQuestTokens(line.text, BASE_LANG, line.playerGender);
+/** The override first: `shownText` is the line as the addon shows it, whatever the voice says. */
+function saidBy(line: CorpusLine, take?: LiveTake): string {
+  if (!take?.override && take?.shownText) return take.shownText;
+  return speakQuestTokens(take?.override ?? line.text, BASE_LANG, line.playerGender);
+}
 
 /** Times are one per shown word; any other count places the wrong word. */
 const timesOf = (shown: string, take: LiveRow) =>
@@ -64,7 +81,7 @@ export async function infillPage({ kind, state, q, page }: InfillFilter): Promis
   const lines = found.slice((at - 1) * PAGE_SIZE, at * PAGE_SIZE);
   const files = lines.map(audioRelPath);
   const [live, clips] = await Promise.all([
-    liveRows(files),
+    liveTakes(files),
     readAs<ClipRow>(
       BASE_LANG,
       `select ${CLIP_COLUMNS} from "infill_clip" where "lang" = $1 and "file" = any($2) order by "infill_clip"."id" desc`,
@@ -76,7 +93,7 @@ export async function infillPage({ kind, state, q, page }: InfillFilter): Promis
     lines: lines.map((line): InfillLine => {
       const file = audioRelPath(line);
       const take = takes.get(file);
-      const text = shownBy(line, take);
+      const text = saidBy(line, take);
       const placeholders = placeholdersOf(line.originalText, text, line.playerGender);
       return {
         file,
@@ -101,14 +118,14 @@ export async function infillPage({ kind, state, q, page }: InfillFilter): Promis
 export async function infillTake(file: string): Promise<InfillTake | null> {
   const line = (await fileIndex(BASE_LANG)).get(file);
   if (!line || !hasToken(line.originalText)) return null;
-  const [take] = await liveRows([file]);
+  const [take] = await liveTakes([file]);
   if (!take) return null;
-  const shown = shownBy(line, take);
+  const shown = saidBy(line, take);
   return { line, shown, version: take.version, wordTimes: timesOf(shown, take) };
 }
 
-export async function takeAudio(file: string): Promise<Buffer | null> {
-  const stored = await livePath("quests", file, BASE_LANG);
+export async function takeAudio(file: string, version: number): Promise<Buffer | null> {
+  const stored = await takePath("quests", file, version, BASE_LANG);
   if (stored.kind === "blob") return blobBytes(stored.key, stored.lang ?? BASE_LANG);
   if (stored.kind === "file") return fs.readFile(stored.path).catch(() => null);
   return null;

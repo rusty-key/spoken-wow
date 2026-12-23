@@ -3,6 +3,7 @@
  * replaces them. English only. CLIENT-SAFE.
  */
 import { playerGenderSides, speakQuestTokens } from "@/lib/player-words";
+import { withoutDirections } from "@/lib/text-gate";
 
 export const CLASSES = ["druid", "hunter", "mage", "paladin", "priest", "rogue", "shaman", "warlock", "warrior"] as const;
 
@@ -42,7 +43,8 @@ export function kindsIn(originalText: string): Kind[] {
 
 /**
  * The placeholders of a take that says `shown`, or null when its other words are not the line's: an
- * override or an older text, where a counted position would name the wrong word.
+ * override or an older text, where a counted position would name the wrong word. Most takes leave
+ * out the line's stage directions, and an override can put them back.
  */
 export function placeholdersOf(
   originalText: string,
@@ -50,7 +52,12 @@ export function placeholdersOf(
   playerGender: "m" | "f" | null,
 ): Placeholder[] | null {
   const side = playerGenderSides(originalText)[playerGender === "f" ? 1 : 0];
-  const source = split(side.replace(/\$b/gi, " "));
+  const written = side.replace(/\$b/gi, " ");
+  return placedIn(written, shown, playerGender) ?? placedIn(withoutDirections(written), shown, playerGender);
+}
+
+function placedIn(line: string, shown: string, playerGender: "m" | "f" | null): Placeholder[] | null {
+  const source = split(line);
   const said = split(shown);
   if (source.length !== said.length) return null;
   const found: Placeholder[] = [];

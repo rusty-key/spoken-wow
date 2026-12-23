@@ -12,13 +12,10 @@ import { classifyFish, failure, type Failure } from "./errors";
 
 export const INFILL_MODEL = "drama-3";
 
-/** Longer than any answer seen, so a request fish.audio never answers does not hold the page. */
-const TIMEOUT_MS = 120_000;
-
-export type InfillRequest = { audio: Buffer; transcript: string; prefix: number; suffix: number };
+export type InfillRequest = { audio: Buffer; transcript: string; prefix: number; suffix: number; signal: AbortSignal };
 
 export async function infill(
-  { audio, transcript, prefix, suffix }: InfillRequest,
+  { audio, transcript, prefix, suffix, signal }: InfillRequest,
   options: FishOptions,
 ): Promise<{ ok: true; audio: Buffer } | { ok: false; failure: Failure }> {
   const { apiKey, baseUrl, fetchImpl } = fishConfig(options);
@@ -27,13 +24,14 @@ export async function infill(
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/msgpack", model: INFILL_MODEL },
       body: encode({ audio, transcript, prefix_frames: prefix, suffix_frames: suffix, format: "wav" }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
     if (!response.ok) {
       return { ok: false, failure: classifyFish(response.status, await response.text().catch(() => ""), "fish.audio infill") };
     }
     return { ok: true, audio: Buffer.from(await response.arrayBuffer()) };
   } catch (error) {
+    if (signal.aborted) return { ok: false, failure: failure("upstream", "fish.audio took too long to answer. It may still have charged for it.") };
     return { ok: false, failure: failure("upstream", `fish.audio infill: ${error instanceof Error ? error.message : String(error)}`) };
   }
 }

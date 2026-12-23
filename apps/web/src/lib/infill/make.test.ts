@@ -12,7 +12,8 @@ vi.mock("server-only", () => ({}));
 let master: Buffer | null;
 const kept = new Map<string, Buffer>();
 const addClip = vi.fn(async (clip: object) => ({ id: "1", ...clip }));
-vi.mock("./store", () => ({ takeAudio: async () => master, addClip }));
+const takeAudio = vi.fn(async (_file: string, _version: number) => master);
+vi.mock("./store", () => ({ takeAudio, addClip }));
 vi.mock("@/lib/voice-design/audio", () => ({
   keepDesignAudio: async (data: Buffer) => {
     const sha = `sha-${kept.size}`;
@@ -82,6 +83,29 @@ describe("making a clip", () => {
     expect(made).toMatchObject({ ok: false, failure: { kind: "quota" } });
     expect(kept.size).toBe(0);
     expect(addClip).not.toHaveBeenCalled();
+  });
+
+  it("says so when fish.audio's answer cannot be used", async () => {
+    for (const answer of [Buffer.from("not audio"), wavOf(new Int16Array(FRAME))]) {
+      fetchImpl.mockResolvedValueOnce(new Response(new Uint8Array(answer)));
+      const made = await makeClip("f", take, { race: "troll", class: "mage" }, spans, "u", options);
+      expect(made).toMatchObject({ ok: false, failure: { kind: "upstream", message: expect.stringMatching(/fish\.audio/) } });
+    }
+    expect(addClip).not.toHaveBeenCalled();
+  });
+
+  it("gives all of a clip's requests one deadline, inside the minute the proxy waits", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    await makeClip("f", take, { race: "troll", class: "mage" }, spans, "u", options);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(timeout).toHaveBeenCalledTimes(1);
+    expect(timeout.mock.calls[0][0]).toBeLessThan(55_000);
+    timeout.mockRestore();
+  });
+
+  it("cuts the take whose times it was given, not whichever is live by then", async () => {
+    await suggestSpans("f", take);
+    expect(takeAudio).toHaveBeenLastCalledWith("f", 4);
   });
 
   it("says when the take's audio was not kept", async () => {
