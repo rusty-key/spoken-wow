@@ -2820,7 +2820,7 @@ const frFR: Dictionary = {
     titleReviewed: "{team} : {section} en {lang}",
     versionAbout: "de {from} → {to}",
     notesLabel: "Notes de version",
-    notesPlaceholder: "Ce qui change pour les joueurs, en markdown. Facultatif.",
+    notesPlaceholder: "Ce qui change pour les joueurs, en markdown. Laissez vide pour lister automatiquement les changements du pack.",
     notesHint: "Les joueurs les lisent dans le Spoken Manager, qui les envoie aussi sur CurseForge avec le pack.",
     versionBump: "Monter la version",
     versionFirstRelease: "fixée par la première publication du pack",

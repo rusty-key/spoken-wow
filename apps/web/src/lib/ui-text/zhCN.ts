@@ -2771,7 +2771,7 @@ const zhCN: Dictionary = {
     titleReviewed: "{team}：{lang}的{section}",
     versionAbout: "约 {from} → {to}",
     notesLabel: "发布说明",
-    notesPlaceholder: "玩家能感受到的变化，使用 Markdown。可选。",
+    notesPlaceholder: "玩家能感受到的变化，使用 Markdown。留空则自动列出语音包的更改。",
     notesHint: "玩家会在 Spoken Manager 中看到；Manager 也会随语音包一起把它发到 CurseForge。",
     versionBump: "版本升级",
     versionFirstRelease: "由语音包的首次发布决定",

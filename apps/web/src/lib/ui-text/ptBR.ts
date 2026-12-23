@@ -2819,7 +2819,7 @@ const ptBR: Dictionary = {
     titleReviewed: "{team}: {section} em {lang}",
     versionAbout: "de {from} → {to}",
     notesLabel: "Notas da versão",
-    notesPlaceholder: "O que muda para os jogadores, em markdown. Opcional.",
+    notesPlaceholder: "O que muda para os jogadores, em markdown. Deixe em branco para listar automaticamente as mudanças do pacote.",
     notesHint: "Os jogadores as leem no Spoken Manager, que também as envia ao CurseForge com o pacote.",
     versionBump: "Subir a versão",
     versionFirstRelease: "definida pela primeira publicação do pacote",

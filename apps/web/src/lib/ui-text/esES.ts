@@ -2819,7 +2819,7 @@ const esES: Dictionary = {
     titleReviewed: "{team}: {section} en {lang}",
     versionAbout: "de {from} → {to}",
     notesLabel: "Notas de la versión",
-    notesPlaceholder: "Qué cambia para los jugadores, en markdown. Opcional.",
+    notesPlaceholder: "Qué cambia para los jugadores, en markdown. Déjalo en blanco para listar automáticamente los cambios del paquete.",
     notesHint: "Los jugadores las leen en Spoken Manager, que también las envía a CurseForge con el paquete.",
     versionBump: "Subir la versión",
     versionFirstRelease: "la pone la primera publicación del paquete",

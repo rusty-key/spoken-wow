@@ -2809,7 +2809,7 @@ const zhTW: Dictionary = {
     titleReviewed: "{team}：{lang}的{section}",
     versionAbout: "約 {from} → {to}",
     notesLabel: "發佈說明",
-    notesPlaceholder: "玩家能感受到的變化，使用 Markdown。可選。",
+    notesPlaceholder: "玩家能感受到的變化，使用 Markdown。留空則自動列出語音包的變更。",
     notesHint: "玩家會在 Spoken Manager 中看到；Manager 也會隨語音包一起把它發到 CurseForge。",
     versionBump: "版本升級",
     versionFirstRelease: "由語音包的首次發佈決定",

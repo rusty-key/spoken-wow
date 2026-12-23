@@ -2820,7 +2820,7 @@ const ruRU: Dictionary = {
     titleReviewed: "«{team}»: {section} на языке {lang}",
     versionAbout: "около {from} → {to}",
     notesLabel: "Примечания к выпуску",
-    notesPlaceholder: "Что изменилось для игроков, в markdown. Необязательно.",
+    notesPlaceholder: "Что изменилось для игроков, в markdown. Оставьте пустым, чтобы изменения пакета были перечислены автоматически.",
     notesHint: "Игроки читают их в Spoken Manager, который также отправляет их на CurseForge вместе с пакетом.",
     versionBump: "Повышение версии",
     versionFirstRelease: "задано первым выпуском набора",

@@ -2822,7 +2822,7 @@ const deDE: Dictionary = {
     titleReviewed: "{team}: {section} in {lang}",
     versionAbout: "etwa {from} → {to}",
     notesLabel: "Versionshinweise",
-    notesPlaceholder: "Was sich für die Spieler ändert, in Markdown. Optional.",
+    notesPlaceholder: "Was sich für die Spieler ändert, in Markdown. Leer lassen, um die Änderungen des Pakets automatisch aufzulisten.",
     notesHint: "Spieler lesen sie im Spoken Manager, der sie auch mit dem Paket an CurseForge schickt.",
     versionBump: "Version anheben",
     versionFirstRelease: "von der ersten Veröffentlichung des Pakets gesetzt",

@@ -2817,7 +2817,7 @@ const koKR: Dictionary = {
     titleReviewed: "{team}: {lang} {section}",
     versionAbout: "약 {from} → {to}",
     notesLabel: "릴리스 노트",
-    notesPlaceholder: "플레이어에게 달라진 점, 마크다운으로. 선택 사항.",
+    notesPlaceholder: "플레이어에게 달라진 점, 마크다운으로. 비워 두면 팩의 변경 사항이 자동으로 나열됩니다.",
     notesHint: "플레이어는 Spoken Manager에서 읽으며, Manager가 팩과 함께 CurseForge에도 보냅니다.",
     versionBump: "버전 올리기",
     versionFirstRelease: "팩의 첫 배포에서 정해짐",
