@@ -52,6 +52,7 @@ const ruRU: Dictionary = {
       downloads: "Загрузки",
       agreements: "Соглашения",
       voiceEffects: "Эффекты голоса",
+      infill: "Замена слов",
     },
     downloads: {
       lede: "Что Spoken Manager скачали с packs.spoken.quest. В загруженные часы Cloudflare считает по выборке, так что числа приблизительные.",

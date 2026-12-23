@@ -52,6 +52,7 @@ const deDE: Dictionary = {
       downloads: "Downloads",
       agreements: "Vereinbarungen",
       voiceEffects: "Stimmeffekte",
+      infill: "Wörter einsetzen",
     },
     downloads: {
       lede: "Was Spoken Manager von packs.spoken.quest geladen haben. Cloudflare zieht in vollen Stunden Stichproben, die Zahlen sind also Schätzungen.",

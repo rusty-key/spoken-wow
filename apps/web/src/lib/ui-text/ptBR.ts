@@ -52,6 +52,7 @@ const ptBR: Dictionary = {
       downloads: "Downloads",
       agreements: "Acordos",
       voiceEffects: "Efeitos de voz",
+      infill: "Troca de palavras",
     },
     downloads: {
       lede: "O que os Spoken Manager baixaram de packs.spoken.quest. O Cloudflare usa amostragem nas horas movimentadas, então os números são estimativas.",

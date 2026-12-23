@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import { editsFor, kindsIn, placeholdersOf, spanOf, transcriptWith, type Reader } from "./words";
+
+const reader = { race: "orc", class: "mage" };
+
+function said(original: string, shown: string, who: Reader = reader) {
+  const placeholders = placeholdersOf(original, shown, null)!;
+  return transcriptWith(shown, editsFor(shown, placeholders, who)!);
+}
+
+describe("placeholders", () => {
+  it("finds the words read in place of $r and $c, and not $n's", () => {
+    expect(placeholdersOf("Hail, $n!$B$BA $R and a $c.", "Hail, adventurer!\n\nA Traveler and a adventurer.", null)).toEqual([
+      { word: 3, kind: "race", written: "$R" },
+      { word: 6, kind: "class", written: "$c." },
+    ]);
+  });
+
+  it("refuses a take that says other words than the line", () => {
+    expect(placeholdersOf("Hail, $c.", "Greetings, adventurer.", null)).toBeNull();
+    expect(placeholdersOf("Hail, $c.", "Hail there, adventurer.", null)).toBeNull();
+  });
+
+  it("reads the side of a $g branch the take was made for", () => {
+    expect(placeholdersOf("Well, $glad:young lass;, a $c?", "Well, young lass, a adventurer?", "f")).toEqual([
+      { word: 4, kind: "class", written: "$c?" },
+    ]);
+  });
+
+  it("lists the kinds a line holds", () => {
+    expect(kindsIn("$C and $r")).toEqual(["race", "class"]);
+    expect(kindsIn("$n")).toEqual([]);
+  });
+});
+
+describe("the new words", () => {
+  it("keeps punctuation and the token's case", () => {
+    expect(said("$C, come help.", "Adventurer, come help.")).toBe("Mage, come help.");
+    expect(said("Hail, $r!", "Hail, traveler!", { race: "night elf", class: null })).toBe("Hail, night elf!");
+  });
+
+  it("corrects the article both ways, inside the replaced words", () => {
+    expect(said("Bring a $r here.", "Bring a traveler here.")).toBe("Bring an orc here.");
+    expect(said("An $c!", "An adventurer!")).toBe("A mage!");
+    const shown = "Bring a traveler here.";
+    expect(editsFor(shown, placeholdersOf("Bring a $r here.", shown, null)!, reader)).toEqual([{ from: 1, to: 3, words: ["an", "orc"] }]);
+  });
+
+  it("makes only the edits from the one asked for on", () => {
+    const shown = "A traveler, a adventurer.";
+    const edits = editsFor(shown, placeholdersOf("A $r, a $c.", shown, null)!, { race: "troll", class: "hunter" })!;
+    expect(transcriptWith(shown, edits, 1)).toBe("A traveler, a hunter.");
+    expect(transcriptWith(shown, edits)).toBe("A troll, a hunter.");
+  });
+
+  it("needs a value for every placeholder", () => {
+    expect(editsFor("Hail, traveler.", [{ word: 1, kind: "race", written: "$r." }], { race: null, class: "mage" })).toBeNull();
+  });
+});
+
+describe("a span", () => {
+  const times = [0, 0.56, 1.84];
+  it("ends at the pause before the next word", () => {
+    expect(spanOf({ from: 1, to: 2 }, times, [[1.34, 1.87]], 3)).toEqual({ start: 0.56, end: 1.34 });
+  });
+  it("ends at the next word where the voice runs on, ignoring the word's own stop", () => {
+    expect(spanOf({ from: 1, to: 2 }, times, [[0.6, 0.7]], 3)).toEqual({ start: 0.56, end: 1.84 });
+  });
+  it("ends at the clip's end for a last word with no pause after it", () => {
+    expect(spanOf({ from: 2, to: 3 }, times, [], 3)).toEqual({ start: 1.84, end: 3 });
+  });
+});

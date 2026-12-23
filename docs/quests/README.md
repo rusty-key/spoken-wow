@@ -1071,6 +1071,18 @@ packs follow the same rule: `build` treats every offer, progress and hand-in lin
 out as ignored (`ignores.pack_ignored`), so its audio and its quest-log giver leave the pack with
 its page. Follow-up lines, said in chat, are not touched.
 
+### Saying a real race or class (experimental)
+
+`/back/infill` lists every English line whose text holds `$r` or `$c`, for site admins only. It
+replaces the word a live take says in the token's place ("traveler", "adventurer") with a real race
+or class, through fish.audio's Drama 3 infill, on the admin's own key. The span comes from the take's
+word times and can be adjusted; a changed "a" or "an" is said again with it.
+
+Each attempt is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
+keeps two clips under the archive's `designs/`: the take with only the new words cut in, and
+fish.audio's whole answer, whose kept parts have been through its codec. A clip made from an older
+take than the live one is shown as outdated. The code is `apps/web/src/lib/infill/`.
+
 ### Reporting a line
 
 Two routes, one destination. In the explorer, every row has a flag button that opens the report

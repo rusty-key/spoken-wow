@@ -52,6 +52,7 @@ const esES: Dictionary = {
       downloads: "Descargas",
       agreements: "Acuerdos",
       voiceEffects: "Efectos de voz",
+      infill: "Relleno de voz",
     },
     downloads: {
       lede: "Lo que los Spoken Manager descargaron de packs.spoken.quest. Cloudflare toma muestras en las horas con más tráfico, así que las cifras son estimaciones.",

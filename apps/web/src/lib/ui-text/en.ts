@@ -97,6 +97,7 @@ export const EN = {
       downloads: "Downloads",
       agreements: "Agreements",
       voiceEffects: "Voice effects",
+      infill: "Infill",
     },
     downloads: {
       lede: "What Spoken Managers fetched from packs.spoken.quest. Cloudflare samples busy hours, so the counts are estimates.",
