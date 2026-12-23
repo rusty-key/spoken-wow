@@ -80,13 +80,12 @@ export function folderVersion(context: ReportContext | null): string | null {
   return version && VERSION.test(version) ? version : null;
 }
 
-/** The first Spoken_Bosses to name in a report the pack a story plays from. */
+/** Older Spoken_Bosses reports never carry `packFolder`. */
 const BOSS_PACKS_NAMED_SINCE = "3.10.1";
 
 /**
- * Whether a boss's story played from no pack, so it showed as words alone: none installed, one
- * without the story, or one outside the player's voices. An addon from before the field, or a
- * checkout's, says nothing either way.
+ * Whether a boss's story played from no pack: none installed, one without the story, or one
+ * outside the player's voices, which the report does not tell apart.
  */
 export function unvoicedBoss(context: ReportContext | null): boolean {
   const version = addonVersion(context);

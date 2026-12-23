@@ -54,6 +54,7 @@ export default function ListenFirst({
   const message = unvoiced
     ? {
         urgent: true,
+        downloads: true,
         title: t.listenFirst.noPack,
         pack: null,
         line: fill(t.listenFirst.noPackLine, { name: pack.name }),
@@ -86,7 +87,7 @@ export default function ListenFirst({
             {message.pack ? <p>{message.pack}</p> : null}
             <p>{message.line}</p>
             <p>{message.ask}</p>
-            {unvoiced || news?.latest ? <Downloads pack={pack} part={part} /> : null}
+            {message.downloads ? <Downloads pack={pack} part={part} /> : null}
           </>
         ) : (
           <p>{t.reports.mayHaveChanged}</p>
@@ -129,7 +130,7 @@ function describe(
   news: LineNews,
   name: string,
   recorded: string,
-): { urgent: boolean; title: string; pack: string | null; line: string; ask: string } {
+): { urgent: boolean; downloads: boolean; title: string; pack: string | null; line: string; ask: string } {
   const { version, latest, shipsIn, inYours } = news;
   const pack = !version
     ? null
@@ -138,7 +139,7 @@ function describe(
       : news.exact
         ? fill(said.using, { name, version })
         : fill(said.usingLatest, { name, version });
-  const title = { title: latest ? said.outOfDate : said.important, pack };
+  const title = { title: latest ? said.outOfDate : said.important, pack, downloads: latest !== null };
 
   if (inYours === false) {
     return {
