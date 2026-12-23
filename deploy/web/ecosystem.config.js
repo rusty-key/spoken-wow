@@ -73,7 +73,7 @@ module.exports = {
 
       // A safety net for a leak, not an expected limit: every request in flight when pm2
       // restarts a worker answers 502. Each worker memoises every section's catalogue per
-      // language and team (lib/memo.ts), about 330 MB of heap with every language loaded.
+      // language and team (lib/memo.ts), about 480 MB of heap with every language loaded.
       // Two workers at 900M still fit beside Postgres on the 4 GB droplet.
       max_memory_restart: "900M",
 
