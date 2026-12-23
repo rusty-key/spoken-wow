@@ -387,7 +387,8 @@ export function connect(
   const offs = [
     a.onJob((job) => {
       dispatch({ type: 'job', job })
-      if (job.phase === 'done' || job.phase === 'error' || job.phase === 'cancelled') refetch(job.gameId)
+      // Every game, because another one may share the AddOns folder the job changed.
+      if (job.phase === 'done' || job.phase === 'error' || job.phase === 'cancelled') refetchAll()
     }),
     a.onGamesChanged((games) => {
       dispatch({ type: 'games', games })

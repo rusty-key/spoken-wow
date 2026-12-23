@@ -26,9 +26,9 @@ describe('the main process speaks the chosen language', () => {
   })
 
   it('translates what is thrown at the moment it is thrown, not when the module loaded', () => {
-    expect(linkedMessage()).toContain('development checkout')
+    expect(linkedMessage()).toContain('link to another folder')
     setMainLanguage('zhCN')
-    expect(linkedMessage()).toContain('链接到了开发用的检出目录')
+    expect(linkedMessage()).toContain('指向其他文件夹的链接')
     expect(plainMessage(new PlainError('x'))).toBe('x')
     expect(plainMessage(new Error('boom'))).toBe('出了点问题：boom')
     expect(plainMessage(new CancelledError())).toBe('已取消。')

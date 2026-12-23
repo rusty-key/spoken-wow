@@ -1,7 +1,7 @@
 // The window's start-up: the first snapshot, and a catalog or sharing status the main process sends while it is being shown.
 import { describe, expect, it } from 'vitest'
 import type { ManagerApi } from '../src/shared/api'
-import { DEFAULT_SETTINGS, type CatalogUpdate, type GameInstall, type Product, type ProductStatus, type SharingStatus, type Snapshot } from '../src/shared/types'
+import { DEFAULT_SETTINGS, type CatalogUpdate, type GameInstall, type JobProgress, type Product, type ProductStatus, type SharingStatus, type Snapshot } from '../src/shared/types'
 import { connect, initial, reducer, type Action, type State } from '../src/renderer/src/store'
 
 const GAME: GameInstall = {
@@ -104,5 +104,26 @@ describe("the window's start-up", () => {
     const lastSent = { at: '2026-12-02T12:00:00.000Z', count: 3 }
     const s = await start(null, { ...snapshot(update('A')), sharingStatus: { sending: true, lastSent } }, { sending: false, lastSent })
     expect(s.sharing).toEqual({ sending: false, lastSent })
+  })
+})
+
+describe('a job that ends', () => {
+  it('reads the statuses of every game again, since games can share an AddOns folder', () => {
+    const asked: string[] = []
+    let onJob: (job: JobProgress) => void = () => undefined
+    const api = new Proxy({} as ManagerApi, {
+      get: (_, key: string) => {
+        if (key === 'snapshot') return () => new Promise(() => undefined)
+        if (key === 'statuses') return async (id: string) => (asked.push(id), [])
+        if (key === 'onJob') return (listener: typeof onJob) => ((onJob = listener), () => undefined)
+        return () => () => undefined
+      }
+    })
+    connect(api, () => undefined, { games: () => [GAME, { ...GAME, id: 'g2' }], route: () => ({ page: 'voices' }), ready: () => undefined })
+    const job: JobProgress = { jobId: 'j', gameId: 'g1', productId: 'spoken', action: 'install', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0 }
+    onJob(job)
+    expect(asked).toEqual([])
+    onJob({ ...job, phase: 'done' })
+    expect(asked).toEqual(['g1', 'g2'])
   })
 })
