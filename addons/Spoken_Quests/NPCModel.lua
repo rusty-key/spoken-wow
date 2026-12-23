@@ -31,19 +31,16 @@ local MAX_LOAD_ATTEMPTS = 2
 -- tell it is not polling the load now in flight.
 local loadSerial = 0
 
--- The one guid currently waiting on a load. A second refresh for the same guid while it is still
--- loading must not call SetUnit again, and a guid that never resolves is given up on by the
--- load's own timers.
+-- The one guid waiting on a load. Its load ends by its own timers, however often it is asked for.
 local loadingGUID
 
--- The giver of the open dialog, and until when a line may wait for its model. Its load is not
--- given away to the cursor meanwhile, nor dropped with the window: a quest accepted at once is
--- read after it has closed. Shorter than the 1.5 s Spoken mutes the giver's own greeting for.
+-- The giver of the open dialog, and until when a line may wait for its model. Until then neither
+-- the cursor nor the window closing ends its load: a quest accepted at once is read after that.
+-- Shorter than the 1.5 s Spoken mutes the giver's own greeting for.
 local heldGUID, heldUntil
 local HOLD_SECONDS = 1.2
 
--- Guids given a load beyond MAX_LOAD_ATTEMPTS because their dialog opened: cursor sweeps may
--- have spent the others.
+-- Guids given one load more when their dialog opened: cursor sweeps may have spent the others.
 local extraLoad = {}
 
 -- The frame itself, made once and kept, rather than one per prime: it is only ever handed a
@@ -135,10 +132,9 @@ local function FinishModelLoad(guid)
     end
 end
 
---- Stop a load that came back empty: a miss for good once the guid has no attempts left,
---- otherwise only put away, so the next ask loads it again.
-local function GiveUpModelLoad(guid)
-    if (loadAttempts[guid] or 0) >= MAX_LOAD_ATTEMPTS then
+--- End a load. One that came back empty is a miss for good only once the guid has no attempts left.
+local function SettleModelLoad(guid)
+    if ReadProbe() or (loadAttempts[guid] or 0) >= MAX_LOAD_ATTEMPTS then
         FinishModelLoad(guid)
     else
         AbandonModelLoad(guid)
@@ -157,11 +153,7 @@ function NPCModel:Prime(guid, unit)
     -- already be cached. Cached if its model is in; otherwise given up, which leaves it to be
     -- loaded again later while it has attempts left.
     if loadingGUID and loadingGUID ~= guid then
-        if ReadProbe() then
-            FinishModelLoad(loadingGUID)
-        else
-            GiveUpModelLoad(loadingGUID)
-        end
+        SettleModelLoad(loadingGUID)
     end
 
     if not guid or modelCache[guid] ~= nil then
@@ -170,9 +162,7 @@ function NPCModel:Prime(guid, unit)
     if loadingGUID == guid then
         -- OnModelLoaded may not exist on this client. Only time gives a load up, never refreshes:
         -- a window can refresh several times in one frame.
-        if ReadProbe() then
-            FinishModelLoad(guid)
-        end
+        self:Get(guid)
         return
     end
 
@@ -187,15 +177,9 @@ function NPCModel:Prime(guid, unit)
     loadSerial = loadSerial + 1
     loadingGUID = guid
     if probe.Show then probe:Show() end
-    -- Before SetUnit, not after: SetUnit can itself deliver the model synchronously enough on
-    -- some clients (or fire OnModelLoaded off the same tick) that a script installed afterward
-    -- would miss it, and every refresh in between would then still find a stale closure from
-    -- whatever guid this probe last loaded, briefly live for the wrong NPC. A fast path, not a
-    -- requirement either way: the probe is read directly on the next
-    -- refresh regardless of whether this ever fires, so correctness here never depends on this
-    -- client generation supporting the script at all, only on how many refreshes it costs
-    -- before the fallback notices. SetScript on an unrecognised script type is a Lua error on a
-    -- real client, which is what the pcall is for.
+    -- Before SetUnit: some clients deliver the model within it, and would run the script of
+    -- whatever guid the probe last loaded. Only a fast path, since the probe is also read directly.
+    -- SetScript on a script type the client does not know is an error, hence the pcall.
     if probe.SetScript then
         pcall(probe.SetScript, probe, "OnModelLoaded", function() FinishModelLoad(guid) end)
     end
@@ -207,18 +191,10 @@ function NPCModel:Prime(guid, unit)
     local serial = loadSerial
     local function InFlight() return loadSerial == serial and loadingGUID == guid end
     C_Timer.After(1, function()
-        if InFlight() and ReadProbe() then
-            FinishModelLoad(guid)
-        end
+        if InFlight() then NPCModel:Get(guid) end
     end)
     C_Timer.After(2, function()
-        if not InFlight() then
-            return
-        elseif ReadProbe() then
-            FinishModelLoad(guid)
-        else
-            GiveUpModelLoad(guid)
-        end
+        if InFlight() then SettleModelLoad(guid) end
     end)
 end
 
@@ -274,13 +250,10 @@ function NPCModel:Await(guid, unit)
     if self:Get(guid) or not IsHeld(guid) then
         return false
     end
-    if loadingGUID ~= guid then
-        if not unit then
-            return false
-        end
+    if unit then
         self:Prime(guid, unit)
     end
-    return IsHeld(guid)
+    return loadingGUID == guid
 end
 
 --- Put the probe away without caching anything, if a load is in flight that no line waits for.
@@ -304,8 +277,7 @@ end
 -- DataModules loads after this file, so it is reached at event time.
 local function PrimeUnit(unit)
     local guid = UnitGUID and UnitGUID(unit)
-    local id = guid and Utils:GetCreatureIDFromGUID(guid)
-    if IsHeld(heldGUID) or not (id and DataModules and DataModules:IsSplit(id)) then
+    if IsHeld(heldGUID) or not (DataModules and DataModules:IsSplitGUID(guid)) then
         return
     end
     NPCModel:Prime(guid, unit)

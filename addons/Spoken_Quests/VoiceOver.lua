@@ -107,18 +107,14 @@ local QUEST_EVENTS = {
         text = function() return GetRewardText and NotSecret(GetRewardText()) or "" end },
 }
 
---- Whether a line of `guid` should wait for its model: the model picks the voice of a creature
---- voiced as several bodies, and UnitSex can call a woman a man. Never for long (NPCModel:Await).
+--- The model picks a split creature's voice, as UnitSex can call a woman a man.
 local function AwaitsBody(guid, unit)
-    local id = guid and Utils:GetCreatureIDFromGUID(guid)
-    return id ~= nil and DataModules:IsSplit(id) and NPCModel:Await(guid, unit)
+    return DataModules:IsSplitGUID(guid) and NPCModel:Await(guid, unit)
 end
 
---- A quest page opened: its giver's model is loaded and waited for from now.
 local function HoldForBody()
     local guid = Utils:GetNPCGUID()
-    local id = guid and Utils:GetCreatureIDFromGUID(guid)
-    if id and DataModules:IsSplit(id) then
+    if DataModules:IsSplitGUID(guid) then
         NPCModel:Hold(guid, "npc")
     end
 end
@@ -228,7 +224,7 @@ local function CaptureQuestSnapshot(event)
     if questID == 0 and questTitle == "" then
         return
     end
-    local text, targetName = quest.text(), Utils:GetNPCName()
+    local text, targetName, guid = quest.text(), Utils:GetNPCName(), Utils:GetNPCGUID()
     -- Resolved now, the way the handler would: QUEST_ACCEPTED and QUEST_TURNED_IN find a page by
     -- its quest ID, and the brief 0 a Classic client reports would match neither.
     if questID == 0 then
@@ -240,8 +236,8 @@ local function CaptureQuestSnapshot(event)
         questID = questID,
         title = questTitle,
         text = text,
-        guid = Utils:GetNPCGUID(),
-        npcSex = Utils:GetSexForGUID(Utils:GetNPCGUID()),
+        guid = guid,
+        npcSex = Utils:GetSexForGUID(guid),
         targetName = targetName,
         isObjectOrItem = Utils:IsNPCObjectOrItem(),
     }
@@ -1005,10 +1001,13 @@ function Addon:OnInitialize()
             return
         end
         local audio = self.db.profile.Audio
+        local function EndedByClose(snapshot)
+            return snapshot.awaited and audio.StopAudioOnDisengage
+        end
         if questID then
             for _, snapshot in ipairs(questSnapshots) do
                 if not snapshot.dispatched and events[snapshot.event] and snapshot.questID == questID then
-                    if snapshot.awaited and not inOpenWindow and audio.StopAudioOnDisengage and audio.StopOnAccept then
+                    if not inOpenWindow and audio.StopOnAccept and EndedByClose(snapshot) then
                         snapshot.dispatched = true
                     else
                         ReplaySnapshot(snapshot, source, inOpenWindow)
@@ -1026,8 +1025,7 @@ function Addon:OnInitialize()
         for i, snapshot in ipairs(questSnapshots) do
             if not snapshot.dispatched and not snapshot.passed then
                 -- Passed over, not spent: its own QUEST_ACCEPTED or QUEST_TURNED_IN still reads it.
-                if newest[snapshot.event] ~= i or IsStaleOffer(i)
-                    or snapshot.awaited and audio.StopAudioOnDisengage then
+                if newest[snapshot.event] ~= i or IsStaleOffer(i) or EndedByClose(snapshot) then
                     snapshot.passed = true
                 else
                     ReplaySnapshot(snapshot, source)
@@ -1619,7 +1617,10 @@ local function QueueRead(soundData, manual)
         return
     end
     -- Read now: the giver may be out of sight by the time a line that waits is looked up.
-    soundData.npcSex = questSnapshotInUse and questSnapshotInUse.npcSex or Utils:GetSexForGUID(soundData.unitGUID)
+    -- A shared quest is read as its giver's, not as the player's whose window it was.
+    local page = questSnapshotInUse
+    soundData.npcSex = page and page.guid == soundData.unitGUID and page.npcSex
+        or Utils:GetSexForGUID(soundData.unitGUID)
     -- A read from the snapshot of a window that has already closed has nothing left to wait for.
     -- A quest-log page has no NPC window behind it and is never accepted, so it is not held.
     if not manual and Addon.db.profile.Audio.ReadAfterAccept and not questSnapshotInUse

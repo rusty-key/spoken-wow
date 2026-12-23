@@ -1087,6 +1087,14 @@ function DataModules:IsSplit(id)
     return (FirstIn("GossipFileLookupByNPCBody", id) or FirstIn("GossipFileLookupByNPCSex", id)) ~= nil
 end
 
+--- Whether a GUID is a split creature's: its model picks the voice it speaks in.
+---@param guid string?
+---@return boolean
+function DataModules:IsSplitGUID(guid)
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    return id ~= nil and self:IsSplit(id)
+end
+
 local SEX_NAMES = { [2] = "male", [3] = "female" }
 
 --- Who speaks a line, for Spoken:GetSpeaker: the creature, the sex it is drawn as, and its body,

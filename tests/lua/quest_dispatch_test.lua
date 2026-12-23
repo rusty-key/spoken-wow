@@ -1052,11 +1052,14 @@ do
         StartScenario()
         Open(guid)
     end
+    local function ModelIn()
+        world.modelStillLoading = false
+        stub.FinishModelLoad()
+    end
     Offer("Creature-0-0-0-0-4947-1")
     stub.Advance(0.9)
     Expect("a split giver whose model is loading is not read yet", "")
-    world.modelStillLoading = false
-    stub.FinishModelLoad()
+    ModelIn()
     stub.Advance(1)
     Expect("...and is read as the woman on screen once it is in", "901-accept-human-female")
 
@@ -1064,15 +1067,9 @@ do
     stub.Advance(6)
     Expect("a model that never loads holds the line back only for a while", "901-accept")
 
-    local function ModelIn()
-        world.modelStillLoading = false
-        stub.FinishModelLoad()
-    end
     local function Close(event)
         if event then stub.FireEvent(event, 901) end
-        world.questID = 0
-        stub.ShowPanel(nil)
-        stub.FireEvent("QUEST_FINISHED")
+        CloseWindow()
         world.npcGUID = nil
         VO.Contribute:HasGap()
     end
@@ -1177,7 +1174,6 @@ do
     stub.Advance(1.4)
     Expect("the wait ends before the giver's own greeting is unmuted", "901-accept")
 
-    -- Cursor sweeps used up both loads before the dialog opened.
     GIVER = "Creature-0-0-0-0-4947-9"
     StartScenario()
     world.modelStillLoading = true
