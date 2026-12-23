@@ -241,6 +241,7 @@ local function CaptureQuestSnapshot(event)
         title = questTitle,
         text = text,
         guid = Utils:GetNPCGUID(),
+        npcSex = Utils:GetSexForGUID(Utils:GetNPCGUID()),
         targetName = targetName,
         isObjectOrItem = Utils:IsNPCObjectOrItem(),
     }
@@ -283,6 +284,18 @@ local function MarkQuestSnapshotRead(event, questID)
                     questSnapshots[j].dispatched = true
                 end
             end
+            return
+        end
+    end
+end
+
+--- The page would be playing by now, and waits only for its giver's model: a window closed on it
+--- ends its line as it would have ended the playing one.
+local function MarkQuestSnapshotAwaited(event, questID)
+    for i = #questSnapshots, 1, -1 do
+        local snapshot = questSnapshots[i]
+        if snapshot.event == event and snapshot.questID == questID then
+            snapshot.awaited = true
             return
         end
     end
@@ -991,10 +1004,15 @@ function Addon:OnInitialize()
         if #questSnapshots == 0 then
             return
         end
+        local audio = self.db.profile.Audio
         if questID then
             for _, snapshot in ipairs(questSnapshots) do
                 if not snapshot.dispatched and events[snapshot.event] and snapshot.questID == questID then
-                    ReplaySnapshot(snapshot, source, inOpenWindow)
+                    if snapshot.awaited and not inOpenWindow and audio.StopAudioOnDisengage and audio.StopOnAccept then
+                        snapshot.dispatched = true
+                    else
+                        ReplaySnapshot(snapshot, source, inOpenWindow)
+                    end
                 end
             end
             return
@@ -1008,7 +1026,8 @@ function Addon:OnInitialize()
         for i, snapshot in ipairs(questSnapshots) do
             if not snapshot.dispatched and not snapshot.passed then
                 -- Passed over, not spent: its own QUEST_ACCEPTED or QUEST_TURNED_IN still reads it.
-                if newest[snapshot.event] ~= i or IsStaleOffer(i) then
+                if newest[snapshot.event] ~= i or IsStaleOffer(i)
+                    or snapshot.awaited and audio.StopAudioOnDisengage then
                     snapshot.passed = true
                 else
                     ReplaySnapshot(snapshot, source)
@@ -1102,11 +1121,11 @@ function Addon:OnInitialize()
             end
         end
 
-        if AwaitsBody(Utils:GetNPCGUID(), "npc") then
-            return
-        end
-
         if key ~= state.completedKey and state.candidateAge >= 0.4 and state.retryDelay <= 0 then
+            if AwaitsBody(Utils:GetNPCGUID(), "npc") then
+                MarkQuestSnapshotAwaited(event, questID)
+                return
+            end
             state.retryDelay = 0.5
             Debug:Record("auto-watcher-dispatch", format("Automatically reading %s quest %s", event,
                 tostring(questID)))
@@ -1599,6 +1618,8 @@ local function QueueRead(soundData, manual)
         if Spoken and Spoken.EndMuteGameDialogueAhead then Spoken:EndMuteGameDialogueAhead() end
         return
     end
+    -- Read now: the giver may be out of sight by the time a line that waits is looked up.
+    soundData.npcSex = questSnapshotInUse and questSnapshotInUse.npcSex or Utils:GetSexForGUID(soundData.unitGUID)
     -- A read from the snapshot of a window that has already closed has nothing left to wait for.
     -- A quest-log page has no NPC window behind it and is never accepted, so it is not held.
     if not manual and Addon.db.profile.Audio.ReadAfterAccept and not questSnapshotInUse

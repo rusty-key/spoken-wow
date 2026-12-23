@@ -255,7 +255,7 @@ end
 --- The dialog of a creature its model picks the voice of has opened: load the model, and let its
 --- lines wait for it (Await) from now.
 function NPCModel:Hold(guid, unit)
-    if modelCache[guid] == false and not extraLoad[guid] then
+    if not modelCache[guid] and (loadAttempts[guid] or 0) >= MAX_LOAD_ATTEMPTS and not extraLoad[guid] then
         extraLoad[guid] = true
         modelCache[guid] = nil
         loadAttempts[guid] = MAX_LOAD_ATTEMPTS - 1
