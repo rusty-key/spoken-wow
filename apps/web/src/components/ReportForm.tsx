@@ -39,12 +39,15 @@ export default function ReportForm({
   source,
   target,
   lineId,
+  variants,
   fromGame = false,
 }: {
   source: Source;
   /** The raw address the report came in on, or null where the section has none. */
   target: string | null;
   lineId: string | null;
+  /** Ids of the race and class variants the player heard in a quests line, as the game sent them. */
+  variants?: string;
   /** On an /r/ page the game links to, whose address may carry the addon's context. */
   fromGame?: boolean;
 }) {
@@ -74,6 +77,7 @@ export default function ReportForm({
         source,
         target,
         lineId,
+        variants,
         category: data.get("category"),
         body: data.get("body"),
         name: data.get("name"),

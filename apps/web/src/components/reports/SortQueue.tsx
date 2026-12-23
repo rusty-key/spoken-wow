@@ -23,6 +23,7 @@ import QuestsPlayer from "@/components/Player";
 import TakeSelector from "@/components/TakeSelector";
 import { PageTextDialog } from "@/components/readables/PageTextDialog";
 import { Player as ReadablesPlayer } from "@/components/readables/Player";
+import InfillLink from "@/components/reports/InfillLink";
 import { ReportContextNote } from "@/components/reports/ReportContextFacts";
 import ReportContribution from "@/components/reports/ReportContribution";
 import type { PackVersions } from "@/lib/reports/context";
@@ -796,6 +797,7 @@ function ReportPreview({
         {canContribute && report.source !== "places" && report.source !== "bosses" && report.context?.text?.trim() ? (
           <ReportContribution report={report} onFixed={onFixed} />
         ) : null}
+        <InfillLink report={report} />
       </ReportContextNote>
     </article>
   );

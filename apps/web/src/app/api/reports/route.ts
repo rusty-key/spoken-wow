@@ -16,6 +16,7 @@ import { audioRelPath } from "@/lib/audio";
 import { auth } from "@/lib/auth";
 import { clientIp } from "@/lib/reports/client-ip";
 import { validateSubmission } from "@/lib/reports/reports";
+import { heardVariants } from "@/lib/infill/variants";
 import { langParam } from "@/lib/lang-server";
 import { countRecent, createReport } from "@/lib/reports/store";
 import { envelopeFor } from "@/lib/reports/context";
@@ -128,7 +129,10 @@ export async function POST(request: Request) {
 
   // parseEnvelope refuses anything past its own MAX_BYTES before reading it.
   const envelope = envelopeFor(body.context, source);
-  const context = envelope && { fields: envelope.fields, text: envelope.text };
+  // The variants are looked up, not taken at their word: a link can name any id.
+  const heard = addressed.file ? await heardVariants(addressed.file, body.variants) : null;
+  const context =
+    envelope || heard ? { fields: { ...envelope?.fields, ...heard }, text: envelope?.text ?? null } : null;
 
   await createReport({
     source,

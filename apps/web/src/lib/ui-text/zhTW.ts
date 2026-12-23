@@ -1168,6 +1168,7 @@ const zhTW: Dictionary = {
         book: "書籍",
         place: "地點",
         seen: "所見",
+        saidFor: "朗讀對象",
         hearing: "{locale}，收聽 {pack}",
         page: "{book}，第 {number} 頁",
         noPack: "未安裝",

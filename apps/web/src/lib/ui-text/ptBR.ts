@@ -925,6 +925,7 @@ const ptBR: Dictionary = {
         place: "Local",
         quest: "Missão",
         seen: "Visto",
+        saidFor: "Dito para",
       },
       contextSummary: "Enviado com este relatório, do seu jogo",
       filed: "Obrigado, o relatório foi registrado. Não há como consultá-lo de novo, então guarde o endereço se quiser voltar depois.",

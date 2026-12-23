@@ -39,13 +39,13 @@ export default async function ReportPage({
   searchParams,
 }: {
   params: Promise<{ lang: string; target: string[] }>;
-  searchParams: Promise<{ line?: string; file?: string }>;
+  searchParams: Promise<{ line?: string; file?: string; variants?: string }>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
   const t = await words(lang);
   const segments = (await params).target;
-  const { line: chosen = null, file: played = null } = await searchParams;
+  const { line: chosen = null, file: played = null, variants } = await searchParams;
   const target = parseTarget(segments);
 
   if (!target) {
@@ -143,7 +143,7 @@ export default async function ReportPage({
           <p className="text-muted-foreground mb-6 text-sm">{t.nothingMatches}</p>
         ) : null}
 
-        <ReportForm source="quests" target={formatTarget(target)} lineId={line?.lineId ?? null} fromGame />
+        <ReportForm source="quests" target={formatTarget(target)} lineId={line?.lineId ?? null} variants={variants} fromGame />
       </Contained>
     </main>
   );

@@ -107,10 +107,10 @@ function Play({ sound, label, sounding }: { sound: Sound | null; label: string; 
   );
 }
 
-export default function InfillLab({ initial }: { initial: InfillPage }) {
+export default function InfillLab({ initial, search = "" }: { initial: InfillPage; search?: string }) {
   const place = usePlace();
   const [found, setFound] = useState(initial);
-  const [filter, setFilter] = useState<InfillFilter>({ kind: "any", state: "any", q: "", page: 1 });
+  const [filter, setFilter] = useState<InfillFilter>({ kind: "any", state: "any", q: search, page: 1 });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshes, setRefreshes] = useState(0);

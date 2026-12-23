@@ -1133,6 +1133,7 @@ const esES: Dictionary = {
         place: "Lugar",
         quest: "Misión",
         seen: "Visto",
+        saidFor: "Dicho para",
       },
       contextSummary: "Se envía con este informe, desde tu juego",
       filed: "Gracias, el informe quedó registrado. No hay forma de volver a consultarlo, así que guarda la dirección si quieres mirarlo más adelante.",

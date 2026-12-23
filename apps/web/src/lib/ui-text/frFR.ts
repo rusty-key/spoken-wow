@@ -1133,6 +1133,7 @@ const frFR: Dictionary = {
         place: "Lieu",
         quest: "Quête",
         seen: "Vu",
+        saidFor: "Dit pour",
       },
       contextSummary: "Envoyé avec ce signalement, depuis votre jeu",
       filed: "Merci, le signalement a été déposé. Il n'y a aucun moyen de le retrouver ensuite, alors gardez l'adresse si vous voulez y revenir plus tard.",

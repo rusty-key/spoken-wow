@@ -205,7 +205,7 @@ export function outdatedVersion(context: ReportContext | null): string | null {
  */
 /** The words the facts are labelled with, which are the reader's and not this module's. */
 export type FactWords = Record<
-  "addon" | "client" | "language" | "pack" | "npc" | "quest" | "book" | "place" | "seen",
+  "addon" | "client" | "language" | "pack" | "npc" | "quest" | "book" | "place" | "seen" | "saidFor",
   string
 > & { hearing: string; page: string; noPack: string; sex: Record<string, string> };
 
@@ -241,5 +241,6 @@ export function contextFacts(
     w.seen,
     [f.kind, f.creature, f.sex && w.sex[f.sex]].filter(Boolean).join(", ") || undefined,
   );
+  add(w.saidFor, f.saidFor);
   return facts;
 }

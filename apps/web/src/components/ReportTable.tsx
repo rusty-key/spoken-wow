@@ -28,6 +28,7 @@ import ReportDetail from "@/components/ReportDetail";
 import LineHeading from "@/components/reports/LineHeading";
 import ReportContribution from "@/components/reports/ReportContribution";
 import SortHeader from "@/components/SortHeader";
+import InfillLink from "@/components/reports/InfillLink";
 import { ReportContextNote } from "@/components/reports/ReportContextFacts";
 import type { PackVersions } from "@/lib/reports/context";
 import { LinkTabs } from "@/components/StatusTabs";
@@ -406,6 +407,7 @@ export default function ReportTable({
                 onFixed={(fixed) => setResolved((current) => ({ ...current, [fixed.id]: fixed }))}
               />
             ) : null}
+            <InfillLink report={report} />
           </ReportContextNote>
           {report.name || report.email ? (
             <p className="text-muted-foreground mt-1 text-xs">
