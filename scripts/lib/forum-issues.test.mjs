@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  closedReply, isForum, isModerator, issueFor, labelsFor, messageIssueFor, messageOf, reaction, threadOf,
+  attachmentsOf, closedReply, file, github, isForum, isModerator, issueFor, labelsFor, messageIssueFor, messageOf, reaction, threadOf,
 } from "./forum-issues.mjs";
 
 const thread = { id: "222", name: "Quest text cut off", thread_metadata: { create_timestamp: "2026-10-20T12:00:00.000Z" } };
@@ -54,9 +54,66 @@ test("the issue quotes the post line by line and links back to it", () => {
 });
 
 test("a post with only pictures, or whose first message is gone, still files", () => {
-  const pictures = issueFor({ guild: "111", thread, starter: starter("", { attachments: [{}, {}] }), tagNames: [] });
-  assert.match(pictures.body, /> \(no text\)\n\n2 attachments in the Discord post\./);
+  const pictures = issueFor({ guild: "111", thread, starter: starter(""), tagNames: [], files: ["![one](https://a/1)", "https://a/2"] });
+  assert.match(pictures.body, /> \(no text\)\n\n!\[one\]\(https:\/\/a\/1\)\n\nhttps:\/\/a\/2\n\n---\n/);
   assert.match(issueFor({ guild: "111", thread, starter: null, tagNames: [] }).body, /Posted by \*\*someone\*\*/);
+});
+
+// Discord's CDN serving `contents` by URL, and GitHub's upload endpoint answering `status`.
+function fakeFiles(t, contents, { status = 201 } = {}) {
+  const uploads = [];
+  t.mock.method(console, "log", () => {});
+  t.mock.method(globalThis, "fetch", async (address, init = {}) => {
+    const at = new URL(address);
+    if (at.host === "uploads.github.com") {
+      uploads.push({ query: Object.fromEntries(at.searchParams), body: Buffer.from(init.body).toString(), auth: init.headers.Authorization });
+      return Response.json(status === 201 ? { url: `https://github.com/user-attachments/assets/${uploads.length}` } : { message: "no" }, { status });
+    }
+    if (at.href === "https://api.github.com/repos/o/r") return Response.json({ id: 42 });
+    return address in contents ? new Response(contents[address]) : new Response("gone", { status: 404 });
+  });
+  return uploads;
+}
+const attached = (filename, extra = {}) => ({ filename, size: 10, url: `https://cdn/${filename}`, ...extra });
+const LINK = "https://discord.com/channels/1/2/3";
+
+test("a screenshot and a video are uploaded to GitHub and shown in the issue", async (t) => {
+  const uploads = fakeFiles(t, { "https://cdn/shot[1].PNG": "png bytes", "https://cdn/clip.mp4": "mp4 bytes" });
+  const files = await attachmentsOf(github("tok", "o/r"), { attachments: [attached("shot[1].PNG"), attached("clip.mp4")] }, LINK);
+  assert.deepEqual(files, [
+    "![shot\\[1\\].PNG](https://github.com/user-attachments/assets/1)",
+    "https://github.com/user-attachments/assets/2",
+  ]);
+  assert.deepEqual(uploads[0], {
+    query: { name: "shot[1].PNG", content_type: "image/png", repository_id: "42" }, body: "png bytes", auth: "Bearer tok",
+  });
+  assert.equal(uploads[1].query.content_type, "video/mp4");
+});
+
+test("a text file is quoted whole, in a fence its own backticks cannot close", async (t) => {
+  fakeFiles(t, { "https://cdn/error.log": "line 1\n```\n@rusty\n" });
+  const [file] = await attachmentsOf(null, { attachments: [attached("error.log")] }, LINK);
+  assert.equal(file, "<details><summary>error.log</summary>\n\n````\nline 1\n```\n@rusty\n````\n\n</details>");
+});
+
+test("a file GitHub cannot take, or that fails to copy, is named with a link to the message", async (t) => {
+  const named = (name) => [`\`${name}\` is attached to [the Discord message](${LINK}).`];
+  const uploads = fakeFiles(t, { "https://cdn/shot.png": "png" }, { status: 404 });
+  const gh = github("tok", "o/r");
+  const one = (file) => attachmentsOf(gh, { attachments: [file] }, LINK);
+  assert.deepEqual(await one(attached("shot.png")), named("shot.png"));
+  assert.equal(uploads.length, 1);
+  assert.deepEqual(await one(attached("WTF.zip")), named("WTF.zip"));
+  assert.deepEqual(await one(attached("deleted.png")), named("deleted.png"));
+  assert.deepEqual(await one(attached("huge.mp4", { size: 500 * 1024 * 1024 })), named("huge.mp4"));
+  assert.equal(uploads.length, 1);
+});
+
+test("text files share one issue's room, so its body stays under GitHub's limit", async (t) => {
+  fakeFiles(t, { "https://cdn/a.txt": "a".repeat(30000), "https://cdn/b.txt": "b".repeat(30000) });
+  const files = await attachmentsOf(null, { attachments: [attached("a.txt", { size: 30000 }), attached("b.txt", { size: 30000 })] }, LINK);
+  assert.match(files[0], /^<details>/);
+  assert.match(files[1], /^`b\.txt` is attached/);
 });
 
 const url = "https://github.com/o/r/issues/5";
@@ -240,4 +297,39 @@ test("reaction files nothing twice, nor for a 🐛 from someone who is not a mod
   const player = fakeServer([said("3", "Gossip is silent", bugged)], { reactors: [{ id: "someone" }] });
   await reaction(player.api, player.gh, "general", "3");
   assert.equal(player.issues.length, 0);
+});
+
+test("reaction copies the attachments of the marked message and of the ones before it", async (t) => {
+  fakeFiles(t, { "https://cdn/before.txt": "from before", "https://cdn/marked.txt": "from marked" });
+  const server = fakeServer([
+    said("1", "see this", { attachments: [attached("before.txt")] }),
+    said("2", "Gossip is silent", { ...bugged, attachments: [attached("marked.txt"), attached("x.zip")] }),
+  ]);
+  await reaction(server.api, server.gh, "general", "2");
+  const { body } = server.issues[0];
+  const order = ["see this", "from before", "Gossip is silent", "from marked", "`x.zip` is attached to [the Discord message](https://discord.com/channels/g/general/2)"]
+    .map((text) => body.indexOf(text));
+  assert.ok(order.every((at) => at >= 0));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
+
+test("a new forum post's issue carries its attachments", async (t) => {
+  fakeFiles(t, { "https://cdn/error.txt": "the error" });
+  const issues = [];
+  const api = async (method, path) => {
+    if (method === "POST") return {};
+    if (path === "/users/@me/guilds") return [{ id: "g" }];
+    if (path === "/guilds/g/channels") return [{ id: "forum", guild_id: "g", name: "bugs", type: 15 }];
+    if (path === "/guilds/g/threads/active") return { threads: [{ ...thread, parent_id: "forum" }] };
+    if (path === "/channels/222/messages/222") return starter("see attached", { attachments: [attached("error.txt")] });
+    if (path === "/channels/222/messages?limit=50") return [];
+    throw new Error(`unexpected ${method} ${path}`);
+  };
+  const gh = async (method, path, body) => {
+    if (method === "GET") return [];
+    issues.push(body);
+    return { number: 7, html_url: "https://github.com/o/r/issues/7" };
+  };
+  await file(api, gh);
+  assert.match(issues[0].body, /the error/);
 });

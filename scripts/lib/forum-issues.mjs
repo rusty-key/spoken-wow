@@ -23,7 +23,8 @@
 //   DISCORD_BOT_TOKEN   a bot in the server that can read the channels and their history, post in
 //                       them and in the forum's threads, and manage the forum's threads (to set the
 //                       Fixed and Not planned tags)
-//   GITHUB_TOKEN        creates the issues
+//   GITHUB_TOKEN        creates the issues and uploads their screenshots, which GitHub allows only
+//                       to someone who can push to the repository
 //   GITHUB_REPOSITORY   owner/repo
 import { fileURLToPath } from "node:url";
 
@@ -102,15 +103,79 @@ function inert(text) {
   return text.replace(/@/g, "@​").replace(/#(\d)/g, "#​$1");
 }
 
+// What GitHub's upload endpoint takes. It refuses every other type, zip and text included.
+const MEDIA = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+};
+const TEXT = ["txt", "log", "lua", "json", "toc", "md", "csv", "xml", "ini", "cfg", "yaml", "yml"];
+// GitHub refuses a larger video on any plan, so it is not worth downloading.
+const MAX_MEDIA = 100 * 1024 * 1024;
+// GitHub refuses an issue body over 65536 characters, and the quoted messages need the rest.
+const TEXT_ROOM = 40000;
+// The bot files through one queue: a download that never ends would stop all filing.
+const FILE_TIMEOUT = 2 * 60 * 1000;
+
+async function download(attachment) {
+  const res = await fetch(attachment.url, { signal: AbortSignal.timeout(FILE_TIMEOUT) });
+  if (!res.ok) throw new Error(`Discord answered ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+function fenced(name, text) {
+  const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const summary = inert(name).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return `<details><summary>${summary}</summary>\n\n${fence}\n${text.trimEnd()}\n${fence}\n\n</details>`;
+}
+
+/**
+ * A message's attachments as Markdown paragraphs: screenshots and videos uploaded to GitHub, text
+ * files quoted. Any other file, or one that fails to copy, is named with a link to the message,
+ * since a link to the file itself expires within a day. `room` is what the issue's text files share.
+ */
+export async function attachmentsOf(gh, message, link, room = { left: TEXT_ROOM }) {
+  const files = [];
+  for (const attachment of message?.attachments ?? []) {
+    const { filename, size } = attachment;
+    const extension = filename.split(".").at(-1).toLowerCase();
+    const type = MEDIA[extension];
+    let copied = null;
+    try {
+      if (type && size <= MAX_MEDIA) {
+        const url = await gh.upload(filename, type, await download(attachment));
+        // GitHub shows a player for a video's bare address.
+        copied = type.startsWith("video/") ? url : `![${inert(filename).replace(/[\\[\]]/g, "\\$&")}](${url})`;
+      } else if (TEXT.includes(extension) && size <= room.left) {
+        copied = fenced(filename, (await download(attachment)).toString("utf8"));
+        room.left -= size;
+      }
+    } catch (error) {
+      console.log(`warning: ${filename} not copied to GitHub: ${error.message}`);
+    }
+    files.push(copied ?? `\`${filename.replace(/`/g, "'")}\` is attached to [the Discord message](${link}).`);
+  }
+  return files;
+}
+
 export function labelsFor(tagNames) {
   return [...new Set([LABEL, ...tagNames.map((t) => TAG_LABELS[t]).filter(Boolean)])];
 }
 
-/** The issue for a post: its title, the post's words quoted, and a footer linking back to it. */
-export function issueFor({ guild, thread, starter, tagNames }) {
+/**
+ * The issue for a post: its title, the post's words quoted, its attachments (`attachmentsOf`), and
+ * a footer linking back to it.
+ */
+export function issueFor({ guild, thread, starter, tagNames, files = [] }) {
   const text = inert((starter?.content ?? "").trim());
   const quoted = text ? text.split("\n").map((line) => `> ${line}`.trimEnd()).join("\n") : "> (no text)";
-  const files = starter?.attachments?.length ?? 0;
   const author = starter ? starter.author.global_name ?? starter.author.username : "someone";
   const when = new Date(thread.thread_metadata?.create_timestamp ?? starter?.timestamp ?? Date.now()).toISOString();
   return {
@@ -118,7 +183,7 @@ export function issueFor({ guild, thread, starter, tagNames }) {
     body: [
       "**Original report**",
       quoted,
-      ...(files ? ["", `${files} attachment${files === 1 ? "" : "s"} in the Discord post.`] : []),
+      ...files.flatMap((markdown) => ["", markdown]),
       "",
       "---",
       `Posted by **${author}** in [#${FORUM}](https://discord.com/channels/${guild}/${thread.id}) on Discord · ${when}`,
@@ -131,17 +196,17 @@ export const nameOf = (author) => author?.global_name ?? author?.username ?? "so
 
 /**
  * The issue for a 🐛 message: its first line as the title, the message and the ones before it
- * (oldest first) quoted with who said them, and a footer linking the message.
+ * (oldest first) quoted with who said them, and a footer linking the message. `files` holds each
+ * message's attachments (`attachmentsOf`) by its id.
  */
-export function messageIssueFor({ guild, channel, target, context, reactor }) {
+export function messageIssueFor({ guild, channel, target, context, reactor, files = new Map() }) {
   const first = inert((target.content ?? "").trim().split("\n")[0]);
   const title = first ? (first.length > 90 ? `${first.slice(0, 87)}...` : first) : `Discord message in #${channel.name}`;
   const block = (m) => {
     const text = inert((m.content ?? "").trim());
     const quoted = text ? text.split("\n").map((line) => `> ${line}`.trimEnd()).join("\n") : "> (no text)";
-    const files = m.attachments?.length ?? 0;
     return [`**${nameOf(m.author)}** · ${new Date(m.timestamp).toISOString()}`, quoted,
-      ...(files ? [`${files} attachment${files === 1 ? "" : "s"} in the Discord message.`] : [])].join("\n");
+      ...(files.get(m.id) ?? []).flatMap((markdown) => ["", markdown])].join("\n");
   };
   return {
     title,
@@ -226,6 +291,28 @@ export function github(token, repo) {
     if (!res.ok) throw new Error(`GitHub GraphQL: ${res.status} ${await res.text()}`);
     return (await res.json()).data;
   };
+  let repositoryId;
+  /** Uploads an image or a video, as `gh issue create --attach` does, and returns its address. */
+  gh.upload = async (name, type, bytes) => {
+    repositoryId ??= (await gh("GET", "")).id;
+    const query = new URLSearchParams({ name, content_type: type, repository_id: repositoryId });
+    const res = await fetch(`https://uploads.github.com/user-attachments/assets?${query}`, {
+      method: "POST",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/octet-stream",
+      },
+      body: bytes,
+      signal: AbortSignal.timeout(FILE_TIMEOUT),
+    });
+    // The endpoint answers 404, not 403, to a token that may not upload.
+    if (res.status === 404) throw new Error("GitHub upload: 404, the token cannot write to the repository");
+    if (!res.ok) throw new Error(`GitHub upload: ${res.status} ${await res.text()}`);
+    const { url } = await res.json();
+    if (!url) throw new Error("GitHub upload: no address in the answer");
+    return url;
+  };
   return gh;
 }
 
@@ -290,7 +377,8 @@ export async function file(api, gh) {
     const replies = await api("GET", `/channels/${thread.id}/messages?limit=50`);
     if (replies.some((m) => m.author.bot && m.content.startsWith(FILED))) continue;
     const tagNames = (thread.applied_tags ?? []).map((id) => tagName[id]).filter(Boolean);
-    const issue = await gh("POST", "/issues", issueFor({ guild: forum.guild_id, thread, starter, tagNames }));
+    const files = await attachmentsOf(gh, starter, `https://discord.com/channels/${forum.guild_id}/${thread.id}`);
+    const issue = await gh("POST", "/issues", issueFor({ guild: forum.guild_id, thread, starter, tagNames, files }));
     await api("POST", `/channels/${thread.id}/messages`, {
       content: `${FILED} #${issue.number}: ${issue.html_url}\nI'll post here when it's fixed.`,
       allowed_mentions: { parse: [] },
@@ -334,7 +422,14 @@ async function fileMarked(api, gh, ctx, channel, target, recent) {
   if (!reactor) return;
   const at = recent.indexOf(target);
   const context = recent.slice(at + 1, at + 1 + CONTEXT).filter((m) => !m.author.bot).reverse();
-  const issue = await gh("POST", "/issues", messageIssueFor({ guild: ctx.guildId, channel, target, context, reactor }));
+  const files = new Map();
+  const room = { left: TEXT_ROOM };
+  // The marked message first, so an older one's log cannot take the room its own needs.
+  for (const message of [target, ...context]) {
+    const link = `https://discord.com/channels/${ctx.guildId}/${channel.id}/${message.id}`;
+    files.set(message.id, await attachmentsOf(gh, message, link, room));
+  }
+  const issue = await gh("POST", "/issues", messageIssueFor({ guild: ctx.guildId, channel, target, context, reactor, files }));
   ctx.done.add(target.id);
   await api("POST", `/channels/${channel.id}/messages`, {
     content: `${FILED} #${issue.number}: ${issue.html_url}`,

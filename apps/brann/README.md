@@ -10,6 +10,8 @@ arrives instead of polling on a schedule.
   and in a thread or DM he says he doesn't know and points to the bugs forum.
 - **Issues.** Each post in `#bugs` and each message a moderator marks with 🐛 becomes a
   GitHub issue as soon as it appears (`src/issues.mjs`, which calls `scripts/lib/forum-issues.mjs`).
+  Screenshots and videos are copied to the issue and text files are quoted in it. GitHub takes no
+  other type from a bot, so any other file is named there with a link to the Discord message.
   A closed issue is still reported by `.github/workflows/forum-issues.yaml`, because Discord cannot
   see GitHub. His reply in the post quotes the last comment a maintainer (the owner, a member or a
   collaborator) wrote on the issue in the ten minutes before closing it, so **say what happened in a
@@ -126,7 +128,7 @@ His environment comes from `/srv/spoken/shared/app.env`:
 |---|---|
 | `BRANN_DISCORD_TOKEN` | the bot's token. Required |
 | `BRANN_ANTHROPIC_API_KEY` | unset: no support answers |
-| `BRANN_GITHUB_TOKEN` | fine-grained, `issues: write` on this repository. Unset: no issue filing |
+| `BRANN_GITHUB_TOKEN` | fine-grained, `issues: write` on this repository, made by someone who can push to it. Unset: no issue filing. If GitHub refuses his uploads, `pm2 logs brann` says `not copied to GitHub` and the issue names the files instead |
 | `BRANN_GITHUB_REPOSITORY` | default `rusty-key/spoken-wow` |
 | `BRANN_MODEL` | default `claude-sonnet-5-5` |
 | `BRANN_SUPPORT` | `on` (default), `dry` (log what he would answer, post nothing) or `off` |
