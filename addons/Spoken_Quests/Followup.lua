@@ -325,6 +325,7 @@ function Followup:Play(entry, message, sender, guid, npcID, asked, event)
         name = sender or (speaker and DataModules:GetObjectName(Enums.GUID.Creature, speaker)) or "",
         title = entry.title,
         lineKey = entry.lineKey,
+        lineID = entry.line.id,
         text = message,
         unitGUID = guid,
         unitIsObjectOrItem = false,

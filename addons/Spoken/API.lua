@@ -142,6 +142,8 @@ end
 --       font     = [[Interface\AddOns\...\x.ttf]], -- optional; draws this clip's header, label
 --                                             -- and text, for a script the game's font has no
 --                                             -- glyphs for; the player's size stays
+--       historyActions = { { label = fun(clip), onClick = fun(clip), visible = fun(clip)? } },
+--                                             -- optional; buttons on its Playback History row
 --       timings  = { 0, .42, .61, ... },      -- optional; when each word of the transcript starts,
 --                                             -- in seconds, one per Spoken:CaptionWords(transcript),
 --                                             -- or the same as one string, "0 .42 .61"
@@ -1293,6 +1295,11 @@ end
 --- yourself. Play, Previous and Skip grey out while disabled.
 function Spoken:CreateRoundButton(parent, kind, name, icon)
     return Actions.NewRound(parent, kind, name, icon)
+end
+
+--- Redraw Playback History if it is open: for a module whose `present.historyActions` labels changed.
+function Spoken:RefreshHistory()
+    History:Refresh()
 end
 
 --- `button`, a Button the caller made, dressed as a square Play button with the game's checkbox for

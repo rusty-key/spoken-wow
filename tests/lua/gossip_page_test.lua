@@ -49,7 +49,7 @@ for _, child in ipairs(content.children) do
         boxes[child.text.text] = child
     end
 end
-Expect("the sections are When to Read, Reading History and Muted NPCs", table.concat(headings, "|"),
+Expect("the sections are When to Read, Reading History and Muted NPCs and Lines", table.concat(headings, "|"),
     W.MODULE_WHEN .. "|" .. W.MODULE_HISTORY .. "|" .. L.OPT_MUTED_NPCS)
 -- Voice packs, the test line and Report a Problem are on the Quests page and Spoken's, for every part.
 Expect("no voice pack rows and no test line on this page", #buttons, 2)
@@ -130,9 +130,35 @@ Expect("each muted NPC has its own Unmute", #Unmutes(), 2)
 local first = Unmutes()[1]
 first.scripts.OnClick(first)
 Expect("...which unmutes that NPC alone", #Unmutes(), 1)
-Expect("Forget Muted NPCs is a button", forgetMuted ~= nil, true)
+Expect("Unmute All is a button", forgetMuted ~= nil, true)
 forgetMuted.scripts.OnClick(forgetMuted)
 Expect("...which clears this character's muted NPCs", next(db.char.ignoredGossipNPCs), nil)
+
+-- Mutes Apply To: switching moves what this character muted, so nothing starts speaking by itself.
+local scope
+for _, child in ipairs(content.children) do
+    if child.dropdownInit and child.layoutLabel and child.layoutLabel.text == L.OPT_MUTES_APPLY then scope = child end
+end
+VO.Addon:SetNPCMutedKey(12345, "Guard", true)
+VO.Addon:SetLineMutedKey("f184", "Beggar: Spare some change?", true)
+Expect("a mute is this character's by default", db.char.ignoredGossipNPCs[12345], "Guard")
+stub.PickDropdown(scope, L.OPT_MUTES_ACCOUNT)
+Expect("All Characters keeps the NPC muted", VO.Addon:MutedNPCs()[12345], "Guard")
+Expect("...on the account", db.global.ignoredGossipNPCs[12345], "Guard")
+Expect("...and the line", db.global.mutedLines.f184 ~= nil, true)
+Expect("the page lists both", #Unmutes(), 2)
+-- An alt that muted an NPC of its own before the switch.
+local main = db.char
+db.char = { ignoredGossipNPCs = { [678] = "Banker" }, mutedLines = {} }
+Expect("another character hears the account's mutes", VO.Addon:MutedNPCs()[12345], "Guard")
+Expect("...and adds its own", db.global.ignoredGossipNPCs[678], "Banker")
+db.char = main
+stub.PickDropdown(scope, L.OPT_MUTES_CHARACTER)
+Expect("This Character keeps what was muted", VO.Addon:MutedNPCs()[678], "Banker")
+VO.Addon:SetNPCMutedKey(12345, nil, false)
+Expect("...and an unmute no longer reaches the account", db.global.ignoredGossipNPCs[12345], "Guard")
+forgetMuted.scripts.OnClick(forgetMuted)
+Expect("Unmute All clears the lines too", next(VO.Addon:MutedLines()), nil)
 
 ---------------------------------------------------------------- the packs that hold gossip
 Expect("the part lists the packs that hold gossip, not Alliance's", table.concat(Spoken:GetSource("gossip").packs(), "|"),

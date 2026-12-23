@@ -1767,6 +1767,7 @@ function M.LoadQuestsPanel(addonDirectory, VO)
     -- has loaded and hooked its own already.
     if not VO.DialogueUIBridge then dofile(addonDirectory .. "UI/DialogueUIBridge.lua") end
     dofile(addonDirectory .. "UI/SettingsPanel.lua")
+    dofile(addonDirectory .. "UI/MutedList.lua")
     dofile(addonDirectory .. "UI/GossipSettingsPanel.lua")
     dofile(addonDirectory .. "UI/ChatterSettingsPanel.lua")
     return VO.SettingsPanel

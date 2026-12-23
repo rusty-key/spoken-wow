@@ -144,7 +144,7 @@ function DialogPlayButton:RefreshMute()
         return
     end
     self.muteClip = clip
-    button.muted = Addon:IsGossipNPCIgnored(clip.unitGUID)
+    button.muted = Addon:IsNPCMuted(clip.unitGUID)
     button.muteSlash:SetShown(button.muted)
     self:PositionMute(event == "GOSSIP_SHOW" and "GossipFrame" or "QuestFrame")
     button:Show()
@@ -256,9 +256,7 @@ function DialogPlayButton:Setup()
         mute:SetScript("OnClick", function(self)
             local clip = DialogPlayButton.muteClip
             if clip then
-                local muted = not self.muted
-                Addon:SetGossipNPCMuted(clip.unitGUID, clip.name, muted)
-                Addon:GossipSay(format(muted and L.MUTE_NPC_DONE or L.UNMUTE_NPC_DONE, clip.name or "NPC"))
+                Addon:ToggleNPCMuted(clip.unitGUID, clip.name)
             end
         end)
         mute:HookScript("OnEnter", function(self)

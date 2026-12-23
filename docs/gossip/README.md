@@ -103,11 +103,16 @@ Spoken's own page. Gossip adds no saved variable.
   `Name - <server ID>` from its GUID, or the realm's name once a login has seen both. Where another
   character has the same name, `Name - ` stays, and only fills what each lacks (`KeepRealm` in
   `addons/Spoken/Core.lua`).
-- Muted NPCs: a speaker button on a gossip or greeting window, shown only for an NPC a pack
-  voices, mutes or restores that NPC's automatic greetings for this character. They are kept in
-  `ignoredGossipNPCs` under the same key as `hasSeenGossipForNPC`, with the NPC's name. This page
-  lists them, each with Unmute, and Forget Muted NPCs clears the list. A muted NPC's window shows
-  the Listen button, which still reads its line.
+- Muted NPCs and Lines: one mute covers greetings, gossip and World Chatter, never quests. An NPC
+  is muted by the speaker button on its gossip or greeting window (shown only for an NPC a pack
+  voices), by Mute NPC in Playback History, or by targeting it and typing `/spq mute`. Mute Line in
+  Playback History mutes one line, whoever says it. NPCs are kept in `ignoredGossipNPCs` under the
+  same key as `hasSeenGossipForNPC`, with the NPC's name; lines in `mutedLines`, a chatter line by
+  its broadcast text id (`f184`), a greeting by a hash of the text on screen (`g…`), so one that
+  names the player is another line on another character. Mutes Apply To keeps both lists per
+  character (the default) or in the account's `global`; `SettleMutes` moves a character's lists
+  when the choice changes. This page and World Chatter's list them, each with Unmute, and Unmute All
+  clears them. A muted window shows the Listen button, which still reads its line.
 - Stop When Window Closes is on the Quests page and covers the quest, gossip and greeting windows.
   A greeting is treated as gossip: closing its window stops it the same way. For both, the stop
   waits half a second and skips a line whose NPC is still being talked to, so moving on to the
