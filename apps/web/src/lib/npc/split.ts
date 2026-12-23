@@ -1,8 +1,7 @@
 /**
- * Splitting an NPC by body when a player sees it drawn as a body its voice is not: another sex,
- * or another race (an Ironforge Reveler drawn as a gnome). The extract splits the NPCs the world
- * database knows; a contribution splits the rest. The NPC's own answer becomes its own body's,
- * and the body seen is answered from the client's report.
+ * The bodies an NPC is voiced as, against the body a player saw it drawn as: another sex, or
+ * another race (an Ironforge Reveler drawn as a gnome). Seeing one writes nothing: it is suggested
+ * to the site admin (suggestions.ts), and splitNpc runs on their word alone.
  */
 import { defaultFlavorFor } from "@/lib/quests/catalogue";
 
@@ -79,26 +78,39 @@ export async function splitNpc(
   await upsertBody(other);
 }
 
-/**
- * Split `npc` if the player saw it drawn as a body its voice is not, or answer the body seen on
- * an NPC split already. Returns whether the NPC is split; false where the player saw the body it
- * is voiced as, or a model the map cannot name with the sex it is voiced as.
- */
-export async function splitByBody(observed: Observed, npc: NpcResolution | null): Promise<boolean> {
+type Body = { race: string; sex: Sex };
+
+/** The body the player saw `npc` drawn as; null where either has no race and sex to compare. */
+function bodySeen(observed: Observed, npc: NpcResolution | null): Body | null {
   const sex = observed.sex;
-  if (observed.npcKind !== "creature" || observed.npcId === null || !isSex(sex) || !npc?.race) return false;
-  const own = sexOf(npc.gender);
-  if (own === null || npc.provenance === "none") return false;
-  const race = seenRace(observed, sex, npc.race);
-  const bodies = await getBodies("creature", observed.npcId);
-  // A split is two or more rows: a row alone (a moderator's body an import kept) splits nothing.
-  if (bodies.length >= 2 && bodies.some((row) => row.sex === sex && row.race === race)) return true;
-  if (sex === own && race === npc.race) {
-    // Its own body: nothing to split, or, beside another body's row, that body answered.
-    if (!bodies.some((row) => row.sex !== sex || row.race !== race)) return false;
-    await upsertBody(await answerFor(observed, sex, race));
-    return true;
-  }
-  await splitNpc(npc, await answerFor(observed, sex, race), {}, bodies);
-  return true;
+  if (observed.npcKind !== "creature" || observed.npcId === null || !isSex(sex) || !npc?.race) return null;
+  if (sexOf(npc.gender) === null || npc.provenance === "none") return null;
+  return { race: seenRace(observed, sex, npc.race), sex };
+}
+
+function isOwnBody(npc: NpcResolution, body: Body): boolean {
+  return body.race === npc.race && body.sex === sexOf(npc.gender);
+}
+
+/** Whether `npc` is voiced as `body`. One npc_body row alone splits nothing: the npc row answers. */
+export function isVoicedAs(npc: NpcResolution, bodies: readonly NpcBodyAnswer[], body: Body): boolean {
+  if (bodies.length < 2) return isOwnBody(npc, body);
+  return bodies.some((row) => row.race === body.race && row.sex === body.sex);
+}
+
+/**
+ * Whether what the player saw says nothing about the NPC's one answer: it was drawn as another
+ * body, or its bodies are answered one by one.
+ */
+export async function answersAnotherBody(observed: Observed, npc: NpcResolution | null): Promise<boolean> {
+  const seen = bodySeen(observed, npc);
+  if (!npc || !seen) return false;
+  return !isOwnBody(npc, seen) || (await getBodies(npc.npcKind, npc.npcId)).length >= 2;
+}
+
+/** The answer to suggest for the body the player saw; null where the NPC is voiced as it already. */
+export async function bodyToSuggest(observed: Observed, npc: NpcResolution | null): Promise<BodyInput | null> {
+  const seen = bodySeen(observed, npc);
+  if (!npc || !seen || isVoicedAs(npc, await getBodies(npc.npcKind, npc.npcId), seen)) return null;
+  return answerFor(observed, seen.sex, seen.race);
 }

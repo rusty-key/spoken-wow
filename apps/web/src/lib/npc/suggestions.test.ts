@@ -1,0 +1,163 @@
+/**
+ * Bodies suggested by accepted contributions, and the site admin's decision on them.
+ *
+ * Needs DATABASE_URL, migrations applied and the quest corpus imported.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { acceptCorrection } from "@/lib/contributions/correction";
+import { resolveContribution } from "@/lib/contributions/accept";
+import { storeSubmission } from "@/lib/contributions/intake";
+import { closeDb } from "@/lib/db";
+import { asSystem } from "@/lib/teams/testing";
+
+import { getBodies, getResolution, upsertResolution } from "./store";
+import { listBodySuggestions } from "./suggestions";
+
+const ADMIN = "test-npc-suggestions";
+
+vi.mock("@/lib/generation/authz", () => ({
+  requireAdmin: async () => ({ lang: "enUS", session: { user: { id: ADMIN } }, denied: null }),
+}));
+
+import { POST } from "@/app/api/npcs/suggestions/route";
+
+const npcId = 800_000_000 + Math.floor(Math.random() * 99_999_999);
+const questId = npcId;
+// humanfemale.m2 in character-models.json.
+const WOMAN = "119563";
+const nobody = { body: null, name: null, email: null, userId: null, ip: null };
+
+beforeAll(async () => {
+  await asSystem.query(
+    `insert into "user" ("id", "name", "email", "emailVerified") values ($1, 'Test Admin', $2, false)
+     on conflict ("id") do nothing`,
+    [ADMIN, `${ADMIN}@example.invalid`],
+  );
+});
+
+beforeEach(async () => {
+  await upsertResolution({
+    npcKind: "creature", npcId, npcName: "Test Guard", race: "human", gender: "male", flavor: "official",
+    provenance: "corpus", confirmed: true, doubtful: false, modelFileId: null, sex: null,
+    creatureType: null, build: null, note: null, resolvedBy: null,
+  });
+});
+
+afterEach(async () => {
+  await asSystem.query(`delete from "quest_line_speaker" where "npcId" = $1`, [npcId]);
+  await asSystem.query(`delete from "quest_line" where "questId" = $1`, [questId]);
+  await asSystem.query(`delete from "contribution" where "raw" = $1`, [`raw:${npcId}`]);
+  await asSystem.query(`delete from "entity_name" where "entityId" = $1`, [String(npcId)]);
+  await asSystem.query(`delete from "npc" where "npcId" = $1`, [npcId]);
+  await asSystem.query(`delete from "activity" where "actorId" = $1`, [ADMIN]);
+});
+
+afterAll(async () => {
+  await asSystem.query(`delete from "user" where "id" = $1`, [ADMIN]);
+  await closeDb();
+});
+
+/** An upload of the NPC's quest text, seen as a woman, and the id it is stored under. */
+async function upload({ event = "accept", text = "Bring me six wolf pelts.", sex = "3", model = WOMAN } = {}): Promise<number> {
+  const dedup = `suggestions-${Math.random().toString(36).slice(2)}`;
+  await storeSubmission(
+    {
+      source: "quests", key: `${questId}:${event}`, locale: "enUS", build: "1.15.7/61582", text,
+      meta: { quest: String(questId), event, title: "A Test Quest", kind: "creature", npc: `${npcId} Test Guard`, sex, model },
+      raw: `raw:${npcId}`, dedup,
+    },
+    nobody,
+  );
+  const { rows } = await asSystem.query<{ id: number }>(`select "id" from "contribution" where "dedup" = $1`, [dedup]);
+  return rows[0].id;
+}
+
+async function accept(id: number) {
+  expect(await resolveContribution(id, "accepted", ADMIN)).toMatchObject({ ok: true });
+}
+
+const mine = async () => (await listBodySuggestions()).filter((row) => row.npcId === npcId);
+
+async function decide(body: Record<string, unknown>): Promise<number> {
+  const response = await POST(new Request("https://example.com/api/npcs/suggestions", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ current: { race: "human", gender: "male" }, ...body }),
+  }));
+  return response.status;
+}
+
+describe("a body seen in a contribution", () => {
+  it("changes nothing on upload, and is only suggested once the contribution is accepted", async () => {
+    const id = await upload();
+    expect(await getBodies("creature", npcId)).toEqual([]);
+    expect(await mine()).toEqual([]);
+
+    await accept(id);
+    expect(await getBodies("creature", npcId)).toEqual([]);
+    expect(await getResolution("creature", npcId)).toMatchObject({ race: "human", gender: "male", flavor: "official" });
+    expect(await mine()).toMatchObject([{
+      race: "human", sex: 3, provenance: "client", lines: 1,
+      current: { race: "human", gender: "male", flavor: "official" },
+      evidence: [{ modelFileId: Number(WOMAN), model: { race: "human", gender: "female" }, sex: 3, sightings: 1, locales: ["enUS"] }],
+    }]);
+  });
+
+  it("is suggested by an accepted correction too", async () => {
+    await accept(await upload({ sex: "2", model: "" }));
+    expect(await mine()).toEqual([]);
+    expect(await acceptCorrection(await upload({ text: "Bring me seven wolf pelts." }), ADMIN)).toMatchObject({ ok: true });
+    expect(await mine()).toMatchObject([{ race: "human", sex: 3 }]);
+  });
+
+  it("gathers the evidence of every accepted contribution under one suggestion", async () => {
+    await accept(await upload());
+    await accept(await upload({ event: "complete" }));
+    const rows = await mine();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].evidence).toMatchObject([{ sightings: 2 }]);
+  });
+});
+
+describe("POST /api/npcs/suggestions", () => {
+  it("adds the body beside the NPC's own", async () => {
+    await accept(await upload());
+    const [{ id }] = await mine();
+    expect(await decide({ id, action: "add", flavor: "warrior" })).toBe(200);
+    expect((await getBodies("creature", npcId)).map((row) => [row.race, row.sex, row.flavor, row.provenance])).toEqual([
+      ["human", 2, "official", "moderator"],
+      ["human", 3, "warrior", "moderator"],
+    ]);
+    expect(await mine()).toEqual([]);
+    expect(await decide({ id, action: "reject" })).toBe(404);
+  });
+
+  it("replaces the NPC's answer", async () => {
+    await accept(await upload());
+    const [{ id }] = await mine();
+    expect(await decide({ id, action: "replace", flavor: "warrior" })).toBe(200);
+    expect(await getResolution("creature", npcId)).toMatchObject({
+      race: "human", gender: "female", flavor: "warrior", provenance: "moderator", confirmed: true,
+    });
+    expect(await getBodies("creature", npcId)).toEqual([]);
+  });
+
+  it("keeps a rejected body rejected when it is seen again", async () => {
+    await accept(await upload());
+    const [{ id }] = await mine();
+    expect(await decide({ id, action: "reject" })).toBe(200);
+    await accept(await upload({ event: "complete" }));
+    expect(await mine()).toEqual([]);
+    expect(await getBodies("creature", npcId)).toEqual([]);
+  });
+
+  it("refuses an approval of an answer the NPC no longer has, or a flavor nothing voices", async () => {
+    await accept(await upload());
+    const [{ id }] = await mine();
+    expect(await decide({ id, action: "add", flavor: "warrior", current: { race: "dwarf", gender: "male" } })).toBe(409);
+    expect(await decide({ id, action: "add", flavor: "nonsense" })).toBe(400);
+    expect(await getBodies("creature", npcId)).toEqual([]);
+    expect(await mine()).toHaveLength(1);
+  });
+});

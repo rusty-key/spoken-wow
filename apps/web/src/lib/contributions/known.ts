@@ -19,8 +19,8 @@
  * match on (its id hashes the English text and the speaker's voice), so it is only ever known
  * or missing: known when the NPC that sent it already speaks a line saying it. A different
  * greeting from the same NPC is another line, never a correction of one. Spoken by an NPC drawn
- * as a body its voice is not, it is missing until the NPC is split by body: the voice the site
- * has is the wrong one, and storing the row is what splits it.
+ * as a body its voice is not, it is missing until that body is suggested to the site admin:
+ * accepting the row is what suggests it (npc/suggestions.ts).
  *
  * A readables row is compared through the readables matcher (book-match.ts): the same words on the page
  * it matches (the page a moderator named, if one did) are known, other words a correction. A zone has no text to compare.
@@ -189,7 +189,8 @@ type VoicedBodies = { bodies: Set<string>; sexes: Set<number> };
 /**
  * The bodies each creature among `npcIds` is voiced as: its npc row's where it is not split, each
  * of its npc_body rows where it is (migration 0075: two or more rows). A creature with no race or gender is not
- * listed, and is never seen as another body.
+ * listed, and is never seen as another body. A body suggested to the site admin counts too,
+ * whatever they decided: a rejected one would otherwise refill the queue with every sighting.
  */
 async function voicedBodies(npcIds: number[]): Promise<Map<number, VoicedBodies>> {
   if (npcIds.length === 0) return new Map();
@@ -203,7 +204,11 @@ async function voicedBodies(npcIds: number[]): Promise<Map<number, VoicedBodies>
       where n."npcKind" = 'creature' and n."npcId" = any($1::int[]) and n."gender" in ('male', 'female')
         and n."race" is not null and n."provenance" <> 'none'
         and not exists (select 1 from "npc_body" x
-                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody("x")})`,
+                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody("x")})
+     union all
+     select s."npcId", s."race", case s."sex" when 2 then 'male' else 'female' end, s."sex"::int
+       from "npc_body_suggestion" s
+      where s."npcKind" = 'creature' and s."npcId" = any($1::int[])`,
     [npcIds],
   );
   const voiced = new Map<number, VoicedBodies>();
