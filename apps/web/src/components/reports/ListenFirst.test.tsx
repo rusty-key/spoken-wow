@@ -20,7 +20,7 @@ const reported = (fields: Record<string, string>) =>
 test("a boss's story no installed pack had says which pack to get", () => {
   game.raw = reported({});
   render(<ListenFirst source="bosses" />);
-  expect(screen.getByText("Your game has no voice pack with this story")).toBeTruthy();
+  expect(screen.getByText("Your game played no voice pack for this story")).toBeTruthy();
   expect(screen.getByRole("link", { name: "CurseForge" }).getAttribute("href")).toMatch(/\/spoken-audio-bosses$/);
 });
 

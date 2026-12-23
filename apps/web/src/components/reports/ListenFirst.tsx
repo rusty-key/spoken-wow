@@ -8,7 +8,7 @@
  *
  * With the addon's context it says what it can: the player's pack against the newest, when the
  * line was last recorded, and whether that recording is in their pack, a newer one or none yet.
- * For a boss's story no installed pack had, it says that instead, with where to get the pack.
+ * For a boss's story no pack played, it says that instead, with where to get the pack.
  * Without it, or before the context is read, it only asks for a listen.
  */
 import { TriangleAlertIcon } from "lucide-react";

@@ -84,8 +84,9 @@ export function folderVersion(context: ReportContext | null): string | null {
 const BOSS_PACKS_NAMED_SINCE = "3.10.1";
 
 /**
- * Whether a boss report comes from a game where no installed pack had the story, so it showed as
- * words alone. An addon from before the field, or a checkout's, says nothing either way.
+ * Whether a boss's story played from no pack, so it showed as words alone: none installed, one
+ * without the story, or one outside the player's voices. An addon from before the field, or a
+ * checkout's, says nothing either way.
  */
 export function unvoicedBoss(context: ReportContext | null): boolean {
   const version = addonVersion(context);
