@@ -395,10 +395,13 @@ export async function getBodies(kind: NpcRowKind, npcId: number): Promise<NpcBod
   return rows;
 }
 
-/** Every split NPC's bodies, keyed by resolutionKey. */
-export async function listBodies(): Promise<Map<string, NpcBodyAnswer[]>> {
+/** Every split NPC's bodies, or those of the creatures among `npcIds`, keyed by resolutionKey. */
+export async function listBodies(npcIds?: readonly number[]): Promise<Map<string, NpcBodyAnswer[]>> {
   const { rows } = await db().query<NpcBodyAnswer>(
-    `select ${BODY_COLUMNS} from "npc_body" x order by x."npcKind", x."npcId", ${BODY_ORDER}`,
+    `select ${BODY_COLUMNS} from "npc_body" x
+      ${npcIds ? `where x."npcKind" = 'creature' and x."npcId" = any($1::int[])` : ""}
+      order by x."npcKind", x."npcId", ${BODY_ORDER}`,
+    npcIds && [npcIds],
   );
   const grouped = new Map<string, NpcBodyAnswer[]>();
   for (const row of rows) {

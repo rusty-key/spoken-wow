@@ -1,6 +1,5 @@
 "use client";
 
-/** /npcs → Needs review: the bodies players saw NPCs drawn as, for the site admin to decide. */
 import { useMemo, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
@@ -8,15 +7,17 @@ import SearchSelect from "@/components/SearchSelect";
 import { useUiText } from "@/components/UiTextProvider";
 import { flavorOptionsFor } from "@/lib/contributions/speaker";
 import { localeHref, withLang } from "@/lib/lang";
+import { npcPageHref } from "@/lib/links";
 import type { BodyEvidence, BodySuggestion } from "@/lib/npc/suggestions";
-import { SEX_GENDER } from "@/lib/npc/npc";
+import { bodyName, SEX_GENDER } from "@/lib/npc/npc";
+import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
-import { Roster, type RosterData } from "@/lib/voices/roster";
+import { newVoiceName, Roster, type RosterData } from "@/lib/voices/roster";
 
 type Decided = "add" | "replace" | "reject";
 
 const answerName = (answer: { race: string | null; gender: string | null; flavor: string | null }) =>
-  [answer.race, answer.gender, answer.flavor].filter(Boolean).join("-") || "?";
+  newVoiceName(answer.race ?? "", answer.gender, answer.flavor) || "?";
 
 export default function BodySuggestions({ initial, roster: data }: { initial: BodySuggestion[]; roster: RosterData }) {
   const words = useUiText().npc;
@@ -59,17 +60,11 @@ function Row({
   const decide = async (action: Decided) => {
     setBusy(true);
     setRefusal(null);
-    const response = await fetch(withLang(place, "/api/npcs/suggestions"), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: row.id, action, flavor, current: row.current }),
-    }).catch(() => null);
-    const body = (await response?.json().catch(() => null)) as { error?: unknown } | null;
+    const answer = await send(withLang(place, "/api/npcs/suggestions"), "POST", {
+      id: row.id, action, flavor, current: row.current,
+    });
     setBusy(false);
-    if (!response?.ok) {
-      setRefusal(typeof body?.error === "string" ? body.error : words.failed);
-      return;
-    }
+    if (!answer.ok) return setRefusal(answer.body?.error ?? words.failed);
     // No refresh: it would drop the row and move the next one under the pointer.
     onDecided(action);
   };
@@ -82,7 +77,7 @@ function Row({
     <div className="bs-review-row" data-moved={decided ? "" : undefined}>
       <div className="bs-who">
         <div className="bs-who-name">
-          <a href={localeHref(place, `/npcs?q=${row.npcId}&client=all&name=all`)} className="hover:underline">
+          <a href={localeHref(place, `${npcPageHref(row.npcId)}&client=all`)} className="hover:underline">
             {row.npcName ?? `#${row.npcId}`}
           </a>
         </div>
@@ -151,7 +146,7 @@ function Evidence({ look }: { look: BodyEvidence }) {
     ? t.noModel
     : fill(look.model ? t.model : t.unknownModel, {
         id: look.modelFileId,
-        body: look.model ? `${look.model.race}-${look.model.gender}` : "",
+        body: look.model ? bodyName(look.model.race, look.model.gender) : "",
       });
   return (
     <span>

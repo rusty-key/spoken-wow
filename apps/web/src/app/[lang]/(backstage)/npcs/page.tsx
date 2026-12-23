@@ -60,7 +60,7 @@ export default async function Page({
   const asked = search.tab;
   const tab = admin && (asked === "types" || asked === "review") ? asked : "npcs";
   const npcs = tab === "npcs";
-  const [t, roster, resolutions, bodies, languageDirections, suggestions, waiting] = await Promise.all([
+  const [t, roster, resolutions, bodies, languageDirections, suggestions, counted] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     // English names are only read to match a search against.
@@ -68,8 +68,9 @@ export default async function Page({
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
     tab === "review" ? listBodySuggestions() : [],
-    admin ? countBodySuggestions() : 0,
+    admin && tab !== "review" ? countBodySuggestions() : 0,
   ]);
+  const waiting = tab === "review" ? suggestions.length : counted;
   const all = resolutions.map((row) => {
     const summary = summaryFromResolution(row, roster);
     return {

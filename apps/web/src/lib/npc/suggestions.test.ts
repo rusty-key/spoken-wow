@@ -1,6 +1,4 @@
 /**
- * Bodies suggested by accepted contributions, and the site admin's decision on them.
- *
  * Needs DATABASE_URL, migrations applied and the quest corpus imported.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +57,6 @@ afterAll(async () => {
   await closeDb();
 });
 
-/** An upload of the NPC's quest text, seen as a woman, and the id it is stored under. */
 async function upload({ event = "accept", text = "Bring me six wolf pelts.", sex = "3", model = WOMAN } = {}): Promise<number> {
   const dedup = `suggestions-${Math.random().toString(36).slice(2)}`;
   await storeSubmission(
