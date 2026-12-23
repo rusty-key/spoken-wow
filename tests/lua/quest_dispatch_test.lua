@@ -1030,6 +1030,40 @@ end
 VO.Addon.db.profile.Audio.StopAudioOnDisengage, VO.Addon.db.profile.Audio.StopOnAccept = false, true
 StartScenario()
 
+-- A quest giver drawn as a man or a woman under one id is read in the voice of the one on screen,
+-- though the client reports a man for both: the read waits for its model.
+do
+    lookup["901-accept"], lookup["901-accept-human-female"] = 1, 1
+    testPack.QuestFileLookupByNPCBody = { ["901-accept"] = { [4947] = {
+        ["human-male"] = "901-accept", ["human-female"] = "901-accept-human-female" } } }
+    testPack.QuestFileLookupByNPCSex = { ["901-accept"] = { [4947] = {
+        [2] = "901-accept", [3] = "901-accept-human-female" } } }
+    testPack.NPCBodiesByNPCID = { [4947] = { ["human-male"] = true, ["human-female"] = true } }
+    testPack.BodyByModelFileID = { [119563] = "human-female" }
+    local npc, sex, model = world.npcGUID, world.unitSex, world.modelFileID
+    local function Offer(guid)
+        StartScenario()
+        world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = guid, 2, 119563, true
+        stub.FireEvent("PLAYER_TARGET_CHANGED")
+        world.questID = 901
+        stub.ShowPanel("QuestFrameDetailPanel")
+        stub.FireEvent("QUEST_DETAIL")
+    end
+    Offer("Creature-0-0-0-0-4947-1")
+    stub.Advance(0.9)
+    Expect("a split giver whose model is loading is not read yet", "")
+    world.modelStillLoading = false
+    stub.FinishModelLoad()
+    stub.Advance(1)
+    Expect("...and is read as the woman on screen once it is in", "901-accept-human-female")
+
+    Offer("Creature-0-0-0-0-4947-2")
+    stub.Advance(6)
+    Expect("a model that never loads holds the line back only for a while", "901-accept")
+    world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = npc, sex, model, false
+    StartScenario()
+end
+
 if failures > 0 then
     print(string.format("\n%d scenario(s) failed", failures))
     os.exit(1)

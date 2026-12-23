@@ -1079,6 +1079,14 @@ function Addon:OnInitialize()
             end
         end
 
+        -- Its model picks the voice, and UnitSex can call a woman a man. NPCModel settles every load
+        -- within two seconds, so a model that never comes does not hold the line for good.
+        local giver = Utils:GetNPCGUID()
+        local giverID = giver and Utils:GetCreatureIDFromGUID(giver)
+        if giverID and DataModules:IsSplit(giverID) and NPCModel:IsLoading(giver) and not NPCModel:Get(giver) then
+            return
+        end
+
         if key ~= state.completedKey and state.candidateAge >= 0.4 and state.retryDelay <= 0 then
             state.retryDelay = 0.5
             Debug:Record("auto-watcher-dispatch", format("Automatically reading %s quest %s", event,

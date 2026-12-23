@@ -6,6 +6,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
+- **Quest givers that can be a man or a woman, like the Theramore Lieutenant, speak in the voice of the
+  one you see.** Needs newly built voice packs. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.16.0 — 2026-12-23
 

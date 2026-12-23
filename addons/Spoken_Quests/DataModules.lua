@@ -1080,6 +1080,10 @@ end
 ---@param id number
 ---@return boolean
 function DataModules:IsSplit(id)
+    local bodies = FirstIn("NPCBodiesByNPCID", id)
+    if bodies and next(bodies, next(bodies)) ~= nil then
+        return true
+    end
     return (FirstIn("GossipFileLookupByNPCBody", id) or FirstIn("GossipFileLookupByNPCSex", id)) ~= nil
 end
 

@@ -1507,9 +1507,10 @@ name the file each body hears, a body being written `{race}-{sex}`, as in `gnome
 body keeps the line's own file until its voice's has audio in the store, as any NPC does. A
 follow-up is said in chat: `FollowupLookupByNPCBody[npcId][broadcastId][body]` names each
 body's file, which plays when the speaker is a unit the player has up (the dialog's NPC, the
-target, the mouseover). `NPCBodiesByNPCID` lists the bodies every speaking creature is voiced
-as, and `BodyByModelFileID` turns a model's file id into the body it draws, built from
-`character-models.json`. `GossipFileLookupByNPCSex`, `QuestFileLookupByNPCSex`,
+target, the mouseover). `NPCBodiesByNPCID` lists the bodies each creature is voiced as: every
+one that greets, and every split one that only gives quests. `BodyByModelFileID` turns a model's
+file id into the body it draws, built from `character-models.json`.
+`GossipFileLookupByNPCSex`, `QuestFileLookupByNPCSex`,
 `FollowupLookupByNPCSex`, `NPCSexByNPCID` and `FollowupLookup` still ship, derived by the sex
 rule, for an addon that predates the split, which reads only them and plays the line's own
 file where they are silent. The addon's gossip text (`gossip_text.py`) gives a
@@ -1517,8 +1518,10 @@ split NPC both forms of a BroadcastText row.
 
 The addon reads the body from the creature's model (`NPCModel.lua`) and looks a line up by body,
 then by sex, then in its own file. A model that has not loaded yet reads as no body, so a cold
-model plays the sex's file. Priming a model costs a `SetUnit`, so it is done only where the
-answer is used: on target and mouseover for creatures a pack splits (the gossip tables only),
+model plays the sex's file. `UnitSex` can call a woman a man, so an automatic quest read waits
+while a split giver's model is loading. A greeting does not wait. Priming a model costs a
+`SetUnit`, so it is done only where the answer is used: on target and mouseover for creatures a pack splits (several bodies in
+`NPCBodiesByNPCID`, or an entry in the gossip body or sex tables),
 and on dialog open for creatures in `NPCBodiesByNPCID` only when the contribute buttons are
 shown or gathering is on, or when the creature is split. Every load is settled within about
 two seconds by `C_Timer` polls. A load left before its model is in (the cursor swept on, the
