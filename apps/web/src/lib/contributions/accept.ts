@@ -32,6 +32,7 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 import { recordActivity } from "@/lib/activity/store";
 import { actAs, ALL_TEAMS, db, inTransaction, query } from "@/lib/db";
 import { observedFrom } from "@/lib/npc/resolve";
+import { suggestBody } from "@/lib/npc/suggestions";
 import {
   getResolution,
   getResolutions,
@@ -1115,6 +1116,8 @@ export async function resolveContribution(
         return refused;
       }
     }
+
+    if (status === "accepted") await suggestBody(client, contribution);
 
     const updated = await client.query<Contribution>(
       `update "contribution"

@@ -22,6 +22,8 @@
  * pm2 runs two workers, so an in-process invalidation would be a memo one worker drops and
  * the other keeps serving. There is deliberately no invalidate() for that reason.
  */
+import { cache } from "react";
+
 import "server-only";
 
 import { query, queryIn } from "@/lib/db";
@@ -557,7 +559,8 @@ const flavorDefaultsKey = Symbol.for("spoken.quests-default-flavors");
 
 // Tied to the tallies, as they are to the catalogue's own array, so it re-tallies exactly when
 // the tables move and never otherwise.
-async function flavorDefaults(): Promise<Map<string, string>> {
+// Cached per render: each corpus() call stamps the tables again, and a page asks once per body.
+const flavorDefaults = cache(async (): Promise<Map<string, string>> => {
   const counts = await flavorTallies();
   return memoOn(flavorDefaultsKey, counts, () => {
     const defaults = new Map<string, string>();
@@ -573,4 +576,4 @@ async function flavorDefaults(): Promise<Map<string, string>> {
     }
     return defaults;
   });
-}
+});

@@ -42,6 +42,7 @@ import { withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender, playerTokenCounts } from "@/lib/player-words";
 import { momentLines, writeEnglishOriginal } from "@/lib/quests/moment-rewrite";
+import { suggestBody } from "@/lib/npc/suggestions";
 import { OverrideError } from "@/lib/quests/override";
 import { QuestTextConflict, QuestTextMissing, saveQuestText } from "@/lib/quests/text";
 
@@ -274,6 +275,7 @@ async function markAccepted(
 ): Promise<CorrectionOutcome> {
   const { id } = contribution;
   return withTextTeam(lang, async (client, team) => {
+    await suggestBody(client, contribution);
     const updated = await client.query<Contribution>(
       `update "contribution"
           set "status" = 'accepted', "resolvedBy" = $2, "updatedAt" = now()

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import BodySuggestions from "@/components/BodySuggestions";
 import NpcEditor from "@/components/NpcEditor";
 import { LinkTabs } from "@/components/StatusTabs";
 import TypesEditor from "@/components/TypesEditor";
@@ -13,6 +14,8 @@ import { viewerOf } from "@/lib/grants/store";
 import { matchesClient } from "@/lib/contributions/client";
 import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
+import { countBodySuggestions, listBodySuggestions } from "@/lib/npc/suggestions";
+import { fill } from "@/lib/site-text/format";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { aiAllowedIn, canHere } from "@/lib/teams/kind";
@@ -25,7 +28,8 @@ export const metadata: Metadata = { title: "NPCs · Spoken" };
 export const dynamic = "force-dynamic";
 
 /**
- * Every NPC and who it is, and the types an NPC can be with the voice each is read by. An answer
+ * Every NPC and who it is, the bodies players saw that wait for an answer, and the types an NPC
+ * can be with the voice each is read by. An answer
  * here holds in every language, so it is the global admin's alone. Whoever configures the page's
  * language reads the NPCs and sets their directions in that language, and its text maintainers
  * name them in it.
@@ -53,16 +57,20 @@ export default async function Page({
     const value = search[name];
     return Array.isArray(value) ? value[0] : value;
   };
-  const tab = admin && search.tab === "types" ? "types" : "npcs";
+  const asked = search.tab;
+  const tab = admin && (asked === "types" || asked === "review") ? asked : "npcs";
   const npcs = tab === "npcs";
-  const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
+  const [t, roster, resolutions, bodies, languageDirections, suggestions, counted] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     // English names are only read to match a search against.
     npcs ? listResolutions(lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
+    tab === "review" ? listBodySuggestions() : [],
+    admin && tab !== "review" ? countBodySuggestions() : 0,
   ]);
+  const waiting = tab === "review" ? suggestions.length : counted;
   const all = resolutions.map((row) => {
     const summary = summaryFromResolution(row, roster);
     return {
@@ -100,12 +108,19 @@ export default async function Page({
             active={tab}
             tabs={[
               { value: "npcs", label: t.menu.npcs, href: localeHref(place, "/npcs") },
+              {
+                value: "review",
+                label: waiting ? fill(t.npc.review.tabCount, { n: waiting }) : t.npc.review.tab,
+                href: localeHref(place, "/npcs?tab=review"),
+              },
               { value: "types", label: t.npc.tabTypes, href: localeHref(place, "/npcs?tab=types") },
             ]}
           />
         ) : null}
         {tab === "types" ? (
           <TypesEditor initial={roster.data} />
+        ) : tab === "review" ? (
+          <BodySuggestions initial={suggestions} roster={roster.data} />
         ) : (
           <NpcEditor
             initial={view.rows}
