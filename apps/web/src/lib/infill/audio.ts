@@ -97,6 +97,15 @@ export function encodeMp3(samples: Int16Array): Promise<Buffer> {
   });
 }
 
+/** Lossless, for audio that is cut and encoded again later. */
+export function encodeFlac(samples: Int16Array): Promise<Buffer> {
+  return ffmpeg(wavOf(samples), "keeping the clip", async (file, dir) => {
+    const out = path.join(dir, "out.flac");
+    await run(FFMPEG, ["-v", "error", "-i", file, "-c:a", "flac", out]);
+    return fs.readFile(out);
+  });
+}
+
 /** Pauses long enough to follow a word: a shorter one is a stop inside it. */
 export function silencesOf(samples: Int16Array): Promise<[number, number][]> {
   return ffmpeg(wavOf(samples), "measuring the clip's pauses", async (file) => {

@@ -1,16 +1,17 @@
 "use client";
 
 import { PauseIcon, PlayIcon, SearchIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
 import { StateWord } from "@/components/catalogue/RowParts";
 import { usePlace } from "@/components/LangProvider";
 import { Refreshing } from "@/components/Loading";
 import Pagination from "@/components/Pagination";
+import InfillRunPanel from "./InfillRunPanel";
 import { send } from "@/components/voice-design/context";
 import { usd } from "@/lib/generation/money";
-import type { InfillClip, InfillFilter, InfillLine, InfillPage, InfillSpans } from "@/lib/infill/types";
+import type { InfillClip, InfillFilter, InfillLine, InfillPage, InfillSpans, InfillState, InfillVariant } from "@/lib/infill/types";
 import { CLASSES, RACES, wordsOf, type Kind, type Reader, type Span } from "@/lib/infill/words";
 import { withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,18 @@ const CELL_LINE = "flex min-h-7 items-center";
 /** With a `span`, only that part of the file is played. */
 type Sound = { src: string; title: string; meta: string; subtitle: string; downloadName: string; span?: Span };
 type Sounding = { src: string | null; playing: boolean; play: (sound: Sound) => void };
+
+const STATES: [InfillState, string][] = [
+  ["untried", "Not tried"],
+  ["tried", "Has variants"],
+  ["made", "To hear"],
+  ["flagged", "Flagged"],
+  ["approved", "Approved"],
+  ["rejected", "Rejected"],
+  ["failed", "Failed"],
+];
+/** The filters that find a line by its bulk variants, which are then listed under it. */
+const LISTED: ReadonlySet<InfillState> = new Set(["made", "flagged", "approved", "rejected", "failed"]);
 
 async function answer<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null);
@@ -100,6 +113,7 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
   const [filter, setFilter] = useState<InfillFilter>({ kind: "any", state: "any", q: "", page: 1 });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [refreshes, setRefreshes] = useState(0);
   const first = useRef(true);
   const { sounding, bar } = useSounding();
 
@@ -126,7 +140,7 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [filter, place]);
+  }, [filter, place, refreshes]);
 
   const narrow = (patch: Partial<InfillFilter>) => setFilter({ ...filter, page: 1, ...patch });
 
@@ -140,6 +154,7 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
   return (
     <div className="bs">
       <div className="bs-wide">
+        <InfillRunPanel onSettled={() => setRefreshes((was) => was + 1)} />
         <div className="cat-search">
           <div className="cat-q">
             <SearchIcon aria-hidden="true" />
@@ -160,8 +175,9 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
             {chip("Race ($r)", filter.kind === "race", { kind: "race" })}
             {chip("Class ($c)", filter.kind === "class", { kind: "class" })}
             <span className="cat-sep" aria-hidden="true" />
-            {chip("Not tried", filter.state === "untried", { state: filter.state === "untried" ? "any" : "untried" })}
-            {chip("Has variants", filter.state === "tried", { state: filter.state === "tried" ? "any" : "tried" })}
+            {STATES.map(([state, label]) => (
+              <Fragment key={state}>{chip(label, filter.state === state, { state: filter.state === state ? "any" : state })}</Fragment>
+            ))}
           </div>
         </div>
         {error && <p role="alert" className="vo-alert mb-3">{error}</p>}
@@ -196,7 +212,12 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
               </thead>
               <tbody>
                 {found.lines.map((line) => (
-                  <Line key={`${line.file}:${line.take?.version ?? 0}`} line={line} sounding={sounding} />
+                  <Line
+                    key={`${line.file}:${line.take?.version ?? 0}:${filter.state}:${line.variants.map((each) => each.id + each.state).join()}`}
+                    line={line}
+                    state={filter.state}
+                    sounding={sounding}
+                  />
                 ))}
               </tbody>
             </table>
@@ -230,10 +251,14 @@ function blockedBy(line: InfillLine): string | null {
   return null;
 }
 
-function Line({ line, sounding }: { line: InfillLine; sounding: Sounding }) {
+/** In a filter about bulk variants, the line opens with the ones the filter found. */
+function Line({ line, state, sounding }: { line: InfillLine; state: InfillState; sounding: Sounding }) {
   const place = usePlace();
   const [open, setOpen] = useState(false);
   const [clips, setClips] = useState(line.clips);
+  const listed = LISTED.has(state);
+  const [variants, setVariants] = useState(listed ? line.variants.filter((each) => stateOf(each) === state) : line.variants);
+  const [shown, setShown] = useState(listed);
   const blocked = blockedBy(line);
   const original: Sound | null = line.take && {
     src: withLang(place, `/api/quests/audio/${line.file}?v=${line.take.version}`),
@@ -265,6 +290,10 @@ function Line({ line, sounding }: { line: InfillLine; sounding: Sounding }) {
               <StateWord tone="missing">No audio</StateWord>
             ) : blocked ? (
               <StateWord tone="skip">Not placed</StateWord>
+            ) : variants.length > 0 ? (
+              <button type="button" className="bs-btn bs-btn-text cat-act" aria-expanded={shown} onClick={() => setShown(!shown)}>
+                {shown ? "Hide" : "Show"} {variants.length}
+              </button>
             ) : clips.length > 0 ? (
               <StateWord tone="current">{clips.length === 1 ? "1 variant" : `${clips.length} variants`}</StateWord>
             ) : (
@@ -296,10 +325,101 @@ function Line({ line, sounding }: { line: InfillLine; sounding: Sounding }) {
           </td>
         </tr>
       )}
+      {shown &&
+        variants.map((variant) => (
+          <BulkVariant
+            key={variant.id}
+            line={line}
+            variant={variant}
+            sounding={sounding}
+            onChange={(next) =>
+              setVariants((was) => (was.some((each) => each.id === next.id) ? was.map((each) => (each.id === next.id ? next : each)) : [next, ...was]))
+            }
+          />
+        ))}
       {clips.map((clip) => (
         <Variant key={clip.id} line={line} clip={clip} sounding={sounding} />
       ))}
     </>
+  );
+}
+
+const stateOf = (variant: InfillVariant) => (variant.state === "made" && variant.flag ? "flagged" : variant.state);
+
+const STATE_WORDS: Record<ReturnType<typeof stateOf>, { tone: "current" | "missing" | "stale" | "skip"; label: string }> = {
+  waiting: { tone: "skip", label: "Waiting" },
+  making: { tone: "skip", label: "Being made" },
+  made: { tone: "skip", label: "To hear" },
+  flagged: { tone: "stale", label: "Flagged" },
+  approved: { tone: "current", label: "Approved" },
+  rejected: { tone: "missing", label: "Rejected" },
+  failed: { tone: "missing", label: "Failed" },
+};
+
+function BulkVariant({
+  line,
+  variant,
+  sounding,
+  onChange,
+}: {
+  line: InfillLine;
+  variant: InfillVariant;
+  sounding: Sounding;
+  onChange: (next: InfillVariant) => void;
+}) {
+  const place = usePlace();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const says = [variant.race, variant.class].filter(Boolean).join(" ");
+  const sound: Sound | null = variant.said === null ? null : {
+    src: withLang(place, `/api/infill/variants/${variant.id}/audio`),
+    title: line.npcName,
+    meta: says,
+    subtitle: variant.said,
+    downloadName: `${says.replaceAll(" ", "-")}-${variant.id}.mp3`,
+  };
+  const { tone, label } = STATE_WORDS[stateOf(variant)];
+
+  async function act(action: "approve" | "reject" | "again") {
+    setSending(true);
+    setError(null);
+    try {
+      onChange(await send<InfillVariant>(withLang(place, `/api/infill/variants/${variant.id}`), { body: { action } }));
+    } catch (caught) {
+      setError(messageOf(caught));
+    } finally {
+      setSending(false);
+    }
+  }
+  const button = (action: "approve" | "reject" | "again", text: string) => (
+    <button type="button" className="bs-btn bs-btn-text cat-act" disabled={sending} aria-label={`${text}: ${says}`} onClick={() => void act(action)}>
+      {text}
+    </button>
+  );
+  return (
+    <tr className={cn(sound && sounding.src === sound.src && "cat-current")}>
+      <td className="cat-cell-play">
+        <Play sound={sound} label={`${says} in ${line.npcName}'s line`} sounding={sounding} />
+      </td>
+      <td>
+        <div className={CELL_LINE}>{says}</div>
+        {(variant.flag || variant.error || error) && (
+          <p className="text-muted-foreground max-w-[75ch] pb-1 text-xs">{error ?? variant.error ?? variant.flag}</p>
+        )}
+      </td>
+      <td>
+        <div className={CELL_LINE}>
+          <StateWord tone={tone}>{label}</StateWord>
+        </div>
+      </td>
+      <td colSpan={2} className="cat-cell-actions">
+        <span className="cat-actions">
+          {(variant.state === "made" || variant.state === "rejected") && button("approve", "Approve")}
+          {(variant.state === "made" || variant.state === "approved") && button("reject", "Reject")}
+          {variant.state !== "waiting" && variant.state !== "making" && button("again", "Make again")}
+        </span>
+      </td>
+    </tr>
   );
 }
 

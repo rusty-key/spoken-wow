@@ -1078,10 +1078,26 @@ replaces the word a live take says in the token's place ("traveler", "adventurer
 or class, through fish.audio's Drama 3 infill, on the admin's own key. The span comes from the take's
 word times and can be adjusted; a changed "a" or "an" is said again with it.
 
-Each attempt is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
+Each attempt made by hand is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
 keeps two clips under the archive's `designs/`: the take with only the new words cut in, and
 fish.audio's whole answer, whose kept parts have been through its codec. A clip made from an older
 take than the live one is shown as outdated.
+
+**The run** at the top of the page makes them in bulk, for the packs. Nothing reads its variants yet.
+
+1. *Measure* cuts every line around its words, at the nearest pauses, so only that phrase is stored
+   once per race and class. It spends nothing, and shows what the variants would cost and how much
+   the packs would grow. Growth past 20% is flagged.
+2. *Make a trial* says 20 lines, spread over the voices. *Generate all* says the rest. Both spend the
+   fish.audio credit of the admin who presses them, and their other fish.audio lines go first.
+3. A variant whose length is off, or whose transcript lacks the race or class, is flagged. *Approve
+   all* leaves the flagged ones for a person to hear.
+
+A line only one side's pack carries is said for that side's races; the sides are read from the same
+files the pack build splits by. A variant belongs to the take it was made from: a new take needs its
+own. Rejecting one keeps the take as it is, and only *Make again* buys another. The run is worked by
+the process that leads the generation queue (`infill/worker.ts`), and its tables are `infill_run`,
+`infill_plan` and `infill_variant`.
 
 A take voiced from an override is placed on the override's words, and refused where they are not the
 line's. The take only records a hash of what it said, so once that override is edited or deleted the

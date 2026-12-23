@@ -35,7 +35,7 @@ export const DELETED = [
   "regeneration_job", "regeneration_batch", "regeneration_pause", "queue_dismissal",
   // Its work.
   "take_ack", "take", "recording", "line_flag", "line_issue_line", "line_issue", "line_ignore",
-  "line_override", "text_override", "infill_clip",
+  "line_override", "text_override", "infill_clip", "infill_variant", "infill_plan", "infill_run",
   // Its roster, generation settings and lexicon.
   "voice_assignment", "voice", "voice_clone", "voice_sample", "fish_reference",
   "generation_setting_locale", "generation_setting", "voice_effect", "npc_direction_locale", "lexicon_change",
