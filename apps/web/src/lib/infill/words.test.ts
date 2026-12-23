@@ -70,12 +70,12 @@ describe("the new words", () => {
 describe("a span", () => {
   const times = [0, 0.56, 1.84];
   it("ends at the pause before the next word", () => {
-    expect(spanOf({ from: 1, to: 2 }, times, [[1.34, 1.87]], 3)).toEqual({ start: 0.56, end: 1.34 });
+    expect(spanOf(1, times, [[1.34, 1.87]], 3)).toEqual({ start: 0.56, end: 1.34 });
   });
   it("ends at the next word where the voice runs on, ignoring the word's own stop", () => {
-    expect(spanOf({ from: 1, to: 2 }, times, [[0.6, 0.7]], 3)).toEqual({ start: 0.56, end: 1.84 });
+    expect(spanOf(1, times, [[0.6, 0.7]], 3)).toEqual({ start: 0.56, end: 1.84 });
   });
   it("ends at the clip's end for a last word with no pause after it", () => {
-    expect(spanOf({ from: 2, to: 3 }, times, [], 3)).toEqual({ start: 1.84, end: 3 });
+    expect(spanOf(2, times, [], 3)).toEqual({ start: 1.84, end: 3 });
   });
 });

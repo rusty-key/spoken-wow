@@ -1,16 +1,17 @@
 "use client";
 
 import { PauseIcon, PlayIcon, SearchIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import AudioPlayer from "@/components/AudioPlayer";
 import { StateWord } from "@/components/catalogue/RowParts";
 import { usePlace } from "@/components/LangProvider";
 import { Refreshing } from "@/components/Loading";
 import Pagination from "@/components/Pagination";
+import { send } from "@/components/voice-design/context";
 import { usd } from "@/lib/generation/money";
 import type { InfillClip, InfillFilter, InfillLine, InfillPage, InfillSpans } from "@/lib/infill/types";
-import { CLASSES, RACES, type Kind, type Reader, type Span } from "@/lib/infill/words";
+import { CLASSES, RACES, wordsOf, type Kind, type Reader, type Span } from "@/lib/infill/words";
 import { withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ const FIELD = "cat-select tabular-nums";
 /** As tall as a row's play button, so the first line of every cell sits level with it. */
 const CELL_LINE = "flex min-h-7 items-center";
 
-/** What the bar plays. With a `span`, only that part of the file. */
+/** With a `span`, only that part of the file is played. */
 type Sound = { src: string; title: string; meta: string; subtitle: string; downloadName: string; span?: Span };
 type Sounding = { src: string | null; playing: boolean; play: (sound: Sound) => void };
 
@@ -31,13 +32,10 @@ async function answer<T>(response: Response): Promise<T> {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** The page's one audio element, played from any row. */
 function useSounding() {
   const audio = useRef<HTMLAudioElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);
   const [playing, setPlaying] = useState(false);
-  // Counted, so pressing the clip already loaded is still a change the effect sees.
-  const [pressed, setPressed] = useState(0);
 
   // In an effect because the first press is what puts the bar, and its audio element, on the page.
   useEffect(() => {
@@ -54,20 +52,14 @@ function useSounding() {
       else frame = requestAnimationFrame(watch);
     });
     return () => cancelAnimationFrame(frame);
-  }, [sound, pressed]);
+  }, [sound]);
 
-  const play = useCallback(
-    (next: Sound) => {
-      const el = audio.current;
-      if (el && !next.span && sound?.src === next.src && !el.paused) {
-        el.pause();
-        return;
-      }
-      setSound(next);
-      setPressed((count) => count + 1);
-    },
-    [sound],
-  );
+  function play(next: Sound) {
+    const el = audio.current;
+    if (el && !next.span && sound?.src === next.src && !el.paused) el.pause();
+    // Copied, so pressing the clip already loaded is still a change the effect sees.
+    else setSound({ ...next });
+  }
 
   const bar = sound && (
     <div className="fixed inset-x-0 bottom-0 z-40">
@@ -221,7 +213,7 @@ function Words({ line }: { line: InfillLine }) {
   const marked = new Set(line.placeholders?.map((placeholder) => placeholder.word));
   return (
     <p className="max-w-[75ch] py-1 leading-5">
-      {line.text.split(/\s+/).filter(Boolean).map((word, i) => (
+      {wordsOf(line.text).map((word, i) => (
         <span key={i}>
           {i > 0 && " "}
           {marked.has(i) ? <mark className="bg-primary/20 rounded-sm px-0.5 text-inherit">{word}</mark> : word}
@@ -398,7 +390,6 @@ function Workbench({
         if (!abort.signal.aborted) setError(messageOf(caught));
       });
     // Leaving the page or closing the line stops a run after the clip already being paid for.
-    stop.current = false;
     return () => {
       abort.abort();
       stop.current = true;
@@ -420,12 +411,8 @@ function Workbench({
       if (stop.current) break;
       setRunning(wanted.length > 1 ? `Making ${value}, ${i + 1} of ${wanted.length}…` : `Making ${value}…`);
       try {
-        const response = await fetch(withLang(place, "/api/infill"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ file: line.file, takeVersion: line.take!.version, ...readerFor(value), spans }),
-        });
-        onMade(await answer<InfillClip>(response));
+        const body = { file: line.file, takeVersion: line.take!.version, ...readerFor(value), spans };
+        onMade(await send<InfillClip>(withLang(place, "/api/infill"), { body }));
       } catch (caught) {
         setError(`${value}: ${messageOf(caught)}`);
         break;
@@ -436,7 +423,7 @@ function Workbench({
 
   if (!drafts) return error ? <p role="alert" className="vo-bad text-[13px]">{error}</p> : <p role="status" className="vo-note">Finding the words…</p>;
 
-  const words = line.text.split(/\s+/).filter(Boolean);
+  const words = wordsOf(line.text);
   return (
     <div className="space-y-3 pb-1 text-[13px]">
       {!line.take!.timed && <p>This take has no word times. Enter where each word starts and ends, with its “a” or “an”.</p>}

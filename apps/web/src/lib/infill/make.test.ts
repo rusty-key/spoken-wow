@@ -12,8 +12,9 @@ vi.mock("server-only", () => ({}));
 let master: Buffer | null;
 const kept = new Map<string, Buffer>();
 const addClip = vi.fn(async (clip: object) => ({ id: "1", ...clip }));
-const takeAudio = vi.fn(async (_file: string, _version: number) => master);
-vi.mock("./store", () => ({ takeAudio, addClip }));
+const lineTake = vi.fn(async (_line: CorpusLine, _lang: string, _version: number) => master);
+vi.mock("./store", () => ({ addClip }));
+vi.mock("@/lib/voice-design/sources", () => ({ lineTake }));
 vi.mock("@/lib/voice-design/audio", () => ({
   keepDesignAudio: async (data: Buffer) => {
     const sha = `sha-${kept.size}`;
@@ -104,16 +105,16 @@ describe("making a clip", () => {
   });
 
   it("cuts the take whose times it was given, not whichever is live by then", async () => {
-    await suggestSpans("f", take);
-    expect(takeAudio).toHaveBeenLastCalledWith("f", 4);
+    await suggestSpans(take);
+    expect(lineTake).toHaveBeenLastCalledWith(take.line, "enUS", 4);
   });
 
   it("says when the take's audio was not kept", async () => {
     master = null;
-    await expect(suggestSpans("f", take)).rejects.toThrow(/not kept/);
+    await expect(suggestSpans(take)).rejects.toThrow(/not kept/);
   });
 });
 
 it("suggests no span for a take with no word times", async () => {
-  expect((await suggestSpans("f", { ...take, wordTimes: null })).spans).toEqual([null, null]);
+  expect((await suggestSpans({ ...take, wordTimes: null })).spans).toEqual([null, null]);
 });

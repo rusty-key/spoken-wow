@@ -4,21 +4,17 @@
  */
 import "server-only";
 
-import fs from "node:fs/promises";
-
 import { audioRelPath, fileIndex } from "@/lib/audio";
-import { blobBytes } from "@/lib/blobs/where";
 import type { CorpusLine } from "@/lib/corpus";
 import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 import { overrideOf } from "@/lib/quests/override";
-import { takePath } from "@/lib/takes/store";
 import { queryAs, readAs } from "@/lib/teams/store";
 import { fishCost } from "@/lib/voices/fish";
 
 import type { InfillClip, InfillFilter, InfillLine, InfillPage } from "./types";
-import { hasToken, kindsIn, placeholdersOf, type Reader, type Span } from "./words";
+import { kindsIn, placeholdersOf, wordsOf, type Reader, type Span } from "./words";
 
 const PAGE_SIZE = 25;
 
@@ -56,23 +52,23 @@ function saidBy(line: CorpusLine, take?: LiveTake): string {
 
 /** Times are one per shown word; any other count places the wrong word. */
 const timesOf = (shown: string, take: LiveRow) =>
-  take.wordTimes?.length === shown.split(/\s+/).filter(Boolean).length ? take.wordTimes : null;
+  take.wordTimes?.length === wordsOf(shown).length ? take.wordTimes : null;
 
-const CLIP_COLUMNS = `"id"::text as "id", "file", "race", "class", "takeVersion", "transcript", "patchedSha256", "rawSha256", "createdAt"`;
-type ClipRow = Omit<InfillClip, "createdAt"> & { file: string; createdAt: Date };
+const CLIP_COLUMNS = `"id"::text as "id", "file", "race", "class", "takeVersion", "transcript", "patchedSha256", "rawSha256"`;
+type ClipRow = InfillClip & { file: string };
 
-const toClip = ({ file: _file, createdAt, ...clip }: ClipRow): InfillClip => ({ ...clip, createdAt: createdAt.toISOString() });
+const toClip = ({ file: _file, ...clip }: ClipRow): InfillClip => clip;
 
 export async function infillPage({ kind, state, q, page }: InfillFilter): Promise<InfillPage> {
   const [index, tried] = await Promise.all([
     fileIndex(BASE_LANG),
-    readAs<{ file: string }>(BASE_LANG, `select distinct "file" from "infill_clip" where "lang" = $1`, [BASE_LANG]),
+    state === "any" ? [] : readAs<{ file: string }>(BASE_LANG, `select distinct "file" from "infill_clip" where "lang" = $1`, [BASE_LANG]),
   ]);
   const withClips = new Set(tried.map((row) => row.file));
   const wanted = q.trim().toLowerCase();
   const found = [...index.values()].filter((line) => {
-    if (!line.generatable || !hasToken(line.originalText)) return false;
-    if (kind !== "any" && !kindsIn(line.originalText).includes(kind)) return false;
+    const kinds = line.generatable ? kindsIn(line.originalText) : [];
+    if (kind === "any" ? kinds.length === 0 : !kinds.includes(kind)) return false;
     if (state !== "any" && withClips.has(audioRelPath(line)) !== (state === "tried")) return false;
     return !wanted || [line.text, line.npcName, line.voice, line.questTitle, line.lineId].some((field) => field?.toLowerCase().includes(wanted));
   });
@@ -117,18 +113,11 @@ export async function infillPage({ kind, state, q, page }: InfillFilter): Promis
 
 export async function infillTake(file: string): Promise<InfillTake | null> {
   const line = (await fileIndex(BASE_LANG)).get(file);
-  if (!line || !hasToken(line.originalText)) return null;
+  if (!line || kindsIn(line.originalText).length === 0) return null;
   const [take] = await liveTakes([file]);
   if (!take) return null;
   const shown = saidBy(line, take);
   return { line, shown, version: take.version, wordTimes: timesOf(shown, take) };
-}
-
-export async function takeAudio(file: string, version: number): Promise<Buffer | null> {
-  const stored = await takePath("quests", file, version, BASE_LANG);
-  if (stored.kind === "blob") return blobBytes(stored.key, stored.lang ?? BASE_LANG);
-  if (stored.kind === "file") return fs.readFile(stored.path).catch(() => null);
-  return null;
 }
 
 export async function addClip(

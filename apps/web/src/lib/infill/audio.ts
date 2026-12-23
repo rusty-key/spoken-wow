@@ -6,10 +6,10 @@
  */
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { withLocalCopy } from "@/lib/takes/bytes";
 import { parseSilences } from "@/lib/takes/cuts";
 import { FFMPEG, ffmpegError } from "@/lib/voices/merge";
 
@@ -71,15 +71,10 @@ export function wavOf(samples: Int16Array): Buffer {
 }
 
 async function ffmpeg<T>(input: Buffer, what: string, work: (file: string, dir: string) => Promise<T>): Promise<T> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-infill-"));
   try {
-    const file = path.join(dir, "in");
-    await fs.writeFile(file, input);
-    return await work(file, dir);
+    return await withLocalCopy(input, "in", (file) => work(file, path.dirname(file)));
   } catch (error) {
     throw ffmpegError(error, what);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
   }
 }
 

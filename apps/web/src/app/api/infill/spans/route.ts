@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const take = await infillTake(file);
   if (!take) return Response.json({ error: "No voiced line with $r or $c has this file." }, { status: 404 });
   try {
-    return Response.json(await suggestSpans(file, take));
+    return Response.json(await suggestSpans(take));
   } catch (error) {
     if (error instanceof InfillError) return Response.json({ error: error.message }, { status: 400 });
     throw error;

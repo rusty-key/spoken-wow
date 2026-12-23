@@ -1,6 +1,4 @@
-/**
- * Needs DATABASE_URL and migrations through 0169 applied.
- */
+/** Needs DATABASE_URL and migrations through 0169 applied. */
 import { randomBytes } from "node:crypto";
 
 import { afterAll, afterEach, expect, it, vi } from "vitest";
