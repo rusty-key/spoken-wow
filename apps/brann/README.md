@@ -12,8 +12,8 @@ arrives instead of polling on a schedule.
   GitHub issue as soon as it appears (`src/issues.mjs`, which calls `scripts/lib/forum-issues.mjs`).
   A closed issue is still reported by `.github/workflows/forum-issues.yaml`, because Discord cannot
   see GitHub. His reply in the post quotes the last comment a maintainer (the owner, a member or a
-  collaborator) wrote on the issue before closing it, so **say what happened in a comment before you
-  close**: fixed in which pack or on the site, not a Spoken bug, or a duplicate of #N. With no such
+  collaborator) wrote on the issue in the ten minutes before closing it, so **say what happened in a
+  comment as you close**: fixed in which pack or on the site, not a Spoken bug, or a duplicate of #N. With no such
   comment he only says how it closed: as done, not planned, or as a duplicate, linking the original.
   The post is tagged Fixed or Not planned.
 - **Voice actor groups.** Each language's leads add and remove its voice actors with `/va`

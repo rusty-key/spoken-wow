@@ -79,13 +79,24 @@ test("a closed issue relays the maintainer's comment instead of promising a rele
 test("the latest maintainer comment up to the close is the one relayed", () => {
   const reply = closedReply(closedIssue("completed"), {
     comments: [
-      comment("Looking into it.", "2026-12-10T09:00:00Z", { author_association: "MEMBER" }),
+      comment("Looking into it.", "2026-12-11T20:05:00Z", { author_association: "MEMBER" }),
       comment("Fixed on the site,\nthe zhTW line is voiced again.", "2026-12-11T20:10:57Z", { author_association: "COLLABORATOR" }),
       comment("Thanks, works now!", "2026-12-11T20:12:00Z", { author_association: "NONE" }),
       comment("Reopen if it comes back.", "2026-12-12T08:00:00Z"),
     ],
   });
   assert.equal(reply.content, `This was closed as done: ${url}\n> Fixed on the site,\n> the zhTW line is voiced again.`);
+});
+
+test("a comment from long before the close is not about the close", () => {
+  const reply = closedReply(closedIssue("completed"), { comments: [comment("Can you send your SavedVariables?", "2026-12-01T09:00:00Z")] });
+  assert.equal(reply.content, `This was closed as done: ${url}`);
+});
+
+test("after a reopen, what explained the earlier close is not repeated", () => {
+  const comments = [comment("Fixed in the deDE pack 1.4.", "2026-12-11T20:09:00Z")];
+  const reply = closedReply(closedIssue("not_planned"), { comments, reopenedAt: "2026-12-11T20:09:30Z" });
+  assert.equal(reply.content, `This one won't be done, I'm afraid. The issue says why: ${url}`);
 });
 
 test("players, outside contributors and bots do not speak for the project", () => {
@@ -100,8 +111,9 @@ test("players, outside contributors and bots do not speak for the project", () =
 });
 
 test("with no maintainer comment, the reply promises nothing", () => {
-  assert.equal(closedReply(closedIssue("completed")).content, `This was closed as done: ${url}`);
-  assert.doesNotMatch(closedReply(closedIssue("completed")).content, /release|fixed/i);
+  const done = closedReply(closedIssue("completed")).content;
+  assert.equal(done, `This was closed as done: ${url}`);
+  assert.doesNotMatch(done, /release|fixed/i);
   assert.equal(closedReply(closedIssue("not_planned")).content,
     `This one won't be done, I'm afraid. The issue says why: ${url}`);
   assert.equal(closedReply(closedIssue("duplicate")).content, `This one is already tracked in another issue: ${url}`);
