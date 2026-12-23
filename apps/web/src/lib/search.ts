@@ -24,7 +24,7 @@ import { overrideOf, type LineOverride } from "./quests/override";
 import { hasDrifted } from "./quests/override-drift";
 import type { LineBroadcast } from "./broadcast/store";
 import type { BroadcastStatus } from "./broadcast/status";
-import { AUDIO_STATES, type AudioState, type StateCounts } from "./audio-state";
+import { type AudioState, type StateCounts } from "./audio-state";
 import { PAGE_SIZE } from "./page-size";
 import { isVoiceable, unvoicedReason, type UnvoicedReason } from "./text-gate";
 import { madeByFacets, madeByMatches, type MadeBy, type MadeByFacets } from "./takes/made-by";
@@ -399,8 +399,8 @@ export function isGap(
   overrides: Map<string, LineOverride> = NO_CONTEXT.overrides,
 ): boolean {
   const audioPath = audioRelPath(line);
-  const text = overrideOf(overrides, audioPath)?.text ?? line.text;
-  return isVoiceable(line, text) && !store.has(audioPath);
+  // The store first: whether text can be voiced is the dear half, and most lines have audio.
+  return !store.has(audioPath) && isVoiceable(line, overrideOf(overrides, audioPath)?.text ?? line.text);
 }
 
 /**
@@ -488,7 +488,10 @@ export function matchingLines(
       : lines.filter((line) => !ignores.has(baseLineId(line.lineId)));
   }
   if (query) lines = lines.filter((line) => matches(line, query, filter));
-  if (state) lines = lines.filter((line) => inState(line, state, store, overrides, stale));
+  if (state) {
+    const stateOf = audioStates(store, overrides, stale);
+    lines = lines.filter((line) => stateOf(line) === state);
+  }
   if (race) lines = lines.filter((line) => line.race === race);
   if (gender) lines = lines.filter((line) => line.gender === gender);
   if (flavor) lines = lines.filter((line) => line.flavor === flavor);
@@ -568,24 +571,47 @@ export function matchingLines(
   return [...lines].sort(order);
 }
 
+type StateSlot = {
+  overrides: Map<string, LineOverride>;
+  stale: Set<string> | undefined;
+  states: WeakMap<CorpusLine, AudioState | null>;
+};
+
+const stateSlots = new WeakMap<Set<string>, StateSlot>();
+
 /**
- * Whether a line's audio is in `state`, for the state filter and the counts beside it alike.
+ * Each line's audio state, for the state filter and the counts beside it alike, or null for one
+ * in none: it cannot be voiced, or has audio nobody asked the staleness of.
  *
  * Absent `stale` means nobody asked for it, so nothing is stale rather than everything: the
  * honest answer to "which audio is out of date?" without the data is none, not all. Current
  * needs the same set, for the same reason.
+ *
+ * Remembered per line while the caller passes the same three objects, which a quests search does
+ * until one of them changes: an unfiltered search counts the state of every line in the corpus.
  */
-function inState(
-  line: CorpusLine,
-  state: AudioState,
+function audioStates(
   store: Set<string>,
-  overrides: Map<string, LineOverride> | undefined,
+  overrides: Map<string, LineOverride>,
   stale: Set<string> | undefined,
-): boolean {
-  if (state === "missing") return isGap(line, store, overrides);
-  const file = audioRelPath(line);
-  if (state === "stale") return stale?.has(file) ?? false;
-  return store.has(file) && stale !== undefined && !stale.has(file);
+): (line: CorpusLine) => AudioState | null {
+  let slot = stateSlots.get(store);
+  if (!slot || slot.overrides !== overrides || slot.stale !== stale) {
+    slot = { overrides, stale, states: new WeakMap() };
+    stateSlots.set(store, slot);
+  }
+  const { states } = slot;
+  return (line) => {
+    let state = states.get(line);
+    if (state === undefined) {
+      const file = audioRelPath(line);
+      if (stale?.has(file)) state = "stale";
+      else if (store.has(file)) state = stale ? "current" : null;
+      else state = isGap(line, store, overrides) ? "missing" : null;
+      states.set(line, state);
+    }
+    return state;
+  };
 }
 
 export function search(
@@ -598,10 +624,12 @@ export function search(
   // keeps the order, so the corpus is neither filtered nor sorted twice.
   const unstated = matchingLines(corpus, store, { ...filters, state: undefined }, context);
   const { state } = filters;
-  const all = state ? unstated.filter((line) => inState(line, state, store, context.overrides, context.stale)) : unstated;
+  const stateOf = audioStates(store, context.overrides, context.stale);
+  const all = state ? unstated.filter((line) => stateOf(line) === state) : unstated;
   const counts: StateCounts = { all: unstated.length, missing: 0, stale: 0, current: 0 };
   for (const line of unstated) {
-    for (const each of AUDIO_STATES) if (inState(line, each, store, context.overrides, context.stale)) counts[each]++;
+    const each = stateOf(line);
+    if (each) counts[each]++;
   }
   const keys = rowKeys(corpus);
 

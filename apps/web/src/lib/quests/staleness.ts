@@ -26,7 +26,8 @@ import { overrideOf } from "./override";
 import type { LineOverride } from "./override";
 import { readOverrides } from "./overrides";
 import type { TakeProvider } from "../generation/providers";
-import { voiceChanges, voicedBeforeChange } from "../voices/changes";
+import { directionsIn } from "../npc/store";
+import { voiceChanges, voicedBeforeChange, type VoiceChange } from "../voices/changes";
 
 type Row = {
   file: string;
@@ -72,24 +73,38 @@ export async function staleFiles(
           where "source" = 'quests' and "lang" = $1 and "isCurrent"`,
         [lang],
       );
-  return staleAmong(rows, lang, known, index);
+  // What would be sent now: the language's overrides, and English's file rules, which another
+  // language goes without, speaking with its own lexicon. Settings are read once for the whole
+  // sweep, unlike regenerate.ts which reads them per line: a change landing mid-sweep would
+  // only make half the answer describe a configuration that was never used to generate.
+  const overrides = known ?? (await readOverrides(lang));
+  return staleWith(rows, lang, overrides, index ?? (await fileIndex(lang)), await staleInputs(lang));
 }
 
-/** staleFiles over take rows the caller already holds, such as the search context's live takes. */
-export async function staleAmong(
+/** What decides staleness beside the takes, the overrides and the lines. */
+export type StaleInputs = {
+  raceTags: Record<string, string>;
+  directions: Map<string, string>;
+  changes: Map<string, VoiceChange>;
+};
+
+export async function staleInputs(lang: Lang): Promise<StaleInputs> {
+  const [{ raceTags }, directions, changes] = await Promise.all([currentConfig(lang), directionsIn(lang), voiceChanges(lang)]);
+  return { raceTags, directions, changes };
+}
+
+/**
+ * staleFiles over take rows the caller already holds. live-takes.ts keeps the answer until an
+ * argument changes, so anything else read in here would leave it serving old marks.
+ */
+export async function staleWith(
   rows: readonly Row[],
-  lang: Lang = BASE_LANG,
-  known?: Map<string, LineOverride>,
-  index?: Map<string, CorpusLine>,
+  lang: Lang,
+  overrides: Map<string, LineOverride>,
+  lines: Map<string, CorpusLine>,
+  { raceTags, directions, changes }: StaleInputs,
 ): Promise<Set<string>> {
-  // What would be sent now: the language's overrides, and English's file rules, which another
-  // language goes without, speaking with its own lexicon.
-  const overrides = known ?? (await readOverrides(lang));
-  const lines = index ?? (await fileIndex(lang));
-  // Once for the whole sweep, unlike regenerate.ts which reads it per line: this answers a
-  // question about the takes as they stand, and a settings change landing mid-sweep would
-  // only make half the answer describe a configuration that was never used to generate.
-  const [{ raceTags }, npcDirectionOf, changes] = await Promise.all([currentConfig(lang), npcDirections(lang), voiceChanges(lang)]);
+  const npcDirectionOf = await npcDirections(lang, directions);
 
   const stale = new Set<string>();
   for (const row of rows) {
