@@ -2,6 +2,11 @@
 
 Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
+## Unreleased
+
+- **Voice packs download faster** on fast connections.
+  *([rusty-key](https://github.com/rusty-key))*
+
 ## 0.4.1 — 2026-12-23
 
 - **Spoken installs and updates when your AddOns folder is a link** to another drive or a shared
