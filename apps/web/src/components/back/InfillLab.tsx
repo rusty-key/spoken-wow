@@ -1,17 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { PauseIcon, PlayIcon, SearchIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import AudioPlayer from "@/components/AudioPlayer";
+import { StateWord } from "@/components/catalogue/RowParts";
 import { usePlace } from "@/components/LangProvider";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Refreshing } from "@/components/Loading";
+import Pagination from "@/components/Pagination";
 import { usd } from "@/lib/generation/money";
 import type { InfillClip, InfillFilter, InfillLine, InfillPage, InfillSpans } from "@/lib/infill/types";
 import { CLASSES, RACES, type Kind, type Reader, type Span } from "@/lib/infill/words";
 import { withLang } from "@/lib/lang";
+import { cn } from "@/lib/utils";
 
 const VALUES: Record<Kind, readonly string[]> = { race: RACES, class: CLASSES };
-const SELECT = "border-input bg-background h-8 rounded-lg border px-2 text-sm";
+const FIELD = "cat-select tabular-nums";
+/** As tall as a row's play button, so the first line of every cell sits level with it. */
+const CELL_LINE = "flex min-h-7 items-center";
+
+/** What the bar plays. With a `span`, only that part of the file. */
+type Sound = { src: string; title: string; meta: string; subtitle: string; downloadName: string; span?: Span };
+type Sounding = { src: string | null; playing: boolean; play: (sound: Sound) => void };
 
 async function answer<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null);
@@ -21,10 +31,75 @@ async function answer<T>(response: Response): Promise<T> {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** One clip at a time: starting a variant stops the one it is compared with. */
-function pauseOthers(event: React.SyntheticEvent<HTMLElement>) {
-  const playing = event.target;
-  for (const each of event.currentTarget.querySelectorAll("audio")) if (each !== playing) each.pause();
+/** The page's one audio element, played from any row. */
+function useSounding() {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [sound, setSound] = useState<Sound | null>(null);
+  const [playing, setPlaying] = useState(false);
+  // Counted, so pressing the clip already loaded is still a change the effect sees.
+  const [pressed, setPressed] = useState(0);
+
+  // In an effect because the first press is what puts the bar, and its audio element, on the page.
+  useEffect(() => {
+    const el = audio.current;
+    if (!el || !sound) return;
+    el.currentTime = sound.span?.start ?? 0;
+    // AudioPlayer reports a file that will not load.
+    void el.play().catch(() => {});
+    if (!sound.span) return;
+    const { end } = sound.span;
+    // Per frame: timeupdate comes four times a second, which would let the next word be heard.
+    let frame = requestAnimationFrame(function watch() {
+      if (el.currentTime >= end) el.pause();
+      else frame = requestAnimationFrame(watch);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sound, pressed]);
+
+  const play = useCallback(
+    (next: Sound) => {
+      const el = audio.current;
+      if (el && !next.span && sound?.src === next.src && !el.paused) {
+        el.pause();
+        return;
+      }
+      setSound(next);
+      setPressed((count) => count + 1);
+    },
+    [sound],
+  );
+
+  const bar = sound && (
+    <div className="fixed inset-x-0 bottom-0 z-40">
+      <AudioPlayer
+        audioRef={audio}
+        src={sound.src}
+        title={sound.title}
+        meta={sound.meta}
+        subtitle={sound.subtitle}
+        downloadName={sound.downloadName}
+        onPlayingChange={setPlaying}
+      />
+    </div>
+  );
+  return { sounding: { src: sound?.src ?? null, playing, play } satisfies Sounding, bar };
+}
+
+function Play({ sound, label, sounding }: { sound: Sound | null; label: string; sounding: Sounding }) {
+  const current = sound !== null && sounding.src === sound.src;
+  const on = current && sounding.playing;
+  return (
+    <button
+      type="button"
+      className="cat-play"
+      aria-current={current}
+      disabled={!sound}
+      aria-label={`${on ? "Pause" : "Play"} ${label}`}
+      onClick={() => sound && sounding.play(sound)}
+    >
+      {on ? <PauseIcon className="!ml-0" /> : <PlayIcon />}
+    </button>
+  );
 }
 
 export default function InfillLab({ initial }: { initial: InfillPage }) {
@@ -34,6 +109,7 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const first = useRef(true);
+  const { sounding, bar } = useSounding();
 
   useEffect(() => {
     if (first.current) {
@@ -62,59 +138,93 @@ export default function InfillLab({ initial }: { initial: InfillPage }) {
 
   const narrow = (patch: Partial<InfillFilter>) => setFilter({ ...filter, page: 1, ...patch });
 
+  const chip = (label: string, pressed: boolean, patch: Partial<InfillFilter>) => (
+    <button type="button" className="bs-chip" aria-pressed={pressed} onClick={() => narrow(patch)}>
+      {label}
+    </button>
+  );
+  const pagination = <Pagination page={found.page} pageCount={found.pages} onPage={(page) => setFilter({ ...filter, page })} />;
+
   return (
-    <section className="space-y-4" onPlayCapture={pauseOthers}>
-      <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Token" className={SELECT} value={filter.kind} onChange={(event) => narrow({ kind: event.target.value as InfillFilter["kind"] })}>
-          <option value="any">$r and $c</option>
-          <option value="race">$r, race</option>
-          <option value="class">$c, class</option>
-        </select>
-        <select aria-label="Results" className={SELECT} value={filter.state} onChange={(event) => narrow({ state: event.target.value as InfillFilter["state"] })}>
-          <option value="any">All lines</option>
-          <option value="untried">Not tried</option>
-          <option value="tried">Has results</option>
-        </select>
-        <Input type="search" aria-label="Search" placeholder="Search text, NPC, voice or quest" className="max-w-xs" value={filter.q} onChange={(event) => narrow({ q: event.target.value })} />
-        <span className="text-muted-foreground text-sm" aria-live="polite">
-          {loading ? "Loading…" : `${found.total} ${found.total === 1 ? "line" : "lines"}`}
-        </span>
+    <div className="bs">
+      <div className="bs-wide">
+        <div className="cat-search">
+          <div className="cat-q">
+            <SearchIcon aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search"
+              placeholder="Search text, NPC, voice or quest"
+              value={filter.q}
+              onChange={(event) => narrow({ q: event.target.value })}
+            />
+            {loading && <Refreshing />}
+            <span className="vo-q-count" aria-live="polite">
+              {found.total.toLocaleString()} {found.total === 1 ? "line" : "lines"}
+            </span>
+          </div>
+          <div className="cat-row" role="group" aria-label="Filters">
+            {chip("Race and class", filter.kind === "any", { kind: "any" })}
+            {chip("Race ($r)", filter.kind === "race", { kind: "race" })}
+            {chip("Class ($c)", filter.kind === "class", { kind: "class" })}
+            <span className="cat-sep" aria-hidden="true" />
+            {chip("Not tried", filter.state === "untried", { state: filter.state === "untried" ? "any" : "untried" })}
+            {chip("Has variants", filter.state === "tried", { state: filter.state === "tried" ? "any" : "tried" })}
+          </div>
+        </div>
+        {error && <p role="alert" className="vo-alert mb-3">{error}</p>}
+        {pagination}
+        {found.lines.length === 0 ? (
+          <p className="cat-empty">No line matches. Clear the search or a filter to see more.</p>
+        ) : (
+          <div className="cat-list">
+            <table
+              aria-busy={loading}
+              className={cn("cat-table cat-top w-full min-w-[760px] table-fixed border-collapse text-sm transition-opacity", loading && "opacity-60")}
+            >
+              <colgroup>
+                <col className="w-12" />
+                <col />
+                <col className="w-56" />
+                <col className="w-36" />
+                <col className="w-28" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>
+                    <span className="sr-only">Play</span>
+                  </th>
+                  <th>Line</th>
+                  <th>Speaker</th>
+                  <th>Variants</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {found.lines.map((line) => (
+                  <Line key={`${line.file}:${line.take?.version ?? 0}`} line={line} sounding={sounding} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {pagination}
       </div>
-      {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
-      {found.lines.length === 0 ? (
-        <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-sm">No line matches.</p>
-      ) : (
-        <ul className="divide-y border-y">
-          {found.lines.map((line) => (
-            <Line key={`${line.file}:${line.take?.version ?? 0}`} line={line} />
-          ))}
-        </ul>
-      )}
-      {found.pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center gap-2 text-sm">
-          <Button variant="outline" size="sm" disabled={loading || found.page <= 1} onClick={() => setFilter({ ...filter, page: found.page - 1 })}>
-            Previous
-          </Button>
-          <span>
-            Page {found.page} of {found.pages}
-          </span>
-          <Button variant="outline" size="sm" disabled={loading || found.page >= found.pages} onClick={() => setFilter({ ...filter, page: found.page + 1 })}>
-            Next
-          </Button>
-        </nav>
-      )}
-    </section>
+      {bar}
+    </div>
   );
 }
 
 function Words({ line }: { line: InfillLine }) {
   const marked = new Set(line.placeholders?.map((placeholder) => placeholder.word));
   return (
-    <p className="max-w-[75ch] text-sm">
+    <p className="max-w-[75ch] py-1 leading-5">
       {line.text.split(/\s+/).filter(Boolean).map((word, i) => (
         <span key={i}>
           {i > 0 && " "}
-          {marked.has(i) ? <mark>{word}</mark> : word}
+          {marked.has(i) ? <mark className="bg-primary/20 rounded-sm px-0.5 text-inherit">{word}</mark> : word}
         </span>
       ))}
     </p>
@@ -128,32 +238,126 @@ function blockedBy(line: InfillLine): string | null {
   return null;
 }
 
-function Line({ line }: { line: InfillLine }) {
+function Line({ line, sounding }: { line: InfillLine; sounding: Sounding }) {
   const place = usePlace();
-  const [open, setOpen] = useState(line.clips.length > 0);
+  const [open, setOpen] = useState(false);
   const [clips, setClips] = useState(line.clips);
   const blocked = blockedBy(line);
+  const original: Sound | null = line.take && {
+    src: withLang(place, `/api/quests/audio/${line.file}?v=${line.take.version}`),
+    title: line.npcName,
+    meta: "original",
+    subtitle: line.text,
+    downloadName: line.file.replace("/", "-"),
+  };
   return (
-    <li className="space-y-2 py-4">
-      <p className="text-muted-foreground text-xs">
-        {[line.npcName, line.voice, line.questTitle, line.lineId].filter(Boolean).join(" · ")}
-      </p>
-      <Words line={line} />
-      {blocked ? (
-        <p className="text-muted-foreground text-sm">{blocked}</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-3">
-            <audio controls preload="none" aria-label="Original take" className="h-9 max-w-full" src={withLang(place, `/api/quests/audio/${line.file}?v=${line.take!.version}`)} />
-            <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? "Close" : "Infill"}
-            </Button>
+    <>
+      <tr className={cn("cat-tr", original && sounding.src === original.src && "cat-current")}>
+        <td className="cat-cell-play">
+          <Play sound={original} label={`${line.npcName}'s original take`} sounding={sounding} />
+        </td>
+        <td>
+          <Words line={line} />
+          {blocked && <p className="text-muted-foreground max-w-[75ch] text-xs">{blocked}</p>}
+        </td>
+        <td>
+          <div className="py-1" title={line.lineId}>
+            <span className="cat-two-top">{line.npcName}</span>
+            <span className="cat-two-sub">{line.voice}</span>
+            {line.questTitle && <span className="cat-two-sub">{line.questTitle}</span>}
           </div>
-          {open && <Workbench line={line} onMade={(clip) => setClips((was) => [clip, ...was])} />}
-        </>
+        </td>
+        <td>
+          <div className={CELL_LINE}>
+            {!line.take ? (
+              <StateWord tone="missing">No audio</StateWord>
+            ) : blocked ? (
+              <StateWord tone="skip">Not placed</StateWord>
+            ) : clips.length > 0 ? (
+              <StateWord tone="current">{clips.length === 1 ? "1 variant" : `${clips.length} variants`}</StateWord>
+            ) : (
+              <StateWord tone="skip">Not tried</StateWord>
+            )}
+          </div>
+        </td>
+        <td className="cat-cell-actions">
+          {!blocked && (
+            <span className="cat-actions">
+              <button
+                type="button"
+                className="bs-btn cat-act"
+                aria-expanded={open}
+                aria-label={`${open ? "Close" : "Infill"} ${line.npcName}'s line`}
+                onClick={() => setOpen(!open)}
+              >
+                {open ? "Close" : "Infill"}
+              </button>
+            </span>
+          )}
+        </td>
+      </tr>
+      {open && original && (
+        <tr>
+          <td />
+          <td colSpan={4}>
+            <Workbench line={line} original={original} sounding={sounding} onMade={(clip) => setClips((was) => [clip, ...was])} />
+          </td>
+        </tr>
       )}
-      {clips.length > 0 && <Clips clips={clips} live={line.take?.version ?? null} />}
-    </li>
+      {clips.map((clip) => (
+        <Variant key={clip.id} line={line} clip={clip} sounding={sounding} />
+      ))}
+    </>
+  );
+}
+
+function Variant({ line, clip, sounding }: { line: InfillLine; clip: InfillClip; sounding: Sounding }) {
+  const place = usePlace();
+  const says = [clip.race, clip.class].filter(Boolean).join(" ");
+  const soundOf = (kind: "patched" | "raw", sha: string): Sound => ({
+    src: withLang(place, `/api/infill/audio/${sha}`),
+    title: line.npcName,
+    meta: `${says}, ${kind}`,
+    subtitle: clip.transcript,
+    downloadName: `${says.replaceAll(" ", "-")}-${clip.id}-${kind}.mp3`,
+  });
+  const patched = soundOf("patched", clip.patchedSha256);
+  const raw = soundOf("raw", clip.rawSha256);
+  const rawOn = sounding.src === raw.src && sounding.playing;
+  return (
+    <tr className={cn((sounding.src === patched.src || sounding.src === raw.src) && "cat-current")}>
+      <td className="cat-cell-play">
+        <Play sound={patched} label={`${says}, attempt ${clip.id}`} sounding={sounding} />
+      </td>
+      <td>
+        <div className={CELL_LINE}>{says}</div>
+      </td>
+      <td>
+        <div className={cn(CELL_LINE, "text-muted-foreground text-xs tabular-nums")}>Attempt {clip.id}</div>
+      </td>
+      <td>
+        <div className={CELL_LINE}>
+          {clip.takeVersion !== line.take?.version && (
+            <StateWord tone="stale" title="The line has a new take since this was made.">
+              Outdated
+            </StateWord>
+          )}
+        </div>
+      </td>
+      <td className="cat-cell-actions">
+        <span className="cat-actions">
+          <button
+            type="button"
+            className="bs-btn bs-btn-text cat-act"
+            title="The whole clip as fish.audio returned it. The play button on the left keeps the original take and swaps only the word."
+            aria-label={`${rawOn ? "Pause" : "Play"} ${says}, attempt ${clip.id}, as fish.audio returned it`}
+            onClick={() => sounding.play(raw)}
+          >
+            {rawOn ? "Pause raw" : "Play raw"}
+          </button>
+        </span>
+      </td>
+    </tr>
   );
 }
 
@@ -167,15 +371,23 @@ function spanFrom({ start, end }: Draft): Span | null {
   return start.trim() && end.trim() && span.start >= 0 && span.end > span.start ? span : null;
 }
 
-function Workbench({ line, onMade }: { line: InfillLine; onMade: (clip: InfillClip) => void }) {
+function Workbench({
+  line,
+  original,
+  sounding,
+  onMade,
+}: {
+  line: InfillLine;
+  original: Sound;
+  sounding: Sounding;
+  onMade: (clip: InfillClip) => void;
+}) {
   const place = usePlace();
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [race, setRace] = useState<string>(RACES[0]);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const stop = useRef(false);
-  const preview = useRef<HTMLAudioElement>(null);
-  const until = useRef(0);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -222,49 +434,33 @@ function Workbench({ line, onMade }: { line: InfillLine; onMade: (clip: InfillCl
     setRunning(null);
   }
 
-  function hear(span: Span) {
-    const player = preview.current;
-    if (!player) return;
-    until.current = span.end;
-    player.currentTime = span.start;
-    void player.play().catch(() => setError("The original could not be played."));
-  }
-
-  if (!drafts) return error ? <p role="alert" className="text-destructive text-sm">{error}</p> : <p className="text-muted-foreground text-sm">Finding the words…</p>;
+  if (!drafts) return error ? <p role="alert" className="vo-bad text-[13px]">{error}</p> : <p role="status" className="vo-note">Finding the words…</p>;
 
   const words = line.text.split(/\s+/).filter(Boolean);
   return (
-    <div className="bg-muted/40 space-y-3 rounded-lg p-3">
-      <audio
-        ref={preview}
-        preload="auto"
-        src={withLang(place, `/api/quests/audio/${line.file}?v=${line.take!.version}`)}
-        onTimeUpdate={(event) => {
-          if (event.currentTarget.currentTime >= until.current) event.currentTarget.pause();
-        }}
-      />
-      {!line.take!.timed && <p className="text-sm">This take has no word times. Enter where each word starts and ends, with its “a” or “an”.</p>}
+    <div className="space-y-3 pb-1 text-[13px]">
+      {!line.take!.timed && <p>This take has no word times. Enter where each word starts and ends, with its “a” or “an”.</p>}
       {drafts.map((draft, i) => {
         const word = words[line.placeholders![i].word];
         const set = (patch: Partial<Draft>) => setDrafts(drafts.map((each, j) => (j === i ? { ...each, ...patch } : each)));
         const span = spans[i];
         return (
-          <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
+          <div key={i} className="flex flex-wrap items-center gap-2">
             <span>Replace “{word}” from</span>
-            <Input type="number" step="0.01" min="0" className="w-24" aria-label={`Start of ${word}, seconds`} value={draft.start} onChange={(event) => set({ start: event.target.value })} />
+            <input type="number" step="0.01" min="0" className={cn(FIELD, "!w-20")} aria-label={`Start of ${word}, seconds`} value={draft.start} onChange={(event) => set({ start: event.target.value })} />
             <span>to</span>
-            <Input type="number" step="0.01" min="0" className="w-24" aria-label={`End of ${word}, seconds`} value={draft.end} onChange={(event) => set({ end: event.target.value })} />
+            <input type="number" step="0.01" min="0" className={cn(FIELD, "!w-20")} aria-label={`End of ${word}, seconds`} value={draft.end} onChange={(event) => set({ end: event.target.value })} />
             <span>seconds</span>
-            <Button variant="outline" size="sm" disabled={!span} onClick={() => span && hear(span)}>
+            <button type="button" className="bs-btn vo-sm vo-outline" disabled={!span} onClick={() => span && sounding.play({ ...original, span })}>
               Hear it
-            </Button>
+            </button>
           </div>
         );
       })}
       {both && (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2">
           Race
-          <select className={SELECT} value={race} onChange={(event) => setRace(event.target.value)}>
+          <select className={cn(FIELD, "!w-44")} value={race} onChange={(event) => setRace(event.target.value)}>
             {RACES.map((each) => (
               <option key={each}>{each}</option>
             ))}
@@ -273,62 +469,23 @@ function Workbench({ line, onMade }: { line: InfillLine; onMade: (clip: InfillCl
       )}
       <div className="flex flex-wrap gap-2">
         {values.map((value) => (
-          <Button key={value} variant="outline" size="sm" disabled={!ready || running !== null} onClick={() => make([value])}>
+          <button key={value} type="button" className="bs-btn vo-sm vo-outline" disabled={!ready || running !== null} onClick={() => make([value])}>
             {value}
-          </Button>
+          </button>
         ))}
-        <Button size="sm" disabled={!ready || running !== null} onClick={() => make(values)}>
-          All {values.length}
-        </Button>
+        <button type="button" className="bs-btn bs-btn-primary vo-sm" disabled={!ready || running !== null} onClick={() => make(values)}>
+          Make all {values.length}
+        </button>
       </div>
-      <p className="text-muted-foreground flex items-center gap-2 text-sm" aria-live="polite">
+      <p className="vo-note flex min-h-7 items-center gap-2" aria-live="polite">
         {running ?? (line.costUsd !== null && `About ${usd(line.costUsd)} each at list price, if fish.audio bills the whole line.`)}
         {running && (
-          <Button variant="ghost" size="sm" onClick={() => (stop.current = true)}>
+          <button type="button" className="bs-btn bs-btn-text vo-sm" onClick={() => (stop.current = true)}>
             Stop after this one
-          </Button>
+          </button>
         )}
       </p>
-      {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
-    </div>
-  );
-}
-
-function Clips({ clips, live }: { clips: InfillClip[]; live: number | null }) {
-  const place = usePlace();
-  const src = (sha: string) => withLang(place, `/api/infill/audio/${sha}`);
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-muted-foreground text-left align-top">
-            <th className="py-1 pr-3 font-normal">Says</th>
-            <th className="py-1 pr-3 font-normal">Patched: only the word is new</th>
-            <th className="py-1 font-normal">Raw: fish.audio&apos;s whole clip</th>
-          </tr>
-        </thead>
-        <tbody>
-          {clips.map((clip) => {
-            const says = [clip.race, clip.class].filter(Boolean).join(" ");
-            return (
-              <tr key={clip.id} className="align-top">
-                <td className="py-1 pr-3">
-                  {says}
-                  <span className="text-muted-foreground block text-xs">
-                    {clip.takeVersion === live ? `Attempt ${clip.id}` : "Outdated: the line has a new take"}
-                  </span>
-                </td>
-                <td className="py-1 pr-3">
-                  <audio controls preload="none" aria-label={`${says}, patched`} className="h-9" src={src(clip.patchedSha256)} />
-                </td>
-                <td className="py-1">
-                  <audio controls preload="none" aria-label={`${says}, raw`} className="h-9" src={src(clip.rawSha256)} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {error && <p role="alert" className="vo-bad text-[13px]">{error}</p>}
     </div>
   );
 }

@@ -25,15 +25,13 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
         tab="infill"
         description="Experimental. Replaces “traveler” or “adventurer” in a live take with a real race or class, using fish.audio's Drama 3. It spends from your own fish.audio balance. Nothing made here reaches a pack or a player."
       />
-      <Contained className="pt-6">
-        {english ? (
-          <InfillLab initial={await infillPage({ kind: "any", state: "any", q: "", page: 1 })} />
-        ) : (
-          <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-sm">
-            Infill works on English lines only. Switch the page to English to use it.
-          </p>
-        )}
-      </Contained>
+      {english ? (
+        <InfillLab initial={await infillPage({ kind: "any", state: "any", q: "", page: 1 })} />
+      ) : (
+        <Contained className="pt-6">
+          <p className="text-muted-foreground text-sm">Infill works on English lines only. Switch the page to English to use it.</p>
+        </Contained>
+      )}
     </main>
   );
 }
