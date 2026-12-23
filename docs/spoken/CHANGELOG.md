@@ -2,15 +2,17 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## Unreleased
+## 3.16.0 — 2026-12-23
 
 - **Mute any NPC, or any single line, repeatable quests included,** with the new buttons in Playback
   History (/sp history), or target an NPC and type /spq mute.
   *([rusty-key](https://github.com/rusty-key))*
-- **Spoken's settings list the NPCs you muted again,** each with Unmute.
-  *([rusty-key](https://github.com/rusty-key))*
 - **Choose whether mutes apply to this character or all of them,** under Muted NPCs and Lines on the
   Gossip and World Chatter pages. NPCs whose greetings you muted now skip World Chatter too.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's settings list the NPCs you muted again,** each with Unmute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Subtitles Only shows its buttons, Report included, from the first line you play.**
   *([rusty-key](https://github.com/rusty-key))*
 - **Gossip plays an NPC's updated voice from newly built voice packs, whatever language your game is in.**
   *([anon1231823](https://github.com/anon1231823))*
@@ -20,8 +22,6 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   turns it off. Find it under Playback in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
 - **With the Gamepad UI on, Spoken Quests' error messages go to chat,** so the controller keeps
   working after them. *([rusty-key](https://github.com/rusty-key))*
-- **Subtitles Only shows its buttons, Report included, from the first line you play.**
-  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.15.1 — 2026-12-20
 
