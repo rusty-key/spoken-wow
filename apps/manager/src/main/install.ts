@@ -11,6 +11,7 @@ import { downloadAsset, zipPathFor } from './download'
 import { PlainError, errorCode, formatBytes, isAbortError, sleep, throwIfAborted } from './errors'
 import { mainLocale, t } from './i18n'
 import {
+  linkedCheckoutMessage,
   linkedMessage,
   allowedFolders,
   canWrite,
@@ -19,6 +20,7 @@ import {
   isGameRunning,
   isInside,
   isLinked,
+  isLinkedCheckout,
   volumeOf
 } from './guard'
 import { getRecord, loadState, log, removeRecord, setRecord, updateState } from './state'
@@ -513,13 +515,16 @@ async function verifyStaged(product: Product, dir: string): Promise<string[]> {
 // ---------------------------------------------------------------- install
 
 export async function checkWritable(game: GameInstall): Promise<void> {
-  if (!(await canWrite(game.addOnsPath))) {
-    throw new PlainError(t('install.notWritable', { path: game.addOnsPath }))
+  if (await isLinkedCheckout(game.addOnsPath)) throw new PlainError(`AddOns: ${linkedCheckoutMessage()}`)
+  const notWritable = (): PlainError => new PlainError(t('install.notWritable', { path: game.addOnsPath }))
+  if (!(await canWrite(game.addOnsPath))) throw notWritable()
+  try {
+    await fs.promises.mkdir(game.addOnsPath, { recursive: true })
+  } catch (err) {
+    // A link to a drive that is not there: its parent is writable, so the check above passes.
+    log(`Could not create ${game.addOnsPath}:`, err)
+    throw notWritable()
   }
-  await fs.promises.mkdir(game.addOnsPath, { recursive: true })
-  const interfaceDir = path.dirname(game.addOnsPath)
-  if (await isLinked(game.addOnsPath)) throw new PlainError(`AddOns: ${linkedMessage()}`)
-  if (await isLinked(interfaceDir)) throw new PlainError(`Interface: ${linkedMessage()}`)
   if (await isLinked(workDir(game))) throw new PlainError(`${WORK_DIR}: ${linkedMessage()}`)
 }
 

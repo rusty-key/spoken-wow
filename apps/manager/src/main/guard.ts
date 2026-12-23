@@ -60,9 +60,56 @@ export async function isLinked(p: string): Promise<boolean> {
   }
 }
 
+/**
+ * True when the AddOns folder is reached through a link (its own or Interface's) that leads into a
+ * git checkout. Its addon folders then look like plain ones, and an install would overwrite the
+ * developer's work. A link to anywhere else is a player keeping their addons on another drive or share.
+ */
+export async function isLinkedCheckout(addOnsPath: string): Promise<boolean> {
+  if (!(await isLinked(addOnsPath)) && !(await isLinked(path.dirname(addOnsPath)))) return false
+  let dir: string
+  try {
+    dir = await fs.promises.realpath(addOnsPath)
+  } catch {
+    return false // a link to a folder that is gone: there is nothing to overwrite
+  }
+  for (;;) {
+    // A folder in a clone, a file in a worktree.
+    if (fs.existsSync(path.join(dir, '.git'))) return true
+    const up = path.dirname(dir)
+    if (up === dir) return false
+    dir = up
+  }
+}
+
+/**
+ * One key per folder on disk, whatever links lead to it, so two games sharing one AddOns folder are
+ * seen as sharing it. The part that does not exist yet keeps its spelling: the key must stay the
+ * same when the first install creates the folder.
+ */
+export function folderKey(p: string, platform: NodeJS.Platform = process.platform): string {
+  const missing: string[] = []
+  let cur = path.resolve(p)
+  for (;;) {
+    try {
+      const real = path.join(fs.realpathSync.native(cur), ...missing)
+      return foldsCase(platform) ? real.toLowerCase() : real
+    } catch {
+      const up = path.dirname(cur)
+      if (up === cur) return foldsCase(platform) ? path.resolve(p).toLowerCase() : path.resolve(p)
+      missing.unshift(path.basename(cur))
+      cur = up
+    }
+  }
+}
+
 /** A function, not a constant, so it follows a language change. */
 export function linkedMessage(): string {
   return t('guard.linked')
+}
+
+export function linkedCheckoutMessage(): string {
+  return t('guard.linkedCheckout')
 }
 
 // ---------------------------------------------------------------- allowed names

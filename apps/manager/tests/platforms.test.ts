@@ -199,15 +199,28 @@ describe('an AddOns folder that is itself a link', () => {
     htmlUrl: ''
   }
 
-  it('is reported as linked, with the same plain message, and not changed', async () => {
+  const statusThrough = async (parent: string) => {
     const game = await makeGame(tmpDir())
-    const real = mkdirs(tmpDir(), 'my-addons')
-    write(path.join(real, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
+    const real = mkdirs(parent, 'addons')
+    write(path.join(real, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.4.0'))
     fs.rmSync(game.addOnsPath, { recursive: true })
     fs.symlinkSync(real, game.addOnsPath, 'junction')
     const state = { version: 1 as const, manualGames: [], hiddenGames: [], installs: {} }
     const all = await computeStatuses(game, { ...emptyCatalog(), releases: { spoken: [release] } }, DEFAULT_SETTINGS, state)
-    expect(all.find((s) => s.productId === 'spoken')).toMatchObject({
+    return all.find((s) => s.productId === 'spoken')!
+  }
+
+  it('offers updates like a plain folder', async () => {
+    const status = await statusThrough(tmpDir())
+    expect(status.state).toBe('update-available')
+    expect(status.blockedReason).toBeUndefined()
+  })
+
+  it.each(['clone', 'worktree'])('is reported as linked when it leads into a git %s', async (kind) => {
+    const repo = tmpDir()
+    if (kind === 'clone') mkdirs(repo, '.git')
+    else write(path.join(repo, '.git'), 'gitdir: elsewhere')
+    expect(await statusThrough(repo)).toMatchObject({
       state: 'linked',
       blockedReason: 'This folder is linked to a development checkout. The manager will not change it.'
     })

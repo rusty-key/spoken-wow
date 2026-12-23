@@ -276,7 +276,7 @@ describe('installProduct: refusals', () => {
     const rel = release('spoken', '3.5.0', zip, await serveZip(zip))
     const err = await installProduct(env.game, productById('spoken')!, rel, ctx(env)).catch((e) => e)
     expect(err).toBeInstanceOf(PlainError)
-    expect(err.message).toBe('Spoken_Places: This folder is linked to a development checkout. The manager will not change it.')
+    expect(err.message).toBe('Spoken_Places: This folder is a link to another folder. The manager will not change it.')
     // Nothing moved: the real Spoken is still the old one, the junction is intact, no backup was made.
     expect(fs.readFileSync(path.join(env.addOns, 'Spoken', 'Spoken.toc'), 'utf8')).toContain('3.4.0')
     expect(fs.readFileSync(path.join(checkout, 'marker.lua'), 'utf8')).toBe('dev work')
@@ -286,10 +286,39 @@ describe('installProduct: refusals', () => {
     noStaging(env)
   })
 
-  it('refuses when the whole AddOns folder is a junction', async () => {
+  it.each(['AddOns', 'Interface'])('installs, updates and removes through a linked %s folder, and keeps the link', async (which) => {
     const base = tmpDir()
     const game = await makeGame(base)
-    const real = path.join(base, 'real-addons')
+    const link = which === 'AddOns' ? game.addOnsPath : path.dirname(game.addOnsPath)
+    const moved = path.join(base, 'elsewhere')
+    fs.renameSync(link, moved)
+    fs.symlinkSync(moved, link, 'junction')
+    const real = which === 'AddOns' ? moved : path.join(moved, 'AddOns')
+    write(path.join(real, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.4.0'))
+    const env: Env = { data: tmpDir(), downloads: tmpDir(), game, addOns: game.addOnsPath, wtf: path.join(game.root, 'WTF') }
+    const zip = await yazlZip(spokenEntries('3.5.0'))
+    await installProduct(game, productById('spoken')!, release('spoken', '3.5.0', zip, await serveZip(zip)), ctx(env))
+    expect(fs.readFileSync(path.join(real, 'Spoken', 'Spoken.toc'), 'utf8')).toContain('3.5.0')
+    await uninstallProduct(game, productById('spoken')!, ctx(env))
+    expect(fs.existsSync(path.join(real, 'Spoken'))).toBe(false)
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true)
+  })
+
+  it('says it cannot write when the AddOns folder links to a place that is gone', async () => {
+    const env = await setup()
+    fs.rmSync(env.addOns, { recursive: true })
+    fs.symlinkSync(path.join(tmpDir(), 'gone'), env.addOns, 'junction')
+    const zip = await yazlZip(spokenEntries('3.5.0'))
+    const err = await installProduct(env.game, productById('spoken')!, release('spoken', '3.5.0', zip, await serveZip(zip)), ctx(env)).catch((e) => e)
+    expect(err).toBeInstanceOf(PlainError)
+    expect(err.message).toContain('cannot write')
+  })
+
+  it('refuses when the AddOns folder links into a git checkout', async () => {
+    const base = tmpDir()
+    const game = await makeGame(base)
+    const real = path.join(base, 'repo', 'addons')
+    write(path.join(base, 'repo', '.git'), 'gitdir: elsewhere')
     fs.renameSync(game.addOnsPath, real)
     fs.symlinkSync(real, game.addOnsPath, 'junction')
     const env: Env = { data: tmpDir(), downloads: tmpDir(), game, addOns: game.addOnsPath, wtf: path.join(game.root, 'WTF') }
@@ -562,7 +591,7 @@ describe('uninstallProduct', () => {
     const before = snapshot(path.join(env.addOns, 'Spoken'))
     const err = await uninstallProduct(env.game, productById('spoken')!, ctx(env)).catch((e) => e)
     expect(err).toBeInstanceOf(PlainError)
-    expect(err.message).toMatch(/Spoken_Places: This folder is linked/)
+    expect(err.message).toMatch(/Spoken_Places: This folder is a link/)
     expect(snapshot(path.join(env.addOns, 'Spoken'))).toEqual(before)
     expect(fs.readFileSync(path.join(checkout, 'dev.lua'), 'utf8')).toBe('dev')
     expect(loadState(env.data).installs[env.game.id]!.spoken).toBeDefined()

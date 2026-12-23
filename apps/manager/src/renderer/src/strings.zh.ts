@@ -91,7 +91,7 @@ export const S_ZH: Dict = {
     upToDate: (v: string) => `Spoken ${v} · 已是最新`,
     updateAvailable: (from: string, to: string) => `有可用更新：${from} → ${to}`,
     notInstalled: '未安装 Spoken',
-    linked: '已关联到开发文件夹',
+    linked: '已关联到其他文件夹',
     ahead: (v: string) => `Spoken ${v} · 比最新发布版更新`,
     unknown: (v?: string) => (v ? `Spoken ${v} · 手动安装` : 'Spoken 为手动安装')
   },

@@ -13,6 +13,7 @@ import { cleanContributorTmp, cleanLeftovers, clearDownloads } from './cleanup'
 import { ContributorService, NO_SECRET_BOX, withUserAgent } from './contributor'
 import type { SecretBox } from './contributor-store'
 import { addGame, notSupportedMessage, removeGame, scanGames } from './games'
+import { folderKey } from './guard'
 import { fetchReleases } from './github'
 import { t, setMainLanguage } from './i18n'
 import { installProduct, recoverInterrupted, uninstallProduct, type FsOps, type JobContext } from './install'
@@ -80,7 +81,7 @@ export class ManagerService {
   readonly jobs: JobManager
   readonly contributor: ContributorService
   private refreshing: Promise<Catalog> | null = null
-  /** `gameId:productId` of automatic updates cancelled or failed this session; skipped until a check by hand. */
+  /** `AddOns folder:productId` of automatic updates cancelled or failed this session; skipped until a check by hand. */
   private autoSkip = new Set<string>()
   private refreshingChannel: Promise<void> | null = null
   /** When the server last gave a verified index; 0 until then. */
@@ -277,11 +278,17 @@ export class ManagerService {
       const state = loadState(this.opts.dataPath)
       const catalog = this.effectiveCatalog()
       const products = this.productLists(state).all
-      for (const game of this.games.filter((g) => isSupportedFlavor(g.flavor))) {
+      const games = this.games.filter((g) => isSupportedFlavor(g.flavor)).map((game) => ({ game, folder: folderKey(game.addOnsPath) }))
+      // Games can share one AddOns folder: it is updated once, and a version picked on one of them holds for all.
+      const queued = new Set<string>()
+      for (const { game, folder } of games) {
+        const sharing = games.filter((g) => g.folder === folder)
         for (const status of await computeStatuses(game, catalog, this.settings, state, products)) {
-          const key = `${game.id}:${status.productId}`
+          const key = `${folder}:${status.productId}`
           if (status.state !== 'update-available' || status.blockedReason || isCommunityProductId(status.productId)) continue
-          if (getRecord(state, game.id, status.productId)?.pinned || this.autoSkip.has(key)) continue
+          if (sharing.some((g) => getRecord(state, g.game.id, status.productId)?.pinned)) continue
+          if (this.autoSkip.has(key) || queued.has(key)) continue
+          queued.add(key)
           this.install(game.id, status.productId, undefined, (phase) => {
             if (phase !== 'done') this.autoSkip.add(key)
           })
@@ -607,6 +614,7 @@ export class ManagerService {
     const pinned = !!wanted && !!release && release.version !== this.pickRelease(productId)?.version
     return this.jobs.enqueue({
       gameId,
+      lane: folderKey(game.addOnsPath),
       productId,
       ...(onEnded ? { onEnded } : {}),
       action: repair ? 'repair' : 'install',
@@ -654,6 +662,7 @@ export class ManagerService {
     const refused = isSupportedFlavor(game.flavor) ? null : notSupportedMessage(game.flavorFolder)
     return this.jobs.enqueue({
       gameId,
+      lane: folderKey(game.addOnsPath),
       productId,
       action: 'uninstall',
       run: async (ctx) => {

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHANNELS } from '../src/shared/api'
 import type { Catalog, JobProgress } from '../src/shared/types'
+import { describeFlavorFolder } from '../src/main/games'
 import { ManagerService, UPDATE_CHECK_MS } from '../src/main/service'
 import { loadSettings, saveState } from '../src/main/state'
 import { makeGame, makeGameFolders, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer } from './helpers'
@@ -208,6 +209,42 @@ describe('ManagerService', () => {
       await svc.refreshCatalog(true)
       await svc.autoUpdate()
       expect(spokenJobs(sent)).toHaveLength(0)
+    })
+
+    describe('with two games sharing one AddOns folder', () => {
+      const sharedSetup = async () => {
+        const s = await setup()
+        const other = path.join(path.dirname(s.game.root), s.game.flavorFolder === '_anniversary_' ? '_classic_era_' : '_anniversary_')
+        fs.mkdirSync(path.join(other, 'Interface'), { recursive: true })
+        fs.symlinkSync(s.game.addOnsPath, path.join(other, 'Interface', 'AddOns'), 'junction')
+        const second = (await describeFlavorFolder(other, 'manual'))!
+        s.svc.games = [s.game, second]
+        oldSpoken(path.join(s.game.addOnsPath, 'Spoken'))
+        return { ...s, second }
+      }
+
+      it('updates the folder once', async () => {
+        const { svc, sent } = await sharedSetup()
+        svc.setSettings({ autoUpdateContent: true })
+        await svc.refreshCatalog(true)
+        const ids = new Set(spokenJobs(sent).map((j) => j.jobId))
+        expect(ids.size).toBe(1)
+        expect((await waitFor(sent, [...ids][0]!)).phase).toBe('done')
+      })
+
+      it('leaves a version picked on either game', async () => {
+        const { svc, sent, data, second } = await sharedSetup()
+        saveState(data, {
+          version: 1,
+          manualGames: [],
+          hiddenGames: [],
+          installs: { [second.id]: { spoken: { version: '3.4.0', folders: ['Spoken'], installedAt: '', tag: 'spoken/v3.4.0', pinned: true } } }
+        })
+        svc.setSettings({ autoUpdateContent: true })
+        await svc.refreshCatalog(true)
+        await svc.autoUpdate()
+        expect(spokenJobs(sent)).toHaveLength(0)
+      })
     })
 
     it('pins only a version older than the newest', async () => {
