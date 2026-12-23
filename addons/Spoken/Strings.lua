@@ -263,6 +263,7 @@ L = {
     -- Over the "+N" count: the lines waiting.
     WAITING_TITLE = "Up Next",
     VOICE_NOT_LISTED_FMT = "%1$s is installed but not in your voices, so it stays silent. Add it under %2$s in Spoken's settings.",
+    VOICE_PACK_MISSING_FMT = "No %1$s voice pack is installed, so you see the words but hear nothing. Download it under %2$s in Spoken's settings.",
     CONTENT_NEEDS_UPDATE = "%s needs a newer version of Spoken. Update Spoken to use it.",
     FEEDBACK_INVITE_FMT = "Share your feedback on upcoming voices: %s",
     FEEDBACK_HELP = "Feedback on Upcoming Voices",
