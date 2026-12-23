@@ -244,6 +244,14 @@ packs ship pieces the same way, their lengths in each entry's `pieces` (`docs/pl
 Spoken 3.15.0 and later finds a cut line, so every section's `MIN_SPOKEN` is 3.15.0. `SPOKEN_PIECES=0`
 ships every line whole. A zip build ships no pieces.
 
+A pack may also hold phrases said for each race and class, for lines written with `$r` or `$c`. Such a
+phrase is a piece of its own, cut at the pauses around the word, and its recordings sit beside it as
+`5-accept/03-r5.ogg` (race 5), `03-c1.ogg` (class 1) or `03-r5c1.ogg`, by the client's own ids. A line
+of one file has them as `5-accept/01-r5.ogg`. `SoundVariantsByFileName` lists them, in the form
+`addons/Spoken_Quests/Variants.lua` describes: it picks this player's and moves the captions to match.
+Pause and Stop still go back to a sentence, never into the middle of one. **Say My Race and Class**
+(`Audio.SayRaceAndClass`, on by default) turns it off. No released pack has the table yet.
+
 Each clip's words reach the build the same way, as `audio/take-text.json`: the take's `shownText`,
 else the current `quest_line` text of the line that names the file, its tokens as the voice says
 them. `build` writes `text_table.lua` (`TextByFileName`) for the clips the pack carries, and the addon

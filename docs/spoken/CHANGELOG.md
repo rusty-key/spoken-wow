@@ -4,6 +4,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
+  include them. Turn it off with Say My Race and Class on the Quests settings page.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
 

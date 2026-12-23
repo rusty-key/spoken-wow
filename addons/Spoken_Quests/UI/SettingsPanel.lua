@@ -68,6 +68,9 @@ function SettingsPanel:Setup()
     layout:Requires(followup, function() return Addon:IsAutoplayOn() end, L.REASON_AUTOPLAY)
     layout:Requires(progress, function() return Addon:IsAutoplayOn() end, L.REASON_AUTOPLAY)
     layout:Requires(once, function() return Addon:IsAutoplayOn() end, L.REASON_AUTOPLAY)
+    layout:Checkbox(L.OPT_PANEL_SAY_RACE_CLASS, L.OPT_PANEL_SAY_RACE_CLASS_TIP,
+        function() return audio().SayRaceAndClass end,
+        function(value) audio().SayRaceAndClass = value end)
     local stopOnClose = layout:Checkbox(L.OPT_PANEL_STOP_ON_CLOSE, nil,
         function() return audio().StopAudioOnDisengage end,
         function(value) audio().StopAudioOnDisengage = value end,

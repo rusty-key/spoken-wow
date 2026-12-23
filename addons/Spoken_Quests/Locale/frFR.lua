@@ -85,6 +85,8 @@ L.REASON_AUTOPLAY_ON_QUESTS = "Activez l'option Lire automatiquement sur la page
 
 -- Quest follow-ups
 L.OPT_PANEL_FOLLOWUP = "Lire le chat des PNJ ensuite"
+L.OPT_PANEL_SAY_RACE_CLASS = "Dire ma race et ma classe"
+L.OPT_PANEL_SAY_RACE_CLASS_TIP = "Les textes de quête et de discussion qui nomment votre race ou votre classe disent la vôtre, si votre pack de sons la contient. Désactivé : un terme général."
 L.OPT_PANEL_PROGRESS = "Lire la progression des quêtes"
 L.OPT_PANEL_ACCOUNT_ONCE = "Lire une fois par compte"
 L.OPT_HEARD_QUEST_LINE = "Ce passage de quête a déjà été écouté sur ce compte. Utilisez Lecture pour le réécouter."

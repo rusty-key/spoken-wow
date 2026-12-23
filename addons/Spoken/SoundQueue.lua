@@ -185,7 +185,12 @@ end
 
 -- A pack can keep a line as sentence pieces (a folder of 01.ogg, 02.ogg, ...; their lengths in
 -- clip.pieces), played back to back as one clip. The client cannot start a sound part-way, so a
--- stopped line plays on from the start of the piece it was in.
+-- stopped line plays on from the start of the sentence it was in.
+--
+-- clip.joined holds the pieces that carry on the sentence of the piece before, by number.
+-- clip.takes gives a piece another recording of it: { file, base }, its file's name in the folder
+-- and the seconds of the piece it stands in for. clip.base is { path, length } of the recording
+-- the whole clip stands in for.
 
 -- Stopped this close to a piece's end, the sentence was heard: play on from the next one.
 local PIECE_HEARD_MARGIN = 0.35
@@ -215,7 +220,26 @@ end
 
 local function PiecePath(clip, index)
     local base, extension = clip.path:match("^(.*)%.(%w+)$")
-    return format("%s\\%02d.%s", base or clip.path, index, extension or "ogg")
+    local take = clip.takes and clip.takes[index]
+    return format("%s\\%s.%s", base or clip.path, take and take.file or format("%02d", index), extension or "ogg")
+end
+
+-- Puts back the recording that piece `index`, or the whole clip, stands in for. False with none left.
+local function UseBase(clip, index)
+    local pieces, take = clip.pieces, clip.takes and clip.takes[index]
+    local grown
+    if take then
+        grown = take.base - pieces[index]
+        pieces[index], clip.takes[index] = take.base, nil
+        clip.length = clip.length + grown
+    elseif not index and clip.base then
+        grown = clip.base.length - clip.length
+        clip.path, clip.length, clip.base = clip.base.path, clip.base.length, nil
+    else
+        return false
+    end
+    if clip.spokenAt then clip.spokenAt = clip.spokenAt + grown end
+    return true
 end
 
 local function PieceStart(pieces, index)
@@ -224,6 +248,18 @@ local function PieceStart(pieces, index)
         start = start + pieces[i]
     end
     return start
+end
+
+local function IsJoined(clip, index)
+    return index > 1 and clip.joined ~= nil and clip.joined[index] == true
+end
+
+-- The first and last piece of the sentence that piece `index` is in.
+local function SentenceAround(clip, pieces, index)
+    local first, last = index, index
+    while IsJoined(clip, first) do first = first - 1 end
+    while last < #pieces and IsJoined(clip, last + 1) do last = last + 1 end
+    return first, last
 end
 
 --- Where in its line `clip` speaks from: the start of its piece, or 0 for a line of one file.
@@ -236,16 +272,28 @@ function SoundQueue:Sentences(clip)
     if not self:Resumes(clip) then return nil end
     local list, at = {}, 0
     for i, length in ipairs(PieceLengths(clip)) do
-        list[i] = { start = self:Share(clip, at), finish = self:Share(clip, at + length) }
+        local finish = self:Share(clip, at + length)
+        if IsJoined(clip, i) then
+            list[#list].finish = finish
+        else
+            list[#list + 1] = { start = self:Share(clip, at), finish = finish }
+        end
         at = at + length
     end
     return list
 end
 
+-- The first and last piece of sentence `index`, and how many pieces there are. Nil for no sentence.
 local function SentencePieces(clip, index)
     local pieces = SoundQueue:Resumes(clip) and PieceLengths(clip)
-    if pieces and type(index) == "number" and index >= 1 and index <= #pieces and index % 1 == 0 then
-        return pieces
+    if not pieces or type(index) ~= "number" then return nil end
+    local sentence = 0
+    for i = 1, #pieces do
+        if not IsJoined(clip, i) then sentence = sentence + 1 end
+        if sentence == index then
+            local first, last = SentenceAround(clip, pieces, i)
+            return first, last, #pieces
+        end
     end
 end
 
@@ -254,9 +302,9 @@ function SoundQueue:HoldAfter(clip, index)
         clip.holdAfter = nil
         return true
     end
-    local pieces = SentencePieces(clip, index)
-    if not pieces or index == #pieces or (clip.piece or 1) > index then return false end
-    clip.holdAfter = index
+    local _, last, count = SentencePieces(clip, index)
+    if not last or last == count or (clip.piece or 1) > last then return false end
+    clip.holdAfter = last
     return true
 end
 
@@ -272,10 +320,10 @@ end
 
 local function KeepPlace(clip)
     local pieces = PieceLengths(clip)
-    if pieces and clip.piece and clip.pieceEndsAt and clip.piece < #pieces
-        and clip.pieceEndsAt - GetTime() < PIECE_HEARD_MARGIN then
-        clip.piece = clip.piece + 1
-    end
+    if not (pieces and clip.piece and clip.pieceEndsAt) then return end
+    local first, last = SentenceAround(clip, pieces, clip.piece)
+    local heard = clip.piece == last and last < #pieces and clip.pieceEndsAt - GetTime() < PIECE_HEARD_MARGIN
+    clip.piece = heard and last + 1 or first
 end
 
 -- Stop backs up further than Pause: to the start of the text on screen, a "section", which the
@@ -308,7 +356,7 @@ local function SectionPiece(clip, elapsed)
     if not at then return current end
     local index = 1
     for i = 2, current do
-        if PieceStart(pieces, i) <= at + SECTION_SLACK then index = i end
+        if not IsJoined(clip, i) and PieceStart(pieces, i) <= at + SECTION_SLACK then index = i end
     end
     return index
 end
@@ -723,7 +771,9 @@ local function PlayPiece(clip, index, channel)
     end
     local piece = { path = PiecePath(clip, index) }
     local willPlay = SoundUtils:PlaySound(piece, channel)
-    if not willPlay then return willPlay end
+    if not willPlay then
+        return UseBase(clip, index) and PlayPiece(clip, index, channel) or false
+    end
     -- The piece before has played its length; whatever of it is left is the pause it ends in.
     SoundUtils:StopSound(clip)
     clip.handle, clip.piece = piece.handle, index
@@ -776,7 +826,8 @@ function SoundQueue:PlaySound(clip)
     clip.silent = (clip.textOnly or muted) and true or nil
     -- A muted line kept as pieces still steps through them, silent, so a line mute cut off plays on from its piece.
     local willPlay = (pieces and PlayPiece(clip, clip.piece or 1, channel)) or clip.silent
-        or (not pieces and SoundUtils:PlaySound(clip, channel))
+        or (not pieces and (SoundUtils:PlaySound(clip, channel)
+            or UseBase(clip) and SoundUtils:PlaySound(clip, channel)))
     if not willPlay then
         Discard(clip, "missing")
         self:Advance()
@@ -998,9 +1049,14 @@ function SoundQueue:Add(clip, source, front)
 
     -- A line kept as pieces has no file of its own: its first piece stands for it.
     local pieces = not (clip.textOnly or source.textOnly) and PieceLengths(clip)
-    if source.testBeforeQueue and not self:IsMuted()
-        and not SoundUtils:TestSound(pieces and { path = PiecePath(clip, 1) } or clip, source:GetChannel()) then
-        return nil, "missing"
+    if source.testBeforeQueue and not self:IsMuted() then
+        local first = pieces and 1 or nil
+        local function Exists()
+            return SoundUtils:TestSound(pieces and { path = PiecePath(clip, 1) } or clip, source:GetChannel())
+        end
+        if not Exists() and not (UseBase(clip, first) and Exists()) then
+            return nil, "missing"
+        end
     end
     if pieces then
         -- The pieces' own sum, so the last one ends where the line's timer says it does.
@@ -1221,7 +1277,8 @@ function SoundQueue:ResumeQueue()
 end
 
 function SoundQueue:PlayFrom(clip, index)
-    if not SentencePieces(clip, index) then return false end
+    local first = SentencePieces(clip, index)
+    if not first then return false end
     -- A gated head would let Advance play the next line in its place.
     if self:GetCurrentSound() ~= clip or self:GetHeldReason(clip) then return false end
     if clip.nextSoundTimer then
@@ -1229,8 +1286,8 @@ function SoundQueue:PlayFrom(clip, index)
         SoundUtils:StopSound(clip)
         CancelSpeakTimer(clip)
     end
-    clip.piece = index
-    if clip.holdAfter and clip.holdAfter < index then clip.holdAfter = nil end
+    clip.piece = first
+    if clip.holdAfter and clip.holdAfter < first then clip.holdAfter = nil end
     if self:IsPaused() then
         self:ResumeQueue()
     else

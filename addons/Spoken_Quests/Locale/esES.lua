@@ -102,6 +102,8 @@ L.OPT_ROW_LANGUAGE = "Idioma"
 
 -- Follow-up lines
 L.OPT_PANEL_FOLLOWUP = "Leer el chat de PNJ tras misiones"
+L.OPT_PANEL_SAY_RACE_CLASS = "Decir mi raza y mi clase"
+L.OPT_PANEL_SAY_RACE_CLASS_TIP = "Las líneas de misión y de conversación que nombran tu raza o tu clase dicen la tuya, si tu paquete de sonido la tiene. Desactivado: un término general."
 L.OPT_PANEL_PROGRESS = "Leer el progreso de misiones"
 L.OPT_PANEL_ACCOUNT_ONCE = "Leer una vez por cuenta"
 L.OPT_HEARD_QUEST_LINE = "Esta línea de misión ya se escuchó en esta cuenta. Usa Reproducir para volver a oírla."
