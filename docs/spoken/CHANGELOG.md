@@ -10,6 +10,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([anon1231823](https://github.com/anon1231823))*
 - **Mute With the Game's Sound follows the game's Sound Effects switch,** whichever key or setting
   turns it off. Find it under Playback in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+- **With the Gamepad UI on, Spoken Quests' error messages go to chat,** so the controller keeps
+  working after them. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.15.1 — 2026-12-20
 
