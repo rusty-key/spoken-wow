@@ -198,6 +198,12 @@ An entry such as "Auto (English)" under **Voices, in Order** follows your game c
 
 Press the **Report** (bug) button on the subtitles or the window while the line plays, or on its page in Azeroth's Compendium. It gives you a short link to that exact line on spoken.quest, with the text, the audio and a form. Copy the link and open it in your browser.
 
+## The voices are bad, or I don't like them
+
+Voices do get redone, and specific feedback is what helps most: which character or race, in which language, and what is off, such as the accent, the age, the tone, the pace or how a name is said. An example of a line or NPC helps too. Post it here on the Discord.
+
+You can also rate the English voices at https://spoken.quest/listen: play each one, vote on whether it fits the character, and add a note on what would make it right. It needs no account. For a single bad line, press the **Report** (bug) button while it plays.
+
 ## How do I report a bug or a Lua error?
 
 First update Spoken, since many errors are already fixed. Then post in the **#bugs** forum on the Discord (https://spoken.quest/discord) with your client (Forever, Classic Era or Anniversary), your Spoken version, the full error text and the steps that cause it. The output of `/sp diagnostics` helps. Issues are also welcome on GitHub: https://github.com/rusty-key/spoken-wow/issues
