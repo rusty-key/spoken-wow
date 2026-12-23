@@ -5,7 +5,7 @@
 //   node scripts/manager/release.mjs <quests|places|readables|bosses> <lang> [--team=<slug>] [--bump=patch|minor|major] [--auto-notes|--notes=<file>] [--icon=[<file>]] [--dry-run] [--allow-removals] [--stage-only] [--stage[=<file>]]
 //
 // --notes names a markdown file of what the release tells players, which every pack it changes
-// carries on the channel for the Manager to show.
+// carries on the channel for the Manager to show. --auto-notes lists the changes when no file is given.
 //
 // --icon names the team's icon file the release writes over the packs' own, as the site recorded
 // it for the run; an empty --icon= ships the default. Without it, the icon the team has set now.

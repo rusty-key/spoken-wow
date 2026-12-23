@@ -95,6 +95,16 @@ export async function latestSpokenRelease(fetchImpl = fetch, token = process.env
   return versions.sort(compareVersions).at(-1);
 }
 
+/** The changes as notes, or null when they cannot be read: notes must never stop a release. */
+async function generatedNotes(changes, { store, distDir, log }) {
+  try {
+    return await buildReleaseNotes(changes, { store, distDir });
+  } catch (error) {
+    log(`no release notes: ${error.message}`);
+    return null;
+  }
+}
+
 const V2_FIELDS = ["lang", "section", "pack", "team", "authors", "icon", "donation"];
 // Only index-v2.json carries a release's notes, beside the rev they describe; a new rev without
 // notes drops the old rev's, which would describe another version.
@@ -198,7 +208,8 @@ function nextVersion(liveVersions, stagedVersions, bump) {
 // With `bump`, a changed pack gets a new version in its .toc, and the version alone never counts as a change.
 // `packs` are { folder, section, lang, pack?, team?: { slug, name, official }, authors?: [name] }: a
 // pack with no team is a page pack. `languages` are { code, name, native }, named in index-v2.json for the packs it lists.
-// `notes`, markdown, are what the release tells players: each pack it changes carries them.
+// `notes`, markdown, are what the release tells players: each pack it changes carries them. With
+// `autoNotes`, a release given none lists its changes instead.
 // With `stage`, it uploads the blobs and manifests and writes no index: it returns `staged`, the
 // entries promote() lists once a site owner approves them (docs/platform/TEAMS.md, *Releases*).
 export async function publish({ store, packs: allPacks, languages = [], notes = null, autoNotes = false, distDir, signingKey, minSpoken, minSpokenTeam, latestSpoken, cache, now = new Date(), dryRun = false, allowRemovals = false, onlyPresent = false, bump = null, stage = false, archiveUrl, fetchImpl = fetch, log = console.log }) {
@@ -287,7 +298,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     changes.push({ folder, files, requires, fromToc, before, requirementsChanged: Boolean(entry && entry.requires.Spoken !== requires.Spoken) });
   }
 
-  const releaseNotes = notes ?? (autoNotes && !dryRun ? await buildReleaseNotes(changes, { store, distDir }) : null);
+  const releaseNotes = notes ?? (autoNotes && !dryRun ? await generatedNotes(changes, { store, distDir, log }) : null);
   const version = bump && changes.length > 0 ? nextVersion(liveVersions, stagedVersions, bump) : null;
   if (version) {
     for (const { folder, files } of changes) {
@@ -318,7 +329,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   // Files unchanged, but a team renamed or made official, or a language renamed.
   const relabelled = Object.keys(retagged).length > 0
     || canonical(listedLanguages({ ...live, ...retagged }, record, named)) !== canonical(record.languages ?? {});
-  if (dryRun || (changes.length === 0 && !behind && !relabelled)) return stage ? { ...result, staged: { version, packs: {}, languages: {} } } : result;
+  if (dryRun || (changes.length === 0 && !behind && !relabelled)) return stage ? { ...result, staged: { version, notes: null, packs: {}, languages: {} } } : result;
 
   let done = 0;
   await eachLimit([...blobs], 16, async ([sha, b]) => {
@@ -359,7 +370,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     const stagedLanguages = Object.fromEntries(Object.entries(named).filter(([code]) => Object.values(staged).some((e) => e.lang === code)));
     const folders = Object.keys(staged);
     log(folders.length > 0 ? `staged ${rev ?? "new metadata"} for ${folders.join(", ")}; no index changed` : "nothing to stage");
-    return { ...result, rev, staged: { version, packs: staged, languages: stagedLanguages } };
+    return { ...result, rev, staged: { version, notes: releaseNotes, packs: staged, languages: stagedLanguages } };
   }
   await writeIndexes({ store, signingKey, now, read: { legacy, current, record, addons }, packs: { ...live, ...entries }, languages: named });
   log(rev ? `index.json now at ${rev} for ${result.changed.join(", ")}` : "the indexes brought up to date");

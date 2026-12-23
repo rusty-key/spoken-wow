@@ -640,6 +640,44 @@ test("automatic notes keep full counts when the channel's text limit trims detai
   assert.match(notes, /\d+ more changes included in the counts above\.$/);
 });
 
+test("automatic notes count each quests side apart and list a row they share once", async () => {
+  const store = memoryStore();
+  const sides = ["SpokenQuestsAudioAlliance_deDE", "SpokenQuestsAudioHorde_deDE"];
+  const questPacks = sides.map((folder) => ({ folder, section: "quests", lang: "deDE" }));
+  const names = "generated/npc_name_lookups.lua";
+  const sideFiles = (folder, clips) => ({
+    [`${folder}.toc`]: toc("1.0.0"),
+    [names]: 'Pack.Names = {\n\t[2] = "Thrall"\n}',
+    ...Object.fromEntries(clips.map((clip) => [`Sounds/${clip}.ogg`, clip])),
+  });
+  const built = distOf({ [sides[0]]: sideFiles(sides[0], ["1-accept"]), [sides[1]]: sideFiles(sides[1], ["2-accept", "3-accept"]) });
+  await run(store, built, { packs: questPacks, autoNotes: true });
+  const [alliance, horde] = sides.map((folder) => indexV2(store).packs[folder].notes);
+  assert.equal(alliance, horde);
+  assert.match(alliance, /### Alliance\n\n- Added voice: 1\n/);
+  assert.match(alliance, /### Horde\n\n- Added voice: 2\n/);
+  assert.equal(alliance.match(/«Thrall»/g).length, 1);
+});
+
+test("notes that cannot be generated leave the release without them", async () => {
+  const store = memoryStore();
+  const lookup = (text) => ({ [`${packs[0].folder}.toc`]: toc("1.0.0"), "Data/Sounds.lua": `pack = {\n\t[42] = { file = "42", len = 2, text = "${text}" },\n}` });
+  const old = lookup("Old");
+  await run(store, dist(old));
+  store.objects.delete(`blobs/${sha256Text(old["Data/Sounds.lua"])}`);
+  const lines = [];
+  const out = await run(store, dist(lookup("New")), { autoNotes: true, now: later, log: (line) => lines.push(line) });
+  assert.deepEqual(out.changed, [packs[0].folder]);
+  assert.equal(indexV2(store).packs[packs[0].folder].notes, undefined);
+  assert.ok(lines.some((line) => line.startsWith("no release notes: Missing published data")));
+});
+
+test("notes somebody wrote are published in place of the automatic ones", async () => {
+  const store = memoryStore();
+  await run(store, dist({ [`${packs[0].folder}.toc`]: toc("1.0.0"), "Sounds/1.ogg": "one" }), { notes: "Neue Stimmen", autoNotes: true });
+  assert.equal(indexV2(store).packs[packs[0].folder].notes, "Neue Stimmen");
+});
+
 test("a publish that finds index.json behind index-v2.json brings it up to date", async () => {
   const store = memoryStore();
   const d = dist({ "SpokenPlacesAudio_deDE.toc": "toc", "s/1.ogg": "one" });
@@ -705,6 +743,7 @@ test("a staged release carries its notes into what promoting lists", async () =>
   }, { autoNotes: true });
   const notes = out.staged.packs[stimmenFolder].notes;
   assert.match(notes, /Added voice · s\/1 «Erste Stimme»/);
+  assert.equal(out.staged.notes, notes);
   await promoting(store, out.staged);
   assert.equal(indexV2(store).packs[stimmenFolder].notes, notes);
 });
