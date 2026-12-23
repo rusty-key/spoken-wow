@@ -5,7 +5,7 @@ import { CHANNELS } from '../src/shared/api'
 import type { Catalog, JobProgress } from '../src/shared/types'
 import { describeFlavorFolder } from '../src/main/games'
 import { ManagerService, UPDATE_CHECK_MS } from '../src/main/service'
-import { loadSettings, saveState } from '../src/main/state'
+import { loadSettings, loadState, saveState } from '../src/main/state'
 import { makeGame, makeGameFolders, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer } from './helpers'
 
 let server: TestServer | null = null
@@ -212,8 +212,8 @@ describe('ManagerService', () => {
     })
 
     describe('with two games sharing one AddOns folder', () => {
-      const sharedSetup = async () => {
-        const s = await setup()
+      const sharedSetup = async (opts: Parameters<typeof setup>[0] = {}) => {
+        const s = await setup(opts)
         const other = path.join(path.dirname(s.game.root), s.game.flavorFolder === '_anniversary_' ? '_classic_era_' : '_anniversary_')
         fs.mkdirSync(path.join(other, 'Interface'), { recursive: true })
         fs.symlinkSync(s.game.addOnsPath, path.join(other, 'Interface', 'AddOns'), 'junction')
@@ -244,6 +244,38 @@ describe('ManagerService', () => {
         await svc.refreshCatalog(true)
         await svc.autoUpdate()
         expect(spokenJobs(sent)).toHaveLength(0)
+      })
+
+      it.each([
+        ['install of another version', '3.4.0', false],
+        ['repair of the same version', '3.5.0', true],
+        ['removal', '3.4.0', false]
+      ])('after an %s on the other game, a picked %s stays picked: %s', async (what, picked, stays) => {
+        const { svc, game, sent, data, second } = await sharedSetup()
+        await svc.refreshCatalog(true)
+        if (what.startsWith('repair')) write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
+        saveState(data, {
+          version: 1,
+          manualGames: [],
+          hiddenGames: [],
+          installs: { [second.id]: { spoken: { version: picked, folders: ['Spoken'], installedAt: '', tag: `spoken/v${picked}`, pinned: true } } }
+        })
+        const job = what === 'removal' ? svc.uninstall(game.id, 'spoken') : svc.install(game.id, 'spoken', { repair: what.startsWith('repair') })
+        expect((await waitFor(sent, job)).phase).toBe('done')
+        await vi.waitFor(() => expect(loadState(data).installs[second.id]!.spoken!.pinned === true).toBe(stays))
+      })
+
+      it('queues nothing while the player installs through the other game', async () => {
+        let open!: () => void
+        const gate = new Promise<void>((resolve) => (open = resolve))
+        const { svc, sent, second } = await sharedSetup({ gate })
+        await svc.refreshCatalog(true)
+        const mine = svc.install(second.id, 'spoken', { version: '3.5.0' })
+        svc.setSettings({ autoUpdateContent: true })
+        await svc.autoUpdate()
+        open()
+        expect((await waitFor(sent, mine)).phase).toBe('done')
+        expect(new Set(spokenJobs(sent).map((j) => j.jobId))).toEqual(new Set([mine]))
       })
     })
 

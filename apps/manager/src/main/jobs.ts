@@ -97,6 +97,11 @@ export class JobManager {
     return [...this.jobs.values()].filter((j) => j.state !== 'finished').map((j) => j.id)
   }
 
+  /** Whether a job for this product waits or runs on the lane, whichever game asked for it. */
+  busy(lane: string, productId: string): boolean {
+    return [...this.jobs.values()].some((j) => j.state !== 'finished' && j.lane === lane && j.spec.productId === productId)
+  }
+
   private publish(job: Job, phase: JobProgress['phase'], message?: string): void {
     this.emit(job, {
       jobId: job.id,

@@ -66,10 +66,12 @@ export async function isLinked(p: string): Promise<boolean> {
  * developer's work. A link to anywhere else is a player keeping their addons on another drive or share.
  */
 export async function isLinkedCheckout(addOnsPath: string): Promise<boolean> {
-  if (!(await isLinked(addOnsPath)) && !(await isLinked(path.dirname(addOnsPath)))) return false
+  // Resolved from the link itself: AddOns may not exist yet in a linked Interface, and an install would create it there.
+  const link = (await isLinked(addOnsPath)) ? addOnsPath : path.dirname(addOnsPath)
+  if (!(await isLinked(link))) return false
   let dir: string
   try {
-    dir = await fs.promises.realpath(addOnsPath)
+    dir = await fs.promises.realpath(link)
   } catch {
     return false // a link to a folder that is gone: there is nothing to overwrite
   }
