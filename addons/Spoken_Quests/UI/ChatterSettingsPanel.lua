@@ -34,10 +34,9 @@ function ChatterSettingsPanel:Setup()
     -- Switched on or off from Spoken's page while this one was hidden: drawn again for it.
     Spoken:RegisterCallback("PART_SWITCHED", function(part) if part == "chatter" then layout:Refresh() end end)
 
-    scroller:SetContentHeight(layout:Height() + 40)
     panel.content = content
 
-    layout:Refresh()
+    Redraw()
     self.page = Spoken:AddSettingsPage(panel, L.OPT_CHATTER_PAGE_TITLE, 5.5, layout, scroller)
     self.panel = panel
 end

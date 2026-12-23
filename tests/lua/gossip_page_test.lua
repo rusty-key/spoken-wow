@@ -169,11 +169,8 @@ forgetMuted.scripts.OnClick(forgetMuted)
 Expect("Unmute All clears the lines too", next(VO.Addon:MutedLines()), nil)
 
 -- The list gives a line one row, so what it is named by must be one short line.
-local realPrint = _G.print
-_G.print = function() end
-VO.Addon:ToggleLineMuted({ event = VO.Enums.SoundEvent.QuestAccept, questID = 33, title = "Wolves",
-    text = "First.\n\nSecond. " .. string.rep("\208\150", 200) })
-_G.print = realPrint
+H.Quiet(function() VO.Addon:ToggleLineMuted({ event = VO.Enums.SoundEvent.QuestAccept, questID = 33, title = "Wolves",
+    text = "First.\n\nSecond. " .. string.rep("\208\150", 200) }) end)
 local named = VO.Addon:MutedLines()["q33:accept"]
 Expect("a muted quest line is named on one line", string.sub(named, 1, 23), "Wolves: First. Second. ")
 Expect("...cut short, between characters",

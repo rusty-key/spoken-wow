@@ -1,26 +1,22 @@
 setfenv(1, VoiceOver)
 
--- The Muted NPCs and Lines section, on both the Gossip and the World Chatter page: one mute covers
--- both parts, and a muted NPC never plays on its own again, so this is where it is unmuted.
+-- On both the Gossip and the World Chatter page, because one mute covers both parts.
 
 MutedList = {}
 
 local ROW = 26
 
+local function ByName(a, b) return a < b end
+
 local function Entries()
     local entries = {}
     local function Collect(list, unmute, done)
-        local first = #entries + 1
-        for key, name in pairs(list) do
-            table.insert(entries, { key = key, name = name, unmute = unmute, done = done, group = first })
+        for key, name in Utils:Ordered(list, ByName) do
+            table.insert(entries, { key = key, name = name, unmute = unmute, done = done })
         end
     end
     Collect(Addon:MutedNPCs(), Addon.SetNPCMutedKey, L.UNMUTE_NPC_DONE)
     Collect(Addon:MutedLines(), Addon.SetLineMutedKey, L.UNMUTE_LINE_DONE)
-    table.sort(entries, function(a, b)
-        if a.group ~= b.group then return a.group < b.group end
-        return a.name < b.name
-    end)
     return entries
 end
 

@@ -89,13 +89,10 @@ function GossipSettingsPanel:Setup()
     -- Switched on or off from Spoken's page while this one was hidden: drawn again for it.
     Spoken:RegisterCallback("PART_SWITCHED", function(part) if part == "gossip" then layout:Refresh() end end)
 
-    -- Derived rather than written down: a hardcoded height is a number nobody updates
-    -- when a row is added, and the failure it produces is a section you cannot reach.
-    scroller:SetContentHeight(layout:Height() + 40)
     panel.content = content
 
     -- Under Spoken's own entry, beside the other parts' pages.
-    layout:Refresh()
+    Redraw()
     self.page = Spoken:AddSettingsPage(panel, L.OPT_GOSSIP_PAGE_TITLE, 2, layout, scroller)
     self.panel = panel
 end

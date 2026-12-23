@@ -248,4 +248,12 @@ function M.CaptionStory()
     return story and (story.kind .. " " .. story.id) or "none"
 end
 
+--- Runs `run` with the addons' chat lines dropped.
+function M.Quiet(run)
+    local before = _G.print
+    _G.print = function() end
+    run()
+    _G.print = before
+end
+
 return M

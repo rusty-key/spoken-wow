@@ -74,10 +74,7 @@ Expect("a repeatable quest's reward does not replay automatically", S:GetQueueSi
 global.SkipHeardQuestLines = false
 A:QUEST_COMPLETE()
 local reward = S:GetCurrent()
-local print = _G.print
-_G.print = function() end
-A:ToggleLineMuted(reward)
-_G.print = print
+H.Quiet(function() A:ToggleLineMuted(reward) end)
 Expect("muting a quest line stops it", S:GetCurrent(), nil)
 A:QUEST_COMPLETE()
 Expect("a muted reward does not autoplay", S:GetQueueSize(), 0)

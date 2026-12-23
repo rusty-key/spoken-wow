@@ -168,9 +168,13 @@ function Addon:SetSkipsHeardQuestLines(on)
     if DialogPlayButton and DialogPlayButton.Refresh then DialogPlayButton:Refresh() end
 end
 
+--- Why a quest line does not read itself: "muted", "heard", or nil when it does.
 function Addon:SkipsQuestLine(event, questID)
-    return self:IsLineMuted({ event = event, questID = questID })
-        or self:SkipsHeardQuestLines() and self:HasHeardQuestLine(event, questID)
+    if self:IsLineMuted({ event = event, questID = questID }) then
+        return "muted"
+    elseif self:SkipsHeardQuestLines() and self:HasHeardQuestLine(event, questID) then
+        return "heard"
+    end
 end
 
 function Addon:HasHeardQuestLine(event, questID)
@@ -543,10 +547,9 @@ function Addon:WhyHeld(event)
         local quest = QUEST_EVENTS[event]
         local questID = ResolveQuestID(quest.source, CurrentQuestID(), QuestTitle(),
             Utils:GetNPCName() or "", quest.text(), true)
-        if self:IsLineMuted({ event = quest.sound, questID = questID }) then
-            return L.OPT_MUTED_TIP
-        elseif self:SkipsQuestLine(quest.sound, questID) then
-            return L.OPT_HEARD_QUEST_LINE
+        local skipped = self:SkipsQuestLine(quest.sound, questID)
+        if skipped then
+            return skipped == "muted" and L.OPT_MUTED_TIP or L.OPT_HEARD_QUEST_LINE
         end
     end
 end
@@ -1561,9 +1564,10 @@ function ResolveQuestID(source, questID, questTitle, targetName, questText, quie
 end
 
 local function QueueRead(soundData, manual)
-    if not manual and Addon:SkipsQuestLine(soundData.event, soundData.questID) then
+    local skipped = not manual and Addon:SkipsQuestLine(soundData.event, soundData.questID)
+    if skipped then
         Debug:Record("quest-heard", format("Not reading quest %d: its %s %s", soundData.questID,
-            QuestMoment(soundData.event), Addon:IsLineMuted(soundData) and "is muted" or "was heard on this account"))
+            QuestMoment(soundData.event), skipped == "muted" and "is muted" or "was heard on this account"))
         if Spoken and Spoken.EndMuteGameDialogueAhead then Spoken:EndMuteGameDialogueAhead() end
         return
     end
@@ -1770,8 +1774,7 @@ function Addon:SharesMutes()
     return self.db.global.ShareMutes == true
 end
 
---- Brings this character's lists in line with Mutes Apply To: moved into the account's when it is
---- All Characters, copied back when it is This Character, so switching never unmutes anything here.
+--- Moves this character's lists to where Mutes Apply To keeps them, so switching unmutes nothing here.
 --- Runs on every read because each character is behind the choice until it next logs in, and Forever
 --- can change db.char after OnInitialize.
 local function SettleMutes(db, shared)
@@ -1818,8 +1821,8 @@ function Addon:IsNPCMuted(guid)
     return guid ~= nil and self:MutedNPCs()[SpeakerKey(guid)] ~= nil
 end
 
--- A line of its own whoever says it: several beggars share one line and one recording. A quest's is
--- its offer, progress or reward. Nil for a line that cannot be told again.
+-- The speaker is left out: several beggars share one line and one recording. Nil for a line that
+-- cannot be told again.
 local function LineKey(clip)
     local event = clip.event
     if event == Enums.SoundEvent.NPCChatter or event == Enums.SoundEvent.QuestFollowup then
@@ -1882,46 +1885,44 @@ function Addon:GossipSay(text)
     print("|cFF00CCFFSpoken Gossip:|r " .. text)
 end
 
---- What a mute says in chat: it covers more than Gossip, so not under Gossip's name.
+--- Not under Gossip's name: a mute covers more than Gossip.
 function Addon:MuteSay(text)
     print("|cFF00CCFFSpoken:|r " .. text)
 end
 
---- An open window shows Listen and the toggle by the mutes, and an open Playback History its buttons.
 function Addon:MutesChanged()
     if DialogPlayButton then DialogPlayButton:Refresh() end
     if Spoken and Spoken.RefreshHistory then Spoken:RefreshHistory() end
 end
 
-local function RemoveQueued(matches)
-    for _, clip in ipairs(Player:Queued()) do
-        if matches(clip) then
-            Player:Remove(clip)
+--- `name` nil unmutes. `covers` says which waiting clips the mute silences.
+local function SetMuted(self, list, key, name, covers)
+    Muted(self, list)[key] = name
+    if name then
+        for _, clip in ipairs(Player:Queued()) do
+            if covers(clip) then
+                Player:Remove(clip)
+            end
         end
     end
+    self:MutesChanged()
 end
 
 --- Mute or restore by the list's key, which the settings page holds where no GUID is at hand.
 --- The name is kept for that list; the key alone names no one.
 function Addon:SetNPCMutedKey(key, name, muted)
-    self:MutedNPCs()[key] = muted and (name or "NPC") or nil
-    if muted then
-        RemoveQueued(function(clip) return self:CanMuteSpeaker(clip) and SpeakerKey(clip.unitGUID) == key end)
-    end
-    self:MutesChanged()
+    SetMuted(self, MUTED_NPCS, key, muted and (name or "NPC") or nil,
+        function(clip) return self:CanMuteSpeaker(clip) and SpeakerKey(clip.unitGUID) == key end)
 end
 
 function Addon:SetLineMutedKey(key, words, muted)
-    self:MutedLines()[key] = muted and words or nil
-    if muted then
-        RemoveQueued(function(clip) return LineKey(clip) == key end)
-    end
-    self:MutesChanged()
+    SetMuted(self, MUTED_LINES, key, muted and words or nil,
+        function(clip) return LineKey(clip) == key end)
 end
 
 function Addon:ToggleNPCMuted(guid, name)
     local muted = not self:IsNPCMuted(guid)
-    self:SetNPCMuted(guid, name, muted)
+    self:SetNPCMutedKey(SpeakerKey(guid), name, muted)
     self:MuteSay(format(muted and L.MUTE_NPC_DONE or L.UNMUTE_NPC_DONE, name or "NPC"))
 end
 
@@ -1947,7 +1948,6 @@ function Addon:ToggleLineMuted(clip)
     self:MuteSay(muted and L.MUTE_LINE_DONE or L.UNMUTE_LINE_DONE)
 end
 
---- `/spq mute`.
 function Addon:ToggleTargetMuted()
     local guid = UnitExists("target") and NotSecret(UnitGUID("target"))
     if not (guid and Utils:GetCreatureIDFromGUID(guid)) then
@@ -1955,10 +1955,6 @@ function Addon:ToggleTargetMuted()
         return
     end
     self:ToggleNPCMuted(guid, NotSecret(UnitName("target")))
-end
-
-function Addon:SetNPCMuted(guid, name, muted)
-    self:SetNPCMutedKey(SpeakerKey(guid), name, muted)
 end
 
 function Addon:ForgetMutes()

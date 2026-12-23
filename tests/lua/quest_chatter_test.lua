@@ -261,12 +261,6 @@ Expect("on a client in another language not even an NPC with a single line is to
 
 ---------------------------------------------------------------- muted
 local realUnitGUID, realUnitExists = _G.UnitGUID, _G.UnitExists
-local function Quiet(run)
-    local before = _G.print
-    _G.print = function() end
-    run()
-    _G.print = before
-end
 local function HistoryButton(label)
     _G.SpokenEnv.History:Show()
     for _, button in ipairs(_G.SpokenEnv.History.rows[1].buttons) do
@@ -277,7 +271,7 @@ Reset()
 Say("I sense evil brewing. . . .", SPEAKER_GUID)
 local muteLine = HistoryButton(VO.L.HISTORY_MUTE_LINE)
 Expect("Playback History offers to mute a chat line", muteLine ~= nil, true)
-Quiet(function() muteLine:GetScript("OnClick")(muteLine) end)
+H.Quiet(function() muteLine:GetScript("OnClick")(muteLine) end)
 Expect("...which stops it", Spoken:GetCurrent(), nil)
 Expect("...and offers to unmute it", HistoryButton(VO.L.HISTORY_UNMUTE_LINE) ~= nil, true)
 stub.Advance(121)
@@ -294,7 +288,7 @@ VO.Addon:ForgetMutes()
 Reset()
 Say("I sense evil brewing. . . .", nil)
 local muteNPC = HistoryButton(VO.L.HISTORY_MUTE_NPC)
-Quiet(function() muteNPC:GetScript("OnClick")(muteNPC) end)
+H.Quiet(function() muteNPC:GetScript("OnClick")(muteNPC) end)
 Reset()
 Say("Welcome, Tester!", nil)
 Expect("Mute NPC silences all their lines, heard with no GUID", Keys(), "")
@@ -306,12 +300,12 @@ VO.Addon:ForgetMutes()
 local spawn = "Creature-0-5250-0-1-600-0000000007"
 _G.UnitExists = function(unit) return unit == "target" end
 _G.UnitGUID = function(unit) return unit == "target" and spawn or realUnitGUID(unit) end
-Quiet(function() VO.Addon:ToggleTargetMuted() end)
+H.Quiet(function() VO.Addon:ToggleTargetMuted() end)
 Expect("/spq mute mutes the target", VO.Addon:MutedNPCs()[SPEAKER] ~= nil, true)
-Quiet(function() VO.Addon:ToggleTargetMuted() end)
+H.Quiet(function() VO.Addon:ToggleTargetMuted() end)
 Expect("...and again unmutes it", VO.Addon:MutedNPCs()[SPEAKER], nil)
 _G.UnitExists = function() return false end
-Quiet(function() VO.Addon:ToggleTargetMuted() end)
+H.Quiet(function() VO.Addon:ToggleTargetMuted() end)
 Expect("...and with no target mutes nobody", next(VO.Addon:MutedNPCs()), nil)
 _G.UnitGUID, _G.UnitExists = realUnitGUID, realUnitExists
 
