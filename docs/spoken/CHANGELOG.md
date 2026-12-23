@@ -7,6 +7,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Mute any NPC, or any single line, repeatable quests included,** with the new buttons in Playback
   History (/sp history), or target an NPC and type /spq mute.
   *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's settings list the NPCs you muted again,** each with Unmute.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Choose whether mutes apply to this character or all of them,** under Muted NPCs and Lines on the
   Gossip and World Chatter pages. NPCs whose greetings you muted now skip World Chatter too.
   *([rusty-key](https://github.com/rusty-key))*

@@ -127,6 +127,8 @@ local function Unmutes()
     return shown
 end
 Expect("each muted NPC has its own Unmute", #Unmutes(), 2)
+-- The client draws nothing anchored inside a frame with no height.
+Expect("...in a list as tall as its rows", list:GetHeight(), 2 * 26)
 local first = Unmutes()[1]
 first.scripts.OnClick(first)
 Expect("...which unmutes that NPC alone", #Unmutes(), 1)
