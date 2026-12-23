@@ -34,7 +34,7 @@ function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): Sam
     slotDesigns: async () => [],
     lines: async () => LINES,
     shaper: async (_lang, _settings, direction) => (l) => `${direction ? `${direction} ` : ""}[gruff] ${l.text}`,
-    settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 }, seedStrategy: "npc" }) as never,
+    settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 } }) as never,
     override: async () => null,
     speak: vi.fn(async ({ text }) => ({
       ok: true as const,
@@ -80,7 +80,7 @@ describe("sampleDesign", () => {
     await sampleDesign(input, d);
     expect(override).toHaveBeenCalledWith("enUS", DESIGN.slot);
     const [call] = vi.mocked(d.speak).mock.calls[0];
-    expect(call.settings).toMatchObject({ modelId: "eleven_multilingual_v2", voiceSettings: { stability: 0.8 }, seedStrategy: "npc" });
+    expect(call.settings).toMatchObject({ modelId: "eleven_multilingual_v2", voiceSettings: { stability: 0.8 } });
     expect(vi.mocked(d.replace).mock.calls[0][3]).toEqual({ model: "eleven_multilingual_v2", settings: { stability: 0.8, similarity_boost: 0.5, style: 0, use_speaker_boost: false } });
   });
 

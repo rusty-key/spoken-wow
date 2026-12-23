@@ -312,7 +312,7 @@ def build_tables(corpus: dict, ignored=()) -> dict:
             if kind not in gossip_by_id:
                 continue
             text = escape_lua_string(line["originalText"])
-            # Keep the lookup key on the original line even if the recording uses an alias.
+            # From the file, not the id: a voice recorded under an alias has the alias's name.
             _, digest = split_player_gender_prefix(line["fileName"])
             own = gossip_hash_from_line_id(base_id)
             if line.get("npcBody") and kind == "creature":

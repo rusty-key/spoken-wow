@@ -16,6 +16,7 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     install       dist/<module> -> WoW AddOns               per release
 """
 import argparse
+import os
 
 from tts_cli.build import (DEFAULT_ADDONS_DIR, DEFAULT_DIST_DIR,
                            DEFAULT_MODULE_NAME, build_module, install_module)
@@ -23,7 +24,7 @@ from tts_cli.corpus import DEFAULT_CORPUS_PATH, load_corpus
 from tts_cli.factions import (DEFAULT_FACTIONS_PATH, PACKS, load_sides, pack_stems,
                               pack_title)
 from tts_cli.gossip_text import DEFAULT_ALIASES_PATH, load_aliases
-from tts_cli.ignores import DEFAULT_IGNORED_PATH, DEFAULT_OVERRIDES_PATH, load_pack_ignored
+from tts_cli.ignores import BASE_LANG, DEFAULT_OVERRIDES_PATH, ignored_path, load_pack_ignored
 from tts_cli.locale_text import load_locale_text
 from tts_cli.store import DEFAULT_STORE_DIR
 
@@ -58,8 +59,9 @@ subparsers.add_parser(
          "by body. Needs MySQL and DATABASE_URL.")
 ign = subparsers.add_parser(
     "export-ignores",
-    help="line_ignore -> corpus/ignored.json, which build reads.")
-ign.add_argument("--ignored", default=DEFAULT_IGNORED_PATH)
+    help="line_ignore -> one language's ignore list, which its build reads.")
+ign.add_argument("--lang", default=BASE_LANG)
+ign.add_argument("--ignored", default=None, help="default: corpus/ignored.json, or build/quests/<lang>/ignored.json")
 ign.add_argument("--check", action="store_true",
                  help="Compare instead of writing; exits 1 if they differ.")
 
@@ -103,7 +105,7 @@ bld.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
 bld.add_argument("--dist", default=DEFAULT_DIST_DIR)
 bld.add_argument("--module", default=DEFAULT_MODULE_NAME)
 bld.add_argument("--version", default="1.0.1")
-bld.add_argument("--ignored", default=DEFAULT_IGNORED_PATH)
+bld.add_argument("--ignored", default=None, help="default: --language's export-ignores list")
 bld.add_argument("--overrides", default=DEFAULT_OVERRIDES_PATH,
                  help="the Compendium's hand corrections: a quest they remove ships no audio")
 bld.add_argument("--pack", default="all", choices=PACKS,
@@ -177,7 +179,9 @@ elif args.mode == "import-npc-bodies":
 
 elif args.mode == "export-ignores":
     from tts_cli.corpus_db import export_ignores
-    if not export_ignores(args.ignored, check=args.check) and args.check:
+    path = args.ignored or ignored_path(args.lang)
+    team = os.environ.get("SPOKEN_RELEASE_TEAM") or None
+    if not export_ignores(path, args.lang, team, check=args.check) and args.check:
         raise SystemExit(1)
 
 elif args.mode == "export-corpus":
@@ -206,6 +210,13 @@ elif args.mode == "export-chatter-lines":
     print(f"wrote {lines} lines across {speakers} speakers")
 
 elif args.mode == "build":
+    language = args.language or BASE_LANG
+    ignored = args.ignored or ignored_path(language)
+    # English's list is committed, but another language's is written only by its export: with
+    # none, the build would leave out nothing at all, not even the lines ignored everywhere.
+    if not args.ignored and language != BASE_LANG and not os.path.isfile(ignored):
+        raise SystemExit(f"no {args.language} ignore list at {ignored} -- run: "
+                         f"cli-main.py export-ignores --lang {args.language}")
     def toc_extra(pair):
         key, sep, value = pair.partition("=")
         if not sep or not key.startswith("X-") or "\n" in value:
@@ -237,7 +248,7 @@ elif args.mode == "build":
         pack_stems(corpus, load_sides(args.factions), args.pack, aliases)
     report = build_module(corpus, args.store, args.dist,
                           args.module, args.version, progress=True,
-                          ignored=load_pack_ignored(corpus, args.ignored, args.overrides),
+                          ignored=load_pack_ignored(corpus, ignored, args.overrides),
                           include=include,
                           title=args.module_title or pack_title(args.pack),
                           language=args.language, locale_text=locale_text,

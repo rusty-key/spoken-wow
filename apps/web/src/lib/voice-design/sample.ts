@@ -96,7 +96,7 @@ export const VOICING: VoicingDeps = {
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
   override: readSampleSettings,
   speak: ({ text, voiceId, lang, apiKey, settings }) =>
-    elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
+    elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, dialogue: false }),
   keepAudio: keepDesignAudio,
   lock: withDesignLock,
 };

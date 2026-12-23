@@ -66,7 +66,6 @@ once-per settings hold back only the greeting an NPC opens with. The page is lab
 option picked.
 
 After a pack update and reload, Listen and automatic playback use the updated recording.
-Listen can replay an already-heard greeting even when Read Greetings limits automatic playback.
 
 ## Settings
 

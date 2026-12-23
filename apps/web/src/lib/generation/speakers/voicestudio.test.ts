@@ -44,7 +44,6 @@ const speakTo = (fetchImpl: unknown, texts: string[]) =>
   voiceStudioSpeaker(SERVICE, asFetch(fetchImpl)).speak({
     turns: texts.map((text) => ({ text, voiceId: "profile-id" })),
     lang: "enUS",
-    seed: null,
     dialogue: texts.length > 1,
   });
 
@@ -138,7 +137,6 @@ describe("VoiceStudio speaker", () => {
     const result = await speaker.speak({
       turns: [{ text: "Hello.", voiceId: "profile-id", instructions: "[warm]" }],
       lang: "enUS",
-      seed: null,
       dialogue: false,
     });
 
@@ -169,7 +167,6 @@ describe("VoiceStudio speaker", () => {
     const result = await speaker.speak({
       turns: [{ text: "Gnomeregan está cerca.", voiceId: "profile-id" }],
       lang: "esMX",
-      seed: null,
       dialogue: false,
     });
 

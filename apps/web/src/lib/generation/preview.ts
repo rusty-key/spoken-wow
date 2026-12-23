@@ -302,9 +302,6 @@ export async function renderPreview(
       text: spoken,
       modelId: config.modelId,
       voiceSettings: config.voiceSettings,
-      // No seed. A preview is a question about phonemes, and pinning it to an NPC's draw
-      // would tie the answer to whichever NPC happened to say the sample sentence.
-      seed: null,
     },
     options,
   );

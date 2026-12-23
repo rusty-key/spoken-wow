@@ -10,10 +10,12 @@ import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
+import { matchesClient } from "@/lib/contributions/client";
+import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
-import { aiAllowedIn } from "@/lib/teams/kind";
+import { aiAllowedIn, canHere } from "@/lib/teams/kind";
 import { uiText } from "@/lib/ui-text";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -25,33 +27,61 @@ export const dynamic = "force-dynamic";
 /**
  * Every NPC and who it is, and the types an NPC can be with the voice each is read by. An answer
  * here holds in every language, so it is the global admin's alone. Whoever configures the page's
- * language reads the NPCs and sets their directions in that language.
+ * language reads the NPCs and sets their directions in that language, and its text maintainers
+ * name them in it.
  */
 export default async function Page({
   params,
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
   const session = await currentSession();
   if (!session || !(await aiAllowedIn(lang))) notFound();
   const admin = isAdmin(session.user.role);
+  const viewer = await viewerOf(session);
   // English's own direction is the global one, which only the admin sets.
-  const ownDirections = lang !== BASE_LANG && can(await viewerOf(session), "configure", lang);
-  if (!admin && !ownDirections) notFound();
+  const ownDirections = lang !== BASE_LANG && can(viewer, "configure", lang);
+  const renames = await canHere(viewer, "text", lang);
+  if (!admin && !ownDirections && !renames) notFound();
 
-  const tab = admin && (await searchParams).tab === "types" ? "types" : "npcs";
+  const search = await searchParams;
+  const param = (name: string) => {
+    const value = search[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const tab = admin && search.tab === "types" ? "types" : "npcs";
   const npcs = tab === "npcs";
   const [t, roster, resolutions, bodies, languageDirections] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
-    npcs ? listResolutions() : [],
+    // English names are only read to match a search against.
+    npcs ? listResolutions(lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
     npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
   ]);
+  const all = resolutions.map((row) => {
+    const summary = summaryFromResolution(row, roster);
+    return {
+    ...summary,
+    client: row.build ? clientOf(row.build).family : null,
+    bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
+    direction: row.direction ?? null,
+    languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
+    englishName: row.englishName ?? null,
+    nameState: nameStateOf(summary, lang),
+    };
+  });
+  // A maintainer who is not the admin comes here for the names their language still lacks.
+  const defaultName = renames && !admin ? "other" : "all";
+  const filters = filtersOf(param, defaultName);
+  const view = pageOfNpcs(all, roster, filters);
+  const inBin = all.filter((row) => matchesClient(row.client, filters.client));
+  // Decided over every NPC, not the page shown, so the column does not come and go with paging.
+  const anyDirection = all.some((row) => row.direction);
 
   return (
     <main className="pt-6 pb-24">
@@ -60,6 +90,7 @@ export default async function Page({
         <p className="text-muted-foreground mt-1 mb-5 text-sm">
           {admin ? t.npc.introAdmin : t.npc.intro}
           {ownDirections ? ` ${t.npc.introOwnDirections}` : null}
+          {renames && !admin ? ` ${t.npc.introNames}` : null}
         </p>
       </Contained>
       <Wide>
@@ -77,16 +108,17 @@ export default async function Page({
           <TypesEditor initial={roster.data} />
         ) : (
           <NpcEditor
-            initial={resolutions.map((row) => ({
-              ...summaryFromResolution(row, roster),
-              // The client whose guess filed the NPC; none for one only the extract names.
-              client: row.build ? clientOf(row.build).family : null,
-              bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
-              direction: row.direction ?? null,
-              languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
-            }))}
+            initial={view.rows}
+            total={view.total}
+            all={all.length}
+            page={view.page}
+            pages={view.pages}
+            unnamed={inBin.filter((row) => row.nameState === "other").length}
+            anyDirection={anyDirection}
+            defaultName={defaultName}
             roster={roster.data}
             readOnly={!admin}
+            renames={renames}
             ownDirections={ownDirections}
           />
         )}

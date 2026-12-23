@@ -97,7 +97,8 @@ app. A job spends credits, so a collaborator reads the report and queues the fil
 
 **Ignored lines** (`line_ignore`) are keyed on `lineId`, not on the file, because a dead line
 can share a file with a live one. `make quests-export-ignores` writes `corpus/ignored.json`
-for the pack build.
+for the English pack build. With `LOCALE` it writes `build/quests/<lang>/ignored.json`, which adds
+that language's own ignores and which its pack build requires.
 
 **Stage directions:** a capitalised `<…>` span is read by the narrator. A lowercase one is a
 sound the NPC makes. ElevenLabs and fish.audio receive it as an audio tag; VoiceStudio receives

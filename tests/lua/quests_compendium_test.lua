@@ -1131,6 +1131,23 @@ do
     acceptPlay.scripts.OnClick(acceptPlay)
     Expect("...and Play plays that wording", Spoken:GetNowPlaying() and Spoken:GetNowPlaying().fileName, "7-accept-w1")
     Spoken:StopAll()
+    testPack.SoundLengthLookupByFileName["7-accept-w1"] = nil
+    Tab:Refresh()
+    Expect("another wording's audio cannot enable Play for this one", acceptPlay:IsEnabled(), false)
+    testPack.SoundLengthLookupByFileName["7-accept-w1"], testPack.SoundLengthLookupByFileName["7-accept"] = 2, nil
+    Tab:Refresh()
+    Expect("the matching wording alone enables Play", acceptPlay:IsEnabled(), true)
+    -- A British client keeps what it showed, and Spoken reads it as English.
+    SpokenQuestsText[KOBOLDS].accept = acceptWords
+    stub.SetLocale("enGB")
+    stub.world.questID = KOBOLDS
+    Tab:Keep("accept", "Back again.")
+    stub.world.questID = shownQuest
+    Tab:Refresh()
+    Expect("a British client's kept wording enables its Play", acceptPlay:IsEnabled(), true)
+    VO.Addon.db.global.CompendiumText.enGB = nil
+    stub.SetLocale("enUS")
+    testPack.SoundLengthLookupByFileName["7-accept"] = 2
     testPack.TextByFileName, testPack.QuestWordingLookup = nil, nil
     testPack.SoundLengthLookupByFileName["7-accept-w1"] = nil
     SpokenQuestsText[KOBOLDS].accept = acceptWords
@@ -1190,9 +1207,13 @@ do
     Expect("...each quest's voice asked once, not again on a refresh", asked < 20, true)
     local order = VO.Language.ResolutionOrder
     VO.Language.ResolutionOrder = function() return { "deDE" } end
+    local fill, filled = VO.Utils.FillPlayerTokens, 0
+    VO.Utils.FillPlayerTokens = function(...) filled = filled + 1; return fill(...) end
     asked = 0
     Tab:Refresh()
     Expect("...and again once the voice language changes", asked > 100, true)
+    Expect("...without filling every quest's text for a pack with no variants", filled < 20, true)
+    VO.Utils.FillPlayerTokens = fill
     VO.Language.ResolutionOrder = order
     VO.DataModules.PrepareSound = prepare
     Tab:Refresh()
@@ -1613,6 +1634,89 @@ do
     Expect("...its parts' headings white, its words light, fading into the backdrop's colour",
         table.concat(page.body.headInk, " ") .. " | " .. table.concat(page.body.ink, " ") .. " | "
         .. table.concat(page.body.fadeSource.colors.TOP, " "), "1 1 1 | 0.9 0.9 0.9 | 0.094 0.082 0.069")
+end
+
+-- Onu was completed before any pack voiced his hand-in. Keep the same history across pack updates.
+do
+    local ONU = 948
+    completed[ONU] = true
+    stub.SetLocale("esMX")
+    VO.Addon.db.global.Compendium.VoicedOnly = true
+    VO.Addon.db.global.CompendiumText.esMX = { [ONU] = { complete = { text = "Palabras de Onu.", sex = 2 } } }
+
+    local function Reload(version, pack)
+        stub.ResetTimers()
+        stub.ResetSound()
+        stub.SetAddOns({ { folder = "Alliance", meta = { ["X-SpokenQuests-DataModule-Version"] = "1",
+            ["X-SpokenQuests-Language"] = "esMX", Version = version, Title = "Alliance" } } })
+        VO = stub.LoadQuests(QUESTS, SPOKEN)
+        VO.Addon:OnInitialize()
+        pack.GetSoundPath = function(_, name) return version .. "\\" .. name .. ".ogg" end
+        VO.DataModules:Register("Alliance", pack)
+        assert(loadfile(QUESTS .. "UI/QuestsTab.lua"))("Spoken_Quests", {})
+        Spoken, Tab, L = _G.Spoken, VO.QuestsTab, VO.L
+        Tab:Setup()
+        Tab:Open(ONU)
+        panel, page = Tab.panel, Tab.panel.page
+    end
+
+    local function Ancient(words)
+        return {
+            NPCIDLookupByQuestID = { [ONU] = 3583 },
+            QuestFileLookupByNPCID = { ["948-complete"] = { [3616] = "948-complete-ancient" } },
+            SoundLengthLookupByFileName = { ["948-complete-ancient"] = 2 },
+            TextByFileName = { ["948-complete-ancient"] = words },
+        }
+    end
+
+    local function Play(heading)
+        local button = PartButton(heading, "play")
+        if button:IsEnabled() then button.scripts.OnClick(button) end
+        Spoken:StopAll()
+        return stub.world.played[1]
+    end
+
+    Reload("1.0.0", { SoundLengthLookupByFileName = {} })
+    Expect("a completed quest without a recording has a disabled Play",
+        PartButton(L.QUEST_PART_COMPLETE, "play"):IsEnabled(), false)
+    Expect("...and is hidden by Voiced Only", Has(Shown(), "Onu"), false)
+    Reload("1.1.0", Ancient("La voz de Onu."))
+    Expect("a new hand-in recording shows the quest under Voiced Only", Has(Shown(), "Onu"), true)
+    Expect("...with the words from that recording", PartOf(L.QUEST_PART_COMPLETE).text, "La voz de Onu.")
+    Expect("...and Play enabled for the hand-in NPC's file", Play(L.QUEST_PART_COMPLETE),
+        [[Interface\AddOns\Alliance\1.1.0\948-complete-ancient.ogg]])
+    local shift = _G.IsShiftKeyDown
+    _G.IsShiftKeyDown = function() return true end
+    if RowFor("Onu") then Click("Onu") end
+    _G.IsShiftKeyDown = shift
+    Expect("...and shift-click queues the same hand-in", Names(), "948-complete-ancient")
+    Spoken:StopAll()
+
+    Reload("1.2.0", Ancient("Otra grabación."))
+    Expect("a replacement at a new path plays from the updated pack", Play(L.QUEST_PART_COMPLETE),
+        [[Interface\AddOns\Alliance\1.2.0\948-complete-ancient.ogg]])
+    Expect("...and replaces the displayed words", PartOf(L.QUEST_PART_COMPLETE).text, "Otra grabación.")
+    Reload("1.3.0", { SoundLengthLookupByFileName = {} })
+    Expect("removing the recording disables Play again", PartButton(L.QUEST_PART_COMPLETE, "play"):IsEnabled(), false)
+    Expect("...and leaves the original quest text intact", PartOf(L.QUEST_PART_COMPLETE).text, "Palabras de Onu.")
+    Expect("...with Voiced Only still on", VO.Addon.db.global.Compendium.VoicedOnly, true)
+    Expect("...and the quest filtered out again", Has(Shown(), "Onu"), false)
+
+    -- The English text shown before the client sees an offer cannot select a Spanish wording.
+    Reload("1.4.0", {
+        SoundLengthLookupByFileName = { ["948-accept"] = 2 },
+        QuestWordingLookup = { ["948-accept"] = {
+            ["La primera oferta."] = "948-accept", ["Una segunda vez."] = "948-accept-w1" } },
+    })
+    Expect("a quest with no local words saved plays the default offer", Play(L.QUEST_PART_ACCEPT),
+        [[Interface\AddOns\Alliance\1.4.0\948-accept.ogg]])
+    Expect("...and is listed under Voiced Only", Has(Shown(), "Onu"), true)
+    stub.world.questID = ONU
+    Tab:Keep("accept", "Una segunda vez.")
+    stub.world.questID = 0
+    Tab:Refresh()
+    Expect("learning an unvoiced wording disables Play", PartButton(L.QUEST_PART_ACCEPT, "play"):IsEnabled(), false)
+    Expect("...and removes the quest from Voiced Only", Has(Shown(), "Onu"), false)
 end
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

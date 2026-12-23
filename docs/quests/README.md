@@ -722,7 +722,7 @@ what your account has actually been charged, and every response reports its exac
 the panel sums as it runs. Until there is anything to calibrate from it shows the list rate
 as an upper bound and says so.
 
-Settings — model, stability, similarity, style, seed strategy — are global and live on
+Settings — model, stability, similarity, style — are global and live on
 `/voices`, admin-only. They override `voice/generation.json`, which stays what the Python CLI
 reads, so the two can drift; the page shows which is in force.
 
@@ -1019,7 +1019,12 @@ The pack build reads no database, so the list is exported:
 
 ```bash
 make quests-export-ignores    # database -> corpus/ignored.json; commit it
+make quests-export-ignores LOCALE=koKR   # -> build/quests/koKR/ignored.json, for koKR's pack
 ```
+
+A language's pack leaves out the lines ignored everywhere and the ones ignored in that language,
+by the language as a whole or by the team releasing it. That team is `SPOKEN_RELEASE_TEAM` when
+set, which a release sets, and otherwise the team with the language's plain packs.
 
 That file is what `tts_cli/ignores.py` reads. `build` leaves both the audio and the lookup
 entries out of the module; the takes themselves stay in the archive. **A file is only excluded when every line addressing it is ignored**, so ignoring one
@@ -1382,8 +1387,11 @@ with a moderator answer from the file, and lists every answer it kept over a dif
 A dump answer that knows only the creature's model (`model-77`) fills an NPC nobody answered
 and updates its own kind, and leaves every other answer, a player's client included: a race
 somebody named says more than a model, and replacing it would take the NPC's voice away.
-Names are per language, in `entity_name`. A moderator can rename an NPC there, in the language their
-rights are checked in (English unless the request names another), and the import leaves an
+Names are per language, in `entity_name`. On `/npcs` an admin, or a text maintainer of the page's
+language, renames an NPC in that language, English included, and the page shows each NPC's name in
+it where it has one. A name from another language is marked with that language, and Keep makes it
+the page language's own. The Name filter finds those names, and a text maintainer who is not
+the admin lands on them by default. A text maintainer sees the rest of the page read-only. The import leaves an
 edited English name alone. An accepted contribution names its quest and NPC in its own client's
 language, English included, where that language has no name yet. An NPC's English name comes only
 from English: every pack shows it where its own language has none, so a speaker written to an
@@ -2018,9 +2026,15 @@ not: the site's report page takes a line with no recording) and its Play (where 
 it) at the right on the face's middle. A creature the client has not cached
 shows the book until it has, one never cached or no one known keeps the book, and an object or
 an item shows the quest's item, else a posted notice. Shift-click on a quest's row hands its first part
-shown that a pack voices (its accept line, then its progress, then its complete line) to `Player:Enqueue`, behind
-what the queue holds, and leaves the selection and the page as they were; a line already queued
-is not queued again. The page shown with no quest chosen says so.
+shown that a pack voices (offer, progress, then hand-in) to `Player:EnqueuePrepared` behind
+what the queue holds. It leaves the selection and page as they were and skips a quest already queued.
+The page shown with no quest chosen says so.
+
+Play, shift-click and Voiced Only use the installed packs for the part's speaker and wording.
+A pack update can add, replace or remove a recording even for a quest completed years ago.
+After a reload the tab checks availability again as needed. Where a line has several wordings,
+the text the client showed picks the recording. If a translated client has only English text
+to display, the tab asks for the default recording.
 
 A zone's, city's, continent's or dungeon's page has no words of its own: its count under the title,
 and the faction's seal. Its story is on the Places tab.
