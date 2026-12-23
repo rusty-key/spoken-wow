@@ -73,6 +73,7 @@ it("sends the phrase's sentence alone, and keeps what it needs to cut it again",
   expect(sent).toHaveLength(1);
   expect(sent[0].transcript).toBe("Bring me a warrior, and hurry to the mill.");
   expect(answer.made).toMatchObject({ said: "Bring me a warrior, and hurry to the mill.", masterSha256: "master", flag: null });
+  expect(answer.made.spans).toMatchObject([{ from: 5, to: 6, words: "warrior,", start: 2.1 }]);
 
   // What was said besides the word is the take's own, and the phrase grew by what the word did.
   const master = await decode(kept.get("master")!);
@@ -90,7 +91,7 @@ it("says the article again with a word that changes it", async () => {
   const answer = await makeVariant(race, await phraseOf(race), { race: "orc", class: null }, options);
   expect(sent[0].transcript).toBe("Bring me an orc, and hurry to the mill.");
   expect(sent[0].prefix_frames).toBe(Math.round(((2 - 1.12) * RATE) / FRAME));
-  expect(answer).toMatchObject({ ok: true, made: { flag: null } });
+  expect(answer).toMatchObject({ ok: true, made: { flag: null, spans: [{ from: 4, to: 6, words: "an orc,", start: 2 }] } });
 });
 
 it("flags a word that is missing, too long, or could not be checked", async () => {

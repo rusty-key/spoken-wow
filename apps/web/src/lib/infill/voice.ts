@@ -18,13 +18,15 @@ const DEADLINE_MS = 90_000;
 
 export type Measure = { durationSec: number } & ({ blocked: string } | ({ blocked: null } & Plan));
 
+export type Said = Span & { from: number; to: number; words: string; seconds: number };
+
 export type Made = {
   /** The phrase as it is said. */
   said: string;
   masterSha256: string;
   lengthSec: number;
-  /** Each replaced span of the take, and how long the new words are. */
-  spans: (Span & { seconds: number })[];
+  /** Each replaced span of the take, its words `from` up to `to`, and the new words and how long they are. */
+  spans: Said[];
   /** Why a person should listen before it is approved, or null. */
   flag: string | null;
 };
@@ -132,7 +134,7 @@ export async function makeVariant(
       said: transcriptWith(sent, inWindow),
       masterSha256,
       lengthSec,
-      spans: spans.map((span, i) => ({ ...span, seconds: seconds[i] })),
+      spans: spans.map((span, i) => ({ ...span, from: edits[i].from, to: edits[i].to, words: words[i], seconds: seconds[i] })),
       flag: flag ?? (await heardWrong(samples.slice(from, from + Math.round(lengthSec * RATE)), reader, options, signal)),
     },
   };
