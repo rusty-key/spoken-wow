@@ -502,8 +502,8 @@ local function SubtitleLit()
     return false
 end
 local line='Hello there, traveller. The road ahead is long and the night is cold.'
--- The client leaves a button with no place, and so undrawn, when the row it is laid out in has none
--- yet, and does not place it once the row gets one. The first line must not do that.
+-- Where the row hangs from a texture with no size yet, the client never places the row's buttons,
+-- and so never draws them.
 local unplaced,laidOut=0,0
 local layOutRow=E.Actions.LayOutRow
 local function Placed(widget)

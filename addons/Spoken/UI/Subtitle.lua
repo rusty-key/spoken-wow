@@ -291,8 +291,8 @@ function Subtitle:Build()
     self.shadow:SetTexture(SHADOW)
     -- Hung from the top, so an eased height grows downward.
     self.shadow:SetPoint("TOP", frame, "TOP", 0, 0)
-    -- Sized before the buttons hang from it: the client never draws a button laid out in a row that
-    -- has no place yet, and the first line would show none.
+    -- Sized before the buttons' row hangs from it: a texture sized later places the row but not the
+    -- buttons in it, and the first line would show none.
     self.shadow:SetSize(WIDTH, 100)
     self:BuildControls()
 
