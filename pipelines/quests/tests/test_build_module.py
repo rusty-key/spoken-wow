@@ -265,16 +265,16 @@ def test_the_cli_passes_the_icon_language_and_toc_extras(tmp_path):
     assert "## X-Spoken-Team: stimmen\n## X-Spoken-TeamName: Die Stimmen\n" in toc
 
 
-def _cli_build(tmp_path, *extra):
+def _cli_build(tmp_path, *extra, corpus=None, store=None):
     import gzip
     import subprocess
     import sys
-    store = _store(tmp_path, "quests/5-accept.ogg")
-    corpus = tmp_path / "corpus.json.gz"
-    with gzip.open(corpus, "wt", encoding="utf-8") as f:
-        json.dump({"lines": [{**line, "voice": None} for line in CORPUS["lines"]]}, f)
+    store = store or _store(tmp_path, "quests/5-accept.ogg")
+    corpus_path = tmp_path / "corpus.json.gz"
+    with gzip.open(corpus_path, "wt", encoding="utf-8") as f:
+        json.dump(corpus or {"lines": [{**line, "voice": None} for line in CORPUS["lines"]]}, f)
     quests = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return subprocess.run([sys.executable, "cli-main.py", "build", "--store", store, "--corpus", str(corpus),
+    return subprocess.run([sys.executable, "cli-main.py", "build", "--store", store, "--corpus", str(corpus_path),
                            "--dist", str(tmp_path / "dist"), "--module", "Mod", "--pack", "all",
                            "--overrides", str(tmp_path / "none.lua"), *extra],
                           cwd=quests, capture_output=True, text=True)
@@ -631,33 +631,24 @@ def test_gossip_pack_ships_a_replacement_with_its_original_lookup_key(tmp_path):
 
 
 def test_spanish_gossip_pack_ships_gordos_two_replacements_under_their_recorded_names(tmp_path):
-    import gzip
-    import subprocess
-    import sys
-
     greetings = {
         "b326579-narrator-male": ("Us is busy with important things!", "esMX-76ae447aa49ace9c618cf0f173ff3161"),
         "b326582-narrator-male": ("Oh yeah. Us gots it right here.", "esMX-af430d5e6faccde04e8cf089e598a652"),
     }
     store = _store(tmp_path, *(f"gossip/{stem}{suffix}.ogg" for _, stem in greetings.values()
                                for suffix in ("", "-abomination")))
-    corpus = tmp_path / "corpus.json.gz"
-    with gzip.open(corpus, "wt", encoding="utf-8") as f:
-        json.dump({
-            "lines": [dict(CORPUS["lines"][1], npcId=10666, npcName="Gordo", voice="narrator-male",
-                           lineId=f"g:{base}", fileName=base, originalText=words)
-                      for base, (words, _) in greetings.items()],
-            "npcs": [{"npcType": "creature", "npcId": 10666, "voice": "abomination"}],
-        }, f)
+    corpus = {
+        "lines": [dict(CORPUS["lines"][1], npcId=10666, npcName="Gordo", voice="narrator-male",
+                       lineId=f"g:{base}", fileName=base, originalText=words)
+                  for base, (words, _) in greetings.items()],
+        "npcs": [{"npcType": "creature", "npcId": 10666, "voice": "abomination"}],
+    }
     aliases = tmp_path / "aliases.json"
     aliases.write_text(json.dumps({base: [stem] for base, (_, stem) in greetings.items()}),
                        encoding="utf-8")
-    quests = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    subprocess.run([sys.executable, "cli-main.py", "build", "--store", store, "--corpus", str(corpus),
-                    "--dist", str(tmp_path / "dist"), "--module", "Mod", "--pack", "gossip",
-                    "--ignored", str(tmp_path / "none.json"), "--overrides", str(tmp_path / "none.lua"),
-                    "--language", "esMX", "--aliases", str(aliases)],
-                   cwd=quests, check=True, capture_output=True)
+    result = _cli_build(tmp_path, "--pack", "gossip", "--language", "esMX", "--aliases", str(aliases),
+                        "--ignored", str(tmp_path / "none.json"), corpus=corpus, store=store)
+    assert result.returncode == 0, result.stderr
 
     table = _generated(tmp_path, "npc_gossip_voice_lookups.lua")
     files = _sound_length_table(tmp_path)

@@ -535,9 +535,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `include` is a set of store-relative stems ('quests/5-accept', no extension) and makes
     this one pack of several: the store is staged once and built into a pack per side of the
     war. None means everything in the store. The lookup tables are not narrowed with it, except
-    GOSSIP_LOOKUP_TABLES, which ship only with gossip audio. Elsewhere,
-    an entry whose audio is in a pack the player did not install simply finds no length and
-    stays quiet. See tts_cli/factions.py.
+    GOSSIP_LOOKUP_TABLES, which ship only with gossip audio: an entry whose audio is in a pack
+    the player did not install finds no length and stays quiet. See tts_cli/factions.py.
 
     `locale_text` is `language`'s rows from tts_cli.locale_text, and adds that language's
     gossip tables under generated/<language>/, loaded only on a client in it. Only the

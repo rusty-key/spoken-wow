@@ -87,9 +87,10 @@ def with_voice_files(corpus: dict, stems: set, gossip_aliases: dict = None) -> d
             continue
 
         folder = subfolder_from_line_id(group[0]["lineId"])
-        base = split_player_gender_prefix(group[0]["fileName"])[1]
+        names = [split_player_gender_prefix(line["fileName"]) for line in group]
+        base = names[0][1]
         alternates = aliases.get(base, ()) if folder == "gossip" else ()
-        prefixes = [split_player_gender_prefix(line["fileName"])[0] for line in group]
+        prefixes = [prefix for prefix, _ in names]
         required = ("m-", "f-") if "" in prefixes else prefixes
         for stem in (base, *alternates):
             replacement = variant_file_name(stem, voice)

@@ -1171,6 +1171,10 @@ function DataModules:PrepareSound(soundData)
     return false, format("no pack loaded has %s", tostring(soundData.fileName))
 end
 
+local function SpeaksVoice(module, voice)
+    return module.SoundLengthLookupByFileName and (module.METADATA.Voice or module.METADATA.Language) == voice
+end
+
 local function UsePackSound(soundData, module, fileName, genderedName)
     local files = module.SoundLengthLookupByFileName
     local length = files[genderedName]
@@ -1201,14 +1205,12 @@ end
 
 local function ResolveGossipVoice(soundData, voice, candidates, lookup, speaker)
     for _, module in DataModules:GetModules() do
-        if module.SoundLengthLookupByFileName and (module.METADATA.Voice or module.METADATA.Language) == voice then
-            local files = module[lookup] and module[lookup][speaker]
-            if files then
-                for _, stem in ipairs(candidates) do
-                    local file = files[stem]
-                    if file and UsePackSound(soundData, module, file, DataModules:AddPlayerGenderToFilename(file)) then
-                        return true
-                    end
+        local files = SpeaksVoice(module, voice) and module[lookup] and module[lookup][speaker]
+        if files then
+            for _, stem in ipairs(candidates) do
+                local file = files[stem]
+                if file and UsePackSound(soundData, module, file, DataModules:AddPlayerGenderToFilename(file)) then
+                    return true
                 end
             end
         end
@@ -1263,7 +1265,7 @@ function DataModules:ResolveSoundFile(soundData, instead)
         for _, wantedFileName in ipairs(candidates) do
             local playerGenderedFileName = DataModules:AddPlayerGenderToFilename(wantedFileName)
             for _, module in self:GetModules() do
-                if module.SoundLengthLookupByFileName and (module.METADATA.Voice or module.METADATA.Language) == voice
+                if SpeaksVoice(module, voice)
                     and UsePackSound(soundData, module, wantedFileName, playerGenderedFileName) then
                     return true
                 end
