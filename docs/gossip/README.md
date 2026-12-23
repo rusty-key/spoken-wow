@@ -103,12 +103,12 @@ Spoken's own page. Gossip adds no saved variable.
   `Name - <server ID>` from its GUID, or the realm's name once a login has seen both. Where another
   character has the same name, `Name - ` stays, and only fills what each lacks (`KeepRealm` in
   `addons/Spoken/Core.lua`).
-- Muted NPCs and Lines: one mute covers greetings, gossip and World Chatter, never quests. An NPC
+- Muted NPCs and Lines: muting an NPC covers its greetings, gossip and World Chatter, not its quests. An NPC
   is muted by the speaker button on its gossip or greeting window (shown only for an NPC a pack
   voices), by Mute NPC in Playback History, or by targeting it and typing `/spq mute`. Mute Line in
-  Playback History mutes one line, whoever says it. NPCs are kept in `ignoredGossipNPCs` under the
+  Playback History mutes one line, whoever says it, a quest's offer, progress or reward included. NPCs are kept in `ignoredGossipNPCs` under the
   same key as `hasSeenGossipForNPC`, with the NPC's name; lines in `mutedLines`, a chatter line by
-  its broadcast text id (`f184`), a greeting by a hash of the text on screen (`g…`), so one that
+  its broadcast text id (`f184`), as is a quest's follow-up, a quest's by id and moment (`q33:complete`), a greeting by a hash of the text on screen (`g…`), so one that
   names the player is another line on another character. Mutes Apply To keeps both lists per
   character (the default) or in the account's `global`; `SettleMutes` moves a character's lists
   when the choice changes. This page and World Chatter's list them, each with Unmute, and Unmute All

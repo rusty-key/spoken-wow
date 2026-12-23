@@ -169,7 +169,8 @@ function Addon:SetSkipsHeardQuestLines(on)
 end
 
 function Addon:SkipsQuestLine(event, questID)
-    return self:SkipsHeardQuestLines() and self:HasHeardQuestLine(event, questID)
+    return self:IsLineMuted({ event = event, questID = questID })
+        or self:SkipsHeardQuestLines() and self:HasHeardQuestLine(event, questID)
 end
 
 function Addon:HasHeardQuestLine(event, questID)
@@ -535,11 +536,13 @@ function Addon:WhyHeld(event)
     elseif event and self:PartOfPage(event) == "gossip"
         and (self:IsNPCMuted(Utils:GetNPCGUID()) or self:IsVisibleGreetingMuted(event)) then
         return L.OPT_MUTED_TIP
-    elseif event and QUEST_EVENTS[event] and self:SkipsHeardQuestLines() then
+    elseif event and QUEST_EVENTS[event] then
         local quest = QUEST_EVENTS[event]
         local questID = ResolveQuestID(quest.source, CurrentQuestID(), QuestTitle(),
             Utils:GetNPCName() or "", quest.text(), true)
-        if self:HasHeardQuestLine(quest.sound, questID) then
+        if self:IsLineMuted({ event = quest.sound, questID = questID }) then
+            return L.OPT_MUTED_TIP
+        elseif self:SkipsQuestLine(quest.sound, questID) then
             return L.OPT_HEARD_QUEST_LINE
         end
     end
@@ -1556,8 +1559,8 @@ end
 
 local function QueueRead(soundData, manual)
     if not manual and Addon:SkipsQuestLine(soundData.event, soundData.questID) then
-        Debug:Record("quest-heard", format("Not reading quest %d again: its %s was heard on this account",
-            soundData.questID, QuestMoment(soundData.event)))
+        Debug:Record("quest-heard", format("Not reading quest %d: its %s %s", soundData.questID,
+            QuestMoment(soundData.event), Addon:IsLineMuted(soundData) and "is muted" or "was heard on this account"))
         if Spoken and Spoken.EndMuteGameDialogueAhead then Spoken:EndMuteGameDialogueAhead() end
         return
     end
@@ -1808,18 +1811,21 @@ function Addon:IsNPCMuted(guid)
     return guid ~= nil and self:MutedNPCs()[SpeakerKey(guid)] ~= nil
 end
 
--- A line of its own whoever says it: several beggars share one line and one recording. Nil for a
--- line that cannot be muted, as a quest's never can.
-local function LineKey(event, text, lineID)
-    if event == Enums.SoundEvent.NPCChatter then
-        return lineID and "f" .. lineID or nil
-    elseif Enums.SoundEvent:IsGossipEvent(event) and text then
-        return "g" .. TextKey(text)
+-- A line of its own whoever says it: several beggars share one line and one recording. A quest's is
+-- its offer, progress or reward. Nil for a line that cannot be told again.
+local function LineKey(clip)
+    local event = clip.event
+    if event == Enums.SoundEvent.NPCChatter or event == Enums.SoundEvent.QuestFollowup then
+        return clip.lineID and "f" .. clip.lineID or nil
+    elseif Enums.SoundEvent:IsGossipEvent(event) then
+        return clip.text and "g" .. TextKey(clip.text) or nil
     end
+    local quest = HeardQuestKey(event, clip.questID)
+    return quest and "q" .. quest
 end
 
 function Addon:IsLineMuted(clip)
-    local key = LineKey(clip.event, clip.text, clip.lineID)
+    local key = LineKey(clip)
     return key ~= nil and self:MutedLines()[key] ~= nil
 end
 
@@ -1834,10 +1840,10 @@ function Addon:IsChatterMuted(npcID, lineID)
 end
 
 function Addon:CanMuteLine(clip)
-    return LineKey(clip.event, clip.text, clip.lineID) ~= nil
+    return LineKey(clip) ~= nil
 end
 
---- Only what an NPC says by itself: a quest's lines are never muted.
+--- Not on a quest's line: muting an NPC leaves its quests read, so the button would seem to do nothing.
 function Addon:CanMuteSpeaker(clip)
     return clip.unitGUID ~= nil
         and (clip.event == Enums.SoundEvent.NPCChatter or Enums.SoundEvent:IsGossipEvent(clip.event))
@@ -1901,7 +1907,7 @@ end
 function Addon:SetLineMutedKey(key, words, muted)
     self:MutedLines()[key] = muted and words or nil
     if muted then
-        RemoveQueued(function(clip) return LineKey(clip.event, clip.text, clip.lineID) == key end)
+        RemoveQueued(function(clip) return LineKey(clip) == key end)
     end
     self:MutesChanged()
 end
@@ -1914,8 +1920,8 @@ end
 
 function Addon:ToggleLineMuted(clip)
     local muted = not self:IsLineMuted(clip)
-    self:SetLineMutedKey(LineKey(clip.event, clip.text, clip.lineID),
-        format("%s: %s", clip.name or "NPC", clip.text or ""), muted)
+    local whose = clip.questID and clip.title or clip.name or "NPC"
+    self:SetLineMutedKey(LineKey(clip), format("%s: %s", whose, clip.text or ""), muted)
     self:MuteSay(muted and L.MUTE_LINE_DONE or L.UNMUTE_LINE_DONE)
 end
 

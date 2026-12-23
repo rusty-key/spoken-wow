@@ -166,8 +166,9 @@ Expect("...the hand-in named", seen["quest-complete"]:find(VO.L.QUEST_PART_COMPL
 Expect("...each still saying the quest", seen["quest-complete"]:find("Wolves Across the Border", 1, true) ~= nil, true)
 Expect("...and no two rows alike", titles[1] ~= titles[2] and titles[2] ~= titles[3] and titles[1] ~= titles[3], true)
 
----------------------------------------------------------------- a quest's line has no Mute
-Expect("a quest line's row offers no mute", #row.buttons == 0 or row.buttons[1]:IsShown() == false, true)
+---------------------------------------------------------------- a quest's line is muted alone
+Expect("a quest line's row offers Mute Line", row.buttons[1]:GetText(), VO.L.HISTORY_MUTE_LINE)
+Expect("...and no Mute NPC, which leaves quests read", #row.buttons, 1)
 
 ---------------------------------------------------------------- an empty session
 Boot()

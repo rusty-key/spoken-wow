@@ -135,7 +135,7 @@ No: the game gives addons no way to see a Discord voice channel. Stop it yoursel
 
 ## How do I mute one NPC or one line?
 
-On versions after 3.15.1, open **Playback History** (`/sp history`) and press **Mute Line** or **Mute NPC** beside what you heard, or target the NPC and type `/spq mute`. A muted NPC's greetings and World Chatter stop; its quests are still read, and the game's own chat bubble and text stay. **Muted NPCs and Lines**, on the **Gossip** and **World Chatter** pages, lists them, each with **Unmute**, and **Mutes Apply To** there chooses this character or all characters. On 3.10.1 to 3.15.1, only an NPC's greetings can be muted, with the speaker button on its gossip or greeting window.
+On versions after 3.15.1, open **Playback History** (`/sp history`) and press **Mute Line** or **Mute NPC** beside what you heard, or target the NPC and type `/spq mute`. **Mute Line** works on quests too, one text at a time: the offer, the progress text or the reward text. A muted NPC's greetings and World Chatter stop; its quests are still read, and the game's own chat bubble and text stay. **Muted NPCs and Lines**, on the **Gossip** and **World Chatter** pages, lists them, each with **Unmute**, and **Mutes Apply To** there chooses this character or all characters. On 3.10.1 to 3.15.1, only an NPC's greetings can be muted, with the speaker button on its gossip or greeting window.
 
 ## How do I mute Spoken without turning it off?
 
