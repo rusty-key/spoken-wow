@@ -288,7 +288,7 @@ export class ManagerService {
           if (status.state !== 'update-available' || status.blockedReason || isCommunityProductId(status.productId)) continue
           if (sharing.some((g) => getRecord(state, g.game.id, status.productId)?.pinned)) continue
           if (this.autoSkip.has(key) || queued.has(key)) continue
-          // The player may be installing an older version, which counts as picked only once that job ends.
+          // An older version the player is installing is pinned only once that job ends.
           if (this.jobs.busy(folder, status.productId)) continue
           queued.add(key)
           this.install(game.id, status.productId, undefined, (phase) => {
@@ -530,7 +530,6 @@ export class ManagerService {
     const manifests = await Promise.all(packs.map((p, i) => fetchManifest(this.opts.dataPath, product.folders![i]!, p, opts)))
     await this.ensureSpoken(game, product, ctx)
     await syncPacks(game, { product, manifests, baseUrl: this.packsBase(), repair }, ctx)
-    this.releasePins(game, product.id)
   }
 
   private findProduct(productId: string): Product | undefined {
@@ -625,36 +624,34 @@ export class ManagerService {
       ...(release ? { version: release.version } : {}),
       run: async (ctx) => {
         if (refused) throw new PlainError(refused)
+        const context = this.jobContext(ctx.jobId, ctx.signal, ctx.emit)
         if (channel && !wanted) {
-          await this.syncChannel(game, product, this.jobContext(ctx.jobId, ctx.signal, ctx.emit), repair)
-          return
-        }
-        if (repair) {
+          await this.syncChannel(game, product, context, repair)
+        } else if (repair) {
           const again = await this.releaseToRepair(game.id, product)
           this.dropChannelState(game, product)
-          await installProduct(game, product, again, { ...this.jobContext(ctx.jobId, ctx.signal, ctx.emit), repair: true })
-          this.releasePins(game, product.id)
-          return
+          await installProduct(game, product, again, { ...context, repair: true })
+        } else {
+          if (!release) {
+            throw new PlainError(
+              wanted
+                ? t('service.versionNotListed', { version: wanted, product: product.title })
+                : this.catalog.fetchedAt
+                  ? t('service.noReleaseYet', { product: product.title })
+                  : t('service.listNotLoaded')
+            )
+          }
+          this.dropChannelState(game, product)
+          await installProduct(game, product, release, { ...context, pinned })
         }
-        if (!release) {
-          throw new PlainError(
-            wanted
-              ? t('service.versionNotListed', { version: wanted, product: product.title })
-              : this.catalog.fetchedAt
-                ? t('service.noReleaseYet', { product: product.title })
-                : t('service.listNotLoaded')
-          )
-        }
-        this.dropChannelState(game, product)
-        await installProduct(game, product, release, { ...this.jobContext(ctx.jobId, ctx.signal, ctx.emit), pinned })
         this.releasePins(game, product.id)
       }
     })
   }
 
   /**
-   * After a job on `game`: a version picked on another game that shares its AddOns folder is no longer there
-   * unless the job put that same version back. Its pin would stop automatic updates of the folder for good.
+   * Call after a job on `game` succeeds: a pin left on another game sharing the folder, for a version the job
+   * replaced, would stop the folder's automatic updates for good.
    */
   private releasePins(game: GameInstall, productId: string): void {
     const folder = folderKey(game.addOnsPath)

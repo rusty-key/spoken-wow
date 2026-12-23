@@ -7,7 +7,7 @@ import { t } from './i18n'
 
 export interface JobSpec {
   gameId: string
-  /** Jobs with the same lane never run side by side. Games that share one AddOns folder share its lane; default: the game's id. */
+  /** Jobs on one lane never run side by side; games sharing an AddOns folder must share a lane. Default: the game's id. */
   lane?: string
   productId: string
   action: JobProgress['action']
@@ -97,7 +97,6 @@ export class JobManager {
     return [...this.jobs.values()].filter((j) => j.state !== 'finished').map((j) => j.id)
   }
 
-  /** Whether a job for this product waits or runs on the lane, whichever game asked for it. */
   busy(lane: string, productId: string): boolean {
     return [...this.jobs.values()].some((j) => j.state !== 'finished' && j.lane === lane && j.spec.productId === productId)
   }

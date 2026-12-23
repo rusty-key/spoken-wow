@@ -220,7 +220,14 @@ describe('ManagerService', () => {
         const second = (await describeFlavorFolder(other, 'manual'))!
         s.svc.games = [s.game, second]
         oldSpoken(path.join(s.game.addOnsPath, 'Spoken'))
-        return { ...s, second }
+        const pin = (version: string) =>
+          saveState(s.data, {
+            version: 1,
+            manualGames: [],
+            hiddenGames: [],
+            installs: { [second.id]: { spoken: { version, folders: ['Spoken'], installedAt: '', tag: `spoken/v${version}`, pinned: true } } }
+          })
+        return { ...s, second, pin }
       }
 
       it('updates the folder once', async () => {
@@ -233,13 +240,8 @@ describe('ManagerService', () => {
       })
 
       it('leaves a version picked on either game', async () => {
-        const { svc, sent, data, second } = await sharedSetup()
-        saveState(data, {
-          version: 1,
-          manualGames: [],
-          hiddenGames: [],
-          installs: { [second.id]: { spoken: { version: '3.4.0', folders: ['Spoken'], installedAt: '', tag: 'spoken/v3.4.0', pinned: true } } }
-        })
+        const { svc, sent, pin } = await sharedSetup()
+        pin('3.4.0')
         svc.setSettings({ autoUpdateContent: true })
         await svc.refreshCatalog(true)
         await svc.autoUpdate()
@@ -247,20 +249,15 @@ describe('ManagerService', () => {
       })
 
       it.each([
-        ['install of another version', '3.4.0', false],
-        ['repair of the same version', '3.5.0', true],
-        ['removal', '3.4.0', false]
-      ])('after an %s on the other game, a picked %s stays picked: %s', async (what, picked, stays) => {
-        const { svc, game, sent, data, second } = await sharedSetup()
+        ['install', '3.4.0', false],
+        ['repair', '3.5.0', true],
+        ['uninstall', '3.4.0', false]
+      ])('after %s on the other game, a picked %s stays picked: %s', async (action, picked, stays) => {
+        const { svc, game, sent, data, second, pin } = await sharedSetup()
         await svc.refreshCatalog(true)
-        if (what.startsWith('repair')) write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
-        saveState(data, {
-          version: 1,
-          manualGames: [],
-          hiddenGames: [],
-          installs: { [second.id]: { spoken: { version: picked, folders: ['Spoken'], installedAt: '', tag: `spoken/v${picked}`, pinned: true } } }
-        })
-        const job = what === 'removal' ? svc.uninstall(game.id, 'spoken') : svc.install(game.id, 'spoken', { repair: what.startsWith('repair') })
+        if (action === 'repair') write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
+        pin(picked)
+        const job = action === 'uninstall' ? svc.uninstall(game.id, 'spoken') : svc.install(game.id, 'spoken', { repair: action === 'repair' })
         expect((await waitFor(sent, job)).phase).toBe('done')
         await vi.waitFor(() => expect(loadState(data).installs[second.id]!.spoken!.pinned === true).toBe(stays))
       })

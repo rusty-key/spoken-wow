@@ -287,15 +287,14 @@ describe('installProduct: refusals', () => {
   })
 
   it.each(['AddOns', 'Interface'])('installs, updates and removes through a linked %s folder, and keeps the link', async (which) => {
-    const base = tmpDir()
-    const game = await makeGame(base)
+    const env = await setup()
+    const { game } = env
     const link = which === 'AddOns' ? game.addOnsPath : path.dirname(game.addOnsPath)
-    const moved = path.join(base, 'elsewhere')
+    const moved = path.join(tmpDir(), 'elsewhere')
     fs.renameSync(link, moved)
     fs.symlinkSync(moved, link, 'junction')
     const real = which === 'AddOns' ? moved : path.join(moved, 'AddOns')
     write(path.join(real, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.4.0'))
-    const env: Env = { data: tmpDir(), downloads: tmpDir(), game, addOns: game.addOnsPath, wtf: path.join(game.root, 'WTF') }
     const zip = await yazlZip(spokenEntries('3.5.0'))
     await installProduct(game, productById('spoken')!, release('spoken', '3.5.0', zip, await serveZip(zip)), ctx(env))
     expect(fs.readFileSync(path.join(real, 'Spoken', 'Spoken.toc'), 'utf8')).toContain('3.5.0')
@@ -315,13 +314,13 @@ describe('installProduct: refusals', () => {
   })
 
   it('refuses when the AddOns folder links into a git checkout', async () => {
-    const base = tmpDir()
-    const game = await makeGame(base)
-    const real = path.join(base, 'repo', 'addons')
-    write(path.join(base, 'repo', '.git'), 'gitdir: elsewhere')
+    const env = await setup()
+    const { game } = env
+    const repo = tmpDir()
+    const real = path.join(repo, 'addons')
+    write(path.join(repo, '.git'), 'gitdir: elsewhere')
     fs.renameSync(game.addOnsPath, real)
     fs.symlinkSync(real, game.addOnsPath, 'junction')
-    const env: Env = { data: tmpDir(), downloads: tmpDir(), game, addOns: game.addOnsPath, wtf: path.join(game.root, 'WTF') }
     const zip = await yazlZip(spokenEntries('3.5.0'))
     const rel = release('spoken', '3.5.0', zip, await serveZip(zip))
     const err = await installProduct(game, productById('spoken')!, rel, ctx(env)).catch((e) => e)
@@ -331,14 +330,14 @@ describe('installProduct: refusals', () => {
   })
 
   it('refuses when Interface links into a git checkout that has no AddOns folder yet', async () => {
-    const base = tmpDir()
-    const game = await makeGame(base)
-    const real = path.join(base, 'repo', 'Interface')
-    write(path.join(base, 'repo', '.git'), 'gitdir: elsewhere')
+    const env = await setup()
+    const { game } = env
+    const repo = tmpDir()
+    const real = path.join(repo, 'Interface')
+    write(path.join(repo, '.git'), 'gitdir: elsewhere')
     fs.renameSync(path.dirname(game.addOnsPath), real)
     fs.rmSync(path.join(real, 'AddOns'), { recursive: true })
     fs.symlinkSync(real, path.dirname(game.addOnsPath), 'junction')
-    const env: Env = { data: tmpDir(), downloads: tmpDir(), game, addOns: game.addOnsPath, wtf: path.join(game.root, 'WTF') }
     const zip = await yazlZip(spokenEntries('3.5.0'))
     const rel = release('spoken', '3.5.0', zip, await serveZip(zip))
     const err = await installProduct(game, productById('spoken')!, rel, ctx(env)).catch((e) => e)
