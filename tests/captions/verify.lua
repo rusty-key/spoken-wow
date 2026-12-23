@@ -502,7 +502,30 @@ local function SubtitleLit()
     return false
 end
 local line='Hello there, traveller. The road ahead is long and the night is cold.'
+-- The client leaves a button with no place, and so undrawn, when the row it is laid out in has none
+-- yet, and does not place it once the row gets one. The first line must not do that.
+local unplaced,laidOut=0,0
+local layOutRow=E.Actions.LayOutRow
+local function Placed(widget)
+    if widget==UIParent then return true end
+    if widget.allPoints then return Placed(widget.allPoints) end
+    if #widget.points==0 or widget:GetWidth()<=0 or widget:GetHeight()<=0 then return false end
+    for _,point in ipairs(widget.points) do
+        if not Placed(point[2] or widget.parent) then return false end
+    end
+    return true
+end
+Check(S.frame==nil,'the first subtitle line builds the subtitle')
+E.Actions.LayOutRow=function(controls,...)
+    if controls==S.controls then
+        laidOut=laidOut+1
+        if not Placed(controls) then unplaced=unplaced+1 end
+    end
+    return layOutRow(controls,...)
+end
 source:Enqueue(Clip('sub',line,20))
+E.Actions.LayOutRow=layOutRow
+Check(laidOut>0 and unplaced==0,'the first line lays its buttons out in a row that has a place')
 Check(not T.frame:IsShown() and not M.frame:IsShown() and not E.PlayerFrame.frame:IsShown(),
     'subtitles take the place of both windows')
 Check(S.frame:IsShown() and S.frame:GetParent()==UIParent,'the subtitle is a frame of its own')

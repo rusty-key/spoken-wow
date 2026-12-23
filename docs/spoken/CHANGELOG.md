@@ -12,6 +12,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   turns it off. Find it under Playback in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
 - **With the Gamepad UI on, Spoken Quests' error messages go to chat,** so the controller keeps
   working after them. *([rusty-key](https://github.com/rusty-key))*
+- **Subtitles Only shows its buttons, Report included, from the first line you play.**
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.15.1 — 2026-12-20
 
