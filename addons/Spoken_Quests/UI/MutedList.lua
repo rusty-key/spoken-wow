@@ -64,6 +64,7 @@ function MutedList:Add(layout, content, scroller)
                 row.label:SetPoint("RIGHT", row.unmute, "LEFT", -8, 0)
                 row.label:SetJustifyH("LEFT")
                 if row.label.SetWordWrap then row.label:SetWordWrap(false) end
+                if row.label.SetMaxLines then row.label:SetMaxLines(1) end
                 row.unmute:SetScript("OnClick", function(self)
                     local chosen = self.entry
                     chosen.unmute(Addon, chosen.key, nil, false)

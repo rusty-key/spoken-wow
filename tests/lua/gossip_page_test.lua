@@ -159,8 +159,26 @@ stub.PickDropdown(scope, L.OPT_MUTES_CHARACTER)
 Expect("This Character keeps what was muted", VO.Addon:MutedNPCs()[678], "Banker")
 VO.Addon:SetNPCMutedKey(12345, nil, false)
 Expect("...and an unmute no longer reaches the account", db.global.ignoredGossipNPCs[12345], "Guard")
+stub.PickDropdown(scope, L.OPT_MUTES_ACCOUNT)
+Expect("All Characters again does not bring back what was unmuted", VO.Addon:MutedNPCs()[12345], nil)
+Expect("...and keeps what still is", VO.Addon:MutedNPCs()[678], "Banker")
+stub.PickDropdown(scope, L.OPT_MUTES_ACCOUNT)
+Expect("...as does choosing it twice", VO.Addon:MutedNPCs()[678], "Banker")
+stub.PickDropdown(scope, L.OPT_MUTES_CHARACTER)
 forgetMuted.scripts.OnClick(forgetMuted)
 Expect("Unmute All clears the lines too", next(VO.Addon:MutedLines()), nil)
+
+-- The list gives a line one row, so what it is named by must be one short line.
+local realPrint = _G.print
+_G.print = function() end
+VO.Addon:ToggleLineMuted({ event = VO.Enums.SoundEvent.QuestAccept, questID = 33, title = "Wolves",
+    text = "First.\n\nSecond. " .. string.rep("\208\150", 200) })
+_G.print = realPrint
+local named = VO.Addon:MutedLines()["q33:accept"]
+Expect("a muted quest line is named on one line", string.sub(named, 1, 23), "Wolves: First. Second. ")
+Expect("...cut short, between characters",
+    string.match(named, "^Wolves: First%. Second%. (.*)%.%.%.$"), string.rep("\208\150", 65))
+VO.Addon:ForgetMutes()
 
 ---------------------------------------------------------------- the packs that hold gossip
 Expect("the part lists the packs that hold gossip, not Alliance's", table.concat(Spoken:GetSource("gossip").packs(), "|"),

@@ -312,7 +312,10 @@ local function ReleaseHeldReads(events, questID)
             end
             -- Its window has closed, so no later close may stop it as that window's line.
             held.soundData.addedCallback = nil
-            Player:Enqueue(held.soundData)
+            -- It can have been muted from Playback History while it waited.
+            if not Addon:IsLineMuted(held.soundData) then
+                Player:Enqueue(held.soundData)
+            end
             return
         end
     end
@@ -1799,6 +1802,10 @@ end
 function Addon:SetSharesMutes(on)
     -- Settled first: a character still behind an earlier choice would otherwise skip it.
     Muted(self, MUTED_NPCS)
+    if on and not self:SharesMutes() then
+        -- Lists left from an earlier All Characters would mute again what was unmuted since.
+        self.db.global[MUTED_NPCS], self.db.global[MUTED_LINES] = nil, nil
+    end
     self.db.global.ShareMutes = on and true or nil
     self:MutesChanged()
 end
@@ -1918,10 +1925,25 @@ function Addon:ToggleNPCMuted(guid, name)
     self:MuteSay(format(muted and L.MUTE_NPC_DONE or L.UNMUTE_NPC_DONE, name or "NPC"))
 end
 
+local EXCERPT_LENGTH = 80
+
+--- The start of `text` on one line: the list of mutes gives each a single row, and saves it.
+local function Excerpt(text)
+    text = string.gsub(text, "[ \t\r\n]+", " ")
+    local chars = {}
+    for char in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
+        if #chars == EXCERPT_LENGTH then
+            return table.concat(chars) .. "..."
+        end
+        table.insert(chars, char)
+    end
+    return text
+end
+
 function Addon:ToggleLineMuted(clip)
     local muted = not self:IsLineMuted(clip)
     local whose = clip.questID and clip.title or clip.name or "NPC"
-    self:SetLineMutedKey(LineKey(clip), format("%s: %s", whose, clip.text or ""), muted)
+    self:SetLineMutedKey(LineKey(clip), format("%s: %s", whose, Excerpt(clip.text or "")), muted)
     self:MuteSay(muted and L.MUTE_LINE_DONE or L.UNMUTE_LINE_DONE)
 end
 
