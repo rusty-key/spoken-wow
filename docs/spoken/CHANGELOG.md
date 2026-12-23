@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Gossip plays an NPC's updated voice from newly built voice packs, whatever language your game is in.**
+  *([anon1231823](https://github.com/anon1231823))*
 - **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**
   *([anon1231823](https://github.com/anon1231823))*
 - **Mute With the Game's Sound follows the game's Sound Effects switch,** whichever key or setting

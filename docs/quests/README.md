@@ -327,8 +327,8 @@ change to read them — `DataModules:PrepareSound` walks every registered module
 first whose `SoundLengthLookupByFileName` has the file, which is how upstream shipped a pack
 per expansion. Every pack carries the lookup tables; they map text to ids and hashes rather
 than to files, so an entry whose audio lives in a pack you did not install finds no length and
-stays quiet. The four keyed by gossip text (`GOSSIP_TEXT_TABLES` in `tts_cli/build.py`, about
-4 MB) are the exception: every entry names gossip audio, so only a pack holding gossip audio
+stays quiet. The gossip text and speaker lookups (`GOSSIP_LOOKUP_TABLES` in `tts_cli/build.py`,
+about 4 MB) are the exception: every entry names gossip audio, so only a pack holding gossip audio
 (`carries_gossip`: Gossip and All) carries them, and the three quest packs do not make the
 client parse them at every login. The price is in Contribute: `IsChanged` reads these tables to
 tell gossip Blizzard reworded, so a player with no pack holding gossip no longer reports it.
@@ -1405,9 +1405,13 @@ in the explorer and generated like any line. Changing an NPC's voice moves it to
 voice's line. A pack points a giver at its voice's file only once that file has audio in the
 store (`tts_cli/voice_files.py`). A quest giver is found through `QuestFileLookupByNPCID` and
 `QuestFileLookupByObjectID`, and the addon falls back to the moment's own file when no
-installed pack has it; a greeting's speaker and a follow-up's are looked up per NPC already, so
-their tables simply name the speaker's own file. The greeting tables keyed by NPC name, used when
-the addon has no id, name the line's own file, since same-named NPCs can differ in voice. Progress text is split like the rest.
+installed pack has it. A gossip replacement can be stored under a localized or merged alias.
+The gossip pack maps the original stem to that recording through `GossipFileLookupByNPCID`
+and `GossipFileLookupByObjectID`. The addon asks these tables after matching the words, so
+text shipped with the addon can still find a voice recorded later. The greeting tables keyed
+by name use the line's original file, since same-named NPCs can
+differ in voice. A follow-up's lookup names the speaker's own file by NPC and BroadcastText ID.
+Progress text is split like the rest.
 
 An admin can add a speaker the game data lacks, from the explorer: the person icon under a
 speaker's id adds another NPC who says that line, by kind and id. One nobody has answered is

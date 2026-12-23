@@ -240,11 +240,12 @@ elif args.mode == "build":
     from tts_cli.store import stored_files
     from tts_cli.voice_files import stored_stems, with_voice_files
     # Each NPC in its own voice's file, wherever the store has that file's audio.
-    corpus = with_voice_files(load_corpus(args.corpus), stored_stems(stored_files(args.store)))
+    aliases = load_aliases(args.aliases)
+    corpus = with_voice_files(load_corpus(args.corpus), stored_stems(stored_files(args.store)), aliases)
     # None for the whole store rather than the 'all' stem set, so a store file the corpus
     # cannot address still ships in the complete pack the way it always has.
     include = None if args.pack == "all" else \
-        pack_stems(corpus, load_sides(args.factions), args.pack, load_aliases(args.aliases))
+        pack_stems(corpus, load_sides(args.factions), args.pack, aliases)
     report = build_module(corpus, args.store, args.dist,
                           args.module, args.version, progress=True,
                           ignored=load_pack_ignored(corpus, ignored, args.overrides),
