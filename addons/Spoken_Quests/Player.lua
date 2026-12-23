@@ -243,6 +243,21 @@ local REPORT = {
 
 local ACTIONS = { REPORT, STOP_GOSSIP }
 
+-- Playback History's alone: World Chatter has no window to put a button on, and a line that annoys is
+-- over by the time the player reaches for one.
+local HISTORY_ACTIONS = {
+    {
+        visible = function(clip) return Addon:CanMuteLine(clip) end,
+        label = function(clip) return Addon:IsLineMuted(clip) and L.HISTORY_UNMUTE_LINE or L.HISTORY_MUTE_LINE end,
+        onClick = function(clip) Addon:ToggleLineMuted(clip) end,
+    },
+    {
+        visible = function(clip) return Addon:CanMuteSpeaker(clip) end,
+        label = function(clip) return Addon:IsNPCMuted(clip.unitGUID) and L.HISTORY_UNMUTE_NPC or L.HISTORY_MUTE_NPC end,
+        onClick = function(clip) Addon:ToggleNPCMuted(clip.unitGUID, clip.name) end,
+    },
+}
+
 --- Turn a prepared SoundData into a clip, in place.
 function Player:Prepare(soundData)
     local event = soundData.event
@@ -271,6 +286,7 @@ function Player:Prepare(soundData)
         tint = (gossip or chatter) and { 1, 1, 1 } or nil,
         portrait = PortraitFor(soundData),
         actions = ACTIONS,
+        historyActions = HISTORY_ACTIONS,
         timings = soundData.timings,
         transcript = soundData.packText,
     }
@@ -544,6 +560,11 @@ function Player:Setup()
             return names
         end,
     })
+
+    -- World Chatter's page rather than Gossip's: there the list stays live with its part switched off.
+    if Spoken.SetHistoryLink then
+        Spoken:SetHistoryLink(L.OPT_MUTED_NPCS, function() ChatterSettingsPanel:Open() end)
+    end
 
     -- What the watcher reads to know whether an event reached the speaker.
     Spoken:RegisterCallback("CLIP_QUEUED", function(clip)

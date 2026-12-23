@@ -4,6 +4,14 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Mute any NPC, or any single line, repeatable quests included,** with the new buttons in Playback
+  History (/sp history), or target an NPC and type /spq mute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's settings list the NPCs you muted again,** each with Unmute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Choose whether mutes apply to this character or all of them,** under Muted NPCs and Lines on the
+  Gossip and World Chatter pages. NPCs whose greetings you muted now skip World Chatter too.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Gossip plays an NPC's updated voice from newly built voice packs, whatever language your game is in.**
   *([anon1231823](https://github.com/anon1231823))*
 - **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**

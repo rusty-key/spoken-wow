@@ -103,11 +103,16 @@ Spoken's own page. Gossip adds no saved variable.
   `Name - <server ID>` from its GUID, or the realm's name once a login has seen both. Where another
   character has the same name, `Name - ` stays, and only fills what each lacks (`KeepRealm` in
   `addons/Spoken/Core.lua`).
-- Muted NPCs: a speaker button on a gossip or greeting window, shown only for an NPC a pack
-  voices, mutes or restores that NPC's automatic greetings for this character. They are kept in
-  `ignoredGossipNPCs` under the same key as `hasSeenGossipForNPC`, with the NPC's name. This page
-  lists them, each with Unmute, and Forget Muted NPCs clears the list. A muted NPC's window shows
-  the Listen button, which still reads its line.
+- Muted NPCs and Lines: muting an NPC covers its greetings, gossip and World Chatter, not its quests. An NPC
+  is muted by the speaker button on its gossip or greeting window (shown only for an NPC a pack
+  voices), by Mute NPC in Playback History, or by targeting it and typing `/spq mute`. Mute Line in
+  Playback History mutes one line, whoever says it, a quest's offer, progress or reward included. NPCs are kept in `ignoredGossipNPCs` under the
+  same key as `hasSeenGossipForNPC`, with the NPC's name; lines in `mutedLines`, a chatter line by
+  its broadcast text id (`f184`), as is a quest's follow-up, a quest's by id and moment (`q33:complete`), a greeting by a hash of the text on screen (`g…`), so one that
+  names the player is another line on another character. Mutes Apply To keeps both lists per
+  character (the default) or in the account's `global`; `SettleMutes` moves a character's lists
+  when the choice changes. Playback History's Muted NPCs and Lines button opens World Chatter's page. This page and that one list them, each with Unmute, and Unmute All
+  clears them. A muted window shows the Listen button, which still reads its line.
 - Stop When Window Closes is on the Quests page and covers the quest, gossip and greeting windows.
   A greeting is treated as gossip: closing its window stops it the same way. For both, the stop
   waits half a second and skips a line whose NPC is still being talked to, so moving on to the

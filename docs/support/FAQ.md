@@ -115,7 +115,7 @@ Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Re
 
 ## Why does an NPC only greet me once?
 
-**Read Greetings**, on the **Gossip** page, is **Once for Quest Givers** by default: a quest giver's greeting is read once, and other NPCs greet every time. Choose **Every Time**, **Once per Greeting**, **Once per Session** or **Never** instead. **Forget Greetings Heard** clears the list for this character. To silence one NPC's greetings, press the speaker button on Spoken's window while its greeting plays; the **Gossip** page lists the muted NPCs, each with a button to unmute it.
+**Read Greetings**, on the **Gossip** page, is **Once for Quest Givers** by default: a quest giver's greeting is read once, and other NPCs greet every time. Choose **Every Time**, **Once per Greeting**, **Once per Session** or **Never** instead. **Forget Greetings Heard** clears the list for this character. To silence one NPC for good, see "How do I mute one NPC or one line?".
 
 ## How do I change or turn off the subtitles?
 
@@ -132,6 +132,10 @@ Spoken plays through the game's **Master Volume** by default; **Volume Follows**
 ## Can Spoken go quiet when I'm in Discord voice chat?
 
 No: the game gives addons no way to see a Discord voice channel. Stop it yourself with the **Stop or Replay** or **Stop All** keys (in the Spoken category of Key Bindings), `/sp stopall`, or the minimap button. To stop a part reading at all, turn it off under **What Spoken Reads**. **Read in Battlegrounds**, under While Spoken Reads, keeps Spoken quiet in battlegrounds and arenas.
+
+## How do I mute one NPC or one line?
+
+On versions after 3.15.1, open **Playback History** (`/sp history`) and press **Mute Line** or **Mute NPC** beside what you heard, or target the NPC and type `/spq mute`. **Mute Line** works on quests too, one text at a time: the offer, the progress text or the reward text. A muted NPC's greetings and World Chatter stop; its quests are still read, and the game's own chat bubble and text stay. **Muted NPCs and Lines**, on the **Gossip** and **World Chatter** pages and opened by the button at the top of Playback History, lists them, each with **Unmute**, and **Mutes Apply To** there chooses this character or all characters. On 3.10.1 to 3.15.1, only an NPC's greetings can be muted, with the speaker button on its gossip or greeting window.
 
 ## How do I mute Spoken without turning it off?
 
