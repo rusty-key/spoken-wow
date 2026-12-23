@@ -8,6 +8,7 @@
  *
  * With the addon's context it says what it can: the player's pack against the newest, when the
  * line was last recorded, and whether that recording is in their pack, a newer one or none yet.
+ * For a boss's story no installed pack had, it says that instead, with where to get the pack.
  * Without it, or before the context is read, it only asks for a listen.
  */
 import { TriangleAlertIcon } from "lucide-react";
@@ -20,7 +21,7 @@ import { useGameContext } from "@/components/reports/useGameContext";
 import { useLocalDates } from "@/components/useLocalDates";
 import { packDownloads, packFor, partOf, type Pack, type PackPart } from "@/lib/packs";
 import { fill } from "@/lib/site-text/format";
-import { contextFrom, lineNews, type LineNews, type PackRelease } from "@/lib/reports/context";
+import { contextFrom, lineNews, unvoicedBoss, type LineNews, type PackRelease } from "@/lib/reports/context";
 import type { Source } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
@@ -49,14 +50,22 @@ export default function ListenFirst({
   const news = context?.fields.pack === lang ? lineNews(context, releases, recordedAt) : null;
   const pack = source ? packFor(source, lang) : undefined;
   const part = partOf(pack, context?.fields.packFolder);
-  const message =
-    news &&
-    describe(
-      t.listenFirst,
-      news,
-      part?.name ?? pack?.name ?? t.listenFirst.yourPack,
-      format(news.recordedAt, DAY),
-    );
+  const unvoiced = source === "bosses" && pack !== undefined && unvoicedBoss(context);
+  const message = unvoiced
+    ? {
+        urgent: true,
+        title: t.listenFirst.noPack,
+        pack: null,
+        line: fill(t.listenFirst.noPackLine, { name: pack.name }),
+        ask: t.listenFirst.noPackAsk,
+      }
+    : news &&
+      describe(
+        t.listenFirst,
+        news,
+        part?.name ?? pack?.name ?? t.listenFirst.yourPack,
+        format(news.recordedAt, DAY),
+      );
 
   return (
     <aside
@@ -77,7 +86,7 @@ export default function ListenFirst({
             {message.pack ? <p>{message.pack}</p> : null}
             <p>{message.line}</p>
             <p>{message.ask}</p>
-            {news?.latest ? <Downloads pack={pack} part={part} /> : null}
+            {unvoiced || news?.latest ? <Downloads pack={pack} part={part} /> : null}
           </>
         ) : (
           <p>{t.reports.mayHaveChanged}</p>

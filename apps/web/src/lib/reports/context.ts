@@ -80,6 +80,18 @@ export function folderVersion(context: ReportContext | null): string | null {
   return version && VERSION.test(version) ? version : null;
 }
 
+/** The first Spoken_Bosses to name in a report the pack a story plays from. */
+const BOSS_PACKS_NAMED_SINCE = "3.10.1";
+
+/**
+ * Whether a boss report comes from a game where no installed pack had the story, so it showed as
+ * words alone. An addon from before the field, or a checkout's, says nothing either way.
+ */
+export function unvoicedBoss(context: ReportContext | null): boolean {
+  const version = addonVersion(context);
+  return version !== null && !isOlder(version, BOSS_PACKS_NAMED_SINCE) && !context?.fields.packFolder;
+}
+
 /** A release that gave a pack a version, and when it started building from the live takes. */
 export type PackRelease = { version: string; at: string };
 

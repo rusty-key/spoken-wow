@@ -35,5 +35,21 @@ function VoiceNotice:Announce()
     end
 end
 
+-- The sources already named this session. Not kept longer: the line is easy to miss in a dungeon's
+-- chat, and a player who never saw it takes the silence for a bug.
+local missing = {}
+
+--- A line shown as words alone, by a part that would voice it, because no voice pack of that part is
+--- installed: said in chat with a link to the part's page, which has the download.
+function VoiceNotice:MissingPack(clip)
+    local source = clip.source
+    if not clip.textOnly or source.textOnly or missing[source.key] or Options:PackCount(source) ~= 0 then return end
+    missing[source.key] = true
+    local id = "pack-" .. source.key
+    Chat:OnLink(id, function() Options:OpenPage(source.order) end)
+    DEFAULT_CHAT_FRAME:AddMessage(Chat:Line(format(L.VOICE_PACK_MISSING_FMT, source.title, Chat:Link(id, source.title))))
+end
+
+Callbacks:Register("CLIP_STARTED", function(clip) VoiceNotice:MissingPack(clip) end)
 Chat:OnLink("voices", function() Spoken:OpenSettings() end)
 Chat:AfterLogin(DELAY, function() VoiceNotice:Announce() end)
