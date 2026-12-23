@@ -13,11 +13,11 @@ import { inTransaction, query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 
 import { raceForModel, type ModelRace } from "./models";
-import { SEX_GENDER, type NpcRowKind, type Sex } from "./npc";
+import { SEX_GENDER, sexOf, type NpcRowKind, type Sex } from "./npc";
 import { observedFrom } from "./resolve";
-import { bodyToSuggest, isVoicedAs, splitNpc } from "./split";
+import { answerFor, bodyToSuggest, isVoicedAs, splitNpc } from "./split";
 import {
-  getBodies, getResolution, getResolutions, listBodies, resolutionKey, upsertResolution,
+  getBodies, getResolution, getResolutions, listBodies, resolutionKey, suggestionStands, upsertBody, upsertResolution,
   type NpcBodyAnswer, type NpcResolution,
 } from "./store";
 
@@ -28,22 +28,18 @@ export async function suggestBody(client: PoolClient, contribution: Contribution
   if (observed.npcKind !== "creature" || observed.npcId === null) return;
   const body = await bodyToSuggest(observed, await getResolution("creature", observed.npcId));
   if (!body) return;
-  // The status is left alone, so a rejected body stays rejected. The game's own answer replaces a
-  // guess, never the other way round.
+  // The status is left alone, so a decided body is not asked about again.
   await client.query(
     `with saved as (
-       insert into "npc_body_suggestion" as s ("npcKind", "npcId", "race", "sex", "flavor", "provenance")
-       values ($1, $2, $3, $4, $5, $6)
-       on conflict ("npcKind", "npcId", "race", "sex") do update
-         set "flavor" = case when s."provenance" = 'client' then excluded."flavor" else s."flavor" end,
-             "provenance" = case when s."provenance" = 'client' then excluded."provenance" else s."provenance" end,
-             "updatedAt" = now()
+       insert into "npc_body_suggestion" ("npcKind", "npcId", "race", "sex")
+       values ('creature', $1, $2, $3)
+       on conflict ("npcKind", "npcId", "race", "sex") do update set "updatedAt" = now()
        returning "id"
      )
      insert into "npc_body_suggestion_contribution" ("suggestionId", "contributionId")
-     select "id", $7 from saved
+     select "id", $4 from saved
      on conflict do nothing`,
-    [body.npcKind, body.npcId, body.race, body.sex, body.flavor, body.provenance, contribution.id],
+    [observed.npcId, body.race, body.sex, contribution.id],
   );
 }
 
@@ -84,17 +80,17 @@ type SuggestionRow = {
   npcId: number;
   race: string;
   sex: Sex;
-  flavor: string | null;
-  provenance: "display" | "client";
   status: "new" | "accepted" | "rejected";
 };
 
-const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex", "flavor", "provenance", "status"`;
+const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex", "status"`;
+
+const WAITING = `"status" = 'new' and ${suggestionStands("npc_body_suggestion")}`;
 
 /** Those still waiting, less any whose body the NPC has been given by hand meanwhile. */
 async function waiting(): Promise<{ row: SuggestionRow; npc: NpcResolution; bodies: NpcBodyAnswer[] }[]> {
   const rows = await query<SuggestionRow>(
-    `select ${COLUMNS} from "npc_body_suggestion" where "status" = 'new' order by "createdAt", "id"`,
+    `select ${COLUMNS} from "npc_body_suggestion" where ${WAITING} order by "createdAt", "id"`,
   );
   if (rows.length === 0) return [];
   const [npcs, bodies] = await Promise.all([getResolutions(rows), listBodies()]);
@@ -122,7 +118,7 @@ export async function listBodySuggestions(): Promise<BodySuggestion[]> {
     ),
   ]);
   const spoken = new Map(lines.map((row) => [row.npcId, row.lines]));
-  return found.map(({ row, npc, bodies }) => ({
+  return Promise.all(found.map(async ({ row, npc, bodies }) => ({
     id: row.id,
     npcKind: row.npcKind,
     npcId: row.npcId,
@@ -130,13 +126,23 @@ export async function listBodySuggestions(): Promise<BodySuggestion[]> {
     race: row.race,
     sex: row.sex,
     gender: SEX_GENDER[row.sex],
-    flavor: row.flavor,
-    provenance: row.provenance,
+    ...(await suggestedAnswer(row, evidence.get(row.id) ?? [])),
     current: { race: npc.race, gender: npc.gender, flavor: npc.flavor },
     bodies: bodies.length < 2 ? [] : bodies.map(({ race, gender, flavor }) => ({ race, gender, flavor })),
     evidence: evidence.get(row.id) ?? [],
     lines: spoken.get(row.npcId) ?? 0,
-  }));
+  })));
+}
+
+/** The flavor to offer for the body: the game's own where any look at it leaves one, else a guess. */
+async function suggestedAnswer(
+  { npcId, race, sex }: SuggestionRow,
+  looks: readonly BodyEvidence[],
+): Promise<Pick<BodySuggestion, "flavor" | "provenance">> {
+  const answers = await Promise.all(looks.map(({ modelFileId, displayIds }) =>
+    answerFor({ npcId, modelFileId, displayIds }, sex, race)));
+  const exact = answers.find((answer) => answer.confirmed);
+  return { flavor: (exact ?? answers[0])?.flavor ?? null, provenance: exact ? "display" : "client" };
 }
 
 async function evidenceFor(ids: number[]): Promise<Map<number, BodyEvidence[]>> {
@@ -146,7 +152,7 @@ async function evidenceFor(ids: number[]): Promise<Map<number, BodyEvidence[]>> 
     `select l."suggestionId", c."meta", c."build", c."npcKind", c."npcId", c."npcName", c."locale", c."count"
        from "npc_body_suggestion_contribution" l
        join "contribution" c on c."id" = l."contributionId"
-      where l."suggestionId" = any($1::int[])
+      where l."suggestionId" = any($1::int[]) and c."status" = 'accepted'
       order by c."id"`,
     [ids],
   );
@@ -179,17 +185,20 @@ export type BodyDecision =
   | { action: "add" | "replace"; flavor: string | null; current: { race: string | null; gender: string | null } }
   | { action: "reject" };
 
-export type BodyOutcome = { ok: true } | { ok: false; reason: "not-found" | "changed" | "split" };
+export type BodyOutcome = { ok: true } | { ok: false; reason: "not-found" | ApproveRefusal };
+
+type ApproveRefusal = "changed" | "split" | "no-body";
 
 /**
- * The site admin's decision. The suggestion stays locked while the NPC is written, so of two
- * decisions at once only the first counts. An approval names the answer its reader saw, and is
- * refused where the NPC has another by now.
+ * The site admin's decision. The suggestion is locked, so of two decisions on it only the first
+ * counts. The NPC is written on its own connections: a failure midway leaves the suggestion waiting,
+ * and approving again completes it. An approval names the answer its reader saw, and is refused where
+ * the NPC has another by now.
  */
 export async function decideBody(id: number, decision: BodyDecision, userId: string, lang: Lang): Promise<BodyOutcome> {
   const outcome = await inTransaction(async (client) => {
     const { rows } = await client.query<SuggestionRow>(
-      `select ${COLUMNS} from "npc_body_suggestion" where "id" = $1 and "status" = 'new' for update`,
+      `select ${COLUMNS} from "npc_body_suggestion" where "id" = $1 and ${WAITING} for update`,
       [id],
     );
     const found = rows[0];
@@ -228,12 +237,17 @@ async function approve(
   npc: NpcResolution,
   { action, flavor, current }: Exclude<BodyDecision, { action: "reject" }>,
   userId: string,
-): Promise<"changed" | "split" | null> {
+): Promise<ApproveRefusal | null> {
   const bodies = await getBodies(npcKind, npcId);
   if (npc.race !== current.race || npc.gender !== current.gender || isVoicedAs(npc, bodies, { race, sex })) return "changed";
   const answer = { provenance: "moderator", confirmed: true, doubtful: false, resolvedBy: userId } as const;
   if (action === "add") {
-    await splitNpc(npc, { npcKind, npcId, race, sex, flavor, weight: null, note: null, ...answer }, answer, bodies);
+    const own = sexOf(npc.gender);
+    if (!npc.race || own === null) return "no-body";
+    const body = { npcKind, npcId, race, sex, flavor, weight: null, note: null, ...answer };
+    // An NPC can be split without its own body, which then has nothing to be split from.
+    if (race === npc.race && sex === own) await upsertBody(body);
+    else await splitNpc(npc, body, answer, bodies);
     return null;
   }
   // The one answer of a split NPC voices none of its bodies.

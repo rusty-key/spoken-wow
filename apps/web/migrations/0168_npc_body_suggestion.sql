@@ -9,9 +9,6 @@ create table if not exists "npc_body_suggestion" (
   "npcId"      integer     not null,
   "race"       text        not null,
   "sex"        smallint    not null check ("sex" in (2, 3)),
-  "flavor"     text,
-  -- 'display' where the game's data leaves one voice for the appearance, 'client' for a guess.
-  "provenance" text        not null check ("provenance" in ('display', 'client')),
   "status"     text        not null default 'new' check ("status" in ('new', 'accepted', 'rejected')),
   "resolvedBy" text        references "user" ("id") on delete set null,
   "createdAt"  timestamptz not null default now(),
@@ -22,7 +19,8 @@ create table if not exists "npc_body_suggestion" (
 
 create index if not exists "npc_body_suggestion_status_idx" on "npc_body_suggestion" ("status");
 
--- The accepted contributions that showed the body: the model, sex and client the admin judges by.
+-- The contributions that showed the body: the model, sex and client the admin judges by. Only
+-- those still accepted count.
 create table if not exists "npc_body_suggestion_contribution" (
   "suggestionId"   integer not null references "npc_body_suggestion" ("id") on delete cascade,
   "contributionId" integer not null references "contribution" ("id") on delete cascade,

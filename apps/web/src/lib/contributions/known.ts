@@ -31,7 +31,7 @@ import { db } from "@/lib/db";
 import { BASE_LANG } from "@/lib/lang";
 import { raceOfModel } from "@/lib/npc/models";
 import { bodyName, isSex, SEX_GENDER } from "@/lib/npc/npc";
-import { splitBody } from "@/lib/npc/store";
+import { splitBody, suggestionStands } from "@/lib/npc/store";
 
 import type { Contribution } from "./store";
 import { loadBookCorpus, matchBook } from "./book-match";
@@ -208,7 +208,7 @@ async function voicedBodies(npcIds: number[]): Promise<Map<number, VoicedBodies>
      union all
      select s."npcId", s."race", case s."sex" when 2 then 'male' else 'female' end, s."sex"::int
        from "npc_body_suggestion" s
-      where s."npcKind" = 'creature' and s."npcId" = any($1::int[])`,
+      where s."npcKind" = 'creature' and s."npcId" = any($1::int[]) and ${suggestionStands("s")}`,
     [npcIds],
   );
   const voiced = new Map<number, VoicedBodies>();

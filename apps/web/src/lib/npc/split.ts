@@ -18,8 +18,15 @@ function seenRace(observed: Observed, sex: Sex, race: string): string {
   return raceOfModel(observed.modelFileId, SEX_GENDER[sex]) ?? race;
 }
 
-/** The body the player saw, answered from what the client reported. */
-async function answerFor(observed: Observed, sex: Sex, race: string): Promise<BodyInput> {
+/**
+ * The body the player saw, answered from what the client reported. May read the whole catalogue
+ * for the flavor, so never call it while holding a transaction.
+ */
+export async function answerFor(
+  observed: Pick<Observed, "npcId" | "modelFileId" | "displayIds">,
+  sex: Sex,
+  race: string,
+): Promise<BodyInput> {
   const gender = SEX_GENDER[sex];
   const displays = observed.displayIds.length
     ? await voiceFromDisplays(observed.displayIds, observed.modelFileId)
@@ -108,9 +115,9 @@ export async function answersAnotherBody(observed: Observed, npc: NpcResolution 
   return !isOwnBody(npc, seen) || (await getBodies(npc.npcKind, npc.npcId)).length >= 2;
 }
 
-/** The answer to suggest for the body the player saw; null where the NPC is voiced as it already. */
-export async function bodyToSuggest(observed: Observed, npc: NpcResolution | null): Promise<BodyInput | null> {
+/** The body the player saw that the NPC is not voiced as; null where it is, or none can be told. */
+export async function bodyToSuggest(observed: Observed, npc: NpcResolution | null): Promise<Body | null> {
   const seen = bodySeen(observed, npc);
   if (!npc || !seen || isVoicedAs(npc, await getBodies(npc.npcKind, npc.npcId), seen)) return null;
-  return answerFor(observed, seen.sex, seen.race);
+  return seen;
 }

@@ -20,6 +20,7 @@ const text = (value: unknown, max: number) =>
 const REFUSALS = {
   "not-found": { status: 404, error: "that suggestion is gone or decided already; reload" },
   changed: { status: 409, error: "the NPC's answer changed meanwhile; reload to see it" },
+  "no-body": { status: 409, error: "the NPC is neither a man nor a woman now: replace its answer instead" },
   split: { status: 409, error: "the NPC is split by body: add this one, or change its bodies under NPCs" },
 } as const;
 

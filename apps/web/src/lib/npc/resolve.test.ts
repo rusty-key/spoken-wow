@@ -111,7 +111,7 @@ import { defaultFlavorFor } from "@/lib/quests/catalogue";
 import { voiceFromDisplays } from "./display-voices";
 import { getResolution, getBodies, upsertBody, upsertResolution } from "./store";
 import { resolveNpc } from "./resolve";
-import { bodyToSuggest } from "./split";
+import { answerFor, bodyToSuggest } from "./split";
 
 const observed = {
   npcKind: "creature" as const,
@@ -364,17 +364,14 @@ describe("an NPC drawn as another body", () => {
     expect(upsertResolution).not.toHaveBeenCalled();
   });
 
-  it("suggests the other sex as a guess", async () => {
-    expect(await bodyToSuggest(woman, corpusGuard)).toMatchObject({
-      race: "human", sex: 3, flavor: "standard", provenance: "client", confirmed: false,
-    });
+  it("suggests the other sex", async () => {
+    expect(await bodyToSuggest(woman, corpusGuard)).toEqual({ race: "human", sex: 3 });
   });
 
-  it("suggests the game's voice for the appearance where it is exact", async () => {
+  it("answers a body with a guess, or the game's voice for the appearance where it is exact", async () => {
+    expect(await answerFor(woman, 3, "human")).toMatchObject({ flavor: "standard", provenance: "client", confirmed: false });
     vi.mocked(voiceFromDisplays).mockResolvedValue({ exact: true, voice: { race: "human", gender: "female", flavor: "official" } });
-    expect(await bodyToSuggest({ ...woman, displayIds: [3167, 5446] }, corpusGuard)).toMatchObject({
-      sex: 3, flavor: "official", provenance: "display",
-    });
+    expect(await answerFor({ ...woman, displayIds: [3167, 5446] }, 3, "human")).toMatchObject({ flavor: "official", provenance: "display" });
   });
 
   it("suggests another race of the NPC's own sex", async () => {
@@ -406,8 +403,8 @@ describe("an NPC drawn as another body", () => {
   it("takes no flavor from displays of another race than the body seen", async () => {
     vi.mocked(voiceFromDisplays).mockResolvedValue({ exact: false, race: "gnome", gender: "female", flavors: ["gnomish"] });
     // An unreadable model: the body seen keeps the NPC's dwarf race, whatever the displays say.
-    expect(await bodyToSuggest({ ...gnomeMan, sex: 3, modelFileId: 1, displayIds: [1] }, npcDwarf)).toMatchObject({
-      race: "dwarf", sex: 3, flavor: "standard",
-    });
+    const seen = { ...gnomeMan, sex: 3, modelFileId: 1, displayIds: [1] };
+    expect(await bodyToSuggest(seen, npcDwarf)).toEqual({ race: "dwarf", sex: 3 });
+    expect(await answerFor(seen, 3, "dwarf")).toMatchObject({ flavor: "standard", provenance: "client" });
   });
 });

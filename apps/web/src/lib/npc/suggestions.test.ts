@@ -8,10 +8,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { acceptCorrection } from "@/lib/contributions/correction";
 import { resolveContribution } from "@/lib/contributions/accept";
 import { storeSubmission } from "@/lib/contributions/intake";
+import { lineStates } from "@/lib/contributions/known";
 import { closeDb } from "@/lib/db";
 import { asSystem } from "@/lib/teams/testing";
 
-import { getBodies, getResolution, upsertResolution } from "./store";
+import { getBodies, getResolution, upsertBody, upsertResolution } from "./store";
 import { listBodySuggestions } from "./suggestions";
 
 const ADMIN = "test-npc-suggestions";
@@ -120,7 +121,59 @@ describe("a body seen in a contribution", () => {
   });
 });
 
+describe("a contribution taken back", () => {
+  it("is no evidence, and its body no longer waits", async () => {
+    const id = await upload();
+    await accept(id);
+    const [{ id: suggestion }] = await mine();
+    const greeting = {
+      source: "quests" as const, locale: "enUS", text: "Well met, traveler.",
+      meta: { kind: "creature", npc: `${npcId} Test Guard`, sex: "3", model: WOMAN },
+    };
+    await asSystem.query(
+      `insert into "quest_line" ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "fileName", "text", "originalText", "questId")
+       values ($1, 0, 'enUS', 1, true, 'extracted', 'gossip', $1, 'Well met, traveler.', 'Well met, traveler.', $2)`,
+      [`g:test-suggestions-${npcId}`, questId],
+    );
+    await asSystem.query(
+      `insert into "quest_line_speaker" ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+       values ($1, 0, 'enUS', $2, 'creature', $2, 'Test Guard', 'human', 'male', 'human-male')`,
+      [`g:test-suggestions-${npcId}`, npcId],
+    );
+    expect(await lineStates([greeting])).toMatchObject([{ kind: "known" }]);
+
+    expect(await resolveContribution(id, "rejected", ADMIN, undefined, true)).toMatchObject({ ok: true });
+    await asSystem.query(`delete from "line_ignore" where "reason" = $1`, [`Rejected contribution #${id}`]);
+    expect(await mine()).toEqual([]);
+    expect(await lineStates([greeting])).toEqual([{ kind: "missing" }]);
+    expect(await decide({ id: suggestion, action: "add", flavor: "warrior" })).toBe(404);
+  });
+});
+
 describe("POST /api/npcs/suggestions", () => {
+  it("adds the NPC's own body where it is split without it", async () => {
+    for (const sex of [2, 3] as const) {
+      await upsertBody({
+        npcKind: "creature", npcId, race: "gnome", sex, weight: null, flavor: null, provenance: "corpus",
+        confirmed: true, doubtful: false, note: null, resolvedBy: null,
+      });
+    }
+    await accept(await upload({ sex: "2", model: "" }));
+    const [{ id }] = await mine();
+    expect(await decide({ id, action: "add", flavor: "warrior" })).toBe(200);
+    expect(await getBodies("creature", npcId)).toHaveLength(3);
+    expect(await mine()).toEqual([]);
+  });
+
+  it("refuses a second body for an NPC that is no man or woman any more, and still replaces it", async () => {
+    await accept(await upload());
+    const [{ id }] = await mine();
+    await asSystem.query(`update "npc" set "race" = 'beast', "gender" = null where "npcId" = $1`, [npcId]);
+    const current = { race: "beast", gender: null };
+    expect(await decide({ id, action: "add", flavor: "warrior", current })).toBe(409);
+    expect(await decide({ id, action: "replace", flavor: "warrior", current })).toBe(200);
+  });
+
   it("adds the body beside the NPC's own", async () => {
     await accept(await upload());
     const [{ id }] = await mine();
