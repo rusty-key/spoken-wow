@@ -236,7 +236,7 @@ local REPORT = {
         if target then
             ReportButton:ShowLink(target, described)
         else
-            StaticPopup_Show("VOICEOVER_ERROR", L.OPT_REPORT_NO_LINE)
+            Addon:ShowError(L.OPT_REPORT_NO_LINE)
         end
     end,
 }
