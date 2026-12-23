@@ -23,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
     <main className="pb-36">
       <BackHeaderView
         tab="infill"
-        description="Experimental. Replaces “traveler” or “adventurer” in a live take with a real race or class, using fish.audio's Drama 3. It spends from your own fish.audio balance. Nothing made here reaches a pack or a player yet."
+        description="Experimental. Replaces “traveler” or “adventurer” in a live take with a real race or class, using fish.audio's Drama 3. It spends from your own fish.audio balance. Approved ones ship in the next quests packs."
       />
       {english ? (
         <InfillLab initial={await infillPage({ kind: "any", state: "any", q: "", page: 1 })} />
