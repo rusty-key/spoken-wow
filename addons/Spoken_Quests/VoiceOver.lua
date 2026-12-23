@@ -107,6 +107,22 @@ local QUEST_EVENTS = {
         text = function() return GetRewardText and NotSecret(GetRewardText()) or "" end },
 }
 
+--- Whether a line of `guid` should wait for its model: the model picks the voice of a creature
+--- voiced as several bodies, and UnitSex can call a woman a man. Never for long (NPCModel:Await).
+local function AwaitsBody(guid, unit)
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    return id ~= nil and DataModules:IsSplit(id) and NPCModel:Await(guid, unit)
+end
+
+--- A quest page opened: its giver's model is loaded and waited for from now.
+local function HoldForBody()
+    local guid = Utils:GetNPCGUID()
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    if id and DataModules:IsSplit(id) then
+        NPCModel:Hold(guid, "npc")
+    end
+end
+
 --- The quest the open dialog shows, 0 when none.
 local function CurrentQuestID()
     return NotSecret(GetQuestID()) or 0
@@ -953,9 +969,16 @@ function Addon:OnInitialize()
             return
         end
         MarkHandled(state, key)
-        Debug:Record("auto-watcher-snapshot", format("Reading %s quest %s from its event snapshot: %s",
-            snapshot.event, tostring(snapshot.questID), source))
-        self:InvokeQuestHandler(snapshot.event, "event snapshot", false, snapshot)
+        local function Read()
+            if AwaitsBody(snapshot.guid) then
+                self:ScheduleTimer(Read, AUTO_POLL_INTERVAL)
+                return
+            end
+            Debug:Record("auto-watcher-snapshot", format("Reading %s quest %s from its event snapshot: %s",
+                snapshot.event, tostring(snapshot.questID), source))
+            self:InvokeQuestHandler(snapshot.event, "event snapshot", false, snapshot)
+        end
+        Read()
     end
 
     -- Index of the newest unread page of each event, refilled on every close-time replay.
@@ -1079,11 +1102,7 @@ function Addon:OnInitialize()
             end
         end
 
-        -- Its model picks the voice, and UnitSex can call a woman a man. NPCModel settles every load
-        -- within two seconds, so a model that never comes does not hold the line for good.
-        local giver = Utils:GetNPCGUID()
-        local giverID = giver and Utils:GetCreatureIDFromGUID(giver)
-        if giverID and DataModules:IsSplit(giverID) and NPCModel:IsLoading(giver) and not NPCModel:Get(giver) then
+        if AwaitsBody(Utils:GetNPCGUID(), "npc") then
             return
         end
 
@@ -1214,6 +1233,7 @@ function Addon:OnInitialize()
             -- of these globals must not stop the event from being recorded.
             pcall(CaptureQuestSnapshot, event)
             pcall(self.MuteGreetingAhead, self, event)
+            pcall(HoldForBody)
         end
     end)
 

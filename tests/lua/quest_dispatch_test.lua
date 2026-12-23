@@ -1060,6 +1060,77 @@ do
     Offer("Creature-0-0-0-0-4947-2")
     stub.Advance(6)
     Expect("a model that never loads holds the line back only for a while", "901-accept")
+
+    local function ModelIn()
+        world.modelStillLoading = false
+        stub.FinishModelLoad()
+    end
+    local function Close(event)
+        if event then stub.FireEvent(event, 901) end
+        world.questID = 0
+        stub.ShowPanel(nil)
+        stub.FireEvent("QUEST_FINISHED")
+        world.npcGUID = nil
+        VO.Contribute:HasGap()
+    end
+
+    local GIVER = "Creature-0-0-0-0-4947-3"
+    Offer(GIVER)
+    stub.Advance(0.2)
+    world.npcGUID = "Creature-0-0-0-0-4947-4"
+    stub.FireEvent("UPDATE_MOUSEOVER_UNIT")
+    world.npcGUID = GIVER
+    stub.Advance(0.7)
+    Expect("the cursor crossing another split creature does not end the wait", "")
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("...nor lose the giver's model", "901-accept-human-female")
+
+    Offer("Creature-0-0-0-0-4947-5")
+    for _ = 1, 5 do VO.NPCModel:Prime(world.npcGUID, "npc") end
+    stub.Advance(0.9)
+    Expect("the window refreshing over and over does not end the wait", "")
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("...nor lose the giver's model", "901-accept-human-female")
+
+    for i, event in ipairs({ "QUEST_ACCEPTED", false }) do
+        local how = event and "accepted" or "closed"
+        Offer("Creature-0-0-0-0-4947-6" .. i)
+        stub.Advance(0.6)
+        Close(event)
+        stub.Advance(0.2)
+        Expect("a quest " .. how .. " while the model loads still waits for it", "")
+        ModelIn()
+        stub.Advance(0.5)
+        Expect("...and is then read as the woman, once", "901-accept-human-female")
+
+        Offer("Creature-0-0-0-0-4947-7" .. i)
+        stub.Advance(0.6)
+        Close(event)
+        stub.Advance(3)
+        Expect("a quest " .. how .. " whose model never comes is still read, once", "901-accept")
+    end
+
+    -- Spoken mutes the giver's own greeting for 1.5 s from the quest's event.
+    Offer("Creature-0-0-0-0-4947-8")
+    stub.Advance(1.4)
+    Expect("the wait ends before the giver's own greeting is unmuted", "901-accept")
+
+    -- Cursor sweeps used up both loads before the dialog opened.
+    GIVER = "Creature-0-0-0-0-4947-9"
+    StartScenario()
+    world.modelStillLoading = true
+    for _ = 1, 3 do
+        VO.NPCModel:Prime(GIVER, "mouseover")
+        VO.NPCModel:Prime("Creature-0-0-0-0-4947-10", "mouseover")
+    end
+    Offer(GIVER)
+    stub.Advance(0.5)
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("a giver the cursor swept over too often is loaded again for its dialog", "901-accept-human-female")
+
     world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = npc, sex, model, false
     StartScenario()
 end

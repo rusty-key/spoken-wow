@@ -31,19 +31,20 @@ local MAX_LOAD_ATTEMPTS = 2
 -- tell it is not polling the load now in flight.
 local loadSerial = 0
 
--- The one guid currently waiting on a load, and how many refreshes it has waited without
--- resolving. A second refresh for the same guid while it is still loading must not call
--- SetUnit again -- that is the whole point of keying by guid at all -- and a guid that never
--- resolves must eventually be given up on rather than left loading (and the probe shown)
--- forever.
+-- The one guid currently waiting on a load. A second refresh for the same guid while it is still
+-- loading must not call SetUnit again, and a guid that never resolves is given up on by the
+-- load's own timers.
 local loadingGUID
-local loadingRefreshes
 
--- How many refreshes a guid may wait, once primed, before PollLoadingGUID gives up on this
--- load. OnModelLoaded is the fast path -- most of the time this bound is
--- never reached, because the callback (when this client fires it at all) resolves the guid
--- first. This is what makes the client behaving either way converge on the same outcome.
-local MAX_LOAD_REFRESHES = 2
+-- The giver of the open dialog, and until when a line may wait for its model. Its load is not
+-- given away to the cursor meanwhile, nor dropped with the window: a quest accepted at once is
+-- read after it has closed. Shorter than the 1.5 s Spoken mutes the giver's own greeting for.
+local heldGUID, heldUntil
+local HOLD_SECONDS = 1.2
+
+-- Guids given a load beyond MAX_LOAD_ATTEMPTS because their dialog opened: cursor sweeps may
+-- have spent the others.
+local extraLoad = {}
 
 -- The frame itself, made once and kept, rather than one per prime: it is only ever handed a
 -- different unit. What is NOT kept is it being shown -- a PlayerModel left shown keeps
@@ -109,13 +110,13 @@ local function AbandonModelLoad(guid)
         if probe.Hide then probe:Hide() end
     end
     if loadingGUID == guid then
-        loadingGUID, loadingRefreshes = nil, nil
+        loadingGUID = nil
     end
 end
 
 --- Read back whatever the probe currently has for `guid`, cache it, and put the probe away.
 --- The one place that finalises a load, regardless of what noticed it was time to: the
---- OnModelLoaded callback (the fast path), or PollLoadingGUID reading the probe directly
+--- OnModelLoaded callback (the fast path), or a refresh or timer reading the probe directly
 --- (the fallback that does not depend on that callback ever firing).
 local function FinishModelLoad(guid)
     -- The script is cleared before the read, so a callback the read itself fires finds
@@ -144,21 +145,6 @@ local function GiveUpModelLoad(guid)
     end
 end
 
---- A refresh for a guid that is still loading, with no cached answer yet: OnModelLoaded may
---- or may not exist on this client, and may or may not have fired already -- there is no way
---- to tell from here, and no need to. The probe is still shown regardless (nothing but
---- FinishModelLoad ever hides it), so read it directly. Finalise on success, or give this
---- load up once it has waited long enough that leaving the probe shown any longer is not
---- worth it either.
-local function PollLoadingGUID(guid)
-    loadingRefreshes = loadingRefreshes + 1
-    if ReadProbe() then
-        FinishModelLoad(guid)
-    elseif loadingRefreshes >= MAX_LOAD_REFRESHES then
-        GiveUpModelLoad(guid)
-    end
-end
-
 --- Start a model load for this NPC's guid, if nothing has answered for it yet. HasGap calls
 --- it on every quest and gossip event, and a second call for a guid already cached or already
 --- loading must be free.
@@ -182,7 +168,11 @@ function NPCModel:Prime(guid, unit)
         return
     end
     if loadingGUID == guid then
-        PollLoadingGUID(guid)
+        -- OnModelLoaded may not exist on this client. Only time gives a load up, never refreshes:
+        -- a window can refresh several times in one frame.
+        if ReadProbe() then
+            FinishModelLoad(guid)
+        end
         return
     end
 
@@ -196,13 +186,12 @@ function NPCModel:Prime(guid, unit)
     loadAttempts[guid] = (loadAttempts[guid] or 0) + 1
     loadSerial = loadSerial + 1
     loadingGUID = guid
-    loadingRefreshes = 0
     if probe.Show then probe:Show() end
     -- Before SetUnit, not after: SetUnit can itself deliver the model synchronously enough on
     -- some clients (or fire OnModelLoaded off the same tick) that a script installed afterward
     -- would miss it, and every refresh in between would then still find a stale closure from
     -- whatever guid this probe last loaded, briefly live for the wrong NPC. A fast path, not a
-    -- requirement either way: PollLoadingGUID below reads the probe directly on the next
+    -- requirement either way: the probe is read directly on the next
     -- refresh regardless of whether this ever fires, so correctness here never depends on this
     -- client generation supporting the script at all, only on how many refreshes it costs
     -- before the fallback notices. SetScript on an unrecognised script type is a Lua error on a
@@ -216,13 +205,21 @@ function NPCModel:Prime(guid, unit)
     -- closed on a creature whose bodies keep its load from being abandoned -- so the load
     -- polls itself and is settled within two seconds even if OnModelLoaded never fires.
     local serial = loadSerial
-    local function Poll()
-        if loadSerial == serial and loadingGUID == guid then
-            PollLoadingGUID(guid)
+    local function InFlight() return loadSerial == serial and loadingGUID == guid end
+    C_Timer.After(1, function()
+        if InFlight() and ReadProbe() then
+            FinishModelLoad(guid)
         end
-    end
-    C_Timer.After(1, Poll)
-    C_Timer.After(2, Poll)
+    end)
+    C_Timer.After(2, function()
+        if not InFlight() then
+            return
+        elseif ReadProbe() then
+            FinishModelLoad(guid)
+        else
+            GiveUpModelLoad(guid)
+        end
+    end)
 end
 
 --- What the model probe has cached for the NPC on screen, reading it directly as a last
@@ -251,9 +248,44 @@ function NPCModel:Get(guid)
     return modelCache[guid] or nil
 end
 
---- Put the probe away without caching anything, if a load is in flight.
+local function IsHeld(guid)
+    return heldGUID ~= nil and heldGUID == guid and modelCache[guid] == nil and GetTime() < heldUntil
+end
+
+--- The dialog of a creature its model picks the voice of has opened: load the model, and let its
+--- lines wait for it (Await) from now.
+function NPCModel:Hold(guid, unit)
+    if modelCache[guid] == false and not extraLoad[guid] then
+        extraLoad[guid] = true
+        modelCache[guid] = nil
+        loadAttempts[guid] = MAX_LOAD_ATTEMPTS - 1
+    end
+    heldGUID, heldUntil = guid, GetTime() + HOLD_SECONDS
+    self:Prime(guid, unit)
+end
+
+--- Whether a line of `guid` should wait: its model is not in, and may still come in time.
+--- `unit` is the giver's while its dialog is open. Without it no load can be started, so only one
+--- already in flight is waited for.
+function NPCModel:Await(guid, unit)
+    if unit and heldGUID ~= guid then
+        self:Hold(guid, unit)
+    end
+    if self:Get(guid) or not IsHeld(guid) then
+        return false
+    end
+    if loadingGUID ~= guid then
+        if not unit then
+            return false
+        end
+        self:Prime(guid, unit)
+    end
+    return IsHeld(guid)
+end
+
+--- Put the probe away without caching anything, if a load is in flight that no line waits for.
 function NPCModel:Abandon()
-    if loadingGUID then
+    if loadingGUID and not IsHeld(loadingGUID) then
         AbandonModelLoad(loadingGUID)
     end
 end
@@ -273,7 +305,7 @@ end
 local function PrimeUnit(unit)
     local guid = UnitGUID and UnitGUID(unit)
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
-    if not (id and DataModules and DataModules:IsSplit(id)) then
+    if IsHeld(heldGUID) or not (id and DataModules and DataModules:IsSplit(id)) then
         return
     end
     NPCModel:Prime(guid, unit)

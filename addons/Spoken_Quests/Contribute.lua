@@ -742,9 +742,7 @@ function Contribute:HasGap()
     local gathering = Spoken.Gather and Spoken.Gather:IsEnabled()
     -- A body the voice is not can only be seen in the model, so a creature whose bodies the
     -- packs list has it read whatever the gap, where a gap could be shown or gathered. A split
-    -- creature has it read regardless, since the model picks the file it plays. Once per guid,
-    -- as for a gap, and at most once per pass, since each Prime of a guid still loading counts
-    -- towards giving up on it.
+    -- creature has it read regardless, since the model picks the file it plays.
     local guid = Utils:GetNPCGUID()
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
     local readBody = id and DataModules:HasBodies(id)
