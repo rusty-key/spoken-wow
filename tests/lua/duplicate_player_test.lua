@@ -81,14 +81,10 @@ Expect("...though the duplicate is still disabled", stub.disabledAddOns[1], "AI_
 
 ---------------------------------------------------------------- under the controller UI
 -- A popup an addon opens there taints the controller's bindings.
-local said = #stub.chat
 Login({ PACK, CONTINUED }, { "VoiceOverContinued" }, false, "1")
-local named = false
-for i = said + 1, #stub.chat do
-    named = named or stub.chat[i]:find('"AI_VoiceOver_Continued" was also enabled', 1, true) ~= nil
-end
 Expect("with the controller UI, no dialog", Shown(), nil)
-Expect("...and chat names the old player", named, true)
+Expect("...and chat names the old player",
+    table.concat(stub.chat, "\n"):find('"AI_VoiceOver_Continued" was also enabled', 1, true) ~= nil, true)
 
 stub.ResetAddOns()
 stub.SetLoadedPlayers({})

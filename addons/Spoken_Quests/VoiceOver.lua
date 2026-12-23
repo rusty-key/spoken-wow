@@ -407,11 +407,9 @@ local function IsQuestDialogOpen(questID, ...)
     return not shownID or shownID == 0 or not ownID or ownID == 0 or shownID == ownID
 end
 
--- The Forever client's gamepad UI takes over every popup as it opens, inside the code that
--- opened it. Opened by an addon, that taints the gamepad's bindings: the next close is blocked,
--- and the "blocked from an action" dialog it raises hangs the client (#165). What this addon
--- would pop up goes to chat there instead. A copy of Spoken's own (Core.lua), because
--- the player may be the addon that is missing.
+-- Under the Forever client's gamepad UI, a popup an addon opens taints the gamepad's bindings and
+-- can hang the client, so messages go to chat there. Checked here rather than through Spoken,
+-- which may be the addon that is missing.
 local function IsGamepadUI()
     return GetCVar("InputDeviceInterfaceStyle") == "1"
 end
@@ -442,18 +440,7 @@ function Addon:ShowMissingDataModulePopup()
     end
     local details = next(loadDetails) and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
     local text = [[No usable voice packs were loaded.|n|nKeep a voice pack installed beside this addon - "Spoken Audio: Quests", or the older "AI_VoiceOverData_Vanilla". Run "/spq diagnostics" for details.]] .. details
-    if IsGamepadUI() then
-        Say(text)
-        return
-    end
-    StaticPopupDialogs["VOICEOVER_NO_REGISTERED_DATA_MODULES"] =
-    {
-        text = "Spoken Quests|n|n" .. text,
-        button1 = OKAY,
-        timeout = 0,
-        whileDead = 1,
-    }
-    StaticPopup_Show("VOICEOVER_NO_REGISTERED_DATA_MODULES")
+    self:ShowError(text)
 end
 
 --- Every read goes through here, automatic or not. `manual` is a player asking for this
