@@ -194,8 +194,26 @@ local function Build()
     local top = templated and TOP or FALLBACK_TOP
     local left = templated and PORTRAIT_CLEAR or 20
     local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -(top - 18))
+    hint:SetPoint("LEFT", frame, "TOPLEFT", left, -(top - 23))
     hint:SetText(L.HISTORY_HINT)
+
+    local link = History.link
+    if link then
+        local button = SpokenLayout.NewButton(frame, link.label)
+        SpokenLayout.FitButton(button)
+        -- Clear of the plain box's close button, which reaches down to this row.
+        button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", templated and -14 or -44, -(top - 34))
+        button:SetScript("OnClick", function()
+            link.onClick()
+            -- This window would cover the settings. In combat they stay shut, so it stays.
+            if not (InCombatLockdown and InCombatLockdown()) then frame:Hide() end
+        end)
+        Ellesmere:When(function(skin) skin.Button(button) end)
+        hint:SetPoint("RIGHT", button, "LEFT", -PAD, 0)
+        hint:SetJustifyH("LEFT")
+        if hint.SetWordWrap then hint:SetWordWrap(false) end
+        History.linkButton = button
+    end
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetTexture([[Interface\Common\UI-TooltipDivider-Transparent]])

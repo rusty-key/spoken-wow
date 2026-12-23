@@ -1297,6 +1297,12 @@ function Spoken:CreateRoundButton(parent, kind, name, icon)
     return Actions.NewRound(parent, kind, name, icon)
 end
 
+--- A button at the top of Playback History that opens a module's settings page. Call it before the
+--- window is first opened.
+function Spoken:SetHistoryLink(label, onClick)
+    History.link = { label = label, onClick = onClick }
+end
+
 --- Redraw Playback History if it is open: for a module whose `present.historyActions` labels changed.
 function Spoken:RefreshHistory()
     History:Refresh()

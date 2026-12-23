@@ -111,7 +111,7 @@ Spoken's own page. Gossip adds no saved variable.
   its broadcast text id (`f184`), as is a quest's follow-up, a quest's by id and moment (`q33:complete`), a greeting by a hash of the text on screen (`g…`), so one that
   names the player is another line on another character. Mutes Apply To keeps both lists per
   character (the default) or in the account's `global`; `SettleMutes` moves a character's lists
-  when the choice changes. This page and World Chatter's list them, each with Unmute, and Unmute All
+  when the choice changes. Playback History's Muted NPCs and Lines button opens World Chatter's page. This page and that one list them, each with Unmute, and Unmute All
   clears them. A muted window shows the Listen button, which still reads its line.
 - Stop When Window Closes is on the Quests page and covers the quest, gossip and greeting windows.
   A greeting is treated as gossip: closing its window stops it the same way. For both, the stop

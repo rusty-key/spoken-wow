@@ -561,6 +561,11 @@ function Player:Setup()
         end,
     })
 
+    -- World Chatter's page rather than Gossip's: there the list stays live with its part switched off.
+    if Spoken.SetHistoryLink then
+        Spoken:SetHistoryLink(L.OPT_MUTED_NPCS, function() ChatterSettingsPanel:Open() end)
+    end
+
     -- What the watcher reads to know whether an event reached the speaker.
     Spoken:RegisterCallback("CLIP_QUEUED", function(clip)
         if Player:Owns(clip) then
