@@ -52,6 +52,7 @@ const koKR: Dictionary = {
       downloads: "다운로드",
       agreements: "계약",
       voiceEffects: "음성 효과",
+      infill: "단어 교체",
     },
     downloads: {
       lede: "Spoken Manager가 packs.spoken.quest에서 받은 내역입니다. 트래픽이 많은 시간에는 Cloudflare가 표본을 쓰므로 수치는 추정값입니다.",

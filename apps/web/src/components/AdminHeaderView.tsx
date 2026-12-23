@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 export type AdminTab = "dashboard" | "team" | "release" | "storage" | "import";
 
-export type BackTab = "users" | "teams" | "team-releases" | "packs" | "downloads" | "agreements" | "voice-effects";
+export type BackTab = "users" | "teams" | "team-releases" | "packs" | "downloads" | "agreements" | "voice-effects" | "infill";
 
 const ADMIN_PATHS: Record<AdminTab, string> = {
   dashboard: "/admin/dashboard",
@@ -33,6 +33,7 @@ const BACK_PATHS: Record<BackTab, string> = {
   downloads: "/back/downloads",
   agreements: "/back/agreements",
   "voice-effects": "/back/voice-effects",
+  infill: "/back/infill",
 };
 
 type TabLink = { href: string; label: string; current: boolean; count?: { value: number; title: string } };
@@ -150,6 +151,7 @@ export function BackHeaderView({
     downloads: t.tabs.downloads,
     agreements: t.tabs.agreements,
     "voice-effects": t.tabs.voiceEffects,
+    infill: t.tabs.infill,
   };
   const titles: Record<BackTab, string> = { ...labels, packs: t.tabs.packsTitle };
   const counts: Partial<Record<BackTab, { value: number; title: string }>> = {

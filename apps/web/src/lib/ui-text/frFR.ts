@@ -52,6 +52,7 @@ const frFR: Dictionary = {
       downloads: "Téléchargements",
       agreements: "Accords",
       voiceEffects: "Effets de voix",
+      infill: "Remplacement de mots",
     },
     downloads: {
       lede: "Ce que les Spoken Manager ont récupéré sur packs.spoken.quest. Cloudflare échantillonne les heures chargées : les chiffres sont des estimations.",

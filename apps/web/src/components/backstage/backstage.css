@@ -1102,6 +1102,8 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 
 /* Scrolls rather than clips: the fixed columns outgrow a phone, and the actions sit last. */
 .cat-list {
+  /* Holds the headers' screen-reader text, which would otherwise widen the whole page on a phone. */
+  position: relative;
   overflow-x: auto;
   margin-top: 4px;
   border-radius: 8px;
@@ -1120,6 +1122,10 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .cat-list .cat-table td {
   padding: 10px 12px;
   vertical-align: middle;
+}
+/* For cells of unequal height, where centring would part a row's buttons from its first line. */
+.cat-list .cat-table.cat-top td {
+  vertical-align: top;
 }
 .cat-list .cat-table tbody tr {
   border: 0;
