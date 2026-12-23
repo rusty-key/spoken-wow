@@ -1,5 +1,6 @@
 /** The next version from Voice Design and Voice Remix at once, spent from the holder's ElevenLabs key. */
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { designAndRemixVersion } from "@/lib/voice-design/design";
 import { parseRemixSettings } from "@/lib/voice-design/limits";
@@ -20,21 +21,20 @@ export async function POST(request: Request, context: Context) {
   if (typeof settings === "string") return Response.json({ error: settings }, { status: 400 });
   const { key, denied: noKey } = await requireApiKey(session.user.id, "elevenlabs");
   if (noKey) return noKey;
-  try {
-    const made = await designAndRemixVersion({
-      lang,
-      id,
-      changes: text("changes"),
-      prompt: text("prompt"),
-      previewText: text("previewText"),
-      settings,
-      revisionHeard: text("revisionHeard") || null,
-      archetype: text("archetype") || null,
-      userId: session.user.id,
-      apiKey: key,
-    });
-    return Response.json(made);
-  } catch (error) {
-    return failed(error);
-  }
+  return heldOpen(
+    () =>
+      designAndRemixVersion({
+        lang,
+        id,
+        changes: text("changes"),
+        prompt: text("prompt"),
+        previewText: text("previewText"),
+        settings,
+        revisionHeard: text("revisionHeard") || null,
+        archetype: text("archetype") || null,
+        userId: session.user.id,
+        apiKey: key,
+      }),
+    failed,
+  );
 }

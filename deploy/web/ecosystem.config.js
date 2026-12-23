@@ -81,8 +81,10 @@ module.exports = {
       // advisory lock (see src/lib/generation/boot.ts), and NEXT_MANUAL_SIG_HANDLE below is
       // what lets it. pm2's default of 1600 ms is shorter than a single generation, so
       // without this every reload SIGKILLs mid-take and the handover degrades to waiting
-      // out a five-minute lease.
-      kill_timeout: 30_000,
+      // out a five-minute lease. The voice designer's held-open answers (lib/held-open.ts) run
+      // up to their routes' maxDuration of 300 s, and a reload that cut one sent the browser a
+      // 200 with no body; this outlasts them, so a deploy can wait that long on a worker.
+      kill_timeout: 310_000,
 
       env: {
         NODE_ENV: "production",

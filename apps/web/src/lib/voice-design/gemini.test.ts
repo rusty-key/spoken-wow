@@ -31,8 +31,18 @@ describe("verifyGeminiKey", () => {
   });
 });
 
+/** Gemini's streamed answer: the text in two chunks, then the finish and the token counts. */
+const sse = (text: string, finish = "STOP") => {
+  const half = Math.ceil(text.length / 2);
+  const chunks = [
+    { candidates: [{ content: { parts: [{ text: text.slice(0, half) }] } }] },
+    { candidates: [{ content: { parts: [{ text: text.slice(half) }] }, finishReason: finish }], usageMetadata: { thoughtsTokenCount: 900, candidatesTokenCount: 40 } },
+  ];
+  return new Response(chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\r\n\r\n`).join(""), { headers: { "Content-Type": "text/event-stream" } });
+};
+
 const answer = (voices: Record<string, object>) =>
-  Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ voices, rankings: {} }) }] } }] });
+  sse(JSON.stringify({ voices, rankings: {} }));
 const voice = { voice_design_prompt: "A gruff orc.", preview_text: "x".repeat(120) };
 
 describe("blindLabels", () => {
@@ -98,7 +108,7 @@ describe("compareBlind", () => {
     });
     expect(result.voices.A.voice_design_prompt).toBe("A gruff orc.");
     const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`);
+    expect(url).toBe(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`);
     expect(GEMINI_MODEL).toBe("gemini-3.1-pro-preview");
     expect(init.headers).toMatchObject({ "x-goog-api-key": "k" });
     const body = JSON.parse(String(init.body));
@@ -120,7 +130,7 @@ describe("compareBlind", () => {
   });
 
   it("refuses an answer that is not JSON", async () => {
-    const fetchImpl = vi.fn(async () => Response.json({ candidates: [{ content: { parts: [{ text: "Sure! Here" }] } }] }));
+    const fetchImpl = vi.fn(async () => sse("Sure! Here"));
     await expect(compareBlind({ apiKey: "k", prompt: "p", clips: [{ label: "A", audio: Buffer.from("a") }], fetchImpl })).rejects.toThrow(/JSON/);
   });
 
@@ -149,6 +159,31 @@ describe("compareBlind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
+  it("logs the timing, tokens and finish of each answer", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await compareBlind({ apiKey: "k", prompt: "p", clips: [{ label: "A", audio: Buffer.from("a") }], fetchImpl: vi.fn(async () => answer({ A: voice })) });
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^\[gemini\] answered in .*first text at .*finish STOP, thinking 900 tokens, answer 40 tokens/));
+    log.mockRestore();
+  });
+
+  it("logs the end of an answer cut off by the timeout, to tell a loop from a stall", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"voices": {\n\n\n\n' }] } }] })}\r\n\r\n`));
+      },
+      pull(controller) {
+        controller.error(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+      },
+    });
+    await expect(
+      compareBlind({ apiKey: "k", prompt: "p", clips: [{ label: "A", audio: Buffer.from("a") }], fetchImpl: vi.fn(async () => new Response(body)) }),
+    ).rejects.toThrow("aborted due to timeout");
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/^\[gemini\] cut off after .*finish none.*ends "\{\\"voices\\": \{\\n\\n\\n\\n"$/));
+    error.mockRestore();
+  });
+
   it("asks for no consonant or effect wording, and no fixed ending", () => {
     const prompt = buildPrompt({ race: "troll", gender: "male", flavors: [{ label: "A", npcs: [], measures: null }] });
     expect(prompt).toContain("Never describe consonants or sibilants");
@@ -158,7 +193,7 @@ describe("compareBlind", () => {
 });
 
 const reply = (answer: unknown) =>
-  vi.fn(async (_url: string, _init: RequestInit) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+  vi.fn(async (_url: string, _init: RequestInit) => sse(JSON.stringify(answer)));
 
 const heard = (fetchImpl: ReturnType<typeof reply>, call = 0) =>
   JSON.parse(String(fetchImpl.mock.calls[call][1].body))
@@ -179,6 +214,7 @@ describe("reviseVoice", () => {
           players: [
             { verdict: "off" as const, note: "sounds like a normal human" },
             { verdict: "fits" as const, note: "perfect gruffness" },
+            { theme: "too raspy", note: "31 players want less rasp." },
           ],
         },
       ],
@@ -199,14 +235,14 @@ describe("reviseVoice", () => {
   };
 
   it("tells Gemini every version's notes, the siblings' notes and the old prompt", () => {
-    const text = buildRevisePrompt({ ...input, hasLive: true });
-    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
+    const text = buildRevisePrompt({ ...input, hasReference: true, hasLive: true });
+    for (const part of ["No accent at all", "Doesn't fit: sounds like a normal human", "Fits: perfect gruffness", "Players' theme the reviewer chose to act on [open]: \"too raspy: 31 players want less rasp.\"", "Trolls need a Jamaican accent", "troll-male-shaman v3", "A troll.", "Hey mon.", "Ya got business wit me?"]) {
       expect(text).toContain(part);
     }
     // An old version's prompt is cut short; the one revised is given whole.
     expect(text).toContain(`v1 prompt: "${"A troll. ".repeat(40).slice(0, 200)}…"`);
     expect(text).toContain("Second: the live take of the line below, what players hear now: the target");
-    expect(buildRevisePrompt({ ...input, hasLive: false })).toContain("This line has no live take");
+    expect(buildRevisePrompt({ ...input, hasReference: true, hasLive: false })).toContain("This line has no live take");
   });
 
   it("hears the reference, the live take and the version's take, in that order", async () => {
@@ -223,7 +259,8 @@ describe("reviseVoice", () => {
 });
 
 describe("describeDifference", () => {
-  const input = { apiKey: "k", slot: "bloodelf-female", version: 3, text: "t", live: Buffer.from("live"), sample: Buffer.from("new") };
+  const directing = { prompt: "A bright elven voice.", notes: ["too airy"] };
+  const input = { apiKey: "k", slot: "bloodelf-female", version: 3, text: "t", live: Buffer.from("live"), sample: Buffer.from("new"), ...directing };
 
   it("reads the observation and its opposite as the wish, kept apart, and each aspect's weight", async () => {
     const fetchImpl = reply({
@@ -235,6 +272,7 @@ describe("describeDifference", () => {
         { aspect: "Recording", reference: "", live: "clean", new: "clean", matters: "whatever" },
         { aspect: "Broken" },
       ],
+      fixes: ["Remove 'breathy'.", "", 3],
     });
     const said = await describeDifference({ ...input, reference: Buffer.from("ref"), fetchImpl: fetchImpl as never });
     expect(said).toEqual({
@@ -245,6 +283,7 @@ describe("describeDifference", () => {
         { aspect: "Cadence", reference: "clipped, short pauses", live: "brisk", new: "long pauses after every phrase", matters: "high" },
         { aspect: "Recording", live: "clean", new: "clean" },
       ],
+      fixes: ["Remove 'breathy'."],
     });
     expect(heard(fetchImpl)).toEqual(["ref", "live", "new"]);
   });
@@ -257,15 +296,15 @@ describe("describeDifference", () => {
   });
 
   it("names an earlier take the reviewer picked as the target, and says nothing of one otherwise", () => {
-    const picked = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, take: 2 });
+    const picked = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, take: 2, ...directing });
     expect(picked).toContain("Second: take 2 of this line, an earlier take the reviewer picked as the target, not what players hear now.");
     expect(picked).toContain("Take 2 is the target");
     expect(picked).not.toContain("live take");
-    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true })).not.toContain("take 2");
+    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing })).not.toContain("take 2");
   });
 
   it("asks for the observation apart from the wish, and goes through what a director listens for", () => {
-    const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true });
+    const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing });
     expect(text).toMatch(/as an observation of how v3 sounds next to the live take \(not a wish\)/);
     // The live take is the goal: the reference never makes it "lack" anything.
     expect(text).toContain("The live take is the target");
@@ -275,18 +314,28 @@ describe("describeDifference", () => {
       expect(text).toContain(part);
     }
   });
+
+  it("asks for prompt changes to the version's own prompt, with the reviewers' notes, like Claude", () => {
+    const text = buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, ...directing });
+    expect(text).toContain(`v3's Voice Design prompt: "A bright elven voice."`);
+    expect(text).toContain(`Reviewers' notes on v3, oldest first: ["too airy"]`);
+    expect(text).toContain("fixes, to bring v3 closer to the live take: one to four concrete changes");
+    expect(text).toContain("Never describe consonants");
+    expect(text).toContain('"fixes": ["..."]');
+    expect(buildDifferencePrompt({ slot: "bloodelf-female", version: 3, text: "t", hasReference: true, prompt: "p", notes: [] })).toContain("Reviewers' notes on v3, oldest first: (none yet)");
+  });
 });
 
 describe("describeReferenceDifference", () => {
   it("hears the game reference, then the version saying the same words", async () => {
-    const fetchImpl = reply({ summary: "s", note: "n", wish: "w", aspects: [] });
-    const input = { apiKey: "k", slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", reference: Buffer.from("ref"), sample: Buffer.from("new") };
-    expect(await describeReferenceDifference({ ...input, fetchImpl: fetchImpl as never })).toEqual({ summary: "s", note: "n", wish: "w", aspects: [] });
+    const fetchImpl = reply({ summary: "s", note: "n", wish: "w", aspects: [], fixes: ["Add 'deep'."] });
+    const input = { apiKey: "k", slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", reference: Buffer.from("ref"), sample: Buffer.from("new"), prompt: "p", notes: [] };
+    expect(await describeReferenceDifference({ ...input, fetchImpl: fetchImpl as never })).toEqual({ summary: "s", note: "n", wish: "w", aspects: [], fixes: ["Add 'deep'."] });
     expect(heard(fetchImpl)).toEqual(["ref", "new"]);
   });
 
   it("makes the reference the target and leaves out what the game's processing did", () => {
-    const text = buildReferenceDifferencePrompt({ slot: "tauren-male", version: 3, text: "Walk with the Earth Mother." });
+    const text = buildReferenceDifferencePrompt({ slot: "tauren-male", version: 3, text: "Walk with the Earth Mother.", prompt: "p", notes: [] });
     expect(text).toContain("The game reference is the target");
     expect(text).toContain("never ask the designed version for them");
     expect(text).toMatch(/as an observation of how v3 sounds next to the game reference \(not a wish\)/);
@@ -297,7 +346,7 @@ describe("describeReferenceDifference", () => {
 });
 
 describe("writeDirections", () => {
-  const said = (body: object) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] });
+  const said = (body: object) => sse(JSON.stringify(body));
 
   it("sends the prompt and the original, and reads the directed line and its notes", async () => {
     const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) =>

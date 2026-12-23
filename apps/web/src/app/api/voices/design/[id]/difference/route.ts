@@ -6,6 +6,7 @@
  */
 import { bad, bodyOf, objectOf } from "@/lib/api-body";
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { differenceFromLive, differenceFromReference } from "@/lib/voice-design/difference";
 import { isTakeVersion, JUDGE_KEY, JUDGES, type Judge } from "@/lib/voice-design/types";
@@ -34,12 +35,10 @@ export async function POST(request: Request, context: Context) {
   }
   const { key, denied: noKey } = await requireApiKey(session.user.id, JUDGE_KEY[by]);
   if (noKey) return noKey;
-  try {
+  return heldOpen(async () => {
     const difference = reference
       ? await differenceFromReference({ lang, id, apiKey: key, by })
       : await differenceFromLive({ lang, id, position: position as number, apiKey: key, by, take });
-    return Response.json({ difference });
-  } catch (error) {
-    return failed(error);
-  }
+    return { difference };
+  }, failed);
 }

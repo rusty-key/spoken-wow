@@ -1743,17 +1743,27 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   box-shadow: inset 0 -1px 0 var(--bs-line);
   scrollbar-width: thin;
 }
-.vd-index-list {
-  display: flex;
-  gap: 2px;
+.vd-index-list,
+.vd-index-slots {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.vd-index-link {
+.vd-index-list {
+  display: flex;
+  gap: 2px;
+}
+.vd-index-row {
   display: flex;
   align-items: center;
+  gap: 2px;
+}
+.vd-index-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
   min-height: 32px;
   padding: 0 10px;
   border-radius: 6px;
@@ -1770,6 +1780,17 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   background: rgba(255, 255, 255, 0.08);
   color: var(--foreground);
   font-weight: 500;
+}
+/* One highlight in the rail: with a voice of the race marked, the race keeps only its weight. The
+ * strip shows no voices, so there the race keeps it. */
+@media (min-width: 1280px) {
+  .vd-index-race:has(.vd-index-slot[aria-current="location"]) > .vd-index-row > [aria-current="location"] {
+    background: none;
+  }
+}
+.vd-index-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .vd-index-dot {
   flex: none;
@@ -1796,10 +1817,86 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.vd-index-busy {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--bs-gold);
+}
+.vd-index-busy + .vd-index-count {
+  margin-left: 0;
+}
+/* The strip over a narrow screen has room for the races and a count of the jobs running; toasts
+ * still say how each job went. */
+.vd-index:has(> .vd-jobs) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vd-index-slots,
+.vd-index-toggle,
+.vd-jobs-list {
+  display: none;
+}
+/* Pinned to the start of the strip and the top of the rail, so work running is in view however
+ * far the index is scrolled. */
+.vd-jobs {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  background: var(--background);
+}
+.vd-jobs-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.vd-jobs-title .vd-index-count {
+  margin-left: 0;
+}
+.vd-jobs-list {
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vd-job {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--foreground);
+  font-size: 12px;
+}
+.vd-job > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--bs-gold);
+}
+.vd-job-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.vd-job-slot {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (min-width: 1280px) {
-  /* Only beside an index: with one race or none shown there is no index, and the slots take the width. */
+  /* Only beside an index: with nothing shown and nothing running there is no index, and the slots take the width. */
   .vd-layout:has(> .vd-index) {
-    grid-template-columns: 176px minmax(0, 1fr);
+    grid-template-columns: 232px minmax(0, 1fr);
     gap: 28px;
     align-items: start;
   }
@@ -1813,133 +1910,103 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
     background: none;
     box-shadow: none;
   }
+  /* The player is fixed over the bottom of the window and would hide the rail's last races. 88px is its height. */
+  .vd-layout[data-player] > .vd-index {
+    max-height: calc(100vh - 32px - 88px);
+  }
   .vd-index-list {
     flex-direction: column;
+  }
+  .vd-index-slots {
+    display: block;
+    margin: 0 0 6px 14px;
+    padding-left: 6px;
+    border-left: 1px solid var(--bs-line);
+  }
+  /* The display above would otherwise show a collapsed race's voices. */
+  .vd-index-slots[hidden] {
+    display: none;
+  }
+  .vd-index-toggle {
+    display: inline-grid;
+    margin: 0;
+  }
+  .vd-index:has(> .vd-jobs) {
+    display: block;
+  }
+  .vd-jobs {
+    padding-bottom: 8px;
+  }
+  .vd-jobs-title {
+    margin-bottom: 4px;
+  }
+  .vd-jobs-list {
+    display: flex;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  .vd-index-slot {
+    min-height: 26px;
+    font-size: 12px;
   }
 }
 
 .vd-race {
   margin-top: 28px;
 }
-.vd-race-title {
-  margin: 0 0 10px;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  /* Clear of the index strip, which stays over the top of a narrow screen. */
-  scroll-margin-top: 64px;
-}
-@media (min-width: 1280px) {
-  .vd-race-title {
-    scroll-margin-top: 16px;
-  }
-}
-.vd-group {
-  margin-bottom: 10px;
-  border-radius: 8px;
-  background: var(--bs-panel);
-  box-shadow: inset 0 0 0 1px var(--bs-line);
-}
-.vd-group-head {
+.vd-race-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  padding: 12px 16px;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  /* Clear of the index strip, which stays over the top of a narrow screen. */
+  scroll-margin-top: 64px;
+}
+.vd-race-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.vd-race-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.vd-race-toggle[aria-expanded="true"] .vd-chevron {
+  transform: rotate(90deg);
+}
+@media (min-width: 1280px) {
+  .vd-race-head {
+    scroll-margin-top: 16px;
+  }
 }
 .vd-chevron {
   flex: none;
   color: var(--muted-foreground);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.vd-group-action {
-  margin-left: auto;
-}
-.vd-group-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-.vd-group-head + .vd-group-body {
-  box-shadow: inset 0 1px 0 var(--bs-line);
-}
-.vd-group-counts {
+.vd-race-counts {
   color: var(--muted-foreground);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
-.vd-group-body > * + * {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-/* Analyse */
-.vd-analysis {
-  padding: 14px 16px 16px;
-  background: var(--bs-panel-head);
-}
-.vd-analysis-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.vd-flavors {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
-}
-.vd-flavor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 6px;
-  background: var(--bs-field);
+.vd-race-slots {
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: var(--bs-panel);
   box-shadow: inset 0 0 0 1px var(--bs-line);
 }
-.vd-flavor .bs-btn-text {
-  align-self: flex-start;
-  margin-left: -12px;
-  color: var(--bs-gold);
-}
-.vd-flavor-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-.vd-flavor-name {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-.vd-described,
-.vd-rankings {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 18px;
-}
-.vd-described div,
-.vd-rankings div {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 8px;
-}
-.vd-rankings {
-  margin-top: 12px;
-}
-.vd-rankings div {
-  grid-template-columns: 180px minmax(0, 1fr);
-}
-.vd-described dt,
-.vd-rankings dt {
-  color: var(--muted-foreground);
-}
-.vd-described dd,
-.vd-rankings dd {
-  margin: 0;
-  color: var(--bs-text-2);
+.vd-race-slots > * + * {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 /* A slot */
@@ -2146,7 +2213,7 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-version-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.75fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1fr) minmax(min-content, 0.8fr) minmax(0, 1.4fr);
   gap: 20px;
   padding: 14px;
 }
@@ -2179,6 +2246,43 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+}
+/* Previews share columns, so their save buttons, s-levels and tags line up down the list. */
+.vd-clips .vd-cliplist {
+  grid-template-columns: max-content max-content max-content auto;
+  column-gap: 8px;
+}
+.vd-clips .vd-clip {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.vd-clips .vd-clip > * {
+  justify-self: start;
+}
+/* The reference clip leads the list without setting the width the previews line up on. */
+.vd-clips .vd-clip:first-child > * {
+  grid-column: 1 / -1;
+}
+.vd-clip-wide {
+  grid-column: 2 / -1;
+}
+.vd-clip-action {
+  display: flex;
+  grid-column: 2;
+}
+/* The replace question needs the row's width; the s-level and tags drop below it. */
+.vd-clip-action:has(.vd-confirm) {
+  grid-column: 2 / -1;
+}
+.vd-clip > .vd-measures {
+  grid-column: 3;
+}
+.vd-clip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 4;
+  gap: 4px 6px;
 }
 .vd-play {
   display: inline-flex;
@@ -2270,11 +2374,11 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-sample {
   display: grid;
-  gap: 6px;
-  padding-bottom: 8px;
+  gap: 8px;
+  padding-bottom: 12px;
 }
 .vd-sample + .vd-sample {
-  padding-top: 8px;
+  padding-top: 12px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .vd-sample-text .bs-text {
@@ -2288,9 +2392,8 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-difference {
   display: grid;
-  gap: 4px;
-  margin-top: 6px;
-  padding: 8px 10px;
+  gap: 12px;
+  padding: 12px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.04);
   font-size: 12px;
@@ -2298,20 +2401,70 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 }
 .vd-difference:has(> .vd-difference-judge + .vd-difference-judge) {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
 }
 .vd-difference-judge {
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+}
+.vd-difference-judge .bs-label {
+  margin: 0;
 }
 .vd-difference .bs-btn {
   justify-self: start;
 }
-.vd-difference ul {
+.vd-waiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.vd-aspects {
   display: grid;
-  gap: 2px;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+.vd-aspect-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0 0 3px;
+}
+.vd-aspect-name {
+  display: inline-block;
+  color: var(--foreground);
+  font-weight: 600;
+}
+.vd-aspect-name::first-letter {
+  text-transform: uppercase;
+}
+/* Each side on its own line, labelled, so three long readings never run together. */
+.vd-aspect-sides {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+}
+.vd-aspect-sides dt {
+  color: var(--muted-foreground);
+}
+.vd-aspect-sides dd {
+  margin: 0;
+  color: var(--bs-text-2);
+  overflow-wrap: anywhere;
+}
+.vd-difference-fixes {
+  margin: 6px 0 0;
+}
+.vd-fix-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+  list-style: disc;
+  color: var(--bs-text-2);
 }
 .vd-difference summary {
   cursor: pointer;
@@ -2436,14 +2589,33 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   flex-wrap: nowrap;
   gap: 8px;
 }
+/* Listening and marking on the first row, asking and voicing again on the second, the same on every line. */
 .vd-sample-play {
+  display: grid;
+  gap: 6px;
+}
+.vd-sample-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.vd-sample-play .vd-marks {
+.vd-sample-row:empty {
+  display: none;
+}
+.vd-sample-row .vd-marks {
   margin-left: auto;
+}
+/* Quieter than the takes, and flush with them: the text starts where the play buttons do. */
+.vd-sample-row > .bs-btn-text {
+  padding: 0 8px;
+}
+.vd-sample-row > .bs-btn-text:first-child {
+  margin-left: -8px;
+}
+.vd-sample-row > .bs-btn-text[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--foreground);
 }
 
 .vd-reviews {
@@ -2484,24 +2656,79 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   align-items: center;
   gap: 6px 12px;
 }
+.vd-feedback-head .bs-label {
+  margin: 0;
+}
 .vd-summary {
   display: grid;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: 10px;
+  padding: 10px 12px 12px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
 }
 .vd-summary-themes {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.vd-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.vd-summary-head .vd-muted {
+  margin: 0;
+}
+/* The checkbox is a flex box, so in inline text it took a line of its own above its theme. */
+.vd-theme {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: 6px;
+}
+label.vd-theme {
+  cursor: pointer;
+}
+label.vd-theme:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.vd-theme[data-picked] {
+  background: color-mix(in srgb, var(--bs-gold) 7%, transparent);
+}
+.vd-theme > .vd-pick {
+  flex: none;
+  margin-top: 2px;
+}
+.vd-theme-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.vd-theme-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.vd-theme-name {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.vd-theme-text {
+  max-width: 75ch;
+  color: var(--bs-text-2);
   font-size: 13px;
   line-height: 19px;
-}
-.vd-summary-themes .bs-text {
-  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
 .vd-tag[data-useful="high"] {
   background: color-mix(in srgb, var(--bs-green) 14%, transparent);
@@ -2654,7 +2881,19 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   box-shadow: inset 0 1px 0 var(--bs-line);
 }
 .vd-line-again {
-  margin-left: 12px;
+  margin-left: auto;
+}
+/* How the lines are voiced on one row, the press and what it costs on the next. */
+.vd-voice-lines .vd-direction-input {
+  flex: 1 1 200px;
+  width: auto;
+}
+.vd-voice-go {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 .vd-compare-take {
   display: inline-flex;
@@ -2732,6 +2971,15 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-more-menu button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.vd-verdict-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.vd-verdict-row .vd-note-input {
+  flex: 1 1 280px;
 }
 .vd-verdict-actions {
   display: inline-flex;
@@ -2850,10 +3098,17 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   margin: 2px 0 8px;
   font-size: 12px;
 }
+/* Takes a first line's height, so it sits level with the words beside it, not below them; the press area stays 28px. */
 .vd-review-remove {
   width: 28px;
   height: 28px;
-  align-self: center;
+  align-self: flex-start;
+  margin-block: -4.5px;
+}
+/* After an observation's words, not on a line of its own below them. */
+.vd-observations .vd-review-remove {
+  display: inline-grid;
+  vertical-align: middle;
 }
 .vd-revise-all {
   display: flex;
@@ -2872,6 +3127,9 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
 .vd-housekeeping {
   margin-top: 56px;
   padding-bottom: 96px;
+}
+.vd-housekeeping > .vd-race-title {
+  margin-bottom: 10px;
 }
 .vd-housekeeping .vd-import {
   margin-top: 16px;

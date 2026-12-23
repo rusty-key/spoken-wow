@@ -151,6 +151,21 @@ async function speaker(id: number, race: string, gender: string | null, flavor: 
   });
 }
 
+/** speaker(), for an NPC only other languages have named so far. */
+async function speakerUnnamedInEnglish(id: number): Promise<void> {
+  await speaker(id, "tauren", "male", "warrior");
+  await asSystem.query(`delete from "entity_name" where "kind" = 'creature' and "entityId" = $1`, [String(id)]);
+}
+
+async function englishNameOf(id: number): Promise<string[]> {
+  const { rows } = await asSystem.query<{ name: string }>(
+    `select "name" from "entity_name"
+      where "kind" = 'creature' and "entityId" = $1 and "lang" = 'enUS' and "isCurrent"`,
+    [String(id)],
+  );
+  return rows.map((row) => row.name);
+}
+
 async function speakersOf(contributionId: number): Promise<{ lineId: string; ord: number }[]> {
   const { rows } = await asSystem.query<{ lineId: string; ord: number }>(
     `select "lineId", "ord" from "quest_line_speaker" where "contributionId" = $1`,
@@ -883,6 +898,17 @@ describe("resolveContribution: a translation", () => {
       expect(listed.map((line) => line.npcName)).toEqual(["Test Speaker"]);
     });
 
+    it("takes the NPC's English name from the English client that sends the moment second", async () => {
+      await speakerUnnamedInEnglish(npcId);
+      await accepted(await native());
+      expect(await englishNameOf(npcId)).toEqual([]);
+      await accepted(await questContribution());
+
+      expect(await englishNameOf(npcId)).toEqual(["Test Speaker"]);
+      const listed = (await corpus(BASE_LANG)).lines.filter((line) => line.lineId === momentId());
+      expect(listed.map((line) => line.npcName)).toEqual(["Test Speaker"]);
+    });
+
     it("is one-way once its text is written, even with no speaker row of its own", async () => {
       await englishLine();
       const translated = await accepted(await native());
@@ -1007,7 +1033,7 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
     );
   }
 
-  async function greeting(lang: string, text: string, speakerId = npcId): Promise<number> {
+  async function greeting(lang: string, text: string, speakerId = npcId, name = "Test Speaker"): Promise<number> {
     const dedup = `accept-test-${Math.random().toString(36).slice(2)}`;
     await createContribution({
       source: "quests",
@@ -1015,7 +1041,7 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
       locale: lang,
       build: "1.12.1/5875",
       text,
-      meta: { kind: "creature", npc: `${speakerId} Test Speaker` },
+      meta: { kind: "creature", npc: `${speakerId} ${name}` },
       raw: `raw:${dedup}`,
       dedup,
       body: null,
@@ -1141,6 +1167,36 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
     expect(await speakersOf(second.id)).toEqual([
       expect.objectContaining({ lineId: gossipLineId(broadcastGossipStem(bt, VOICE)) }),
     ]);
+  });
+
+  it("never takes another language's name for an NPC's English one", async () => {
+    await speaker(npcId, "tauren", "male", "warrior");
+    await speakerUnnamedInEnglish(npcId + 1);
+    await broadcast(LOCALE, bt, PORTUGUESE);
+    await broadcast(BASE_LANG, bt, ENGLISH);
+    await accepted(await greeting(BASE_LANG, ENGLISH));
+    const lineId = gossipLineId(broadcastGossipStem(bt, VOICE));
+    const namesListed = async () =>
+      (await corpus(BASE_LANG)).lines
+        .filter((line) => line.lineId === lineId && line.npcId === npcId + 1)
+        .map((line) => line.npcName);
+
+    // The NPC becomes a speaker of English's line, sent by a client that cannot say its English name.
+    const portuguese = await accepted(await greeting(LOCALE, PORTUGUESE, npcId + 1, "Orador de Teste"));
+    expect(await speakersOf(portuguese.id)).toHaveLength(1);
+    expect(await englishNameOf(npcId + 1)).toEqual([]);
+    expect(await namesListed()).toEqual(["Orador de Teste"]);
+
+    await accepted(await greeting(BASE_LANG, ENGLISH, npcId + 1));
+    expect(await englishNameOf(npcId + 1)).toEqual(["Test Speaker"]);
+    expect(await namesListed()).toEqual(["Test Speaker"]);
+  });
+
+  it("names an NPC in English from its first English greeting, over another language's name", async () => {
+    await speakerUnnamedInEnglish(npcId);
+    await accepted(await greeting(LOCALE, PORTUGUESE, npcId, "Orador de Teste"));
+    await accepted(await greeting(BASE_LANG, ENGLISH));
+    expect(await englishNameOf(npcId)).toEqual(["Test Speaker"]);
   });
 
   it("names a line with no English and no id after its own language", async () => {

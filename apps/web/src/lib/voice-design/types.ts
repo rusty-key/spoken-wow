@@ -31,6 +31,9 @@ export type Measures = PreviewMetrics & {
 
 export type DesignPreview = { generatedVoiceId: string; sha256: string; measures: Measures | null };
 
+/** A sampled line's live take, and the version of its take in the original voice when that is another one. */
+export type LiveSample = { src: string; original: number | null };
+
 export type DesignSample = {
   position: number;
   sha256: string;
@@ -154,8 +157,20 @@ export type FeedbackSummary = {
   createdAt: string;
 };
 
-/** A player's note a reviewer picked to act on, as it read when picked. */
-export type PlayerNote = { verdict: Verdict; note: string };
+/**
+ * What players said that a reviewer picked to act on, as it read when picked: one player's note, or
+ * a theme of the summary with its summary as the note.
+ */
+export type PlayerNote = { verdict: Verdict; note: string } | { theme: string; note: string };
+
+export const isTheme = (pick: PlayerNote): pick is Extract<PlayerNote, { theme: string }> => "theme" in pick;
+
+/** By position in its own summary, not by name: a summary made again may reuse a name for other words, and names repeat. */
+export const themeKey = (summaryAt: string, index: number) => `theme|${summaryAt}|${index}`;
+
+/** The current summary's themes among the picks; picks from an earlier summary match none. */
+export const pickedThemes = (summary: Pick<FeedbackSummary, "createdAt" | "categories"> | null, picked: ReadonlySet<string>): number[] =>
+  summary ? summary.categories.flatMap((_, index) => (picked.has(themeKey(summary.createdAt, index)) ? [index] : [])) : [];
 
 /** Who compared the takes in What's different: Gemini listens, Claude reads a picture and numbers. */
 export type Judge = "gemini" | "claude";
@@ -175,7 +190,7 @@ export const isTakeVersion = (value: unknown): value is number => typeof value =
 export type Observation = {
   by: Judge;
   note: string;
-  /** Claude's suggested prompt changes; with `adopted`, only those the reviewer kept. */
+  /** The judge's suggested prompt changes; with `adopted`, only those the reviewer kept. */
   fixes?: string[];
   /** Revise reads adopted fixes as the reviewer's wishes; verdicts from before the choice keep them as suggestions. */
   adopted?: boolean;

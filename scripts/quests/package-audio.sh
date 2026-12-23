@@ -143,10 +143,10 @@ case "$ENCODE" in
   ogg-q-1-22k) FORMAT=ogg; OGG_FLAGS="-q -1 --resample 22050";;
   ogg-q0-44k)  FORMAT=ogg; OGG_FLAGS="-q 0";;
   # ogg-q0-44k through the filters scripts/lib/encodings.mjs measures for each clip.
-  ogg-q0-44k-soft) FORMAT=ogg; OGG_FLAGS="-q 0";;
+  ogg-q0-44k-soft|ogg-q0-44k-level) FORMAT=ogg; OGG_FLAGS="-q 0";;
   vbr-v6)      FORMAT=mp3;;
   copy)        FORMAT=mp3;;
-  *) echo "error: unknown ENCODE '$ENCODE' (expected: ogg-q-1-22k, ogg-q0-44k, ogg-q0-44k-soft, vbr-v6, copy)" >&2
+  *) echo "error: unknown ENCODE '$ENCODE' (expected: ogg-q-1-22k, ogg-q0-44k, ogg-q0-44k-soft, ogg-q0-44k-level, vbr-v6, copy)" >&2
      exit 1;;
 esac
 
@@ -175,7 +175,7 @@ trap 'rm -f "$plan"; rm -rf "$staging"' EXIT
 
 echo "planning..."
 (cd "$QUESTS" && "$PYTHON" tools/plan_transcode.py --store "$STORE" --format "$FORMAT" \
-  --threshold "$THRESHOLD") > "$plan"
+  --threshold "$THRESHOLD" --language "$LANGUAGE") > "$plan"
 count="$(wc -l <"$plan" | tr -d ' ')"
 
 # Directories first in one pass, so placing the clips below is a flat run of cp rather
@@ -224,7 +224,7 @@ else
       head -c4 "$1" | grep -q '^OggS' && in=ogg
       if [ "$FORMAT" = ogg ]; then
         local filter=() chain
-        if [ "$ENCODE" = ogg-q0-44k-soft ]; then
+        if [[ $ENCODE == ogg-q0-44k-* ]]; then
           # No set -e in this worker: without the check, a failed measure ships the clip unfiltered.
           chain="$(node --input-type=module -e '
             const { filterArgs } = await import(process.argv[1]);

@@ -115,8 +115,8 @@ recorded close to the microphone, no room echo.
 designed on the ElevenLabs dashboard, added from the library, or the slot's live voice. The one you
 pick becomes the slot's next version, held by you, with no prompt and no previews; voice its lines
 and review it like any other. Nothing is spent. The site never deletes a picked voice from your
-account, nor a designed voice that a picked version of your team uses, and never remixes a picked
-voice: it may be a clone of somebody's real voice. **Back to vN** removes a picked version until
+account, nor a designed voice that a picked version of your team uses. You can remix a picked voice
+like a designed one; whether that is right for a clone is your call. **Back to vN** removes a picked version until
 players are shown it. Re-cloning a slot on `/voices` still replaces its live voice, even when a
 picked version uses it.
 
@@ -163,10 +163,13 @@ the live take lacking or ask the version for something the live take does not ha
   scourge-male-standard v2 was 136 Hz against the reference's 89, 10-15 dB louder at 1-4 kHz and far
   less breathy, an articulate elf rather than an undead. Look at the picture under its answer.
 
-**Add to review** under an answer keeps it with your next verdict as an *observation*: how the
-version sounds next to the live take, labelled with who observed it. It is never your note. Its
+Both judges also suggest prompt words to change. **Add to review**, under the answers once no judge
+is still working, keeps every judge's finding with your next verdict as an *observation*: how the
+version sounds next to the live take, labelled with who observed it. It is never your note. Each
+judge's prompt changes come along ticked; untick the ones you disagree with. Each finding's
 opposite goes into your note as a wish ("slower, breathier" observed puts "faster, less breathy" in
-the note); edit it before you give the verdict. Revise reads observations as the version's state,
+the note); edit it before you give the verdict. Adding again, after a judge you retried answers,
+adds only what is new. Revise reads observations as the version's state,
 never as an instruction. Verdicts given before observations existed hold What's different's notes
 as plain notes; they were left as they were.
 

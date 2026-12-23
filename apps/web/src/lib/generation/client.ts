@@ -32,7 +32,6 @@ export type RegenerateOk = {
   characters: number;
   /** Exactly what ElevenLabs charged, from its response header. null when it did not say. */
   credits: number | null;
-  seed: number | null;
   voice: string;
   spokenText: string;
   sharedWith: number;
@@ -68,7 +67,6 @@ export type GenerationStatusResponse = {
   settings: {
     modelId: string;
     voiceSettings: Record<string, number | boolean>;
-    seedStrategy: string;
   };
   /**
    * Credits per character, or dollars for fish.audio, calibrated from what this account has

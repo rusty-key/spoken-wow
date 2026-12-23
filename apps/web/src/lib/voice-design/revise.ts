@@ -108,15 +108,18 @@ export async function reviseDesign(
     deps.all(input.lang),
     archetypeOf(design, input.lang, deps.analysis),
   ]);
-  if (!reference) throw new DesignError(`${design.slot} has no reference clip on the site to compare with`, 409);
   if (!sample) throw new DesignError(`v${design.version}'s sample line is missing from the archive`, 409);
   // Revising toward the live take instead would undo what the reviewer compared against.
   if (take !== undefined && !live) throw new DesignError(`take ${take} of ${chosen.lineId} is not in the archive`, 409);
 
   const label = `v${design.version}`;
-  const measured = await deps.measure(live ? [reference, live, sample] : [reference, sample]);
+  // A slot without a game clip is still revised: the notes carry the accent and persona.
+  const sent = [reference, live, sample];
+  const clips = sent.filter((clip): clip is Buffer => clip !== null);
+  const measured = await deps.measure(clips);
+  const [ofReference, ofLive, ofSample] = sent.map((clip, i) => (clip && measured ? (measured[sent.slice(0, i).filter(Boolean).length] ?? null) : null));
   const numbers = measured
-    ? evidenceTable({ reference: measured[0], live: live ? measured[1] : null, sample: measured.at(-1) ?? null, label, ...(take === undefined ? {} : { target: targetName(take) }) })
+    ? evidenceTable({ reference: ofReference, live: ofLive, sample: ofSample, label, ...(take === undefined ? {} : { target: targetName(take) }) })
     : "";
 
   const revision = await deps.revise({

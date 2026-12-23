@@ -10,8 +10,8 @@ import { shuffle } from "@/lib/shuffle";
 import { failure } from "@/lib/voices/elevenlabs";
 
 import { sameWords } from "./directions-text";
-import { DRAFTING_RULES, parseAspects, REFERENCE_RULE, targetName, targetRule, text, type Difference } from "./judging";
-import { JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
+import { directingText, DRAFTING_RULES, fixesAsk, notesBear, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, type Difference, type Directing } from "./judging";
+import { isTheme, JUDGE_NAME, VERDICT_PROMPT, type Directions, type GeminiResult, type PlayerNote, type Review } from "./types";
 
 export const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -119,11 +119,56 @@ Return JSON only:
 }`;
 }
 
-type Candidate = { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+type Usage = { thoughtsTokenCount?: number; candidatesTokenCount?: number; promptTokenCount?: number };
+type Chunk = { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; usageMetadata?: Usage };
 
 /** Gemini answers 429 well before a burst of a few requests; spaced retries get through. */
 const RETRY_DELAYS_MS = [2_000, 6_000];
 const RETRIED = new Set([429, 500, 502, 503, 504]);
+
+const seconds = (from: number) => `${((Date.now() - from) / 1000).toFixed(1)}s`;
+
+/**
+ * The answer read as it streams. A call that runs out of time otherwise leaves nothing to tell a
+ * stall from a long think or an answer looping on itself, so each call logs its timing, tokens
+ * and finish reason, and a cut-off one also the tail of what had come.
+ */
+async function readStream(response: Response, started: number): Promise<string> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let pending = "";
+  let usage: Usage = {};
+  let finish = "none";
+  let firstText: string | null = null;
+  const facts = () =>
+    `headers at ${headersAt}, first text at ${firstText ?? "never"}, finish ${finish}, ` +
+    `thinking ${usage.thoughtsTokenCount ?? "?"} tokens, answer ${usage.candidatesTokenCount ?? "?"} tokens, ${text.length} characters`;
+  const headersAt = seconds(started);
+  try {
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      pending += decoder.decode(chunk.value, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const data = JSON.parse(line.slice(5)) as Chunk;
+        const candidate = data.candidates?.[0];
+        const said = candidate?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+        if (said && firstText === null) firstText = seconds(started);
+        text += said;
+        if (candidate?.finishReason) finish = candidate.finishReason;
+        if (data.usageMetadata) usage = data.usageMetadata;
+      }
+    }
+  } catch (error) {
+    console.error(`[gemini] cut off after ${seconds(started)}: ${facts()}; ends ${JSON.stringify(text.slice(-500))}`);
+    throw error;
+  }
+  console.log(`[gemini] answered in ${seconds(started)}: ${facts()}`);
+  if (finish !== "STOP") console.error(`[gemini] stopped for ${finish}; ends ${JSON.stringify(text.slice(-500))}`);
+  return text;
+}
 
 /**
  * One Gemini call answered in JSON. Retried on rate limits and outages, one request at a time.
@@ -135,24 +180,31 @@ export async function generateJson(
   const fetchImpl = input.fetchImpl ?? globalThis.fetch;
   const sleep = input.sleep ?? ((ms: number) => wait(ms));
   let response: Response | null = null;
+  let started = Date.now();
   for (const delay of [...RETRY_DELAYS_MS, null]) {
-    response = await fetchImpl(`${input.baseUrl ?? GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
-      body: JSON.stringify({
-        contents: [{ parts: input.parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-      }),
-      signal: AbortSignal.timeout(COMPARE_TIMEOUT_MS),
-    });
+    started = Date.now();
+    try {
+      response = await fetchImpl(`${input.baseUrl ?? GEMINI_BASE_URL}/models/${GEMINI_MODEL}:streamGenerateContent?alt=sse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: input.parts }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        }),
+        signal: AbortSignal.timeout(COMPARE_TIMEOUT_MS),
+      });
+    } catch (error) {
+      console.error(`[gemini] no answer started after ${seconds(started)}`);
+      throw error;
+    }
     if (response.ok || delay === null || !RETRIED.has(response.status)) break;
+    console.error(`[gemini] answered ${response.status} after ${seconds(started)}; trying again`);
     await response.body?.cancel();
     await sleep(delay);
   }
   if (!response!.ok) throw await failure(response!, "Gemini");
 
-  const body = (await response!.json()) as Candidate;
-  const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+  const text = await readStream(response!, started);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -219,6 +271,8 @@ export type ReviseInput = {
   line: string;
   /** The earlier take of that line the reviewer compared against, which replaces the live take as the target. */
   take?: number;
+  /** Whether the slot's game clip goes with it. */
+  hasReference: boolean;
   /** Whether the target take of that line goes with it. */
   hasLive: boolean;
   /** evidenceTable's output; "" without the measuring helper. */
@@ -240,7 +294,13 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
   if (entry.reviews.length === 0) lines.push("  - not reviewed");
   for (const review of entry.reviews) {
     lines.push(`  - verdict ${review.status}. Reviewer's note: ${review.note ? `"${review.note}" [${state}]` : "(none)"}`);
-    for (const pick of review.players) lines.push(`    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`);
+    for (const pick of review.players) {
+      lines.push(
+        isTheme(pick)
+          ? `    Players' theme the reviewer chose to act on [${state}]: "${pick.theme}: ${pick.note}"`
+          : `    Player's note the reviewer chose to act on [${state}]: "${VERDICT_PROMPT[pick.verdict]}: ${pick.note}"`,
+      );
+    }
     for (const seen of review.observations) {
       const against =
         seen.against === undefined
@@ -261,6 +321,8 @@ function historyLines(entry: HistoryVersion, current: number): string[] {
   return lines;
 }
 
+const ORDINAL = ["First", "Second", "Third"] as const;
+
 /** What Gemini is asked when revising a version from its review. */
 export function buildRevisePrompt(input: ReviseInput): string {
   const v = `v${input.version}`;
@@ -272,13 +334,20 @@ export function buildRevisePrompt(input: ReviseInput): string {
     input.take === undefined
       ? "the live take of the line below, what players hear now"
       : `${target} of the line below, an earlier take the reviewer picked as the target, not what players hear now`;
-  const recordings = input.hasLive
-    ? `First recording: the game reference (inspiration only, includes game post-processing). Second: ${second}: the target, which the next version should sound like except where the notes ask otherwise. Third: the same line in ${v}.`
-    : `First recording: the game reference (inspiration only, includes game post-processing). Second: the line below in ${v}. This line has no live take.`;
+  const heard = [
+    ...(input.hasReference ? ["the game reference (inspiration only, includes game post-processing)"] : []),
+    ...(input.hasLive ? [`${second}: the target, which the next version should sound like except where the notes ask otherwise`] : []),
+    input.hasLive ? `the same line in ${v}` : `the line below in ${v}`,
+  ];
+  const recordings = [
+    heard.map((recording, i) => `${ORDINAL[i]}${i === 0 ? " recording" : ""}: ${recording}.`).join(" "),
+    ...(input.hasReference ? [] : ["The slot has no game reference clip: go by the notes for accent and persona."]),
+    ...(input.hasLive ? [] : ["This line has no live take."]),
+  ].join(" ");
   return `You are a casting director revising a designed voice for ${input.slot} (World of Warcraft NPCs; who uses it: ${input.archetype || "(unknown)"}).
 ${v}'s verdict: ${input.status}.
 
-History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the take it was compared with, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than that take, which is usually what the reviewer wants fixed).
+History of ${input.slot}, oldest first: each version and its verdicts. Reviewer's notes, players' notes and themes the reviewer picked and prompt changes the reviewer chose say what the reviewer WANTS. Observations by Gemini or Claude describe how that version's take sounded next to the take it was compared with, the state it was in: never follow one as an instruction ("slower and breathier" observed means the voice was slower and breathier than that take, which is usually what the reviewer wants fixed).
 ${input.history.flatMap((entry) => historyLines(entry, input.version)).join("\n")}
 
 How to use the history:
@@ -296,7 +365,7 @@ ${v} preview text: "${input.previewText}"
 ${recordings}
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.line}"${
     input.numbers
-      ? `\nMeasurements of the three recordings (openSMILE eGeMAPS means; compare the columns rather than reading absolute values; game audio is processed). Lower F1/F2/F3 mean a bigger body and rounder vowels; high H1-H2 is breathy; low HNR is rough:\n${input.numbers}`
+      ? `\nMeasurements of the recordings (openSMILE eGeMAPS means; compare the columns rather than reading absolute values; game audio is processed). Lower F1/F2/F3 mean a bigger body and rounder vowels; high H1-H2 is breathy; low HNR is rough:\n${input.numbers}`
       : ""
   }
 Rewrite the ElevenLabs Voice Design prompt (text only, 350-600 characters) so the next version satisfies the open notes.
@@ -309,14 +378,14 @@ Also return changes: the same fix said only as changes to the ${v} voice, for El
 Return JSON only: {"heard": "one sentence: how the ${v} voice departs from ${target}, and which open notes it still misses", "prompt": "...", "preview_text": "...", "changes": "..."}`;
 }
 
-/** Revise a version: Gemini hears the game reference, the line's live take if any, and the line in the version. */
+/** Revise a version: Gemini hears the game reference if any, the line's live take if any, and the line in the version. */
 export async function reviseVoice(
-  input: Omit<ReviseInput, "hasLive"> & { apiKey: string; reference: Buffer; live: Buffer | null; sample: Buffer } & GeminiOptions,
+  input: Omit<ReviseInput, "hasReference" | "hasLive"> & { apiKey: string; reference: Buffer | null; live: Buffer | null; sample: Buffer } & GeminiOptions,
 ): Promise<Revision> {
-  const audio = [input.reference, ...(input.live ? [input.live] : []), input.sample].map(audioPart);
+  const audio = [...(input.reference ? [input.reference] : []), ...(input.live ? [input.live] : []), input.sample].map(audioPart);
   const answer = (await generateJson({
     ...input,
-    parts: [{ text: buildRevisePrompt({ ...input, hasLive: input.live !== null }) }, ...audio],
+    parts: [{ text: buildRevisePrompt({ ...input, hasReference: input.reference !== null, hasLive: input.live !== null }) }, ...audio],
   })) as Partial<Revision> | null;
   if (typeof answer?.prompt !== "string" || typeof answer.preview_text !== "string") {
     throw new Error("Gemini returned no prompt or preview text");
@@ -349,7 +418,7 @@ const DIRECTION_ASPECTS = [
   "recording quality",
 ] as const;
 
-function differenceAsk(input: { version: number; target: string; aspects: readonly string[]; reference: string }): string {
+function differenceAsk(input: { version: number; target: string; aspects: readonly string[]; reference: string } & Directing): string {
   const v = `v${input.version}`;
   const { target } = input;
   return `Say how ${v} departs from ${target}, so a voice designer knows what to change to bring it closer. Go through each of these, as a director would:
@@ -358,10 +427,13 @@ Leave out an aspect only where they sound the same. Be concrete ("the Scottish a
 For each aspect, say how much the difference matters for directing this character: high, medium or low. Order the aspects from the one that matters most.
 Also write note: the one difference that matters most, as an observation of how ${v} sounds next to ${target} (not a wish), under 80 characters, lowercase, no full stop ("scottish accent fades after the first words", "sounds younger and thinner").
 And wish: the same point said as what the next version should do to come closer to ${target}, under 80 characters, lowercase, no full stop ("keep the scottish accent strong throughout", "older and fuller").
-Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.reference}", "live": "how ${target} sounds", "new": "how ${v} sounds", "matters": "high|medium|low"}]}`;
+And fixes, to bring ${v} closer to ${target}: ${fixesAsk()}
+${directingText(v, input)}
+${notesBear("what you hear")}
+Return JSON only: {"summary": "one or two sentences: the differences that matter most", "note": "...", "wish": "...", "aspects": [{"aspect": "...", "reference": "${input.reference}", "live": "how ${target} sounds", "new": "how ${v} sounds", "matters": "high|medium|low"}], "fixes": ["..."]}`;
 }
 
-export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean; take?: number }): string {
+export function buildDifferencePrompt(input: { slot: string; version: number; text: string; hasReference: boolean; take?: number } & Directing): string {
   const v = `v${input.version}`;
   const target = targetName(input.take);
   const second =
@@ -373,29 +445,29 @@ export function buildDifferencePrompt(input: { slot: string; version: number; te
 ${recordings}
 ${targetRule(target)}
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
-${differenceAsk({ version: input.version, target, aspects: DIRECTION_ASPECTS, reference: input.hasReference ? `how the reference sounds, only where it explains ${target}; else empty` : "" })}`;
+${differenceAsk({ ...input, target, aspects: DIRECTION_ASPECTS, reference: input.hasReference ? `how the reference sounds, only where it explains ${target}; else empty` : "" })}`;
 }
 
 /** Recording quality is the game's processing, which the version must not copy. */
 const REFERENCE_ASPECTS = DIRECTION_ASPECTS.filter((aspect) => aspect !== "recording quality");
 
-export function buildReferenceDifferencePrompt(input: { slot: string; version: number; text: string }): string {
+export function buildReferenceDifferencePrompt(input: { slot: string; version: number; text: string } & Directing): string {
   const v = `v${input.version}`;
   return `You are a voice director. You will hear two recordings for ${input.slot} (World of Warcraft NPCs) saying the same words.
 First recording: the original game voice (the game reference, processed by the game). Second: the same words in designed voice ${v}.
 ${REFERENCE_RULE}
 The words, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
-${differenceAsk({ version: input.version, target: targetName("reference"), aspects: REFERENCE_ASPECTS, reference: "" })}`;
+${differenceAsk({ ...input, target: targetName("reference"), aspects: REFERENCE_ASPECTS, reference: "" })}`;
 }
 
 function readDifference(answer: Partial<Difference> | null): Difference {
   if (typeof answer?.summary !== "string") throw new Error("Gemini returned no summary of the difference");
-  return { summary: answer.summary.trim(), note: text(answer.note), wish: text(answer.wish), aspects: parseAspects(answer.aspects) };
+  return { summary: answer.summary.trim(), note: text(answer.note), wish: text(answer.wish), aspects: parseAspects(answer.aspects), fixes: parseFixes(answer.fixes) };
 }
 
 /** Gemini hears the reference if there is one, the live take, then the version's take of one line. */
 export async function describeDifference(
-  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer | null; live: Buffer; sample: Buffer; take?: number } & GeminiOptions,
+  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer | null; live: Buffer; sample: Buffer; take?: number } & Directing & GeminiOptions,
 ): Promise<Difference> {
   const audio = [...(input.reference ? [input.reference] : []), input.live, input.sample].map(audioPart);
   const answer = (await generateJson({
@@ -407,7 +479,7 @@ export async function describeDifference(
 
 /** Gemini hears the game reference clip, then the version saying the same words. */
 export async function describeReferenceDifference(
-  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer; sample: Buffer } & GeminiOptions,
+  input: { apiKey: string; slot: string; version: number; text: string; reference: Buffer; sample: Buffer } & Directing & GeminiOptions,
 ): Promise<Difference> {
   const answer = (await generateJson({
     ...input,

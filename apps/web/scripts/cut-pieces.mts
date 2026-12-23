@@ -20,6 +20,7 @@ import type { Lang } from "@/lib/lang";
 import { SOURCES, type Source } from "@/lib/sections";
 import { cutMissingForPack } from "@/lib/takes/pieces";
 
+import { progress } from "../../../pipelines/lib/bulk.mjs";
 import { PROFILE_SQL, profileOption } from "./profile-option.mts";
 
 if (!process.env.DATABASE_URL) {
@@ -72,12 +73,13 @@ for (const source of sources) {
     found += count;
     if (dryRun) continue;
     const failed = new Set<string>();
+    const bar = progress("cut", count);
     for (;;) {
-      const round = await cutMissingForPack(source, lang, teamId, BUDGET_MS, failed, ahead?.profile, jobs);
+      const round = await cutMissingForPack(source, lang, teamId, BUDGET_MS, failed, ahead?.profile, jobs, () => bar.add(1));
       cut += round.cut;
-      console.log(`  ${round.cut} cut`);
       if (round.tried === 0) break;
     }
+    bar.end();
   }
 }
 

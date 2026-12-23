@@ -100,12 +100,18 @@ async function stampOf(lang: Lang): Promise<string> {
 
 /**
  * A speaker row keeps the name its client showed, so one another language wrote names the NPC in
- * that language. The NPC's English name stands in for it where English has one.
+ * that language. The NPC's English name stands in for it where English has one. An English row
+ * is written with no name when English has none yet, and then shows any language's.
  */
-const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' then r."npcName" else coalesce(
+const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' and r."npcName" <> '' then r."npcName" else coalesce(
     (select en."name" from "entity_name" en
       where en."kind" = r."npcType" and en."entityId" = r."npcId"::text
-        and en."lang" = '${BASE_LANG}' and en."isCurrent"), r."npcName") end`;
+        and en."lang" = '${BASE_LANG}' and en."isCurrent"),
+    nullif(r."npcName", ''),
+    (select o."name" from "entity_name" o
+      where o."kind" = r."npcType" and o."entityId" = r."npcId"::text and o."isCurrent"
+      order by o."lang" limit 1),
+    'npc ' || r."npcId") end`;
 
 /**
  * Who speaks each line, whichever language wrote the speaker: a speaker is a fact about the
@@ -203,6 +209,8 @@ type Speaking = {
  * audio until somebody generates it; one with no flavor yet moves to a line nobody can voice
  * until it gets one.
  */
+const NO_VOICE = { generatable: false, skipReason: "no-voice" } as const;
+
 function voiced<T extends Speaking>(rows: T[], roster: Roster): (T & { voice: string })[] {
   const written = new Map<string, string>();
   const lineOf = (row: T) => `${row.lineId}|${row.variant}`;
@@ -214,19 +222,20 @@ function voiced<T extends Speaking>(rows: T[], roster: Roster): (T & { voice: st
     // An NPC with no type has no voice to move to: its file stays, and nothing can make it again
     // until somebody says who the NPC is.
     if (!row.race) {
-      return { ...row, voice: row.writtenVoice, ...(row.generatable ? { generatable: false, skipReason: "no-voice" } : {}) };
+      return { ...row, voice: row.writtenVoice, ...(row.generatable ? NO_VOICE : {}) };
     }
-    // A combination no voice reads yet still gets its own line, named as its voice would be.
-    const voice =
-      roster.voiceFor(row.race, row.gender || null, row.flavor) ??
-      newVoiceName(row.race, row.gender, row.flavor);
-    if (voice === written.get(lineOf(row))) return { ...row, voice };
+    // A combination no voice reads yet still gets its own line, named as its voice would be. A
+    // voice row of that name can outlive its assignment, so only the assignment makes it voiceable.
+    const assigned = roster.voiceFor(row.race, row.gender || null, row.flavor);
+    const voice = assigned ?? newVoiceName(row.race, row.gender, row.flavor);
+    const unvoiced = row.generatable && !assigned ? NO_VOICE : {};
+    if (voice === written.get(lineOf(row))) return { ...row, voice, ...unvoiced };
     return {
       ...row,
       voice,
       lineId: variantLineId(row.lineId, voice),
       fileName: variantFileName(row.fileName, voice),
-      ...(row.generatable && !roster.isVoice(voice) ? { generatable: false, skipReason: "no-voice" } : {}),
+      ...unvoiced,
     };
   }).filter((row) => {
     if (row.npcSex === null) return true;

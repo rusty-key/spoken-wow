@@ -8,14 +8,13 @@
  * without any of them learning its name.
  *
  * What stays with the callers is everything that is about the line rather than the
- * provider: which text, whose voice slot, the seed, the lock, the take. What moves here is
+ * provider: which text, whose voice slot, the lock, the take. What moves here is
  * everything a provider decides for itself: its model and settings, its dictionary, how
  * several voices become one file, and what a missing voice is called.
  */
 import type { Lang } from "@/lib/lang";
 
 import type { Failure } from "../errors";
-import type { SeedStrategy } from "../config";
 import type { Provider } from "../providers";
 import type { WordStart } from "../word-times";
 
@@ -33,7 +32,6 @@ export type Turn = {
 export type SpeakRequest = {
   turns: Turn[];
   lang: Lang;
-  seed: number | null;
   /**
    * Whether the line holds narration or a voice marker. A line that is all stage direction,
    * or all one marked slot, is one turn and still this, so it is not `turns.length > 1`.
@@ -90,8 +88,6 @@ export interface Speaker {
   readonly provider: Provider;
   /** The model lines are generated with, which also sizes the provider's concurrency. */
   readonly modelId: string;
-  /** How lines are seeded: the collaborator's choice for ElevenLabs; fish.audio has no seed. */
-  readonly seedStrategy: SeedStrategy;
   /** The slots this provider can speak in `lang`, as the key in hand sees them. */
   voices(lang: Lang): Promise<Voices>;
   /** How a slot with no voice is named to the person who has to go and make one. */
