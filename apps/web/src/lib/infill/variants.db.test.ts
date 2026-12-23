@@ -1,4 +1,4 @@
-/** The bulk run, from measuring to a decision. Needs DATABASE_URL and migrations through 0170 applied. */
+/** The bulk run, from measuring to a decision. Needs DATABASE_URL and migrations through 0171 applied. */
 import { randomBytes } from "node:crypto";
 
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -29,6 +29,7 @@ const measure: Options["measure"] = async (take) => ({
 const made = { said: "Hail.", masterSha256: "m".repeat(64), lengthSec: 2, spans: [], flag: null as string | null };
 const make = vi.fn<NonNullable<Options["make"]>>();
 const budget = vi.fn(async () => 5);
+const encode = vi.fn<NonNullable<Options["encode"]>>();
 
 let user: Awaited<ReturnType<typeof testUser>>;
 let team: string;
@@ -44,7 +45,7 @@ async function seedTake(file: string, shown: string, version = 1): Promise<void>
 
 /** Runs the worker until the run is in `state`. */
 async function until(state: string): Promise<void> {
-  const worker = startInfillWorker(() => true, { measure, make, budget, apiKeyFor: async () => "key", idleMs: 20 });
+  const worker = startInfillWorker(() => true, { measure, make, budget, encode, apiKeyFor: async () => "key", idleMs: 20 });
   try {
     await vi.waitFor(async () => expect((await variants.runStatus())?.state).toBe(state), { timeout: 8000, interval: 50 });
   } finally {
@@ -59,6 +60,10 @@ beforeEach(async () => {
   await seedTake(shared, "Hail, adventurer.");
   make.mockReset().mockResolvedValue({ ok: true, made });
   budget.mockClear();
+  encode.mockReset().mockImplementation(async (plan) => {
+    if (plan.uncut) await variants.savePieces(plan, []);
+    for (const each of plan.variants) await variants.saveEncoding(plan, each.id, { encodedSha256: `ogg-${each.id}`, bytes: 1, lengthSec: 2 });
+  });
 });
 afterEach(async () => {
   for (const table of ["infill_variant", "infill_plan", "infill_run"]) await asSystem.query(`delete from "${table}"`);
@@ -109,6 +114,36 @@ it("approves all but the flagged, and lets the newest decision stand", async () 
   expect((await variants.runStatus())?.counts).toMatchObject({ approved: 12, made: 1, rejected: 0 });
 }, 20_000);
 
+it("prepares each approved variant for the packs once, and passes over a take that fails", async () => {
+  await measured();
+  await variants.startRun(user.id, false, null);
+  await until("ready");
+  expect(encode).not.toHaveBeenCalled();
+  await variants.approveAll(user.id);
+  expect((await variants.runStatus())?.encoding).toBe(14);
+
+  const works = encode.getMockImplementation()!;
+  encode.mockImplementation(async (plan, going) => {
+    if (plan.file === horde) throw new Error("no audio");
+    return works(plan, going);
+  });
+  const worker = startInfillWorker(() => true, { measure, make, budget, encode, apiKeyFor: async () => "key", idleMs: 20 });
+  await vi.waitFor(async () => expect((await variants.runStatus())?.encoding).toBe(5));
+  await worker.stop();
+  expect(encode).toHaveBeenCalledTimes(2);
+  expect(encode.mock.calls.map(([plan]) => [plan.file, plan.uncut, plan.variants.length]).sort()).toEqual([[shared, true, 9], [horde, true, 5]]);
+
+  // A new attempt changes nothing until someone decides on it.
+  encode.mockClear();
+  const [mage] = (await variants.variantsOf([shared])).get(shared)!.filter((each) => each.class === "mage");
+  await variants.remakeVariant(mage.id, user.id, null);
+  await until("ready");
+  expect((await variants.runStatus())?.encoding).toBe(5);
+  const [again] = (await variants.variantsOf([shared])).get(shared)!.filter((each) => each.class === "mage");
+  await variants.decideVariant(again.id, true, user.id);
+  expect((await variants.runStatus())?.encoding).toBe(6);
+}, 20_000);
+
 it("never buys a variant of a take that was replaced", async () => {
   await measured();
   await variants.startRun(user.id, false, null);
@@ -157,7 +192,7 @@ it("lets the owner's own fish.audio lines go first", async () => {
   );
   try {
     await variants.startRun(user.id, true, null);
-    const worker = startInfillWorker(() => true, { measure, make, budget, apiKeyFor: async () => "key", idleMs: 20 });
+    const worker = startInfillWorker(() => true, { measure, make, budget, encode, apiKeyFor: async () => "key", idleMs: 20 });
     await vi.waitFor(() => expect(budget.mock.calls.length).toBeGreaterThan(3));
     await worker.stop();
     expect(make).not.toHaveBeenCalled();

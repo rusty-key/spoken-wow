@@ -31,6 +31,9 @@ DURATIONS_FILE = "durations.json"
 #: sounds.mjs for a pointer build. Such a line is a folder, <stem>/01.ogg, 02.ogg ..., not a file.
 PIECES_FILE = "pieces.json"
 FIRST_PIECE = "01"
+#: Each line's race and class variants by stem, as the addon reads them (scripts/lib/infill.mjs).
+#: Their clips are in the line's folder, <stem>/03-r5.ogg, beside its pieces or its one file.
+VARIANTS_FILE = "variants.json"
 
 
 def _first_piece(folder: str, extensions) -> str:
@@ -119,6 +122,11 @@ def quest_titles(store_dir: str) -> dict:
 def pieces(store_dir: str) -> dict:
     """{stem: "3.44 2.6 5.1"} for the lines kept as pieces, empty for a store without the file."""
     return _stem_table(store_dir, PIECES_FILE)
+
+
+def variants(store_dir: str) -> dict:
+    """{stem: packed row} for the lines with race and class variants, empty for a store with none."""
+    return _stem_table(store_dir, VARIANTS_FILE)
 
 
 def durations(store_dir: str) -> dict:

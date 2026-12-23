@@ -10,8 +10,10 @@ import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { corpus } from "@/lib/quests/catalogue";
 import { queryAs, readAs, asTeamOf } from "@/lib/teams/store";
+import { PROFILE } from "@/lib/takes/encode";
 import { fishCost } from "@/lib/voices/fish";
 
+import type { Shipped } from "./encode";
 import type { Phrase } from "./phrases";
 import { readersFor, type Side } from "./readers";
 import { questSides } from "./sides";
@@ -35,6 +37,23 @@ const LEASE = "5 minutes";
 const NEWEST = `select distinct on ("planId", "phrase", "race", "class") "planId", "phrase", "race", "class", "state", "flag"
     from "infill_variant"
    order by "planId", "phrase", "race", "class", ("state" in ('waiting', 'making', 'made')) desc, "decidedAt" desc nulls last, "id" desc`;
+
+/**
+ * Each phrase and reader's newest decision, which is what a pack ships: an attempt still open or
+ * unheard changes nothing. The build reads the same (scripts/audio/sounds.mjs).
+ */
+const DECIDED = `select distinct on ("planId", "phrase", "race", "class") *
+    from "infill_variant" where "decidedAt" is not null
+   order by "planId", "phrase", "race", "class", "decidedAt" desc, "id" desc`;
+
+/** Approved variants, with their team's profile, that are not encoded in it yet. */
+const UNENCODED = `(${DECIDED}) v
+  join ${LIVE_PLAN} on p."id" = v."planId"
+  join "team" m on m."id" = p."teamId"
+ cross join lateral (select coalesce(m."packProfile", '${PROFILE}') as "profile") f
+ where v."state" = 'approved' and (
+   not exists (select 1 from "infill_encoding" e where e."variantId" = v."id" and e."profile" = f."profile")
+   or not exists (select 1 from "infill_pieces" c where c."planId" = p."id" and c."profile" = f."profile"))`;
 
 /** Every voiced line with $r or $c, with the one side whose pack carries it, or null for both. */
 async function filesToSay(): Promise<RunFile[]> {
@@ -121,6 +140,7 @@ export async function runStatus(): Promise<InfillRun | null> {
       costUsd += fishCost(INFILL_MODEL, sent * placeholders.length) ?? 0;
     }
   }
+  const [{ encoding }] = await readAs<{ encoding: number }>(BASE_LANG, `select count(*)::int as "encoding" from ${UNENCODED}`);
   const [{ baseBytes }] = await readAs<{ baseBytes: number }>(
     BASE_LANG,
     `select coalesce(sum(e."bytes"), 0)::float8 as "baseBytes" from "take" t
@@ -129,7 +149,7 @@ export async function runStatus(): Promise<InfillRun | null> {
     [BASE_LANG],
   );
   return {
-    ...run, counts, total, missing, costUsd, addedBytes,
+    ...run, counts, encoding, total, missing, costUsd, addedBytes,
     growth: baseBytes > 0 ? addedBytes / baseBytes : null,
     measured: plans.length,
     blocked: plans.filter((plan) => plan.blocked).map(({ file, blocked }) => ({ file, reason: blocked! })),
@@ -308,6 +328,49 @@ export async function linesAhead(owner: string): Promise<number> {
     [owner],
   );
   return row.count;
+}
+
+export type ToEncode = {
+  teamId: TeamId; profile: string; planId: string; file: string; takeVersion: number; cuts: number[];
+  /** The pieces the take ships in today, in the profile. */
+  sentences: Shipped[];
+  /** Whether the take itself is still to be cut. */
+  uncut: boolean;
+  variants: { id: string; phrase: Phrase; masterSha256: string; lengthSec: number }[];
+};
+
+/** One take with approved variants to encode, passing over the plans in `failed`. */
+export async function planToEncode(failed: Iterable<string>): Promise<ToEncode | null> {
+  const [row] = await queryIn<ToEncode>(
+    ALL_TEAMS,
+    `select u.*, not exists (select 1 from "infill_pieces" c where c."planId" = u."planId"::bigint and c."profile" = u."profile") as "uncut",
+            coalesce((select json_agg(json_build_object('encodedSha256', s."sha", 'bytes', s."bytes", 'lengthSec', s."length") order by s."at")
+                        from "take_pieces" t, unnest(t."encodedSha256s", t."bytes", t."lengthsSec") with ordinality as s("sha", "bytes", "length", "at")
+                       where t."source" = 'quests' and t."sha256" = u."sha256" and t."profile" = u."profile"), '[]') as "sentences"
+       from (select p."teamId", f."profile", p."id"::text as "planId", p."file", p."takeVersion", p."cuts", p."sha256",
+                    json_agg(json_build_object('id', v."id"::text, 'phrase', p."phrases" -> v."phrase",
+                                               'masterSha256', v."masterSha256", 'lengthSec', v."lengthSec")) as "variants"
+               from ${UNENCODED} and not (p."id" = any($1::bigint[]))
+              group by p."id", f."profile" order by p."id" limit 1) u`,
+    [[...failed]],
+  );
+  return row ?? null;
+}
+
+export async function savePieces({ teamId, planId, profile }: ToEncode, pieces: readonly Shipped[]): Promise<void> {
+  await queryIn(
+    teamId,
+    `insert into "infill_pieces" ("planId", "profile", "encodedSha256s", "bytes", "lengthsSec") values ($1, $2, $3, $4, $5) on conflict do nothing`,
+    [planId, profile, pieces.map((each) => each.encodedSha256), pieces.map((each) => each.bytes), pieces.map((each) => each.lengthSec)],
+  );
+}
+
+export async function saveEncoding({ teamId, profile }: ToEncode, variantId: string, ogg: Shipped): Promise<void> {
+  await queryIn(
+    teamId,
+    `insert into "infill_encoding" ("variantId", "profile", "encodedSha256", "bytes", "lengthSec") values ($1, $2, $3, $4, $5) on conflict do nothing`,
+    [variantId, profile, ogg.encodedSha256, ogg.bytes, ogg.lengthSec],
+  );
 }
 
 // The page's.

@@ -1,17 +1,21 @@
 /**
  * Drains the infill run while this process leads the generation queue: measures its takes, then makes
  * its variants on the key of whoever started it. That person's own fish.audio lines go first, since
- * both share one key's limit.
+ * both share one key's limit. With no run going, it encodes the approved variants for the packs.
  */
 import "server-only";
 
 import { readApiKey } from "@/lib/api-key";
-import { ownStorageRefusal } from "@/lib/blobs/keep";
+import { ownStorageRefusal, putArchived } from "@/lib/blobs/keep";
+import { sha256Of } from "@/lib/blobs/store";
 import { currentBudget, MAX_ATTEMPTS } from "@/lib/generation/worker";
 import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { asTeam } from "@/lib/teams/acting";
+import { readDesignAudio } from "@/lib/voice-design/audio";
+import { lineTake } from "@/lib/voice-design/sources";
 
+import { encodePieces, encodeVariant, type Ogg, type Shipped } from "./encode";
 import { infillTake } from "./store";
 import * as store from "./variants";
 import { makeVariant, measureTake } from "./voice";
@@ -19,6 +23,7 @@ import { makeVariant, measureTake } from "./voice";
 /** Each one decodes and encodes audio on a server that also serves the site. */
 const MOST_AT_ONCE = 8;
 const MEASURE_AT_ONCE = 2;
+const ENCODE_AT_ONCE = 2;
 const IDLE_MS = 5_000;
 const RATE_LIMIT_MS = 30_000;
 
@@ -29,17 +34,48 @@ export type InfillWorkerOptions = {
   make?: typeof makeVariant;
   apiKeyFor?: typeof readApiKey;
   budget?: typeof currentBudget;
+  encode?: typeof encodeForPack;
   idleMs?: number;
 };
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Keeps `plan`'s pieces and approved variants as Oggs. Stops between two when `going` says so. */
+export async function encodeForPack(plan: store.ToEncode, going: () => boolean): Promise<void> {
+  const take = await infillTake(plan.file);
+  const master = take?.version === plan.takeVersion && (await lineTake(take.line, BASE_LANG, plan.takeVersion));
+  if (!master) throw new Error("the take's audio is not there");
+  const keep = async (ogg: Ogg | Shipped): Promise<Shipped> => {
+    if (!("data" in ogg)) return ogg;
+    const encodedSha256 = sha256Of(ogg.data);
+    await putArchived("encodings", encodedSha256, ogg.data, "audio/ogg", BASE_LANG);
+    return { encodedSha256, bytes: ogg.data.byteLength, lengthSec: ogg.lengthSec };
+  };
+  if (plan.uncut) {
+    const pieces: Shipped[] = [];
+    for (const piece of await encodePieces(master, plan.cuts, plan.sentences, plan.profile)) pieces.push(await keep(piece));
+    await store.savePieces(plan, pieces);
+  }
+  const queue = [...plan.variants];
+  const next = async () => {
+    for (let each = queue.shift(); each && going(); each = queue.shift()) {
+      const patched = await readDesignAudio(each.masterSha256, BASE_LANG);
+      if (!patched) throw new Error(`variant ${each.id}'s audio is not in the archive`);
+      await store.saveEncoding(plan, each.id, await keep(await encodeVariant(master, patched, each.phrase, each.lengthSec, plan.profile)));
+    }
+  };
+  await Promise.all(Array.from({ length: ENCODE_AT_ONCE }, next));
+}
 
 export function startInfillWorker(isLeader: () => boolean, options: InfillWorkerOptions = {}): InfillWorker {
   const measure = options.measure ?? measureTake;
   const make = options.make ?? makeVariant;
   const apiKeyFor = options.apiKeyFor ?? readApiKey;
   const budget = options.budget ?? currentBudget;
+  const encode = options.encode ?? encodeForPack;
   const running = new Set<Promise<void>>();
+  /** Plans whose encoding failed, passed over until the next start so one bad take stops no other. */
+  const unencodable = new Set<string>();
   let stopped = false;
   let coolUntil = 0;
   let timer: NodeJS.Timeout | undefined;
@@ -138,6 +174,16 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
     });
   }
 
+  async function encodeNext(): Promise<boolean> {
+    const next = await store.planToEncode(unencodable);
+    if (!next) return false;
+    await asTeam(BASE_LANG, next.teamId, () => encode(next, going)).catch((error: unknown) => {
+      console.error(`infill: ${next.file} could not be encoded for the packs`, error);
+      unencodable.add(next.planId);
+    });
+    return true;
+  }
+
   async function loop(): Promise<void> {
     while (!stopped) {
       let more = false;
@@ -147,6 +193,7 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
           // The oldest run first. One team has runs today, so none waits long behind another.
           const [run] = await store.openRuns();
           if (run) more = run.state === "measuring" ? await measureNext(run) : await makeNext(run);
+          else more = await encodeNext();
         }
       } catch (error) {
         console.error("infill: the run could not go on", error);

@@ -31,6 +31,9 @@ def write_sound_length_table_lua(module_name: str, sound_folder_path: str, outpu
         rel = os.path.relpath(sound_file, sound_folder_path)
         parts = rel.split(os.sep)
         piece = len(parts) > 2
+        # A race or class variant ("03-r5") stands in for a piece: the line is as long without it.
+        if piece and not os.path.splitext(parts[-1])[0].isdigit():
+            continue
         stem = os.path.join(*parts[:-1]) if piece else os.path.splitext(rel)[0]
         name = os.path.basename(stem)
         if durations is not None:

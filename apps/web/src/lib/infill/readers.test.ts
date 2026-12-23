@@ -2,7 +2,8 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { CLASS_IDS, RACE_IDS, readersFor } from "./readers";
+import { CLASS_IDS, RACE_IDS } from "../../../../../scripts/lib/infill.mjs";
+import { readersFor } from "./readers";
 import { compendiumSides, questSides } from "./sides";
 import { CLASSES, RACES } from "./words";
 

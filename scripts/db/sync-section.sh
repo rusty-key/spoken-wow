@@ -39,7 +39,7 @@ tables=("$@")
 shared=(take recording take_encoding take_pieces)
 # The staged tables with a per-team "teamId", remapped to this database's teams after the copy,
 # before the foreign-key pass would blank line_ignore's, which is nullable.
-teamed=(take recording take_ack line_ignore)
+teamed=(take recording take_ack line_ignore infill_plan)
 # The shared tables with an id, which is one sequence across every section.
 serial=(take recording)
 
@@ -154,6 +154,16 @@ end
 \$\$;
 SQL
   done
+  # It has no language to find its team by: it goes with the plan it was made from.
+  cat <<SQL
+do \$\$
+begin
+  if to_regclass('$staging.infill_variant') is not null then
+    update $staging."infill_variant" v set "teamId" = p."teamId" from $staging."infill_plan" p where p."id" = v."planId";
+  end if;
+end
+\$\$;
+SQL
   cat <<SQL
 do \$\$
 declare fk record;

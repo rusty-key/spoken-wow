@@ -105,6 +105,7 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
                 counts.approved && `${counts.approved.toLocaleString()} approved`,
                 counts.rejected && `${counts.rejected.toLocaleString()} rejected`,
                 counts.failed && `${counts.failed.toLocaleString()} failed`,
+                run.encoding > 0 && `${run.encoding.toLocaleString()} approved being prepared for the packs`,
               ].filter(Boolean).join(" · ")}
             </p>
           )}

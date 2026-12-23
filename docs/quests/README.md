@@ -241,8 +241,8 @@ takes committed before that. A Manager build ships a cut line as a folder of
 pointers, `quests/5-accept/01.ogg`, `02.ogg`, ..., and their lengths in `audio/pieces.json`, which
 `build` writes into `sound_pieces_table.lua` (`SoundPiecesByFileName`). Places, Readables and Bosses
 packs ship pieces the same way, their lengths in each entry's `pieces` (`docs/places/ADDON.md`). Only
-Spoken 3.15.0 and later finds a cut line, so every section's `MIN_SPOKEN` is 3.15.0. `SPOKEN_PIECES=0`
-ships every line whole. A zip build ships no pieces.
+Spoken 3.15.0 and later finds a cut line, so every section's `MIN_SPOKEN` is 3.15.0 or later. `SPOKEN_PIECES=0`
+ships every line whole. A zip built by `package-audio` ships no pieces.
 
 Each clip's words reach the build the same way, as `audio/take-text.json`: the take's `shownText`,
 else the current `quest_line` text of the line that names the file, its tokens as the voice says
@@ -1083,7 +1083,7 @@ keeps two clips under the archive's `designs/`: the take with only the new words
 fish.audio's whole answer, whose kept parts have been through its codec. A clip made from an older
 take than the live one is shown as outdated.
 
-**The run** at the top of the page makes them in bulk, for the packs. Nothing reads its variants yet.
+**The run** at the top of the page makes them in bulk, for the packs.
 
 1. *Measure* cuts every line around its words, at the nearest pauses, so only that phrase is stored
    once per race and class. It spends nothing, and shows what the variants would cost and how much
@@ -1092,12 +1092,26 @@ take than the live one is shown as outdated.
    fish.audio credit of the admin who presses them, and their other fish.audio lines go first.
 3. A variant whose length is off, or whose transcript lacks the race or class, is flagged. *Approve
    all* leaves the flagged ones for a person to hear.
+4. With no run going, the same worker encodes the approved ones in the team's profile
+   (`infill/encode.ts`), and the take's own pieces with them, cut around the phrases. The page counts
+   the ones still to do.
+
+A pack release ships a line cut that way once at least one of its variants is approved and encoded,
+and any other line as it always did. `scripts/audio/sounds.mjs` writes the variants beside the pieces
+and what they say into `audio/variants.json`, which `build` turns into `sound_variants_table.lua`
+(`SoundVariantsByFileName`). `scripts/lib/infill.mjs` names the files and packs the rows, and
+`addons/Spoken_Quests/Variants.lua` reads them. The newest decision on a variant is the one that
+counts, so one made again ships as it was until someone decides. Spoken before 3.17.0 takes a phrase
+for a sentence, so quests' `MIN_SPOKEN` is 3.17.0.
+
+To hear them in game before a release, sync, build the pack from pointers and fill in its clips with
+`scripts/audio/fill-pointers.mjs <pack folder>`.
 
 A line only one side's pack carries is said for that side's races; the sides are read from the same
 files the pack build splits by. A variant belongs to the take it was made from: a new take needs its
 own. Rejecting one keeps the take as it is, and only *Make again* buys another. The run is worked by
 the process that leads the generation queue (`infill/worker.ts`), and its tables are `infill_run`,
-`infill_plan` and `infill_variant`.
+`infill_plan`, `infill_variant`, `infill_pieces` and `infill_encoding`.
 
 A take voiced from an override is placed on the override's words, and refused where they are not the
 line's. The take only records a hash of what it said, so once that override is edited or deleted the
