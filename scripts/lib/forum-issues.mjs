@@ -157,19 +157,53 @@ export function messageIssueFor({ guild, channel, target, context, reactor }) {
   };
 }
 
-/** What the post is told when its issue closes, and the tag it gets. */
-export function closedReply(issue) {
-  if (issue.state_reason === "not_planned") {
-    return { tag: "Not planned", content: `This one won't be done, I'm afraid. The issue says why: ${issue.html_url}` };
-  }
-  if (issue.state_reason === "duplicate") {
-    return { tag: null, content: `This one is already tracked in another issue: ${issue.html_url}` };
-  }
-  return { tag: "Fixed", content: `Good news: this one is fixed! ${issue.html_url}\nIt comes with the next Spoken release.` };
+// CONTRIBUTOR is left out: one merged PR earns it, and a player who sent a fix does not speak for
+// the project in Brann's voice.
+const MAINTAINERS = ["OWNER", "MEMBER", "COLLABORATOR"];
+const DISCORD_LIMIT = 2000;
+// Brann posts the comment as his own, so a sign-off naming someone else misleads.
+const SIGNATURE = /\n\s*[—–-]+\s*Claude\s*$/;
+
+// An older comment is not about the close: a merged PR or a bare Close would relay a question
+// asked weeks before, and a second close would repeat what explained the first.
+const CLOSING_WINDOW = 10 * 60 * 1000;
+
+// A comment written after the close is a conversation the post was not part of.
+export function closingComment(issue, comments, reopenedAt = null) {
+  const closed = Date.parse(issue.closed_at);
+  const from = Math.max(closed - CLOSING_WINDOW, reopenedAt ? Date.parse(reopenedAt) : -Infinity);
+  return comments
+    .filter((c) => MAINTAINERS.includes(c.author_association) && c.user?.type !== "Bot")
+    .filter((c) => Date.parse(c.created_at) >= from && Date.parse(c.created_at) <= closed)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .at(-1) ?? null;
+}
+
+// Discord does not link a bare #123, and allowed_mentions alone still shows @everyone as text that
+// reads like a ping.
+function forDiscord(text, issuesUrl) {
+  return text.replace(/@/g, "@​").replace(/(^|[^\w&])#(\d+)\b/g, `$1[#$2](${issuesUrl}/$2)`);
+}
+
+/**
+ * What the post is told when its issue closes, and the tag it gets. Only a maintainer's comment
+ * knows where a fix ships or whether it was a Spoken bug at all, so the reply promises nothing else.
+ */
+export function closedReply(issue, { comments = [], duplicateOf = null, reopenedAt = null } = {}) {
+  const url = issue.html_url;
+  const [tag, header] = {
+    not_planned: ["Not planned", `This one won't be done, I'm afraid. The issue says why: ${url}`],
+    duplicate: [null, `This one is already tracked in another issue: ${duplicateOf ?? url}`],
+  }[issue.state_reason] ?? ["Fixed", `This was closed as done: ${url}`];
+  const said = closingComment(issue, comments, reopenedAt)?.body?.replace(SIGNATURE, "").trim();
+  if (!said) return { tag, content: header };
+  const issues = url.replace(/\/\d+$/, "");
+  const content = `${header}\n${forDiscord(said, issues).split("\n").map((line) => `> ${line}`).join("\n")}`;
+  return { tag, content: content.length > DISCORD_LIMIT ? `${content.slice(0, DISCORD_LIMIT - 1).trimEnd()}…` : content };
 }
 
 export function github(token, repo) {
-  return async (method, path, body) => {
+  const gh = async (method, path, body) => {
     const res = await fetch(`https://api.github.com/repos/${repo}${path}`, {
       method,
       headers: {
@@ -182,6 +216,44 @@ export function github(token, repo) {
     if (!res.ok) throw new Error(`GitHub ${method} ${path}: ${res.status} ${await res.text()}`);
     return res.json();
   };
+  gh.repo = repo;
+  gh.graphql = async (query, variables) => {
+    const res = await fetch("https://api.github.com/graphql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+    });
+    if (!res.ok) throw new Error(`GitHub GraphQL: ${res.status} ${await res.text()}`);
+    return (await res.json()).data;
+  };
+  return gh;
+}
+
+// REST does not say which issue a duplicate duplicates; the close event in GraphQL does.
+async function closeEvents(gh, number) {
+  const [owner, name] = gh.repo.split("/");
+  const data = await gh.graphql(`query($owner: String!, $name: String!, $number: Int!) {
+        repository(owner: $owner, name: $name) { issue(number: $number) {
+          closed: timelineItems(last: 1, itemTypes: [CLOSED_EVENT]) { nodes { ... on ClosedEvent {
+            duplicateOf { ... on Issue { url } ... on PullRequest { url } } } } }
+          reopened: timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) { nodes { ... on ReopenedEvent {
+            createdAt } } } } } }`, { owner, name, number: Number(number) });
+  const issue = data?.repository?.issue;
+  return {
+    duplicateOf: issue?.closed?.nodes?.[0]?.duplicateOf?.url ?? null,
+    reopenedAt: issue?.reopened?.nodes?.[0]?.createdAt ?? null,
+  };
+}
+
+// `since` filters on the last edit, which is never before the comment was written.
+async function closingComments(gh, issue) {
+  const since = new Date(Date.parse(issue.closed_at) - CLOSING_WINDOW).toISOString();
+  const all = [];
+  for (let page = 1; ; page++) {
+    const batch = await gh("GET", `/issues/${issue.number}/comments?since=${since}&per_page=100&page=${page}`);
+    all.push(...batch);
+    if (batch.length < 100) return all;
+  }
 }
 
 /** The forum posts and the messages that already have an issue, by id. */
@@ -308,6 +380,18 @@ export async function reaction(api, gh, channelId, messageId) {
   await fileMarked(api, gh, ctx, channel, target, [...after.sort(newestFirst), target, ...before.sort(newestFirst)]);
 }
 
+async function replyFor(gh, issue) {
+  const [comments, events] = await Promise.all([
+    closingComments(gh, issue),
+    // Without them, the reply links the issue itself and the window alone bounds the comment.
+    closeEvents(gh, issue.number).catch((error) => {
+      console.log(`warning: issue #${issue.number}'s close events: ${error.message}`);
+      return {};
+    }),
+  ]);
+  return closedReply(issue, { comments, ...events });
+}
+
 async function closed(api, gh, number) {
   const issue = await gh("GET", `/issues/${number}`);
   // A run that waited in the queue while the issue was reopened has nothing to say.
@@ -320,7 +404,7 @@ async function closed(api, gh, number) {
   if (!link && message) {
     // A 🐛 message gets the same words as a post, as a reply, and no tag.
     await api("POST", `/channels/${message.channel}/messages`, {
-      content: closedReply(issue).content,
+      content: (await replyFor(gh, issue)).content,
       message_reference: { message_id: message.message, fail_if_not_exists: false },
       allowed_mentions: { parse: [], replied_user: false },
       flags: 4, // SUPPRESS_EMBEDS
@@ -338,7 +422,7 @@ async function closed(api, gh, number) {
     console.log(`skipped: issue #${number}'s link is not a #${FORUM} post`);
     return;
   }
-  const reply = closedReply(issue);
+  const reply = await replyFor(gh, issue);
   const states = (forum.available_tags ?? []).filter((t) => STATE_TAGS.includes(t.name));
   const tag = states.find((t) => t.name === reply.tag);
   // A reopened and closed again issue changes the state; a post holds at most five tags.
