@@ -155,6 +155,19 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise
   return live.map((row) => ({ ...row, takes: takes.get(row.file) ?? 1 }));
 }
 
+/**
+ * Moves whenever a take of the section and language does, in any team. Every id, not the highest:
+ * a transaction can commit after one with a higher id.
+ */
+export async function takesStamp(source: Source, lang: Lang): Promise<string | null> {
+  const rows = await query<{ stamp: string | null }>(
+    `select string_agg("id"::text, ',' order by "id") as "stamp" from "take_change"
+      where "source" = $1 and "lang" = $2`,
+    [source, lang],
+  );
+  return rows[0]?.stamp ?? null;
+}
+
 /** The live take of one file, its version and when it was generated, or null when there is none. */
 export async function liveTake(
   source: Source,

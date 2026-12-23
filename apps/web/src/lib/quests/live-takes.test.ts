@@ -4,10 +4,9 @@
  *
  * Needs DATABASE_URL and migrations applied.
  */
-import { Client } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
-const { closeDb, connectionOptions } = await import("@/lib/db");
+const { ALL_TEAMS, closeDb, withTeam } = await import("@/lib/db");
 const { asSystem, plainTeam, testUser } = await import("@/lib/teams/testing");
 const { audioRelPath, fileIndex } = await import("@/lib/audio");
 const { lineIndex } = await import("@/lib/quests/catalogue");
@@ -21,7 +20,7 @@ const { recordVoiceChange } = await import("@/lib/voices/changes");
 const { clearOverride, readOverrides, writeOverride } = await import("./overrides");
 const { liveQuestTakes, madeByFile, staleQuestTakes } = await import("./live-takes");
 
-// Not one of staleness.test.ts's or regenerate.test.ts's lines: files share a database.
+// A line no other test file writes takes for: files can share a database.
 const LINE = "q:54:accept";
 const line = (await lineIndex()).get(LINE)![0];
 const file = audioRelPath(line);
@@ -81,22 +80,14 @@ describe("liveQuestTakes", () => {
   });
 
   it("follows a take whose transaction commits after a later one, and holds neither up", async () => {
-    const options = connectionOptions();
-    const slow = new Client({ ...options, options: `${options.options ?? ""} -c spoken.team=*` });
-    await slow.connect();
-    try {
-      await slow.query("begin");
-      await slow.query(INSERT, values(9999));
+    await withTeam(ALL_TEAMS, async (open) => {
+      await open.query(INSERT, values(9999));
       // Would wait for the open transaction if the two shared a locked row.
       await asSystem.query(INSERT, values(9999, { at: OTHER }));
       const between = await liveQuestTakes("enUS");
       expect([between.voiced.has(file), between.voiced.has(OTHER)]).toEqual([false, true]);
-
-      await slow.query("commit");
-      expect((await liveQuestTakes("enUS")).voiced.has(file)).toBe(true);
-    } finally {
-      await slow.end();
-    }
+    });
+    expect((await liveQuestTakes("enUS")).voiced.has(file)).toBe(true);
   });
 
   it("names a take's author as they are called now", async () => {
@@ -127,6 +118,14 @@ describe("staleQuestTakes", () => {
     expect(await stale()).toBe(true);
     await clearOverride("enUS", file, null);
     expect(await stale()).toBe(false);
+  });
+
+  it("is kept when another language's override is written", async () => {
+    const read = async () =>
+      staleQuestTakes(await liveQuestTakes("enUS"), "enUS", await readOverrides("enUS"), await fileIndex());
+    const before = await read();
+    await clearOverride("deDE", file, null);
+    expect(await read()).toBe(before);
   });
 
   it("follows the catalogue's text", async () => {

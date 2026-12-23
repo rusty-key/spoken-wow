@@ -17,6 +17,7 @@ import type { Corpus, CorpusLine } from "./corpus";
 import { npcKey } from "./corpus";
 import { baseLineId } from "./contributions/naming";
 import { audioRelPath } from "./audio";
+import { memoOn, memoOnWith } from "./memo";
 import { hasNarration, narratorOnly, restoresOnlyNarration } from "./generation/narration";
 import type { NpcType, Source } from "./line-fields";
 import type { LineIgnore } from "./quests/ignores";
@@ -571,13 +572,7 @@ export function matchingLines(
   return [...lines].sort(order);
 }
 
-type StateSlot = {
-  overrides: Map<string, LineOverride>;
-  stale: Set<string> | undefined;
-  states: WeakMap<CorpusLine, AudioState | null>;
-};
-
-const stateSlots = new WeakMap<Set<string>, StateSlot>();
+const statesKey = Symbol.for("spoken.quests-audio-states");
 
 /**
  * Each line's audio state, for the state filter and the counts beside it alike, or null for one
@@ -587,20 +582,16 @@ const stateSlots = new WeakMap<Set<string>, StateSlot>();
  * honest answer to "which audio is out of date?" without the data is none, not all. Current
  * needs the same set, for the same reason.
  *
- * Remembered per line while the caller passes the same three objects, which a quests search does
- * until one of them changes: an unfiltered search counts the state of every line in the corpus.
+ * Remembered per line: an unfiltered search counts the state of every line in the corpus.
  */
 function audioStates(
   store: Set<string>,
   overrides: Map<string, LineOverride>,
   stale: Set<string> | undefined,
 ): (line: CorpusLine) => AudioState | null {
-  let slot = stateSlots.get(store);
-  if (!slot || slot.overrides !== overrides || slot.stale !== stale) {
-    slot = { overrides, stale, states: new WeakMap() };
-    stateSlots.set(store, slot);
-  }
-  const { states } = slot;
+  // Kept on the overrides: a visitor's are another map than a team member's, so neither evicts
+  // the other's.
+  const states = memoOnWith(statesKey, overrides, [store, stale], () => new WeakMap<CorpusLine, AudioState | null>());
   return (line) => {
     let state = states.get(line);
     if (state === undefined) {
@@ -613,6 +604,10 @@ function audioStates(
     return state;
   };
 }
+
+const madeByFacetsKey = Symbol.for("spoken.quests-made-by-facets");
+
+const facetsOf = (madeBy: Map<string, MadeBy>) => memoOn(madeByFacetsKey, madeBy, () => madeByFacets(madeBy.values()));
 
 export function search(
   corpus: Corpus,
@@ -666,7 +661,7 @@ export function search(
     counts,
     offset: start,
     limit,
-    ...(context.madeBy && { madeBy: madeByFacets(context.madeBy.values()) }),
+    ...(context.madeBy && { madeBy: facetsOf(context.madeBy) }),
     ...(context.recordings && { recordable: true as const }),
   };
 }
