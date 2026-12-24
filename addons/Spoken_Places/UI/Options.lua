@@ -91,12 +91,12 @@ function SpokenPlaces:SetupOptions()
 	-- Indented and greyed with automatic reading off: both only shape what it reads.
 	local discovering = Get("autoplay")
 	layout:Indent()
-	local gaps = SpokenPlaces.EVERY_VISIT_GAPS
+	local day, week, month = unpack(SpokenPlaces.EVERY_VISIT_GAPS)
 	local OFTEN_LABELS = { discovered = L.OPT_OFTEN_DISCOVERED, once = L.OPT_OFTEN_ONCE,
-		[gaps[1]] = L.OPT_OFTEN_1D, [gaps[2]] = L.OPT_OFTEN_1W, [gaps[3]] = L.OPT_OFTEN_1MO }
-	-- One choice over three saved settings, so profiles saved or exported before it keep theirs.
+		[day] = L.OPT_OFTEN_1D, [week] = L.OPT_OFTEN_1W, [month] = L.OPT_OFTEN_1MO }
+	-- Three saved keys, not one: saved and exported profiles hold them.
 	local often = layout:Dropdown(L.OPT_AUTOPLAY_OFTEN, nil,
-		{ "discovered", "once", gaps[1], gaps[2], gaps[3] },
+		{ "discovered", "once", day, week, month },
 		function()
 			if SpokenPlaces:Get("autoplayEveryVisit") then return SpokenPlaces:EveryVisitGap() end
 			return SpokenPlaces:Get("autoplayExplored") and "once" or "discovered"
@@ -110,8 +110,8 @@ function SpokenPlaces:SetupOptions()
 				SpokenPlaces:Set("autoplayExplored", choice == "once")
 			end
 		end,
-		refresh,
-		function(choice) return OFTEN_LABELS[choice] or tostring(choice) end)
+		nil,
+		function(choice) return OFTEN_LABELS[choice] end)
 	local smaller = layout:Checkbox(L.OPT_AUTOPLAY_SUB, nil,
 		Get("autoplaySubzones"), Set("autoplaySubzones"))
 	local combat = layout:Checkbox(L.OPT_AUTOPLAY_COMBAT, nil,
@@ -199,8 +199,8 @@ function SpokenPlaces:SetupOptions()
 	layout:Button(W.MODULE_TEST_LINE, 200, function() SpokenPlaces:PlayTestLine() end)
 
 	-- What this character has heard, as on the other pages: forgotten, every place is new again.
-	-- Greyed as the reading it resets is: the greeting, the dungeon stories and Include Places
-	-- Found Before all read only with Read Automatically and the voice on.
+	-- Greyed as the reading it resets is: the greeting, the dungeon stories and Read Each
+	-- Place all read only with Read Automatically and the voice on.
 	layout:Section(W.MODULE_HISTORY)
 	layout:Checkbox(L.OPT_SHARE_HISTORY, nil,
 		function() return SpokenPlaces:SharesHistory() end,

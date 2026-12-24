@@ -4,8 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Choose how often Places reads each place in one list:** Only When Discovered, Once, Once a Day, Once a
-  Week or Once a Month, with Read Each Place under Places, When to Read.
+- **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
+  Place under Places, When to Read.
   *([rusty-key](https://github.com/rusty-key))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*

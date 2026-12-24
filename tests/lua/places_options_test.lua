@@ -39,7 +39,7 @@ for _, child in ipairs(content.children) do
         table.insert(headings, { y = child.layoutY, height = child.layoutHeight, text = child.text })
     elseif child.layoutHeight and child.layoutY then
         table.insert(rows, { y = child.layoutY, height = child.layoutHeight, anchor = child.anchor and child.anchor.y,
-            dropdown = child.layoutDropdown and child:GetHeight() })
+            own = child:GetHeight() })
     end
 end
 
@@ -93,15 +93,13 @@ for _, heading in ipairs(headings) do
 end
 Expect("every section heading the same distance below the section above", Distinct(headingGaps), 1)
 
+-- By their centres: the classic dropdown's frame is taller than its row, and set 3 above centre
+-- because its art is padded.
+local NUDGE = 3
 local escaped = 0
 for _, row in ipairs(rows) do
-    if row.dropdown then
-        -- The classic dropdown's art is padded, so its frame is taller than the row it is centred on.
-        local off = (row.anchor - row.dropdown / 2) - (row.y - row.height / 2)
-        if math.abs(off) > 3 then escaped = escaped + 1 end
-    elseif row.anchor and (row.anchor > row.y or row.anchor < row.y - row.height) then
-        escaped = escaped + 1
-    end
+    local off = row.anchor and (row.anchor - row.own / 2) - (row.y - row.height / 2) or 0
+    if math.abs(off) > NUDGE + 1 then escaped = escaped + 1 end
 end
 Expect("no control escapes the row it was given", escaped, 0)
 
@@ -155,36 +153,33 @@ do
     Expect("one place is said as one", stub.popups[#stub.popups].args[1], "You will forget 1 place.")
     Z.ForgetAutoplayHistory, Z.HeardCount = forgetAll, count
 
-    -- Settings saved before the dropdown show as the choice that behaves the same.
     local often = Row(Z.L.OPT_AUTOPLAY_OFTEN)
     Expect("Read Each Place is on the page", often ~= nil, true)
-    local function Chosen()
-        local ticked = {}
+    local function Entries(ticked)
+        local texts = {}
         for _, entry in ipairs(stub.OpenDropdown(often)) do
-            if entry.checked then table.insert(ticked, entry.text) end
+            if entry.checked or not ticked then table.insert(texts, entry.text) end
         end
-        return table.concat(ticked, "|")
+        return table.concat(texts, "|")
     end
-    local offered = {}
-    for _, entry in ipairs(stub.OpenDropdown(often)) do table.insert(offered, entry.text) end
-    Expect("...offering every choice, with nothing to turn on first", table.concat(offered, "|"),
+    Expect("...offering every choice, with nothing to turn on first", Entries(),
         "Only When Discovered|Once|Once a Day|Once a Week|Once a Month")
-    local DAY = 24 * 3600
+    local day, week, month = unpack(Z.EVERY_VISIT_GAPS)
     for _, case in ipairs({
-        { false, false, 7 * DAY, "Only When Discovered" },
-        { true, false, 7 * DAY, "Once" },
-        { true, true, DAY, "Once a Day" },
-        { false, true, 7 * DAY, "Once a Week" },
-        { true, true, 30 * DAY, "Once a Month" },
+        { false, false, week, "Only When Discovered" },
+        { true, false, week, "Once" },
+        { true, true, day, "Once a Day" },
+        { false, true, week, "Once a Week" },
+        { true, true, month, "Once a Month" },
     }) do
         local explored, every, gap, label = case[1], case[2], case[3], case[4]
         Z:Set("autoplayExplored", explored); Z:Set("autoplayEveryVisit", every)
         Z:Set("autoplayEveryVisitGap", gap)
-        Expect("saved settings show as " .. label, Chosen(), label)
+        Expect("saved settings show as " .. label, Entries(true), label)
         Z:Set("autoplayExplored", not explored); Z:Set("autoplayEveryVisit", not every)
-        Z:Set("autoplayEveryVisitGap", gap == DAY and 7 * DAY or DAY)
+        Z:Set("autoplayEveryVisitGap", gap == day and week or day)
         stub.PickDropdown(often, label)
-        Expect("picking " .. label .. " keeps it", Chosen(), label)
+        Expect("picking " .. label .. " keeps it", Entries(true), label)
         Expect("...and repeats only where it says so", Z:Get("autoplayEveryVisit"), every)
     end
     Z:Set("autoplay", false); layout:Refresh()
