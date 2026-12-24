@@ -2163,7 +2163,8 @@ function Addon:ExpectedLine(event, textIsCurrent)
             return nil
         end
         local text = quest.text() or ""
-        if not DataModules:PrepareSound({ event = quest.sound, questID = questID, text = text }) then
+        local line = { event = quest.sound, questID = questID, text = text, unitGUID = Utils:GetNPCGUID() }
+        if not DataModules:PrepareSound(line) then
             return nil
         end
         return text
