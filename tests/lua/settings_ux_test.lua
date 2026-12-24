@@ -337,6 +337,18 @@ do
     SlashCmdList.SPOKEN("narrator on")
     env.Addon:SetPlayerStyle("minimal"); Options:UpdateRows()
     Expect("/sp help lists mute by its key's name", help:find("/sp mute on | off: " .. L.BIND_MUTE, 1, true) ~= nil, true)
+    said = {}
+    env.print = function(text) table.insert(said, text) end
+    SlashCmdList.SPOKEN("folder Interface\\SpokenAudio")
+    Expect("/sp folder names where the recordings are, in the player's letters", env.SoundUtils:GetFolder(), "Interface\\SpokenAudio")
+    Expect("...and says so", said[1], "Spoken: " .. L.SOUNDS_FOLDER_FMT:format("Interface\\SpokenAudio"))
+    SlashCmdList.SPOKEN("folder D:\\Voices")
+    Expect("one outside the game's folder is refused", said[2], "Spoken: " .. L.SOUNDS_FOLDER_REFUSED)
+    SlashCmdList.SPOKEN("folder")
+    Expect("alone it only says which", said[3], said[1])
+    SlashCmdList.SPOKEN("folder off")
+    Expect("off goes back to the packs' own", env.SoundUtils:GetFolder(), nil)
+    env.print = print_
     local Q = env.SoundQueue
     said = {}
     env.print = function(text) table.insert(said, text) end

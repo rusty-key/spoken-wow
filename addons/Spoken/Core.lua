@@ -696,6 +696,7 @@ local function RegisterSlashCommand()
             { "/sp reset", L.OPT_RESET },
             { "/sp diagnostics", L.OPT_DIAGNOSTICS },
             { "/sp history", L.OPT_HISTORY },
+            { "/sp folder Interface\\SpokenAudio | off", L.SOUNDS_FOLDER_HELP },
             { "/sp settings", L.SETTINGS },
         }
         table.insert(lines, { "/sp collect", L.OPT_GATHER })
@@ -770,6 +771,14 @@ local function RegisterSlashCommand()
             Options:ShowDiagnostics()
         elseif command == "history" then
             History:Show()
+        elseif verb == "folder" then
+            -- From the player's own words: `rest` is in small letters.
+            local folder = strtrim(input):match("^%S+%s+(.+)$")
+            if folder and not SoundUtils:SetFolder(rest ~= "off" and folder or nil) then
+                print("Spoken: " .. L.SOUNDS_FOLDER_REFUSED)
+            else
+                print("Spoken: " .. format(L.SOUNDS_FOLDER_FMT, SoundUtils:GetFolder() or "Interface\\AddOns"))
+            end
         else
             Help()
         end

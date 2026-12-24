@@ -4,6 +4,10 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Voice packs' recordings can be kept out of the AddOns folder, for a much faster /reload:** move them
+  to a folder such as `Interface\SpokenAudio` and name it with /sp folder. The steps are in
+  [docs/spoken/RECORDINGS-FOLDER.md](https://github.com/rusty-key/spoken-wow/blob/master/docs/spoken/RECORDINGS-FOLDER.md).
+  *([josedper](https://github.com/josedper))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
 
