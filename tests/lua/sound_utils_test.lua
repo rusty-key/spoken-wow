@@ -72,6 +72,40 @@ Expect("...without leaving a handle behind", probe.handle, nil)
 world.missing["gone.ogg"] = true
 Expect("TestSound says no for a missing file", SU:TestSound({ path = "gone.ogg" }, "Master"), false)
 
+---------------------------------------------------------------- recordings kept out of AddOns (#1748)
+stub.ResetSound()
+local PACK = [[Interface\AddOns\SpokenQuestsAudio\generated\sounds\quests\10-accept\01.ogg]]
+local MOVED = [[Interface\SpokenAudio\SpokenQuestsAudio\generated\sounds\quests\10-accept\01.ogg]]
+Expect("no folder from the first install", SU:GetFolder(), nil)
+SU:PlaySound({ path = PACK }, "Master")
+Expect("...so a recording plays from its pack", table.concat(world.played, " "), PACK)
+
+stub.ResetSound()
+Expect("a folder is taken with the player's letters and the client's slashes", SU:SetFolder(" Interface/SpokenAudio/ "), true)
+Expect("...and kept", SU:GetFolder(), [[Interface\SpokenAudio]])
+world.missing[PACK] = true
+local moved = { path = PACK }
+Expect("a recording moved out of its pack plays", SU:PlaySound(moved, "Dialog"), true)
+Expect("...from the folder", table.concat(world.played, " "), MOVED)
+Expect("...on the channel it was given", world.playedChannels[1], "Dialog")
+Expect("...with its handle", moved.handle ~= nil, true)
+Expect("TestSound finds it there too", SU:TestSound({ path = PACK }, "Master"), true)
+world.missing[MOVED] = true
+Expect("one in neither is missing", SU:TestSound({ path = PACK }, "Master"), false)
+
+stub.ResetSound()
+SU:PlaySound({ path = PACK }, "Master")
+Expect("a pack updated since plays its own, not the older one in the folder", table.concat(world.played, " "), PACK)
+
+stub.ResetSound()
+world.missing["a.ogg"] = true
+Expect("a path outside AddOns is not looked for in it", SU:PlaySound({ path = "a.ogg" }, "Master"), false)
+Expect("a folder on another drive is refused", SU:SetFolder([[D:\Voices]]), false)
+Expect("...or above the game's", SU:SetFolder([[Interface\..\..\Voices]]), false)
+Expect("...and the one it had stays", SU:GetFolder(), [[Interface\SpokenAudio]])
+SU:SetFolder(nil)
+Expect("without one, the packs' own again", SU:GetFolder(), nil)
+
 if failures > 0 then
     print(string.format("\n%d failure(s)", failures))
     os.exit(1)

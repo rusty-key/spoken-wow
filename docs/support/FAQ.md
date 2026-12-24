@@ -73,6 +73,13 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 
 In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. Otherwise, the CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
 
+## The game freezes for many seconds on /reload
+
+The game goes over every file under `Interface/AddOns` before it reloads, and the voice packs are tens of thousands of files. Turning a pack off in the AddOns list does not help, as its files are still there. Two things do:
+
+- Uninstall the packs you do not listen to: another language, or the other faction's quests.
+- With a Spoken newer than 3.16.0, move the recordings to a folder outside AddOns and name it with `/sp folder Interface\SpokenAudio`. They have to be moved again after a voice pack updates. The steps and a script that does it: https://github.com/rusty-key/spoken-wow/blob/master/docs/spoken/RECORDINGS-FOLDER.md
+
 ## Can I go back to the old voices?
 
 The quest and gossip voices changed in a recent voice pack update, and there will be no official pack with the old voices. You can keep using an older version of the voice packs, since older versions are not removed. The Spoken Manager cannot install an older voice pack, so use the CurseForge app: there, open each **Quests** pack and the **Gossip** pack, choose an earlier version under Versions, and set them to ignore updates. Spoken itself and the **Places** and **Readables** packs can stay up to date. An older pack does not get the lines added since.
@@ -159,6 +166,7 @@ Places reads each zone and area once per character by default. Turn on **Read Ev
 - `/sp compendium`: open Azeroth's Compendium
 - `/sp settings`: settings
 - `/sp reset`: put the window and subtitles back in place
+- `/sp folder`: where the voice recordings are looked for (`/sp folder Interface\SpokenAudio` or `/sp folder off`)
 - `/sp diagnostics`: print what Spoken sees, for a bug report
 - `/sp help`: every command
 

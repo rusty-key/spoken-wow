@@ -116,6 +116,38 @@ function SoundUtils:WhyInaudible(channel)
     return nil
 end
 
+-- The client goes over every file under Interface\AddOns before it reloads, about 25 seconds with
+-- two languages' packs (#1748), and over none elsewhere. A player can keep the recordings in a
+-- folder of their own, `<folder>\<pack>\...` as they were in AddOns, and name it with /sp folder.
+-- The packs' tables stay in AddOns. A recording found there plays from there, not from the folder: a
+-- pack updated since its recordings were moved has the newer ones.
+local ADDONS = "^[Ii]nterface[\\/][Aa]dd[Oo]ns[\\/](.+)$"
+
+--- The player's folder for recordings, or nil. It is where this computer keeps them, so it is every
+--- character's.
+---@return string|nil
+function SoundUtils:GetFolder()
+    return Addon.db and Addon.db.global.SoundsFolder or nil
+end
+
+--- The client takes paths inside the game's own folder only.
+---@param folder string|nil nil or "" for the packs' own folders
+---@return boolean accepted
+function SoundUtils:SetFolder(folder)
+    folder = strtrim(folder or ""):gsub("/", "\\"):gsub("^\\+", ""):gsub("\\+$", "")
+    if folder:find(":", 1, true) or folder:find("..", 1, true) then return false end
+    Addon.db.global.SoundsFolder = folder ~= "" and folder or nil
+    return true
+end
+
+local function PlayFile(path, channel)
+    local willPlay, handle = PlaySoundFile(path, channel)
+    local folder = not willPlay and SoundUtils:GetFolder()
+    local inPack = folder and path:match(ADDONS)
+    if inPack then return PlaySoundFile(folder .. "\\" .. inPack, channel) end
+    return willPlay, handle
+end
+
 --- Plays the file and stops it at once, to learn whether it exists. Also false when the
 --- channel is muted; ask WhyInaudible first to tell the two apart. The probe has to go
 --- out on the channel the clip will play on: without one the client uses SFX, and a
@@ -124,7 +156,7 @@ end
 ---@param channel string
 ---@return boolean exists
 function SoundUtils:TestSound(clip, channel)
-    local willPlay, handle = PlaySoundFile(clip.path, channel)
+    local willPlay, handle = PlayFile(clip.path, channel)
     if willPlay then
         StopSound(handle)
     end
@@ -138,7 +170,7 @@ end
 ---@return boolean willPlay
 ---@return number|nil handle
 function SoundUtils:PlaySound(clip, channel)
-    local willPlay, handle = PlaySoundFile(clip.path, channel)
+    local willPlay, handle = PlayFile(clip.path, channel)
     clip.handle = handle
     return willPlay, handle
 end
