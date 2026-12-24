@@ -91,31 +91,35 @@ function SpokenPlaces:SetupOptions()
 	-- Indented and greyed with automatic reading off: both only shape what it reads.
 	local discovering = Get("autoplay")
 	layout:Indent()
+	local gaps = SpokenPlaces.EVERY_VISIT_GAPS
+	local OFTEN_LABELS = { discovered = L.OPT_OFTEN_DISCOVERED, once = L.OPT_OFTEN_ONCE,
+		[gaps[1]] = L.OPT_OFTEN_1D, [gaps[2]] = L.OPT_OFTEN_1W, [gaps[3]] = L.OPT_OFTEN_1MO }
+	-- One choice over three saved settings, so profiles saved or exported before it keep theirs.
+	local often = layout:Dropdown(L.OPT_AUTOPLAY_OFTEN, nil,
+		{ "discovered", "once", gaps[1], gaps[2], gaps[3] },
+		function()
+			if SpokenPlaces:Get("autoplayEveryVisit") then return SpokenPlaces:EveryVisitGap() end
+			return SpokenPlaces:Get("autoplayExplored") and "once" or "discovered"
+		end,
+		function(choice)
+			local repeats = type(choice) == "number"
+			SpokenPlaces:Set("autoplayEveryVisit", repeats)
+			if repeats then
+				SpokenPlaces:Set("autoplayEveryVisitGap", choice)
+			else
+				SpokenPlaces:Set("autoplayExplored", choice == "once")
+			end
+		end,
+		refresh,
+		function(choice) return OFTEN_LABELS[choice] or tostring(choice) end)
 	local smaller = layout:Checkbox(L.OPT_AUTOPLAY_SUB, nil,
 		Get("autoplaySubzones"), Set("autoplaySubzones"))
-	local before = layout:Checkbox(L.OPT_AUTOPLAY_EXPLORED, nil,
-		Get("autoplayExplored"), Set("autoplayExplored"))
 	local combat = layout:Checkbox(L.OPT_AUTOPLAY_COMBAT, nil,
 		Get("autoplayStopInCombat"), Set("autoplayStopInCombat"))
-	local again = layout:Checkbox(L.OPT_AUTOPLAY_EVERY_VISIT, nil,
-		Get("autoplayEveryVisit"), Set("autoplayEveryVisit"), refresh)
-	local gaps = SpokenPlaces.EVERY_VISIT_GAPS
-	local GAP_LABELS = { [gaps[1]] = L.OPT_GAP_1D, [gaps[2]] = L.OPT_GAP_1W, [gaps[3]] = L.OPT_GAP_1MO }
-	local gapMenu = layout:Dropdown(L.OPT_AUTOPLAY_GAP, nil,
-		SpokenPlaces.EVERY_VISIT_GAPS,
-		function() return SpokenPlaces:EveryVisitGap() end,
-		Set("autoplayEveryVisitGap"),
-		refresh,
-		function(gap) return GAP_LABELS[gap] or tostring(gap) end)
-	layout:ShowWhen(gapMenu, Get("autoplayEveryVisit"))
-	for _, row in ipairs({ smaller, before, combat, again, gapMenu }) do
+	for _, row in ipairs({ often, smaller, combat }) do
 		layout:Requires(row, voiced, L.REASON_VOICE)
 		layout:Requires(row, discovering, L.REASON_DISCOVERY)
 	end
-	-- Read Every Visit reads on every zone change, explored before or not, so this row would look
-	-- live and change nothing.
-	layout:Requires(before, function() return not SpokenPlaces:Get("autoplayEveryVisit") end,
-		L.REASON_EVERY_VISIT)
 	layout:Outdent()
 
 	-- The stories themselves: beside the map, with their pictures, and read aloud. Their language

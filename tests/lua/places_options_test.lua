@@ -38,7 +38,8 @@ for _, child in ipairs(content.children) do
     elseif child.layoutHeading then
         table.insert(headings, { y = child.layoutY, height = child.layoutHeight, text = child.text })
     elseif child.layoutHeight and child.layoutY then
-        table.insert(rows, { y = child.layoutY, height = child.layoutHeight, anchor = child.anchor and child.anchor.y })
+        table.insert(rows, { y = child.layoutY, height = child.layoutHeight, anchor = child.anchor and child.anchor.y,
+            dropdown = child.layoutDropdown and child:GetHeight() })
     end
 end
 
@@ -94,7 +95,13 @@ Expect("every section heading the same distance below the section above", Distin
 
 local escaped = 0
 for _, row in ipairs(rows) do
-    if row.anchor and (row.anchor > row.y or row.anchor < row.y - row.height) then escaped = escaped + 1 end
+    if row.dropdown then
+        -- The classic dropdown's art is padded, so its frame is taller than the row it is centred on.
+        local off = (row.anchor - row.dropdown / 2) - (row.y - row.height / 2)
+        if math.abs(off) > 3 then escaped = escaped + 1 end
+    elseif row.anchor and (row.anchor > row.y or row.anchor < row.y - row.height) then
+        escaped = escaped + 1
+    end
 end
 Expect("no control escapes the row it was given", escaped, 0)
 
@@ -117,7 +124,7 @@ do
     Expect("...and comes back with it", discovery and discovery.layoutReason, nil)
 
     -- Forgotten places are read again only by automatic reading, with the voice on. The greeting
-    -- and the dungeon stories read the list whatever Include Places Found Before is.
+    -- and the dungeon stories read the list whatever Read Each Place is.
     local forget = Row(Z.L.OPT_FORGET_PLACES)
     Z:Set("voiceEnabled", false); layout:Refresh()
     Expect("Forget Visited Places greys out with the voice off, saying why", forget and forget.layoutReason,
@@ -125,7 +132,7 @@ do
     Z:Set("voiceEnabled", true); Z:Set("autoplay", false); layout:Refresh()
     Expect("...and with Read Automatically off", forget and forget.layoutReason, Z.L.REASON_DISCOVERY)
     Z:Set("autoplay", true); Z:Set("autoplayExplored", false); layout:Refresh()
-    Expect("...but not with Include Places Found Before off", forget and forget.layoutReason, nil)
+    Expect("...but not with Only When Discovered", forget and forget.layoutReason, nil)
     Z:Set("autoplayExplored", true)
 
     -- It clears every place at once, so it asks first.
@@ -148,14 +155,41 @@ do
     Expect("one place is said as one", stub.popups[#stub.popups].args[1], "You will forget 1 place.")
     Z.ForgetAutoplayHistory, Z.HeardCount = forgetAll, count
 
-    -- Read Every Visit reads every place on a zone change, so Include Places Found Before would
-    -- look live and change nothing.
-    local before = Row(Z.L.OPT_AUTOPLAY_EXPLORED)
-    Z:Set("autoplayEveryVisit", true); layout:Refresh()
-    Expect("Include Places Found Before greys out with Read Every Visit on, saying why",
-        before and before.layoutReason, Z.L.REASON_EVERY_VISIT)
-    Z:Set("autoplayEveryVisit", false); layout:Refresh()
-    Expect("...and comes back with it off", before and before.layoutReason, nil)
+    -- Settings saved before the dropdown show as the choice that behaves the same.
+    local often = Row(Z.L.OPT_AUTOPLAY_OFTEN)
+    Expect("Read Each Place is on the page", often ~= nil, true)
+    local function Chosen()
+        local ticked = {}
+        for _, entry in ipairs(stub.OpenDropdown(often)) do
+            if entry.checked then table.insert(ticked, entry.text) end
+        end
+        return table.concat(ticked, "|")
+    end
+    local offered = {}
+    for _, entry in ipairs(stub.OpenDropdown(often)) do table.insert(offered, entry.text) end
+    Expect("...offering every choice, with nothing to turn on first", table.concat(offered, "|"),
+        "Only When Discovered|Once|Once a Day|Once a Week|Once a Month")
+    local DAY = 24 * 3600
+    for _, case in ipairs({
+        { false, false, 7 * DAY, "Only When Discovered" },
+        { true, false, 7 * DAY, "Once" },
+        { true, true, DAY, "Once a Day" },
+        { false, true, 7 * DAY, "Once a Week" },
+        { true, true, 30 * DAY, "Once a Month" },
+    }) do
+        local explored, every, gap, label = case[1], case[2], case[3], case[4]
+        Z:Set("autoplayExplored", explored); Z:Set("autoplayEveryVisit", every)
+        Z:Set("autoplayEveryVisitGap", gap)
+        Expect("saved settings show as " .. label, Chosen(), label)
+        Z:Set("autoplayExplored", not explored); Z:Set("autoplayEveryVisit", not every)
+        Z:Set("autoplayEveryVisitGap", gap == DAY and 7 * DAY or DAY)
+        stub.PickDropdown(often, label)
+        Expect("picking " .. label .. " keeps it", Chosen(), label)
+        Expect("...and repeats only where it says so", Z:Get("autoplayEveryVisit"), every)
+    end
+    Z:Set("autoplay", false); layout:Refresh()
+    Expect("Read Each Place greys out with Read Automatically off", often.layoutReason, Z.L.REASON_DISCOVERY)
+    Z:Set("autoplay", true); Z:Set("autoplayEveryVisit", false); Z:Set("autoplayExplored", true); layout:Refresh()
 
     local share = Row(Z.L.OPT_SHARE_HISTORY)
     Expect("a history-sharing checkbox is available", share ~= nil, true)
