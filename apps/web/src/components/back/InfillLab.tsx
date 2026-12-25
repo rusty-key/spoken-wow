@@ -12,7 +12,7 @@ import InfillRunPanel from "./InfillRunPanel";
 import { send } from "@/components/voice-design/context";
 import { usd } from "@/lib/generation/money";
 import type { InfillClip, InfillFilter, InfillLine, InfillPage, InfillSpans, InfillState, InfillVariant } from "@/lib/infill/types";
-import { CLASSES, RACES, wordsOf, type Kind, type Reader, type Span } from "@/lib/infill/words";
+import { CLASSES, RACES, readerName, wordsOf, type Kind, type Reader, type Span } from "@/lib/infill/words";
 import { withLang } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 
@@ -370,7 +370,7 @@ function BulkVariant({
   const place = usePlace();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const says = [variant.race, variant.class].filter(Boolean).join(" ");
+  const says = readerName(variant);
   const sound: Sound | null = variant.said === null ? null : {
     src: withLang(place, `/api/infill/variants/${variant.id}/audio`),
     title: line.npcName,
@@ -425,7 +425,7 @@ function BulkVariant({
 
 function Variant({ line, clip, sounding }: { line: InfillLine; clip: InfillClip; sounding: Sounding }) {
   const place = usePlace();
-  const says = [clip.race, clip.class].filter(Boolean).join(" ");
+  const says = readerName(clip);
   const soundOf = (kind: "patched" | "raw", sha: string): Sound => ({
     src: withLang(place, `/api/infill/audio/${sha}`),
     title: line.npcName,

@@ -7,6 +7,7 @@ import { send } from "@/components/voice-design/context";
 import { usd } from "@/lib/generation/money";
 import type { InfillRun } from "@/lib/infill/types";
 import { withLang } from "@/lib/lang";
+import { plural } from "@/lib/plural";
 
 type Action = "measure" | "trial" | "generate" | "pause" | "resume" | "cancel" | "approve";
 
@@ -14,7 +15,6 @@ const POLL_MS = 4000;
 /** Past this the packs grow more than was agreed (docs/quests/README.md). */
 const MOST_GROWTH = 0.2;
 
-const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const megabytes = (bytes: number) => `${Math.round(bytes / 1e6).toLocaleString()} MB`;
 
 /** The bulk run over every line. `onSettled` is called when variants were made or decided. */
@@ -31,10 +31,7 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch(url);
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error ?? `The site answered ${response.status}.`);
-      setRun(body.run);
+      setRun((await send<{ run: InfillRun | null }>(url, { method: "GET" })).run);
       setError(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -90,7 +87,7 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
       ) : (
         <>
           <p className="max-w-[75ch] tabular-nums">
-            {count(run.measured - run.blocked.length, "line")} need {count(run.total, "variant")}, which add {megabytes(run.addedBytes)} to the packs
+            {plural(run.measured - run.blocked.length, "line")} need {plural(run.total, "variant")}, which add {megabytes(run.addedBytes)} to the packs
             {run.growth !== null && ` (${(run.growth * 100).toFixed(1)}%)`}. {run.missing.toLocaleString()} are left to make, for about {usd(run.costUsd)} at
             fish.audio&apos;s list price, plus a transcription of each.
           </p>
@@ -98,8 +95,8 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
           {counts && (
             <p role="status" className="text-muted-foreground tabular-nums">
               {[
-                run.state === "making" && `Making ${count(counts.waiting + counts.making, "variant")}`,
-                run.state === "paused" && `Paused with ${count(counts.waiting, "variant")} waiting`,
+                run.state === "making" && `Making ${plural(counts.waiting + counts.making, "variant")}`,
+                run.state === "paused" && `Paused with ${plural(counts.waiting, "variant")} waiting`,
                 counts.made && `${counts.made.toLocaleString()} to hear`,
                 counts.flagged && `${counts.flagged.toLocaleString()} flagged`,
                 counts.approved && `${counts.approved.toLocaleString()} approved`,
@@ -116,7 +113,7 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
           {run.problem && <p role="alert" className="vo-bad max-w-[75ch]">Paused: {run.problem}</p>}
           {run.blocked.length > 0 && (
             <details>
-              <summary className="cursor-pointer">{count(run.blocked.length, "line")} left as they are</summary>
+              <summary className="cursor-pointer">{plural(run.blocked.length, "line")} left as they are</summary>
               <ul className="text-muted-foreground mt-1 max-h-60 max-w-[90ch] overflow-y-auto">
                 {run.blocked.map(({ file, reason }) => (
                   <li key={file} className="break-words">{file}: {reason}</li>
@@ -131,8 +128,8 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
         <div className="flex flex-wrap items-center gap-2">
           <span>
             {confirming === "approve"
-              ? `Approve ${count(counts?.made ?? 0, "variant")} for the next pack release? ${count(counts?.flagged ?? 0, "flagged one")} will wait for you.`
-              : `Make ${count(run?.missing ?? 0, "variant")} for about ${usd(run?.costUsd ?? 0)} from your fish.audio balance?`}
+              ? `Approve ${plural(counts?.made ?? 0, "variant")} for the next pack release? ${plural(counts?.flagged ?? 0, "flagged one")} will wait for you.`
+              : `Make ${plural(run?.missing ?? 0, "variant")} for about ${usd(run?.costUsd ?? 0)} from your fish.audio balance?`}
           </span>
           {button(confirming, confirming === "approve" ? "Approve" : "Make them", true)}
           <button type="button" className="bs-btn bs-btn-text" onClick={() => setConfirming(null)}>Not now</button>

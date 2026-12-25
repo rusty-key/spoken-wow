@@ -1,16 +1,16 @@
 /** Making one infilled clip: each placeholder replaced in turn on the admin's own fish.audio key. */
 import "server-only";
 
-import { failure, type Failure } from "@/lib/generation/errors";
-import { infill } from "@/lib/generation/fish-infill";
+import type { Failure } from "@/lib/generation/errors";
 import { BASE_LANG } from "@/lib/lang";
 import { keepDesignAudio } from "@/lib/voice-design/audio";
 import { lineTake } from "@/lib/voice-design/sources";
 import type { FishOptions } from "@/lib/voices/fish";
 
-import { decode, encodeMp3, framesOf, patch, RATE, silencesOf, wavOf } from "./audio";
+import { decode, encodeMp3, RATE, silencesOf } from "./audio";
 import { addClip, type InfillTake } from "./store";
 import type { InfillClip, InfillSpans } from "./types";
+import { replaceWords } from "./voice";
 import { editsFor, placeholdersOf, spanOf, transcriptWith, type Edit, type Placeholder, type Reader, type Span } from "./words";
 
 /** For all of a clip's requests: nginx gives up at 60 s, and a clip finished after that is paid for unseen. */
@@ -58,8 +58,8 @@ export async function makeClip(
   const edits = editsFor(take.shown, placeholders, reader);
   if (!edits) throw new InfillError("Pick a race and a class for this line.");
   if (spans.length !== placeholders.length) throw new InfillError("Every word to replace needs its start and end.");
-  let samples = await samplesOf(take);
-  const durationSec = samples.length / RATE;
+  const whole = await samplesOf(take);
+  const durationSec = whole.length / RATE;
   const cuts = spans.map((span, i) => widened(span, edits[i], placeholders[i], take.wordTimes));
   for (const [i, { start, end }] of cuts.entries()) {
     if (!(start >= (cuts[i - 1]?.end ?? 0) && end > start && end <= durationSec + 0.01)) {
@@ -67,21 +67,9 @@ export async function makeClip(
     }
   }
 
-  let raw = samples;
-  const signal = AbortSignal.timeout(DEADLINE_MS);
-  // The last word first, so the times of the words before it still hold.
-  for (let i = edits.length - 1; i >= 0; i--) {
-    const frames = framesOf(cuts[i], samples.length);
-    const answer = await infill({ audio: wavOf(samples), transcript: transcriptWith(take.shown, edits, i), ...frames, signal }, options);
-    if (!answer.ok) return answer;
-    try {
-      raw = await decode(answer.audio);
-      samples = patch(samples, raw, frames);
-    } catch (error) {
-      console.error("infill: unusable answer", error);
-      return { ok: false, failure: failure("upstream", "fish.audio answered with audio that cannot be used. It may still have charged for it.") };
-    }
-  }
+  const replaced = await replaceWords(whole, take.shown, edits, cuts, options, AbortSignal.timeout(DEADLINE_MS));
+  if (!replaced.ok) return replaced;
+  const { samples, raw } = replaced;
 
   const [patchedSha256, rawSha256] = await Promise.all(
     [samples, raw].map(async (each) => keepDesignAudio(await encodeMp3(each), BASE_LANG)),

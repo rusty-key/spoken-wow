@@ -61,15 +61,14 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
   }
 
   async function measureNext(run: store.OpenRun): Promise<boolean> {
-    const takes = await store.takesToMeasure(run.teamId, 20);
-    for (let next = takes.shift(); next && going(); next = takes.shift()) {
-      const each = next;
+    for (const each of await store.takesToMeasure(run.teamId, 20)) {
+      if (!going()) break;
       start(measureOne(run, each));
       while (running.size >= MEASURE_AT_ONCE) await Promise.race(running);
     }
     // All of them settle before the next page is read, or it would list them again.
     await Promise.all(running);
-    return takes.length === 0;
+    return going();
   }
 
   async function measureOne(run: store.OpenRun, each: store.ToMeasure): Promise<void> {
@@ -85,31 +84,29 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
     });
   }
 
-  async function makeNext(run: store.OpenRun): Promise<boolean> {
-    if (Date.now() < coolUntil) return false;
+  /** Fills the free places. What it starts wakes the loop as it settles. */
+  async function makeNext(run: store.OpenRun): Promise<void> {
+    if (Date.now() < coolUntil) return;
     const key = run.createdBy && (await apiKeyFor(run.createdBy, "fish").catch(() => null));
     if (!key) {
       await store.stopRun(run.teamId, "Whoever started this has no usable fish.audio key.");
-      return false;
+      return;
     }
     const refused = await asTeam(BASE_LANG, run.teamId, () => ownStorageRefusal(BASE_LANG));
     if (refused) {
       await store.stopRun(run.teamId, refused);
-      return false;
+      return;
     }
     const width = Math.min(MOST_AT_ONCE, (await budget(key, "fish", INFILL_MODEL)) - (await store.linesAhead(run.createdBy!)));
-    let claimedAny = false;
     while (running.size < width && going() && Date.now() >= coolUntil) {
       const claimed = await store.claimVariant(run.teamId);
-      if (!claimed) return claimedAny;
+      if (!claimed) return;
       if (!going()) {
         await store.releaseVariant(run.teamId, claimed.id, null);
-        return false;
+        return;
       }
-      claimedAny = true;
       start(makeOne(run, claimed, key));
     }
-    return false;
   }
 
   async function makeOne(run: store.OpenRun, claimed: store.Claimed, apiKey: string): Promise<void> {
@@ -148,7 +145,8 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
         if (isLeader()) {
           // The oldest run first. One team has runs today, so none waits long behind another.
           const [run] = await store.openRuns();
-          if (run) more = run.state === "measuring" ? await measureNext(run) : await makeNext(run);
+          if (run?.state === "measuring") more = await measureNext(run);
+          else if (run) await makeNext(run);
         }
       } catch (error) {
         console.error("infill: the run could not go on", error);
