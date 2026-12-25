@@ -10,6 +10,10 @@
 // index when one entry fails its check. Spoken's own zips (`addons`) are publish-addon.mjs's,
 // which writes index.json, so they are read from there and written to both.
 //
+// RETAIL. A Retail pack is in a list of its own, index-v2.json's `retailPacks`, and names its games in
+// `clients` (docs/platform/GAMES.md). A Manager from before `clients` reads `packs` alone, ignores
+// `clients`, and would offer a Retail pack found there to a Classic player.
+//
 // STAGING. A release of a team that is not official stages: publish({ stage: true }) uploads
 // blobs and manifests and writes neither index. promote() lists what it staged once a site owner
 // approves it, and delist() takes a pack out of both indexes.
@@ -105,7 +109,7 @@ async function generatedNotes(changes, { store, distDir, log }) {
   }
 }
 
-const V2_FIELDS = ["lang", "section", "pack", "team", "authors", "icon", "donation"];
+const V2_FIELDS = ["lang", "section", "pack", "team", "authors", "icon", "donation", "clients"];
 // Only index-v2.json carries a release's notes, beside the rev they describe; a new rev without
 // notes drops the old rev's, which would describe another version.
 const V2_ONLY = [...V2_FIELDS, "notes"];
@@ -116,7 +120,7 @@ const V2_ONLY = [...V2_FIELDS, "notes"];
  * otherwise take every pack's credits away. `icon` is the sha256 of the pack's icon file, which
  * the Manager fetches from blobs/ to show beside the pack; `donation` the link its .toc names.
  */
-function packFields({ folder, lang, section, pack, team, authors }, entry, { icon = null, donation = null } = {}) {
+function packFields({ folder, lang, section, pack, team, authors, clients }, entry, { icon = null, donation = null } = {}) {
   const named = describeFolder(folder);
   return {
     lang: lang ?? named?.lang ?? null,
@@ -126,7 +130,35 @@ function packFields({ folder, lang, section, pack, team, authors }, entry, { ico
     authors: authors ?? entry?.authors ?? [],
     icon,
     donation,
+    // A Classic pack says nothing: the ones published before the list existed have none.
+    ...(clients ? { clients } : {}),
   };
+}
+
+/** Every pack index-v2.json lists, Classic's and Retail's. */
+export const listedPacks = (record) => ({ ...record.packs, ...record.retailPacks });
+
+/** listedPacks undone. No Retail list until there is a Retail pack, so the index is as it was. */
+function packLists(packs, record) {
+  const entries = Object.entries(packs);
+  const retail = entries.filter(([, entry]) => entry.clients);
+  return {
+    packs: Object.fromEntries(entries.filter(([, entry]) => !entry.clients)),
+    ...(retail.length > 0 || record.retailPacks ? { retailPacks: Object.fromEntries(retail) } : {}),
+  };
+}
+
+/**
+ * Throws where a Retail pack would take a Classic one's folder, or the other way round: installed
+ * over it, it would play one game's words in the other. A plain folder is always Classic's, which
+ * the database holds teams to as well (migration 0175).
+ */
+function checkGame(folder, { clients }, live) {
+  if (clients && (clients.length !== 1 || clients[0] !== "retail")) throw new Error(`${folder}: a pack that names its games is Retail's alone, not ${JSON.stringify(clients)}`);
+  if (clients && !describeFolder(folder)?.slug) throw new Error(`${folder} is a Retail pack, and a folder with no team slug is Classic's`);
+  if (live && Boolean(live.clients) !== Boolean(clients)) {
+    throw new Error(`${folder} is a ${live.clients ? "Retail" : "Classic"} pack on the channel, and a pack never changes its game`);
+  }
 }
 
 /** The sha256 of the icon the folder's .toc names, among its hashed `files`; null without one. */
@@ -152,7 +184,7 @@ function seedV2(legacy) {
 function legacyPacks(packs) {
   return Object.fromEntries(
     Object.entries(packs)
-      .filter(([folder]) => LEGACY_PACK_ID.test(folder))
+      .filter(([folder, entry]) => LEGACY_PACK_ID.test(folder) && !entry.clients)
       .map(([folder, entry]) => [folder, Object.fromEntries(Object.entries(entry).filter(([key]) => !V2_ONLY.includes(key)))]),
   );
 }
@@ -206,8 +238,9 @@ function nextVersion(liveVersions, stagedVersions, bump) {
 }
 
 // With `bump`, a changed pack gets a new version in its .toc, and the version alone never counts as a change.
-// `packs` are { folder, section, lang, pack?, team?: { slug, name, official }, authors?: [name] }: a
-// pack with no team is a page pack. `languages` are { code, name, native }, named in index-v2.json for the packs it lists.
+// `packs` are { folder, section, lang, pack?, team?: { slug, name, official }, authors?: [name], clients?: ["retail"] }: a
+// pack with no team is a page pack, and one with no clients Classic's. `languages` are
+// { code, name, native }, named in index-v2.json for the packs it lists.
 // `notes`, markdown, are what the release tells players: each pack it changes carries them. With
 // `autoNotes`, a release given none lists its changes instead.
 // With `stage`, it uploads the blobs and manifests and writes no index: it returns `staged`, the
@@ -241,7 +274,8 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
   }
 
   const { legacy, current, record, addons } = await readIndexes(store, publicKey);
-  const live = record.packs ?? {};
+  const live = listedPacks(record);
+  for (const given of packs) checkGame(given.folder, given, live[given.folder]);
   const known = new Set();
   const changes = [];
   const archived = new Map();
@@ -283,7 +317,7 @@ export async function publish({ store, packs: allPacks, languages = [], notes = 
     const fromToc = { icon: iconSha(toc, folder, files), donation: tocDonation(toc) };
     if (diff.same && entry?.requires.Spoken === requires.Spoken) {
       const fields = packFields(given, entry, fromToc);
-      if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key]))) {
+      if (V2_FIELDS.some((key) => canonical(entry[key] ?? null) !== canonical(fields[key] ?? null))) {
         retagged[folder] = { ...entry, ...fields };
         log(`${folder}: unchanged files, new metadata`);
       } else {
@@ -414,7 +448,7 @@ export async function writeIndexes({ store, signingKey, now, read: { legacy, cur
     ...(was ? { ifMatch: was.etag } : { ifNoneMatch: "*" }),
   });
   // The spread keeps whatever else each index holds; Spoken's own zips are index.json's.
-  const v2 = { ...record, generatedAt, packs, addons, languages: nextLanguages };
+  const v2 = { ...record, generatedAt, ...packLists(packs, record), addons, languages: nextLanguages };
   await store.put("index-v2.json", sealJson(v2, signingKey).text, indexOpts(current));
   try {
     const old = { ...legacy?.value, generatedAt, packs: legacyPacks(packs), addons };
@@ -433,10 +467,11 @@ export async function writeIndexes({ store, signingKey, now, read: { legacy, cur
  */
 export async function promote({ store, signingKey, staged, now = new Date(), log = console.log }) {
   const { publicKey, read } = await openChannel(store, signingKey, log);
-  const live = read.record.packs ?? {};
+  const live = listedPacks(read.record);
   const entries = {};
   for (const [folder, { baseRev = null, ...entry }] of Object.entries(staged.packs ?? {})) {
     if (!PACK_ID.test(folder)) throw new Error(`${folder} is not a pack id the manager accepts`);
+    checkGame(folder, entry, live[folder]);
     // Live at the staged rev already: a promotion whose index.json write failed, run again to finish it.
     const liveRev = live[folder]?.rev ?? null;
     if (liveRev !== baseRev && liveRev !== entry.rev) {
@@ -460,7 +495,7 @@ export async function promote({ store, signingKey, staged, now = new Date(), log
 /** Takes `folders` out of both indexes. Their manifests and blobs stay, as nothing deletes them. */
 export async function delist({ store, signingKey, folders, now = new Date(), log = console.log }) {
   const { read } = await openChannel(store, signingKey, log);
-  const packs = { ...(read.record.packs ?? {}) };
+  const packs = listedPacks(read.record);
   const delisted = [];
   for (const folder of folders) {
     if (!packs[folder]) {

@@ -1,7 +1,7 @@
 -- Every `## Interface:` number the repo writes, and which client each one is. The numbers are
--- written by hand in the addons' .toc files, the packs' generated .toc (tts_cli/build.py, which
--- scripts/audio/acted.mjs copies for the language packs) and the meta addons' (package-meta.sh),
--- so this is what keeps them one list. Run with `make test-player`.
+-- written by hand in the addons' .toc files, the packs' generated .toc (tts_cli/games.py, which
+-- pipelines/lib/games.test.mjs holds to the Node packagers' copy) and the meta addons'
+-- (package-meta.sh), so this is what keeps them one list. Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
 local stub = require("wow_client_stub")
@@ -64,12 +64,22 @@ for _, folder in ipairs(FOLDERS) do
     end
 end
 
--- The packs and the meta addons are filed against the same clients, with the same line.
+-- Classic's packs and the meta addons are filed against the same clients, with the same line.
+local games = "pipelines/quests/tts_cli/games.py"
+local interfaces = assert(Read(ROOT .. games), games):match("\nINTERFACES = (%b{})") or ""
+local retail = interfaces:match('"retail": "([^"]*)"')
+Expect(games .. " writes Retail's Interface line", retail ~= nil, true)
+Check(games, retail or "")
+
 local packLines = {}
-for _, path in ipairs({ "pipelines/quests/tts_cli/build.py", "scripts/quests/package-meta.sh",
-    "scripts/spoken/package-meta.sh" }) do
-    local text = assert(Read(ROOT .. path), path)
-    local line = text:match("## Interface:([^\r\n]*)")
+for _, source in ipairs({
+    { games, interfaces, '"classic": "([^"]*)"' },
+    { "scripts/quests/package-meta.sh", nil, "## Interface: ([^\r\n]*)" },
+    { "scripts/spoken/package-meta.sh", nil, "## Interface: ([^\r\n]*)" },
+}) do
+    local path = source[1]
+    local text = source[2] or assert(Read(ROOT .. path), path)
+    local line = text:match(source[3])
     Expect(path .. " writes an Interface line", line ~= nil, true)
     if line then
         Check(path, line)

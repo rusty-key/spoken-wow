@@ -95,7 +95,9 @@ test("a Retail team's quests ship as Shared and Gossip: no table says which side
   const plan = releasePlan("quests", "deDE", team);
   assert.equal(plan.game, "retail");
   assert.deepEqual(plan.folders.map((p) => p.folder), ["SpokenQuestsAudioShared_deDE_stimmen", "SpokenQuestsAudioGossip_deDE_stimmen"]);
+  assert.ok(plan.folders.every((p) => p.clients[0] === "retail" && p.clients.length === 1));
   assert.equal(releasePlan("places", "deDE", team).folders[0].folder, "SpokenPlacesAudio_deDE_stimmen");
+  assert.ok(releasePlan("quests", "deDE", { ...team, game: "classic" }).folders.every((p) => !("clients" in p)));
 });
 
 test("a new language's own team builds plain folders, which name the language", () => {

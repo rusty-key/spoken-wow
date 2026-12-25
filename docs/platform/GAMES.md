@@ -1,6 +1,6 @@
 # Games
 
-Design, 2026-12-25. Steps 1 to 4 are built, with the importer of step 5; Retail's packs and text are not.
+Design, 2026-12-25. Every step is built except Retail's text itself, which is still to be imported.
 
 ## Why
 
@@ -127,6 +127,21 @@ release:
 
 The extractors, the `*-sync` targets, the locale and world-database importers and the exports the
 addons ship are Classic's alone.
+
+### Retail's packs
+
+A Retail pack's `.toc` names Retail's clients, and `pipelines/lib/games.mjs` holds each game's
+`## Interface` line (`tts_cli/games.py` for the quests; a test holds the two and the addons' own
+`.toc` files to each other).
+
+On the channel it is in `retailPacks`, a list of its own in `index-v2.json`, and says
+`clients: ["retail"]`. Every Manager ignores a top-level key it does not know, while one from before
+`clients` would offer a pack it finds in `packs` to a Classic player. Classic's packs stay in `packs`
+and say nothing. `index.json` never lists a Retail pack.
+
+The publisher refuses a Retail pack in a folder with no team slug, and a folder that would change its
+game. Team packs go only to the Manager's channel, never to CurseForge or Wago, so no Retail game
+version is sent there.
 
 ## Importing Retail's text
 

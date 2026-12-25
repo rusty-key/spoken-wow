@@ -14,6 +14,7 @@ import shutil
 
 from tqdm import tqdm
 
+from tts_cli.games import DEFAULT_GAME, INTERFACES
 from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
@@ -102,8 +103,8 @@ def module_lua(module_name: str, extension: str) -> str:
 # AI_VoiceOver read, so one built pack serves every one of them. Drop the inherited pair
 # only once no supported release still looks for it.
 #
-# The Interface line names every client the packs ship for - Era, Anniversary, Forever - as
-# the places and readables packs do. DataModules turns checkAddonVersion off around LoadAddOn, which
+# The Interface line names every client the packs ship for - Era, Anniversary and Forever, or
+# Retail - as the places and readables packs do. DataModules turns checkAddonVersion off around LoadAddOn, which
 # loads a pack a client calls out of date, but Forever build 70170 calls an Interface it does
 # not list incompatible instead, and nothing turns that off: the pack has to name the client.
 DEFAULT_TITLE = "Spoken Audio: Quests"
@@ -143,9 +144,9 @@ def icon_source(language: str = None) -> str:
         raise FileNotFoundError(f"no icon for {language}: {path} (make quests-icon)")
     return path
 
-TOC_HEADER = """## Interface: 11509, 20506, 16001
+TOC_HEADER = """## Interface: {interface}
 ## Title: {title}
-## Notes: Narrated quests and gossip from the Vanilla era, for Spoken Quests.|n|nIt's OK for this addon to appear "disabled" or "out of date", it's compatible with any client and Spoken Quests will load it even if it's disabled or out of date.
+## Notes: Narrated quests and gossip{era}, for Spoken Quests.|n|nIt's OK for this addon to appear "disabled" or "out of date", it's compatible with any client and Spoken Quests will load it even if it's disabled or out of date.
 ## Version: {version}
 ## IconTexture: Interface\\AddOns\\{module}\\{icon}
 ## LoadOnDemand: 1
@@ -512,7 +513,8 @@ def file_count_keys(module_dir: str) -> list:
 
 
 def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
-               title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None) -> str:
+               title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None,
+               game: str = DEFAULT_GAME) -> str:
     """The TOC, listing exactly the files this build produced.
 
     The title is what tells the packs apart in the AddOns list, where five of them can sit at
@@ -523,7 +525,9 @@ def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
     `author` credits a voice actor team's actors, as their acted packs do; without it the TOC names
     no author.
     """
-    header = TOC_HEADER.format(version=version, title=toc_title(title), module=module_name, icon=ICON_NAME)
+    header = TOC_HEADER.format(version=version, title=toc_title(title), module=module_name, icon=ICON_NAME,
+                               interface=INTERFACES[game],
+                               era=" from the Vanilla era" if game == DEFAULT_GAME else "")
     if author:
         header = header.replace(f"## Version: {version}\n", f"## Version: {version}\n## Author: {author}\n", 1)
     lines = [header]
@@ -689,7 +693,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
             f.write(f'{lua_global(module_name)}.LookupLocale = "enUS"\n')
     with open(os.path.join(module_dir, module_name + ".toc"), "w", encoding="utf-8") as f:
         f.write(module_toc(module_name, sorted(written), version, title, language,
-                           [*toc_extra, *file_count_keys(module_dir)], author))
+                           [*toc_extra, *file_count_keys(module_dir)], author,
+                           corpus.get("game", DEFAULT_GAME)))
 
     return {
         "moduleDir": module_dir,
