@@ -88,8 +88,9 @@ its pack has them, as its players are on a client in another language. Places re
 client's language once its stories are finished in it, English until then. A language with no
 client, such as Polish, comes as a text pack (`docs/contributors/TEXT-PACKS.md`): its words, and no
 voice, read wherever it is the Text Language. A recording in the Text Language captions its own
-words, timed by the recording; any other words are timed by estimate. The recording's
-language gives the words only where the Text Language has none for that place or page. A readable
+words, timed by the recording; any other words are timed by estimate. A place the Text Language
+has no words for is captioned in English, never in the recording's language. For a readable, the
+recording's language gives the words only where the Text Language has none for that page. A readable
 is decided page by page, so a book can be partly in the client's language and partly in the
 recording's. A book's title follows its words: the one the client showed this session, else the one
 in the index of the pack in that language, else the English title. The recording's timing does not
