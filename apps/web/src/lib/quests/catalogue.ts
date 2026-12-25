@@ -96,7 +96,7 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
     lang === BASE_LANG
       ? `select ${english} as "stamp"`
       : `select ${english} || '|' || ${versionStamp(tableOf(game, "quest_line"), `"lang" = $1`)} || '/' ||
-                ${nameStamp(["quest", "creature", "gameobject", "item"], tableOf(game, "entity_name"))} as "stamp"`,
+                ${nameStamp(game, ["quest", "creature", "gameobject", "item"])} as "stamp"`,
     lang === BASE_LANG ? [] : [lang],
   );
   return rows[0]?.stamp ?? "";
@@ -151,7 +151,7 @@ function speakersBy(game: Game, key: string, where = ""): string {
     left join ${tableOf(game, "npc")} n
       on n."npcKind" = r."npcType" and n."npcId" = r."npcId"
     left join ${tableOf(game, "npc_body")} x
-      on x."npcKind" = r."npcType" and x."npcId" = r."npcId" and ${splitBody("x", tableOf(game, "npc_body"))}
+      on x."npcKind" = r."npcType" and x."npcId" = r."npcId" and ${splitBody(game, "x")}
    where case when r."hasEnglish" then r."lang" = '${BASE_LANG}' and r."lineId" = r."firstLine" else r."nth" = 1 end
 )`;
 }

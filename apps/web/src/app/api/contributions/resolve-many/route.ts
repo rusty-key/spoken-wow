@@ -24,6 +24,7 @@ import { knownLang } from "@/lib/languages/catalogue";
 import { isStatus, RESOLVE_MANY_MAX, type ResolveManyResult } from "@/lib/contributions/contributions";
 import { bulkAcceptable, loadBookCorpus, matchBook, type BookMatchResult } from "@/lib/contributions/book-match";
 import { resolveContributions } from "@/lib/contributions/accept";
+import { DEFAULT_GAME } from "@/lib/game";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
     return Response.json({ error: `send 1 to ${RESOLVE_MANY_MAX} contribution ids` }, { status: 400 });
   }
 
-  const locales = await contributionLocales(ids);
+  const locales = await contributionLocales(DEFAULT_GAME, ids);
   const allowed = new Map<Lang, boolean>();
   const ignorable = new Set<Lang>();
   const langOf = new Map<string, Lang>();
@@ -76,9 +77,9 @@ export async function POST(request: Request) {
   const skipped = new Map<number, string>();
   const bookMatches = new Map<number, BookMatchResult>();
   if (body.status === "accepted" && permitted.length > 0) {
-    const readables = await readablesContributions(permitted);
+    const readables = await readablesContributions(DEFAULT_GAME, permitted);
     if (readables.length > 0) {
-      const corpus = await loadBookCorpus();
+      const corpus = await loadBookCorpus(DEFAULT_GAME);
       for (const row of readables) {
         const match = matchBook(row, corpus);
         if (bulkAcceptable(match)) bookMatches.set(row.id, match);
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
     }
   }
   const outcomes = await resolveContributions(
+    DEFAULT_GAME,
     permitted,
     body.status,
     userId,

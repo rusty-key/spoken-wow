@@ -34,6 +34,7 @@ import { formatTarget, parseTarget, resolveTarget } from "@/lib/reports/target";
 import { pageById } from "@/lib/readables/catalogue";
 import { lineByPath } from "@/lib/places/catalogue";
 import { lineByPath as bossByPath } from "@/lib/bosses/catalogue";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { type Source, isSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
   // A boss's context is never a contribution: there are none for bosses.
   const contributing = envelope && isContributionEnvelope(envelope) ? envelope : null;
   if (contributing && validated.value.category === "missing") {
-    await contributeMissing(contributing, validated.value.body, identity).catch((error) =>
+    await contributeMissing(DEFAULT_GAME, contributing, validated.value.body, identity).catch((error) =>
       console.error("filing a missing report as a contribution failed", error),
     );
   }
@@ -163,6 +164,7 @@ export async function POST(request: Request) {
  * in practice: a readables report names a corpus page by `id`, so submissionFrom finds no `page`.
  */
 async function contributeMissing(
+  game: Game,
   envelope: Envelope,
   complaint: string,
   identity: Omit<Identity, "body"> & { ip: string },
@@ -172,12 +174,12 @@ async function contributeMissing(
   if (!sent) return;
   const [recent, [submission]] = await Promise.all([
     countRecentContributions(identity.ip, CONTRIBUTION_WINDOW_MS),
-    keepClassWords([sent]),
+    keepClassWords(game, [sent]),
   ]);
   if (recent >= CONTRIBUTIONS_PER_HOUR) return;
-  const [state] = await intakeStates([submission]);
+  const [state] = await intakeStates(game, [submission]);
   if (state?.kind !== "known") {
-    await storeSubmission(submission, { ...identity, body: complaint });
+    await storeSubmission(game, submission, { ...identity, body: complaint });
   }
   await recordContributionHit(identity.ip);
 }

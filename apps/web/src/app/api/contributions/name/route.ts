@@ -3,6 +3,7 @@
  * permission comes before the existence check, so a member learns nothing about which ids exist.
  */
 import { isStatus } from "@/lib/contributions/contributions";
+import { DEFAULT_GAME } from "@/lib/game";
 import { requireCapability } from "@/lib/generation/authz";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "unknown status" }, { status: 400 });
   }
 
-  const stored = await observedNameLang(id);
+  const stored = await observedNameLang(DEFAULT_GAME, id);
   const lang = (await knownLang(stored)) ?? BASE_LANG;
   const { session, denied } = await requireCapability("text", lang);
   if (denied) return denied;

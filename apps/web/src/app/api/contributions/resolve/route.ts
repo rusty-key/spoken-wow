@@ -16,6 +16,7 @@ import { knownLang } from "@/lib/languages/catalogue";
 import { isStatus } from "@/lib/contributions/contributions";
 import { resolveContribution } from "@/lib/contributions/accept";
 import { bookMatchOf } from "@/lib/contributions/book-match";
+import { DEFAULT_GAME } from "@/lib/game";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   // Whoever may edit the language the player sent it in: accepting writes that language's
   // text, English like any other. The id is checked for existence only after the
   // permission, so a member learns nothing about which ids exist.
-  const locale = await contributionLocale(id);
+  const locale = await contributionLocale(DEFAULT_GAME, id);
   const lang = (await knownLang(locale)) ?? BASE_LANG;
   const { session, denied } = await requireCapability("text", lang);
   if (denied) return denied;
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
   // A readables row's match as the moderator saw it: accepting refuses a row that now matches
   // otherwise, as the bulk route does.
   const bookMatch = bookMatchOf(body.bookMatch);
-  const outcome = await resolveContribution(id, body.status, session.user.id, undefined, mayIgnore, bookMatch, {
+  const outcome = await resolveContribution(DEFAULT_GAME, id, body.status, session.user.id, undefined, mayIgnore, bookMatch, {
     text: typeof body.text === "string" ? body.text : undefined,
     reason: typeof body.reason === "string" ? body.reason : null,
   });

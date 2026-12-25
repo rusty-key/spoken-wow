@@ -24,6 +24,7 @@ import {
   restoreBookText,
   saveBookText,
 } from "@/lib/readables/text";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ export async function PUT(request: Request) {
   }
   // Nothing here has a foreign key onto the catalogue, so this is what stops a typo
   // becoming a row nothing will ever show or clean up.
-  if (!(await isKnownLine(body.lineId))) {
+  if (!(await isKnownLine(await gameOf(lang), body.lineId))) {
     return Response.json({ error: `unknown lineId ${body.lineId}` }, { status: 400 });
   }
 

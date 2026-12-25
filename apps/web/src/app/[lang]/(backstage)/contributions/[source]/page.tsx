@@ -69,12 +69,14 @@ import {
 } from "@/lib/contributions/triage";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 import { getResolutions, getResolutionsById, resolutionKey, type NpcRowKind } from "@/lib/npc/store";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, isClientLang, isLang, langName, localeHref, type Lang } from "@/lib/lang";
 import type { Roster } from "@/lib/voices/roster";
 import { loadRoster } from "@/lib/voices/roster-store";
 import { can, isAdmin } from "@/lib/permissions";
 import { linesByPath } from "@/lib/places/catalogue";
 import { countObservedNames, hasObservedNames } from "@/lib/names/observed";
+import { gameOf } from "@/lib/teams/store";
 
 export const metadata: Metadata = { title: "Contributions · Spoken" };
 
@@ -119,7 +121,7 @@ async function existingTextFor(
 }
 
 /** What each readables row is by its words, owner or title, and a way to name a page or book in the row's language. */
-async function bookMatchesFor(contributions: Contribution[]) {
+async function bookMatchesFor(game: Game, contributions: Contribution[]) {
   const readables = contributions.filter((row) => row.source === "readables");
   if (readables.length === 0) {
     return {
@@ -129,7 +131,7 @@ async function bookMatchesFor(contributions: Contribution[]) {
       englishOf: (_match: BookMatchResult | undefined): string | null => null,
     };
   }
-  const corpus = await loadBookCorpus();
+  const corpus = await loadBookCorpus(game);
   const matches = new Map(readables.map((row) => [row.id, matchBook(row, corpus)]));
   const byLine = new Map(corpus.pages.map((p) => [p.lineId, p]));
   const firstOf = new Map<string, BookCorpusPage>();
@@ -165,7 +167,11 @@ async function bookMatchesFor(contributions: Contribution[]) {
  * `roster` must be the language of every row: a row of another team's would be offered this
  * team's flavors.
  */
-async function npcFor(contributions: Contribution[], roster: Roster): Promise<Record<number, NpcSummary>> {
+async function npcFor(
+  game: Game,
+  contributions: Contribution[],
+  roster: Roster,
+): Promise<Record<number, NpcSummary>> {
   const found: Record<number, NpcSummary> = {};
 
   // build and a moderator-chosen kind are columns of their own on a stored contribution, not
@@ -184,7 +190,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
   for (const { observed: o } of observed) {
     if (o.npcKind !== null && o.npcId !== null) keys.push({ npcKind: o.npcKind, npcId: o.npcId });
   }
-  const resolutions = await getResolutions(keys);
+  const resolutions = await getResolutions(game, keys);
 
   // A kind-less envelope (no `kind`, only ever true of the addon's oldest submissions -- see
   // observedFrom) still names an id, and that id may resolve unambiguously even without a kind:
@@ -195,7 +201,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
       .filter(({ observed: o }) => o.npcKind === null && o.npcId !== null)
       .map(({ observed: o }) => o.npcId as number),
   )];
-  const idOnly = await getResolutionsById(idOnlyIds);
+  const idOnly = await getResolutionsById(game, idOnlyIds);
 
   // An NPC the batch read found nothing for is still resolvable, not merely displayable: an
   // envelope this old predates resolveNpc being called at intake at all (the three real rows
@@ -216,7 +222,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
   // rather than letting it reject this whole render -- one unresolved row must never 500 the
   // entire queue for every collaborator, the same principle the intake route already follows
   // for the same call.
-  const newlyResolved = await resolveMissing(toResolve, (entry) => resolveNpc(entry.observed, entry.lang));
+  const newlyResolved = await resolveMissing(toResolve, (entry) => resolveNpc(game, entry.observed, entry.lang));
   for (const [key, resolution] of newlyResolved) {
     resolutions.set(key, resolution);
   }
@@ -351,6 +357,7 @@ export default async function Page({
 
   // Lines the corpus already has are not this queue's: a different text is a correction, on
   // its own group, and the same text is nothing to triage at all (known.ts's tabOf).
+  const game = await gameOf(lang);
   const [{ listed, states, pending }, roster, names] = await Promise.all([
     listedWithPending(status, lang, sort, source),
     loadRoster(lang),
@@ -364,13 +371,17 @@ export default async function Page({
   const build = buildFilterOf(rawBuild);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
-    source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, minSent, q, searchIn }) : [];
+    source === "quests" || source === "readables" ? await correctionRowsFor(game, { listed, states, source, client, stage, minSent, q, searchIn }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
   // Only the admin can answer a correction's speaker, so only their page reads it.
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
   const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
   // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
-  const npcs = await npcFor([...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))], roster);
+  const npcs = await npcFor(
+    await gameOf(lang),
+    [...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))],
+    roster,
+  );
   const anyBuild = contributions
     .filter((row) => matchesClient(clientOf(row.build).family, client))
     .filter((row) => matchesStage(questFor(row), stage))
@@ -384,7 +395,7 @@ export default async function Page({
   const filtered = anyBuild.filter((row) => matchesBuild(clientOf(row.build), build));
 
   // Counted after the other filters, so each tab's count matches what it shows.
-  const hasSpeaker = await momentHasSpeaker(filtered);
+  const hasSpeaker = await momentHasSpeaker(game, filtered);
   const bucketCounts: Record<Bucket, number> = { ready: 0, blocked: 0 };
   const matching = filtered.filter((row) => {
     const own = bucketOf({ ...row, quest: questFor(row), hasSpeaker: hasSpeaker.has(row.id) }, npcs[row.id] ?? null, roster);
@@ -393,14 +404,14 @@ export default async function Page({
   });
 
   // Every matching row's, not just this page's: "Keep all" leaves out the ones the matcher can't place.
-  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(matching);
+  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(game, matching);
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
     const [questEnglish, placeEnglish, copies] = await Promise.all([
-      englishFor(rows),
+      englishFor(game, rows),
       places ?? (source === "places" ? existingTextFor(rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
-      readerCopiesOf(rows),
+      readerCopiesOf(game, rows),
     ]);
     const englishOf = (row: Contribution): string | null =>
       row.source === "quests"
@@ -443,7 +454,7 @@ export default async function Page({
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const page = Math.min(pageOf(rawPage), pages);
   const shown = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const [existing, linedIds] = await Promise.all([existingTextFor(shown, bookMatches), linesInExplorer(shown)]);
+  const [existing, linedIds] = await Promise.all([existingTextFor(shown, bookMatches), linesInExplorer(game, shown)]);
   if (!reviewing) checks = await checksFor(shown, source === "places" ? existing : undefined);
   // Every language's books, for placing a row in one -- only when this page shows a readables row.
   const books = shown.some((row) => row.source === "readables")
