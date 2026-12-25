@@ -616,6 +616,16 @@ do
     Skin.heightWant = height + 60
     Skin:Tick(0.05)
     Expect("a new height is eased to, not jumped to", Skin.frame:GetHeight() > height and Skin.frame:GetHeight() < height + 60, true)
+    local addon = env.Addon
+    local savedPlace = addon:Layout().DialogueUI
+    addon:Layout().DialogueUI = nil
+    addon.addonPlaces.DialogueUI = { point = "BOTTOM", x = 0, y = 100 }
+    local _, top = Skin:Home()
+    local scale = Skin.frame.spokenBaseScale
+    Expect("...an addon's place at the bottom worked out from the height it settles at",
+        string.format("%.2f", top), string.format("%.2f", (100 + Skin.settledHeight * scale) * UIParent:GetEffectiveScale()))
+    addon.addonPlaces.DialogueUI = nil
+    addon:Layout().DialogueUI = savedPlace
     Skin:Tick(1)
     Expect("...and reached", tostring(Skin.frame:GetHeight()) .. " " .. tostring(Skin.heightWant), (height + 60) .. " nil")
     Skin:Layout()

@@ -351,7 +351,7 @@ function Spoken:SetPlayerDefaultPlace(window, point, x, y)
         if not POINTS[point] or type(x) ~= "number" or type(y) ~= "number" then return false end
         Addon.addonPlaces[key] = { point = point, x = x, y = y }
     end
-    -- Into effect now, unless the player placed it: back at Spoken's default too, once the addon gave it up.
+    -- Also when `point` is nil: the window goes back to Spoken's default at once.
     if not Addon:IsPlayerPlaced(key) and Addon.enabled then
         if key == "Minimal" then MinimalPlayer:Reset()
         elseif key == "DialogueUI" then if DialogueUIPlayer and DialogueUIPlayer.Reset then DialogueUIPlayer:Reset() end

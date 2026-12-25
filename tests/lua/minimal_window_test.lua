@@ -409,8 +409,34 @@ Spoken:SetPlayerDefaultPlace("minimal", "TOP", 0, -100)
 Expect("...even when an addon gives another default", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
 env.PlayerFrame:Reset()
 Expect("the player's Reset Positions forgets it: the addon's default", tostring(Spoken:IsPlayerPlaced("minimal")) .. " " .. At(M.frame), "false TOP TOP true -143")
+Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 150)
+_G.IsControlKeyDown = function() return true end
+M:Wheel(1)
+Expect("Ctrl and the wheel leave it at the addon's default, at its new size", At(M.frame), "BOTTOM BOTTOM true 200")
+M:Wheel(-1)
 Spoken:SetPlayerDefaultPlace("minimal", nil)
 Expect("...nil gives Spoken's default back", At(M.frame), "BOTTOM BOTTOM true 200")
+M:Wheel(1)
+Expect("...where the wheel keeps its top left corner put", select(1, M.frame:GetPoint(1)), "TOPLEFT")
+M:Wheel(-1)
+_G.IsControlKeyDown = ctrl
+M:Reset()
+
+local host = CreateFrame("Frame")
+host:SetScale(0.5)
+env.Addon:SetPlayerStyle("classic")
+env.Addon:SetPlayerHost(host)
+Spoken:SetPlayerDefaultPlace("classic", "BOTTOM", 0, 140)
+Expect("the large window given a default while on a host of another scale", At(env.PlayerFrame.frame), "BOTTOM BOTTOM true 200")
+env.Addon:SetPlayerHost(nil)
+Spoken:SetPlayerDefaultPlace("classic", nil)
+
+stub.ResetFrames()
+env = stub.LoadSpoken(SPOKEN)
+env.Addon.db.profile.Frame.Style = "minimal"
+_G.Spoken:SetPlayerDefaultPlace("classic", "TOP", 0, -100)
+env.Addon:Enable()
+Expect("a default for the large window leaves the small one at its own", At(env.MinimalPlayer.frame), "BOTTOM BOTTOM true 200")
 
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll small window tests passed")

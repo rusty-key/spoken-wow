@@ -496,7 +496,7 @@ local function Build()
         PlaybackControl:RefreshConfig()
         Options:UpdateRows()
     end
-    -- A row's write, for an option other addons read too (GetPlayerOptions): they are told.
+    -- For a row whose option other addons read (GetPlayerOptions).
     local function Told(write)
         return function(v) write(v); Addon:OptionsWritten() end
     end

@@ -538,13 +538,16 @@ end
 --- by layout key ("Minimal", "Player", "DialogueUI"): { point, x, y } in UIParent's units.
 Addon.addonPlaces = {}
 
---- The window under `key` put at the place an addon gave it, its scale taken into account. False
---- when no addon gave one, so the caller places it its own way.
+--- A window's own scale: on a host, its GetScale makes up for the host's.
+local function BaseScale(frame)
+    return frame.spokenBaseScale or Addon:Profile("Frame").FrameScale
+end
+
+--- False when no addon gave the window a place, so the caller places it its own way.
 function Addon:PlaceAtAddonDefault(key, frame)
     local place = frame and self.addonPlaces[key]
     if not place then return false end
-    local k = frame.spokenBaseScale or frame:GetScale() or 1
-    if k <= 0 then k = 1 end
+    local k = BaseScale(frame)
     frame:ClearAllPoints()
     frame:SetPoint(place.point, UIParent, place.point, place.x / k, place.y / k)
     return true
@@ -552,11 +555,12 @@ end
 
 --- The top left, in UIParent's units, of the window under `key` at the place an addon gave it, or nil.
 --- Worked out rather than read off the frame, which has no place while a host hides UIParent.
-function Addon:AddonDefaultTopLeft(key, frame)
+--- `height`: the one the window settles at, where its own may still be changing.
+function Addon:AddonDefaultTopLeft(key, frame, height)
     local place = frame and self.addonPlaces[key]
     if not place then return nil end
-    local k = frame.spokenBaseScale or frame:GetScale() or 1
-    local w, h = (frame:GetWidth() or 0) * k, (frame:GetHeight() or 0) * k
+    local k = BaseScale(frame)
+    local w, h = (frame:GetWidth() or 0) * k, (height or frame:GetHeight() or 0) * k
     local W, H = UIParent:GetWidth(), UIParent:GetHeight()
     local point = place.point
     local left = point:find("LEFT") and place.x or point:find("RIGHT") and (W + place.x - w) or (W / 2 + place.x - w / 2)
@@ -570,7 +574,6 @@ function Addon:IsPlayerPlaced(key)
     return type(saved) == "table" and saved.left ~= nil
 end
 
---- The player's display options, in a new table, as GetPlayerOptions gives them.
 function Addon:PlayerOptions()
     local frame, transcript = self:Profile("Frame"), self:Profile("Transcript")
     return {
@@ -584,11 +587,11 @@ function Addon:PlayerOptions()
     }
 end
 
--- As other addons were last told of them; what the database holds, at login.
+-- The options as other addons last heard of them.
 local toldOptions
 
---- One of GetPlayerOptions' options was just written: PLAYER_OPTIONS_CHANGED if its value is
---- another. Called by whatever writes one, never as the windows and captions are drawn.
+--- Call after writing one of GetPlayerOptions' options, never while drawing: the captions redraw
+--- 20 times a second.
 function Addon:OptionsWritten()
     if not self.db then return end
     local now, changed = self:PlayerOptions(), false
@@ -640,7 +643,7 @@ function Addon:ApplyHost(frame)
         return
     end
     local host, cfg = self.playerHost, self:Profile("Frame")
-    local base = frame.spokenBaseScale or cfg.FrameScale
+    local base = BaseScale(frame)
     if host then
         frame:SetParent(host)
         frame:SetScale(base * UIParent:GetEffectiveScale() / host:GetEffectiveScale())

@@ -989,7 +989,7 @@ function Skin:Home()
     if type(saved) == "table" and saved.left and saved.top then
         return saved.left * scale, saved.top * scale
     end
-    local addonLeft, addonTop = Addon:AddonDefaultTopLeft("DialogueUI", frame)
+    local addonLeft, addonTop = Addon:AddonDefaultTopLeft("DialogueUI", frame, self.settledHeight)
     if addonLeft then return addonLeft * ui, addonTop * ui end
     local left, top = self:PaperOverhang()
     return EDGE * ui + left * scale, UIParent:GetHeight() * ui - EDGE * ui - top * scale
