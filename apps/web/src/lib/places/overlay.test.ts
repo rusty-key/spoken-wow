@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { asActor } from "@/lib/teams/acting";
 import { forgetTeams } from "@/lib/teams/store";
@@ -40,7 +41,7 @@ async function storedHash(lineId: string): Promise<string | null> {
 }
 
 beforeEach(async () => {
-  fx = await createNarratedFixtures();
+  fx = await createNarratedFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   a = await newTeamIn(lang, true);
   b = await newTeamIn(lang, false);
@@ -155,7 +156,7 @@ describe("the places catalogue overlay", () => {
     const entry = await asActor(u.id, () => teamLineByPath(Number(mapID), slug, lang));
     expect(entry?.override?.text).toBe("Written here.");
     expect(entry?.hash).toBe(await storedHash(fx.zone));
-    expect((await asActor(u.id, () => lineByPath(Number(mapID), slug, lang)))?.override).toBeUndefined();
+    expect((await asActor(u.id, () => lineByPath("classic", Number(mapID), slug, lang)))?.override).toBeUndefined();
   });
 
   it("keeps a second team's override from the privileged team", async () => {

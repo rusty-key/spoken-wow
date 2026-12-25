@@ -10,6 +10,7 @@ import "server-only";
 
 import { recordActivity } from "@/lib/activity/store";
 import { ALL_TEAMS, actAs, inTransaction } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import type { Capability } from "@/lib/permissions";
 
@@ -31,8 +32,8 @@ export async function splitVoiceActors(lang: Lang, from: TeamId, to: TeamId, act
     await actAs(client, ALL_TEAMS);
     if (from === to) throw new TeamError("The voice actors are already in this team.", 409);
     // Locked, so two clicks run one after the other and the second finds nothing left to move.
-    const { rows: teams } = await client.query<{ id: TeamId; slug: string; kind: string; deleting: boolean }>(
-      `select t."id", t."slug", t."kind", t."deletingAt" is not null as "deleting"
+    const { rows: teams } = await client.query<{ id: TeamId; slug: string; kind: string; game: Game; deleting: boolean }>(
+      `select t."id", t."slug", t."kind", t."game", t."deletingAt" is not null as "deleting"
          from "team" t join "team_language" l on l."teamId" = t."id" and l."lang" = $3
         where t."id" in ($1, $2) order by t."id" for update of t`,
       [from, to, lang],
@@ -40,6 +41,8 @@ export async function splitVoiceActors(lang: Lang, from: TeamId, to: TeamId, act
     const source = teams.find((team) => team.id === from);
     const target = teams.find((team) => team.id === to);
     if (!source || !target) throw new TeamError(`Both teams must voice ${lang}.`, 409);
+    // A line of one game is not the other's line of the same id.
+    if (source.game !== target.game) throw new TeamError("The teams work on different games.", 409);
     if (target.kind !== "va") throw new TeamError(`${target.slug} is not a voice actor team.`, 409);
     if (target.deleting || source.deleting) throw new TeamError("A team being deleted takes no members.", 409);
 

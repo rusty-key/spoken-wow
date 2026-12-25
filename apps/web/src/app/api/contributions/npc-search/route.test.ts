@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 let session: { user: { id: string; role: string } } | null = null;
 vi.mock("@/lib/session", () => ({ currentSession: async () => session }));
 vi.mock("@/lib/names/speakers", () => ({
-  searchSpeakers: async (q: string) => [{ npcKind: "gameobject", npcId: 175084, npcName: q }],
+  searchSpeakers: async (_game: string, q: string) => [{ npcKind: "gameobject", npcId: 175084, npcName: q }],
 }));
 
 import { GET } from "./route";

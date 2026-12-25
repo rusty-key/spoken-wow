@@ -1,6 +1,7 @@
 /**
  * language_grant holds `text`, stored as `edit` because a rollback's release reads that value
- * there; team_member holds every other capability, the team's `edit` included.
+ * there. Each game has its own, since its text has its own maintainers: a person's `text` in a
+ * language is the one of the game they read the language in (gameOf). team_member holds every other capability, the team's `edit` included.
  *
  * Read once per render (the grants are cached on the user id), because a page asks "may
  * this person do that here" more than once and the answer does not change inside it.
@@ -12,35 +13,50 @@ import { cache } from "react";
 
 import { recordActivities, recordActivity } from "@/lib/activity/store";
 import { ALL_TEAMS, db, query, withTeam } from "@/lib/db";
+import { DEFAULT_GAME, GAMES, type Game } from "@/lib/game";
 import { teamIn } from "@/lib/teams/acting";
 import { deleteMember, insertMembers } from "@/lib/teams/members";
-import { ownerOrAll, sharedLangs, teamOf, type TeamId } from "@/lib/teams/store";
+import { gameOf, gameOfTeam, ownerOrAll, sharedLangs, teamOf, type TeamId } from "@/lib/teams/store";
 import { isLang, langName, type Lang } from "@/lib/lang";
 import { textByTeam } from "@/lib/languages/store";
+import { tableOf } from "@/lib/tables";
 import { canGrant, isCapability, type Capability, type Grant, type TeamKind, type Viewer } from "@/lib/permissions";
+
+/** Every game's text grants, as `select "userId", "lang", "grantedAt", "game"`. */
+const TEXT_GRANTS = GAMES.map(
+  (game) => `select "userId", "lang", "grantedAt", '${game}' as "game" from ${tableOf(game, "language_grant")}`,
+).join(" union all ");
+
+/** `rows` without the text grants of a game other than the one their language is read in. */
+async function inGame<R extends { lang: string; game: Game | null }>(rows: R[]): Promise<R[]> {
+  const langs = [...new Set(rows.flatMap((row) => (row.game ? [row.lang] : [])))];
+  const games = new Map(await Promise.all(langs.map(async (lang) => [lang, await gameOf(lang as Lang)] as const)));
+  return rows.filter((row) => row.game === null || row.game === games.get(row.lang));
+}
 
 /**
  * A team being deleted is left out: its members may do nothing in it while its packs come off
  * the channel. On the caller's client when given.
  */
 export async function grantsOf(userId: string, client?: Pick<ClientBase, "query">): Promise<Grant[]> {
-  const { rows } = await (client ?? db()).query<{ lang: string; capability: string; kind: TeamKind | null }>(
-    `select "lang", 'text' as "capability", null as "kind" from "language_grant" where "userId" = $1
+  const { rows } = await (client ?? db()).query<{ lang: string; capability: string; kind: TeamKind | null; game: Game | null }>(
+    `select "lang", 'text' as "capability", null as "kind", "game" from (${TEXT_GRANTS}) x where "userId" = $1
      union all
-     select m."lang", m."capability", t."kind" from "team_member" m join "team" t on t."id" = m."teamId"
+     select m."lang", m."capability", t."kind", null from "team_member" m join "team" t on t."id" = m."teamId"
       where m."userId" = $1 and t."deletingAt" is null
      order by "lang", "capability"`,
     [userId],
   );
-  return rows.flatMap(({ lang, capability, kind }) =>
+  return (await inGame(rows)).flatMap(({ lang, capability, kind }) =>
     isCapability(capability) ? [kind ? { lang, capability, teamKind: kind } : { lang, capability }] : [],
   );
 }
 
 /** `userId`'s grants in `lang` that `team` holds, with `text`, which is in no team. */
 export async function grantsInTeam(userId: string, lang: Lang, team: TeamId | null): Promise<Grant[]> {
+  const game = team ? await gameOfTeam(team) : DEFAULT_GAME;
   const rows = await query<{ capability: string; kind: TeamKind | null }>(
-    `select 'text' as "capability", null as "kind" from "language_grant" where "userId" = $1 and "lang" = $2
+    `select 'text' as "capability", null as "kind" from ${tableOf(game, "language_grant")} where "userId" = $1 and "lang" = $2
      union all
      select m."capability", t."kind" from "team_member" m join "team" t on t."id" = m."teamId"
       where m."userId" = $1 and m."lang" = $2 and m."teamId" = $3 and t."deletingAt" is null`,
@@ -87,9 +103,9 @@ export type GrantRow = {
 };
 
 const GRANTS = `(
-  select "userId", "lang", 'text' as "capability", "grantedAt", null::uuid as "teamId" from "language_grant"
+  select "userId", "lang", 'text' as "capability", "grantedAt", null::uuid as "teamId", "game" from (${TEXT_GRANTS}) x
   union all
-  select "userId", "lang", "capability", "grantedAt", "teamId" from "team_member"
+  select "userId", "lang", "capability", "grantedAt", "teamId", null from "team_member"
 )`;
 
 /**
@@ -102,8 +118,9 @@ export async function viewersIn(lang: Lang): Promise<Map<string, Viewer>> {
   const rows = await query<{ userId: string; role: string | null; capability: Capability }>(
     `select g."userId", u."role", g."capability"
        from ${GRANTS} g join "user" u on u."id" = g."userId"
-      where g."lang" = $1 and ($2 = '*' or g."teamId" is null or g."teamId"::text = $2)`,
-    [lang, team],
+      where g."lang" = $1 and ($2 = '*' or g."teamId" is null or g."teamId"::text = $2)
+        and (g."game" is null or g."game" = $3)`,
+    [lang, team, await gameOf(lang)],
   );
   const viewers = new Map<string, Viewer>();
   for (const { userId, role, capability } of rows) {
@@ -123,10 +140,16 @@ export async function listTeamGrants(
   teams: ReadonlyMap<string, TeamId>,
   textLangs: readonly string[],
 ): Promise<GrantRow[]> {
+  const games = await Promise.all(
+    textLangs.map((lang) => {
+      const team = teams.get(lang);
+      return team ? gameOfTeam(team) : gameOf(lang as Lang);
+    }),
+  );
   return selectGrants(
-    `(g."teamId" is null and g."lang" = any($1::text[]))
+    `(g."teamId" is null and (g."lang", g."game") in (select * from unnest($1::text[], $4::text[])))
      or (g."lang", g."teamId") in (select * from unnest($2::text[], $3::uuid[]))`,
-    [textLangs, [...teams.keys()], [...teams.values()]],
+    [textLangs, [...teams.keys()], [...teams.values()], games],
   );
 }
 
@@ -184,6 +207,8 @@ export async function addGrants(
   const team = members.length
     ? (options.team ?? (teams ? await teamIn(grantedBy, lang) : null) ?? (await teamOf(lang)))
     : await ownerOrAll(lang);
+  const landing = options.team ?? (team === ALL_TEAMS ? null : team);
+  const game = landing ? await gameOfTeam(landing) : DEFAULT_GAME;
   try {
     await withTeam(team, async (client) => {
       // First, so that a throw from it grants nothing.
@@ -192,7 +217,7 @@ export async function addGrants(
         const theirs = await teamIn(userId, lang, client);
         if (theirs && theirs !== team) throw new OtherTeamError(lang);
       }
-      const added = await grantOn(client, team, userId, lang, capabilities, grantedBy);
+      const added = await grantOn(client, game, team, userId, lang, capabilities, grantedBy);
       await recordActivities(
         added.map((capability) => ({
           kind: "grant.added",
@@ -225,11 +250,12 @@ export async function refusedGrant(
 
 /**
  * The capabilities among `capabilities` that `userId` did not hold yet, granted on the caller's
- * client; members go to `team`. Checks nothing and logs nothing: a language created in the same
+ * client; members go to `team`, and `text` is `game`'s. Checks nothing and logs nothing: a language created in the same
  * transaction is not in the registry yet.
  */
 export async function grantOn(
   client: ClientBase,
+  game: Game,
   team: TeamId,
   userId: string,
   lang: string,
@@ -240,7 +266,7 @@ export async function grantOn(
   const added: Capability[] = [];
   if (members.length < capabilities.length) {
     const { rowCount } = await client.query(
-      `insert into "language_grant" ("userId", "lang", "capability", "grantedBy")
+      `insert into ${tableOf(game, "language_grant")} ("userId", "lang", "capability", "grantedBy")
        values ($1, $2, 'edit', $3)
        on conflict ("userId", "lang", "capability") do nothing`,
       [userId, lang, grantedBy],
@@ -286,7 +312,7 @@ async function deleteGrant(
 ): Promise<{ team?: TeamId } | null> {
   if (capability === "text") {
     const rows = await query(
-      `delete from "language_grant" where "userId" = $1 and "lang" = $2 returning 1`,
+      `delete from ${tableOf(team ? await gameOfTeam(team) : await gameOf(lang), "language_grant")} where "userId" = $1 and "lang" = $2 returning 1`,
       [userId, lang],
     );
     return rows.length > 0 ? {} : null;

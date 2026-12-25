@@ -61,7 +61,7 @@ We don't support them, so questions about them go to their maintainers.
 
 ## The Spoken Manager does not find my game
 
-Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_` or `_anniversary_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
+Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
 
 ## The Spoken Manager will not start or my system blocks it
 

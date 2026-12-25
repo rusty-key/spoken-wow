@@ -9,6 +9,8 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { baseCatalogue, catalogue, type BookPage } from "@/lib/readables/catalogue";
 import { ownerEntityKind, type OwnerKind } from "@/lib/readables/filters";
 import { restoreBookText, retireBookText, saveBookText } from "@/lib/readables/text";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import { catalogueReads, nameVersionOf, nameVersions } from "./catalogue-page";
 import { saveNarratedOverride } from "./narrated-override";
@@ -20,9 +22,10 @@ function targetOf(page: Pick<BookPage, "ownerKind" | "ownerIds">): NameTarget | 
 }
 
 async function itemsOf(lang: Lang, pages: BookPage[]): Promise<TextItem[]> {
+  const game = await gameOf(lang);
   const [versions, names] = await Promise.all([
     query<{ lineId: string; version: number }>(
-      `select "lineId", "version" from "book_line" where "lang" = $1 and "isCurrent" and "lineId" = any($2)`,
+      `select "lineId", "version" from ${tableOf(game, "book_line")} where "lang" = $1 and "isCurrent" and "lineId" = any($2)`,
       [lang, pages.map((p) => p.id)],
     ),
     nameVersions(lang, pages.map(targetOf)),
@@ -45,8 +48,9 @@ async function itemsOf(lang: Lang, pages: BookPage[]): Promise<TextItem[]> {
 }
 
 async function versionOf(lang: Lang, id: string): Promise<number | null> {
+  const game = await gameOf(lang);
   const [row] = await query<{ version: number }>(
-    `select "version" from "book_line" where "lang" = $1 and "isCurrent" and "lineId" = $2`,
+    `select "version" from ${tableOf(game, "book_line")} where "lang" = $1 and "isCurrent" and "lineId" = $2`,
     [lang, id],
   );
   return row?.version ?? null;
@@ -68,9 +72,10 @@ export const readables: SectionApi = {
     return saveNarratedOverride("readables", args, original, await versionOf(args.lang, args.id));
   },
 
-  async nameTarget(_lang, id) {
+  async nameTarget(lang, id) {
+    const game = await gameOf(lang);
     const [row] = await query<{ ownerKind: OwnerKind | null; ownerIds: number[] | null }>(
-      `select "ownerKind", "ownerIds" from "book_page" where "lineId" = $1`,
+      `select "ownerKind", "ownerIds" from ${tableOf(game, "book_page")} where "lineId" = $1`,
       [id],
     );
     return row ? targetOf({ ownerKind: row.ownerKind, ownerIds: row.ownerIds ?? [] }) : null;

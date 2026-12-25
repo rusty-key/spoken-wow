@@ -50,6 +50,7 @@ import {
   type ResolveManyResult,
 } from "@/lib/contributions/contributions";
 import type { ClientSummary } from "@/lib/contributions/client";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { Roster, type RosterData } from "@/lib/voices/roster";
 import {
   bucketOf,
@@ -182,6 +183,7 @@ export default function ContributionTable({
   bucketCounts,
   waitingSummary,
   client,
+  game,
   build,
   builds,
   source,
@@ -211,6 +213,7 @@ export default function ContributionTable({
   /** Why the waiting rows wait, counted; empty off the waiting tab. */
   waitingSummary: WaitingSummary;
   client: ClientFilter;
+  game: Game;
   build: string | undefined;
   /** The builds the rows in view came from. */
   builds: ChipOption[];
@@ -593,7 +596,9 @@ export default function ContributionTable({
           />
           <FilterChip label={t.contributions.build} value={build} options={builds} onChange={(next) => go({ build: next })} />
           {/* The build goes with it: a build belongs to one client, so it would match nothing. */}
-          <ClientSelect value={client} onChange={(next) => go({ client: next, build: undefined })} />
+          {game === DEFAULT_GAME ? (
+            <ClientSelect value={client} onChange={(next) => go({ client: next, build: undefined })} />
+          ) : null}
         </div>
       ) : null}
 

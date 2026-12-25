@@ -116,6 +116,8 @@ export interface StateFile {
   hiddenGames: string[]
   /** gameId -> productId -> record. */
   installs: Record<string, Record<string, InstallRecord>>
+  /** Game ids. */
+  audioOutside: string[]
 }
 
 export function stateFile(dataPath: string): string {
@@ -123,7 +125,7 @@ export function stateFile(dataPath: string): string {
 }
 
 function emptyState(): StateFile {
-  return { version: 1, manualGames: [], hiddenGames: [], installs: {} }
+  return { version: 1, manualGames: [], hiddenGames: [], installs: {}, audioOutside: [] }
 }
 
 function strings(v: unknown): string[] {
@@ -136,6 +138,7 @@ export function sanitizeState(raw: unknown): StateFile {
   const r = raw as Record<string, unknown>
   out.manualGames = strings(r.manualGames)
   out.hiddenGames = strings(r.hiddenGames)
+  out.audioOutside = strings(r.audioOutside)
   const installs = r.installs
   if (typeof installs === 'object' && installs !== null) {
     for (const [gameId, products] of Object.entries(installs as Record<string, unknown>)) {

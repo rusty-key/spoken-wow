@@ -32,6 +32,7 @@ import { queueWorker } from "./boot";
 import type { Preference } from "./preference";
 import { createBatch, enqueue, type QueueEntry } from "./queue";
 import { refusalResponse, storageRefusal } from "@/lib/blobs/keep";
+import { gameOf } from "@/lib/teams/store";
 import type { Provider } from "./speakers/speaker";
 
 export type Plan = {
@@ -179,7 +180,7 @@ export async function planQuestsByFilters(
     searchContext(needsStale(parsed), needsDirty(parsed), lang, true, needsLevels(parsed)),
     // The recorded filter, as /api/quests/search/lines narrowed the quote.
     parsed.recorded ? recordingsFor("quests", lang) : undefined,
-    parsed.broadcast ? broadcastStatuses() : undefined,
+    parsed.broadcast ? gameOf(lang).then(broadcastStatuses) : undefined,
     pinnedFor(lang, provider),
   ]);
   if (!recordings) parsed = { ...parsed, recorded: undefined };
