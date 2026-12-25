@@ -94,7 +94,7 @@ export async function saveBark(args: {
     const { rows: inserted } = await client.query<Row>(
       `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "lang", "kind", "version", "isCurrent",
                                "origin", "text", "editedBy", "note")
-       values ($1, $2, $3, $4, $5, $6, $7, true, 'edited', $8, $9, $10, $11)
+       values ($1, $2, $3, $4, $5, $6, $7, true, 'edited', $8, $9, $10)
        returning ${COLUMNS}`,
       [...params(key, lang), rows[0].kind, version, text, args.editedBy, note],
     );
