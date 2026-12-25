@@ -1,0 +1,383 @@
+// Voice files kept outside AddOns: `<game>/Sound/Spoken/<pack>/`. A pack is two folders then, and every
+// change to it must leave both as they were or both new.
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import yauzl from 'yauzl'
+import { CHANNELS } from '../src/shared/api'
+import { productById } from '../src/shared/products'
+import type { GameInstall, JobProgress } from '../src/shared/types'
+import { cleanLeftovers } from '../src/main/cleanup'
+import { zipFolder } from '../src/main/contributor-upload'
+import { applyChanges, defaultOps, installProduct, recoverInterrupted, uninstallProduct, workDir, type FsOps, type JobContext } from '../src/main/install'
+import { outsideRoot, outsideWorkDir, tidyOutside } from '../src/main/outside'
+import { parseIndex, parseManifest, type ChannelManifest } from '../src/main/packs-remote'
+import { loadPackState } from '../src/main/packs-state'
+import { moveVoiceFiles, syncPacks } from '../src/main/packs-sync'
+import { ManagerService } from '../src/main/service'
+import { channelFixture, channelKeys, serveChannel, type PackSpec } from './channel-helpers'
+import { collect, makeGame, release, serveBuffer, startServer, tmpDir, toc, write, yazlZip, type TestServer } from './helpers'
+
+const servers: TestServer[] = []
+afterEach(async () => {
+  while (servers.length > 0) await servers.pop()!.close()
+})
+
+const keys = channelKeys()
+const PACK = 'SpokenPlacesAudio_deDE'
+const TOC = `${PACK}.toc`
+const product = productById('places-audio-deDE')!
+const v1: PackSpec = { packId: PACK, rev: '20261018T000000Z', files: { [TOC]: 'toc', 'Lookup.lua': 'v1', 'Sounds/1/01.ogg': 'one', 'Sounds/2.ogg': 'two' } }
+const v2: PackSpec = { packId: PACK, rev: '20261019T000000Z', files: { [TOC]: 'toc', 'Lookup.lua': 'v2', 'Sounds/1/01.ogg': 'ONE!', 'Sounds/3.ogg': 'three' } }
+const LUA = { [TOC]: 'toc', 'Lookup.lua': 'v1' }
+const CLIPS = { 'Sounds/1/01.ogg': 'one', 'Sounds/2.ogg': 'two' }
+
+async function channel(spec: PackSpec): Promise<{ manifest: ChannelManifest; base: string; server: TestServer }> {
+  const fx = channelFixture(keys, [spec])
+  const s = await serveChannel(fx)
+  servers.push(s)
+  const index = parseIndex(JSON.stringify(fx.index))
+  return { manifest: parseManifest(fx.manifestSigned[PACK]!, PACK, index.packs[PACK]!), base: s.base, server: s }
+}
+
+let jobs = 0
+function ctx(data: string, extra: Partial<JobContext> = {}): JobContext {
+  return { jobId: `job${++jobs}`, dataPath: data, downloadsPath: tmpDir(), keepDownloads: false, emit: collect().emit, backoffMs: 1, attempts: 2, isRunning: async () => false, ...extra }
+}
+
+function filesIn(root: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!fs.existsSync(root)) return out
+  for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!e.isFile()) continue
+    const p = path.join(e.parentPath, e.name)
+    out[path.relative(root, p).split(path.sep).join('/')] = fs.readFileSync(p, 'utf8')
+  }
+  return out
+}
+const inside = (g: GameInstall) => filesIn(path.join(g.addOnsPath, PACK))
+const outside = (g: GameInstall) => filesIn(path.join(outsideRoot(g), PACK))
+const blobRequests = (s: TestServer) => s.requests.filter((r) => r.url.startsWith('/blobs/')).length
+
+async function installed(on = true): Promise<{ game: GameInstall; data: string }> {
+  const game = await makeGame(tmpDir())
+  const data = tmpDir()
+  const { manifest, base } = await channel(v1)
+  await syncPacks(game, { product, manifests: [manifest], baseUrl: base, outside: on }, ctx(data))
+  return { game, data }
+}
+
+/** File operations whose `n`th rename fails, and every later one too with `forGood`. */
+function failingRename(n: number, forGood = false): Partial<FsOps> {
+  let count = 0
+  return {
+    rename: async (from, to) => {
+      count++
+      if (count === n || (forGood && count > n)) throw Object.assign(new Error('busy'), { code: 'EIO' })
+      await defaultOps.rename(from, to)
+    }
+  }
+}
+
+describe('syncing a pack with its voice files outside AddOns', () => {
+  it('puts the clips under Sound/Spoken and the rest in AddOns, leaving nothing else behind', async () => {
+    const { game } = await installed()
+    expect(inside(game)).toEqual(LUA)
+    expect(outside(game)).toEqual(CLIPS)
+    expect(path.relative(game.root, outsideRoot(game))).toBe(path.join('Sound', 'Spoken'))
+    expect(fs.readdirSync(outsideRoot(game))).toEqual([PACK])
+  })
+
+  it('updates by fetching only what changed, and tells a running game to restart rather than /reload', async () => {
+    const { game, data } = await installed()
+    const { manifest, base, server } = await channel(v2)
+    const res = await syncPacks(game, { product, manifests: [manifest], baseUrl: base, outside: true }, ctx(data, { isRunning: async () => true }))
+    expect(inside(game)).toEqual({ [TOC]: 'toc', 'Lookup.lua': 'v2' })
+    expect(outside(game)).toEqual({ 'Sounds/1/01.ogg': 'ONE!', 'Sounds/3.ogg': 'three' })
+    expect(blobRequests(server)).toBe(3)
+    expect(res.message).toContain('Restart')
+    expect(res.message).not.toContain('/reload')
+  })
+
+  it('repairs a clip damaged or missing there', async () => {
+    const { game, data } = await installed()
+    fs.writeFileSync(path.join(outsideRoot(game), PACK, 'Sounds', '2.ogg'), 'TWO')
+    fs.rmSync(path.join(outsideRoot(game), PACK, 'Sounds', '1'), { recursive: true })
+    const { manifest, base, server } = await channel(v1)
+    await syncPacks(game, { product, manifests: [manifest], baseUrl: base, repair: true, outside: true }, ctx(data))
+    expect(outside(game)).toEqual(CLIPS)
+    expect(blobRequests(server)).toBe(2)
+  })
+
+  // Each rename of the swap: AddOns folder out and in, then the clips' folder out and in.
+  for (const n of [1, 2, 3, 4]) {
+    it(`a swap that fails at step ${n} leaves both folders as they were`, async () => {
+      const { game, data } = await installed()
+      const { manifest, base } = await channel(v2)
+      await expect(syncPacks(game, { product, manifests: [manifest], baseUrl: base, outside: true }, ctx(data, { ops: failingRename(n) }))).rejects.toThrow('Nothing was changed')
+      expect(inside(game)).toEqual(LUA)
+      expect(outside(game)).toEqual(CLIPS)
+      expect(loadPackState(game, PACK)?.rev).toBe(v1.rev)
+    })
+  }
+
+  it('a swap that could not be undone is undone at the next start', async () => {
+    const { game, data } = await installed()
+    const { manifest, base } = await channel(v2)
+    await expect(syncPacks(game, { product, manifests: [manifest], baseUrl: base, outside: true }, ctx(data, { ops: failingRename(4, true) }))).rejects.toThrow(path.join('Sound', 'Spoken', PACK))
+    expect(await recoverInterrupted(game)).toEqual([])
+    await cleanLeftovers([game], tmpDir())
+    expect(inside(game)).toEqual(LUA)
+    expect(outside(game)).toEqual(CLIPS)
+  })
+
+  it('a journal cannot name a folder in Sound that is no voice pack', async () => {
+    const game = await makeGame(tmpDir())
+    const other = path.join(outsideRoot(game), 'Mine')
+    write(path.join(other, 'a.ogg'), 'mine')
+    write(path.join(workDir(game), 'staging', 'journal.json'), JSON.stringify({ productId: 'x', entries: [{ folder: 'Mine', hadOld: false, phase: 'placed', outside: true }] }))
+    await recoverInterrupted(game)
+    expect(filesIn(other)).toEqual({ 'a.ogg': 'mine' })
+  })
+
+  it.skipIf(process.platform === 'win32')('refuses a linked Sound, Spoken or pack folder', async () => {
+    for (const at of [['Sound'], ['Sound', 'Spoken'], ['Sound', 'Spoken', PACK]]) {
+      const game = await makeGame(tmpDir())
+      const elsewhere = tmpDir()
+      fs.mkdirSync(path.join(game.root, ...at.slice(0, -1)), { recursive: true })
+      fs.symlinkSync(elsewhere, path.join(game.root, ...at))
+      const { manifest, base } = await channel(v1)
+      await expect(syncPacks(game, { product, manifests: [manifest], baseUrl: base, outside: true }, ctx(tmpDir()))).rejects.toThrow('link to another folder')
+      expect(fs.readdirSync(elsewhere)).toEqual([])
+      expect(inside(game)).toEqual({})
+    }
+  })
+})
+
+describe('tidying up', () => {
+  it("leaves a player's own link in Sound alone", async () => {
+    for (const at of [['Sound'], ['Sound', 'Spoken']]) {
+      const game = await makeGame(tmpDir())
+      const link = path.join(game.root, ...at)
+      fs.mkdirSync(path.dirname(link), { recursive: true })
+      fs.symlinkSync(tmpDir(), link, 'junction')
+      const rmdir = vi.spyOn(fs.promises, 'rmdir')
+      await tidyOutside(game)
+      // Only Windows removes a link this way, so elsewhere the call itself is what shows the fault.
+      expect(rmdir).not.toHaveBeenCalled()
+      rmdir.mockRestore()
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true)
+    }
+  })
+})
+
+describe('moving installed packs', () => {
+  const move = (game: GameInstall, data: string, on: boolean, extra: Partial<JobContext> = {}, link?: (a: string, b: string) => Promise<void>) =>
+    moveVoiceFiles(game, { folders: [PACK], outside: on, ...(link ? { link } : {}) }, ctx(data, extra))
+
+  it('moves out and back, and a sync after each has nothing to download', async () => {
+    const { game, data } = await installed(false)
+    expect(inside(game)).toEqual(v1.files)
+    const { manifest, base, server } = await channel(v1)
+    await move(game, data, true)
+    expect(inside(game)).toEqual(LUA)
+    expect(outside(game)).toEqual(CLIPS)
+    expect(fs.existsSync(outsideWorkDir(game))).toBe(false)
+    await syncPacks(game, { product, manifests: [manifest], baseUrl: base, outside: true }, ctx(data))
+    await move(game, data, false)
+    expect(inside(game)).toEqual(v1.files)
+    expect(fs.existsSync(outsideRoot(game))).toBe(false)
+    await syncPacks(game, { product, manifests: [manifest], baseUrl: base }, ctx(data))
+    expect(blobRequests(server)).toBe(0)
+  })
+
+  it("keeps only another addon manager's copy, moving in or out", async () => {
+    for (const on of [false, true]) {
+      const { game, data } = await installed()
+      write(path.join(game.addOnsPath, PACK, 'Sounds', '1', '01.ogg'), 'theirs')
+      await move(game, data, on)
+      const clips = { 'Sounds/1/01.ogg': 'theirs' }
+      expect(inside(game)).toEqual(on ? LUA : { ...LUA, ...clips })
+      expect(outside(game)).toEqual(on ? clips : {})
+      expect(fs.existsSync(outsideRoot(game))).toBe(on)
+    }
+  })
+
+  it('copies on a drive without hard links', async () => {
+    const { game, data } = await installed(false)
+    await move(game, data, true, {}, async () => Promise.reject(new Error('no links')))
+    expect(inside(game)).toEqual(LUA)
+    expect(outside(game)).toEqual(CLIPS)
+  })
+
+  it('refuses while the game runs, also when it started meanwhile', async () => {
+    const { game, data } = await installed(false)
+    let asked = 0
+    for (const isRunning of [async () => true, async () => ++asked > 1]) {
+      await expect(move(game, data, true, { isRunning })).rejects.toThrow('Close the game')
+      expect(inside(game)).toEqual(v1.files)
+      expect(outside(game)).toEqual({})
+    }
+  })
+
+  for (const n of [1, 2, 3]) {
+    it(`a move that fails at step ${n} leaves the pack in AddOns`, async () => {
+      const { game, data } = await installed(false)
+      await expect(move(game, data, true, { ops: failingRename(n) })).rejects.toThrow('Nothing was changed')
+      expect(inside(game)).toEqual(v1.files)
+      expect(outside(game)).toEqual({})
+    })
+  }
+
+  it('a cancel during the swap puts the pack back', async () => {
+    const { game, data } = await installed(false)
+    const abort = new AbortController()
+    const rename: FsOps['rename'] = async (a, b) => {
+      await defaultOps.rename(a, b)
+      abort.abort()
+    }
+    await expect(move(game, data, true, { signal: abort.signal, ops: { rename } })).rejects.toThrow('Cancelled')
+    expect(inside(game)).toEqual(v1.files)
+    expect(outside(game)).toEqual({})
+  })
+})
+
+describe('what else touches a pack', () => {
+  it("removing it removes its clips, and nothing else in Sound", async () => {
+    const { game, data } = await installed()
+    write(path.join(game.root, 'Sound', 'mine.ogg'), 'mine')
+    write(path.join(outsideRoot(game), 'Other', 'a.ogg'), 'other')
+    await uninstallProduct(game, product, ctx(data))
+    expect(fs.existsSync(path.join(game.addOnsPath, PACK))).toBe(false)
+    expect(filesIn(path.join(game.root, 'Sound'))).toEqual({ 'mine.ogg': 'mine', 'Spoken/Other/a.ogg': 'other' })
+  })
+
+  it("a zip's pack replaces it whole, so no old clip plays in place of a new one", async () => {
+    const { game, data } = await installed()
+    const zip = await yazlZip([{ name: `${PACK}/${TOC}`, data: toc(PACK, '9.0.0') }, { name: `${PACK}/Sounds/2.ogg`, data: 'zip' }])
+    const s = await startServer((req, res) => serveBuffer(req, res, zip))
+    servers.push(s)
+    await installProduct(game, product, release(product.id, '9.0.0', zip, s.url), ctx(data))
+    expect(inside(game)['Sounds/2.ogg']).toBe('zip')
+    expect(outside(game)).toEqual({})
+  })
+
+  it('a contributor zip holds the clips kept outside', async () => {
+    const { game } = await installed()
+    const dest = path.join(tmpDir(), 'p.zip')
+    await zipFolder(game.addOnsPath, PACK, dest, new AbortController().signal, { outside: path.join(outsideRoot(game), PACK) })
+    const names = await new Promise<string[]>((resolve, reject) =>
+      yauzl.open(dest, (err, zf) => {
+        if (err || !zf) return reject(err)
+        const out: string[] = []
+        zf.on('entry', (e: yauzl.Entry) => out.push(e.fileName))
+        zf.on('end', () => resolve(out.sort()))
+      })
+    )
+    expect(names).toEqual(Object.keys(v1.files).map((f) => `${PACK}/${f}`).sort())
+  })
+
+  it("a contributor zip takes nothing from outside once AddOns has clips of its own", async () => {
+    const { game } = await installed()
+    write(path.join(game.addOnsPath, PACK, 'Sounds', '1', '01.ogg'), 'theirs')
+    const dest = path.join(tmpDir(), 'p.zip')
+    const options = { outside: path.join(outsideRoot(game), PACK), expected: Object.keys(v1.files) }
+    await expect(zipFolder(game.addOnsPath, PACK, dest, new AbortController().signal, options)).rejects.toThrow('(1)')
+  })
+
+  it('a leftover backup of an earlier swap does not stop the next', async () => {
+    const { game } = await installed()
+    write(path.join(outsideWorkDir(game), 'backup', product.id, PACK, 'old.ogg'), 'old')
+    await applyChanges(game, product.id, [{ folder: PACK, outside: true }], defaultOps)
+    expect(outside(game)).toEqual({})
+  })
+})
+
+describe('the switch', () => {
+  async function setup(spoken: string, options: { running?: () => boolean; releases?: unknown[] } = {}) {
+    const game = await makeGame(tmpDir())
+    write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', spoken))
+    const s = await serveChannel(channelFixture(keys, [v1]))
+    servers.push(s)
+    const sent: JobProgress[] = []
+    const fetchImpl = (async (url: string, init?: RequestInit) =>
+      String(url).startsWith('https://api.github.com/') ? new Response(JSON.stringify(options.releases ?? []), { headers: { 'content-type': 'application/json' } }) : fetch(url, init)) as unknown as typeof fetch
+    const svc = new ManagerService({
+      dataPath: tmpDir(), appVersion: '0.1.0', send: (c, p) => c === CHANNELS.jobProgress && sent.push(p as JobProgress), fetchImpl,
+      autoPaths: [game.root], isRunning: async () => options.running?.() ?? false, backoffMs: 1, packsBaseUrl: s.base, packsPublicKey: keys.publicKey
+    })
+    await svc.init()
+    await svc.refreshCatalog(true)
+    const ended = async (id: string): Promise<JobProgress> => {
+      for (;;) {
+        const last = sent.filter((p) => p.jobId === id).at(-1)
+        if (last && ['done', 'error', 'cancelled'].includes(last.phase)) return last
+        await new Promise((r) => setTimeout(r, 5))
+      }
+    }
+    return { game, svc, ended }
+  }
+
+  it('is offered from the first Spoken that finds the clips', async () => {
+    const old = await setup('3.16.0')
+    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, offered: false, left: [] })
+    expect((await old.ended(await old.svc.setAudioOutside(old.game.id, true))).phase).toBe('error')
+    const now = await setup('3.17.0')
+    expect(await now.svc.audioOutside(now.game.id)).toEqual({ on: false, offered: true, left: [] })
+  })
+
+  it('names a pack another addon manager installed, which moves once the manager installs it', async () => {
+    const { game, svc, ended } = await setup('3.17.0')
+    write(path.join(game.addOnsPath, PACK, TOC), toc(PACK, '1.0.0'))
+    write(path.join(game.addOnsPath, PACK, 'Sounds', '1', '01.ogg'), 'theirs')
+    expect((await ended(await svc.setAudioOutside(game.id, true))).phase).toBe('done')
+    expect(outside(game)).toEqual({})
+    expect((await svc.audioOutside(game.id)).left).toEqual([PACK])
+    expect((await ended(svc.install(game.id, product.id))).phase).toBe('done')
+    expect(outside(game)).toEqual(CLIPS)
+    expect((await svc.audioOutside(game.id)).left).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('is not offered for a linked AddOns folder', async () => {
+    const { game, svc } = await setup('3.17.0')
+    const real = path.join(tmpDir(), 'AddOns')
+    fs.renameSync(game.addOnsPath, real)
+    fs.symlinkSync(real, game.addOnsPath)
+    expect((await svc.audioOutside(game.id)).offered).toBe(false)
+  })
+
+  it('moves what is installed, holds for later installs, and moves back', async () => {
+    const { game, svc, ended } = await setup('3.17.0')
+    expect((await ended(svc.install(game.id, product.id))).phase).toBe('done')
+    expect((await ended(await svc.setAudioOutside(game.id, true))).phase).toBe('done')
+    expect(outside(game)).toEqual(CLIPS)
+    expect((await svc.audioOutside(game.id)).on).toBe(true)
+    expect((await svc.statuses(game.id)).find((s) => s.productId === product.id)?.state).toBe('up-to-date')
+
+    await ended(svc.uninstall(game.id, product.id))
+    expect(outside(game)).toEqual({})
+    await ended(svc.install(game.id, product.id))
+    expect(inside(game)).toEqual(LUA)
+    expect(outside(game)).toEqual(CLIPS)
+
+    expect((await ended(await svc.setAudioOutside(game.id, false))).phase).toBe('done')
+    expect(inside(game)).toEqual(v1.files)
+    expect((await svc.audioOutside(game.id)).on).toBe(false)
+  })
+
+  it('is refused while the game runs', async () => {
+    const { game, svc } = await setup('3.17.0', { running: () => true })
+    await expect(svc.setAudioOutside(game.id, true)).rejects.toThrow('Close the game')
+    expect((await svc.audioOutside(game.id)).on).toBe(false)
+  })
+
+  it('refuses to install a Spoken that would not find the clips', async () => {
+    const asset = { name: 'Spoken-3.16.0.zip', size: 1, browser_download_url: 'https://example.invalid/s.zip' }
+    const releases = [{ tag_name: 'spoken/v3.16.0', draft: false, prerelease: false, published_at: '2026-12-23T00:00:00Z', body: '', html_url: '', assets: [asset] }]
+    const { game, svc, ended } = await setup('3.17.0', { releases })
+    await ended(await svc.setAudioOutside(game.id, true))
+    const res = await ended(svc.install(game.id, 'spoken', { version: '3.16.0' }))
+    expect(res.phase).toBe('error')
+    expect(res.message).toContain('3.17.0')
+  })
+})
