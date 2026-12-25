@@ -2,12 +2,7 @@
  * Voicing one line read whole by one voice: places, readables and bosses by the narrator, and a
  * bark by its type's own.
  *
- * They voice each line with one voice, the generating collaborator's own
- * settings and the pronunciation lexicon, give every line a file of its own, and record a duration --
- * so everything from resolving that narrator to committing the take is the same, and was
- * written twice until a new take field (the lead-in) had to be added to both copies. What
- * stays in each section is what is actually about it: how a line is found and whether it
- * can be voiced at all.
+ * How a line is found, and whether it can be voiced at all, stays in its section.
  *
  * The result is a RegenerateResult rather than an exception because the worker decides
  * what to do next from `kind` and `fatal`: running out of credits fails every remaining
@@ -16,12 +11,8 @@
  * THE REQUEST ITSELF IS the Speaker's (./speakers), the same one quests narrates through.
  *
  * The narrator is the `narrator-male` slot on /voices, resolved by name against the account
- * the request is spending from. It is the same roster entry the quests side narrates its
- * stage directions with; the two were always the same voice on the same account, and only
- * the zones site's old config file made them look separate. The model and settings are the
- * collaborator's own and the lexicon the language's, the same for both sections, so a
- * narrator is never cut with a different model from the NPC beside it without somebody
- * choosing that.
+ * the request is spending from, the same entry that narrates quest stage directions. The model
+ * and settings are the collaborator's own and the lexicon the language's.
  */
 import { BASE_LANG } from "@/lib/lang";
 import "server-only";

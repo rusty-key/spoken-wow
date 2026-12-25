@@ -248,7 +248,7 @@ export async function queueBatch(
     // Both id-driven sections, for the same reason: their explorers already hold the set
     // of ids the visitor was shown, and quoting one set while queueing another is the
     // failure the quote exists to prevent.
-    // Barks are quests takes with no corpus line, so /barks queues them by id like these.
+    // The quests lines queued by id are barks.
     | { source: "places" | "readables" | "bosses" | "quests"; lineIds: string[] },
   label: string,
   place: Place,

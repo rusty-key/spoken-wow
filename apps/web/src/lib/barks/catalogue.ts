@@ -1,8 +1,5 @@
-// The bark catalogue: every NPC type's current reading of the game's greeting, farewell and
-// pissed clips, from npc_bark and npc_bark_set.
-//
-// SERVER ONLY. A bark belongs to a type, not to an NPC, so it has no speakers; the voice is the
-// acting team's voice_for of the type, and a type with none has nothing to voice yet.
+// Every NPC type's current reading of the game's greeting, farewell and pissed clips. A bark belongs
+// to a type, not to an NPC, so it has no speakers; the voice is the acting team's for the type.
 
 import "server-only";
 
@@ -23,7 +20,6 @@ export const KINDS = ["greeting", "farewell", "pissed"] as const;
 export type BarkKind = (typeof KINDS)[number];
 
 export type BarkEntry = {
-  /** n:{gameFile}:{type}. */
   id: string;
   gameFile: number;
   race: string;
@@ -34,7 +30,7 @@ export type BarkEntry = {
   kind: BarkKind;
   text: string;
   version: number;
-  /** The voice that reads the type, or null when none has been chosen. */
+  /** Null when the acting team has chosen none for the type. */
   voice: string | null;
   /** 'barks/n557779-orc-female-standard.mp3', or null without a voice. */
   file: string | null;
@@ -53,10 +49,7 @@ export function entryOf(row: BarkRow): BarkEntry {
   };
 }
 
-/**
- * In type order, then greeting, farewell, pissed, then the game's file order. `gameFile` keeps to
- * that clip's barks, for a caller after one of them.
- */
+/** In type order, then greeting, farewell, pissed, then the game's file order. */
 export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<BarkEntry[]> {
   const rows = await readAs<BarkRow>(
     lang,
