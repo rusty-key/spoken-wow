@@ -19,6 +19,8 @@ local WINDOWS = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFra
 local PISSED_VISITS, PISSED_WINDOW = 3, 10
 -- The game greets as an NPC is selected; a window it opens within this long is the same greeting.
 local SELECT_GRACE = 3
+-- A mouse button held longer than this is turning the camera or running, not a click.
+local CLICK_TIME = 0.3
 -- An addon's sound has no position, so a pack carries quieter copies for a farther NPC. The client
 -- tells an addon only whether a unit is within about 10 yards (check 3) or 28 (check 4).
 local NEAR_CHECK, MID_CHECK = 3, 4
@@ -32,6 +34,7 @@ local muted = {}         -- the game's files this addon muted, to give back
 local applied            -- the pack whose mutes are in place
 local visit              -- the NPC whose windows are open
 local closing            -- the close being waited out, until a window opens or it ends the visit
+local pressed            -- the selected NPC a mouse button went down on, and when
 local pending            -- a visit waiting for its NPC's model before it can greet
 local visits = {}        -- recent visit start times per NPC, for the pissed count
 local greetedAt = {}     -- when each NPC last greeted on being selected
@@ -305,11 +308,16 @@ local function Selected()
     Approach(guid, false, "target")
 end
 
---- A click in the world. Clicking the NPC already selected changes no target, and the game greets
---- on it all the same.
-local function Clicked()
+local function Pressed()
     local guid = NotSecret(UnitGUID("mouseover"))
-    if not guid or guid ~= NotSecret(UnitGUID("target")) then
+    pressed = guid and guid == NotSecret(UnitGUID("target")) and { guid = guid, at = GetTime() } or nil
+end
+
+--- Clicking the NPC already selected changes no target, and the game greets on it all the same.
+local function Released()
+    local press = pressed
+    pressed = nil
+    if not press or GetTime() - press.at > CLICK_TIME or press.guid ~= NotSecret(UnitGUID("target")) then
         return
     end
     -- After Spoken's own handler for the click, which may silence the greeting ahead of a window;
@@ -393,7 +401,8 @@ function Barks:Setup()
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
-    WorldFrame:HookScript("OnMouseDown", Clicked)
+    WorldFrame:HookScript("OnMouseDown", Pressed)
+    WorldFrame:HookScript("OnMouseUp", Released)
     frame:SetScript("OnEvent", function(_, event)
         -- No event tells of a change of voice language; the next NPC brings the mutes in line.
         if Barks:Active() ~= applied then
