@@ -9,13 +9,7 @@ import { GAME_TABLES, tableOf } from "./tables";
 
 const SRC = path.resolve(__dirname, "..");
 
-/**
- * Files that still name a game's table directly, so read Classic whatever the game. A file leaves
- * once its queries take a game; none may join.
- */
-const UNSCOPED: string[] = [];
-
-// `${join} "npc"` names one as well: the keyword is in the interpolated part.
+// `${join} "npc"` names a table as well: the keyword is in the interpolated part.
 const NAMED = new RegExp(`(?:\\b(?:from|join|into|update)|\\$\\{[^}]*\\})\\s+"(?:${GAME_TABLES.join("|")})"`, "i");
 
 function sources(dir: string): string[] {
@@ -39,11 +33,12 @@ describe("game tables", () => {
     }
   });
 
-  it("are named with a game in every file but the ones still to convert", () => {
+  it("are named with a game in every file", () => {
     const found = sources(SRC)
       .filter((file) => NAMED.test(fs.readFileSync(file, "utf8")))
       .map((file) => path.relative(SRC, file).split(path.sep).join("/"))
       .sort();
-    expect(found).toEqual(UNSCOPED);
+    // One named without its schema reads Classic, whatever the game.
+    expect(found).toEqual([]);
   });
 });
