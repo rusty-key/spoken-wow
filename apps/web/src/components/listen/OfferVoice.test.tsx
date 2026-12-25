@@ -39,7 +39,7 @@ async function chooseZip(files: Record<string, string>) {
 
 test("asks a visitor to sign in first", () => {
   render(<OfferVoice lang="enUS" voices={VOICES} signedIn={false} />);
-  expect(screen.getByRole("link", { name: "Sign in to send a voice" }).getAttribute("href")).toMatch(/\/login$/);
+  expect(screen.getByRole("link", { name: "Sign in to send a voice" }).getAttribute("href")).toBe("/login?next=/listen/offer");
   expect(screen.queryByLabelText("Voice")).toBeNull();
 });
 

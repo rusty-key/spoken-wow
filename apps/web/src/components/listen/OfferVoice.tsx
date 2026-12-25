@@ -201,7 +201,7 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
 
   if (!signedIn) {
     return (
-      <Link href="/login" className="bs-btn bs-btn-primary ls-offer-cta">
+      <Link href="/login?next=/listen/offer" className="bs-btn bs-btn-primary ls-offer-cta">
         <LogIn size={16} aria-hidden="true" />
         {t.signIn}
       </Link>
