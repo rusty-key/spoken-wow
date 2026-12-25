@@ -159,18 +159,22 @@ export function GamesStrip(): ReactNode {
   )
 }
 
+function SiteLink({ url, onOpen }: { url: string; onOpen: (url: string) => void }): ReactNode {
+  return (
+    <button type="button" className="link" onClick={() => onOpen(url)}>
+      {url.replace('https://', '')}
+    </button>
+  )
+}
+
 export function AnnouncementBanner({ onOpen, onClose }: { onOpen: (url: string) => void; onClose: () => void }): ReactNode {
   return (
     <div className="banner banner-info banner-action banner-closable" role="status">
       <span>
         {S.banners.listen}{' '}
-        <button type="button" className="link" onClick={() => onOpen(LISTEN_URL)}>
-          {LISTEN_URL.replace('https://', '')}
-        </button>
+        <SiteLink url={LISTEN_URL} onOpen={onOpen} />
         {S.banners.offer}{' '}
-        <button type="button" className="link" onClick={() => onOpen(OFFER_URL)}>
-          {OFFER_URL.replace('https://', '')}
-        </button>
+        <SiteLink url={OFFER_URL} onOpen={onOpen} />
       </span>
       <button type="button" className="icon-btn icon-btn-sm banner-close" aria-label={S.common.dismiss} title={S.common.dismiss} onClick={onClose}>
         <IconX size={14} />

@@ -87,7 +87,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
         <a className="bn-skip" href="#main">
           {t.skip}
         </a>
-        <ListenBar text={t.listenBar.text} cta={t.listenBar.cta} offer={t.listenBar.offer} close={t.listenBar.close} />
+        <ListenBar {...t.listenBar} />
         <LandingHeader t={t} home />
 
         <main id="main" tabIndex={-1}>

@@ -1,7 +1,7 @@
 setfenv(1, SpokenEnv)
 
--- A chat line inviting English-voice players to rate upcoming voices on the site or offer their own,
--- at every load until Hide Voice Feedback Invitation is on, and again on /sp feedback.
+-- Invites English-voice players to rate upcoming voices or send their own, at every load until
+-- the setting hides it.
 
 Feedback = {
     -- Seconds after entering the world: the login burst of addon messages would bury it.

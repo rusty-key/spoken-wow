@@ -38,7 +38,7 @@ export default async function BackstageLayout({
         </>
       )}
       <div className={face ? `ui-cjk-${face.toLowerCase()}` : undefined}>
-        <ListenBar text={bar.listenBar.text} cta={bar.listenBar.cta} offer={bar.listenBar.offer} close={bar.listenBar.close} />
+        <ListenBar {...bar.listenBar} />
         <header className="bn-theme bn-nav sn">
           <div className="bn-wrap">
             <div className="sn-brand-group">

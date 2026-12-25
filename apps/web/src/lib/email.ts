@@ -86,6 +86,7 @@ export function sendFollowConfirmEmail(to: string, url: string): Promise<boolean
 export function sendVoicesChangedEmail(
   to: string,
   voices: { name: string; langName: string; listen: string }[],
+  offers: { langName: string; url: string }[],
   unsubscribe: string,
 ): Promise<boolean> {
   const lines = voices.map((voice) => `- ${voice.name} (${voice.langName}): ${voice.listen}`);
@@ -98,7 +99,7 @@ export function sendVoicesChangedEmail(
       ...lines,
       "",
       "Designed a voice that fits better? Send us a sample:",
-      ...new Set(voices.map((voice) => `- ${voice.langName}: ${voice.listen}/offer`)),
+      ...offers.map((offer) => `- ${offer.langName}: ${offer.url}`),
       "",
       `Stop these emails: ${unsubscribe}`,
     ].join("\n"),

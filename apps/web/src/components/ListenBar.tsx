@@ -13,7 +13,7 @@ const CLOSED_KEY = "spoken.listenBar.closed";
  */
 const HIDE_IF_CLOSED = `try{if(localStorage.getItem(${JSON.stringify(CLOSED_KEY)}))document.currentScript.previousElementSibling.hidden=true}catch(e){}`;
 
-/** The call to vote on designed voices or offer one, above every page's bar but the Listen page's own. */
+/** Sits above every page's bar but the Listen page's own. */
 export default function ListenBar({ text, cta, offer, close }: { text: string; cta: string; offer: string; close: string }) {
   const [closed, setClosed] = useState(false);
 
