@@ -11,7 +11,7 @@ import { transcribe, type FishOptions } from "@/lib/voices/fish";
 import { decode, encodeFlac, encodeMp3, framesOf, patch, RATE, silencesOf, startsOf, wavOf } from "./audio";
 import { planPhrases, type Phrase, type Plan, type Replaced } from "./phrases";
 import type { InfillTake } from "./store";
-import { editsFor, joinAdjacent, placeholdersOf, spanOf, transcriptWith, wordsOf, type Edit, type Placeholder, type Reader, type Span } from "./words";
+import { classAlone, editsFor, joinAdjacent, placeholdersOf, spanOf, transcriptWith, wordsOf, type Edit, type Placeholder, type Reader, type Span } from "./words";
 
 /** Every request for one variant. A stuck one would hold its place in the key's limit. */
 const DEADLINE_MS = 90_000;
@@ -119,7 +119,8 @@ export async function makeVariant(
   const stopped = (reason: string) => ({ ok: false as const, failure: failure("bad-request", reason) });
   const { line, shown, wordTimes: times } = take;
   const placeholders = placeholdersOf(line.originalText, shown, line.playerGender);
-  const own = placeholders && phrase.placeholders.map((i) => placeholders[i]);
+  const inPhrase = placeholders && phrase.placeholders.map((i) => placeholders[i]);
+  const own = inPhrase && (reader.class && !reader.race ? classAlone(inPhrase) : inPhrase);
   const audio = await lineTake(line, BASE_LANG, take.version);
   const wanted = own && editsFor(shown, own, reader);
   if (!times || !own || !wanted || !audio) return stopped("The take no longer matches its line. Measure it again.");
