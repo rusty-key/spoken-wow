@@ -140,10 +140,11 @@ function familyOf(version: string): ClientFamily {
 const REPORTED_VERSION = /^\d(\.\d{1,3}){2}$/;
 
 /**
- * The version of `build` where it is one a Classic client reports, else null. Intake is public,
- * and a made-up version would be a row for good.
+ * The Classic client version a player sent a line from, else null. Intake is public, and a made-up
+ * version would be a row for good. The Wowhead import says Forever whatever page it read.
  */
-export function reportedVersion(build: string | null | undefined): string | null {
+export function playerVersion({ meta, build }: { meta: Record<string, string>; build: string }): string | null {
+  if (meta.from === "wowhead") return null;
   const { version } = clientOf(build);
   return version && REPORTED_VERSION.test(version) ? version : null;
 }

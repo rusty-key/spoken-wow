@@ -6,7 +6,7 @@
  *   * An NPC is also in every client a player sent it from (npc_client, migration 0181).
  *   * With neither, it is in the focus bin and in no single family.
  */
-import { CLIENT_FAMILIES, clientOf, EXTRACT_FAMILIES, reportedVersion, type ClientFamily } from "@/lib/contributions/client";
+import { CLIENT_FAMILIES, clientOf, EXTRACT_FAMILIES, playerVersion, type ClientFamily } from "@/lib/contributions/client";
 import type { Submission } from "@/lib/contributions/contributions";
 import { db } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
@@ -28,11 +28,9 @@ export async function recordNpcClients(
   // Retail is one client, with nothing to tell apart.
   if (game !== DEFAULT_GAME) return;
   const seen = new Map<string, NpcVersion>();
-  for (const { meta, build } of submissions) {
-    // The import says Forever whatever page it read.
-    if (meta.from === "wowhead") continue;
-    const { npcKind, npcId } = observedFrom(meta);
-    const version = reportedVersion(build);
+  for (const submission of submissions) {
+    const { npcKind, npcId } = observedFrom(submission.meta);
+    const version = playerVersion(submission);
     if (npcKind && npcId !== null && version) {
       seen.set(`${resolutionKey(npcKind, npcId)}|${version}`, { npcKind, npcId, version });
     }
