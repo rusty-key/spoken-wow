@@ -263,7 +263,7 @@ export function createMockApi(): ManagerApi {
   const platform = platformParam === 'darwin' || platformParam === 'linux' ? platformParam : 'win32'
 
   // ?missing=forever,era,anniversary,retail: those games were not found by the scan.
-  const missing = (q.get('missing') ?? '').split(',').map((m) => ({ forever: 'forever', era: 'classic_era', anniversary: 'anniversary', retail: 'retail' })[m.trim()] ?? m.trim())
+  const missing = (q.get('missing') ?? '').split(',').map((m) => ({ forever: 'forever', era: 'classic_era', anniversary: 'anniversary' })[m.trim()] ?? m.trim())
   let games: GameInstall[] = empty
     ? []
     : [

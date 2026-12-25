@@ -3,7 +3,7 @@ import type { CommunityPack, Section } from '@shared/types'
 import { supportsGame } from '@shared/clients'
 import { LANGUAGES } from '@shared/products'
 import { api } from '../api'
-import { statusOf } from '../catalog'
+import { installedIds, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { NoGame } from '../components/EmptyGames'
 import { IconAlert } from '../components/Icons'
@@ -53,7 +53,7 @@ export function CommunityPage(): ReactNode {
   const statuses = game ? state.statuses[game.id] : undefined
   // A pack no longer made for the game stays while it is installed there, so it can be removed.
   const packs = useMemo(() => {
-    const installed = new Set((statuses ?? []).filter((st) => st.state !== 'not-installed').map((st) => st.productId))
+    const installed = installedIds(statuses)
     return community.packs.filter((p) => !!game && (supportsGame(p, game.flavor) || installed.has(`community/${p.id}`)))
   }, [community.packs, game, statuses])
 

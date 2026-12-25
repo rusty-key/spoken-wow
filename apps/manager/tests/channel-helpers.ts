@@ -25,7 +25,6 @@ export interface PackSpec {
   requires?: string
   /** index-v2.json's team for the pack; none is a page pack's. */
   team?: { slug: string; name: string; official: boolean }
-  /** index-v2.json's games for the pack; none writes no list. */
   clients?: unknown
 }
 
@@ -99,4 +98,10 @@ export async function serveChannel(
     res.end(body)
   })
   return Object.assign(server, { base: `${server.url}/` })
+}
+
+/** A fetch whose GitHub API answers with `releases` and whose other requests go through. */
+export function githubFetch(releases: unknown[] = []): typeof fetch {
+  return (async (url: string, init?: RequestInit) =>
+    String(url).startsWith('https://api.github.com/') ? new Response(JSON.stringify(releases), { status: 200, headers: { 'content-type': 'application/json' } }) : fetch(url, init)) as unknown as typeof fetch
 }

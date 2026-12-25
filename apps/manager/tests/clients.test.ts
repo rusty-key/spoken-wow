@@ -5,16 +5,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_CLIENTS, readClients, supportsGame } from '../src/shared/clients'
-import { CHANNELS } from '../src/shared/api'
 import { productsFor, type ChannelListing } from '../src/shared/products'
-import { DEFAULT_SETTINGS, SUPPORTED_FLAVORS, type CommunityPack, type GameInstall, type JobProgress, type QuestsSide, type Snapshot } from '../src/shared/types'
+import { DEFAULT_SETTINGS, SUPPORTED_FLAVORS, type CommunityPack, type GameInstall, type QuestsSide, type Snapshot } from '../src/shared/types'
 import { parseIndexV2 } from '../src/main/packs-remote'
 import { ManagerService } from '../src/main/service'
 import { CommunityPage } from '../src/renderer/src/pages/CommunityPage'
 import { VoicePacksPage } from '../src/renderer/src/pages/VoicePacksPage'
 import { initial, StoreContext, type Actions, type State } from '../src/renderer/src/store'
-import { channelFixture, channelKeys, serveChannel, type PackSpec } from './channel-helpers'
-import { listDir, makeGame, makeGameFolders, tmpDir, toc, write, type TestServer } from './helpers'
+import { channelFixture, channelKeys, githubFetch, serveChannel, type PackSpec } from './channel-helpers'
+import { listDir, makeGame, tmpDir, toc, waitFor, write, type TestServer } from './helpers'
 
 let server: TestServer | null = null
 afterEach(async () => {
@@ -90,19 +89,12 @@ describe('a Retail install', () => {
     const sent: { channel: string; payload: unknown }[] = []
     const svc = new ManagerService({
       dataPath: tmpDir(), appVersion: '0.1.0', send: (channel, payload) => sent.push({ channel, payload }),
-      fetchImpl: (async (url: string, init?: RequestInit) => (String(url).startsWith('https://api.github.com/') ? new Response('[]', { status: 200 }) : fetch(url, init))) as unknown as typeof fetch,
+      fetchImpl: githubFetch(),
       autoPaths: [path.join(base, 'World of Warcraft')], isRunning: async () => false, backoffMs: 1, packsBaseUrl: s.base, packsPublicKey: keys.publicKey
     })
     await svc.init()
     await svc.refreshCatalog(true)
-    const finish = async (jobId: string): Promise<JobProgress> => {
-      for (let i = 0; i < 1000; i++) {
-        const last = sent.filter((e) => e.channel === CHANNELS.jobProgress).map((e) => e.payload as JobProgress).filter((p) => p.jobId === jobId).at(-1)
-        if (last && ['done', 'error', 'cancelled'].includes(last.phase)) return last
-        await new Promise((r) => setTimeout(r, 10))
-      }
-      throw new Error('timeout')
-    }
+    const finish = (jobId: string) => waitFor(sent, jobId)
     const voices = async (g: GameInstall) => (await svc.statuses(g.id)).filter((x) => x.productId !== 'spoken')
     return { svc, forever, retail, fx, finish, voices }
   }

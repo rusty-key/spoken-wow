@@ -15,6 +15,10 @@ export function statusOf(state: State, gameId: string, productId: string): Produ
   return state.statuses[gameId]?.find((s) => s.productId === productId)
 }
 
+export function installedIds(statuses: readonly ProductStatus[] | undefined): Set<string> {
+  return new Set((statuses ?? []).filter((s) => s.state !== 'not-installed').map((s) => s.productId))
+}
+
 /** The newest release for a product on a game: the status's, else the catalog's. None for a pack not made for the game. */
 export function latestOf(state: State, gameId: string, productId: string): ReleaseInfo | undefined {
   const game = state.games.find((g) => g.id === gameId)

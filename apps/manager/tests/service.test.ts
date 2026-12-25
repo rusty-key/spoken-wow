@@ -6,7 +6,7 @@ import type { Catalog, JobProgress } from '../src/shared/types'
 import { describeFlavorFolder } from '../src/main/games'
 import { ManagerService, UPDATE_CHECK_MS } from '../src/main/service'
 import { loadSettings, loadState, saveState } from '../src/main/state'
-import { makeGame, makeGameFolders, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer } from './helpers'
+import { makeGame, makeGameFolders, serveBuffer, sha256, startServer, tmpDir, toc, waitFor, write, yazlZip, type TestServer } from './helpers'
 
 let server: TestServer | null = null
 afterEach(async () => {
@@ -66,22 +66,6 @@ async function setup(opts: { gate?: Promise<void> } = {}) {
   })
   await svc.init()
   return { svc, game, sent, data, githubCalls: () => githubCalls }
-}
-
-function waitFor(sent: { channel: string; payload: unknown }[], jobId: string): Promise<JobProgress> {
-  return new Promise((resolve, reject) => {
-    const started = Date.now()
-    const t = setInterval(() => {
-      const last = sent.filter((s) => s.channel === CHANNELS.jobProgress && (s.payload as JobProgress).jobId === jobId).map((s) => s.payload as JobProgress).at(-1)
-      if (last && ['done', 'error', 'cancelled'].includes(last.phase)) {
-        clearInterval(t)
-        resolve(last)
-      } else if (Date.now() - started > 10000) {
-        clearInterval(t)
-        reject(new Error('timeout'))
-      }
-    }, 10)
-  })
 }
 
 const jobsFor = (sent: { channel: string; payload: unknown }[], productId: string): JobProgress[] =>

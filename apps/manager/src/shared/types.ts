@@ -101,7 +101,7 @@ export interface Product {
   icon?: string
   /** The donation page of the team that released a voice pack, as the channel names it. */
   donation?: string
-  /** The games a voice pack is made for; read it through supportsGame, which knows what a missing list means. */
+  /** Read through supportsGame: a missing list does not mean every game. */
   clients?: readonly Flavor[]
 }
 
@@ -157,7 +157,7 @@ export interface CommunityPack {
   license?: string
   /** `2026-10-18`. */
   addedAt: string
-  /** The games it is made for; read it through supportsGame, which knows what a missing list means. */
+  /** Read through supportsGame: a missing list does not mean every game. */
   clients?: readonly Flavor[]
 }
 

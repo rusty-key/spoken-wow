@@ -624,11 +624,8 @@ export class ManagerService {
     const game = this.requireGame(gameId)
     const product = this.findProduct(productId)
     if (!product) throw new Error('Unknown product')
-    const refused = !isSupportedFlavor(game.flavor)
-      ? notSupportedMessage(game.flavorFolder)
-      : supportsGame(product, game.flavor)
-        ? null
-        : t('games.packNotForGame', { product: product.title, game: game.label })
+    const wrongGame = supportsGame(product, game.flavor) ? null : t('games.packNotForGame', { product: product.title, game: game.label })
+    const refused = isSupportedFlavor(game.flavor) ? wrongGame : notSupportedMessage(game.flavorFolder)
     const repair = options?.repair === true
     const wanted = repair ? undefined : options?.version
     const release = repair ? undefined : this.pickRelease(productId, wanted)

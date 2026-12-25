@@ -5,7 +5,7 @@ import { supportsGame } from '@shared/clients'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
 import { api } from '../api'
-import { inSequence, jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
+import { inSequence, installedIds, jobBusy, latestOf, releasesFor, statusOf } from '../catalog'
 import { RailTop } from '../components/Brand'
 import { useDismiss, Switch } from '../components/Controls'
 import { IconGear } from '../components/Icons'
@@ -33,13 +33,12 @@ export function VoicePacksPage(): ReactNode {
 
   const voices = useMemo(() => state.products.filter((p) => p.kind === 'voices'), [state.products])
   const releasedAnywhere = useMemo(() => voices.filter((p) => releasesFor(state.catalog, p.id, pre).length > 0), [voices, state.catalog, pre])
-  const flavor = game?.flavor
-  const releasedVoices = useMemo(() => releasedAnywhere.filter((p) => !!flavor && supportsGame(p, flavor)), [releasedAnywhere, flavor])
+  const releasedVoices = useMemo(() => releasedAnywhere.filter((p) => !!game && supportsGame(p, game.flavor)), [releasedAnywhere, game])
   const withRelease = useMemo(() => new Set(releasedVoices.map((p) => p.lang)), [releasedVoices])
   const gameStatuses = game ? state.statuses[game.id] : undefined
   // Installed packs with no release, a delisted team's among them: shown so they can be removed.
   const shelved = useMemo(() => {
-    const installed = new Set((gameStatuses ?? []).filter((st) => st.state !== 'not-installed').map((st) => st.productId))
+    const installed = installedIds(gameStatuses)
     const released = new Set(releasedVoices.map((p) => p.id))
     return voices.filter((p) => installed.has(p.id) && !released.has(p.id))
   }, [gameStatuses, releasedVoices, voices])

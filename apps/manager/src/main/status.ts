@@ -49,8 +49,7 @@ export async function computeStatuses(
   const inCheckout = await isLinkedCheckout(game.addOnsPath)
   for (const product of products) {
     const record = getRecord(state, game.id, product.id)
-    // A pack not made for this game is not offered here. One the manager itself put here, from when its entry still
-    // named the game, stays listed without a release, so it can be removed.
+    // A pack the manager put here before its entry stopped naming this game stays listed, so it can be removed.
     const supported = supportsGame(product, game.flavor)
     if (!supported && !record) continue
     const hasReleases = supported && (catalog.releases[product.id]?.length ?? 0) > 0
