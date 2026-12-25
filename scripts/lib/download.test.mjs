@@ -88,3 +88,20 @@ test("waits at most 30 seconds whatever Retry-After asks", async () => {
   assert.equal(await res.text(), "ok");
   assert.deepEqual(waits, [30_000]);
 });
+
+test("a connection dropped partway through the body is retried", async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    if (++calls > 1) return new Response("clip");
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("cl"));
+        controller.error(new TypeError("terminated", { cause: new Error("read ECONNRESET") }));
+      },
+    });
+    return new Response(body);
+  };
+  const res = await fetchRetrying("u", fetchImpl, async () => {});
+  assert.equal(await res.text(), "clip");
+  assert.equal(calls, 2);
+});

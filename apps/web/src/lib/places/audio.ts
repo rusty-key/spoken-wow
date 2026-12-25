@@ -2,9 +2,10 @@
 
 import "server-only";
 
+import type { Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 
-import { baseCatalogue } from "./catalogue";
+import { gameCatalogue } from "./catalogue";
 
 /** Store-relative, e.g. '1411/razor-hill.mp3'. Also the /api/places/audio/ route path. */
 export function audioRelPath(file: string): string {
@@ -23,11 +24,11 @@ export function audioRelPath(file: string): string {
 // step with a corpus that changes, for a Set built in a millisecond from a list already in
 // memory. The zones site kept one, and it was one more cache its by-hand invalidation had
 // to remember.
-export async function addressableFiles(): Promise<Set<string>> {
-  return new Set((await baseCatalogue(BASE_LANG)).map((entry) => audioRelPath(entry.file)));
+export async function addressableFiles(game: Game): Promise<Set<string>> {
+  return new Set((await gameCatalogue(game, BASE_LANG)).map((entry) => audioRelPath(entry.file)));
 }
 
-export async function isAddressable(relPath: string, ): Promise<boolean> {
-  return (await addressableFiles()).has(relPath);
+export async function isAddressable(game: Game, relPath: string): Promise<boolean> {
+  return (await addressableFiles(game)).has(relPath);
 }
 

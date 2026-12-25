@@ -240,17 +240,23 @@ function Transcript:IsSpeaking(progress)
     return self.hasStarted and self:AudioElapsed() >= 0 and progress ~= nil and progress < 1
 end
 
---- The word being read at progress, as ActiveSegment finds it but without the layout, so it
---- answers while the captions are hidden and not laid out.
-function Transcript:WordAt(progress)
-    local words = self.words
-    if not progress or not words or #words == 0 then return nil end
-    local target, low, high = progress * self.totalWeight, 1, #words
+-- The index in `spans` of the one being read at `progress`. Nil before the first starts: a recording
+-- can read a book's title first, which the captions do not show.
+local function IndexAt(spans, progress, totalWeight)
+    if not progress or not spans or #spans == 0 then return nil end
+    local target, low, high = progress * totalWeight, 1, #spans
+    if target < spans[1].start then return nil end
     while low < high do
         local mid = math.floor((low + high) / 2)
-        if words[mid].finish <= target then low = mid + 1 else high = mid end
+        if spans[mid].finish <= target then low = mid + 1 else high = mid end
     end
     return low
+end
+
+--- The word being read at progress, without the layout, so it answers while the captions are
+--- hidden and not laid out.
+function Transcript:WordAt(progress)
+    return IndexAt(self.words, progress, self.totalWeight)
 end
 
 function Transcript:SetClip(clip)
@@ -562,14 +568,8 @@ function Transcript:CanGlide()
 end
 
 function Transcript:ActiveSegment(progress)
-    if not progress or not self.segments or #self.segments == 0 then return nil end
-    local target = progress * self.totalWeight
-    local low, high = 1, #self.segments
-    while low < high do
-        local mid = math.floor((low + high) / 2)
-        if self.segments[mid].finish <= target then low = mid + 1 else high = mid end
-    end
-    return self.segments[low]
+    local index = IndexAt(self.segments, progress, self.totalWeight)
+    return index and self.segments[index]
 end
 
 function Transcript:Render()
@@ -614,7 +614,8 @@ function Transcript:Render()
     -- Only with a length to time it by: a clip with none shows its whole line, as before.
     if cfg.Typewriter and progress then
         if inSpeech then
-            typedTo = self.activeWord
+            -- 0, not nil, before the first word starts: nil shows the whole line.
+            typedTo = self.activeWord or 0
             -- By letter, the piece being read is typed only as far as the voice has got.
             if cfg.TypewriterBy ~= "word" and segment then
                 typedPiece = segment.index

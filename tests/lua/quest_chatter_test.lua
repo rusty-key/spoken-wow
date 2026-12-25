@@ -259,6 +259,56 @@ stub.SetLocale("deDE")
 Say("Eine ganz andere Zeile.", LONE_GUID)
 Expect("on a client in another language not even an NPC with a single line is told: it says more than it", Keys(), "")
 
+---------------------------------------------------------------- muted
+local realUnitGUID, realUnitExists = _G.UnitGUID, _G.UnitExists
+local function HistoryButton(label)
+    _G.SpokenEnv.History:Show()
+    for _, button in ipairs(_G.SpokenEnv.History.rows[1].buttons) do
+        if button:IsShown() and button:GetText() == label then return button end
+    end
+end
+Reset()
+Say("I sense evil brewing. . . .", SPEAKER_GUID)
+local muteLine = HistoryButton(VO.L.HISTORY_MUTE_LINE)
+Expect("Playback History offers to mute a chat line", muteLine ~= nil, true)
+H.Quiet(function() muteLine:GetScript("OnClick")(muteLine) end)
+Expect("...which stops it", Spoken:GetCurrent(), nil)
+Expect("...and offers to unmute it", HistoryButton(VO.L.HISTORY_UNMUTE_LINE) ~= nil, true)
+stub.Advance(121)
+for i = #queued, 1, -1 do queued[i] = nil end
+Say("I sense evil brewing. . . .", SPEAKER_GUID)
+Expect("a muted line stays silent", Keys(), "")
+Say("Welcome, Tester!", SPEAKER_GUID)
+Expect("...and the NPC's other lines play", Keys(), "chat-102")
+Expect("the mute is the line's, not the speaker's", VO.Addon:IsChatterMuted(LONE, 101), true)
+VO.Chatter:OnChat("CHAT_MSG_MONSTER_SAY", "I sense evil brewing. . . .", "Madame Test", SPEAKER_GUID, true)
+Expect("/spq chatter still replays a muted line", Keys(), "chat-102, chat-101")
+VO.Addon:ForgetMutes()
+
+Reset()
+Say("I sense evil brewing. . . .", nil)
+local muteNPC = HistoryButton(VO.L.HISTORY_MUTE_NPC)
+H.Quiet(function() muteNPC:GetScript("OnClick")(muteNPC) end)
+Reset()
+Say("Welcome, Tester!", nil)
+Expect("Mute NPC silences all their lines, heard with no GUID", Keys(), "")
+Expect("...under the key a greeting's mute has", VO.Addon:IsNPCMuted(SPEAKER_GUID), true)
+Say("Only line.", LONE_GUID)
+Expect("...and nobody else's", Keys(), "chat-110")
+VO.Addon:ForgetMutes()
+
+local spawn = "Creature-0-5250-0-1-600-0000000007"
+_G.UnitExists = function(unit) return unit == "target" end
+_G.UnitGUID = function(unit) return unit == "target" and spawn or realUnitGUID(unit) end
+H.Quiet(function() VO.Addon:ToggleTargetMuted() end)
+Expect("/spq mute mutes the target", VO.Addon:MutedNPCs()[SPEAKER] ~= nil, true)
+H.Quiet(function() VO.Addon:ToggleTargetMuted() end)
+Expect("...and again unmutes it", VO.Addon:MutedNPCs()[SPEAKER], nil)
+_G.UnitExists = function() return false end
+H.Quiet(function() VO.Addon:ToggleTargetMuted() end)
+Expect("...and with no target mutes nobody", next(VO.Addon:MutedNPCs()), nil)
+_G.UnitGUID, _G.UnitExists = realUnitGUID, realUnitExists
+
 ---------------------------------------------------------------- /spq chatter
 Reset()
 local printed = {}

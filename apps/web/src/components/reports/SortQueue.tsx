@@ -23,6 +23,7 @@ import QuestsPlayer from "@/components/Player";
 import TakeSelector from "@/components/TakeSelector";
 import { PageTextDialog } from "@/components/readables/PageTextDialog";
 import { Player as ReadablesPlayer } from "@/components/readables/Player";
+import InfillLink from "@/components/reports/InfillLink";
 import { ReportContextNote } from "@/components/reports/ReportContextFacts";
 import ReportContribution from "@/components/reports/ReportContribution";
 import type { PackVersions } from "@/lib/reports/context";
@@ -31,7 +32,7 @@ import { LoreDialog } from "@/components/places/LoreDialog";
 import { Player as PlacesPlayer } from "@/components/places/Player";
 import type { ResultLine as BookLine } from "@/lib/readables/search";
 import { isTypingTarget } from "@/lib/keyboard";
-import { withLang, type Lang } from "@/lib/lang";
+import { withLang, type Lang, type Place } from "@/lib/lang";
 import { explorerHref } from "@/lib/links";
 import { resolveReport } from "@/lib/reports/client";
 import { detailOf, fileOf, regenerateLine, searchPath, type SourceLine } from "@/lib/reports/detail";
@@ -76,8 +77,8 @@ function ago(at: string): string {
 }
 
 /** Resolving a report already resolved is allowed, which is what lets Previous change an answer. */
-async function failedToSet(reports: Report[], status: Status): Promise<number> {
-  const results = await Promise.all(reports.map((report) => resolveReport(report.id, status)));
+async function failedToSet(place: Place, reports: Report[], status: Status): Promise<number> {
+  const results = await Promise.all(reports.map((report) => resolveReport(place, report.id, status)));
   return results.filter((report) => report === null).length;
 }
 
@@ -221,14 +222,14 @@ export default function SortQueue({
   }
 
   async function resolve(current: ReportGroup, status: Exclude<Status, "open">): Promise<string | null> {
-    const failed = await failedToSet(current.reports, status);
+    const failed = await failedToSet(place, current.reports, status);
     return failed ? fill(t.reports.didntSave, { failed, total: current.reports.length }) : null;
   }
 
   async function skip(current: ReportGroup): Promise<string | null> {
     // A line answered earlier is reopened first: only open reports can be skipped, and a
     // skipped line is one still waiting for somebody.
-    if (answer && (await failedToSet(current.reports, "open"))) return t.reports.reopenFailed;
+    if (answer && (await failedToSet(place, current.reports, "open"))) return t.reports.reopenFailed;
     const response = await fetch(withLang(place, "/api/reports/skip"), {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -796,6 +797,7 @@ function ReportPreview({
         {canContribute && report.source !== "places" && report.source !== "bosses" && report.context?.text?.trim() ? (
           <ReportContribution report={report} onFixed={onFixed} />
         ) : null}
+        <InfillLink report={report} />
       </ReportContextNote>
     </article>
   );

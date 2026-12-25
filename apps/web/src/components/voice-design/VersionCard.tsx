@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Drama, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Blend, Check, ChevronDown, ChevronRight, Dices, Drama, Eye, GitCompare, Loader2, MoreHorizontal, Pencil, RefreshCw, Save, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, UserCheck, Wand2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,20 +10,23 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { cn } from "@/lib/utils";
 import { isPicked, isRevisable, nextStep } from "@/lib/voice-design/groups";
-import { designName, recommendedPreview } from "@/lib/voice-design/limits";
+import { designName, PREVIEWS_PER_DESIGN, recommendedPreview } from "@/lib/voice-design/limits";
 import type { JudgedDifference } from "@/lib/voice-design/difference";
 import type { Against } from "@/lib/voice-design/judging";
 import {
   heldSampleMarks,
+  isTheme,
   JUDGE_KEY,
   JUDGE_NAME,
   JUDGES,
   noteKey,
+  pickedThemes,
   type ClipMark,
   type Design,
   type DirectedTake,
   type DirectionTarget,
   type Judge,
+  type LiveSample,
   type Measures,
   type Observation,
 } from "@/lib/voice-design/types";
@@ -37,6 +40,7 @@ import InlineConfirm from "./InlineConfirm";
 import FeedbackResults, { verdictLabels } from "./FeedbackResults";
 import PlayButton, { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
+import { errorText, useActivity } from "./activity";
 import { designAndRemixFrom, designAudioUrl, designFrom, remixFrom, requestRevision, send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import SampleSettingsDialog from "./SampleSettingsDialog";
@@ -49,7 +53,7 @@ async function stage<T>(step: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (err) {
-    throw new Error(`${step} failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`${step} failed: ${errorText(err)}`);
   }
 }
 const one = (value: number) => value.toFixed(1);
@@ -122,7 +126,7 @@ function Marks({ line, value, onChange, disabled }: { line: number; value: ClipM
 function DifferenceButton({ title, working, disabled, onClick }: { title: string; working: boolean; disabled: boolean; onClick: () => void }) {
   const t = useUiText().voiceDesign;
   return (
-    <button type="button" className="bs-btn" title={title} disabled={disabled} onClick={onClick}>
+    <button type="button" className="bs-btn bs-btn-text" title={title} disabled={disabled} onClick={onClick}>
       {working ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <GitCompare size={14} aria-hidden="true" />}
       {t.difference}
     </button>
@@ -137,8 +141,10 @@ const keepFix = (seen: DraftObservation, fix: number, keep: boolean): DraftObser
   return { ...seen, skipped: keep ? skipped : [...skipped, fix] };
 };
 
+const keptFixes = ({ skipped, fixes }: Pick<DraftObservation, "skipped" | "fixes">) => fixes?.filter((_, index) => !skipped?.includes(index)) ?? [];
+
 const toSend = ({ skipped, fixes, ...seen }: DraftObservation): Observation => {
-  const kept = fixes?.filter((_, index) => !skipped?.includes(index)) ?? [];
+  const kept = keptFixes({ skipped, fixes });
   return kept.length ? { ...seen, fixes: kept, adopted: true } : seen;
 };
 
@@ -218,25 +224,23 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const takes = design.samples.map((sample) => sample.sha256);
   const referenceTake = design.referenceSample?.sha256;
   const [marksFor, setMarksFor] = useState({ review: last?.id, takes, referenceTake });
-  // Each judge's answer, by sample position; lines voiced again are other takes, so they go too.
-  const [differences, setDifferences] = useState<Record<number, Partial<Record<Judge, Answer>>>>({});
+  // By position, with the takes compared: a late answer, or one about another take, would read as one about the takes shown.
+  const [differences, setDifferences] = useState<Record<number, { step: string; answers: Partial<Record<Judge, Answer>> }>>({});
   // Kept with the take they describe: the reference text voiced again leaves them behind.
   const [referenceDifference, setReferenceDifference] = useState<{ sha256: string; answers: Partial<Record<Judge, Answer>> } | null>(null);
   const [observations, setObservations] = useState<DraftObservation[]>([]);
-  // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to live.
+  // The take each sample line is compared with, by `position:lineId` so a line voiced as another falls back to its default.
   const [against, setAgainst] = useState<Record<string, number | null>>({});
   const takeKey = (sample: { position: number; lineId: string }) => `${sample.position}:${sample.lineId}`;
   if (marksFor.review !== last?.id || marksFor.takes.join() !== takes.join() || marksFor.referenceTake !== referenceTake) {
     setMarksFor({ review: last?.id, takes, referenceTake });
     if (marksFor.review === last?.id) {
-      // Lines voiced again: what was marked and compared on the lines left as they were still holds.
+      // Lines voiced again: what was marked on the lines left as they were still holds.
       const kept = new Set(takes.flatMap((sha, position) => (marksFor.takes[position] === sha ? [position] : [])));
       const keeps = (key: string) => !key.startsWith("sample:") || kept.has(Number(key.slice("sample:".length)));
       setClips(Object.fromEntries(Object.entries(clips).filter(([key]) => keeps(key))));
-      setDifferences(Object.fromEntries(Object.entries(differences).filter(([position]) => kept.has(Number(position)))));
     } else {
       setClips(currentMarks(design));
-      setDifferences({});
     }
     // Observations describe the takes compared, so any take voiced again clears them.
     setObservations([]);
@@ -251,7 +255,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const [removing, setRemoving] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linesMenuOpen, setLinesMenuOpen] = useState(false);
-  const [direction, setDirection] = useState("");
+  const [direction, setDirection] = useState(slot.direction);
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [lineMenu, setLineMenu] = useState<number | null>(null);
   const [directing, setDirecting] = useState<DirectionTarget | null>(null);
@@ -272,15 +276,24 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
     // Read once per card: later changes are this tab's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Only notes and themes still listed: one hidden or summarised away since it was ticked has no box left to untick.
+  const pickedPlayers = design.showings.flatMap((showing) =>
+    showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
+  );
+  const pickedThemeIndexes = pickedThemes(design.feedbackSummary, picked);
   const saved = currentMarks(design);
   const changedMarks = [...new Set([...Object.keys(saved), ...Object.keys(clips)])].filter((key) => saved[key] !== clips[key]).length;
   const unsaved = [
     changedMarks > 0 ? fill(t.unsavedMarks, { n: changedMarks }) : null,
-    picked.size > 0 ? fill(t.unsavedPicked, { n: picked.size }) : null,
+    pickedPlayers.length > 0 ? fill(t.unsavedPicked, { n: pickedPlayers.length }) : null,
+    pickedThemeIndexes.length > 0 ? fill(t.unsavedThemes, { n: pickedThemeIndexes.length }) : null,
     observations.length > 0 ? fill(t.unsavedObservations, { n: observations.length }) : null,
     note.trim() ? t.unsavedNote : null,
   ].filter((part) => part !== null);
   const pending = unsaved.length > 0;
+  // Needs work must say what to change. An observation says it only once a fix is kept; alone it describes the take.
+  const hasReason =
+    note.trim() !== "" || pickedPlayers.length > 0 || pickedThemeIndexes.length > 0 || observations.some((seen) => keptFixes(seen).length > 0);
   // Only what the verdict has not taken yet is kept, so a given verdict leaves nothing behind.
   useEffect(() => {
     if (draftLoaded) keepStored(session, draftKey, pending ? { for: draftFor, note, clips, picked: [...picked], observations } : null);
@@ -299,28 +312,36 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   const again = design.samples.length > 0;
   const SampleIcon = busy === "sample" ? Loader2 : again ? RefreshCw : AudioLines;
 
-  /** One action at a time per card, its failure said on the card. */
-  async function run(what: string, work: () => Promise<void>): Promise<boolean> {
+  const { track, start } = useActivity();
+  /**
+   * One action at a time per card, its failure said on the card. Only a long action gets a `label`:
+   * a toast for a click that finishes at once is noise.
+   */
+  async function run(what: string, work: () => Promise<void>, label?: string): Promise<boolean> {
     setBusy(what);
     setError(null);
     try {
-      await work();
+      await (label === undefined ? work() : track({ label, slots: [slot.name] }, work));
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       return false;
     } finally {
       setBusy(null);
     }
   }
 
-  const act = (what: string, url: string, init: { method?: string; body?: unknown } = {}) =>
-    run(what, async () => {
-      const { design, live } = await send<{ design: Design; live?: Record<string, string> }>(withLang(place, url), init);
-      updateDesign(design, live);
-    });
+  const act = (what: string, url: string, init: { method?: string; body?: unknown } = {}, label?: string) =>
+    run(
+      what,
+      async () => {
+        const { design, live } = await send<{ design: Design; live?: Record<string, LiveSample> }>(withLang(place, url), init);
+        updateDesign(design, live);
+      },
+      label,
+    );
 
-  const save = (index: number) => act(`save-${index}`, `/api/voices/design/${design.id}/voice`, { body: { preview: index } });
+  const save = (index: number) => act(`save-${index}`, `/api/voices/design/${design.id}/voice`, { body: { preview: index } }, t.saveAsVoice);
 
   const saveButton = (index: number, primary: boolean, onClick: () => void) => (
     <button
@@ -342,22 +363,26 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
       pointSlot(slot.name, design.voiceId!);
     });
 
-  const directed = direction.trim() ? { direction: direction.trim() } : {};
+  // Always sent, empty too: it stands in for the slot's accent, so clearing it is heard clean.
+  const directed = { direction: direction.trim() };
   const lineCost = (text: string) => fill(t.lineCost, { credits: Math.max(1, Math.round(text.length * rate)), model });
   const voice = (lines: "same" | "other", position?: number) =>
-    act(position === undefined ? "sample" : `sample-${position}-${lines}`, `/api/voices/design/${design.id}/samples`, {
-      body: { lines, position, ...directed },
-    });
+    act(
+      position === undefined ? "sample" : `sample-${position}-${lines}`,
+      `/api/voices/design/${design.id}/samples`,
+      { body: { lines, position, ...directed } },
+      position !== undefined ? t.resampleLine : again ? t.resample : t.sample,
+    );
   const voicesLines = can && hasVoice && holds;
   // The take's own text once voiced: it carries the accent tag and direction that are charged for.
   const reference = design.referenceSample?.text ?? slot.referenceText;
   const voiceReference = () =>
-    act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: directed });
+    act("reference", `/api/voices/design/${design.id}/reference-sample`, { body: directed }, t.referenceVoice);
 
   const directionsButton = (target: DirectionTarget) => (
     <button
       type="button"
-      className="bs-btn"
+      className="bs-btn bs-btn-text"
       aria-expanded={directing === target}
       title={t.directionsTitle}
       disabled={busy !== null}
@@ -396,41 +421,72 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * The finding goes in as an observation of how the version sounds, never as the note: "slower"
    * observed means the reviewer likely wants faster. Its opposite joins the note, to edit, as the wish.
    */
-  const addToReview = (difference: JudgedDifference, against: Against | null, position?: number) => {
-    const fixes = difference.fixes?.length ? { fixes: difference.fixes } : {};
-    setObservations((current) =>
-      current.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position)
-        ? current
-        : [...current, { by: difference.by, note: difference.note, ...fixes, ...(against === null ? {} : { against }), ...(position === undefined ? {} : { position }) }],
+  const addToReview = (differences: JudgedDifference[], against: Against | null, position?: number) => {
+    // Adding again after a retried judge answers must not repeat the findings and wishes already in.
+    const fresh = differences.filter(
+      (difference) => !observations.some((seen) => seen.by === difference.by && seen.note === difference.note && seen.against === (against ?? undefined) && seen.position === position),
     );
-    if (difference.wish) setNote((current) => (current.trim() ? `${current.trim()}; ${difference.wish}` : difference.wish));
+    if (fresh.length === 0) return;
+    setObservations((current) => [
+      ...current,
+      ...fresh.map((difference) => ({
+        by: difference.by,
+        note: difference.note,
+        ...(difference.fixes.length ? { fixes: difference.fixes } : {}),
+        ...(against === null ? {} : { against }),
+        ...(position === undefined ? {} : { position }),
+      })),
+    ]);
+    const wishes = fresh.map((difference) => difference.wish).filter(Boolean);
+    if (wishes.length) setNote((current) => [current.trim(), ...wishes].filter(Boolean).join("; "));
   };
 
   // Every judge the viewer has a key for, side by side; one failing leaves the other's answer.
   const judges = JUDGES.filter((judge) => keys[JUDGE_KEY[judge]]);
-  const askJudges = (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) =>
-    run(step, async () => {
-      await Promise.all(
+  // Not under `busy`: the judges can take minutes, and the verdict and voicing need not wait for them.
+  const [comparing, setComparing] = useState<ReadonlySet<string>>(new Set());
+  const askJudges = async (step: string, body: Record<string, unknown>, keep: (by: Judge, answer: Answer) => void) => {
+    setComparing((current) => new Set(current).add(step));
+    setError(null);
+    try {
+      const job = start({ label: t.difference, slots: [slot.name] });
+      const answers = await Promise.all(
         judges.map(async (by) => {
           let answer: Answer;
           try {
             answer = await send<{ difference: JudgedDifference }>(withLang(place, `/api/voices/design/${design.id}/difference`), { body: { ...body, by } });
           } catch (err) {
-            answer = { error: `${JUDGE_NAME[by]}: ${err instanceof Error ? err.message : String(err)}` };
+            answer = { error: `${JUDGE_NAME[by]}: ${errorText(err)}` };
           }
           keep(by, answer);
+          return answer;
         }),
       );
-    });
-  const compare = (position: number, take: number | null) => {
-    setDifferences((current) => ({ ...current, [position]: {} }));
-    return askJudges(`difference-${position}`, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
-      setDifferences((current) => ({ ...current, [position]: { ...current[position], [by]: answer } })),
+      const failed = answers.flatMap((answer) => ("error" in answer ? [answer.error] : []));
+      job.end(failed.length > 0 && failed.length === answers.length ? failed.join("\n") : undefined);
+    } finally {
+      setComparing((current) => {
+        const next = new Set(current);
+        next.delete(step);
+        return next;
+      });
+    }
+  };
+  const asking = (): Partial<Record<Judge, Answer>> => Object.fromEntries(judges.map((judge) => [judge, { pending: true }]));
+  const compareStep = (position: number, sha256: string, take: number | null) => `difference-${position}|${sha256}|${take ?? "live"}`;
+  const referenceStep = (sha256: string) => `difference-reference|${sha256}`;
+  const compare = (position: number, sha256: string, take: number | null) => {
+    const step = compareStep(position, sha256, take);
+    setDifferences((current) => ({ ...current, [position]: { step, answers: asking() } }));
+    return askJudges(step, { position, ...(take === null ? {} : { take }) }, (by, answer) =>
+      setDifferences((current) =>
+        current[position]?.step === step ? { ...current, [position]: { step, answers: { ...current[position].answers, [by]: answer } } } : current,
+      ),
     );
   };
   const compareReference = (sha256: string) => {
-    setReferenceDifference({ sha256, answers: {} });
-    return askJudges("difference-reference", { reference: true }, (by, answer) =>
+    setReferenceDifference({ sha256, answers: asking() });
+    return askJudges(referenceStep(sha256), { reference: true }, (by, answer) =>
       setReferenceDifference((current) => (current?.sha256 === sha256 ? { sha256, answers: { ...current.answers, [by]: answer } } : current)),
     );
   };
@@ -454,9 +510,9 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
 
   const revisable = isRevisable(design);
   const revision = () => requestRevision(place, design, fill(t.geminiRevision, { v: tag }));
-  const revise = () => run("revise", async () => setDraft(slot.name, await revision()));
+  const revise = () => run("revise", async () => setDraft(slot.name, await revision()), t.revise);
   // Only the holder can remix: the voice is in their account and the call spends from their key.
-  const remixable = hasVoice && holds && !fromAccount;
+  const remixable = hasVoice && holds;
   const remixDraft = (from: Partial<Draft>) => ({
     prompt: design.prompt,
     previewText: design.previewText,
@@ -469,20 +525,41 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
    * Gemini's revision, then straight to Voice Design or Voice Remix. If that second call fails, the
    * paid-for draft waits in the form; if it succeeds, a draft left open would revise the old version.
    */
-  const fromReview = <D extends Draft>(what: string, step: string, toDraft: (revised: Draft) => D, make: (draft: D) => Promise<Design[]>) =>
-    run(what, async () => {
-      const draft = toDraft(await stage("Gemini revision", revision));
-      try {
-        updateDesign(await stage(step, () => make(draft)));
-        setDraft(slot.name, null);
-      } catch (err) {
-        setDraft(slot.name, draft);
-        throw err;
-      }
-    });
-  const generate = () => fromReview("generate", "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
-  const remixFromReview = () => fromReview("remix", "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
-  const bothFromReview = () => fromReview("both", "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
+  const fromReview = <D extends Draft>(what: string, label: string, step: string, toDraft: (revised: Draft) => D, make: (draft: D) => Promise<Design[]>) =>
+    run(
+      what,
+      async () => {
+        const draft = toDraft(await stage("Revision", revision));
+        try {
+          updateDesign(await stage(step, () => make(draft)));
+          setDraft(slot.name, null);
+        } catch (err) {
+          setDraft(slot.name, draft);
+          throw err;
+        }
+      },
+      label,
+    );
+  const generate = () => fromReview("generate", t.generate, "Voice Design", (draft) => draft, (draft) => designFrom(place, slot.name, draft));
+  const remixFromReview = () => fromReview("remix", t.remix, "Voice Remix", remixDraft, (draft) => remixFrom(place, draft, remixSettings));
+  const bothFromReview = () =>
+    fromReview("both", t.both, "Voice Design and Voice Remix", remixDraft, (draft) => designAndRemixFrom(place, draft, remixSettings));
+  // What Gemini heard is left behind: it described the review this version came from, not the new one.
+  const reroll = () =>
+    run(
+      "reroll",
+      async () =>
+        updateDesign(
+          await designFrom(place, slot.name, {
+            prompt: design.prompt,
+            previewText: design.previewText,
+            analysisId: design.analysisId,
+            archetype: typeof design.analysis?.archetype === "string" ? design.analysis.archetype : undefined,
+            from: tag,
+          }),
+        ),
+      t.reroll,
+    );
   const remixStart = typeof design.analysis?.remix_from === "number" ? design.analysis.remix_from : null;
   const previewName = (index: number) =>
     remixStart !== null && index >= remixStart ? fill(t.remixPreviewN, { n: index - remixStart + 1 }) : fill(t.previewN, { n: index + 1 });
@@ -526,7 +603,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
   return (
     <section className="vd-version" aria-label={fill(t.versionLabel, { slot: slot.name, v: design.version })}>
       <span className="sr-only" role="status">
-        {busy ? t.busyStatus : ""}
+        {busy || comparing.size > 0 ? t.busyStatus : ""}
       </span>
       <header className={cn("vd-version-head", folded && "vd-version-head-fold", !open && "vd-version-head-closed")} onClick={folded ? () => setOpen(!open) : undefined}>
         {folded ? (
@@ -604,7 +681,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     >
                       {t.liveTake}
                     </PlayButton>
-                    <span className="vd-muted">{previewLine.npcName}</span>
+                    <span className="vd-muted vd-clip-wide">{previewLine.npcName}</span>
                   </li>
                 ) : null}
                 {design.previews.map((preview, index) => (
@@ -614,37 +691,55 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     >
                       {previewName(index)}
                     </PlayButton>
-                    {!can ? null : !hasVoice ? (
-                      saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
-                    ) : holds && design.chosenPreview !== index ? (
-                      <InlineConfirm
-                        question={fill(t.replaceConfirm, { n: index + 1 })}
-                        label={t.replaceVoice}
-                        open={confirmReplace === index}
-                        working={busy === `save-${index}`}
-                        disabled={busy !== null}
-                        onCancel={() => setConfirmReplace(null)}
-                        onConfirm={async () => {
-                          await save(index);
-                          setConfirmReplace(null);
-                        }}
-                        trigger={saveButton(index, false, () => setConfirmReplace(index))}
-                      />
-                    ) : null}
-                    {recommended === index && design.previews.length > 1 ? (
-                      <span className="vd-tag" title={t.recommendedTitle}>
-                        {t.recommended}
-                      </span>
-                    ) : null}
-                    {design.chosenPreview === index && hasVoice ? (
-                      <span className="vd-tag vd-tag-state" title={t.savedTitle}>
-                        {t.saved}
-                      </span>
-                    ) : null}
+                    <span className="vd-clip-action">
+                      {!can ? null : !hasVoice ? (
+                        saveButton(index, next === "save" && (recommended ?? 0) === index, () => void save(index))
+                      ) : holds && design.chosenPreview !== index ? (
+                        <InlineConfirm
+                          question={fill(t.replaceConfirm, { n: index + 1 })}
+                          label={t.replaceVoice}
+                          open={confirmReplace === index}
+                          working={busy === `save-${index}`}
+                          disabled={busy !== null}
+                          onCancel={() => setConfirmReplace(null)}
+                          onConfirm={async () => {
+                            await save(index);
+                            setConfirmReplace(null);
+                          }}
+                          trigger={saveButton(index, false, () => setConfirmReplace(index))}
+                        />
+                      ) : null}
+                    </span>
                     <MeasureLine measures={preview.measures} />
+                    <span className="vd-clip-tags">
+                      {recommended === index && design.previews.length > 1 ? (
+                        <span className="vd-tag" title={t.recommendedTitle}>
+                          {t.recommended}
+                        </span>
+                      ) : null}
+                      {design.chosenPreview === index && hasVoice ? (
+                        <span className="vd-tag vd-tag-state" title={t.savedTitle}>
+                          {t.saved}
+                        </span>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>
+              {can && design.prompt && design.previewText ? (
+                <div className="vd-step">
+                  <button
+                    type="button"
+                    className="bs-btn vd-tip"
+                    data-tip={fill(t.rerollTitle, { v: tag, credits: design.previewText.length * PREVIEWS_PER_DESIGN })}
+                    disabled={busy !== null || !keys.elevenlabs}
+                    onClick={() => void reroll()}
+                  >
+                    {busy === "reroll" ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Dices size={14} aria-hidden="true" />}
+                    {t.reroll}
+                  </button>
+                </div>
+              ) : null}
               {/* Before a preview is saved, a version whose previews are all wrong can simply go. */}
               {can && newest && (design.voiceId === null || fromAccount) && design.showings.length === 0 && slot.designs[1] ? (
                 <div className="vd-step">
@@ -653,7 +748,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     label={fill(t.backDelete, { v: tag })}
                     open={confirmBack}
                     working={busy === "back"}
-                    disabled={busy !== null}
+                    disabled={busy !== null || comparing.size > 0}
                     onCancel={() => setConfirmBack(false)}
                     onConfirm={() =>
                       void run("back", async () => {
@@ -662,7 +757,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       })
                     }
                     trigger={
-                      <button type="button" className="bs-btn" title={t.backTitle} disabled={busy !== null} onClick={() => setConfirmBack(true)}>
+                      <button type="button" className="bs-btn" title={t.backTitle} disabled={busy !== null || comparing.size > 0} onClick={() => setConfirmBack(true)}>
                         <Undo2 size={14} aria-hidden="true" />
                         {fill(t.back, { previous: `v${slot.designs[1].version}` })}
                       </button>
@@ -679,7 +774,10 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               <ul className="vd-cliplist">
                 {design.samples.map((sample) => {
                   const now = live[sample.lineId];
-                  const take = against[takeKey(sample)] ?? null;
+                  // A pick of the live take is null, which `??` would swap for the default.
+                  const take = Object.hasOwn(against, takeKey(sample)) ? against[takeKey(sample)] : (now?.original ?? null);
+                  const step = compareStep(sample.position, sample.sha256, take);
+                  const answers = differences[sample.position]?.step === step ? differences[sample.position].answers : null;
                   const key = `sample:${sample.position}`;
                   return (
                     <li key={sample.position} className="vd-sample">
@@ -688,84 +786,86 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         <p className="bs-text">{sample.text}</p>
                       </div>
                       <div className="vd-sample-play">
-                        <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
-                          {tag}
-                        </PlayButton>
-                        {directedPlay(sample.directed, sample.lineId, sample.npcName ?? slot.name)}
-                        {now ? (
-                          <CompareTake
-                            lineId={sample.lineId}
-                            live={now}
-                            take={take}
-                            title={sample.npcName ?? slot.name}
-                            subtitle={sample.text}
-                            canPick={can}
-                            disabled={busy !== null}
-                            onPick={(picked) => {
-                              setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }));
-                              // An answer about another take would read as one about this one.
-                              setDifferences((current) => ({ ...current, [sample.position]: {} }));
-                            }}
-                          />
-                        ) : (
-                          <span className="vd-muted">{t.noLiveTake}</span>
-                        )}
-                        {now && can ? (
-                          <DifferenceButton
-                            title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
-                            working={busy === `difference-${sample.position}`}
-                            disabled={busy !== null || judges.length === 0}
-                            onClick={() => void compare(sample.position, take)}
-                          />
-                        ) : null}
-                        {now && can ? directionsButton(sample.position) : null}
-                        {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
-                        {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
-                        {voicesLines ? (
-                          <Popover open={lineMenu === sample.position} onOpenChange={(on) => setLineMenu(on ? sample.position : null)}>
-                            <PopoverTrigger asChild>
-                              <button
-                                type="button"
-                                className="bs-btn vd-line-again"
-                                aria-label={fill(t.lineAgainFor, { n: sample.position + 1 })}
-                                disabled={busy !== null || !keys.elevenlabs}
-                              >
-                                {busy?.startsWith(`sample-${sample.position}-`) ? (
-                                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <RefreshCw size={14} aria-hidden="true" />
-                                )}
-                                {t.lineAgain}
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" side="top" className="vd-more-menu">
-                              {(["same", "other"] as const).map((lines) => (
-                                <button
-                                  key={lines}
-                                  type="button"
-                                  onClick={() => {
-                                    setLineMenu(null);
-                                    void voice(lines, sample.position);
-                                  }}
-                                >
-                                  {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
-                                  <span>
-                                    {lines === "same" ? t.resampleLine : t.resampleLineOther}
-                                    <span className="vd-menu-cost">{lineCost(sample.text)}</span>
-                                  </span>
-                                </button>
-                              ))}
-                            </PopoverContent>
-                          </Popover>
+                        <div className="vd-sample-row">
+                          <PlayButton clip={{ src: audio(sample.sha256), title: sample.npcName ?? slot.name, meta: `${tag} · ${sample.lineId}`, subtitle: sample.text }}>
+                            {tag}
+                          </PlayButton>
+                          {directedPlay(sample.directed, sample.lineId, sample.npcName ?? slot.name)}
+                          {now ? (
+                            <CompareTake
+                              lineId={sample.lineId}
+                              live={now.src}
+                              take={take}
+                              title={sample.npcName ?? slot.name}
+                              subtitle={sample.text}
+                              canPick={can}
+                              disabled={busy !== null}
+                              onPick={(picked) => setAgainst((current) => ({ ...current, [takeKey(sample)]: picked }))}
+                            />
+                          ) : (
+                            <span className="vd-muted">{t.noLiveTake}</span>
+                          )}
+                          {can ? <Marks line={sample.position + 1} value={clips[key]} onChange={(m) => mark(key, m)} disabled={busy !== null} /> : null}
+                        </div>
+                        {(now && can) || voicesLines ? (
+                          <div className="vd-sample-row">
+                            {now && can ? (
+                              <DifferenceButton
+                                title={judges.length > 0 ? t.differenceTitle : t.differenceNoKey}
+                                working={comparing.has(step)}
+                                disabled={busy !== null || comparing.has(step) || judges.length === 0}
+                                onClick={() => void compare(sample.position, sample.sha256, take)}
+                              />
+                            ) : null}
+                            {now && can ? directionsButton(sample.position) : null}
+                            {/* A menu, not two icons: each choice spends credits, so it takes a second press and says how many. */}
+                            {voicesLines ? (
+                              <Popover open={lineMenu === sample.position} onOpenChange={(on) => setLineMenu(on ? sample.position : null)}>
+                                <PopoverTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className="bs-btn vd-line-again"
+                                    aria-label={fill(t.lineAgainFor, { n: sample.position + 1 })}
+                                    disabled={busy !== null || !keys.elevenlabs}
+                                  >
+                                    {busy?.startsWith(`sample-${sample.position}-`) ? (
+                                      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <RefreshCw size={14} aria-hidden="true" />
+                                    )}
+                                    {t.lineAgain}
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent align="end" side="top" className="vd-more-menu">
+                                  {(["same", "other"] as const).map((lines) => (
+                                    <button
+                                      key={lines}
+                                      type="button"
+                                      onClick={() => {
+                                        setLineMenu(null);
+                                        void voice(lines, sample.position);
+                                      }}
+                                    >
+                                      {lines === "same" ? <RefreshCw size={14} aria-hidden="true" /> : <Shuffle size={14} aria-hidden="true" />}
+                                      <span>
+                                        {lines === "same" ? t.resampleLine : t.resampleLineOther}
+                                        <span className="vd-menu-cost">{lineCost(sample.text)}</span>
+                                      </span>
+                                    </button>
+                                  ))}
+                                </PopoverContent>
+                              </Popover>
+                            ) : null}
+                          </div>
                         ) : null}
                       </div>
-                      {differences[sample.position] ? (
+                      {answers ? (
                         <DifferencePanel
-                          answers={differences[sample.position]}
+                          answers={answers}
                           version={tag}
                           against={takeLabel(t, take)}
                           can={can}
-                          onAdd={(difference) => addToReview(difference, take, sample.position)}
+                          onAdd={(differences) => addToReview(differences, take, sample.position)}
                         />
                       ) : null}
                       {now ? directionsPanel(sample.position, sample.text, sample.directed, takeLabel(t, take), take) : null}
@@ -779,26 +879,31 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                       <p className="bs-text">{reference}</p>
                     </div>
                     <div className="vd-sample-play">
-                      {design.referenceSample ? (
-                        <PlayButton
-                          clip={{ src: audio(design.referenceSample.sha256), title: slot.name, meta: `${tag} · ${t.referenceLine}`, subtitle: design.referenceSample.text }}
-                        >
-                          {tag}
-                        </PlayButton>
-                      ) : null}
-                      {directedPlay(design.referenceSample?.directed, t.referenceLine, slot.name)}
-                      <ReferenceClip slot={slot} />
-                      {design.referenceSample && slot.reference && can ? (
-                        <DifferenceButton
-                          title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
-                          working={busy === "difference-reference"}
-                          disabled={busy !== null || judges.length === 0}
-                          onClick={() => void compareReference(design.referenceSample!.sha256)}
-                        />
-                      ) : null}
+                      <div className="vd-sample-row">
+                        {design.referenceSample ? (
+                          <PlayButton
+                            clip={{ src: audio(design.referenceSample.sha256), title: slot.name, meta: `${tag} · ${t.referenceLine}`, subtitle: design.referenceSample.text }}
+                          >
+                            {tag}
+                          </PlayButton>
+                        ) : null}
+                        {directedPlay(design.referenceSample?.directed, t.referenceLine, slot.name)}
+                        <ReferenceClip slot={slot} />
+                      </div>
+                      <div className="vd-sample-row">
+                        {design.referenceSample && slot.reference && can ? (
+                          <DifferenceButton
+                            title={judges.length > 0 ? t.differenceReferenceTitle : t.differenceNoKey}
+                            working={comparing.has(referenceStep(design.referenceSample.sha256))}
+                            disabled={busy !== null || comparing.has(referenceStep(design.referenceSample.sha256)) || judges.length === 0}
+                            onClick={() => void compareReference(design.referenceSample!.sha256)}
+                          />
+                        ) : null}
+                        {can && design.referenceSample && slot.reference ? directionsButton("reference") : null}
+                      </div>
                       {voicesLines ? (
-                        <>
-                          <button type="button" className="bs-btn vd-line-again" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
+                        <div className="vd-sample-row">
+                          <button type="button" className="bs-btn" disabled={busy !== null || !keys.elevenlabs} onClick={() => void voiceReference()}>
                             {busy === "reference" ? (
                               <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                             ) : design.referenceSample ? (
@@ -809,21 +914,20 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                             {design.referenceSample ? t.referenceVoiceAgain : t.referenceVoice}
                           </button>
                           <span className="vd-cost">{lineCost(reference ?? "")}</span>
-                        </>
+                        </div>
                       ) : null}
-                      {can && design.referenceSample && slot.reference ? directionsButton("reference") : null}
                     </div>
                     {slot.reference && design.referenceSample
                       ? directionsPanel("reference", design.referenceSample.text, design.referenceSample.directed, t.gameReference, null)
                       : null}
                     {referenceAnswers ? (
-                      <DifferencePanel answers={referenceAnswers} version={tag} against={t.gameReference} can={can} onAdd={(difference) => addToReview(difference, "reference")} />
+                      <DifferencePanel answers={referenceAnswers} version={tag} against={t.gameReference} can={can} onAdd={(differences) => addToReview(differences, "reference")} />
                     ) : null}
                   </li>
                 ) : null}
               </ul>
               {can && hasVoice ? (
-                <div className="vd-step">
+                <div className="vd-step vd-voice-lines">
                   <SampleSettingsDialog slot={slot.name} holds={holds} disabled={busy !== null} />
                   {holds ? (
                     <>
@@ -837,40 +941,42 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                         disabled={busy !== null}
                         onChange={(event) => setDirection(event.target.value)}
                       />
-                      <span className={cn(again && "vd-split")}>
-                        <button
-                          type="button"
-                          className={cn("bs-btn", next === "sample" && "bs-btn-primary")}
-                          title={design.isPublic ? t.resampleShownTitle : undefined}
-                          disabled={busy !== null || !keys.elevenlabs}
-                          onClick={() => void voice("same")}
-                        >
-                          <SampleIcon size={14} className={busy === "sample" ? "animate-spin" : undefined} aria-hidden="true" />
-                          {again ? t.resample : t.sample}
-                        </button>
-                        {again ? (
-                          <Popover open={linesMenuOpen} onOpenChange={setLinesMenuOpen}>
-                            <PopoverTrigger asChild>
-                              <button type="button" className="bs-btn" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
-                                <ChevronDown size={14} aria-hidden="true" />
-                              </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="start" side="top" className="vd-more-menu">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setLinesMenuOpen(false);
-                                  void voice("other");
-                                }}
-                              >
-                                <Shuffle size={14} aria-hidden="true" />
-                                {t.resampleOther}
-                              </button>
-                            </PopoverContent>
-                          </Popover>
-                        ) : null}
+                      <span className="vd-voice-go">
+                        <span className={cn(again && "vd-split")}>
+                          <button
+                            type="button"
+                            className={cn("bs-btn", next === "sample" && "bs-btn-primary")}
+                            title={design.isPublic ? t.resampleShownTitle : undefined}
+                            disabled={busy !== null || !keys.elevenlabs}
+                            onClick={() => void voice("same")}
+                          >
+                            <SampleIcon size={14} className={busy === "sample" ? "animate-spin" : undefined} aria-hidden="true" />
+                            {again ? t.resample : t.sample}
+                          </button>
+                          {again ? (
+                            <Popover open={linesMenuOpen} onOpenChange={setLinesMenuOpen}>
+                              <PopoverTrigger asChild>
+                                <button type="button" className="bs-btn" aria-label={t.resampleMore} title={t.resampleMore} disabled={busy !== null || !keys.elevenlabs}>
+                                  <ChevronDown size={14} aria-hidden="true" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent align="start" side="top" className="vd-more-menu">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLinesMenuOpen(false);
+                                    void voice("other");
+                                  }}
+                                >
+                                  <Shuffle size={14} aria-hidden="true" />
+                                  {t.resampleOther}
+                                </button>
+                              </PopoverContent>
+                            </Popover>
+                          ) : null}
+                        </span>
+                        <span className="vd-cost">{fill(slotSettings ? t.sampleCostOwn : t.sampleCost, { credits: Math.round(sampleChars * rate), model })}</span>
                       </span>
-                      <span className="vd-cost">{fill(slotSettings ? t.sampleCostOwn : t.sampleCost, { credits: Math.round(sampleChars * rate), model })}</span>
                     </>
                   ) : (
                     <span className="vd-muted">{fill(t.holderOnly, { who: design.holderName ?? t.someone })}</span>
@@ -915,9 +1021,13 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                     <ul className="vd-review-players" aria-label={t.pickedNotesLabel}>
                       {review.players.map((pick, index) => (
                         <li key={index}>
-                          <span className="vd-tag" data-verdict={pick.verdict}>
-                            {verdictLabel[pick.verdict]}
-                          </span>{" "}
+                          {isTheme(pick) ? (
+                            <span className="vd-theme-name">{pick.theme}</span>
+                          ) : (
+                            <span className="vd-tag" data-verdict={pick.verdict}>
+                              {verdictLabel[pick.verdict]}
+                            </span>
+                          )}{" "}
                           {pick.note}
                         </li>
                       ))}
@@ -974,7 +1084,7 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
               })
             }
             summarising={busy === "summarise"}
-            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`)}
+            onSummarise={() => void act("summarise", `/api/voices/design/${design.id}/feedback/summary`, {}, t.summarise)}
           />
 
           {can ? (
@@ -989,45 +1099,47 @@ export default function VersionCard({ design, slot, newest, folded = false }: { 
                   }
                 />
               ) : null}
-              <input
-                className="vd-note-input"
-                value={note}
-                maxLength={2000}
-                placeholder={t.notePlaceholder}
-                aria-label={t.noteLabel}
-                onChange={(event) => setNote(event.target.value)}
-              />
+              <div className="vd-verdict-row">
+                <input
+                  className="vd-note-input"
+                  value={note}
+                  maxLength={2000}
+                  placeholder={t.notePlaceholder}
+                  aria-label={t.noteLabel}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <div className="vd-verdict-actions" title={design.reviews.length > 0 ? t.addReviewTitle : undefined}>
+                  {(["good", "needs-work"] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="bs-btn vd-verdict-option"
+                      data-status={value}
+                      disabled={busy !== null || (value === "needs-work" && !hasReason)}
+                      onClick={async () => {
+                        const themes = { summary: design.feedbackSummary?.createdAt, indexes: pickedThemeIndexes };
+                        const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, {
+                          body: { status: value, note, clips, players: pickedPlayers, themes, observations: observations.map(toSend) },
+                        });
+                        if (ok) {
+                          setNote("");
+                          setPicked(new Set());
+                          setObservations([]);
+                        }
+                      }}
+                    >
+                      {busy === `review-${value}` ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
+                      {value === "good" ? t.statusGood : t.statusNeedsWork}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {pending ? (
                 <p className="vd-muted vd-unsaved">
                   {t.unsavedLead} {unsaved.join(" · ")}
                 </p>
               ) : null}
-              <div className="vd-verdict-actions" title={design.reviews.length > 0 ? t.addReviewTitle : undefined}>
-                {(["good", "needs-work"] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="bs-btn vd-verdict-option"
-                    data-status={value}
-                    disabled={busy !== null || (value === "needs-work" && !note.trim())}
-                    onClick={async () => {
-                      // Only notes still listed: one hidden since it was ticked has no box left to untick.
-                      const players = design.showings.flatMap((showing) =>
-                        showing.notes.filter((n) => picked.has(noteKey(showing.id, n.voter))).map((n) => ({ showingId: showing.id, voter: n.voter })),
-                      );
-                      const ok = await act(`review-${value}`, `/api/voices/design/${design.id}/reviews`, { body: { status: value, note, clips, players, observations: observations.map(toSend) } });
-                      if (ok) {
-                        setNote("");
-                        setPicked(new Set());
-                        setObservations([]);
-                      }
-                    }}
-                  >
-                    {busy === `review-${value}` ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
-                    {value === "good" ? t.statusGood : t.statusNeedsWork}
-                  </button>
-                ))}
-              </div>
+              {hasReason ? null : <p className="vd-muted vd-unsaved">{t.needsWorkHint}</p>}
             </div>
           ) : null}
 

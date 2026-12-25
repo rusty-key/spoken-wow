@@ -27,6 +27,7 @@ import { inTransaction } from "@/lib/db";
 import { adoptEnglish, forgetTeams } from "@/lib/teams/store";
 
 import { onShutdown } from "@/lib/shutdown";
+import { startInfillWorker } from "@/lib/infill/worker";
 import { startStorageUpkeep } from "@/lib/storage/upkeep";
 
 import { startLeader, type Leader } from "./leader";
@@ -55,8 +56,9 @@ export function ensureQueueRunning(): void {
     .catch((error) => console.error("teams: could not give English a team", error));
 
   // The leader only asks once it has led, which is after the worker exists.
-  const leader = startLeader({ drained: () => worker.inFlight() === 0 });
+  const leader = startLeader({ drained: () => worker.inFlight() === 0 && infill.inFlight() === 0 });
   const worker = startWorker(leader.held);
+  const infill = startInfillWorker(leader.held);
   const upkeep = startStorageUpkeep(leader.held);
   holder[key] = { leader, worker };
 
@@ -76,13 +78,13 @@ export function ensureQueueRunning(): void {
    * install its, at the cost that nothing closes the HTTP server first: requests in flight
    * when this exits are cut rather than drained.
    *
-   * `kill_timeout: 30000`, because pm2's default is 1600 ms - shorter than a single
+   * A long `kill_timeout`, because pm2's default is 1600 ms - shorter than a single
    * ElevenLabs call, so without it every reload SIGKILLs mid-generation and the handover
    * degrades to lease reclaim.
    */
   onShutdown(async () => {
     void upkeep.stop();
-    await worker.stop().catch(() => {});
+    await Promise.all([worker.stop().catch(() => {}), infill.stop().catch(() => {})]);
     await leader.stop().catch(() => {});
   });
 }

@@ -21,7 +21,7 @@ import { FISH_DEFAULTS, type FishSettings } from "./fish-tts";
 import { currentConfig, SettingsError, validateConfig } from "./settings";
 import type { Provider } from "./speakers/speaker";
 
-/** ElevenLabs' model, voice settings and seed strategy: everything but the accent tags. */
+/** ElevenLabs' model and voice settings: everything but the accent tags. */
 export type ElevenLabsSettings = Omit<GenerationConfig, "raceTags">;
 
 export type Preference = { provider: Provider; elevenlabs: ElevenLabsSettings; fish: FishSettings };
@@ -170,7 +170,9 @@ export async function writeGenerationSettings(
        "elevenlabs" = excluded."elevenlabs",
        "fish" = excluded."fish",
        "updatedAt" = now()`,
-    [userId, JSON.stringify(settings.elevenlabs), JSON.stringify(settings.fish)],
+    // The previous release refuses settings without a seedStrategy and falls back to the
+    // defaults, so a rollback would spend this collaborator's credits on settings they did not choose.
+    [userId, JSON.stringify({ ...settings.elevenlabs, seedStrategy: "none" }), JSON.stringify(settings.fish)],
   );
 }
 

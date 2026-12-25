@@ -14,12 +14,13 @@
  * a property of the text that will be sent. The corpus's `generatable` flag cannot answer it,
  * having been computed in Python from text that nobody could edit yet.
  */
+import { regenerateBark } from "@/lib/barks/regenerate";
 import { durationOf } from "@/lib/places/tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { audioRelPath } from "@/lib/audio";
 import type { CorpusLine } from "@/lib/corpus";
 import { lineIndex } from "@/lib/quests/catalogue";
-import { baseLineId } from "@/lib/contributions/naming";
+import { baseLineId, isBarkLineId } from "@/lib/contributions/naming";
 import { readIgnores } from "@/lib/quests/ignores";
 import { overrideOf } from "@/lib/quests/override";
 import { markSpoken, readOverrides } from "@/lib/quests/overrides";
@@ -31,9 +32,8 @@ import { speakQuestTokens } from "@/lib/player-words";
 import { directedTurns, shapedText, takeHash } from "./files";
 import { layoutOf } from "./layout";
 import { PROVIDER_NAME } from "./providers";
-import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
-import { NARRATOR_VOICE } from "./narration";
+import { NARRATOR_VOICE, slotsOf } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
@@ -51,7 +51,6 @@ export type RegenerateSuccess = {
   credits: number | null;
   /** What this cost in dollars, for a fish.audio take. */
   costUsd: number | null;
-  seed: number | null;
   voice: string;
   voiceId: string;
   /** Text actually spoken, after the pronunciation rules. Shown when it differs. */
@@ -85,6 +84,8 @@ export async function regenerateLine(
   createdBy: string,
   options: { speaker: Speaker; lang?: Lang; batchId?: string },
 ): Promise<RegenerateResult> {
+  // A bark belongs to an NPC type, not to the corpus's speakers, so it is never in the line index.
+  if (isBarkLineId(lineId)) return regenerateBark(lineId, createdBy, options);
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
   const group = await resolve(lineId, lang);
@@ -146,17 +147,6 @@ export async function regenerateLine(
     return { ok: false, failure: failure("auth", voices.error) };
   }
 
-  const voiceId = voices.ids.get(line.voice);
-  if (!voiceId) {
-    return {
-      ok: false,
-      failure: failure(
-        "voice-missing",
-        `${speaker.missing(line.voice)}. Create it on /voices before generating this line.`,
-      ),
-    };
-  }
-
   const outcome = await withTakeLock("quests", file, async (): Promise<RegenerateResult> => {
     const [config, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
     // Inside spokenText and not bolted on at the request, because these are characters the
@@ -168,31 +158,34 @@ export async function regenerateLine(
     const npc = npcDirectionOf(line);
     const layout = layoutOf(speaker.provider, speaker.modelId);
     const spokenText = shapedText(source, lang, line, layout, config.raceTags, npc);
-    // VoiceStudio is sent no sounds, so a line that is only one has nothing left to say.
-    if (spokenText.trim() === "") {
+    // Empty for a rewrite that is only a voice marker, whose name would otherwise be read aloud,
+    // and for a line that is only a sound on VoiceStudio, which is sent none.
+    const slots = slotsOf(spokenText, line.voice);
+    if (slots.length === 0) {
       return {
         ok: false,
-        failure: failure("bad-request", `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound`),
+        failure: failure(
+          "bad-request",
+          `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound or a voice marker`,
+        ),
       };
     }
-    // Lowest npcId in the group, so a file shared by many NPCs regenerates the same way
-    // whichever row the button was pressed on. See canonicalNpcId.
-    const seed = seedFor(canonicalNpcId(group), speaker.seedStrategy);
-
     // A capitalised <stage direction> is the game narrating, not the NPC talking, and a
     // _voice-marker_ hands a stretch to another slot, so the line may be spoken by several
-    // voices and the speaker makes one file of the turns. Everything below - seed, dictionary,
+    // voices and the speaker makes one file of the turns. Everything below - dictionary,
     // credit accounting - is identical either way.
     const parts = directedTurns(spokenText, line.voice, config.raceTags, npc);
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
-    for (const slot of new Set(parts.map((part) => part.slot))) {
+    for (const slot of slots) {
       if (voices.ids.has(slot)) continue;
       const why =
-        slot === NARRATOR_VOICE && narrated
-          ? "a line with stage directions"
-          : "a line that hands a stretch to it";
+        slot === line.voice
+          ? "this line"
+          : slot === NARRATOR_VOICE && narrated
+            ? "a line with stage directions"
+            : "a line that hands a stretch to it";
       return {
         ok: false,
         failure: failure(
@@ -202,6 +195,8 @@ export async function regenerateLine(
       };
     }
 
+    const voiceId = voices.ids.get(line.voice) ?? voices.ids.get(slots[0])!;
+
     const speech = await speaker.speak({
       turns: multi
         ? parts.map((part) => ({
@@ -209,9 +204,8 @@ export async function regenerateLine(
             voiceId: voices.ids.get(part.slot)!,
             instructions: part.instructions,
           }))
-        : [{ text: spokenText, voiceId, instructions: parts[0]?.instructions }],
+        : [{ text: spokenText, voiceId, instructions: parts[0].instructions }],
       lang,
-      seed,
       dialogue: multi,
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
@@ -229,7 +223,6 @@ export async function regenerateLine(
         narratorVoice: narrated ? NARRATOR_VOICE : null,
         voiceId,
         modelId: speech.made.modelId,
-        seed,
         characters: spokenText.length,
         credits: speech.credits,
         provider: speaker.provider,
@@ -263,7 +256,6 @@ export async function regenerateLine(
       characters: spokenText.length,
       credits: speech.credits,
       costUsd: speech.costUsd,
-      seed,
       voice: line.voice,
       voiceId,
       spokenText,

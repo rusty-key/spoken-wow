@@ -12,6 +12,7 @@ import { directionParts, sameWords } from "@/lib/voice-design/directions-text";
 import type { Design, DirectedTake, DirectionNote, DirectionTarget, Directions } from "@/lib/voice-design/types";
 
 import ErrorText from "./ErrorText";
+import { errorText, useActivity } from "./activity";
 import { send, useWorkbenchPlace } from "./context";
 import { keepStored, readStored, session } from "./stored";
 
@@ -76,6 +77,7 @@ export default function DirectionsPanel({
 }) {
   const t = useUiText().voiceDesign;
   const place = useWorkbenchPlace();
+  const { track } = useActivity();
   // Gemini's answer costs, so a reload keeps it, but only for the original and take it was written for.
   const key = `spoken.voiceDesign.directions.${design.id}.${target}`;
   const draftFor = `${take ?? "live"}|${base}`;
@@ -101,9 +103,9 @@ export default function DirectionsPanel({
     setWorking(what);
     setError(null);
     try {
-      await work();
+      await track({ label: what === "write" ? t.directionsWrite : fill(t.directionsVoice, { v: `v${design.version}` }), slots: [design.slot] }, work);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
     } finally {
       setWorking(null);
     }

@@ -18,15 +18,21 @@ const RESOLVER = "test-contributions-npc-route";
 /** The languages the route asked the guard about. */
 const asked: string[] = [];
 let admin = true;
+/** The languages the caller maintains the text of; an admin maintains every one. */
+let maintains: string[] = [];
+
+function guard(request: Request, allowed: (lang: string) => boolean) {
+  const lang = new URL(request.url).searchParams.get("lang") || "enUS";
+  asked.push(lang);
+  return allowed(lang)
+    ? { lang, session: { user: { id: RESOLVER } }, denied: null }
+    : { lang: null, session: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) };
+}
 
 vi.mock("@/lib/generation/authz", () => ({
-  requireAdmin: async (request: Request) => {
-    const lang = new URL(request.url).searchParams.get("lang") || "enUS";
-    asked.push(lang);
-    return admin
-      ? { lang, session: { user: { id: RESOLVER } }, denied: null }
-      : { lang: null, session: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) };
-  },
+  requireAdmin: async (request: Request) => guard(request, () => admin),
+  requireIn: async (request: Request, capability: string) =>
+    guard(request, (lang) => capability === "text" && (admin || maintains.includes(lang))),
 }));
 
 import { POST } from "./route";
@@ -44,6 +50,8 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  admin = true;
+  maintains = [];
   await asSystem.query(`delete from "npc" where "npcId" in ($1, 0)`, [npcId]);
   await asSystem.query(`delete from "entity_name" where "entityId" = $1`, [String(npcId)]);
   await asSystem.query(`delete from "activity" where "kind" = 'name.edited' and "actorId" = $1`, [RESOLVER]);
@@ -73,7 +81,7 @@ describe("POST /api/npcs", () => {
     } finally {
       admin = true;
     }
-    expect(await getResolution("creature", npcId)).toBeNull();
+    expect(await getResolution("classic", "creature", npcId)).toBeNull();
   });
 
   it("refuses a gender for a genderless type", async () => {
@@ -110,20 +118,20 @@ describe("POST /api/npcs", () => {
   it("stores a genderless type with no gender", async () => {
     const response = await POST(post({ npcKind: "gameobject", npcId, race: "gameobject", gender: "" }));
     expect(response.status).toBe(200);
-    expect(await getResolution("gameobject", npcId)).toMatchObject({
+    expect(await getResolution("classic", "gameobject", npcId)).toMatchObject({
       race: "gameobject", gender: null, provenance: "moderator", confirmed: true,
     });
   });
 
   it("renames an NPC over any name, English included, without touching its voice", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature", npcId, npcName: "Some Gaurd", race: "dwarf", gender: "female", flavor: "guard",
       provenance: "client", confirmed: false, doubtful: false, modelFileId: null, sex: null,
       creatureType: null, build: null, note: null, resolvedBy: null,
     });
     const response = await POST(post({ npcKind: "creature", npcId, npcName: " Some Guard " }));
     expect(response.status).toBe(200);
-    expect(await getResolution("creature", npcId)).toMatchObject({
+    expect(await getResolution("classic", "creature", npcId)).toMatchObject({
       npcName: "Some Guard",
       provenance: "client",
       confirmed: false,
@@ -136,7 +144,7 @@ describe("POST /api/npcs", () => {
   });
 
   it("keeps a moderator's English name when the extract writes its own", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature", npcId, npcName: "Some Gaurd", race: null, gender: null, flavor: null,
       provenance: "none", confirmed: false, doubtful: false, modelFileId: null, sex: null,
       creatureType: null, build: null, note: null, resolvedBy: null,
@@ -144,11 +152,11 @@ describe("POST /api/npcs", () => {
     await POST(post({ npcKind: "creature", npcId, npcName: "Some Guard" }));
     // What the import's speaker trigger runs for each English speaker row.
     await asSystem.query(`select "entity_name_set"('creature', $1, 'enUS', 'Some Gaurd')`, [String(npcId)]);
-    expect((await getResolution("creature", npcId))?.npcName).toBe("Some Guard");
+    expect((await getResolution("classic", "creature", npcId))?.npcName).toBe("Some Guard");
   });
 
   it("renames in the language the moderator's rights were checked in, and nowhere else", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature", npcId, npcName: "Some Guard", race: null, gender: null, flavor: null,
       provenance: "none", confirmed: false, doubtful: false, modelFileId: null, sex: null,
       creatureType: null, build: null, note: null, resolvedBy: null,
@@ -162,6 +170,30 @@ describe("POST /api/npcs", () => {
       [String(npcId)],
     );
     expect(rows).toEqual([{ lang: "enUS", name: "Some Guard" }, { lang: "ptBR", name: "Guarda" }]);
+  });
+
+  it("lets a text maintainer rename an NPC in their language, and nothing more", async () => {
+    await upsertResolution("classic", {
+      npcKind: "creature", npcId, npcName: "Some Guard", race: "dwarf", gender: "female", flavor: "guard",
+      provenance: "client", confirmed: false, doubtful: false, modelFileId: null, sex: null,
+      creatureType: null, build: null, note: null, resolvedBy: null,
+    });
+    admin = false;
+    maintains = ["ptBR"];
+
+    const renamed = await POST(post({ npcKind: "creature", npcId, npcName: "Guarda" }, "ptBR"));
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).resolution.npcName).toBe("Guarda");
+    expect((await POST(post({ npcKind: "creature", npcId, npcName: "Wache" }, "deDE"))).status).toBe(403);
+    expect((await POST(post({ npcKind: "creature", npcId, npcName: "Guarda", race: "human" }, "ptBR"))).status).toBe(403);
+    expect((await POST(post({ npcKind: "creature", npcId }, "ptBR"))).status).toBe(403);
+
+    const { rows } = await asSystem.query(
+      `select "lang", "name" from "entity_name" where "entityId" = $1 and "isCurrent" order by "lang"`,
+      [String(npcId)],
+    );
+    expect(rows).toEqual([{ lang: "enUS", name: "Some Guard" }, { lang: "ptBR", name: "Guarda" }]);
+    expect(await getResolution("classic", "creature", npcId)).toMatchObject({ race: "dwarf", provenance: "client" });
   });
 
   it("will not name an NPC it has no row for", async () => {
@@ -180,7 +212,7 @@ describe("POST /api/npcs", () => {
       }),
     );
     expect(response.status).toBe(200);
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row).toMatchObject({ flavor: "elder", provenance: "moderator", confirmed: true });
     expect(row?.resolvedBy).toBe(RESOLVER);
     const { rows: logged } = await asSystem.query(
@@ -207,7 +239,7 @@ describe("POST /api/npcs", () => {
     // The flag marks an answer for a second look; it must not hold the NPC's lines back, so the
     // row is confirmed like any other moderator answer.
     await POST(post({ npcKind: "creature", npcId, race: "dwarf", gender: "female", flavor: "guard", doubtful: true }));
-    expect(await getResolution("creature", npcId)).toMatchObject({
+    expect(await getResolution("classic", "creature", npcId)).toMatchObject({
       flavor: "guard",
       provenance: "moderator",
       confirmed: true,
@@ -215,12 +247,12 @@ describe("POST /api/npcs", () => {
     });
 
     await POST(post({ npcKind: "creature", npcId, flavor: "guard" }));
-    expect(await getResolution("creature", npcId)).toMatchObject({ flavor: "guard", doubtful: false });
+    expect(await getResolution("classic", "creature", npcId)).toMatchObject({ flavor: "guard", doubtful: false });
   });
 
   // The NPC tab's bulk save: only the flag is posted, and the guess on file becomes the answer.
   it("takes a client guess as the moderator's answer when only the flag is posted", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature",
       npcId,
       npcName: "Some Guard",
@@ -239,7 +271,7 @@ describe("POST /api/npcs", () => {
     });
 
     expect((await POST(post({ npcKind: "creature", npcId, doubtful: true }))).status).toBe(200);
-    expect(await getResolution("creature", npcId)).toMatchObject({
+    expect(await getResolution("classic", "creature", npcId)).toMatchObject({
       race: "dwarf",
       gender: "female",
       flavor: "guard",
@@ -274,7 +306,7 @@ describe("POST /api/npcs", () => {
     // truthiness class of bug this branch already fixed once in resolve.ts/store.ts.
     const response = await POST(post({ npcKind: "creature", npcId: 0, race: "tauren", gender: "male" }));
     expect(response.status).toBe(200);
-    const row = await getResolution("creature", 0);
+    const row = await getResolution("classic", "creature", 0);
     expect(row).toMatchObject({ race: "tauren", provenance: "moderator", confirmed: true });
   });
 
@@ -283,7 +315,7 @@ describe("POST /api/npcs", () => {
     // guessed the race from, plus sex/creatureType/build. Overruling the race must not throw
     // that evidence away -- the next person to look may want to know what the guess was based
     // on, and there is no other route that ever writes these columns.
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature",
       npcId,
       npcName: "Some Guard",
@@ -304,7 +336,7 @@ describe("POST /api/npcs", () => {
     const response = await POST(post({ npcKind: "creature", npcId, race: "tauren", gender: "male", flavor: "elder" }));
     expect(response.status).toBe(200);
 
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row).toMatchObject({
       race: "tauren",
       provenance: "moderator",
@@ -321,14 +353,14 @@ describe("POST /api/npcs", () => {
   it("leaves a field null when the POST omits it entirely, rather than treating absence as clearing it", async () => {
     const response = await POST(post({ npcKind: "creature", npcId, race: "tauren", gender: "male" }));
     expect(response.status).toBe(200);
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row).toMatchObject({ race: "tauren", gender: "male", flavor: null, provenance: "moderator" });
   });
 
   // The other half: a moderator who only has an opinion about the flavor of a row the client
   // already reported a race and gender for must not wipe those out by leaving them off the POST.
   it("keeps an existing field the POST omits, rather than nulling it", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature",
       npcId,
       npcName: "Boarton Shadetotem",
@@ -349,7 +381,7 @@ describe("POST /api/npcs", () => {
     const response = await POST(post({ npcKind: "creature", npcId, flavor: "elder" }));
     expect(response.status).toBe(200);
 
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row).toMatchObject({
       race: "tauren",
       gender: "male",
@@ -363,7 +395,7 @@ describe("POST /api/npcs", () => {
   // A field sent as an explicit empty string still clears it -- omission and clearing must stay
   // distinguishable, or the previous test's fix would make clearing impossible instead.
   it("still clears a field sent as an explicit empty string", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature",
       npcId,
       npcName: "Boarton Shadetotem",
@@ -384,7 +416,7 @@ describe("POST /api/npcs", () => {
     const response = await POST(post({ npcKind: "creature", npcId, race: "tauren", gender: "male", flavor: "" }));
     expect(response.status).toBe(200);
 
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row).toMatchObject({ race: "tauren", gender: "male", flavor: null, provenance: "moderator" });
   });
 
@@ -400,7 +432,7 @@ describe("POST /api/npcs", () => {
     const response = await POST(post({ npcKind: "creature", npcId, race: "", gender: "", flavor: "" }));
     expect(response.status).toBe(200);
 
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row).toMatchObject({
       race: null,
       gender: null,

@@ -32,10 +32,12 @@ export class Roster {
   private readonly byVoice: Map<string, RosterData["voices"][number]>;
   private readonly byCombination: Map<string, string>;
   private readonly flavorsByGroup: Map<string, string[]>;
+  private readonly readVoices: ReadonlySet<string>;
 
   constructor(readonly data: RosterData) {
     this.races = sorted(data.races.map((race) => race.key));
     this.voiceNames = sorted(data.voices.map((voice) => voice.name));
+    this.readVoices = new Set(data.assignments.map((a) => a.voice));
     this.byRace = new Map(data.races.map((race) => [race.key, race]));
     this.byVoice = new Map(data.voices.map((voice) => [voice.name, voice]));
     this.byCombination = new Map(data.assignments.map((a) => [key(a.race, a.gender, a.flavor), a.voice]));
@@ -85,6 +87,11 @@ export class Roster {
       this.byCombination.get(key(race, null, null)) ??
       null
     );
+  }
+
+  /** A voice no assignment names keeps its row for its takes, but nothing speaks in it. */
+  isRead(name: string): boolean {
+    return this.readVoices.has(name);
   }
 
   isVoice(name: string): boolean {

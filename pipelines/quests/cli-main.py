@@ -7,6 +7,9 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     extract       world DB -> Postgres                      maintainer, rare
     import-corpus corpus/corpus.json.gz -> Postgres         DANGEROUS: once, into an empty database
     import-npc-bodies  world DB -> Postgres npc_body         after init-db, or into production
+    import-npc-types   world DB -> Postgres npc, creatures it lacks   after init-db, or into production
+    export-barks  Postgres -> corpus/barks.json, the Gossip pack's barks   before a build
+    import-barks  npc-sounds.json + transcripts -> Postgres npc_bark   when the game's clips change
     export-corpus Postgres -> corpus/corpus.json.gz         before a build; its only writer
     export-locale-text  Postgres -> one language's gossip text and names   before its Gossip pack
     export-giver-names  Postgres -> the addon's translated quest-giver names   after import-locale
@@ -16,14 +19,17 @@ the corpus, and building a pack from audio/ once `make quests-sounds` has assemb
     install       dist/<module> -> WoW AddOns               per release
 """
 import argparse
+import json
+import os
 
 from tts_cli.build import (DEFAULT_ADDONS_DIR, DEFAULT_DIST_DIR,
                            DEFAULT_MODULE_NAME, build_module, install_module)
 from tts_cli.corpus import DEFAULT_CORPUS_PATH, load_corpus
 from tts_cli.factions import (DEFAULT_FACTIONS_PATH, PACKS, load_sides, pack_stems,
                               pack_title)
+from tts_cli.games import DEFAULT_GAME, SCHEMAS
 from tts_cli.gossip_text import DEFAULT_ALIASES_PATH, load_aliases
-from tts_cli.ignores import DEFAULT_IGNORED_PATH, DEFAULT_OVERRIDES_PATH, load_pack_ignored
+from tts_cli.ignores import BASE_LANG, DEFAULT_OVERRIDES_PATH, ignored_path, load_pack_ignored
 from tts_cli.locale_text import load_locale_text
 from tts_cli.store import DEFAULT_STORE_DIR
 
@@ -44,10 +50,16 @@ imp = subparsers.add_parser(
     "import-corpus",
     help="DANGEROUS. corpus.json.gz -> Postgres, once, to seed an empty database. Refuses a "
          "database that already holds the corpus.")
-imp.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
+imp.add_argument("--corpus", default=None, help=f"default: {DEFAULT_CORPUS_PATH}; Retail has none")
 imp.add_argument("--force", action="store_true",
                  help="Import into a filled database anyway, putting back the file's text and "
-                      "speakers. Only to rebuild a database on purpose.")
+                      "speakers. Only to rebuild a database on purpose. For Retail, also take "
+                      "a file that lacks lines an earlier one had.")
+imp.add_argument("--game", default=DEFAULT_GAME, choices=SCHEMAS,
+                 help="Whose text the file holds and whose tables it goes in. Retail's may be "
+                      "imported again for each new build (docs/platform/GAMES.md).")
+imp.add_argument("--build", default=None,
+                 help="Retail only: the client build the text came from, e.g. 12.0.7/65432")
 loc = subparsers.add_parser(
     "import-locale",
     help="The world DB's *_locN text for one language -> Postgres. Needs MySQL and DATABASE_URL.")
@@ -56,10 +68,27 @@ subparsers.add_parser(
     "import-npc-bodies",
     help="The world DB's creatures drawn as two or more bodies -> Postgres npc_body, splitting each NPC "
          "by body. Needs MySQL and DATABASE_URL.")
+subparsers.add_parser(
+    "import-npc-types",
+    help="Every one-body world DB creature the npc table lacks -> npc, its type from its "
+         "displays. Needs MySQL and DATABASE_URL.")
+brk = subparsers.add_parser(
+    "import-barks",
+    help="The game's NPC voice sets and our text for their clips -> Postgres npc_bark_set and "
+         "npc_bark. Needs DATABASE_URL.")
+brk.add_argument("--sounds", default="voice/npc-sounds.json")
+brk.add_argument("--transcripts", required=True,
+                 help="the clips' text by file id, made locally from the game's audio")
+xbk = subparsers.add_parser(
+    "export-barks",
+    help="npc_bark, npc_bark_set and npc -> corpus/barks.json. Needs DATABASE_URL.")
+xbk.add_argument("--path", default=None)
+xbk.add_argument("--check", action="store_true", help="fail if the file differs from the database")
 ign = subparsers.add_parser(
     "export-ignores",
-    help="line_ignore -> corpus/ignored.json, which build reads.")
-ign.add_argument("--ignored", default=DEFAULT_IGNORED_PATH)
+    help="line_ignore -> one language's ignore list, which its build reads.")
+ign.add_argument("--lang", default=BASE_LANG)
+ign.add_argument("--ignored", default=None, help="default: corpus/ignored.json, or build/quests/<lang>/ignored.json")
 ign.add_argument("--check", action="store_true",
                  help="Compare instead of writing; exits 1 if they differ.")
 
@@ -103,7 +132,9 @@ bld.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
 bld.add_argument("--dist", default=DEFAULT_DIST_DIR)
 bld.add_argument("--module", default=DEFAULT_MODULE_NAME)
 bld.add_argument("--version", default="1.0.1")
-bld.add_argument("--ignored", default=DEFAULT_IGNORED_PATH)
+bld.add_argument("--ignored", default=None, help="default: --language's export-ignores list")
+bld.add_argument("--barks", default=None,
+                 help="corpus/barks.json (make quests-export-barks); the Gossip pack's bark tables")
 bld.add_argument("--overrides", default=DEFAULT_OVERRIDES_PATH,
                  help="the Compendium's hand corrections: a quest they remove ships no audio")
 bld.add_argument("--pack", default="all", choices=PACKS,
@@ -136,6 +167,8 @@ ins.add_argument("--force", action="store_true",
                  help="Replace an existing install, moving it aside first")
 
 args = parser.parse_args()
+# The team a release builds for: its game's tables are the ones the exports read.
+release_team = os.environ.get("SPOKEN_RELEASE_TEAM") or None
 
 if args.mode == "init-db":
     from tts_cli.init_db import (download_and_extract_latest_db_dump,
@@ -156,10 +189,18 @@ elif args.mode == "import-corpus":
     # Imported here rather than at the top, the way extract is: psycopg2 is in
     # requirements-extract.txt, and the everyday path deliberately installs no database
     # client at all.
-    from tts_cli.corpus_db import DatabaseNotEmpty, import_corpus
+    from tts_cli.corpus_db import DatabaseNotEmpty, LinesMissing, import_corpus, import_retail
+    from tts_cli.retail_corpus import WrongGame
     try:
-        import_corpus(args.corpus, force=args.force)
-    except DatabaseNotEmpty as refused:
+        if args.game == DEFAULT_GAME:
+            if args.build:
+                raise SystemExit("--build is for --game retail")
+            import_corpus(args.corpus or DEFAULT_CORPUS_PATH, force=args.force)
+        elif not args.corpus or not args.build:
+            raise SystemExit(f"--game {args.game} needs --corpus and --build")
+        else:
+            import_retail(args.corpus, args.build, force=args.force)
+    except (DatabaseNotEmpty, LinesMissing, WrongGame, ValueError) as refused:
         raise SystemExit(f"refused: {refused}")
 
 elif args.mode == "import-locale":
@@ -175,14 +216,31 @@ elif args.mode == "import-npc-bodies":
     from tts_cli.sql_queries import query_creature_displays
     import_npc_bodies(query_creature_displays())
 
+elif args.mode == "import-npc-types":
+    from tts_cli.corpus_db import import_npc_types
+    from tts_cli.creature_sets import creature_sets, forever_display_sounds
+    from tts_cli.sql_queries import query_creature_display_ids, query_creature_displays
+    import_npc_types(query_creature_displays(),
+                     creature_sets(query_creature_display_ids(), forever_display_sounds()))
+
+elif args.mode == "import-barks":
+    from tts_cli.corpus_db import import_barks
+    import_barks(args.sounds, args.transcripts)
+
+elif args.mode == "export-barks":
+    from tts_cli.corpus_db import DEFAULT_BARKS_PATH, export_barks
+    if not export_barks(args.path or DEFAULT_BARKS_PATH, check=args.check) and args.check:
+        raise SystemExit(1)
+
 elif args.mode == "export-ignores":
     from tts_cli.corpus_db import export_ignores
-    if not export_ignores(args.ignored, check=args.check) and args.check:
+    path = args.ignored or ignored_path(args.lang)
+    if not export_ignores(path, args.lang, release_team, check=args.check) and args.check:
         raise SystemExit(1)
 
 elif args.mode == "export-corpus":
     from tts_cli.corpus_db import export_corpus
-    same = export_corpus(args.corpus, check=args.check)
+    same = export_corpus(args.corpus, check=args.check, team=release_team)
     if args.check and not same:
         # Worth failing a build over: the file the addon build reads no longer matches what
         # the table would produce, so the table is not carrying everything it needs to.
@@ -190,7 +248,7 @@ elif args.mode == "export-corpus":
 
 elif args.mode == "export-locale-text":
     from tts_cli.corpus_db import export_locale_text
-    export_locale_text(args.lang, args.out)
+    export_locale_text(args.lang, args.out, team=release_team)
 
 elif args.mode == "export-giver-names":
     from tts_cli.corpus_db import export_giver_names
@@ -206,6 +264,13 @@ elif args.mode == "export-chatter-lines":
     print(f"wrote {lines} lines across {speakers} speakers")
 
 elif args.mode == "build":
+    language = args.language or BASE_LANG
+    ignored = args.ignored or ignored_path(language)
+    # English's list is committed, but another language's is written only by its export: with
+    # none, the build would leave out nothing at all, not even the lines ignored everywhere.
+    if not args.ignored and language != BASE_LANG and not os.path.isfile(ignored):
+        raise SystemExit(f"no {args.language} ignore list at {ignored} -- run: "
+                         f"cli-main.py export-ignores --lang {args.language}")
     def toc_extra(pair):
         key, sep, value = pair.partition("=")
         if not sep or not key.startswith("X-") or "\n" in value:
@@ -229,20 +294,35 @@ elif args.mode == "build":
     from tts_cli.store import stored_files
     from tts_cli.voice_files import stored_stems, with_voice_files
     # Each NPC in its own voice's file, wherever the store has that file's audio.
-    corpus = with_voice_files(load_corpus(args.corpus), stored_stems(stored_files(args.store)))
+    corpus = load_corpus(args.corpus)
+    classic = corpus.get("game", DEFAULT_GAME) == DEFAULT_GAME
+    if not classic and not args.ignored:
+        raise SystemExit(f'a {corpus["game"]} corpus needs --ignored: {ignored} is Classic\'s')
+    # The aliases, the sides and the hand corrections are committed for Classic's quests, and
+    # Retail's have the same ids.
+    aliases = load_aliases(args.aliases) if classic else {}
+    sides = load_sides(args.factions) if classic else {}
+    corpus = with_voice_files(corpus, stored_stems(stored_files(args.store)), aliases)
     # None for the whole store rather than the 'all' stem set, so a store file the corpus
     # cannot address still ships in the complete pack the way it always has.
     include = None if args.pack == "all" else \
-        pack_stems(corpus, load_sides(args.factions), args.pack, load_aliases(args.aliases))
+        pack_stems(corpus, sides, args.pack, aliases)
+    # Barks are NPCs talking, as gossip is, and belong to no quest's side.
+    if args.pack == "gossip":
+        include |= {stem for stem in stored_stems(stored_files(args.store)) if stem.split("/", 1)[0].startswith("barks")}
+    barks = None
+    if args.barks:
+        with open(args.barks, encoding="utf-8") as f:
+            barks = json.load(f)
     report = build_module(corpus, args.store, args.dist,
                           args.module, args.version, progress=True,
-                          ignored=load_pack_ignored(corpus, args.ignored, args.overrides),
+                          ignored=load_pack_ignored(corpus, ignored, args.overrides if classic else ""),
                           include=include,
                           title=args.module_title or pack_title(args.pack),
                           language=args.language, locale_text=locale_text,
                           icon_language=args.icon_language,
                           toc_extra=[toc_extra(pair) for pair in args.toc_extra],
-                          locale_names=locale_names, author=args.author)
+                          locale_names=locale_names, author=args.author, barks=barks)
     print(f"\nbuilt {report['moduleDir']}")
     print(f"  audio files {report['audioFiles']} ({report['audioFormat']}, pack: {args.pack})")
     for name, rows in sorted(report["tableRows"].items()):

@@ -19,7 +19,7 @@ Restart the game afterwards.
 
 Spoken is only the player: the voices are not included. Install the voice pack for each part you want to hear (Quests, Places, Readables, Bosses), or the addon stays silent. The Manager and the meta addons such as **Spoken: English** install the packs for you; a download of Spoken on its own does not.
 
-If the window or subtitles show but you hear nothing, Spoken may be muted. The game's Toggle Sound key (Ctrl+S) mutes Spoken too: press Ctrl+S again, or type `/sp mute off`.
+If the window or subtitles show but you hear nothing, Spoken may be muted: type `/sp mute off`. If you pressed the game's Toggle Sound key (Ctrl+S), press it again: on Spoken 3.14.0 and 3.15.0 it always mutes Spoken, and on 3.15.1 only with "Toggle Sound Key Mutes Spoken" turned on (under Keys in Spoken's settings). On versions after 3.15.1, that setting is **Mute With the Game's Sound** (under Playback): with it on, Spoken is muted while the game's Sound Effects are off, so turn them back on.
 
 ## Which voice packs do I need?
 
@@ -61,7 +61,7 @@ We don't support them, so questions about them go to their maintainers.
 
 ## The Spoken Manager does not find my game
 
-Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_` or `_anniversary_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
+Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
 
 ## The Spoken Manager will not start or my system blocks it
 
@@ -115,7 +115,7 @@ Turn on **Read Automatically** on the **Quests** page of Spoken's settings. **Re
 
 ## Why does an NPC only greet me once?
 
-**Read Greetings**, on the **Gossip** page, is **Once for Quest Givers** by default: a quest giver's greeting is read once, and other NPCs greet every time. Choose **Every Time**, **Once per Greeting**, **Once per Session** or **Never** instead. **Forget Greetings Heard** clears the list for this character. To silence one NPC's greetings, press the speaker button on Spoken's window while its greeting plays; the **Gossip** page lists the muted NPCs, each with a button to unmute it.
+**Read Greetings**, on the **Gossip** page, is **Once for Quest Givers** by default: a quest giver's greeting is read once, and other NPCs greet every time. Choose **Every Time**, **Once per Greeting**, **Once per Session** or **Never** instead. **Forget Greetings Heard** clears the list for this character. To silence one NPC for good, see "How do I mute one NPC or one line?".
 
 ## How do I change or turn off the subtitles?
 
@@ -133,9 +133,13 @@ Spoken plays through the game's **Master Volume** by default; **Volume Follows**
 
 No: the game gives addons no way to see a Discord voice channel. Stop it yourself with the **Stop or Replay** or **Stop All** keys (in the Spoken category of Key Bindings), `/sp stopall`, or the minimap button. To stop a part reading at all, turn it off under **What Spoken Reads**. **Read in Battlegrounds**, under While Spoken Reads, keeps Spoken quiet in battlegrounds and arenas.
 
+## How do I mute one NPC or one line?
+
+On versions after 3.15.1, open **Playback History** (`/sp history`) and press **Mute Line** or **Mute NPC** beside what you heard, or target the NPC and type `/spq mute`. **Mute Line** works on quests too, one text at a time: the offer, the progress text or the reward text. A muted NPC's greetings and World Chatter stop; its quests are still read, and the game's own chat bubble and text stay. **Muted NPCs and Lines**, on the **Gossip** and **World Chatter** pages and opened by the button at the top of Playback History, lists them, each with **Unmute**, and **Mutes Apply To** there chooses this character or all characters. On 3.10.1 to 3.15.1, only an NPC's greetings can be muted, with the speaker button on its gossip or greeting window.
+
 ## How do I mute Spoken without turning it off?
 
-Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. The game's Toggle Sound key (Ctrl+S) mutes Spoken too, and pressing it again brings Spoken back. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings.
+Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoken Audio** key. Lines still queue and show their subtitles while muted. The **Mute Spoken Audio** key has no default: set it in Spoken's settings or in the game's Key Bindings. To have the game's Toggle Sound key (Ctrl+S) mute Spoken too on 3.15.1, turn on "Toggle Sound Key Mutes Spoken" under Keys in Spoken's settings; pressing the key again brings Spoken back. On versions after 3.15.1, turn on **Mute With the Game's Sound** under Playback instead: Spoken is then muted while the game's Sound Effects are off, whichever key or setting turns them off. Both are off by default; on Spoken 3.14.0 and 3.15.0, Ctrl+S always mutes Spoken.
 
 ## Place stories stop when I enter combat
 
@@ -143,7 +147,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. Turn on **Read Every Visit** under When to Read on the **Places** page and choose how long to wait before the same place is read again. **Forget Visited Places** (`/spp forget`) clears this character's list.
+Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
 
 ## What are the slash commands?
 
@@ -186,9 +190,19 @@ No game client runs in languages such as Italian or Polish, so Spoken never pick
 
 Yes, where a language has packs from more than one team. Install them from the Spoken Manager's **Voice Packs** page, where each team's packs say who made them. Each team's pack is a voice of its own under **Voices, in Order**, named "Deutsch · {team}", beside the language's own "Deutsch". Put the one you want first; the voices after it fill in the lines it has not recorded.
 
+## What is the difference between Auto and English in Voices, in Order?
+
+An entry such as "Auto (English)" under **Voices, in Order** follows your game client's language, so on an English client it is the same voice as "English". Keep only one of them in the list.
+
 ## A line has the wrong voice, a mispronounced name or wrong text
 
 Press the **Report** (bug) button on the subtitles or the window while the line plays, or on its page in Azeroth's Compendium. It gives you a short link to that exact line on spoken.quest, with the text, the audio and a form. Copy the link and open it in your browser.
+
+## The voices are bad, or I don't like them
+
+Voices do get redone, and specific feedback is what helps most: which character or race, in which language, and what is off, such as the accent, the age, the tone, the pace or how a name is said. An example of a line or NPC helps too. Post it here on the Discord.
+
+You can also rate the English voices at https://spoken.quest/listen: play each one, vote on whether it fits the character, and add a note on what would make it right. It needs no account. If you designed a voice that fits better, send a sample at https://spoken.quest/listen/offer (this one needs an account). For a single bad line, press the **Report** (bug) button while it plays.
 
 ## How do I report a bug or a Lua error?
 
@@ -196,7 +210,7 @@ First update Spoken, since many errors are already fixed. Then post in the **#bu
 
 ## How can I send lines that have no voice?
 
-- The easiest: install the Spoken Manager, the desktop app (https://github.com/rusty-key/spoken-wow/releases/tag/manager-latest), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The Manager sends lines only while it is running; it has an option to start with your computer and minimize to the tray. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
+- The easiest: install the Spoken Manager, the desktop app (https://spoken.quest/#install), and turn on **Sharing** in its Settings. It sends the collected lines for you after each logout or `/reload`, with no link to open, and the lines it has sent leave `SpokenContributions.lua` at your next login. It sends lines that have no voice and lines whose text differs from what you saw in game. The Manager sends lines only while it is running; it has an option to start with your computer and minimize to the tray. The **Contribute** button still shows, but you need not press it. Sharing is not in the in-game addon's settings.
 - Or press **Contribute** when Spoken shows it, open the link and press Send.
 - Or turn on **Collect Missing Lines** in Spoken's settings (or `/sp collect`), play as usual, log out or `/reload`, then upload `WTF/Account/<your account>/SavedVariables/SpokenContributions.lua` at https://spoken.quest/contribute
 
@@ -204,6 +218,6 @@ Nothing leaves your game until you send it. `/sp send` shows these steps in game
 
 ## How can I help with voices, translations or code?
 
-Voices and translations are worked on with the team on the Discord: https://spoken.quest/discord. The addon is open source at https://github.com/rusty-key/spoken-wow, and issues and pull requests are welcome.
+Voices and translations are worked on with the team on the Discord: https://spoken.quest/discord. To offer a voice you designed yourself, send a sample at https://spoken.quest/listen/offer; it needs an account. The addon is open source at https://github.com/rusty-key/spoken-wow, and issues and pull requests are welcome.
 
 Anyone can also make a voice pack, for example in a new language or with other voices. The guide is at https://github.com/rusty-key/spoken-wow/blob/master/community/README.md, and the voices are generated with your own key. Submit the pack at https://spoken.quest/packs: once it is approved, it shows on the Spoken Manager's **Community** page.

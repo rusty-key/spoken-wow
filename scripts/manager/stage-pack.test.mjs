@@ -65,6 +65,12 @@ test("rewriteToc sets the pack's lines and leaves the rest", () => {
   assert.match(out, /^## X-SpokenPlaces-Language: frFR$/m);
 });
 
+test("a Retail pack names Retail's clients in place of Classic's", () => {
+  const out = rewriteToc(TOC, { folder: "F", title: "T", version: "2.0.0", lang: "frFR", tocPrefix: null, game: "retail" });
+  assert.match(out, /^## Interface: 120105, 120107$/m);
+  assert.doesNotMatch(out, /11509/);
+});
+
 test("rewriteToc refuses a .toc missing a line it must set", () => {
   assert.throws(() => rewriteToc("## Title: x\n", { folder: "F", title: "T", version: "1", lang: "frFR", tocPrefix: null }), /IconTexture/);
 });
@@ -84,6 +90,7 @@ test("a language's pack takes its clips, lookup, icon and name from its own", as
   assert.equal(read("SpokenPlacesAudio_frFR/README.md"), "french readme");
   assert.equal(read("SpokenPlacesAudio_frFR/Developers.lua"), DEVELOPERS);
   assert.match(read("SpokenPlacesAudio_frFR/SpokenPlacesAudio_frFR.toc"), /Language: frFR/);
+  assert.match(read("SpokenPlacesAudio_frFR/SpokenPlacesAudio_frFR.toc"), /^## X-Spoken-Files: 1\n## X-Spoken-FirstFile: Sounds\\1\\zone\.mp3$/m);
   assert.equal(existsSync(join(root, "dist/SpokenPlacesAudio_frFR/SpokenPlacesAudio.toc")), false);
   assert.equal(existsSync(join(root, "dist/SpokenPlacesAudio_frFR/Sounds/.from-takes")), false);
   assert.equal(existsSync(join(root, "dist/SpokenPlacesAudio_frFR/.DS_Store")), false);
@@ -172,7 +179,7 @@ test("a new language's pack names its language and wears English's mark when it 
 
 // The readables packager (scripts/readables/package-audio.sh) sets it too: the addon files a pack
 // whose .toc says enUS under English, so a German page pack would read as English's.
-test("a language's readables page pack names its language, and English's keeps its .toc", async () => {
+test("a language's readables page pack names its language, and English's keeps its .toc but for the file count", async () => {
   const root = stageRoot();
   const committed = "## Title: Spoken Audio: Readables\n## Version: 2.3.0\n## IconTexture: x\n## X-SpokenReadables-Language: enUS\n";
   tree(join(root, "addons/SpokenReadablesAudio"), {
@@ -189,7 +196,7 @@ test("a language's readables page pack names its language, and English's keeps i
   assert.match(read("SpokenReadablesAudio_deDE/SpokenReadablesAudio_deDE.toc"), /^## X-SpokenReadables-Language: deDE$/m);
   const english = planOf({ folder: "SpokenReadablesAudio", title: "Spoken Audio: Readables", version: null });
   await stagePack("readables", "enUS", { root, plan: english, readme: null });
-  assert.equal(read("SpokenReadablesAudio/SpokenReadablesAudio.toc"), committed);
+  assert.equal(read("SpokenReadablesAudio/SpokenReadablesAudio.toc"), `${committed}## X-Spoken-Files: 1\n## X-Spoken-FirstFile: Sounds\\1.mp3\n`);
   assert.equal(read("SpokenReadablesAudio/Developers.lua"), DEVELOPERS);
 });
 

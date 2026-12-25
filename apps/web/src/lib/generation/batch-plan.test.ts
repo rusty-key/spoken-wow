@@ -239,7 +239,7 @@ describe("planQuestsByItems", () => {
   });
 
   it("does not hide a line of a client the default view leaves out", async () => {
-    catalogues.corpusLines = [quest("q:5:accept", { clientFamily: "anniversary" })];
+    catalogues.corpusLines = [quest("q:5:accept", { clients: ["anniversary"] })];
     const result = await planQuestsByItems([{ id: "q:5:accept", variant: 0 }], "enUS", "elevenlabs");
     expect(result.jobs).toHaveLength(1);
     expect(result.dropped).toEqual({});

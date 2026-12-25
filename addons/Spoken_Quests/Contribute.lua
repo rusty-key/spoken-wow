@@ -573,7 +573,7 @@ local function SeeSpeaker()
         return
     end
     local npc = format("%s:%d", kind, id)
-    local _, keptZones, keptName = Spoken.Gather:GetSeen(npc)
+    local kept, keptZones, keptName = Spoken.Gather:GetSeen(npc)
     -- The same unit the id came from. A window that cannot read the name keeps the one it had.
     local name = Utils:GetNPCName()
     if not name or name == "" then
@@ -583,7 +583,11 @@ local function SeeSpeaker()
     for _, known in ipairs(keptZones or {}) do
         met = met or known == zone
     end
-    if met and keptName == name then
+    -- The site types an NPC it has no row for by its body. The model is mostly read after the window
+    -- opens, so a sighting kept without a body is kept again.
+    local keptBody = kept and kept:match("\nbody=([^\n]+)\n")
+    local body = kind == "creature" and Utils:GetBodyForGUID(Utils:GetNPCGUID()) or keptBody
+    if met and keptName == name and keptBody == body then
         return
     end
     local zones = {}
@@ -601,7 +605,16 @@ local function SeeSpeaker()
     if name then
         fields[#fields + 1] = { "name", name }
     end
+    if body then
+        fields[#fields + 1] = { "body", body }
+    end
     Spoken.Gather:See(npc, zones, Spoken.Contribute:Envelope("seen", fields), name)
+end
+
+function Contribute:SeeSpeaker()
+    if Spoken and Spoken.Gather and Spoken.Gather.IsEnabled and Spoken.Gather:IsEnabled() then
+        pcall(SeeSpeaker)
+    end
 end
 
 --- Keep the line on screen for later. Only reached once a caller has established it is
@@ -742,9 +755,7 @@ function Contribute:HasGap()
     local gathering = Spoken.Gather and Spoken.Gather:IsEnabled()
     -- A body the voice is not can only be seen in the model, so a creature whose bodies the
     -- packs list has it read whatever the gap, where a gap could be shown or gathered. A split
-    -- creature has it read regardless, since the model picks the file it plays. Once per guid,
-    -- as for a gap, and at most once per pass, since each Prime of a guid still loading counts
-    -- towards giving up on it.
+    -- creature has it read regardless, since the model picks the file it plays.
     local guid = Utils:GetNPCGUID()
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
     local readBody = id and DataModules:HasBodies(id)

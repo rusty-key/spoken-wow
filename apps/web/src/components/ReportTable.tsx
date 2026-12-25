@@ -28,6 +28,7 @@ import ReportDetail from "@/components/ReportDetail";
 import LineHeading from "@/components/reports/LineHeading";
 import ReportContribution from "@/components/reports/ReportContribution";
 import SortHeader from "@/components/SortHeader";
+import InfillLink from "@/components/reports/InfillLink";
 import { ReportContextNote } from "@/components/reports/ReportContextFacts";
 import type { PackVersions } from "@/lib/reports/context";
 import { LinkTabs } from "@/components/StatusTabs";
@@ -237,10 +238,10 @@ export default function ReportTable({
     );
   }
 
-  const resolve = (ids: number[], status: Status) => act(ids, (id) => resolveReport(id, status));
+  const resolve = (ids: number[], status: Status) => act(ids, (id) => resolveReport(place, id, status));
 
   // Refreshed because the row may no longer belong on this viewer's list.
-  const pass = (id: number, to: Queue) => act([id], (each) => passReport(each, to)).then(refresh);
+  const pass = (id: number, to: Queue) => act([id], (each) => passReport(place, each, to)).then(refresh);
 
   /** Move one filter and keep the rest, through the URL so a narrowed queue can be shared. */
   const hrefFor = (next: Partial<ReportFilters>, toPage = 1) => localeHref(place, reportsHref(filters, next, toPage));
@@ -406,6 +407,7 @@ export default function ReportTable({
                 onFixed={(fixed) => setResolved((current) => ({ ...current, [fixed.id]: fixed }))}
               />
             ) : null}
+            <InfillLink report={report} />
           </ReportContextNote>
           {report.name || report.email ? (
             <p className="text-muted-foreground mt-1 text-xs">

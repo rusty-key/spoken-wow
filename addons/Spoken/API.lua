@@ -142,6 +142,8 @@ end
 --       font     = [[Interface\AddOns\...\x.ttf]], -- optional; draws this clip's header, label
 --                                             -- and text, for a script the game's font has no
 --                                             -- glyphs for; the player's size stays
+--       historyActions = { { label = fun(clip), onClick = fun(clip), visible = fun(clip)? } },
+--                                             -- optional; buttons on its Playback History row
 --       timings  = { 0, .42, .61, ... },      -- optional; when each word of the transcript starts,
 --                                             -- in seconds, one per Spoken:CaptionWords(transcript),
 --                                             -- or the same as one string, "0 .42 .61"
@@ -512,6 +514,14 @@ end
 ---@param id string
 function Spoken:SuggestNarrator(id)
     if type(id) == "string" then Narrators:Suggest(id) end
+end
+
+--- Public. Ask the player, once ever, whether to turn on a setting of another addon's, where it is
+--- available and not already on: in the welcome window if that is yet to be seen, in a window of
+--- its own if not. `offer` is { title, text, accept, decline, isAvailable, isOn, set(on) }.
+---@param id string
+function Spoken:SuggestOption(id, offer)
+    if type(id) == "string" and type(offer) == "table" then OptionOffer:Suggest(id, offer) end
 end
 
 --- Re-read the speaking clip's presentation -- after a setting changed an action's
@@ -1295,6 +1305,17 @@ function Spoken:CreateRoundButton(parent, kind, name, icon)
     return Actions.NewRound(parent, kind, name, icon)
 end
 
+--- A button at the top of Playback History that opens a module's settings page. Call it before the
+--- window is first opened.
+function Spoken:SetHistoryLink(label, onClick)
+    History.link = { label = label, onClick = onClick }
+end
+
+--- Redraw Playback History if it is open: for a module whose `present.historyActions` labels changed.
+function Spoken:RefreshHistory()
+    History:Refresh()
+end
+
 --- `button`, a Button the caller made, dressed as a square Play button with the game's checkbox for
 --- its border (`button:SetState(state)`, a state of `Spoken:PlayState`, `button:MatchBox(checkbox)`): the quest log's rows.
 function Spoken:DressBoxButton(button)
@@ -1628,7 +1649,7 @@ local caption = {}
 ---@field totalWeight number   the words' span; the clip's length when `timed`
 ---@field progress? number     the share of the recording played, 0 to 1; nil for a clip with no length
 ---@field speaking boolean
----@field activeWord? integer  the word being read, set only while speaking
+---@field activeWord? integer  the word being read, set only while speaking; nil until the voice reaches the first word
 ---@field timed boolean        the words' times come from the clip's present.timings, not an estimate
 ---@field highlight boolean    the player's Highlight Words, false with Show Words off
 ---@field typewriter boolean   the player's Type Words Out, false with Show Words off

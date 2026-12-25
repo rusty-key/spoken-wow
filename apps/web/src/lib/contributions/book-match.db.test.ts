@@ -75,28 +75,28 @@ afterAll(async () => {
 
 describe("loadBookCorpus", () => {
   it("collects each language's words and the title its clients show, the owner's name first", async () => {
-    const page = (await loadBookCorpus()).pages.find((p) => p.lineId === lineId)!;
+    const page = (await loadBookCorpus("classic")).pages.find((p) => p.lineId === lineId)!;
     expect(page).toMatchObject({ bookId, pageNumber: 1, ownerKind: "item", ownerIds: [ownerId] });
     expect(Object.fromEntries(page.texts)).toEqual({ esES: "Texto en español", deDE: "Deutscher Text" });
     expect(Object.fromEntries(page.titles)).toEqual({ esES: ["Nombre del objeto", "Título de la página"], deDE: ["Seitentitel"] });
   });
 
   it("titles an object-owned page from its gameobject name, trimmed", async () => {
-    const page = (await loadBookCorpus()).pages.find((p) => p.lineId === objectLineId)!;
+    const page = (await loadBookCorpus("classic")).pages.find((p) => p.lineId === objectLineId)!;
     expect(page.ownerKind).toBe("object");
     expect(Object.fromEntries(page.titles)).toEqual({ esES: ["Nombre del cofre", "Titulo propio"] });
   });
 
   it("is read once while nothing changes, and again once a page's words do", async () => {
-    const first = await loadBookCorpus();
-    expect(await loadBookCorpus()).toBe(first);
+    const first = await loadBookCorpus("classic");
+    expect(await loadBookCorpus("classic")).toBe(first);
     await db().query(
       `insert into "book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
        values ($1, 'frFR', 1, true, 'extracted', 'Titre', 'Texte français')`,
       [lineId],
     );
     try {
-      const next = await loadBookCorpus();
+      const next = await loadBookCorpus("classic");
       expect(next).not.toBe(first);
       expect(next.pages.find((p) => p.lineId === lineId)!.texts.get("frFR")).toBe("Texte français");
     } finally {
@@ -122,7 +122,7 @@ describe("loadBookCorpus", () => {
         [String(owner), name],
       );
     }
-    const corpus = await loadBookCorpus();
+    const corpus = await loadBookCorpus("classic");
     expect(corpus.pages.find((p) => p.lineId === twoOwnerLineId)!.titles.get("frFR")).toEqual(["Premier nom", "Second nom"]);
     const row = { locale: "frFR", text: "Mots", meta: { book: "Second nom", number: "1" },
       matchLineId: null, matchBookId: null, matchPageNumber: null, matchNewBook: false };
@@ -132,7 +132,7 @@ describe("loadBookCorpus", () => {
   it("accepts a transaction client", async () => {
     const client = await db().connect();
     try {
-      expect((await loadBookCorpus(client)).pages.some((p) => p.lineId === lineId)).toBe(true);
+      expect((await loadBookCorpus("classic", client)).pages.some((p) => p.lineId === lineId)).toBe(true);
     } finally {
       client.release();
     }

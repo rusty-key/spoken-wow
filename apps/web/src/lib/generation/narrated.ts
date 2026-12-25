@@ -1,12 +1,8 @@
 /**
- * Narrating one line in a section read by the single narrator: places, readables and bosses.
+ * Voicing one line read whole by one voice: places, readables and bosses by the narrator, and a
+ * bark by its type's own.
  *
- * Both sections voice every line with the one narrator, the generating collaborator's own
- * settings and the pronunciation lexicon, give every line a file of its own, and record a duration --
- * so everything from resolving that narrator to committing the take is the same, and was
- * written twice until a new take field (the lead-in) had to be added to both copies. What
- * stays in each section is what is actually about it: how a line is found and whether it
- * can be voiced at all.
+ * How a line is found, and whether it can be voiced at all, stays in its section.
  *
  * The result is a RegenerateResult rather than an exception because the worker decides
  * what to do next from `kind` and `fatal`: running out of credits fails every remaining
@@ -15,12 +11,8 @@
  * THE REQUEST ITSELF IS the Speaker's (./speakers), the same one quests narrates through.
  *
  * The narrator is the `narrator-male` slot on /voices, resolved by name against the account
- * the request is spending from. It is the same roster entry the quests side narrates its
- * stage directions with; the two were always the same voice on the same account, and only
- * the zones site's old config file made them look separate. The model and settings are the
- * collaborator's own and the lexicon the language's, the same for both sections, so a
- * narrator is never cut with a different model from the NPC beside it without somebody
- * choosing that.
+ * the request is spending from, the same entry that narrates quest stage directions. The model
+ * and settings are the collaborator's own and the lexicon the language's.
  */
 import { BASE_LANG } from "@/lib/lang";
 import "server-only";
@@ -35,6 +27,7 @@ import type { RegenerateResult } from "./regenerate";
 import type { Speaker, Spoken } from "./speakers/speaker";
 import { timesFor } from "./word-times";
 import type { Lang } from "@/lib/lang";
+import type { Source } from "@/lib/sections";
 
 /** What a section hands over once it has found a line and decided it can be voiced. */
 export type NarratedLine = {
@@ -47,6 +40,8 @@ export type NarratedLine = {
   shown: string;
   /** The section's hash of `spoken`, which staleness compares against. */
   hash: string;
+  /** Who reads it, recorded on the take; the narrator, unrecorded, by default. */
+  voice?: string;
 };
 
 /** Anything thrown on the way to a take is reported as a failure, never let out. */
@@ -55,23 +50,29 @@ function asFailure(error: unknown) {
 }
 
 export async function regenerateNarrated(
-  source: "places" | "readables" | "bosses",
+  source: Source,
   line: NarratedLine,
   createdBy: string,
-  options: { speaker: Speaker; lang?: Lang; batchId?: string },
+  options: {
+    speaker: Speaker;
+    lang?: Lang;
+    batchId?: string;
+    measure?: (clip: string) => Promise<number | null>;
+  },
 ): Promise<RegenerateResult> {
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
+  const voice = line.voice ?? NARRATOR_VOICE;
 
   // Each language has its own narrator, like every other voice.
   const voices = await speaker.voices(lang);
-  const voiceId = voices.ids.get(NARRATOR_VOICE);
+  const voiceId = voices.ids.get(voice);
   if (!voiceId) {
     return {
       ok: false,
       failure: failure(
         "voice-missing",
-        `${speaker.missing(NARRATOR_VOICE)} on this account. ` +
+        `${speaker.missing(voice)} on this account. ` +
           `Create it on /voices before generating ${source} lines.`,
       ),
     };
@@ -80,9 +81,6 @@ export async function regenerateNarrated(
   // Held across the request, not just the write: two requests for one line must not both
   // spend credits, and a restore must not interleave with the commit.
   const outcome = await withTakeLock(source, line.file, async (): Promise<RegenerateResult> => {
-    // No seed: a line is narrated once and re-rolled by hand if it comes out wrong, so
-    // there is nothing to reproduce bit for bit.
-    //
     // Caught because the settings and lexicon are read in here, and a database that will
     // not answer is one line's failure for the worker to weigh, not an exception.
     let speech: Spoken;
@@ -90,7 +88,6 @@ export async function regenerateNarrated(
       speech = await speaker.speak({
         turns: [{ text: line.spoken, voiceId }],
         lang,
-        seed: null,
         dialogue: false,
       });
     } catch (error) {
@@ -107,6 +104,7 @@ export async function regenerateNarrated(
         audio,
         {
           lineId: line.lineId,
+          voice: line.voice,
           voiceId,
           modelId: made.modelId,
           outputFormat: made.outputFormat,
@@ -126,7 +124,7 @@ export async function regenerateNarrated(
           wordTimes: timesFor(line.shown, speech.words),
           shownText: line.shown,
         },
-        { lang, measure: durationOf, batchId: options.batchId },
+        { lang, measure: options.measure ?? durationOf, batchId: options.batchId },
       );
 
       return {
@@ -138,11 +136,7 @@ export async function regenerateNarrated(
         characters: line.spoken.length,
         credits,
         costUsd,
-        // No seed. The quests side derives one per NPC so a file shared by several of them
-        // regenerates the same way whichever row the button was pressed on; here every line
-        // has a file of its own and one narrator, so there is nothing to hold steady.
-        seed: null,
-        voice: NARRATOR_VOICE,
+        voice,
         voiceId,
         dictionaryVersion: made.dictionaryVersion,
         spokenText: line.spoken,

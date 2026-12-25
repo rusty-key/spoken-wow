@@ -427,3 +427,10 @@ def test_a_placeholder_is_never_a_name():
 
 def test_a_name_with_digits_or_a_dash_is_a_name():
     assert _names(_speaker(1, "Homing Robot OOX-17/TN"))[1] == "Homing Robot OOX-17/TN"
+
+
+def test_a_retail_pack_names_retails_clients_and_no_vanilla_era():
+    toc = module_toc("Mod", [], game="retail")
+    assert toc.startswith("## Interface: 120105, 120107\n")
+    assert "## Notes: Narrated quests and gossip, for Spoken Quests." in toc
+    assert "Vanilla" in module_toc("Mod", [])

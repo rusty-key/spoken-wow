@@ -5,7 +5,9 @@ import BackstagePage from "@/components/backstage/BackstagePage";
 import Workbench, { type GroupView, type SlotView } from "@/components/voice-design/Workbench";
 import { apiKeyStatus } from "@/lib/api-key";
 import type { CorpusLine } from "@/lib/corpus";
+import { bareDirection, directionFor } from "@/lib/generation/narration";
 import { readPreference } from "@/lib/generation/preference";
+import { currentConfig } from "@/lib/generation/settings";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
@@ -20,8 +22,9 @@ import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from 
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
 import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
 import { forViewer, sentDesigns } from "@/lib/voice-design/sent";
-import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
+import { listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
+import { openOffers } from "@/lib/voice-offers/store";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
 import { listReferences, referenceText } from "@/lib/voices/references";
@@ -37,11 +40,11 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ status?: string; q?: string; players?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; players?: string; offers?: string }>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
-  const { status, q, players } = await searchParams;
+  const { status, q, players, offers: offered } = await searchParams;
   const ui = await uiText(await readingLang(lang));
   const t = ui.voiceDesign;
   const session = await currentSession();
@@ -49,11 +52,11 @@ export default async function Page({
   const viewer = session ? await viewerOf(session) : null;
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
+  const designer = can(viewer, "configure", lang);
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
+  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers, { raceTags }, offers] = await Promise.all([
     slots(lang),
     listDesigns(lang),
-    latestAnalyses(lang),
     listReferences(lang),
     corpus(lang),
     lineIndex(lang),
@@ -63,6 +66,8 @@ export default async function Page({
     readPreference(userId, lang),
     listSampleSettings(lang),
     pointersOf(lang, userId),
+    currentConfig(lang),
+    openOffers(lang, designer),
   ]);
   const [own, ...slotSettings] = await priced([
     { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
@@ -89,14 +94,13 @@ export default async function Page({
     return file ? withLang(place, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
   };
 
-  const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
     const design = forViewer(found, designer);
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
-  const live = liveTakes(place, index, designs.flatMap((design) => design.samples));
+  const live = await liveTakes(place, lang, index, designs.flatMap((design) => design.samples));
 
   const view = (slot: VoiceSlot): SlotView => {
     const own = byVoice.get(slot.name) ?? [];
@@ -116,19 +120,17 @@ export default async function Page({
       npcs: slotNpcs(own, slot.name),
       reference: referenceUrl(slot.name),
       referenceText: referenceText(references.get(slot.name)),
+      direction: bareDirection(directionFor(slot.name, raceTags) ?? ""),
       candidates,
       sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
       previewLines,
       designs: sent.designs,
       partial: sent.partial,
+      offers: offers.get(slot.name) ?? [],
       pointedVoiceId: pointers.get(slot.name) ?? null,
     };
   };
-  const groups: GroupView[] = slotGroups(all).map((group) => ({
-    ...group,
-    analysis: analyses.get(group.group) ?? null,
-    slots: group.slots.map(view),
-  }));
+  const groups: GroupView[] = slotGroups(all).map((group) => ({ ...group, slots: group.slots.map(view) }));
 
   return (
     <BackstagePage title={fill(t.title, { lang: langName(lang) })} description={t.lede} back={{ href: "/voices", label: ui.menu.voices }} width="wide">
@@ -142,6 +144,7 @@ export default async function Page({
         initialFilter={status}
         initialQuery={q}
         initialPlayers={players}
+        initialOffered={offered === "1"}
       />
     </BackstagePage>
   );

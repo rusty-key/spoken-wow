@@ -60,9 +60,51 @@ export async function isLinked(p: string): Promise<boolean> {
   }
 }
 
+/**
+ * True when AddOns or Interface is a link into a git checkout. The addon folders there look like
+ * plain ones, so an install would overwrite the developer's work.
+ */
+export async function isLinkedCheckout(addOnsPath: string): Promise<boolean> {
+  // AddOns may not exist yet in a linked Interface, so resolve the link and not the path through it.
+  const link = (await isLinked(addOnsPath)) ? addOnsPath : path.dirname(addOnsPath)
+  if (!(await isLinked(link))) return false
+  let dir: string
+  try {
+    dir = await fs.promises.realpath(link)
+  } catch {
+    return false // a link to a folder that is gone: there is nothing to overwrite
+  }
+  for (;;) {
+    // A folder in a clone, a file in a worktree.
+    if (await fs.promises.access(path.join(dir, '.git')).then(() => true, () => false)) return true
+    const up = path.dirname(dir)
+    if (up === dir) return false
+    dir = up
+  }
+}
+
+/**
+ * One key per folder on disk, whatever links lead to it. A missing folder is keyed from its nearest
+ * existing parent, so the key stays the same when the first install creates it.
+ */
+export function folderKey(p: string): string {
+  const full = path.resolve(p)
+  const fold = (x: string): string => (foldsCase() ? x.toLowerCase() : x)
+  try {
+    return fold(fs.realpathSync.native(full))
+  } catch {
+    const up = path.dirname(full)
+    return up === full ? fold(full) : path.join(folderKey(up), fold(path.basename(full)))
+  }
+}
+
 /** A function, not a constant, so it follows a language change. */
 export function linkedMessage(): string {
   return t('guard.linked')
+}
+
+export function linkedCheckoutMessage(): string {
+  return t('guard.linkedCheckout')
 }
 
 // ---------------------------------------------------------------- allowed names

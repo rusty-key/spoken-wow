@@ -10,24 +10,28 @@ import { dirname, join } from "node:path";
 
 import { filterArgs, PLAIN } from "./encodings.mjs";
 
-function run(child, what) {
+export function run(child, what) {
   return new Promise((done, fail) => {
     child.on("error", fail);
     child.on("close", (code) => (code === 0 ? done() : fail(new Error(`${what} exited ${code}`))));
   });
 }
 
-/** `from` (any format ffmpeg reads) encoded in `profile` into `to`, which only appears once it is complete. */
+/** `from` (any format ffmpeg reads) encoded in `profile` into `to`. */
 export async function encodeOgg(from, to, profile = PLAIN) {
+  await encodeWith(from, to, { filter: await filterArgs(profile, ["-i", from]) });
+}
+
+/** `from` through ffmpeg's `filter` and oggenc's `oggFlags` into `to`, which only appears once it is complete. */
+export async function encodeWith(from, to, { filter, oggFlags = ["-q", "0"] }) {
   await mkdir(dirname(to), { recursive: true });
-  const filter = await filterArgs(profile, ["-i", from]);
   // Unique, so two encodes of one clip, in this build or another sharing the cache, never write
   // into the same scratch file.
   const part = `${to}.${randomUUID()}.part`;
   const ffmpeg = spawn("ffmpeg", ["-nostdin", "-loglevel", "error", "-i", from, ...filter, "-ac", "1", "-map_metadata", "-1", "-bitexact", "-f", "wav", "-"], {
     stdio: ["ignore", "pipe", "inherit"],
   });
-  const oggenc = spawn("oggenc", ["-Q", "-q", "0", "-o", part, "-"], { stdio: ["pipe", "inherit", "inherit"] });
+  const oggenc = spawn("oggenc", ["-Q", ...oggFlags, "-o", part, "-"], { stdio: ["pipe", "inherit", "inherit"] });
   // Piped here rather than handed over as oggenc's stdin: a stream given as another child's
   // stdio is not a handle Node waits on, and the build exited with every encode unfinished.
   ffmpeg.stdout.pipe(oggenc.stdin);

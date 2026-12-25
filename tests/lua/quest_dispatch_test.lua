@@ -212,6 +212,18 @@ stub.FireEvent("QUEST_ACCEPTED", afterAccept)
 stub.Advance(3)
 Expect("read-after-accept reads the offer once it is accepted", ACCEPT_LINE)
 
+-- Mute Line pressed on an earlier read of the same offer, while this one waits for the accept.
+StartScenario()
+OpenPage()
+stub.Advance(3)
+local offerKey = string.format("q%d:accept", afterAccept)
+VO.Addon:SetLineMutedKey(offerKey, "Test Quest", true)
+CloseWindow()
+stub.FireEvent("QUEST_ACCEPTED", afterAccept)
+stub.Advance(3)
+Expect("read-after-accept leaves an offer muted while it waited quiet", "")
+VO.Addon:SetLineMutedKey(offerKey, nil, false)
+
 -- The server's answer comes after the window has closed, and can be slow.
 StartScenario()
 OpenPage()
@@ -1017,6 +1029,167 @@ for _, stopOnClose in ipairs({ true, false }) do
 end
 VO.Addon.db.profile.Audio.StopAudioOnDisengage, VO.Addon.db.profile.Audio.StopOnAccept = false, true
 StartScenario()
+
+-- A quest giver drawn as a man or a woman under one id is read in the voice of the one on screen,
+-- though the client reports a man for both: the read waits for its model.
+do
+    lookup["901-accept"], lookup["901-accept-human-female"] = 1, 1
+    testPack.QuestFileLookupByNPCBody = { ["901-accept"] = { [4947] = {
+        ["human-male"] = "901-accept", ["human-female"] = "901-accept-human-female" } } }
+    testPack.QuestFileLookupByNPCSex = { ["901-accept"] = { [4947] = {
+        [2] = "901-accept", [3] = "901-accept-human-female" } } }
+    testPack.NPCBodiesByNPCID = { [4947] = { ["human-male"] = true, ["human-female"] = true } }
+    testPack.BodyByModelFileID = { [119563] = "human-female" }
+    local npc, sex, model = world.npcGUID, world.unitSex, world.modelFileID
+    local function Open(guid)
+        world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = guid, 2, 119563, true
+        stub.FireEvent("PLAYER_TARGET_CHANGED")
+        world.questID = 901
+        stub.ShowPanel("QuestFrameDetailPanel")
+        stub.FireEvent("QUEST_DETAIL")
+    end
+    local function Offer(guid)
+        StartScenario()
+        Open(guid)
+    end
+    local function ModelIn()
+        world.modelStillLoading = false
+        stub.FinishModelLoad()
+    end
+    Offer("Creature-0-0-0-0-4947-1")
+    stub.Advance(0.9)
+    Expect("a split giver whose model is loading is not read yet", "")
+    ModelIn()
+    stub.Advance(1)
+    Expect("...and is read as the woman on screen once it is in", "901-accept-human-female")
+
+    Offer("Creature-0-0-0-0-4947-2")
+    stub.Advance(6)
+    Expect("a model that never loads holds the line back only for a while", "901-accept")
+
+    local function Close(event)
+        if event then stub.FireEvent(event, 901) end
+        CloseWindow()
+        world.npcGUID = nil
+        VO.Contribute:HasGap()
+    end
+
+    local GIVER = "Creature-0-0-0-0-4947-3"
+    Offer(GIVER)
+    stub.Advance(0.2)
+    world.npcGUID = "Creature-0-0-0-0-4947-4"
+    stub.FireEvent("UPDATE_MOUSEOVER_UNIT")
+    world.npcGUID = GIVER
+    stub.Advance(0.7)
+    Expect("the cursor crossing another split creature does not end the wait", "")
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("...nor lose the giver's model", "901-accept-human-female")
+
+    Offer("Creature-0-0-0-0-4947-5")
+    for _ = 1, 5 do VO.NPCModel:Prime(world.npcGUID, "npc") end
+    stub.Advance(0.9)
+    Expect("the window refreshing over and over does not end the wait", "")
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("...nor lose the giver's model", "901-accept-human-female")
+
+    for i, event in ipairs({ "QUEST_ACCEPTED", false }) do
+        local how = event and "accepted" or "closed"
+        Offer("Creature-0-0-0-0-4947-6" .. i)
+        stub.Advance(0.6)
+        Close(event)
+        stub.Advance(0.2)
+        Expect("a quest " .. how .. " while the model loads still waits for it", "")
+        ModelIn()
+        stub.Advance(0.5)
+        Expect("...and is then read as the woman, once", "901-accept-human-female")
+
+        Offer("Creature-0-0-0-0-4947-7" .. i)
+        stub.Advance(0.6)
+        Close(event)
+        stub.Advance(3)
+        Expect("a quest " .. how .. " whose model never comes is still read, once", "901-accept")
+    end
+
+    -- Her sex, where the client reports it right, is known only while her window is open.
+    local audio = VO.Addon.db.profile.Audio
+    for _, afterAccept in ipairs({ false, true }) do
+        audio.ReadAfterAccept = afterAccept
+        Offer("Creature-0-0-0-0-4947-20" .. tostring(afterAccept))
+        world.unitSex = 3
+        stub.FireEvent("QUEST_DETAIL")
+        stub.Advance(afterAccept and 2 or 0.1)
+        Close("QUEST_ACCEPTED")
+        stub.Advance(3)
+        Expect("a woman gone before her model came is read by the sex her window showed, Read After Accepting "
+            .. tostring(afterAccept), "901-accept-human-female")
+    end
+    audio.ReadAfterAccept = false
+
+    -- The last load allowed is under way when the dialog opens, and runs out before the wait does.
+    GIVER = "Creature-0-0-0-0-4947-21"
+    StartScenario()
+    world.modelStillLoading = true
+    VO.NPCModel:Prime(GIVER, "mouseover")
+    VO.NPCModel:Prime("Creature-0-0-0-0-4947-22", "mouseover")
+    VO.NPCModel:Prime(GIVER, "mouseover")
+    stub.Advance(1.5)
+    Open(GIVER)
+    stub.Advance(0.9)
+    Expect("a load that began before the dialog does not cut the wait short", "")
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("...and the giver is loaded once more", "901-accept-human-female")
+
+    -- Without the wait the line would have begun, and the close or the accept would have ended it.
+    for i, case in ipairs({
+        { disengage = true, stopOnAccept = true, event = false, heard = "" },
+        { disengage = true, stopOnAccept = true, event = "QUEST_ACCEPTED", heard = "" },
+        { disengage = true, stopOnAccept = false, event = false, heard = "" },
+        { disengage = true, stopOnAccept = false, event = "QUEST_ACCEPTED", heard = "901-accept" },
+        { disengage = false, stopOnAccept = true, event = "QUEST_ACCEPTED", heard = "901-accept" },
+    }) do
+        audio.StopAudioOnDisengage, audio.StopOnAccept = case.disengage, case.stopOnAccept
+        Offer("Creature-0-0-0-0-4947-3" .. i)
+        stub.Advance(0.8)
+        Close(case.event)
+        stub.Advance(3)
+        Expect(string.format("closed while waiting: Stop When Window Closes %s, Stop Narration When Accepting %s, %s",
+            tostring(case.disengage), tostring(case.stopOnAccept), case.event or "declined"), case.heard)
+    end
+    -- The accept can arrive after the window has closed.
+    audio.StopAudioOnDisengage, audio.StopOnAccept = true, false
+    Offer("Creature-0-0-0-0-4947-40")
+    stub.Advance(0.8)
+    Close(false)
+    stub.Advance(0.3)
+    stub.FireEvent("QUEST_ACCEPTED", 901)
+    stub.Advance(3)
+    Expect("...and accepted just after it closed, it is read", "901-accept")
+    audio.StopAudioOnDisengage, audio.StopOnAccept = false, true
+
+    -- Spoken mutes the giver's own greeting for 1.5 s from the quest's event.
+    Offer("Creature-0-0-0-0-4947-8")
+    stub.Advance(1.4)
+    Expect("the wait ends before the giver's own greeting is unmuted", "901-accept")
+
+    GIVER = "Creature-0-0-0-0-4947-9"
+    StartScenario()
+    world.modelStillLoading = true
+    for _ = 1, 3 do
+        VO.NPCModel:Prime(GIVER, "mouseover")
+        VO.NPCModel:Prime("Creature-0-0-0-0-4947-10", "mouseover")
+    end
+    Offer(GIVER)
+    stub.Advance(0.5)
+    ModelIn()
+    stub.Advance(0.5)
+    Expect("a giver the cursor swept over too often is loaded again for its dialog", "901-accept-human-female")
+
+    world.npcGUID, world.unitSex, world.modelFileID, world.modelStillLoading = npc, sex, model, false
+    StartScenario()
+end
 
 if failures > 0 then
     print(string.format("\n%d scenario(s) failed", failures))

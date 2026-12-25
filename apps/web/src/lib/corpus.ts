@@ -49,10 +49,10 @@ export type CorpusLine = {
    */
   soleSpeaker?: boolean;
   /**
-   * The game client this row came from (lib/quests/line-client.ts). Absent for the extract's
-   * rows, which are with the focus bin; the explorer shows Era + Forever unless asked.
+   * The game clients this row is in (lib/quests/line-client.ts). Absent when nothing says, which
+   * is with the focus bin; the explorer shows Era + Forever unless asked.
    */
-  clientFamily?: ClientFamily;
+  clients?: readonly ClientFamily[];
   /**
    * What a language other than English has not translated yet. The row then carries the
    * English in its place, for the explorer to show and mark -- never to voice: a line whose

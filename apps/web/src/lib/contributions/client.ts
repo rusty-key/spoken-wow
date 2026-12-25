@@ -18,6 +18,8 @@
  * Node-free: ContributionTable and NpcEditor, client components, import the filters for their
  * dropdowns.
  */
+import type { Game } from "@/lib/game";
+
 export const CLIENT_FAMILIES = ["era", "anniversary", "retail", "forever", "legacy", "other"] as const;
 
 export type ClientFamily = (typeof CLIENT_FAMILIES)[number];
@@ -56,6 +58,11 @@ export const CLIENT_BIN_LABELS: Record<"focus" | "low-effort", string> = {
 /** The `client` query parameter as a filter: the focus bin for anything unrecognised or absent. */
 export function clientFilterOf(value: unknown): ClientFilter {
   return (CLIENT_FILTERS as readonly unknown[]).includes(value) ? (value as ClientFilter) : DEFAULT_CLIENT_FILTER;
+}
+
+/** clientFilterOf in `game`. Retail is one client, so its rows are never told apart by it. */
+export function gameClientFilter(game: Game, value: unknown): ClientFilter {
+  return game === "retail" ? "all" : clientFilterOf(value);
 }
 
 /**

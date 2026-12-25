@@ -20,9 +20,11 @@ import type { PoolClient } from "pg";
 import { answersQuestMomentSql } from "@/lib/contributions/naming";
 import { noVoice } from "@/lib/contributions/speaker";
 import { inTransaction } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import type { NpcRowKind } from "@/lib/npc/npc";
 import { getResolution, type NpcResolution } from "@/lib/npc/store";
+import { tableOf } from "@/lib/tables";
 import type { Roster } from "@/lib/voices/roster";
 import { loadBaseRoster } from "@/lib/voices/roster-store";
 
@@ -35,7 +37,10 @@ export const ORD_FLOOR = 1_000_000;
  */
 export type Speaker = {
   npcId: number;
+  /** For showing: English where English names the NPC, otherwise whichever language does. */
   npcName: string | null;
+  /** What an English client called the NPC, for one English has no name for yet. */
+  seenInEnglish?: string | null;
   npcType: NpcRowKind;
   race: string;
   gender: string;
@@ -68,10 +73,10 @@ export function speakerFromResolution(
 }
 
 /** The speaker an NPC's answer in `npc` makes, or null when it has no type. */
-export async function speakerOf(npcType: NpcRowKind, npcId: number): Promise<Speaker | null> {
+export async function speakerOf(game: Game, npcType: NpcRowKind, npcId: number): Promise<Speaker | null> {
   // No language: a speaker is added to a moment in whichever languages it has, from the shared
   // npc answer, and its voice is named by English's first roster, the one every team starts from.
-  const [resolution, roster] = await Promise.all([getResolution(npcType, npcId), loadBaseRoster()]);
+  const [resolution, roster] = await Promise.all([getResolution(game, npcType, npcId), loadBaseRoster()]);
   return resolution ? speakerFromResolution(resolution, roster) : null;
 }
 
@@ -80,8 +85,15 @@ export async function lockLine(client: PoolClient, lineId: string): Promise<void
   await client.query(`select pg_advisory_xact_lock(hashtext('quest_line:' || $1))`, [lineId]);
 }
 
-/** A speaker row, marked by the contribution or the admin it came from. */
+/**
+ * A speaker row, marked by the contribution or the admin it came from.
+ *
+ * A trigger (migration 0036) makes an English row's name the NPC's English name, which every
+ * pack shows where its own language has none. So an English row takes only a name known to be
+ * English, else `''`, which the trigger skips and the readers fill from entity_name.
+ */
 export async function insertSpeaker(
+  game: Game,
   client: PoolClient,
   row: {
     lineId: string;
@@ -96,17 +108,23 @@ export async function insertSpeaker(
   await client.query(`select pg_advisory_xact_lock(hashtext('quest_line_speaker.contributed_ord'))`);
   const { speaker } = row;
   await client.query(
-    `insert into "quest_line_speaker"
+    `insert into ${tableOf(game, "quest_line_speaker")}
        ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender",
         "flavor", "voice", "contributionId", "addedBy")
      select $1, $2, $3,
             greatest(coalesce(max("ord") + 1, 0), $4),
-            $5, $6, $7, $8, $9, $10, $11, $12, $13
-       from "quest_line_speaker" where "lang" = $3`,
+            $5, $6::integer,
+            case when $3 = $14 then coalesce(
+              (select en."name" from ${tableOf(game, "entity_name")} en
+                where en."kind" = $5 and en."entityId" = $6::integer::text and en."lang" = $14 and en."isCurrent"),
+              $15, '') else $7 end,
+            $8, $9, $10, $11, $12, $13
+       from ${tableOf(game, "quest_line_speaker")} where "lang" = $3`,
     [
       row.lineId, row.variant, row.lang, ORD_FLOOR, speaker.npcType, speaker.npcId,
       speaker.npcName ?? `npc ${speaker.npcId}`, speaker.race, speaker.gender, speaker.flavor,
       speaker.voice, row.contributionId ?? null, row.addedBy ?? null,
+      BASE_LANG, speaker.seenInEnglish ?? null,
     ],
   );
 }
@@ -125,10 +143,10 @@ export type SpeakerRow = {
  * Every speaker row of a moment's lines (the plain one and its `:m`/`:f`), English's first and
  * each language's in `ord` order.
  */
-export async function momentSpeakers(client: PoolClient, moment: string): Promise<SpeakerRow[]> {
+export async function momentSpeakers(game: Game, client: PoolClient, moment: string): Promise<SpeakerRow[]> {
   const { rows } = await client.query<SpeakerRow>(
     `select "lineId", "variant", "lang", "npcType", "npcId", "addedBy", "contributionId"
-       from "quest_line_speaker"
+       from ${tableOf(game, "quest_line_speaker")}
       where ${answersQuestMomentSql(`"lineId"`, "$1")}
       order by "lang" <> $2, "ord"`,
     [moment, BASE_LANG],
@@ -162,13 +180,14 @@ function isNpc(row: { npcType: string; npcId: number }, npc: Npc): boolean {
  * The caller holds the moment's lock, and passes the moment's speakers when it already read them.
  */
 export async function addToMoment(
+  game: Game,
   client: PoolClient,
   moment: string,
   speaker: Speaker,
   mark: { contributionId?: number | null; addedBy?: string | null },
   rows?: SpeakerRow[],
 ): Promise<"added" | "spoken" | "unknown"> {
-  rows ??= await momentSpeakers(client, moment);
+  rows ??= await momentSpeakers(game, client, moment);
   if (rows.length === 0) return "unknown";
   if (speaksMoment(rows, speaker.npcId, speaker.npcType)) return "spoken";
 
@@ -177,10 +196,10 @@ export async function addToMoment(
   for (const row of rows) {
     if (row.lang === lang) targets.set(`${row.lineId}|${row.variant}`, { lineId: row.lineId, variant: row.variant });
   }
-  for (const target of targets.values()) await insertSpeaker(client, { ...target, lang, speaker, ...mark });
+  for (const target of targets.values()) await insertSpeaker(game, client, { ...target, lang, speaker, ...mark });
   // Adding a speaker back is what takes a removal back: the next import keeps the dump's row again.
   await client.query(
-    `delete from "quest_line_speaker_removed" where "moment" = $1 and "npcType" = $2 and "npcId" = $3`,
+    `delete from ${tableOf(game, "quest_line_speaker_removed")} where "moment" = $1 and "npcType" = $2 and "npcId" = $3`,
     [moment, speaker.npcType, speaker.npcId],
   );
   return "added";
@@ -191,8 +210,11 @@ export type AddOutcome =
   | { ok: false; reason: "unknown-line" | "spoken" | "no-voice"; message: string };
 
 /** The speaker an NPC makes, or why it makes none: a speaker is written with its voice. */
-async function voicedSpeaker(npc: Npc): Promise<Speaker | { ok: false; reason: "no-voice"; message: string }> {
-  const speaker = await speakerOf(npc.npcType, npc.npcId);
+async function voicedSpeaker(
+  game: Game,
+  npc: Npc,
+): Promise<Speaker | { ok: false; reason: "no-voice"; message: string }> {
+  const speaker = await speakerOf(game, npc.npcType, npc.npcId);
   if (speaker?.voice) return speaker;
   return { ok: false, reason: "no-voice", message: speaker ? noVoice(speaker) : "This NPC has no type yet" };
 }
@@ -202,17 +224,15 @@ async function voicedSpeaker(npc: Npc): Promise<Speaker | { ok: false; reason: "
  * be answered (`npc`) with a type a voice reads: a speaker is written with its voice, and the
  * catalogue gives it its own voice's line from there.
  */
-export async function addSpeaker(args: {
-  moment: string;
-  npcType: NpcRowKind;
-  npcId: number;
-  addedBy: string;
-}): Promise<AddOutcome> {
-  const speaker = await voicedSpeaker(args);
+export async function addSpeaker(
+  game: Game,
+  args: { moment: string; npcType: NpcRowKind; npcId: number; addedBy: string },
+): Promise<AddOutcome> {
+  const speaker = await voicedSpeaker(game, args);
   if ("ok" in speaker) return speaker;
   const outcome = await inTransaction(async (client) => {
     await lockLine(client, args.moment);
-    return addToMoment(client, args.moment, speaker, { addedBy: args.addedBy });
+    return addToMoment(game, client, args.moment, speaker, { addedBy: args.addedBy });
   });
   if (outcome === "unknown") return { ok: false, reason: "unknown-line", message: "unknown line" };
   if (outcome === "spoken") return { ok: false, reason: "spoken", message: "This NPC already speaks the line" };
@@ -235,10 +255,11 @@ export type RemoveOutcome =
  * old file for a speaker whose own has no audio yet.
  */
 async function removeFromMoment(
+  game: Game,
   client: PoolClient,
   args: Npc & { moment: string; removedBy: string },
 ): Promise<RemoveOutcome> {
-  const rows = await momentSpeakers(client, args.moment);
+  const rows = await momentSpeakers(game, client, args.moment);
   const ofNpc = rows.filter((row) => isNpc(row, args));
   if (ofNpc.length === 0) return { ok: true, removed: 0, npcName: null };
   const langs = new Set(ofNpc.map((row) => row.lang));
@@ -249,28 +270,28 @@ async function removeFromMoment(
   await client.query(
     `with "owner" as (
        select distinct on ("lineId", "variant", "lang") "lineId", "variant", "lang", "npcType", "npcId", "voice"
-         from "quest_line_speaker" where ${answersQuestMomentSql(`"lineId"`, "$1")}
+         from ${tableOf(game, "quest_line_speaker")} where ${answersQuestMomentSql(`"lineId"`, "$1")}
         order by "lineId", "variant", "lang", "ord", "id"
      ), "heir" as (
        select distinct on (s."lineId", s."variant", s."lang") s."id", o."voice"
-         from "quest_line_speaker" s
+         from ${tableOf(game, "quest_line_speaker")} s
          join "owner" o using ("lineId", "variant", "lang")
         where o."npcType" = $2 and o."npcId" = $3 and not (s."npcType" = $2 and s."npcId" = $3)
         order by s."lineId", s."variant", s."lang", s."ord", s."id"
      )
-     update "quest_line_speaker" s set "voice" = h."voice" from "heir" h where s."id" = h."id"`,
+     update ${tableOf(game, "quest_line_speaker")} s set "voice" = h."voice" from "heir" h where s."id" = h."id"`,
     [args.moment, args.npcType, args.npcId],
   );
 
   const { rows: removed } = await client.query<{ npcName: string | null; byHand: boolean }>(
-    `delete from "quest_line_speaker"
+    `delete from ${tableOf(game, "quest_line_speaker")}
       where ${answersQuestMomentSql(`"lineId"`, "$1")} and "npcType" = $2 and "npcId" = $3
       returning "npcName", "addedBy" is not null as "byHand"`,
     [args.moment, args.npcType, args.npcId],
   );
   if (removed.some((row) => !row.byHand)) {
     await client.query(
-      `insert into "quest_line_speaker_removed" ("moment", "npcType", "npcId", "removedBy")
+      `insert into ${tableOf(game, "quest_line_speaker_removed")} ("moment", "npcType", "npcId", "removedBy")
        values ($1, $2, $3, $4) on conflict do nothing`,
       [args.moment, args.npcType, args.npcId, args.removedBy],
     );
@@ -278,10 +299,13 @@ async function removeFromMoment(
   return { ok: true, removed: removed.length, npcName: removed[0]?.npcName ?? null };
 }
 
-export async function removeSpeaker(args: Npc & { moment: string; removedBy: string }): Promise<RemoveOutcome> {
+export async function removeSpeaker(
+  game: Game,
+  args: Npc & { moment: string; removedBy: string },
+): Promise<RemoveOutcome> {
   return inTransaction(async (client) => {
     await lockLine(client, args.moment);
-    return removeFromMoment(client, args);
+    return removeFromMoment(game, client, args);
   });
 }
 
@@ -301,17 +325,20 @@ class Refused extends Error {
  * old one's file (removeFromMoment), so the line shows as missing in its own voice until that is
  * generated, and the addon plays the old file until then.
  */
-export async function replaceSpeaker(args: { moment: string; from: Npc; to: Npc; by: string }): Promise<ReplaceOutcome> {
+export async function replaceSpeaker(
+  game: Game,
+  args: { moment: string; from: Npc; to: Npc; by: string },
+): Promise<ReplaceOutcome> {
   if (isNpc(args.from, args.to)) return { ok: false, reason: "same", message: "That is the speaker already" };
-  const speaker = await voicedSpeaker(args.to);
+  const speaker = await voicedSpeaker(game, args.to);
   if ("ok" in speaker) return speaker;
   try {
     return await inTransaction(async (client): Promise<ReplaceOutcome> => {
       await lockLine(client, args.moment);
       // "spoken" is no failure: the new NPC already speaks the line, and only the old one has to go.
-      const added = await addToMoment(client, args.moment, speaker, { addedBy: args.by });
+      const added = await addToMoment(game, client, args.moment, speaker, { addedBy: args.by });
       if (added === "unknown") return { ok: false, reason: "unknown-line", message: "unknown line" };
-      const removed = await removeFromMoment(client, { moment: args.moment, ...args.from, removedBy: args.by });
+      const removed = await removeFromMoment(game, client, { moment: args.moment, ...args.from, removedBy: args.by });
       if (!removed.ok) throw new Refused(removed);
       // Taken off by somebody else meanwhile: the add alone would be no replace.
       if (removed.removed === 0) {

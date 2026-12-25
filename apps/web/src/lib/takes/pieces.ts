@@ -25,10 +25,13 @@ import { archive, blobKey, sha256Of } from "@/lib/blobs/store";
 import { putArchived } from "@/lib/blobs/keep";
 import { blobBytes } from "@/lib/blobs/where";
 import { ALL_TEAMS, query, queryIn, type TeamId } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
 import type { Source } from "@/lib/sections";
+import { tableOf } from "@/lib/tables";
 import { asTeam } from "@/lib/teams/acting";
+import { gameOf } from "@/lib/teams/store";
 
 import { withLocalCopy } from "./bytes";
 import { CUTS, NOISE_DB, SNAP_PAUSE, chooseCuts, chooseTimedCuts, parseSilences, snapToPauses } from "./cuts";
@@ -239,13 +242,13 @@ export async function cutArchivedForPack(source: Source, sha256: string, profile
  * the voice says them, as a pack build ships for it (scripts/audio/relevant.mjs). A line edited
  * since the take was voiced has another word count than its times, and is measured instead.
  */
-async function currentQuestText(lang: Lang, files: string[]): Promise<Map<string, string>> {
+async function currentQuestText(game: Game, lang: Lang, files: string[]): Promise<Map<string, string>> {
   if (files.length === 0) return new Map();
   const rows = await queryIn<{ stem: string; text: string; playerGender: "m" | "f" | null }>(
     ALL_TEAMS,
     `select case split_part("lineId", ':', 1) when 'q' then 'quests' when 'g' then 'gossip' when 'f' then 'followup' end
               || '/' || "fileName" as "stem", "text", "playerGender"
-       from "quest_line"
+       from ${tableOf(game, "quest_line")}
       where "lang" = $1 and "isCurrent" and "fileName" = any($2::text[])
       order by "lineId", "variant"`,
     [lang, files.map((file) => path.basename(file).replace(/\.mp3$/, ""))],
@@ -272,6 +275,7 @@ export async function cutMissingForPack(
   failed: Set<string> = new Set(),
   profile?: string,
   jobs = 1,
+  onTake?: (cut: boolean) => void,
 ): Promise<{ cut: number; tried: number }> {
   const until = Date.now() + budgetMs;
   profile ??= await profileOf(team);
@@ -297,7 +301,8 @@ export async function cutMissingForPack(
     [source, lang, profile, team, [...failed]],
   );
   if (source === "quests") {
-    const texts = await currentQuestText(lang, missing.filter((take) => !take.shownText).map((take) => take.file));
+    const game = await asTeam(lang, team, () => gameOf(lang));
+    const texts = await currentQuestText(game, lang, missing.filter((take) => !take.shownText).map((take) => take.file));
     for (const take of missing) take.shownText ??= texts.get(take.file) ?? null;
   }
   const counts = { cut: 0, tried: 0 };
@@ -308,8 +313,10 @@ export async function cutMissingForPack(
       const { sha256, ...take } = next;
       counts.tried++;
       // As the team: where the language has several, nobody else finds where its take is kept.
-      if (await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }))) counts.cut++;
+      const cut = await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }));
+      if (cut) counts.cut++;
       else failed.add(sha256);
+      onTake?.(cut);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker));

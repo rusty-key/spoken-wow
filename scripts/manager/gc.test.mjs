@@ -73,3 +73,12 @@ test("keeps a live rev that only index-v2.json lists, as a team's pack is", asyn
   assert.ok(!deleted.includes(`packs/P/${revs[0]}.json`));
   assert.ok(!deleted.includes(`blobs/${sha256Text("blob-0")}`));
 });
+
+test("keeps an old rev Retail's list still names", async () => {
+  const { store, revs } = await history();
+  const sealed = sealJson({ generatedAt: "", packs: {}, retailPacks: { P: { rev: revs[0] } } }, keys.privateKey).text;
+  await store.put("index-v2.json", sealed);
+  const { deleted } = await gc({ store, signingKey: keys.privateKey, now: new Date("2027-01-01T00:00:00Z"), log: quiet });
+  assert.ok(!deleted.includes(`packs/P/${revs[0]}.json`));
+  assert.ok(deleted.includes(`packs/P/${revs[1]}.json`));
+});

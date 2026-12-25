@@ -63,6 +63,7 @@ Defaults = {
             AutoToggleDialog = true,
             -- Off, nothing is queued in a battleground or arena (Addon:ReadsHere).
             ReadInBattlegrounds = true,
+            MuteWithToggleSound = false,
             -- A short sound in the pause between one line and the next (#142): at a quest hub a hand-in
             -- and the next pickup otherwise run together, often in the same NPC's voice.
             -- Off by default, as the queue has always played without it.
@@ -888,24 +889,12 @@ function Addon:RetireOldFolders()
     local text = format(L.OLD_FOLDERS_FMT, SEPARATOR .. " " .. table.concat(found, "\n" .. SEPARATOR .. " "))
     print("|cff66bbffSpoken:|r " .. text)
     if StaticPopupDialogs and StaticPopup_Show and not self:IsGamepadUI() then
-        -- Left-aligned while shown, for the list: the popup frames are shared by every addon and
-        -- centred by default, so the alignment goes back as it closes.
-        local function Body(dialog)
-            return dialog.text or dialog.Text or (dialog.GetName and _G[dialog:GetName() .. "Text"])
-        end
         StaticPopupDialogs.SPOKEN_OLD_FOLDERS = {
             text = text, button1 = L.OLD_FOLDERS_RELOAD, button2 = L.OLD_FOLDERS_LATER,
             OnAccept = function() ReloadUI() end,
-            OnShow = function(dialog)
-                local body = Body(dialog)
-                if body and body.SetJustifyH then body:SetJustifyH("LEFT") end
-            end,
-            OnHide = function(dialog)
-                local body = Body(dialog)
-                if body and body.SetJustifyH then body:SetJustifyH("CENTER") end
-            end,
             timeout = 0, whileDead = 1, hideOnEscape = 1,
         }
+        SpokenLayout.LeftAlignPopup(StaticPopupDialogs.SPOKEN_OLD_FOLDERS)
         StaticPopup_Show("SPOKEN_OLD_FOLDERS")
     end
 end

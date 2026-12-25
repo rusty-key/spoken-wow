@@ -16,8 +16,10 @@ import { audioRelPath } from "@/lib/audio";
 import { auth } from "@/lib/auth";
 import { clientIp } from "@/lib/reports/client-ip";
 import { validateSubmission } from "@/lib/reports/reports";
+import { heardVariants } from "@/lib/infill/variants";
+import { BASE_LANG } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
-import { countRecent, createReport } from "@/lib/reports/store";
+import { countRecent, createReport, reportGame } from "@/lib/reports/store";
 import { envelopeFor } from "@/lib/reports/context";
 import { isContributionEnvelope, type Envelope } from "@/lib/contributions/envelope";
 import { keepClassWords } from "@/lib/contributions/class-words";
@@ -30,10 +32,13 @@ import {
   storeSubmission,
 } from "@/lib/contributions/intake";
 import { countRecentContributions, recordContributionHit } from "@/lib/contributions/store";
-import { formatTarget, parseTarget, resolveTarget } from "@/lib/reports/target";
+import { addressCorpus, formatTarget, parseTarget, resolveTarget } from "@/lib/reports/target";
 import { pageById } from "@/lib/readables/catalogue";
 import { lineByPath } from "@/lib/places/catalogue";
 import { lineByPath as bossByPath } from "@/lib/bosses/catalogue";
+import { gameOfBuild, GAME_LABELS, type Game } from "@/lib/game";
+import { gameParam } from "@/lib/reports/reading";
+import { NoTeamError } from "@/lib/teams/store";
 import { type Source, isSource } from "@/lib/sections";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +72,11 @@ export async function POST(request: Request) {
   // Absent means quests, so a client that predates the second section keeps working.
   const source: Source = isSource(body.source) ? body.source : "quests";
 
+  // parseEnvelope refuses anything past its own MAX_BYTES before reading it.
+  const envelope = envelopeFor(body.context, source);
+  const context = envelope && { fields: envelope.fields, text: envelope.text };
+  const game = await reportGame(lang, gameParam(body.game as string | undefined), context);
+
   /**
    * What the address resolves to, which the three sections answer differently.
    *
@@ -89,12 +99,12 @@ export async function POST(request: Request) {
   const raw = typeof body.target === "string" ? body.target : null;
   const addressed =
     source === "places"
-      ? await placesTarget(raw)
+      ? await placesTarget(game, raw)
       : source === "readables"
-        ? await readablesTarget(raw)
+        ? await readablesTarget(game, raw)
         : source === "bosses"
-          ? await bossesTarget(raw)
-          : await questsTarget(raw, body.lineId);
+          ? await bossesTarget(game, raw)
+          : await questsTarget(game, raw, body.lineId);
 
   if (!addressed) {
     return Response.json({ error: "unknown target" }, { status: 400 });
@@ -126,12 +136,13 @@ export async function POST(request: Request) {
     ip,
   };
 
-  // parseEnvelope refuses anything past its own MAX_BYTES before reading it.
-  const envelope = envelopeFor(body.context, source);
-  const context = envelope && { fields: envelope.fields, text: envelope.text };
+  // The variants are looked up, not taken at their word: a link can name any id.
+  const heard = addressed.file ? await heardVariants(addressed.file, body.variants) : null;
 
+  let filed = true;
   await createReport({
     source,
+    game,
     lang,
     lineId: addressed.lineId,
     target: addressed.target,
@@ -139,7 +150,12 @@ export async function POST(request: Request) {
     category: validated.value.category,
     body: validated.value.body,
     ...identity,
-    context,
+    context: heard ? { fields: {}, text: null, ...context, heard } : context,
+  }).catch((error) => {
+    // Retail in a language no Retail team voices yet: there is nobody to read the report, but the
+    // text it may carry is still worth keeping.
+    if (!(error instanceof NoTeamError)) throw error;
+    filed = false;
   });
 
   // The report is filed by now: a failure here must not answer 500 and invite a second one.
@@ -151,6 +167,9 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!filed) {
+    return Response.json({ error: `no team voices ${lang} on ${GAME_LABELS[game]}` }, { status: 404 });
+  }
   return Response.json({ ok: true });
 }
 
@@ -170,14 +189,15 @@ async function contributeMissing(
   if (envelope.source === "places") return;
   const sent = submissionFrom(envelope);
   if (!sent) return;
+  const game = gameOfBuild(sent.build);
   const [recent, [submission]] = await Promise.all([
     countRecentContributions(identity.ip, CONTRIBUTION_WINDOW_MS),
-    keepClassWords([sent]),
+    keepClassWords(game, [sent]),
   ]);
   if (recent >= CONTRIBUTIONS_PER_HOUR) return;
-  const [state] = await intakeStates([submission]);
+  const [state] = await intakeStates(game, [submission]);
   if (state?.kind !== "known") {
-    await storeSubmission(submission, { ...identity, body: complaint });
+    await storeSubmission(game, submission, { ...identity, body: complaint });
   }
   await recordContributionHit(identity.ip);
 }
@@ -189,6 +209,7 @@ async function contributeMissing(
  * report to a line the reporter never saw.
  */
 async function questsTarget(
+  game: Game,
   raw: string | null,
   claimed: unknown,
 ): Promise<Address | null> {
@@ -196,7 +217,7 @@ async function questsTarget(
   if (!target) return null;
 
   const wanted = typeof claimed === "string" ? claimed : null;
-  const lines = await resolveTarget(target);
+  const lines = await resolveTarget(target, await addressCorpus(target, BASE_LANG, game));
   const line = lines.find((each) => each.lineId === wanted);
   return { lineId: line?.lineId ?? null, target: formatTarget(target), file: line ? audioRelPath(line) : null };
 }
@@ -208,11 +229,12 @@ async function questsTarget(
  * places branch does. Nothing the reporter can edit decides which row triage sees.
  */
 async function readablesTarget(
+  game: Game,
   raw: string | null,
 ): Promise<Address | null> {
   if (!raw) return null;
 
-  const page = await pageById(raw);
+  const page = await pageById(game, raw);
   if (!page) return null;
 
   return { lineId: page.id, target: page.file };
@@ -220,12 +242,13 @@ async function readablesTarget(
 
 /** A places address: the line's own audio path, '1411/razor-hill'. */
 async function placesTarget(
+  game: Game,
   raw: string | null,
 ): Promise<Address | null> {
   if (!raw) return null;
 
   const [mapID, slug] = raw.split("/");
-  const entry = await lineByPath(Number(mapID), slug ?? "");
+  const entry = await lineByPath(game, Number(mapID), slug ?? "");
   if (!entry) return null;
 
   return { lineId: entry.id, target: entry.file };
@@ -233,6 +256,7 @@ async function placesTarget(
 
 /** A bosses address: the boss's own audio path, '36/edwin-vancleef'. */
 async function bossesTarget(
+  game: Game,
   raw: string | null,
 ): Promise<Address | null> {
   if (!raw) return null;
@@ -241,7 +265,7 @@ async function bossesTarget(
   const segments = raw.split("/");
   if (segments.length !== 2) return null;
   const [map, slug] = segments;
-  const entry = await bossByPath(Number(map), slug);
+  const entry = await bossByPath(game, Number(map), slug);
   if (!entry) return null;
 
   return { lineId: entry.id, target: entry.file };

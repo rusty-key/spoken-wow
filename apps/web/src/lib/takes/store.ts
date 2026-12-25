@@ -68,6 +68,24 @@ export async function listTakes(
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
+/** The newest take of each file made before `before`, by file; a file with none is left out. */
+export async function newestTakesBefore(
+  source: Source,
+  files: readonly string[],
+  before: Date,
+  lang: Lang = BASE_LANG,
+): Promise<Map<string, { version: number; isCurrent: boolean }>> {
+  if (files.length === 0) return new Map();
+  const rows = await readAs<{ file: string; version: number; isCurrent: boolean }>(
+    lang,
+    `select distinct on ("file") "file", "version", "isCurrent" from "take"
+      where "source" = $1 and "lang" = $2 and "file" = any($3) and "createdAt" < $4
+      order by "file", "version" desc`,
+    [source, lang, [...files], before],
+  );
+  return new Map(rows.map(({ file, ...take }) => [file, take]));
+}
+
 /** One section's live take of one file, with how many takes that file has. */
 export type LiveTake = {
   lineId: string;
@@ -112,7 +130,11 @@ export type LiveTake = {
  * Counted by file, which is what take_team_current_idx is on. For places and readables a file and a
  * line are the same thing; a quests file is shared by every NPC who speaks it.
  */
-export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise<LiveTake[]> {
+/** `folder` keeps to the files under it, e.g. 'barks' of the quests takes. */
+export async function liveTakes(source: Source, lang: Lang = BASE_LANG, folder?: string): Promise<LiveTake[]> {
+  // A range, not a like on a parameter, so take_file_idx bounds the scan.
+  const under = folder === undefined ? "" : ` and "file" >= $3 and "file" < $4`;
+  const params = folder === undefined ? [source, lang] : [source, lang, `${folder}/`, `${folder}0`];
   const [live, counts] = await Promise.all([
     readAs<Omit<LiveTake, "takes">>(
       lang,
@@ -122,19 +144,32 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise
               u."name" as "createdByName"
          from "take" t
          left join "user" u on u."id" = t."createdBy"
-        where t."source" = $1 and t."lang" = $2 and t."isCurrent"`,
-      [source, lang],
+        where t."source" = $1 and t."lang" = $2 and t."isCurrent"${under}`,
+      params,
     ),
     readAs<{ file: string; takes: number }>(
       lang,
       `select "file", count(*)::int as "takes" from "take"
-        where "source" = $1 and "lang" = $2 group by "file"`,
-      [source, lang],
+        where "source" = $1 and "lang" = $2${under} group by "file"`,
+      params,
     ),
   ]);
   const takes = new Map(counts.map((row) => [row.file, row.takes]));
   // Never zero: the live take is one of the rows it was counted from.
   return live.map((row) => ({ ...row, takes: takes.get(row.file) ?? 1 }));
+}
+
+/**
+ * Moves whenever a take of the section and language does, in any team. Every id, not the highest:
+ * a transaction can commit after one with a higher id.
+ */
+export async function takesStamp(source: Source, lang: Lang): Promise<string | null> {
+  const rows = await query<{ stamp: string | null }>(
+    `select string_agg("id"::text, ',' order by "id") as "stamp" from "take_change"
+      where "source" = $1 and "lang" = $2`,
+    [source, lang],
+  );
+  return rows[0]?.stamp ?? null;
 }
 
 /** The live take of one file, its version and when it was generated, or null when there is none. */

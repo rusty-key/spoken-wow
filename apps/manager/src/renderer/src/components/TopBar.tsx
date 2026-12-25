@@ -8,7 +8,7 @@ import { useGame, useStore, useSupportedGames, type Page } from '../store'
 import { S } from '../strings'
 import { flavorLook } from '../catalog'
 import { releaseAvailable } from '../contributor'
-import { ANNOUNCEMENT_ID, LISTEN_URL, showsAnnouncement } from '../announcement'
+import { ANNOUNCEMENT_ID, LISTEN_URL, OFFER_URL, showsAnnouncement } from '../announcement'
 import { GameIcon } from './Brand'
 import { RestartButton } from './RestartButton'
 import { IconGear, IconPlus, IconX, IconRefresh, IconWinClose, IconWinMaximize, IconWinMinimize, IconWinRestore } from './Icons'
@@ -159,14 +159,22 @@ export function GamesStrip(): ReactNode {
   )
 }
 
-export function AnnouncementBanner({ onOpen, onClose }: { onOpen: () => void; onClose: () => void }): ReactNode {
+function SiteLink({ url, onOpen }: { url: string; onOpen: (url: string) => void }): ReactNode {
+  return (
+    <button type="button" className="link" onClick={() => onOpen(url)}>
+      {url.replace('https://', '')}
+    </button>
+  )
+}
+
+export function AnnouncementBanner({ onOpen, onClose }: { onOpen: (url: string) => void; onClose: () => void }): ReactNode {
   return (
     <div className="banner banner-info banner-action banner-closable" role="status">
       <span>
         {S.banners.listen}{' '}
-        <button type="button" className="link" onClick={onOpen}>
-          {LISTEN_URL.replace('https://', '')}
-        </button>
+        <SiteLink url={LISTEN_URL} onOpen={onOpen} />
+        {S.banners.offer}{' '}
+        <SiteLink url={OFFER_URL} onOpen={onOpen} />
       </span>
       <button type="button" className="icon-btn icon-btn-sm banner-close" aria-label={S.common.dismiss} title={S.common.dismiss} onClick={onClose}>
         <IconX size={14} />
@@ -206,7 +214,7 @@ export function Banners(): ReactNode {
       )}
       {state.ready && showsAnnouncement(state.settings, state.products, state.statuses) && (
         <AnnouncementBanner
-          onOpen={() => void api().openExternal(LISTEN_URL).catch(() => undefined)}
+          onOpen={(url) => void api().openExternal(url).catch(() => undefined)}
           onClose={() => void actions.setSettings({ dismissedAnnouncement: ANNOUNCEMENT_ID })}
         />
       )}

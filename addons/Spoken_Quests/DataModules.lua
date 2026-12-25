@@ -74,8 +74,11 @@ local LOAD_ALL_MODULES = true
 ---@field LineTextByFileName? table<string, string> Maps the filenames of lines with no take to their words
 ---@field TitleByQuestID? table<number, string> Maps Quest ID to its title in the pack's language
 ---@field SoundPiecesByFileName? table<string, string> Maps sound filenames kept as sentence pieces to each piece's seconds, packed as clip.pieces takes them
+---@field SoundVariantsByFileName? table<string, string> Maps sound filenames to their recordings that say a real race or class, packed as Variants:Apply reads them
 ---@field QuestFileLookupByNPCID? table<string, table<number, string>> Maps a quest line's filename and its giver's Creature ID to the line in that giver's own voice, where it differs
 ---@field QuestFileLookupByObjectID? table<string, table<number, string>> Maps a quest line's filename and its giver's GameObject ID to the line in that giver's own voice, where it differs
+---@field GossipFileLookupByNPCID? table<number, table<string, string>> Maps a creature's gossip stems to their replacements in this pack
+---@field GossipFileLookupByObjectID? table<number, table<string, string>> Maps a game object's gossip stems to their replacements in this pack
 ---@field GossipFileLookupByNPCSex? table<number, table<number, table<string, string>>> Maps a split Creature ID, the sex it is drawn as (UnitSex) and a gossip line's hash to the file that sex hears
 ---@field QuestFileLookupByNPCSex? table<string, table<number, table<number, string>>> Maps a quest line's filename, its split giver's Creature ID and the sex it is drawn as to the file that sex hears
 ---@field NPCSexByNPCID? table<number, number> Maps every other speaking Creature ID to the sex (UnitSex) it is voiced as
@@ -870,6 +873,31 @@ function DataModules:GetQuestLogQuestGiverTypeAndID(questID)
     end
 end
 
+--- The accept line for a quest log or tracker button. It names the giver the packs list, since a
+--- quest may be recorded only in that giver's voice.
+---@param questID number
+---@return SoundData
+function DataModules:QuestLogLine(questID)
+    local type, id = self:GetQuestLogQuestGiverTypeAndID(questID)
+    return {
+        event = Enums.SoundEvent.QuestAccept,
+        questID = questID,
+        name = id and self:GetObjectName(type, id) or "Unknown Name",
+        unitGUID = id and Enums.GUID:CanHaveID(type) and Utils:MakeGUID(type, id) or nil,
+        -- A poster or an item has no face to draw: the line shows a notice, as the dialog's does.
+        unitIsObjectOrItem = id ~= nil and not Enums.GUID:IsCreature(type),
+    }
+end
+
+---@param questID number
+---@return boolean
+function DataModules:HasQuestLogLine(questID)
+    -- Runs for every quest on each redraw: the giver is looked up only where it can change the file.
+    local soundData = self:HasQuestVariants(questID, "accept") and self:QuestLogLine(questID)
+        or { event = Enums.SoundEvent.QuestAccept, questID = questID }
+    return (self:PrepareSound(soundData))
+end
+
 ---@param type GUID `Enums.GUID` type of the desired object
 ---@param id number ID of the desired object
 ---@return string|nil name
@@ -913,12 +941,42 @@ function DataModules:GetObjectName(type, id)
     end
 end
 
+local function QuestStem(id, moment)
+    return format("%d-%s", id, moment)
+end
+
+--- The first installed pack's `tableName[key]`, or nil where none has it.
+---@param tableName string
+---@param key any
+---@return any
+local function FirstIn(tableName, key)
+    for _, module in DataModules:GetModules() do
+        local value = module[tableName] and module[tableName][key]
+        if value then
+            return value
+        end
+    end
+end
+
+-- Voiced Only checks thousands of lines. Only build a speaker GUID and fill player tokens
+-- where a pack or the client's wording table can select a different file.
+function DataModules:HasQuestVariants(id, moment)
+    local stem = QuestStem(id, moment)
+    return next(CollectTexts("QuestWordingLookup", stem, true, {})) ~= nil
+        or (FirstIn("QuestFileLookupByNPCID", stem) or FirstIn("QuestFileLookupByObjectID", stem)
+            or FirstIn("QuestFileLookupByNPCBody", stem) or FirstIn("QuestFileLookupByNPCSex", stem)) ~= nil
+end
+
 --- A quest moment's file: `{questID}-{event}`, or, where the moment has more than one wording
 --- in the client's language, the wording the screen shows, matched as gossip is and none below
 --- the floor. Text in another language cannot be compared to the screen, so a client with no
 --- wordings in its own plays the moment's file, as it always has.
 local function QuestFile(soundData, event)
-    local stem = format("%d-%s", soundData.questID, event)
+    local stem = QuestStem(soundData.questID, event)
+    -- The Compendium can display English for a quest whose window this client never saw.
+    if soundData.textLocale and soundData.textLocale ~= Language:GetClientLanguage() then
+        return stem
+    end
     -- An empty text is what a quest reader answers when it has none to give.
     local text = soundData.text ~= "" and soundData.text or nil
     local wordings = text and CollectTexts("QuestWordingLookup", stem, true, {})
@@ -961,19 +1019,6 @@ function DataModules:GetQuestFileForGiver(soundData)
         local byGiver = module[name] and module[name][soundData.fileName]
         if byGiver and byGiver[id] then
             return byGiver[id]
-        end
-    end
-end
-
---- The first installed pack's `tableName[key]`, or nil where none has it.
----@param tableName string
----@param key any
----@return any
-local function FirstIn(tableName, key)
-    for _, module in DataModules:GetModules() do
-        local value = module[tableName] and module[tableName][key]
-        if value then
-            return value
         end
     end
 end
@@ -1061,7 +1106,19 @@ end
 ---@param id number
 ---@return boolean
 function DataModules:IsSplit(id)
+    local bodies = FirstIn("NPCBodiesByNPCID", id)
+    if bodies and next(bodies, next(bodies)) ~= nil then
+        return true
+    end
     return (FirstIn("GossipFileLookupByNPCBody", id) or FirstIn("GossipFileLookupByNPCSex", id)) ~= nil
+end
+
+--- Whether a GUID is a split creature's: its model picks the voice it speaks in.
+---@param guid string?
+---@return boolean
+function DataModules:IsSplitGUID(guid)
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    return id ~= nil and self:IsSplit(id)
 end
 
 local SEX_NAMES = { [2] = "male", [3] = "female" }
@@ -1152,6 +1209,54 @@ function DataModules:PrepareSound(soundData)
     return false, format("no pack loaded has %s", tostring(soundData.fileName))
 end
 
+local function SpeaksVoice(module, voice)
+    return module.SoundLengthLookupByFileName and (module.METADATA.Voice or module.METADATA.Language) == voice
+end
+
+local function UsePackSound(soundData, module, fileName, genderedName)
+    local files = module.SoundLengthLookupByFileName
+    local length = files[genderedName]
+    if length then
+        fileName = genderedName
+    else
+        length = files[fileName]
+    end
+    if not length then return false end
+
+    local language = module.METADATA.Language
+    soundData.fileName = fileName
+    soundData.filePath = format([[Interface\AddOns\%s\%s]], module.METADATA.AddonName,
+        module.GetSoundPath and module:GetSoundPath(fileName, soundData.event) or fileName)
+    soundData.length = length
+    -- Timed to the recording's words, which the captions show only where they
+    -- are in the Text Language (the client's, on Auto).
+    local inTextLanguage = language == Language:GetTextLanguage()
+    soundData.timings = inTextLanguage and module.WordTimesByFileName and module.WordTimesByFileName[fileName] or nil
+    -- soundData.text stays the window's: matching reads it.
+    soundData.packText = inTextLanguage and module.TextByFileName and module.TextByFileName[fileName] or nil
+    soundData.pieces = module.SoundPiecesByFileName and module.SoundPiecesByFileName[fileName] or nil
+    soundData.module = module
+    soundData.language = language
+    Variants:Apply(soundData, module.SoundVariantsByFileName and module.SoundVariantsByFileName[fileName])
+    EasterEggs:Apply(soundData)
+    return true
+end
+
+local function ResolveGossipVoice(soundData, voice, candidates, lookup, speaker)
+    for _, module in DataModules:GetModules() do
+        local files = SpeaksVoice(module, voice) and module[lookup] and module[lookup][speaker]
+        if files then
+            for _, stem in ipairs(candidates) do
+                local file = files[stem]
+                if file and UsePackSound(soundData, module, file, DataModules:AddPlayerGenderToFilename(file)) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
 --- Find the pack holding `soundData.fileName` and fill in the path, length and language.
 --- Split from PrepareSound for a caller that already knows the file it wants rather than
 --- the line - Followup.lua, whose packs name a follow-up line's file in FollowupLookup.
@@ -1187,40 +1292,21 @@ function DataModules:ResolveSoundFile(soundData, instead)
             end
         end
     end
+    local lookup, speaker
+    if Enums.SoundEvent:IsGossipEvent(soundData.event) and soundData.unitGUID then
+        lookup, speaker = GiverLookupKey("GossipFileLookup", soundData.unitGUID)
+    end
     for _, voice in ipairs(voices) do
+        -- Bundled text can name an older stem even when the pack has the speaker's newer voice.
+        if lookup and speaker and ResolveGossipVoice(soundData, voice, candidates, lookup, speaker) then
+            return true
+        end
         for _, wantedFileName in ipairs(candidates) do
             local playerGenderedFileName = DataModules:AddPlayerGenderToFilename(wantedFileName)
             for _, module in self:GetModules() do
-                local data = module.SoundLengthLookupByFileName
-                if data and (module.METADATA.Voice or module.METADATA.Language) == voice then
-                    local language = module.METADATA.Language
-                    local fileName = wantedFileName
-                    local length = data[playerGenderedFileName]
-                    if length then
-                        fileName = playerGenderedFileName
-                    else
-                        length = data[wantedFileName]
-                    end
-                    if length then
-                        soundData.fileName = fileName
-                        soundData.filePath = format([[Interface\AddOns\%s\%s]], module.METADATA.AddonName,
-                            module.GetSoundPath and module:GetSoundPath(fileName, soundData.event) or
-                            fileName)
-                        soundData.length = length
-                        -- Timed to the recording's words, which the captions show only where they
-                        -- are in the Text Language (the client's, on Auto).
-                        local inTextLanguage = language == Language:GetTextLanguage()
-                        soundData.timings = inTextLanguage
-                            and module.WordTimesByFileName and module.WordTimesByFileName[fileName] or nil
-                        -- soundData.text stays the window's: matching reads it.
-                        soundData.packText = inTextLanguage
-                            and module.TextByFileName and module.TextByFileName[fileName] or nil
-                        soundData.pieces = module.SoundPiecesByFileName and module.SoundPiecesByFileName[fileName] or nil
-                        soundData.module = module
-                        soundData.language = language
-                        EasterEggs:Apply(soundData)
-                        return true
-                    end
+                if SpeaksVoice(module, voice)
+                    and UsePackSound(soundData, module, wantedFileName, playerGenderedFileName) then
+                    return true
                 end
             end
         end

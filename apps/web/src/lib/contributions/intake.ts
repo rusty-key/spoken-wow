@@ -9,8 +9,10 @@ import { lineStates, type LineState } from "@/lib/contributions/known";
 import { recordReaders } from "@/lib/contributions/readers";
 import { createContribution } from "@/lib/contributions/store";
 import type { Submission } from "@/lib/contributions/contributions";
+import type { Game } from "@/lib/game";
 import { isLang, type Lang } from "@/lib/lang";
 import { type Observed, observedFrom, resolveNpc } from "@/lib/npc/resolve";
+import { recordLineClients } from "@/lib/quests/record-line-clients";
 
 /**
  * One allowance for both routes, counted in the same hits table: a batch is one deliberate
@@ -36,25 +38,31 @@ export function stringOrNull(value: unknown, max: number): string | null {
 
 /**
  * What the corpus holds for each submission (known.ts), in the order given, with the reader's
- * gender recorded on each line a copy says the same as (readers.ts). The addon gathers every line
+ * gender recorded on each line a copy says the same as (readers.ts), and the client each came
+ * from (quests/record-line-clients.ts). The addon gathers every line
  * a player sees, so most of a gathered file is known: dropped rather than stored, and a row for
  * each would bury the lines that are missing.
  */
-export async function intakeStates(submissions: readonly Submission[]): Promise<LineState[]> {
-  const states = await lineStates(submissions);
+export async function intakeStates(game: Game, submissions: readonly Submission[]): Promise<LineState[]> {
+  const states = await lineStates(game, submissions);
   try {
-    await recordReaders(submissions, states);
+    await recordReaders(game, submissions, states);
   } catch (error) {
     // What the player sent is what matters; a confirmation is only evidence for later.
     console.error("recording the readers of known lines failed", error);
+  }
+  try {
+    await recordLineClients(game, submissions, states);
+  } catch (error) {
+    console.error("recording the clients of sent lines failed", error);
   }
   return states;
 }
 
 
-export async function storeSubmission(submission: Submission, identity: Identity): Promise<void> {
-  await createContribution({ ...submission, ...identity });
-  await resolveSpeakers(speakersOf([submission]));
+export async function storeSubmission(game: Game, submission: Submission, identity: Identity): Promise<void> {
+  await createContribution(game, { ...submission, ...identity });
+  await resolveSpeakers(game, speakersOf([submission]));
 }
 
 /** Each NPC once: a gathered file holds every stage and gossip line of each NPC it met. */
@@ -69,10 +77,10 @@ export function speakersOf(submissions: readonly Submission[]) {
   return [...speakers.values()];
 }
 
-export async function resolveSpeakers(speakers: ReturnType<typeof speakersOf>): Promise<void> {
+export async function resolveSpeakers(game: Game, speakers: ReturnType<typeof speakersOf>): Promise<void> {
   for (const { observed, lang } of speakers) {
     try {
-      await resolveNpc(observed, lang);
+      await resolveNpc(game, observed, lang);
     } catch (error) {
       // The text is what is worth keeping, and an unresolved NPC is a row a moderator can fix.
       console.error("contribution stored but npc resolution failed", error);
