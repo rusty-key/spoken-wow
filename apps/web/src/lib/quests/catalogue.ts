@@ -470,29 +470,18 @@ export async function corpusAround(lang: Lang, around: Around, named?: Game): Pr
 /** Retail is one client, with nothing to tell apart. */
 const marksClients = (game: Game) => game === DEFAULT_GAME;
 
-const CLIENTS_STAMP_MS = 60 * 60 * 1000;
 const clientsKey = Symbol.for("spoken.quests-clients-stamp");
+const HOUR_MS = 60 * 60 * 1000;
 
 /**
- * line_client's part of the stamp, read at most once an hour. Players add rows all day, more so
- * when a client is patched, and each would otherwise rebuild every language's catalogue. On
- * globalThis as the catalogue's memo is, or two copies of this module would each hold a count
- * and rebuild it in turn.
+ * line_client's part of the stamp, read once an hour. Players add rows all day, more so when a
+ * client is patched, and each would otherwise rebuild every language's catalogue.
  */
-function clientsStamp(): Promise<string> {
-  const holder = globalThis as unknown as Record<symbol, { at: number; stamp: Promise<string> } | undefined>;
-  const last = holder[clientsKey];
-  if (last && Date.now() - last.at < CLIENTS_STAMP_MS) return last.stamp;
-  const read = {
-    at: Date.now(),
-    stamp: query<{ stamp: string }>(`select count(*)::text as "stamp" from "line_client"`, []).then((rows) => rows[0].stamp),
-  };
-  read.stamp.catch(() => {
-    if (holder[clientsKey] === read) holder[clientsKey] = undefined;
+const clientsStamp = () =>
+  memoByLang(clientsKey, "all", String(Math.floor(Date.now() / HOUR_MS)), async () => {
+    const rows = await query<{ stamp: string }>(`select count(*)::text as "stamp" from "line_client"`, []);
+    return rows[0].stamp;
   });
-  holder[clientsKey] = read;
-  return read.stamp;
-}
 
 /** What lib/quests/line-client.ts decides a row's clients by. */
 async function lineClientFacts(game: Game, only?: CorpusLine[]): Promise<LineClientFacts> {

@@ -19,7 +19,7 @@ import type { CorpusLine } from "@/lib/corpus";
 import {
   CLIENT_FAMILIES, clientOf, matchesClients, type ClientFamily, type ClientFilter,
 } from "@/lib/contributions/client";
-import { baseLineId, momentOf } from "@/lib/contributions/naming";
+import { baseLineId, lineClientSubject } from "@/lib/contributions/naming";
 
 const EXTRACT_FAMILIES: readonly ClientFamily[] = ["era", "forever"];
 
@@ -32,9 +32,8 @@ export type LineClientFacts = {
   sentFrom: ReadonlyMap<string, readonly string[]>;
 };
 
-/** What line_client files a line under. */
-export function subjectOfLine(line: Pick<CorpusLine, "lineId" | "questId">): string {
-  return line.questId === null ? momentOf(baseLineId(line.lineId)) : `q:${line.questId}`;
+export function subjectOfLine({ questId, lineId }: Pick<CorpusLine, "lineId" | "questId">): string {
+  return questId === null ? lineClientSubject({ questId, lineId: baseLineId(lineId) }) : lineClientSubject({ questId });
 }
 
 function clientsOf(line: CorpusLine, facts: LineClientFacts): ClientFamily[] {
