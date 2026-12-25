@@ -115,6 +115,10 @@ function Narrators:AskPending()
         self.gathering = true
         return SpokenLayout.AfterCombat(function() self:AskPending() end)
     end
+    if OptionOffer and OptionOffer.frame and OptionOffer.frame:IsShown() then
+        self.gathering = true
+        return C_Timer.After(5, function() self:AskPending() end)
+    end
     local pending = self.pending
     self.pending = {}
     -- The narrators the player was asked about, whatever they answered: account-wide, as the addon is.

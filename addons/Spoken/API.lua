@@ -516,6 +516,14 @@ function Spoken:SuggestNarrator(id)
     if type(id) == "string" then Narrators:Suggest(id) end
 end
 
+--- Public. Ask the player, once ever, whether to turn on a setting of another addon's, where it is
+--- available and not already on: in the welcome window if that is yet to be seen, in a window of
+--- its own if not. `offer` is { title, text, accept, decline, isAvailable, isOn, set(on) }.
+---@param id string
+function Spoken:SuggestOption(id, offer)
+    if type(id) == "string" and type(offer) == "table" then OptionOffer:Suggest(id, offer) end
+end
+
 --- Re-read the speaking clip's presentation -- after a setting changed an action's
 --- label, say. Cheap; the frame rebuilds from the queue every time anyway.
 function Spoken:RefreshPlayer()
