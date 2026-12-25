@@ -183,7 +183,14 @@ local function Widget(kind, name)
         if self.name then world.panels[self.name] = true end
         for _, fn in ipairs(self.hooks.OnShow or {}) do fn(self) end
     end
-    function w:Hide() self.shown = false; if self.name then world.panels[self.name] = nil end end
+    -- As the client: a shown frame hidden runs OnHide.
+    function w:Hide()
+        local was = self.shown
+        self.shown = false
+        if self.name then world.panels[self.name] = nil end
+        local hide = was and self.scripts and self.scripts.OnHide
+        if hide then hide(self) end
+    end
     function w:SetShown(v) if v then self:Show() else self:Hide() end end
     function w:SetText(t) self.text = t; self.lines = { t } end
     function w:AddLine(t) self.lines = self.lines or {}; table.insert(self.lines, t) end

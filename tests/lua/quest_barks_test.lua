@@ -26,6 +26,12 @@ _G.UnmuteSoundFile = function(file) muted[file] = nil end
 stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames()
 _G.SpokenQuestsSettings = nil
 local VO = stub.LoadQuests(QUESTS, SPOKEN)
+local offered = {}
+local suggest = _G.Spoken.SuggestOption
+_G.Spoken.SuggestOption = function(self, id, offer)
+    offered[id] = offer
+    return suggest(self, id, offer)
+end
 VO.Addon:OnInitialize()
 VO.DataModules:Register("TestPack", {
     SoundLengthLookupByFileName = { ["gossip-hash"] = 3, ["n1-orc-v1"] = 1.5, ["n2-orc-v1"] = 1,
@@ -67,7 +73,18 @@ local function CloseAll(event)
     stub.Advance(0.8)
 end
 
-Expect("the game's clips are muted at login", muted[557764] and muted[557771], true)
+Expect("barks are off until the player turns them on", muted[557764] or VO.Barks:IsOn(), false)
+local offer = offered.barks or {}
+Expect("barks are offered once a pack carries them", offer.isAvailable and offer.isAvailable(), true)
+if offer.set then offer.set(true) end
+Expect("accepting mutes the game's clips at once", muted[557764] and muted[557771], true)
+Expect("...and reads as on", offer.isOn and offer.isOn(), true)
+_G.SpokenEnv.Sources:SetTurnedOff("gossip", true)
+Expect("they are not offered while Gossip is turned off", offer.isAvailable and offer.isAvailable(), false)
+_G.SpokenEnv.Sources:SetTurnedOff("gossip", false)
+VO.DataModules:GetModule("TestPack").METADATA.Language = "deDE"
+Expect("...nor from a pack not in the voice language", offer.isAvailable and offer.isAvailable(), false)
+VO.DataModules:GetModule("TestPack").METADATA.Language = nil
 
 -- With NPC Voice Before Reading off, as by default, Spoken cuts the NPC's greeting to read its
 -- line at once, and ours with it.
