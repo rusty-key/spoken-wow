@@ -11,6 +11,7 @@ import "server-only";
 
 import type { Sighting } from "@/lib/contributions/sighting";
 import { query } from "@/lib/db";
+import { sexOf } from "@/lib/npc/npc";
 import { zoneSeed } from "@/lib/places/tools";
 
 
@@ -58,11 +59,11 @@ export async function recordSightings(sightings: readonly Sighting[], uploader: 
   if (bodied.length > 0) {
     await query(
       `with "seen" as (
-         select distinct i, r, case g when 'male' then 2 else 3 end as x
-           from unnest($1::int[], $2::text[], $3::text[]) as s (i, r, g)
+         select distinct i, r, x
+           from unnest($1::int[], $2::text[], $3::text[], $4::int[]) as s (i, r, g, x)
            join "gender" t on t."race" = r and t."gender" = g
            left join "npc" n on n."npcKind" = 'creature' and n."npcId" = i
-          where g in ('male', 'female') and n."race" is null and n."provenance" is distinct from 'none'
+          where x is not null and n."race" is null and n."provenance" is distinct from 'none'
        ), "added" as (
          insert into "npc" ("npcKind", "npcId", "provenance")
          select distinct 'creature', i, 'client' from "seen"
@@ -71,7 +72,8 @@ export async function recordSightings(sightings: readonly Sighting[], uploader: 
        insert into "npc_body_suggestion" ("npcKind", "npcId", "race", "sex")
        select 'creature', i, r, x from "seen"
        on conflict do nothing`,
-      [bodied.map((s) => s.npcId), bodied.map((s) => s.body!.race), bodied.map((s) => s.body!.gender)],
+      [bodied.map((s) => s.npcId), bodied.map((s) => s.body!.race), bodied.map((s) => s.body!.gender),
+        bodied.map((s) => sexOf(s.body!.gender))],
     );
   }
   if (zones.length === 0) return 0;
