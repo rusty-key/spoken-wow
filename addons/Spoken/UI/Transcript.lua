@@ -240,19 +240,23 @@ function Transcript:IsSpeaking(progress)
     return self.hasStarted and self:AudioElapsed() >= 0 and progress ~= nil and progress < 1
 end
 
---- The word being read at progress, as ActiveSegment finds it but without the layout, so it
---- answers while the captions are hidden and not laid out. Nil before the first word starts: a
---- recording can read a book's title first, which the captions do not show.
-function Transcript:WordAt(progress)
-    local words = self.words
-    if not progress or not words or #words == 0 then return nil end
-    local target, low, high = progress * self.totalWeight, 1, #words
-    if target < words[1].start then return nil end
+-- The index in `spans` of the one being read at `progress`. Nil before the first starts: a recording
+-- can read a book's title first, which the captions do not show.
+local function IndexAt(spans, progress, totalWeight)
+    if not progress or not spans or #spans == 0 then return nil end
+    local target, low, high = progress * totalWeight, 1, #spans
+    if target < spans[1].start then return nil end
     while low < high do
         local mid = math.floor((low + high) / 2)
-        if words[mid].finish <= target then low = mid + 1 else high = mid end
+        if spans[mid].finish <= target then low = mid + 1 else high = mid end
     end
     return low
+end
+
+--- The word being read at progress, without the layout, so it answers while the captions are
+--- hidden and not laid out.
+function Transcript:WordAt(progress)
+    return IndexAt(self.words, progress, self.totalWeight)
 end
 
 function Transcript:SetClip(clip)
@@ -563,17 +567,9 @@ function Transcript:CanGlide()
     return self.frame ~= nil and self.frame.SetClipsChildren ~= nil
 end
 
---- The piece of a word being read at progress, nil before the first word starts.
 function Transcript:ActiveSegment(progress)
-    if not progress or not self.segments or #self.segments == 0 then return nil end
-    local target = progress * self.totalWeight
-    if target < self.segments[1].start then return nil end
-    local low, high = 1, #self.segments
-    while low < high do
-        local mid = math.floor((low + high) / 2)
-        if self.segments[mid].finish <= target then low = mid + 1 else high = mid end
-    end
-    return self.segments[low]
+    local index = IndexAt(self.segments, progress, self.totalWeight)
+    return index and self.segments[index]
 end
 
 function Transcript:Render()

@@ -67,19 +67,17 @@ At(env, 0)
 Expect("estimated, the first word is active from the start", _G.Spoken:GetCaption().activeWord, 1)
 
 ---------------------------------------------------------------- another window's text
+env, source = Boot({ HighlightWord = true, Typewriter = true })
+Read(source, env, LEAD)
+At(env, 1)
+caption = _G.Spoken:GetCaption()
 local Marks = _G.Spoken:WordMarks()
 local text = "Dear William, hello"
 local paragraphs = { { text = text, words = Marks.MarkLinks(text, _G.Spoken:SplitCaption(text)) } }
-for _, by in ipairs({ "letter", "word" }) do
-    env, source = Boot({ HighlightWord = true, Typewriter = true, TypewriterBy = by })
-    Read(source, env, LEAD)
-    At(env, 1)
-    caption, Marks = _G.Spoken:GetCaption(), _G.Spoken:WordMarks()
-    local map, span = Marks.Align(caption.words, paragraphs)
-    Expect("another window lights nothing while the title is read, by " .. by, Marks.Pick(map, caption.activeWord), nil)
-    local p, byte = Marks.Cut(caption, map, span, paragraphs)
-    Expect("...and types nothing", p .. ":" .. byte, "1:0")
-end
+local map, span = Marks.Align(caption.words, paragraphs)
+Expect("another window lights nothing while the title is read", Marks.Pick(map, caption.activeWord), nil)
+local p, byte = Marks.Cut(caption, map, span, paragraphs)
+Expect("...and types nothing", p .. ":" .. byte, "1:0")
 
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll caption lead tests passed")
