@@ -12,6 +12,7 @@ import { fill } from "@/lib/site-text/format";
 import { DONENESS, donenessOf, isRevisable, onPage, type Doneness, PLAYERS_SAY, playersSay, type PlayersSay, type SlotGroup } from "@/lib/voice-design/groups";
 import { parseRemixSettings, PREVIEWS_PER_DESIGN, REMIX_DEFAULTS, type RemixSettings } from "@/lib/voice-design/limits";
 import type { Design, LiveSample } from "@/lib/voice-design/types";
+import type { VoiceOffer } from "@/lib/voice-offers/store";
 
 import { ActivityContext, errorText, useJobs } from "./activity";
 import DeleteOlder, { olderVoices } from "./DeleteOlder";
@@ -43,6 +44,8 @@ export type SlotView = {
   sampleChars: number;
   /** Newest version first. */
   designs: Design[];
+  /** Players' own voices waiting for an answer, newest first. */
+  offers: VoiceOffer[];
   /** The viewer's own: another member's pointer does not voice their lines. */
   pointedVoiceId: string | null;
   /** Sent without what a folded slot does not show; the rest comes when it opens. */
@@ -84,7 +87,7 @@ function joined(slot: SlotView): string {
     .toLowerCase();
 }
 
-type Narrowing = { filter: Filter; players: PlayersFilter; needle: string };
+type Narrowing = { filter: Filter; players: PlayersFilter; offered: boolean; needle: string };
 
 /**
  * A slot's search text, built once per slot object: an edit replaces only the slot it touches, so
@@ -97,10 +100,11 @@ function haystack(slot: SlotView): string {
   return text;
 }
 
-function matches(slot: SlotView, { filter, players, needle }: Narrowing): boolean {
+function matches(slot: SlotView, { filter, players, offered, needle }: Narrowing): boolean {
   return (
     (filter === "all" || donenessOf(slot.designs[0] ?? null) === filter) &&
     (players === "all" || playersSay(slot.designs) === players) &&
+    (!offered || slot.offers.length > 0) &&
     (!needle || haystack(slot).includes(needle))
   );
 }
@@ -192,6 +196,7 @@ type WorkbenchProps = {
   initialFilter?: string;
   initialQuery?: string;
   initialPlayers?: string;
+  initialOffered?: boolean;
 };
 
 export default function Workbench(props: WorkbenchProps) {
@@ -212,6 +217,7 @@ function Bench({
   initialFilter,
   initialQuery,
   initialPlayers,
+  initialOffered = false,
 }: WorkbenchProps) {
   const ui = useUiText();
   const t = ui.voiceDesign;
@@ -223,22 +229,24 @@ function Bench({
   const [filter, setFilter] = useState<Filter>(isFilter(initialFilter) ? initialFilter : "all");
   const [query, setQuery] = useState(initialQuery ?? "");
   const [players, setPlayers] = useState<PlayersFilter>(isPlayersFilter(initialPlayers) ? initialPlayers : "all");
+  const [offered, setOffered] = useState(initialOffered);
   // Chosen once per filter or search: a slot reviewed or given a new version stays put, rather than
   // vanishing from under the hand that changed it.
   const needle = toNeedle(query);
-  const [kept, setKept] = useState(() => picked(initialGroups, { filter, players, needle }));
+  const [kept, setKept] = useState(() => picked(initialGroups, { filter, players, offered, needle }));
   // The list follows a keystroke when the browser has time; the field itself never waits for it.
   const [, startTransition] = useTransition();
   // One path for the chips, the search and Clear, so the list and the address always agree.
-  const applyNarrowing = (change: { filter?: Filter; players?: PlayersFilter; query?: string }) => {
-    const next = { filter, players, query, ...change };
+  const applyNarrowing = (change: { filter?: Filter; players?: PlayersFilter; offered?: boolean; query?: string }) => {
+    const next = { filter, players, offered, query, ...change };
     setFilter(next.filter);
     setPlayers(next.players);
+    setOffered(next.offered);
     setQuery(next.query);
-    startTransition(() => setKept(picked(groups, { filter: next.filter, players: next.players, needle: toNeedle(next.query) })));
+    startTransition(() => setKept(picked(groups, { ...next, needle: toNeedle(next.query) })));
     // Written without a navigation: a navigation would re-render the page, which reads the whole corpus.
     const url = new URL(window.location.href);
-    for (const [name, value, unset] of [["status", next.filter, "all"], ["players", next.players, "all"]] as const) {
+    for (const [name, value, unset] of [["status", next.filter, "all"], ["players", next.players, "all"], ["offers", next.offered ? "1" : "", ""]] as const) {
       if (value === unset) url.searchParams.delete(name);
       else url.searchParams.set(name, value);
     }
@@ -287,21 +295,26 @@ function Bench({
   // Each row of chips counts within the search and the other row's choice, so a count says what pressing it would show.
   const searched = useDeferredValue(needle);
   const counts = useMemo(() => {
-    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, needle: searched }));
+    const all = groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter: "all", players, offered, needle: searched }));
     return Object.fromEntries([["all", all.length], ...DONENESS.map((d) => [d, all.filter((slot) => doneness(slot) === d).length])]) as Record<Filter, number>;
-  }, [groups, players, searched]);
+  }, [groups, players, offered, searched]);
   const anyVotes = useMemo(() => groups.some((group) => group.slots.some((slot) => playersSay(slot.designs) !== null)), [groups]);
   const playerCounts = useMemo(() => {
     const said = groups
       .flatMap((group) => group.slots)
-      .filter((slot) => matches(slot, { filter, players: "all", needle: searched }))
+      .filter((slot) => matches(slot, { filter, players: "all", offered, needle: searched }))
       .map((slot) => playersSay(slot.designs))
       .filter((say) => say !== null);
     return Object.fromEntries([["all", said.length], ...PLAYERS_SAY.map((say) => [say, said.filter((s) => s === say).length])]) as Record<
       PlayersFilter,
       number
     >;
-  }, [groups, filter, searched]);
+  }, [groups, filter, offered, searched]);
+  const anyOffers = useMemo(() => groups.some((group) => group.slots.some((slot) => slot.offers.length > 0)), [groups]);
+  const offerCount = useMemo(
+    () => groups.flatMap((group) => group.slots).filter((slot) => matches(slot, { filter, players, offered: true, needle: searched })).length,
+    [groups, filter, players, searched],
+  );
 
   const shown = useMemo(
     () => groups.map((group) => ({ group, slots: group.slots.filter((slot) => kept.has(slot.name)) })).filter(({ slots }) => slots.length > 0),
@@ -316,13 +329,13 @@ function Bench({
     }
     return races;
   }, [shown]);
-  const narrowed = filter !== "all" || players !== "all" || needle !== "";
+  const narrowed = filter !== "all" || players !== "all" || offered || needle !== "";
 
   // A good slot is finished, so it folds to its header unless the reader narrowed to find it.
   const isFolded = useCallback((slot: SlotView) => folds[slot.name] ?? (doneness(slot) === "good" && !narrowed), [folds, narrowed]);
   // While narrowed every race opens, so a fold kept from before never hides a match; a fold made
   // then lasts only until the narrowing changes.
-  const scope = `${filter}\n${players}\n${needle}`;
+  const scope = `${filter}\n${players}\n${offered}\n${needle}`;
   const [scoped, setScoped] = useState({ scope, folds: NO_FOLDS });
   if (scoped.scope !== scope) setScoped({ scope, folds: NO_FOLDS });
   const narrowedFolds = scoped.scope === scope ? scoped.folds : NO_FOLDS;
@@ -422,6 +435,7 @@ function Bench({
       removeDesign: (removed: Design) =>
         editSlot(removed.slot, (slot) => ({ ...slot, designs: slot.designs.filter((design) => design.id !== removed.id), partial: true })),
       pointSlot: (name: string, voiceId: string) => editSlot(name, (slot) => ({ ...slot, pointedVoiceId: voiceId })),
+      dropOffer: (name: string, id: number) => editSlot(name, (slot) => ({ ...slot, offers: slot.offers.filter((offer) => offer.id !== id) })),
       fillSlot,
     }),
     [lang, viewer, keys, own, sampleSettings, live, drafts, remixSettings, keepRemixSettings, updateDesign, editSlot, fillSlot],
@@ -509,6 +523,14 @@ function Bench({
                     ))}
                   </div>
                 ) : null}
+                {/* Kept while pressed: dismissing the last offer must not take away the way back. */}
+                {anyOffers || offered ? (
+                  <div className="bs-chips">
+                    <button type="button" className="bs-chip" aria-pressed={offered} onClick={() => applyNarrowing({ offered: !offered })}>
+                      {t.offers} <span className="bs-count">{offerCount}</span>
+                    </button>
+                  </div>
+                ) : null}
                 <button type="button" className="bs-btn" disabled={shownRaces.length === 0} onClick={foldShown}>
                   {anyOpen ? <ChevronsDownUp size={14} aria-hidden="true" /> : <ChevronsUpDown size={14} aria-hidden="true" />}
                   {anyOpen ? t.collapseAll : t.expandAll}
@@ -571,7 +593,7 @@ function Bench({
                     <button
                       type="button"
                       className="bs-btn"
-                      onClick={() => applyNarrowing({ filter: "all", players: "all", query: "" })}
+                      onClick={() => applyNarrowing({ filter: "all", players: "all", offered: false, query: "" })}
                     >
                       {t.clearNarrowing}
                     </button>

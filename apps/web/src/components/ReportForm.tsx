@@ -25,6 +25,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { usePlace } from "@/components/LangProvider";
 import ReportContextFacts from "@/components/reports/ReportContextFacts";
 import { useGameContext } from "@/components/reports/useGameContext";
+import type { Game } from "@/lib/game";
 import { withLang } from "@/lib/lang";
 import { contextFrom } from "@/lib/reports/context";
 import { useMemo, useState } from "react";
@@ -40,6 +41,7 @@ export default function ReportForm({
   target,
   lineId,
   variants,
+  game = null,
   fromGame = false,
 }: {
   source: Source;
@@ -48,6 +50,8 @@ export default function ReportForm({
   lineId: string | null;
   /** Ids of the race and class variants the player heard in a quests line, as the game sent them. */
   variants?: string;
+  /** The game the address names, null where it names none. */
+  game?: Game | null;
   /** On an /r/ page the game links to, whose address may carry the addon's context. */
   fromGame?: boolean;
 }) {
@@ -78,6 +82,7 @@ export default function ReportForm({
         target,
         lineId,
         variants,
+        game,
         category: data.get("category"),
         body: data.get("body"),
         name: data.get("name"),

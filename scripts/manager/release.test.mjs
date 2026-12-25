@@ -78,6 +78,7 @@ test("a pack carrying its team's slug is derived from English's folders, with th
     language: { code: "deDE", name: "German", native: "Deutsch", client: true },
   };
   assert.deepEqual(releasePlan("places", "deDE", team), {
+    game: "classic",
     folders: [{
       folder: "SpokenPlacesAudio_deDE_stimmen", section: "places", lang: "deDE", pack: null,
       title: "Spoken German Audio: Places (Stimmen)", version: "1.0.0", team: { slug: "stimmen", name: "Stimmen", official: false },
@@ -87,6 +88,14 @@ test("a pack carrying its team's slug is derived from English's folders, with th
     readmePage: null,
     badgeOptional: true,
   });
+});
+
+test("a Retail team's quests ship as Shared and Gossip: no table says which side a Retail quest is on", () => {
+  const team = { ...plain("deDE"), slug: "stimmen", name: "Stimmen", official: false, packName: "slug", game: "retail" };
+  const plan = releasePlan("quests", "deDE", team);
+  assert.equal(plan.game, "retail");
+  assert.deepEqual(plan.folders.map((p) => p.folder), ["SpokenQuestsAudioShared_deDE_stimmen", "SpokenQuestsAudioGossip_deDE_stimmen"]);
+  assert.equal(releasePlan("places", "deDE", team).folders[0].folder, "SpokenPlacesAudio_deDE_stimmen");
 });
 
 test("a new language's own team builds plain folders, which name the language", () => {

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn, signUp } from "@/lib/auth-client";
+import { returnPath, signInHref } from "@/lib/auth-return";
 import { fill } from "@/lib/site-text/format";
 
 type Mode = "login" | "register";
@@ -20,8 +21,11 @@ const COPY = {
   register: { switchHref: "/login" },
 } as const;
 
-/** `invite`: a pending invite the form answers (its token is in a cookie); it sends back to /invite, never a free path. */
-export default function AuthForm({ mode, invite }: { mode: Mode; invite?: { email: string } }) {
+/**
+ * `invite`: a pending invite the form answers (its token is in a cookie); it sends back to /invite.
+ * `next`: the page that asked for the sign-in, as the address gave it, unchecked.
+ */
+export default function AuthForm({ mode, invite, next }: { mode: Mode; invite?: { email: string }; next?: unknown }) {
   const router = useRouter();
   const place = usePlace();
   const t = useUiText();
@@ -57,7 +61,7 @@ export default function AuthForm({ mode, invite }: { mode: Mode; invite?: { emai
 
     // refresh() re-runs the server components, so a page guarded on the server (/admin)
     // sees the new session immediately rather than on the next full load.
-    router.push(localeHref(place, invite ? "/invite" : "/"));
+    router.push(localeHref(place, invite ? "/invite" : (returnPath(next) ?? "/")));
     router.refresh();
   }
 
@@ -134,7 +138,7 @@ export default function AuthForm({ mode, invite }: { mode: Mode; invite?: { emai
         <p className="text-muted-foreground text-sm">
           {copy.switchText}{" "}
           <Link
-            href={copy.switchHref}
+            href={signInHref(next, copy.switchHref)}
             className="text-foreground underline underline-offset-4"
           >
             {copy.switchLabel}

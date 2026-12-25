@@ -4,6 +4,7 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { readClients, type PackClients } from '../shared/clients'
 import { PRODUCTS } from '../shared/products'
 import { LANG_CODE, QUESTS_SIDES, SECTIONS, TEAM_SLUG, type ChannelTeam, type QuestsSide, type Section } from '../shared/types'
 import { isHttps } from './community'
@@ -49,7 +50,7 @@ export interface ChannelIndex {
   addons?: Record<string, ChannelAddon[]>
 }
 /** An index-v2.json entry: what index.json says of a pack, and whose it is. */
-export interface ChannelPackV2 extends ChannelPack {
+export interface ChannelPackV2 extends ChannelPack, PackClients {
   lang: string
   section: Section
   /** The quests side; null for every other section. */
@@ -227,14 +228,15 @@ export function parseIndexV2(signed: string, report: (line: string) => void = (l
     const base = packEntry(id, entry)
     const x = (entry ?? {}) as Partial<Record<keyof ChannelPackV2, unknown>>
     const team = parseTeam(x.team)
+    const clients = readClients(x)
     const section = typeof x.section === 'string' && (SECTIONS as readonly string[]).includes(x.section) ? (x.section as Section) : undefined
     const side = x.pack === null ? null : typeof x.pack === 'string' && (QUESTS_SIDES as readonly string[]).includes(x.pack) ? (x.pack as QuestsSide) : undefined
     // A quests pack is one side of the quests; no other section has sides.
-    if (!base || typeof x.lang !== 'string' || !LANG_CODE.test(x.lang) || section === undefined || side === undefined || (section === 'quests') !== (side !== null) || team === undefined) {
+    if (!base || typeof x.lang !== 'string' || !LANG_CODE.test(x.lang) || section === undefined || side === undefined || (section === 'quests') !== (side !== null) || team === undefined || clients === null) {
       report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
       continue
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon), ...parseDonation(x.donation) }
+    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon), ...parseDonation(x.donation), ...clients }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {

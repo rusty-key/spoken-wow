@@ -11,7 +11,7 @@
  */
 import "server-only";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -39,10 +39,13 @@ export function archiveName(version: number, data: Buffer, ext = "mp3"): string 
   return `v${version}-${contentId(data)}.${ext}`;
 }
 
-/** Write `data` to `target` through a dotted `.part` beside it, renamed into place. */
+/**
+ * Write `data` to `target` through a dotted `.part` beside it, renamed into place. Each write has a
+ * `.part` of its own: with one name, two writes of the same bytes at once lose the second rename.
+ */
 export async function writeAtomic(target: string, data: Buffer): Promise<void> {
   await fs.mkdir(path.dirname(target), { recursive: true });
-  const partial = path.join(path.dirname(target), `.${path.basename(target)}.part`);
+  const partial = path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.part`);
   try {
     await fs.writeFile(partial, data);
     await fs.rename(partial, target);

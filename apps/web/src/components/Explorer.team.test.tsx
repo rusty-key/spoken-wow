@@ -23,7 +23,7 @@ vi.mock("@/components/useCan", () => ({
   useCan: () => (capability: string) => held.capabilities.includes(capability),
 }));
 
-const facets: Facets = { races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [] };
+const facets: Facets = { races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [], game: "classic" };
 const line: ResultLine = {
   lineId: "q:1:accept",
   source: "accept",

@@ -6,6 +6,8 @@ import "server-only";
 
 import { query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import { decodeCursor, encodeCursor, keyOf, type NameTarget, type SectionApi, type TextItem } from "./types";
 
@@ -50,10 +52,11 @@ export function catalogueReads<T extends { id: string }>(
 export async function nameVersions(lang: Lang, targets: readonly (NameTarget | null)[]): Promise<Map<string, number>> {
   const present = targets.filter((target): target is NameTarget => target !== null);
   if (!present.length) return new Map();
+  const game = await gameOf(lang);
   const rows = await query<{ kind: string; entityId: string; version: number }>(
     `select n."kind", n."entityId", n."version"
        from unnest($2::text[], $3::text[]) as wanted("kind", "entityId")
-       join "entity_name" n on n."kind" = wanted."kind" and n."entityId" = wanted."entityId"
+       join ${tableOf(game, "entity_name")} n on n."kind" = wanted."kind" and n."entityId" = wanted."entityId"
       where n."lang" = $1 and n."isCurrent"`,
     [lang, present.map((t) => t.kind), present.map((t) => t.entityId)],
   );

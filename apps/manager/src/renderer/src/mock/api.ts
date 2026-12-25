@@ -1,10 +1,11 @@
 // A believable fake ManagerApi, used only when `window.manager` is missing (a plain browser:
 // `npm run dev:web`). Address options: ?offline=1, ?empty=1 (no games), ?empty=packs (an empty community
-// list), ?readonly=1 (Anniversary is read-only), ?missing=anniversary (that game was not found; also forever, era), ?linked=1 (Spoken on Anniversary is a link to a development folder), ?update=1 (a manager update banner), ?update=url (an update to download in the browser), ?platform=darwin|linux|win32 (the window frame of that system), ?sharing=on|off (the first-start question already answered), ?contrib=out|fail|nonadmin|result|expire|unreachable (Contributor: start signed out, sign-in refused, an account without admin rights, a finished release to show, a session that ends after a few seconds, a site that answers Retry only after ten seconds), ?teams=1 (teams' voice packs: German has Stimmen's beside its own, Japanese one team's, Polish two teams').
+// list), ?readonly=1 (Anniversary is read-only), ?missing=anniversary (that game was not found; also forever, era, retail), ?linked=1 (Spoken on Anniversary is a link to a development folder), ?update=1 (a manager update banner), ?update=url (an update to download in the browser), ?platform=darwin|linux|win32 (the window frame of that system), ?sharing=on|off (the first-start question already answered), ?contrib=out|fail|nonadmin|result|expire|unreachable (Contributor: start signed out, sign-in refused, an account without admin rights, a finished release to show, a session that ends after a few seconds, a site that answers Retry only after ten seconds), ?teams=1 (teams' voice packs: German has Stimmen's beside its own, Japanese one team's, Polish two teams').
 import type { AddGameResult, InstallOptions, ManagerApi, UpdaterState } from '@shared/api'
 import { LANGUAGES, productById, languageFolders, languagesFor, packFolder, productsFor, SPOKEN_FOLDERS, type ChannelListing } from '@shared/products'
 import type { Catalog, ChannelTeam, CommunityCatalog, CommunityPack, Section, ContributorView, GameInstall, JobProgress, Product, PublishResult, ProductStatus, ReleaseInfo, ReleaseRow, Settings, SharingStatus, Snapshot } from '@shared/types'
-import { DEFAULT_SETTINGS, FLAVOR_FOLDER_LIST, QUESTS_SIDES, communityFolder } from '@shared/types'
+import { DEFAULT_SETTINGS, FLAVOR_FOLDER_LIST, QUESTS_SIDES, VOICE_FILES, communityFolder } from '@shared/types'
+import { supportsGame } from '@shared/clients'
 import { compareVersions } from '@shared/version'
 
 const MB = 1024 * 1024
@@ -261,14 +262,15 @@ export function createMockApi(): ManagerApi {
   const platformParam = q.get('platform')
   const platform = platformParam === 'darwin' || platformParam === 'linux' ? platformParam : 'win32'
 
-  // ?missing=forever,era,anniversary: those games were not found by the scan.
+  // ?missing=forever,era,anniversary,retail: those games were not found by the scan.
   const missing = (q.get('missing') ?? '').split(',').map((m) => ({ forever: 'forever', era: 'classic_era', anniversary: 'anniversary' })[m.trim()] ?? m.trim())
   let games: GameInstall[] = empty
     ? []
     : [
         game(`${WOW}\\_forever_`, '_forever_', 'forever', 'wow_forever', 'WoW: Forever', '1.60.1.70450'),
         game(`${WOW}\\_classic_era_`, '_classic_era_', 'classic_era', 'wow_classic_era', 'WoW: Classic Era', '1.15.8.65301'),
-        { ...game(`${WOW}\\_anniversary_`, '_anniversary_', 'anniversary', 'wow_anniversary', 'WoW: Anniversary', '2.5.5.65340'), writable: !q.has('readonly') }
+        { ...game(`${WOW}\\_anniversary_`, '_anniversary_', 'anniversary', 'wow_anniversary', 'WoW: Anniversary', '2.5.5.65340'), writable: !q.has('readonly') },
+        game(`${WOW}\\_retail_`, '_retail_', 'retail', 'wow', 'WoW: Retail', '12.1.7.71586')
       ]
   games = games.filter((g) => !missing.includes(g.flavor))
   const forever = games.find((g) => g.flavor === 'forever')
@@ -347,6 +349,7 @@ export function createMockApi(): ManagerApi {
     return next
   }
   let cleared = false
+  const audioOutside = new Set<string>()
   let pick = 0
   const failedOnce = new Set<string>()
 
@@ -490,7 +493,7 @@ export function createMockApi(): ManagerApi {
     },
     async addGame(path): Promise<AddGameResult> {
       await sleep(400)
-      if (!/_(classic_era|anniversary|forever)_|AddOns|World of Warcraft|WoW/i.test(path)) {
+      if (!/_(classic_era|anniversary|forever|retail)_|AddOns|World of Warcraft|WoW/i.test(path)) {
         return { error: `${path} does not look like a game Spoken runs on. Pick the game folder, a ${FLAVOR_FOLDER_LIST} folder, or an AddOns folder.` }
       }
       const added = { ...game(path, '_classic_era_', 'classic_era', 'wow_classic_era', 'WoW: Classic Era', '1.15.8.65301'), source: 'manual' as const }
@@ -514,7 +517,7 @@ export function createMockApi(): ManagerApi {
     async statuses(gameId) {
       await sleep(60)
       const g = find(gameId)
-      return everyProduct().map((p) => statusFor(g, p))
+      return everyProduct().filter((p) => supportsGame(p, g.flavor)).map((p) => statusFor(g, p))
     },
     async install(gameId, productId, options?: InstallOptions) {
       const g = find(gameId)
@@ -537,6 +540,19 @@ export function createMockApi(): ManagerApi {
     },
     async cancel(jobId) {
       running.get(jobId)?.cancel()
+    },
+    async audioOutside(gameId) {
+      return { on: audioOutside.has(gameId), offered: !!installs[gameId]?.spoken, left: [] }
+    },
+    async setAudioOutside(gameId, on) {
+      const job: JobProgress = { jobId: `job-${++seq}`, gameId, productId: VOICE_FILES, action: 'move', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0 }
+      emit(job)
+      window.setTimeout(() => {
+        if (on) audioOutside.add(gameId)
+        else audioOutside.delete(gameId)
+        emit({ ...job, phase: 'done' })
+      }, 1500)
+      return job.jobId
     },
     async setSettings(patch) {
       if (patch.downloadsPath && /[<>"|?*]/.test(patch.downloadsPath)) throw new Error('That folder name has characters Windows does not allow. Pick another folder.')

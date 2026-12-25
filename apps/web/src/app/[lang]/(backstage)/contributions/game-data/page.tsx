@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import GameData from "@/components/GameData";
 import { gameScript } from "@/lib/npc/game-script";
 import { listUnconfirmed } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 import { viewerOf } from "@/lib/grants/store";
 import { BASE_LANG } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
@@ -31,7 +32,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
 
   const t = (await uiText(await readingLang(lang))).contributions;
 
-  const pending = await listUnconfirmed("creature");
+  // English, as the route its cache is sent to reads: the list and the answers must be one game's.
+  const pending = await listUnconfirmed(await gameOf(BASE_LANG), "creature");
 
   return (
     <main className="pt-6 pb-24">

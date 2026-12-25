@@ -33,6 +33,7 @@ import {
 } from "@/lib/contributions/intake";
 import { hitFrom, installIdFrom, recordMissingAudio } from "@/lib/contributions/missing-audio";
 import { countRecentContributions, recordContributionHit } from "@/lib/contributions/store";
+import { gameOfBuild } from "@/lib/game";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "incomplete" }, { status: 400 });
   }
 
+  // The game whose client the text came from, whoever sends it.
+  const game = gameOfBuild(sent.build);
+
   const complaint = typeof body.body === "string" ? body.body.trim().slice(0, COMPLAINT_MAX) : "";
 
   const ip = clientIp(request);
@@ -86,16 +90,16 @@ export async function POST(request: Request) {
   // way to put words in their mouth.
   const [session, [submission]] = await Promise.all([
     auth.api.getSession({ headers: await headers() }),
-    keepClassWords([sent]),
+    keepClassWords(game, [sent]),
   ]);
 
   // A line the corpus already has is thanked for and dropped, the same answer as a stored one:
   // the player did nothing wrong, there is just nothing to triage. A complaint about it is
   // still kept -- that is a report about the line, not a copy of it.
-  const [state] = await intakeStates([submission]);
+  const [state] = await intakeStates(game, [submission]);
   const known = state?.kind === "known";
   if (!known || complaint) {
-    await storeSubmission(submission, {
+    await storeSubmission(game, submission, {
       body: complaint || null,
       userId: session?.user.id ?? null,
       name: session ? null : stringOrNull(body.name, 200),
@@ -108,7 +112,7 @@ export async function POST(request: Request) {
   // player may follow several links in an hour. The IP's allowance above still bounds it.
   const installId = installIdFrom(body.installId);
   const hit = installId && state?.kind === "known" ? await hitFrom(submission, state.lineId) : null;
-  if (installId && hit) await recordMissingAudio(installId, [hit]);
+  if (installId && hit) await recordMissingAudio(game, installId, [hit]);
 
   // After the write, and unconditionally: the hit is what the limiter counts, and an identical
   // paste that only bumped a count is still a paste.

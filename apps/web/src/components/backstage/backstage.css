@@ -360,12 +360,15 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   opacity: 0.5;
   cursor: default;
 }
-.bs-btn-primary {
+/* Without the second selector the landing's `.bn a` turns a link's text white on gold. */
+.bs-btn-primary,
+.bn .bs-btn-primary {
   background: var(--primary);
   color: var(--primary-foreground);
   font-weight: 600;
 }
-.bs-btn-primary:hover {
+.bs-btn-primary:hover,
+.bn .bs-btn-primary:hover {
   background: #f7d27a;
 }
 .bs-btn-danger {
@@ -3402,6 +3405,229 @@ label.vd-theme:hover {
   height: 32px;
   padding-block: 0;
   resize: none;
+}
+
+/* Send a voice you made: the panel on /listen, and the form it leads to */
+.ls-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 32px;
+  padding: 18px 20px;
+  margin-bottom: 24px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bs-gold) 8%, var(--bs-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bs-gold) 36%, transparent);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.ls-offer-pitch {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.ls-offer-pitch h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  text-wrap: balance;
+}
+.ls-offer-pitch p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--bs-text-2);
+}
+.ls-offer-cta {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.ls-offer-cta:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.ls-offer-form {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 900px;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.ls-offer-done {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.ls-offer-voices {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ls-offer-label {
+  color: var(--bs-text-2);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.ls-offer-details .ls-note + .ls-offer-label {
+  margin-top: 6px;
+}
+.ls-offer-form p {
+  margin: 0;
+  max-width: 72ch;
+}
+.ls-offer-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 340px);
+  align-items: center;
+  gap: 10px 14px;
+}
+.ls-offer-fields input[type="file"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.ls-offer-fields input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.ls-offer-fields input[type="file"]:disabled {
+  opacity: 0.5;
+}
+.ls-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 16px;
+}
+.ls-offer-names summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  list-style: none;
+  color: var(--bs-text-2);
+  cursor: pointer;
+}
+.ls-offer-names summary::-webkit-details-marker {
+  display: none;
+}
+.ls-offer-names[open] .vd-chevron {
+  transform: rotate(90deg);
+}
+/* The height cuts a line in half, and the bar is styled because macOS hides a plain one until
+ * scrolled: both say the list goes on. */
+.ls-offer-names pre {
+  width: 320px;
+  max-width: 100%;
+  max-height: 238px;
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  overflow: hidden scroll;
+  border-radius: 6px;
+  background: var(--bs-panel);
+  box-shadow: inset 0 0 0 1px var(--bs-line);
+  font-size: 12.5px;
+  line-height: 20px;
+  user-select: all;
+}
+.ls-offer-names pre::-webkit-scrollbar {
+  width: 10px;
+}
+.ls-offer-names pre::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.35) content-box;
+}
+.ls-offer-refused {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--bs-red-text);
+}
+.ls-offer-refused li {
+  display: flex;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ls-offer-refused svg {
+  flex: none;
+  margin-top: 4px;
+}
+.ls-offer-rows {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ls-offer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 16px;
+  padding: 12px 0;
+  box-shadow: inset 0 -1px 0 var(--bs-line);
+  overflow-wrap: anywhere;
+}
+.ls-offer-details {
+  display: grid;
+  gap: 4px;
+}
+.ls-offer-sent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bs-green-text);
+}
+@media (max-width: 640px) {
+  .ls-offer-row,
+  .ls-offer-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ls-offer-cta {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+/* Players' offered voices, on a voice's row on /voices/design */
+.vd-offers {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vd-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+  padding: 10px 0;
+  box-shadow: inset 0 1px 0 var(--bs-line);
+  font-size: 13px;
+  line-height: 20px;
+}
+.vd-offer-about {
+  flex: 1 1 280px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vd-offer-about p {
+  margin: 0;
+}
+.vd-offer-prompt {
+  color: var(--bs-text-2);
+  white-space: pre-wrap;
 }
 
 /* Folds and spinners stay, without the motion. */

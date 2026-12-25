@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { asActor } from "@/lib/teams/acting";
 import { forgetTeams } from "@/lib/teams/store";
@@ -51,7 +52,7 @@ async function storedHash(lineId: string): Promise<string | null> {
 }
 
 beforeEach(async () => {
-  fx = await createNarratedFixtures();
+  fx = await createNarratedFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   a = await newTeamIn(lang, true);
   b = await newTeamIn(lang, false);
@@ -144,7 +145,7 @@ describe("the readables catalogue overlay", () => {
     const page = await asActor(u.id, () => teamPageById(key, lang));
     expect(page?.override?.text).toBe("Written here.");
     expect(page?.hash).toBe(await storedHash(fx.page.lineId));
-    expect((await asActor(u.id, () => pageById(key, lang)))?.override).toBeUndefined();
+    expect((await asActor(u.id, () => pageById("classic", key, lang)))?.override).toBeUndefined();
   });
 
   it("speaks the override alone on a later page", async () => {

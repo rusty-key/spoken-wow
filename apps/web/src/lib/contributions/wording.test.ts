@@ -45,7 +45,7 @@ beforeAll(async () => {
      on conflict ("id") do nothing`,
     [ACCEPTER, `${ACCEPTER}@example.invalid`],
   );
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature",
     npcId,
     npcName: "Test Speaker",
@@ -102,7 +102,7 @@ afterAll(async () => {
 describe("acceptAsWording", () => {
   it("adds an English text as the moment's next wording, spoken by its NPC", async () => {
     const id = await contribution("enUS", "Oh, you are back, $N.");
-    const outcome = await acceptAsWording(id, ACCEPTER);
+    const outcome = await acceptAsWording("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
 
     const { rows } = await asSystem.query(
@@ -127,7 +127,7 @@ describe("acceptAsWording", () => {
     expect(speakers).toEqual([{ npcId, contributionId: id }]);
 
     // Its text is now a wording the moment has, so the row leaves the corrections tab.
-    const [state] = await lineStates([
+    const [state] = await lineStates("classic", [
       { source: "quests", locale: "enUS", text: "Oh, you are back, $N.", meta: { quest: String(quest), event: "accept" } },
     ]);
     expect(state.kind).toBe("known");
@@ -140,7 +140,7 @@ describe("acceptAsWording", () => {
 
   it("numbers past every wording in any language", async () => {
     const id = await contribution("deDE", "Ah, Ihr seid zurück.");
-    const outcome = await acceptAsWording(id, ACCEPTER);
+    const outcome = await acceptAsWording("classic", id, ACCEPTER);
     expect(outcome.ok).toBe(true);
     const { rows } = await asSystem.query(
       `select "localeText", "originalText" from "quest_line" where "lineId" = $1 and "lang" = 'deDE' and "isCurrent"`,
@@ -151,9 +151,9 @@ describe("acceptAsWording", () => {
 
   it("only flips the status when its wording is already written", async () => {
     const id = await contribution("enUS", "Back again, are you?");
-    expect((await acceptAsWording(id, ACCEPTER)).ok).toBe(true);
+    expect((await acceptAsWording("classic", id, ACCEPTER)).ok).toBe(true);
     await asSystem.query(`update "contribution" set "status" = 'new' where "id" = $1`, [id]);
-    const again = await acceptAsWording(id, ACCEPTER);
+    const again = await acceptAsWording("classic", id, ACCEPTER);
     expect(again.ok && again.contribution.status).toBe("accepted");
     const { rows } = await asSystem.query(
       `select "lineId" from "quest_line" where "lineId" like $1 and "lang" = 'enUS' order by "lineId"`,
@@ -174,9 +174,9 @@ describe("acceptAsWording", () => {
     const id = await contribution("enUS", "You again?");
     const other = await contribution("enUS", "You again?");
     const [first, again, rival] = await Promise.all([
-      acceptAsWording(id, ACCEPTER),
-      acceptAsWording(id, ACCEPTER),
-      acceptAsWording(other, ACCEPTER),
+      acceptAsWording("classic", id, ACCEPTER),
+      acceptAsWording("classic", id, ACCEPTER),
+      acceptAsWording("classic", other, ACCEPTER),
     ]);
     // As one after the other: whichever contribution writes first, the other's text is then a
     // wording the moment has. Both accepts of `id` answer alike, the later finding the earlier's.
@@ -194,14 +194,14 @@ describe("acceptAsWording", () => {
 
   it("refuses a moment the corpus lacks, pointing at the triage queue", async () => {
     const id = await contribution("enUS", "Nothing here yet.", { event: "complete" });
-    const outcome = await acceptAsWording(id, ACCEPTER);
+    const outcome = await acceptAsWording("classic", id, ACCEPTER);
     expect(!outcome.ok && "message" in outcome && outcome.message).toMatch(/no line for this moment/);
   });
 
   it("corrects the wording a moderator picks, not only the closest", async () => {
     // Closest to w1, "Oh, you are back, $N.", but a fix of the first wording.
     const id = await contribution("enUS", "Oh, you are back, $N. Hello.");
-    const outcome = await acceptCorrection(id, ACCEPTER, { lineId: moment, variant: 0 });
+    const outcome = await acceptCorrection("classic", id, ACCEPTER, { lineId: moment, variant: 0 });
     expect(outcome.ok).toBe(true);
     const { rows } = await asSystem.query(
       `select "text" from "quest_line" where "lineId" = $1 and "variant" = 0 and "lang" = 'enUS' and "isCurrent"`,
@@ -212,19 +212,19 @@ describe("acceptAsWording", () => {
 
   it("refuses a pick that is no wording of the moment", async () => {
     const id = await contribution("enUS", "Oh, you are back, $N. Bye.");
-    const outcome = await acceptCorrection(id, ACCEPTER, { lineId: `q:${quest}:complete`, variant: 0 });
+    const outcome = await acceptCorrection("classic", id, ACCEPTER, { lineId: `q:${quest}:complete`, variant: 0 });
     expect(!outcome.ok && outcome.reason).toBe("not-a-correction");
   });
 
   it("refuses a text the moment already has", async () => {
     const id = await contribution("enUS", "Hello, $n.");
-    const outcome = await acceptAsWording(id, ACCEPTER);
+    const outcome = await acceptAsWording("classic", id, ACCEPTER);
     expect(!outcome.ok && outcome.reason).toBe("not-a-correction");
   });
 
   it("refuses a contribution whose NPC has no answer", async () => {
     const id = await contribution("enUS", "Who are you?", { npc: `${otherNpc + 1} Nobody` });
-    const outcome = await acceptAsWording(id, ACCEPTER);
+    const outcome = await acceptAsWording("classic", id, ACCEPTER);
     expect(!outcome.ok && outcome.reason).toBe("needs-speaker");
   });
 });
