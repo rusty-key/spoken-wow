@@ -145,7 +145,6 @@ export async function runStatus(): Promise<InfillRun | null> {
   };
 }
 
-/** How many lines the trial says, spread over every voice by the files' hashes. */
 const TRIAL_LINES = 20;
 
 /** Queues every variant with no attempt standing, on `userId`'s key. A rejected one stands. Returns how many. */
@@ -353,7 +352,7 @@ export async function filesWith(state: InfillVariant["state"] | "flagged" | null
   return new Set(rows.map((row) => row.file));
 }
 
-/** Approves or rejects one. A decision can be changed; an attempt never made cannot be decided. */
+/** A decision can be changed; an attempt never made cannot be decided. */
 export async function decideVariant(id: string, approved: boolean, userId: string): Promise<InfillVariant | null> {
   const { rows } = await queryAs<InfillVariant>(
     BASE_LANG,
