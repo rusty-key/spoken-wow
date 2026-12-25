@@ -1,4 +1,4 @@
-/** Needs DATABASE_URL and migrations through 0173. */
+/** Needs DATABASE_URL and migrations through 0174. */
 import { randomUUID } from "node:crypto";
 
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -91,5 +91,43 @@ describe("a team's game", () => {
     const rows = await systemRows<{ teamId: string }>(`select "teamId" from "report" where "lineId" = $1`, [line]);
     expect(rows.map((row) => row.teamId).sort()).toEqual([first.id, second.id].sort());
     expect(rows.map((row) => row.teamId)).not.toContain(retail.id);
+  });
+
+  it("keeps plain packs, Classic's folders, out of Retail", async () => {
+    const lang = randomLang();
+    const plain = `insert into "team_language" ("teamId", "lang", "packName") values ($1, $2, 'plain')`;
+    const retail = await team(randomLang(), "retail", "a");
+    await expect(asSystem.query(plain, [retail.id, lang])).rejects.toThrow(/plain packs are Classic's/);
+    const classic = await team(randomLang(), "classic", "b");
+    await asSystem.query(plain, [classic.id, lang]);
+    await expect(setGame(classic.id, "retail")).rejects.toThrow(/plain packs are Classic's/);
+  });
+
+  it("copies NPC directions only to a team of the same game", async () => {
+    const lang = randomLang();
+    const npcId = 900_000_000 + Math.floor(Math.random() * 99_999_999);
+    const from = await team(lang, "retail", "a");
+    const same = await team(lang, "retail", "b");
+    const other = await team(lang, "classic", "c");
+    try {
+      await asSystem.query(
+        `insert into "retail"."npc" ("npcKind", "npcId", "provenance", "confirmed") values ('creature', $1, 'none', false)`,
+        [npcId],
+      );
+      await asSystem.query(
+        `insert into "retail"."npc_direction_locale" ("teamId", "lang", "npcKind", "npcId", "direction")
+         values ($1, $2, 'creature', $3, '[slow]')`,
+        [from.id, lang, npcId],
+      );
+      for (const to of [same, other]) await asSystem.query(`select copy_team_settings($1, $2, $3)`, [from.id, to.id, lang]);
+      const copied = await systemRows<{ teamId: string }>(
+        `select "teamId" from "retail"."npc_direction_locale" where "npcId" = $1
+         union all select "teamId" from "public"."npc_direction_locale" where "npcId" = $1`,
+        [npcId],
+      );
+      expect(copied.map((row) => row.teamId).sort()).toEqual([from.id, same.id].sort());
+    } finally {
+      await asSystem.query(`delete from "retail"."npc" where "npcId" = $1`, [npcId]);
+    }
   });
 });

@@ -12,15 +12,19 @@ export const GAME_TABLES = [
   "book_line", "book_page",
   "boss", "boss_instance", "boss_line",
   "broadcast_text", "broadcast_text_upload", "gossip_broadcast", "gossip_merge",
-  "contribution", "contribution_hit", "contribution_sender",
+  "contribution", "contribution_sender",
   "name_contribution", "name_contribution_uploader",
   "entity_name", "lore_line", "missing_audio_hit",
   "npc", "npc_body", "npc_body_suggestion", "npc_body_suggestion_contribution",
   "npc_direction_locale", "npc_resolution", "npc_sex", "npc_sighting",
-  "quest_corpus_meta", "quest_level", "quest_line", "quest_line_speaker", "quest_line_speaker_removed", "quest_spawn",
+  "quest_class_word", "quest_corpus_meta", "quest_level", "quest_line", "quest_line_speaker", "quest_line_speaker_removed", "quest_spawn",
 ] as const;
 
 export type GameTable = (typeof GAME_TABLES)[number];
+
+export function isGameTable(table: string): table is GameTable {
+  return (GAME_TABLES as readonly string[]).includes(table);
+}
 
 /** `table` of `game`, quoted for SQL. */
 export function tableOf(game: Game, table: GameTable): string {
