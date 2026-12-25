@@ -11,7 +11,8 @@
  * NPC it picks decides the line's voice in every language.
  */
 import { requireAdminSession } from "@/lib/generation/authz";
-import { contributionPlace, setContributionNpcKind } from "@/lib/contributions/store";
+import { contributionPlace, observationMeta, setContributionNpcKind } from "@/lib/contributions/store";
+import { recordNpcClients } from "@/lib/npc/clients";
 import { NPC_KINDS, type NpcKind } from "@/lib/npc/npc";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,12 @@ export async function POST(request: Request) {
   const recorded = place && (await setContributionNpcKind(place.game, id, body.npcKind as NpcKind, session.user.id));
   if (!recorded) {
     return Response.json({ error: "no such contribution, or its envelope already names the kind" }, { status: 409 });
+  }
+  try {
+    await recordNpcClients(place.game, [observationMeta(recorded)]);
+  } catch (error) {
+    // The answer is already recorded, and must not read as refused.
+    console.error("recording the client of a named NPC failed", error);
   }
   return Response.json({ ok: true });
 }

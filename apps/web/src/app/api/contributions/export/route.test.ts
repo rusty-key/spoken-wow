@@ -157,7 +157,7 @@ describe("GET /api/contributions/export", () => {
     await answer("creature", "tauren", "moderator");
     await answer("gameobject", "human", "corpus");
     const id = await acceptedRow(`chosen:${npcId}`, { npc: `${npcId} Some Guard` });
-    expect(await setContributionNpcKind("classic", id, "gameobject", RESOLVER)).toBe(true);
+    expect(await setContributionNpcKind("classic", id, "gameobject", RESOLVER)).toMatchObject({ id: expect.any(Number) });
 
     const row = (await exported()).find((r) => r.key === `chosen:${npcId}`);
     expect(row).toMatchObject({ race: "human", npcKind: "gameobject", npcConflict: false });

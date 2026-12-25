@@ -272,7 +272,7 @@ describe("setContributionNpcKind", () => {
   it("records a kind for a kind-less envelope", async () => {
     await createContribution("classic", submission());
     const [row] = ours(await listContributions("classic", "new"));
-    expect(await setContributionNpcKind("classic", row.id, "gameobject", RESOLVER)).toBe(true);
+    expect(await setContributionNpcKind("classic", row.id, "gameobject", RESOLVER)).toMatchObject({ id: expect.any(Number) });
     const [after] = ours(await listContributions("classic", "new"));
     expect(after.npcKind).toBe("gameobject");
     expect(observationMeta(after).kind).toBe("gameobject");
@@ -281,7 +281,7 @@ describe("setContributionNpcKind", () => {
   it("refuses to override the kind the client's own envelope carried", async () => {
     await createContribution("classic", submission({ meta: { npc: "12345 X", kind: "creature" } }));
     const [row] = ours(await listContributions("classic", "new"));
-    expect(await setContributionNpcKind("classic", row.id, "gameobject", RESOLVER)).toBe(false);
+    expect(await setContributionNpcKind("classic", row.id, "gameobject", RESOLVER)).toBe(null);
     expect(observationMeta(row).kind).toBe("creature");
   });
 });

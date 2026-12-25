@@ -228,7 +228,7 @@ describe("resolveContribution: quests accept", () => {
     expect(refused).toMatchObject({ ok: false, reason: "needs-speaker" });
     expect((refused as { message: string }).message).toMatch(/conflicting/);
 
-    expect(await setContributionNpcKind("classic", id, "creature", RESOLVER)).toBe(true);
+    expect(await setContributionNpcKind("classic", id, "creature", RESOLVER)).toMatchObject({ id: expect.any(Number) });
     expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
     const speakers = (await lineIndex()).get(questLineId(questId, "accept"))!;
     expect(speakers[0]).toMatchObject({ race: "orc", contributionId: id });

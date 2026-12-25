@@ -17,11 +17,9 @@
  */
 import type { CorpusLine } from "@/lib/corpus";
 import {
-  CLIENT_FAMILIES, clientOf, matchesClients, type ClientFamily, type ClientFilter,
+  CLIENT_FAMILIES, clientOf, EXTRACT_FAMILIES, matchesClients, type ClientFamily, type ClientFilter,
 } from "@/lib/contributions/client";
 import { baseLineId, lineClientSubject } from "@/lib/contributions/naming";
-
-const EXTRACT_FAMILIES: readonly ClientFamily[] = ["era", "forever"];
 
 export type LineClientFacts = {
   /** Every quest id the Classic extract has a row for, in any language. */

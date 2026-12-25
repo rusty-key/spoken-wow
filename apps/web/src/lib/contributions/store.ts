@@ -151,8 +151,9 @@ export async function setContributionMatch(game: Game, id: number, answer: BookA
 }
 
 /**
- * Record which kind a kind-less contribution's NPC is. A no-op, returning false, for a row whose
+ * Record which kind a kind-less contribution's NPC is. A no-op, returning null, for a row whose
  * envelope already carried a kind: that is the client's own observation and is not overridden.
+ * Returns the updated row.
  *
  * `by` is who answered, for the activity log, as for setContributionNpc.
  */
@@ -161,15 +162,15 @@ export async function setContributionNpcKind(
   id: number,
   npcKind: NpcKind,
   by: string | null,
-): Promise<boolean> {
-  const { rows } = await db().query<Pick<Contribution, "locale" | "source">>(
+): Promise<Contribution | null> {
+  const { rows } = await db().query<Contribution>(
     `update ${tableOf(game, "contribution")} set "npcKind" = $2, "updatedAt" = now()
      where "id" = $1 and coalesce("meta"->>'kind', '') = ''
-     returning "locale", "source"`,
+     returning ${COLUMNS}`,
     [id, npcKind],
   );
   const row = rows[0];
-  if (!row) return false;
+  if (!row) return null;
   await recordActivity({
     kind: "contribution.edited",
     lang: isLang(row.locale) ? row.locale : null,
@@ -178,7 +179,7 @@ export async function setContributionNpcKind(
     actorId: by,
     detail: { field: "npcKind", value: npcKind },
   });
-  return true;
+  return row;
 }
 
 /**

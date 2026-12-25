@@ -43,6 +43,7 @@ afterEach(async () => {
   resolved.length = 0;
   recordActivity.mockClear();
   await db().query(`delete from "contribution" where "ip" = $1`, [ip]);
+  await db().query(`delete from "npc_client" where "npcId" = any($1)`, [[240, 247857]]);
 });
 
 afterAll(async () => {
@@ -75,6 +76,8 @@ describe("POST /api/contributions/npc-identity", () => {
     const { rows } = await db().query(`select "npcKind", "npcId", "npcName" from "contribution" where "id" = $1`, [id]);
     expect(rows[0]).toEqual({ npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" });
     expect(resolved).toEqual([expect.objectContaining({ npcKind: "creature", npcId: 240, npcName: "Marshal Dughan", build: "1.15.7/1" })]);
+    const { rows: clients } = await db().query(`select "npcKind", "version" from "npc_client" where "npcId" = 240`);
+    expect(clients).toEqual([{ npcKind: "creature", version: "1.15.7" }]);
     expect(recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "contribution.edited", subject: String(id), actorId: "test" }),
     );

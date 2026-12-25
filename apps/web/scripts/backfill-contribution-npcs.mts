@@ -23,6 +23,7 @@ import { parseEnvelope } from "@/lib/contributions/envelope";
 import { envelopesFromSavedVariables } from "@/lib/contributions/saved-variables";
 import type { Submission } from "@/lib/contributions/contributions";
 import { fillContributionNpcs } from "@/lib/contributions/store";
+import { recordNpcClients } from "@/lib/npc/clients";
 import { submissionFrom } from "@/lib/contributions/submission";
 import { DEFAULT_GAME } from "@/lib/game";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
@@ -119,6 +120,7 @@ if (!dryRun) {
     const observed = observedFrom({ ...submission.meta, build: submission.build });
     observations.set(JSON.stringify(observed), observed);
   }
+  await recordNpcClients(DEFAULT_GAME, filled.map((submission) => ({ ...submission.meta, build: submission.build })));
   let done = 0;
   for (const observed of observations.values()) {
     try {
