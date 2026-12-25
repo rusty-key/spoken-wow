@@ -48,6 +48,7 @@ if ! grep -q "^## X-SpokenReadables-Language: $LOCALE\$" "$staging/$folder/$fold
   echo "error: the staged .toc does not carry '## X-SpokenReadables-Language: $LOCALE'" >&2
   exit 1
 fi
+node "$REPO/scripts/lib/pack-files.mjs" "$staging/$folder"
 
 mkdir -p "$DIST"
 zip_path="$DIST/$folder-$version.zip"

@@ -9,6 +9,7 @@ const { listContributions, lineStates } = vi.hoisted(() => ({
 }));
 
 vi.mock("./store", () => ({ listContributions }));
+vi.mock("@/lib/teams/store", () => ({ gameOf: async () => "classic" }));
 vi.mock("./known", async (original) => ({ ...(await original<typeof import("./known")>()), lineStates }));
 
 import { listedWithPending, pendingCounts } from "./pending";
@@ -43,8 +44,8 @@ const COUNTS = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  lineStates.mockImplementation(async (rows: Contribution[]) => rows.map((one) => STATES[one.id]));
-  listContributions.mockImplementation(async (status: string, _lang: string, _sort: unknown, source?: string) =>
+  lineStates.mockImplementation(async (_game: string, rows: Contribution[]) => rows.map((one) => STATES[one.id]));
+  listContributions.mockImplementation(async (_game: string, status: string, _lang: string, _sort: unknown, source?: string) =>
     status === "new"
       ? NEW_ROWS.filter((one) => !source || one.source === source)
       : [row(6, "quests", "accepted")].filter((one) => !source || one.source === source),
@@ -58,7 +59,7 @@ describe("listedWithPending", () => {
     const { listed, states, pending } = await listedWithPending("new", "ptBR", sort, "quests");
 
     expect(listContributions).toHaveBeenCalledTimes(1);
-    expect(listContributions).toHaveBeenCalledWith("new", "ptBR", sort);
+    expect(listContributions).toHaveBeenCalledWith("classic", "new", "ptBR", sort);
     expect(lineStates).toHaveBeenCalledTimes(1);
     expect(listed.map((one) => one.id)).toEqual([1, 3, 5]);
     expect(states).toEqual([MISSING, KNOWN, MISSING]);

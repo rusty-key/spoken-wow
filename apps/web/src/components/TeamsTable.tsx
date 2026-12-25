@@ -17,6 +17,7 @@ import NewLanguageFields, { type NewLanguage } from "@/components/NewLanguageFie
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_GAME, GAME_LABELS, GAMES, type Game } from "@/lib/game";
 import { type Lang } from "@/lib/lang";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
@@ -63,13 +64,15 @@ export default function TeamsTable({ initial, languages }: Props) {
   const [names, setNames] = useState(() => Object.fromEntries(initial.map((team) => [team.id, team.name])));
   const [ownStorage, setOwnStorage] = useState<Record<string, boolean>>({});
   const [official, setOfficial] = useState<Record<string, boolean>>({});
+  const [games, setGames] = useState<Record<string, Game>>({});
   // A saved value shows only until the refresh after the save lands. That refresh read the team
   // after the save, so its value is the one to show, even one another owner saved since.
   useEffect(() => {
     setOwnStorage({});
     setOfficial({});
+    setGames({});
   }, [initial]);
-  const [form, setForm] = useState({ slug: "", name: "", adminEmail: "", langs: [] as Lang[], voiceActors: false });
+  const [form, setForm] = useState({ slug: "", name: "", adminEmail: "", langs: [] as Lang[], voiceActors: false, game: DEFAULT_GAME });
   const [newLanguage, setNewLanguage] = useState(false);
   const [fresh, setFresh] = useState<NewLanguage>({ code: "", name: "", native: "" });
   const [joining, setJoining] = useState<{ lang: Lang; team: TeamSummary } | null>(null);
@@ -132,6 +135,7 @@ export default function TeamsTable({ initial, languages }: Props) {
       const result = await send("/api/teams", "POST", {
         slug: form.slug.trim(),
         name: form.name,
+        game: newLanguage ? DEFAULT_GAME : form.game,
         ...(form.voiceActors ? { kind: "va" } : {}),
         ...(newLanguage
           ? { newLanguage: { code: fresh.code.trim(), name: fresh.name.trim(), native: fresh.native.trim() } }
@@ -139,7 +143,7 @@ export default function TeamsTable({ initial, languages }: Props) {
         ...(form.adminEmail.trim() ? { adminEmail: form.adminEmail.trim() } : {}),
       });
       if (result.ok) {
-        setForm({ slug: "", name: "", adminEmail: "", langs: [], voiceActors: false });
+        setForm({ slug: "", name: "", adminEmail: "", langs: [], voiceActors: false, game: DEFAULT_GAME });
         setFresh({ code: "", name: "", native: "" });
         setNewLanguage(false);
       }
@@ -185,6 +189,9 @@ export default function TeamsTable({ initial, languages }: Props) {
             <th className="py-2 pr-3 font-normal">{words.slug}</th>
             <th className="py-2 pr-3 font-normal">{words.name}</th>
             <th className="py-2 pr-3 font-normal">{words.kind}</th>
+            <th className="py-2 pr-3 font-normal" title={words.gameHint}>
+              {words.game}
+            </th>
             <th className="py-2 pr-3 font-normal">{words.languages}</th>
             <th className="py-2 pr-3 font-normal">{words.members}</th>
             <th className="py-2 pr-3 font-normal" title={words.ownStorageHint}>
@@ -213,6 +220,27 @@ export default function TeamsTable({ initial, languages }: Props) {
                 />
               </td>
               <td className="py-2 pr-3 text-xs">{team.kind === "va" ? words.kindVa : words.kindAi}</td>
+              <td className="py-2 pr-3">
+                <select
+                  aria-label={fill(words.gameFor, { slug: team.slug })}
+                  title={words.gameHint}
+                  className="border-input bg-background h-8 rounded-md border px-2 text-xs"
+                  value={games[team.id] ?? team.game}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const next = event.target.value as Game;
+                    void run(() => send(`/api/teams/${team.id}`, "PATCH", { game: next })).then((ok) => {
+                      if (ok) setGames((current) => ({ ...current, [team.id]: next }));
+                    });
+                  }}
+                >
+                  {GAMES.map((game) => (
+                    <option key={game} value={game}>
+                      {GAME_LABELS[game]}
+                    </option>
+                  ))}
+                </select>
+              </td>
               <td className="py-2 pr-3">
                 <ul className="flex flex-col gap-1">
                   {team.langs.map((lang) => (
@@ -346,6 +374,19 @@ export default function TeamsTable({ initial, languages }: Props) {
           value={form.name}
           onChange={(event) => setForm({ ...form, name: event.target.value })}
         />
+        <select
+          aria-label={words.game}
+          disabled={newLanguage}
+          className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+          value={newLanguage ? DEFAULT_GAME : form.game}
+          onChange={(event) => setForm({ ...form, game: event.target.value as Game })}
+        >
+          {GAMES.map((game) => (
+            <option key={game} value={game}>
+              {GAME_LABELS[game]}
+            </option>
+          ))}
+        </select>
         <select
           multiple
           aria-label={words.languages}

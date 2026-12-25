@@ -19,6 +19,7 @@ import { getResolution, NPC_ROW_KINDS, type NpcRowKind } from "@/lib/npc/store";
 import { baseLineId, momentOf } from "@/lib/contributions/naming";
 import type { Lang } from "@/lib/lang";
 import { addSpeaker, removeSpeaker, replaceSpeaker } from "@/lib/quests/speakers";
+import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
   const npc = npcOf(params.get("npcType"), params.get("npcId"));
   if (!npc) return Response.json({ error: "unknown npc" }, { status: 400 });
 
-  const [resolution, roster] = await Promise.all([getResolution(npc.npcType, npc.npcId), loadRoster(lang)]);
+  const [resolution, roster] = await Promise.all([getResolution(await gameOf(lang), npc.npcType, npc.npcId), loadRoster(lang)]);
   const voice = resolution && roster.voiceFor(resolution.race, resolution.gender, resolution.flavor);
   return Response.json({
     npc: resolution && {
@@ -75,7 +76,7 @@ export async function POST(request: Request) {
   if (!npc) return Response.json({ error: "unknown npc" }, { status: 400 });
   if (body.replaces !== undefined) return replace(moment, npc, body.replaces, lang, session.user.id);
 
-  const outcome = await addSpeaker({ moment, ...npc, addedBy: session.user.id });
+  const outcome = await addSpeaker(await gameOf(lang), { moment, ...npc, addedBy: session.user.id });
   if (!outcome.ok) return refused(outcome);
 
   await recordActivity({
@@ -98,7 +99,7 @@ export async function DELETE(request: Request) {
   const npc = npcOf(params.get("npcType"), params.get("npcId"));
   if (!npc) return Response.json({ error: "unknown npc" }, { status: 400 });
 
-  const outcome = await removeSpeaker({ moment, ...npc, removedBy: session.user.id });
+  const outcome = await removeSpeaker(await gameOf(lang), { moment, ...npc, removedBy: session.user.id });
   if (!outcome.ok) return refused(outcome);
 
   // 200 with nothing removed, as the ignore route does: the speaker the caller wanted gone is gone.
@@ -125,7 +126,7 @@ async function replace(
   const from = old && typeof old === "object" ? npcOf(old.npcType, old.npcId) : null;
   if (!from) return Response.json({ error: "unknown npc to replace" }, { status: 400 });
 
-  const outcome = await replaceSpeaker({ moment, from, to: npc, by: actorId });
+  const outcome = await replaceSpeaker(await gameOf(lang), { moment, from, to: npc, by: actorId });
   if (!outcome.ok) return refused(outcome);
 
   await recordActivity({

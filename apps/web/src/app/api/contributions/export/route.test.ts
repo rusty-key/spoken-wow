@@ -48,7 +48,7 @@ afterAll(async () => {
 });
 
 async function acceptedRow(key: string, meta: Record<string, string>) {
-  await createContribution({
+  await createContribution("classic", {
     source: "quests",
     key,
     locale: "enUS",
@@ -67,13 +67,13 @@ async function acceptedRow(key: string, meta: Record<string, string>) {
     `select "id" from "contribution" where "dedup" = $1`,
     [`dedup:${key}:${ip}`],
   );
-  await setContributionStatus(rows[0].id, "accepted", RESOLVER);
+  await setContributionStatus("classic", rows[0].id, "accepted", RESOLVER);
   return rows[0].id;
 }
 
 /** A resolution for this run's npcId, as the given kind and with the given voice. */
 async function answer(npcKind: "creature" | "gameobject", race: string, provenance: "moderator" | "corpus") {
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind,
     npcId,
     npcName: "Some Guard",
@@ -104,7 +104,7 @@ async function exported(): Promise<Array<Record<string, unknown>>> {
 
 describe("GET /api/contributions/export", () => {
   it("carries the resolved race, gender, flavor and provenance for a row with a known npc", async () => {
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "creature",
       npcId,
       npcName: "Some Guard",
@@ -157,7 +157,7 @@ describe("GET /api/contributions/export", () => {
     await answer("creature", "tauren", "moderator");
     await answer("gameobject", "human", "corpus");
     const id = await acceptedRow(`chosen:${npcId}`, { npc: `${npcId} Some Guard` });
-    expect(await setContributionNpcKind(id, "gameobject", RESOLVER)).toBe(true);
+    expect(await setContributionNpcKind("classic", id, "gameobject", RESOLVER)).toBe(true);
 
     const row = (await exported()).find((r) => r.key === `chosen:${npcId}`);
     expect(row).toMatchObject({ race: "human", npcKind: "gameobject", npcConflict: false });

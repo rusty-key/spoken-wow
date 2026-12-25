@@ -139,6 +139,10 @@ first word. A list whose length does not match the words, with a hole or a time
 that is not a number, or whose times go backwards or past the recording's
 length, is ignored and the estimate is used.
 
+A recording can say something the captions do not show before their first word, as a book's first
+page does with its title. Until the first word's time no word is lit, and with **Type Words Out**
+on none is shown.
+
 Captions use the text captured when a quest or gossip clip was queued. Quest
 log replays can use the quest description. A completion recording never uses
 the acceptance text as a substitute. Different quest wording and pauses in a

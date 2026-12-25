@@ -83,13 +83,13 @@ describe("GET /api/languages", () => {
           (language) => language.code === lang,
         );
       expect((await entry())?.teams).toEqual([
-        { ...coreSlug, core: true, kind: "ai" },
-        { ...otherSlug, core: false, kind: "va" },
+        { ...coreSlug, core: true, kind: "ai", game: "classic" },
+        { ...otherSlug, core: false, kind: "va", game: "classic" },
       ]);
 
       who.role = "member";
       who.id = member.id;
-      expect((await entry())?.teams).toEqual([{ ...otherSlug, core: false, kind: "va" }]);
+      expect((await entry())?.teams).toEqual([{ ...otherSlug, core: false, kind: "va", game: "classic" }]);
 
       who.id = admin.id;
       expect((await entry())?.teams).toEqual([]);
