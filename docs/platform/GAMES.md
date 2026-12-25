@@ -33,7 +33,7 @@ text in tables of its own.
 | NPCs, bodies, sightings, names | teams, and their voices, lexicon, settings and text overrides |
 | books, places, bosses | takes, recordings, the archive |
 | broadcast text and gossip links | the generation queue |
-| contributions and missing-audio counts | reports and releases |
+| contributions and missing-audio counts | reports, releases and the limit on uploads per sender |
 
 `GAME_TABLES` in `lib/tables.ts` is the full list of the first column. The second column needs no
 copy, because its rows belong to a team and a team to a game.
