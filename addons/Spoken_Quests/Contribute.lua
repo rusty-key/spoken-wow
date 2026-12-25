@@ -573,7 +573,7 @@ local function SeeSpeaker()
         return
     end
     local npc = format("%s:%d", kind, id)
-    local _, keptZones, keptName = Spoken.Gather:GetSeen(npc)
+    local kept, keptZones, keptName = Spoken.Gather:GetSeen(npc)
     -- The same unit the id came from. A window that cannot read the name keeps the one it had.
     local name = Utils:GetNPCName()
     if not name or name == "" then
@@ -583,7 +583,11 @@ local function SeeSpeaker()
     for _, known in ipairs(keptZones or {}) do
         met = met or known == zone
     end
-    if met and keptName == name then
+    -- The body the model shows, so the site can give an NPC it has no row for a type to bark in. The
+    -- model is mostly read after the window opens, so a sighting kept without one is kept again.
+    local keptBody = kept and kept:match("\nbody=([^\n]+)\n")
+    local body = kind == "creature" and Utils:GetBodyForGUID(Utils:GetNPCGUID()) or keptBody
+    if met and keptName == name and keptBody == body then
         return
     end
     local zones = {}
@@ -601,8 +605,6 @@ local function SeeSpeaker()
     if name then
         fields[#fields + 1] = { "name", name }
     end
-    -- The body the model shows, so the site can give an NPC it has no row for a type to bark in.
-    local body = kind == "creature" and Utils:GetBodyForGUID(Utils:GetNPCGUID())
     if body then
         fields[#fields + 1] = { "body", body }
     end
