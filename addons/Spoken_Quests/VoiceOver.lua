@@ -676,8 +676,6 @@ local defaults = {
             FollowupLines = true,
             -- Off, the progress page does not read itself; its Play button and /spq read still play it.
             ProgressText = true,
-            -- Off, a line says the "traveler" or "adventurer" its first take was voiced with.
-            SayRaceAndClass = true,
             -- Follow the client, and fall back on English. Every pack that exists today
             -- is English and declares no language, so an English-speaking player with the
             -- packs they already have resolves enUS on the first pass and hears exactly

@@ -115,17 +115,6 @@ local GeneralTab =
                     get = function(info) return Addon:IsProgressTextOn() end,
                     set = function(info, value) Addon:SetProgressText(value) end,
                 },
-                ToggleSayRaceAndClass = {
-                    type = "toggle",
-                    order = 6.7,
-                    width = 2,
-                    name = L.OPT_PANEL_SAY_RACE_CLASS,
-                    desc = L.OPT_PANEL_SAY_RACE_CLASS_TIP,
-                    get = function(info) return Addon.db.profile.Audio.SayRaceAndClass end,
-                    set = function(info, value)
-                        Addon.db.profile.Audio.SayRaceAndClass = value
-                    end,
-                },
                 OGThrall = {
                     type = "toggle",
                     order = 8,

@@ -5,7 +5,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 ## Unreleased
 
 - **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
-  include them. Turn it off with Say My Race and Class on the Quests settings page.
+  include them.
   *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
   /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*

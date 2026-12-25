@@ -249,8 +249,8 @@ phrase is a piece of its own, cut at the pauses around the word, and its recordi
 `5-accept/03-r5.ogg` (race 5), `03-c1.ogg` (class 1) or `03-r5c1.ogg`, by the client's own ids. A line
 of one file has them as `5-accept/01-r5.ogg`. `SoundVariantsByFileName` lists them, in the form
 `addons/Spoken_Quests/Variants.lua` describes: it picks this player's and moves the captions to match.
-Pause and Stop still go back to a sentence, never into the middle of one. **Say My Race and Class**
-(`Audio.SayRaceAndClass`, on by default) turns it off. No released pack has the table yet.
+Pause and Stop still go back to a sentence, never into the middle of one. No
+released pack has the table yet.
 
 Each clip's words reach the build the same way, as `audio/take-text.json`: the take's `shownText`,
 else the current `quest_line` text of the line that names the file, its tokens as the voice says

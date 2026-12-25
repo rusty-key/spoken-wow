@@ -95,12 +95,6 @@ line = Resolve(5, 2, 1)
 Expect("a pack without variants plays as it always did", line.pieces, "1 2 1 2")
 Expect("...every piece a sentence", line.joined, nil)
 
-VO.Addon.db.profile.Audio.SayRaceAndClass = false
-line = Resolve(1, 2, 1)
-Expect("switched off, the line plays as first voiced", line.takes, nil)
-Expect("...and still not as more sentences than it has", line.joined[3], true)
-VO.Addon.db.profile.Audio.SayRaceAndClass = true
-
 world.questID = 1
 stub.ShowPanel("QuestFrameDetailPanel")
 Resolve(1, 2, 1)

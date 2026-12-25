@@ -118,7 +118,6 @@ function Variants:Apply(soundData, packed)
     local joined, phrases = Parse(packed)
     -- Whatever is played: a phrase cut out of its sentence is not a sentence of its own.
     soundData.joined = joined
-    if not Addon.db.profile.Audio.SayRaceAndClass then return end
 
     local pieces = soundData.pieces and List(soundData.pieces)
     local readers, edits, ids = Readers(), {}, {}
