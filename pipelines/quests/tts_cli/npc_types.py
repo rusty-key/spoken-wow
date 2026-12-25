@@ -1,9 +1,8 @@
 """A type for every creature in the world database that the npc table does not have yet.
 
-Most vendors, guards and trainers say no quest or gossip line, so the corpus never named them,
-yet each greets the player in its voice set. A pack that voices NPC barks needs their type to
-play the right one. A creature drawn as two or more bodies has a type per body, in npc_body, and
-is left out here.
+Most vendors, guards and trainers have no line in the corpus, yet each greets the player, and a
+pack needs their type to play the right bark. A creature drawn as two or more bodies has a type per
+body, in npc_body, and is left out here.
 """
 from __future__ import annotations
 

@@ -20,12 +20,12 @@ export type QuestEvent = "accept" | "progress" | "complete";
 
 export const QUEST_EVENTS: readonly QuestEvent[] = ["accept", "progress", "complete"];
 
-/** A bark's id, e.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
+/** E.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
 export function barkLineId(gameFile: number, race: string, gender: string, flavor: string | null): string {
   return `n:${gameFile}:${[race, gender, flavor].filter(Boolean).join("-")}`;
 }
 
-/** A bark's file, named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
+/** Named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
 export function barkFileName(gameFile: number, voice: string): string {
   return `n${gameFile}-${voice}`;
 }
