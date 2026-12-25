@@ -11,7 +11,7 @@ import { transcribe, type FishOptions } from "@/lib/voices/fish";
 import { decode, encodeFlac, encodeMp3, framesOf, patch, RATE, silencesOf, wavOf } from "./audio";
 import { planPhrases, type Phrase, type Plan, type Replaced } from "./phrases";
 import type { InfillTake } from "./store";
-import { editsFor, placeholdersOf, spanOf, transcriptWith, wordsOf, type Placeholder, type Reader, type Span } from "./words";
+import { editsFor, placeholdersOf, spanOf, transcriptWith, wordsOf, type Edit, type Placeholder, type Reader, type Span } from "./words";
 
 /** Every request for one variant. A stuck one would hold its place in the key's limit. */
 const DEADLINE_MS = 90_000;
@@ -78,6 +78,38 @@ function misheard(heard: string, { race, class: own }: Reader): string | null {
   return missing.length > 0 ? `Heard as “${heard}”, without “${missing.join("” or “")}”.` : null;
 }
 
+/**
+ * `samples` with each edit of `transcript` said anew at its span, bought from the key in `options`:
+ * with how long each now lasts, and the last answer as fish.audio gave it.
+ */
+export async function replaceWords(
+  samples: Int16Array,
+  transcript: string,
+  edits: readonly Edit[],
+  spans: readonly Span[],
+  options: FishOptions,
+  signal: AbortSignal,
+): Promise<{ ok: true; samples: Int16Array; seconds: number[]; raw: Int16Array } | { ok: false; failure: Failure }> {
+  let raw = samples;
+  const seconds: number[] = [];
+  // The last word first, so the times of the words before it still hold.
+  for (let i = edits.length - 1; i >= 0; i--) {
+    const frames = framesOf(spans[i], samples.length);
+    const answer = await infill({ audio: wavOf(samples), transcript: transcriptWith(transcript, edits, i), ...frames, signal }, options);
+    if (!answer.ok) return answer;
+    try {
+      const before = samples.length;
+      raw = await decode(answer.audio);
+      samples = patch(samples, raw, frames);
+      seconds[i] = spans[i].end - spans[i].start + (samples.length - before) / RATE;
+    } catch (error) {
+      console.error("infill: unusable answer", error);
+      return { ok: false, failure: failure("upstream", "fish.audio answered with audio that cannot be used. It may still have charged for it.") };
+    }
+  }
+  return { ok: true, samples, seconds, raw };
+}
+
 /** `phrase` of the take said for `reader`, bought from the key in `options`. */
 export async function makeVariant(
   take: InfillTake,
@@ -96,7 +128,6 @@ export async function makeVariant(
   const whole = await decode(audio);
   const { window } = phrase;
   const offset = Math.round(window.start * RATE);
-  let samples: Int16Array = whole.slice(offset, Math.round(window.end * RATE));
   const silences = await silencesOf(whole);
   const spans = own.map(({ word }, i): Span => ({
     start: times[edits[i].from],
@@ -106,21 +137,16 @@ export async function makeVariant(
   const inWindow = edits.map((edit) => ({ ...edit, from: edit.from - window.from, to: edit.to - window.from }));
 
   const signal = AbortSignal.timeout(DEADLINE_MS);
-  const seconds: number[] = [];
-  // The last word first, so the times of the words before it still hold.
-  for (let i = edits.length - 1; i >= 0; i--) {
-    const frames = framesOf({ start: spans[i].start - window.start, end: spans[i].end - window.start }, samples.length);
-    const answer = await infill({ audio: wavOf(samples), transcript: transcriptWith(sent, inWindow, i), ...frames, signal }, options);
-    if (!answer.ok) return answer;
-    try {
-      const before = samples.length;
-      samples = patch(samples, await decode(answer.audio), frames);
-      seconds[i] = spans[i].end - spans[i].start + (samples.length - before) / RATE;
-    } catch (error) {
-      console.error("infill: unusable answer", error);
-      return { ok: false, failure: failure("upstream", "fish.audio answered with audio that cannot be used. It may still have charged for it.") };
-    }
-  }
+  const replaced = await replaceWords(
+    whole.slice(offset, Math.round(window.end * RATE)),
+    sent,
+    inWindow,
+    spans.map(({ start, end }) => ({ start: start - window.start, end: end - window.start })),
+    options,
+    signal,
+  );
+  if (!replaced.ok) return replaced;
+  const { samples, seconds } = replaced;
 
   const grown = spans.reduce((sum, { start, end }, i) => sum + seconds[i] - (end - start), 0);
   const lengthSec = phrase.end - phrase.start + grown;

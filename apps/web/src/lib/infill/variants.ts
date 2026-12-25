@@ -104,12 +104,19 @@ export async function runStatus(): Promise<InfillRun | null> {
     `select "state", "problem", "creditAtStart"::float8 as "creditAtStart", jsonb_array_length("files") as "lines" from "infill_run"`,
   );
   if (!run) return null;
-  const [plans, standing] = await Promise.all([
+  const [plans, standing, [{ baseBytes }]] = await Promise.all([
     livePlans(),
     readAs<Wanted & { state: InfillVariant["state"]; flag: string | null }>(
       BASE_LANG,
       `select n."planId"::text as "planId", n."phrase", n."race", n."class", n."state", n."flag" from (${NEWEST}) n
         where n."planId" in (select p."id" from ${LIVE_PLAN})`,
+    ),
+    readAs<{ baseBytes: number }>(
+      BASE_LANG,
+      `select coalesce(sum(e."bytes"), 0)::float8 as "baseBytes" from "take" t
+         join lateral (select "bytes" from "take_encoding" where "source" = t."source" and "sha256" = t."sha256" order by "id" desc limit 1) e on true
+        where t."source" = 'quests' and t."lang" = $1 and t."isCurrent"`,
+      [BASE_LANG],
     ),
   ]);
   const have = new Map(standing.map((row) => [wantedKey(row), row]));
@@ -130,13 +137,6 @@ export async function runStatus(): Promise<InfillRun | null> {
       costUsd += fishCost(INFILL_MODEL, sent * placeholders.length) ?? 0;
     }
   }
-  const [{ baseBytes }] = await readAs<{ baseBytes: number }>(
-    BASE_LANG,
-    `select coalesce(sum(e."bytes"), 0)::float8 as "baseBytes" from "take" t
-       join lateral (select "bytes" from "take_encoding" where "source" = t."source" and "sha256" = t."sha256" order by "id" desc limit 1) e on true
-      where t."source" = 'quests' and t."lang" = $1 and t."isCurrent"`,
-    [BASE_LANG],
-  );
   return {
     ...run, counts, total, missing, costUsd, addedBytes,
     growth: baseBytes > 0 ? addedBytes / baseBytes : null,
@@ -146,7 +146,7 @@ export async function runStatus(): Promise<InfillRun | null> {
 }
 
 /** How many lines the trial says, spread over every voice by the files' hashes. */
-export const TRIAL_LINES = 20;
+const TRIAL_LINES = 20;
 
 /** Queues every variant with no attempt standing, on `userId`'s key. A rejected one stands. Returns how many. */
 export async function startRun(userId: string, trial: boolean, credit: number | null): Promise<number> {
