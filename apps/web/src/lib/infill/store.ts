@@ -9,6 +9,7 @@ import type { CorpusLine } from "@/lib/corpus";
 import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { speakQuestTokens } from "@/lib/player-words";
+import { corpus } from "@/lib/quests/catalogue";
 import { overrideOf } from "@/lib/quests/override";
 import { queryAs, readAs } from "@/lib/teams/store";
 import { fishCost } from "@/lib/voices/fish";
@@ -71,17 +72,29 @@ async function filesIn(state: InfillFilter["state"]): Promise<Set<string> | null
   return variants.union(new Set(clips.map((row) => row.file)));
 }
 
+/** The files a search finds: by any line that shares one, since a report names the line its player heard. */
+async function filesSaying(q: string): Promise<Set<string> | null> {
+  const wanted = q.trim().toLowerCase();
+  if (!wanted) return null;
+  const { lines } = await corpus(BASE_LANG);
+  return new Set(
+    lines
+      .filter((line) => [line.text, line.npcName, line.voice, line.questTitle, line.lineId].some((field) => field?.toLowerCase().includes(wanted)))
+      .map(audioRelPath),
+  );
+}
+
 export async function infillPage({ kind, state, q, page }: InfillFilter): Promise<InfillPage> {
-  const [index, tried] = await Promise.all([
+  const [index, tried, searched] = await Promise.all([
     fileIndex(BASE_LANG),
     filesIn(state),
+    filesSaying(q),
   ]);
-  const wanted = q.trim().toLowerCase();
   const found = [...index.values()].filter((line) => {
     const kinds = line.generatable ? kindsIn(line.originalText) : [];
     if (kind === "any" ? kinds.length === 0 : !kinds.includes(kind)) return false;
     if (tried && tried.has(audioRelPath(line)) !== (state !== "untried")) return false;
-    return !wanted || [line.text, line.npcName, line.voice, line.questTitle, line.lineId].some((field) => field?.toLowerCase().includes(wanted));
+    return !searched || searched.has(audioRelPath(line));
   });
   const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
   const at = Math.min(Math.max(1, page), pages);

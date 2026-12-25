@@ -9,6 +9,7 @@ import { ALL_TEAMS, queryIn, type TeamId } from "@/lib/db";
 import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { corpus } from "@/lib/quests/catalogue";
+import type { HeardVariants } from "@/lib/reports/context";
 import { queryAs, readAs, asTeamOf } from "@/lib/teams/store";
 import { fishCost } from "@/lib/voices/fish";
 
@@ -17,7 +18,7 @@ import { readersFor, type Side } from "./readers";
 import { questSides } from "./sides";
 import type { InfillRun, InfillVariant } from "./types";
 import type { Made, Measure } from "./voice";
-import { kindsIn, wordsOf, type Reader } from "./words";
+import { kindsIn, readerName, wordsOf, type Reader } from "./words";
 
 type RunFile = { file: string; side: Side | null };
 
@@ -407,4 +408,19 @@ export async function madeVariant(id: string): Promise<{ file: string; takeVersi
     [id],
   );
   return row ?? null;
+}
+
+const HEARD = /^\d{1,15}(,\d{1,15}){0,9}$/;
+
+/** Null when `ids` names none of `file`'s variants. Any team's, as any team's pack may have played. */
+export async function heardVariants(file: string, ids: unknown): Promise<HeardVariants | null> {
+  if (typeof ids !== "string" || !HEARD.test(ids)) return null;
+  const rows = await queryIn<Reader & { id: string }>(
+    ALL_TEAMS,
+    `select v."id"::text as "id", v."race", v."class" from "infill_variant" v join "infill_plan" p on p."id" = v."planId"
+      where v."id" = any($1::bigint[]) and p."file" = $2 order by v."phrase"`,
+    [ids.split(","), file],
+  );
+  if (rows.length === 0) return null;
+  return { variants: rows.map((row) => row.id).join(","), saidFor: [...new Set(rows.map(readerName))].join(", ") };
 }

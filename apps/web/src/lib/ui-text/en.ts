@@ -2354,6 +2354,7 @@ export const EN = {
         book: "Book",
         place: "Place",
         seen: "Seen",
+        saidFor: "Said for",
         hearing: "{locale}, hearing {pack}",
         page: "{book}, page {number}",
         noPack: "none installed",

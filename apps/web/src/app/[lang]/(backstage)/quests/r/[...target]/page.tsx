@@ -40,13 +40,13 @@ export default async function ReportPage({
   searchParams,
 }: {
   params: Promise<{ lang: string; target: string[] }>;
-  searchParams: Promise<{ line?: string; file?: string; game?: string }>;
+  searchParams: Promise<{ line?: string; file?: string; game?: string; variants?: string }>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
   const t = await words(lang);
   const segments = (await params).target;
-  const { line: chosen = null, file: played = null, game: asked } = await searchParams;
+  const { line: chosen = null, file: played = null, game: asked, variants } = await searchParams;
   // From Spoken on Retail: its text and takes, not Classic's.
   const game = gameParam(asked);
   const target = parseTarget(segments);
@@ -147,7 +147,7 @@ export default async function ReportPage({
           <p className="text-muted-foreground mb-6 text-sm">{t.nothingMatches}</p>
         ) : null}
 
-        <ReportForm source="quests" target={formatTarget(target)} lineId={line?.lineId ?? null} game={game} fromGame />
+        <ReportForm source="quests" target={formatTarget(target)} lineId={line?.lineId ?? null} game={game} variants={variants} fromGame />
       </Contained>
     </main>
   );

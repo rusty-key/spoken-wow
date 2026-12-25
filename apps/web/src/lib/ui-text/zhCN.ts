@@ -1136,6 +1136,7 @@ const zhCN: Dictionary = {
         book: "书籍",
         place: "地点",
         seen: "所见",
+        saidFor: "朗读对象",
         hearing: "{locale}，收听 {pack}",
         page: "{book}，第 {number} 页",
         noPack: "未安装",
