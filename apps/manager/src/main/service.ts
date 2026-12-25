@@ -13,6 +13,7 @@ import { cleanContributorTmp, cleanLeftovers, clearDownloads } from './cleanup'
 import { ContributorService, NO_SECRET_BOX, withUserAgent } from './contributor'
 import type { SecretBox } from './contributor-store'
 import { addGame, notSupportedMessage, removeGame, scanGames } from './games'
+import { folderKey } from './guard'
 import { fetchReleases } from './github'
 import { t, setMainLanguage } from './i18n'
 import { installProduct, recoverInterrupted, uninstallProduct, type FsOps, type JobContext } from './install'
@@ -27,7 +28,7 @@ import { dropPackState, loadPackState } from './packs-state'
 import { normalizeProxy } from './proxy'
 import { syncPacks } from './packs-sync'
 import { loadLedger, resetInstallId, sendPending, type ShareLedger } from './share'
-import { getRecord, loadSettings, loadState, log, sanitizeSettings, saveSettings, type StateFile } from './state'
+import { getRecord, loadSettings, loadState, log, sanitizeSettings, saveSettings, updateState, type StateFile } from './state'
 import { computeStatuses } from './status'
 
 export interface ServiceOptions {
@@ -80,7 +81,7 @@ export class ManagerService {
   readonly jobs: JobManager
   readonly contributor: ContributorService
   private refreshing: Promise<Catalog> | null = null
-  /** `gameId:productId` of automatic updates cancelled or failed this session; skipped until a check by hand. */
+  /** `AddOns folder:productId` of automatic updates cancelled or failed this session; skipped until a check by hand. */
   private autoSkip = new Set<string>()
   private refreshingChannel: Promise<void> | null = null
   /** When the server last gave a verified index; 0 until then. */
@@ -277,11 +278,19 @@ export class ManagerService {
       const state = loadState(this.opts.dataPath)
       const catalog = this.effectiveCatalog()
       const products = this.productLists(state).all
-      for (const game of this.games.filter((g) => isSupportedFlavor(g.flavor))) {
+      const games = this.games.filter((g) => isSupportedFlavor(g.flavor)).map((game) => ({ game, folder: folderKey(game.addOnsPath) }))
+      // Games can share one AddOns folder: it is updated once, and a version picked on one of them holds for all.
+      const queued = new Set<string>()
+      for (const { game, folder } of games) {
+        const sharing = games.filter((g) => g.folder === folder)
         for (const status of await computeStatuses(game, catalog, this.settings, state, products)) {
-          const key = `${game.id}:${status.productId}`
+          const key = `${folder}:${status.productId}`
           if (status.state !== 'update-available' || status.blockedReason || isCommunityProductId(status.productId)) continue
-          if (getRecord(state, game.id, status.productId)?.pinned || this.autoSkip.has(key)) continue
+          if (sharing.some((g) => getRecord(state, g.game.id, status.productId)?.pinned)) continue
+          if (this.autoSkip.has(key) || queued.has(key)) continue
+          // An older version the player is installing is pinned only once that job ends.
+          if (this.jobs.busy(folder, status.productId)) continue
+          queued.add(key)
           this.install(game.id, status.productId, undefined, (phase) => {
             if (phase !== 'done') this.autoSkip.add(key)
           })
@@ -511,6 +520,7 @@ export class ManagerService {
       emit: (p) => ctx.emit({ ...p, productId: product.id, phase: p.phase === 'done' ? 'installing' : p.phase, ...(p.phase === 'done' ? { message: t('service.upToDate') } : {}) })
     }
     await installProduct(game, productById('spoken')!, release, inner)
+    this.releasePins(game, 'spoken')
   }
 
   private async syncChannel(game: GameInstall, product: Product, ctx: JobContext, repair: boolean): Promise<void> {
@@ -607,33 +617,51 @@ export class ManagerService {
     const pinned = !!wanted && !!release && release.version !== this.pickRelease(productId)?.version
     return this.jobs.enqueue({
       gameId,
+      lane: folderKey(game.addOnsPath),
       productId,
       ...(onEnded ? { onEnded } : {}),
       action: repair ? 'repair' : 'install',
       ...(release ? { version: release.version } : {}),
       run: async (ctx) => {
         if (refused) throw new PlainError(refused)
+        const context = this.jobContext(ctx.jobId, ctx.signal, ctx.emit)
         if (channel && !wanted) {
-          await this.syncChannel(game, product, this.jobContext(ctx.jobId, ctx.signal, ctx.emit), repair)
-          return
-        }
-        if (repair) {
+          await this.syncChannel(game, product, context, repair)
+        } else if (repair) {
           const again = await this.releaseToRepair(game.id, product)
           this.dropChannelState(game, product)
-          await installProduct(game, product, again, { ...this.jobContext(ctx.jobId, ctx.signal, ctx.emit), repair: true })
-          return
+          await installProduct(game, product, again, { ...context, repair: true })
+        } else {
+          if (!release) {
+            throw new PlainError(
+              wanted
+                ? t('service.versionNotListed', { version: wanted, product: product.title })
+                : this.catalog.fetchedAt
+                  ? t('service.noReleaseYet', { product: product.title })
+                  : t('service.listNotLoaded')
+            )
+          }
+          this.dropChannelState(game, product)
+          await installProduct(game, product, release, { ...context, pinned })
         }
-        if (!release) {
-          throw new PlainError(
-            wanted
-              ? t('service.versionNotListed', { version: wanted, product: product.title })
-              : this.catalog.fetchedAt
-                ? t('service.noReleaseYet', { product: product.title })
-                : t('service.listNotLoaded')
-          )
-        }
-        this.dropChannelState(game, product)
-        await installProduct(game, product, release, { ...this.jobContext(ctx.jobId, ctx.signal, ctx.emit), pinned })
+        this.releasePins(game, product.id)
+      }
+    })
+  }
+
+  /**
+   * Call after a job on `game` succeeds: a pin left on another game sharing the folder, for a version the job
+   * replaced, would stop the folder's automatic updates for good.
+   */
+  private releasePins(game: GameInstall, productId: string): void {
+    const folder = folderKey(game.addOnsPath)
+    const others = this.games.filter((g) => g.id !== game.id && folderKey(g.addOnsPath) === folder)
+    if (others.length === 0) return
+    updateState(this.opts.dataPath, (state) => {
+      const version = getRecord(state, game.id, productId)?.version
+      for (const other of others) {
+        const record = getRecord(state, other.id, productId)
+        if (record?.pinned && record.version !== version) delete record.pinned
       }
     })
   }
@@ -654,11 +682,13 @@ export class ManagerService {
     const refused = isSupportedFlavor(game.flavor) ? null : notSupportedMessage(game.flavorFolder)
     return this.jobs.enqueue({
       gameId,
+      lane: folderKey(game.addOnsPath),
       productId,
       action: 'uninstall',
       run: async (ctx) => {
         if (refused) throw new PlainError(refused)
         const result = await uninstallProduct(game, target, this.jobContext(ctx.jobId, ctx.signal, ctx.emit))
+        this.releasePins(game, productId)
         if (target.kind === 'voices') for (const f of result.removed) dropPackState(game, f)
       }
     })

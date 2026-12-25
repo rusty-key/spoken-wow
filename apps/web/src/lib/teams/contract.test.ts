@@ -45,9 +45,9 @@ async function failure(team: string, sql: string, params: unknown[] = []): Promi
 }
 
 describe("team contract", () => {
-  // A language's own ignore has no team either.
-  it.each(TABLES.filter((t) => t !== "line_ignore"))("leaves no %s row without a team but a site-wide one", async (table) => {
-    const siteWide = SITE_WIDE.includes(table) ? ` and "lang" is not null` : table === "report" ? ` and not ${NO_TEAM_ALLOWED}` : "";
+  // A language's own ignore has no team either, nor an act by someone in no team of its language.
+  it.each(TABLES.filter((t) => !SITE_WIDE.includes(t)))("leaves no %s row without a team but a site-wide one", async (table) => {
+    const siteWide = table === "report" ? ` and not ${NO_TEAM_ALLOWED}` : "";
     const { rows } = await asSystem.query(
       `select count(*)::int as "n" from "${table}" where "teamId" is null${siteWide}`,
     );

@@ -212,7 +212,7 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return { what: t.ignoreCleared, quote: null };
     case "setting.changed":
       return {
-        what: str(d.setting) === "raceTags" ? t.settingRaceTags : t.settingGeneration,
+        what: ({ raceTags: t.settingRaceTags, voiceEffects: t.settingVoiceEffects } as Record<string, string>)[str(d.setting) ?? ""] ?? t.settingGeneration,
         quote: null,
       };
     case "voice.cloned":
@@ -273,6 +273,8 @@ export function describe(row: ActivityRow, t: UiText["activity"]["events"]): { w
       return d.race
         ? { what: fill(t.npcUnsplitBody, { name: str(d.npcName) ?? row.subject ?? "" }), quote: bodyWords(d) }
         : { what: fill(t.npcUnsplit, { name: str(d.npcName) ?? row.subject ?? "" }), quote: null };
+    case "npc.body_rejected":
+      return { what: fill(t.npcBodyRejected, { name: str(d.npcName) ?? row.subject ?? "" }), quote: bodyWords(d) };
     case "npc.speaker_added":
       return {
         what: fill(t.npcSpeakerAdded, { speaker: speakerName(d, t.anNode), subject: row.subject ?? "" }),

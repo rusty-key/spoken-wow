@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { sampleDesign } = await import("./sample");
+const { sampleDesign, sampleDirectionOf, sampleDirections, sampleReference } = await import("./sample");
 import type { CorpusLine } from "@/lib/corpus";
 import type { SampleDeps } from "./sample";
 import type { Design } from "./types";
@@ -34,7 +34,7 @@ function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): Sam
     slotDesigns: async () => [],
     lines: async () => LINES,
     shaper: async (_lang, _settings, direction) => (l) => `${direction ? `${direction} ` : ""}[gruff] ${l.text}`,
-    settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 }, seedStrategy: "npc" }) as never,
+    settings: async () => ({ modelId: "eleven_v4", voiceSettings: { stability: 0.4 } }) as never,
     override: async () => null,
     speak: vi.fn(async ({ text }) => ({
       ok: true as const,
@@ -48,6 +48,9 @@ function deps(design: Partial<Design> = {}, over: Partial<SampleDeps> = {}): Sam
     })),
     keepAudio: async (data) => data.length.toString(16).padStart(64, "0"),
     replace: vi.fn(async () => {}),
+    reference: async () => ({ transcript: "Lok'tar, stranger. What brings you here?", clipHash: "hash-1" }),
+    shapeReference: async (_lang, _settings, slot, text, direction) => `${direction ? `${direction} ` : ""}[${slot}] ${text}`,
+    replaceReference: vi.fn(async () => {}),
     lock: (_id, work) => work(),
     ...over,
   };
@@ -77,7 +80,7 @@ describe("sampleDesign", () => {
     await sampleDesign(input, d);
     expect(override).toHaveBeenCalledWith("enUS", DESIGN.slot);
     const [call] = vi.mocked(d.speak).mock.calls[0];
-    expect(call.settings).toMatchObject({ modelId: "eleven_multilingual_v2", voiceSettings: { stability: 0.8 }, seedStrategy: "npc" });
+    expect(call.settings).toMatchObject({ modelId: "eleven_multilingual_v2", voiceSettings: { stability: 0.8 } });
     expect(vi.mocked(d.replace).mock.calls[0][3]).toEqual({ model: "eleven_multilingual_v2", settings: { stability: 0.8, similarity_boost: 0.5, style: 0, use_speaker_boost: false } });
   });
 
@@ -203,5 +206,52 @@ describe("sampleDesign", () => {
   it("needs a saved voice", async () => {
     const d = deps({ voiceId: null, holderId: null });
     await expect(sampleDesign(input, d)).rejects.toThrow(/no voice/);
+  });
+});
+
+describe("sampleReference", () => {
+  it("voices the whole reference transcript, shaped for the slot, and keeps it apart from the sample lines", async () => {
+    const d = deps();
+    await sampleReference({ ...input, direction: "[whispering]" }, d);
+    const text = "[whispering] [orc-male-shady] Lok'tar, stranger. What brings you here?";
+    expect(d.speak).toHaveBeenCalledWith(expect.objectContaining({ text, voiceId: "voice-9" }));
+    expect(d.replaceReference).toHaveBeenCalledWith("enUS", "d1", { sha256: text.length.toString(16).padStart(64, "0"), text, characters: text.length, credits: 7, clipHash: "hash-1" });
+    expect(d.replace).not.toHaveBeenCalled();
+  });
+
+  it("refuses a slot with no reference text, and anybody but the holder, before spending", async () => {
+    const none = deps({}, { reference: async () => null });
+    await expect(sampleReference(input, none)).rejects.toThrow(/no fish.audio reference/);
+    const other = deps({ holderId: "u2", holderName: "Bo" });
+    await expect(sampleReference(input, other)).rejects.toThrow(/Bo's ElevenLabs account/);
+    expect(none.speak).not.toHaveBeenCalled();
+    expect(other.speak).not.toHaveBeenCalled();
+  });
+});
+
+describe("sampleDirections", () => {
+  const TAGS = { dwarf: "[Scottish accent]", "dwarf-male-young": "[young]", gnome: "[squeaky]" };
+
+  it("keeps the slot's own accent when no direction is asked for", () => {
+    expect(sampleDirections("dwarf-male-young", TAGS, "[drunk]", undefined)).toEqual({ raceTags: TAGS, npc: "[drunk]" });
+  });
+
+  it("puts the direction asked for in place of the slot's accent, before the NPC's own", () => {
+    expect(sampleDirections("dwarf-male-young", TAGS, "[drunk]", "[Irish accent]")).toEqual({
+      raceTags: { gnome: "[squeaky]" },
+      npc: "[Irish accent] [drunk]",
+    });
+  });
+
+  it("drops the slot's accent for a cleared direction", () => {
+    expect(sampleDirections("dwarf-male-young", TAGS, undefined, null)).toEqual({ raceTags: { gnome: "[squeaky]" }, npc: undefined });
+  });
+});
+
+describe("sampleDirectionOf", () => {
+  it("leaves the slot's own for no direction, none for an empty one, and brackets a typed one", () => {
+    expect(sampleDirectionOf(undefined)).toBeUndefined();
+    expect(sampleDirectionOf("  ")).toBeNull();
+    expect(sampleDirectionOf(" Scottish accent ")).toBe("[Scottish accent]");
   });
 });

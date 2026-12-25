@@ -97,6 +97,10 @@ function Chatter:OnChat(event, message, sender, guid, asked)
     if not line then
         return
     end
+    if not asked and Addon:IsChatterMuted(npcID, line.id) then
+        Debug:Note("chatter", npcID .. ":" .. line.id, "line %d from NPC %d not read: muted", line.id, npcID)
+        return
+    end
     local key = npcID .. ":" .. line.id
     if not asked and self.heard[key] and GetTime() - self.heard[key] < REPEAT_SECONDS then
         return

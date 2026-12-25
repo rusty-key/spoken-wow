@@ -196,7 +196,7 @@ export type InstallState =
   | 'update-available'
   /** Installed, newer than anything released (a development build, or a pre-release not offered). */
   | 'ahead'
-  /** Its folders are junctions or symlinks: a developer's checkout. Never touched. */
+  /** One of its folders is a junction or symlink, or the AddOns folder is a link into a git checkout. Never touched. */
   | 'linked'
   /** Installed by hand, or by another tool, and no release is known to compare. */
   | 'unknown'

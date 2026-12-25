@@ -4,8 +4,8 @@
  * The guard is membership in the set of paths the catalogue can address, which is
  * traversal-proof by construction: a path either names a file some line owns or it does
  * not exist, and no amount of "../" produces a member of that set. Which take plays is the
- * row's `isCurrent`; the bytes are that take's archived file. `?team=<slug>` plays another
- * team's live take instead, and nothing of a file it has none of.
+ * row's `isCurrent`; the bytes are that take's archived file. `?team=<slug>` must name the
+ * team the request acts in; with none it plays the reader's live take.
  */
 import { langParam } from "@/lib/lang-server";
 import { isAddressable } from "@/lib/places/audio";

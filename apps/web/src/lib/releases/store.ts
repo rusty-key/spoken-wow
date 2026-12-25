@@ -25,6 +25,7 @@ import { isSettled, RELEASE_SECTIONS, type ReleaseBump, type ReleaseKind, type R
  */
 export type StagedRelease = {
   version: string | null;
+  notes?: string | null;
   packs: Record<string, Record<string, unknown> & { rev: string; baseRev: string | null }>;
   languages: Record<string, unknown>;
 };

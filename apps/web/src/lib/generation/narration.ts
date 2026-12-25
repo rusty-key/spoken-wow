@@ -98,6 +98,14 @@ export function directionFor(voice: string, tags: Record<string, string>): strin
   return own.length > 0 ? own.join(" ") : undefined;
 }
 
+/** `tags` without the entries directionFor reads for `voice`, so another voice in its line keeps its own. */
+export function withoutDirectionFor(voice: string, tags: Record<string, string>): Record<string, string> {
+  const rest = { ...tags };
+  delete rest[raceOf(voice)];
+  delete rest[voice];
+  return rest;
+}
+
 /**
  * The NPC direction for a file, only when every NPC speaking it has the same one: a gossip file
  * is shared by every NPC of a voice saying the same words, and one pirate must not make it a
@@ -167,13 +175,18 @@ export function mannerTags(text: string): string {
  */
 const SENTENCE_END = /((?<!\b(?:Mr|Mrs|Ms|Dr|Lt|Sgt|Capt|Prof)|\.\s?)[.!?]["'\u201d\u2019)\]]*)(\s+)(?=[^\s.])/g;
 
-/** `text` up to its first sentence end, by the same ends the NPC's direction is repeated at. */
-export function firstSentence(text: string): string {
+/** `text` cut at the same sentence ends the NPC's direction is repeated at. */
+export function sentences(text: string): string[] {
   const trimmed = text.trim();
-  const end = trimmed.search(SENTENCE_END);
-  if (end === -1) return trimmed;
-  const closing = /^[.!?]["'\u201d\u2019)\]]*/.exec(trimmed.slice(end))!;
-  return trimmed.slice(0, end + closing[0].length);
+  const found: string[] = [];
+  let start = 0;
+  for (const end of trimmed.matchAll(SENTENCE_END)) {
+    const stop = end.index + end[1].length;
+    found.push(trimmed.slice(start, stop));
+    start = stop + end[2].length;
+  }
+  found.push(trimmed.slice(start));
+  return found;
 }
 
 /**

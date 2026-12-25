@@ -1,5 +1,6 @@
 /** Summarise a version's players' notes with Claude, on the caller's own Anthropic key, and keep it. */
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { DesignError, failed, requireDesigner } from "@/lib/voice-design/access";
 import { CLAUDE_MODEL } from "@/lib/voice-design/claude";
 import { summariseFeedback } from "@/lib/voice-design/feedback-summary";
@@ -17,7 +18,7 @@ export async function POST(request: Request, context: Context) {
   if (denied) return denied;
   const { key, denied: noKey } = await requireApiKey(session.user.id, "anthropic");
   if (noKey) return noKey;
-  try {
+  return heldOpen(async () => {
     const design = await readDesign(lang, id);
     if (!design) throw new DesignError("no such design", 404);
     const notes = notesOf(design.showings);
@@ -28,8 +29,6 @@ export async function POST(request: Request, context: Context) {
     // Deleted while Claude answered: the save wrote nothing.
     const saved = await readDesign(lang, id);
     if (!saved) throw new DesignError("no such design", 404);
-    return Response.json({ design: saved });
-  } catch (error) {
-    return failed(error);
-  }
+    return { design: saved };
+  }, failed);
 }

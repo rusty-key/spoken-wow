@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Ear, Loader2, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useUiText } from "@/components/UiTextProvider";
@@ -9,11 +9,13 @@ import { fill } from "@/lib/site-text/format";
 import { nextStep, onPage, STEPS, stepNumber, type Doneness, type NextStep } from "@/lib/voice-design/groups";
 
 import DesignForm from "./DesignForm";
+import ErrorText from "./ErrorText";
 import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
 import VersionCard from "./VersionCard";
-import { send, useWorkbench, useWorkbenchPlace } from "./context";
+import { errorText, useActivity } from "./activity";
+import { send, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import type { SlotView } from "./Workbench";
 
 /** `open` and `onToggle` are the workbench's, so Collapse all reaches every slot; `onToggle` stays the same, so a slot redraws only for its own changes. */
@@ -29,8 +31,9 @@ export default function SlotRow({
   onToggle: (slot: string, fold: boolean) => void;
 }) {
   const t = useUiText().voiceDesign;
-  const { viewer, drafts, setDraft, fillSlot } = useWorkbench();
+  const { viewer, keys, drafts, setDraft, fillSlot } = useWorkbench();
   const place = useWorkbenchPlace();
+  const { track } = useActivity();
   const draft = drafts[slot.name];
   const [newest, heard] = onPage(slot.designs);
   const step = nextStep(newest ?? null, slot.pointedVoiceId);
@@ -62,6 +65,25 @@ export default function SlotRow({
       gone = true;
     };
   }, [loading, place, slot.name, fillSlot]);
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  async function draftFromClip() {
+    setDrafting(true);
+    setDraftError(null);
+    try {
+      const { draft } = await track({ label: t.draftFromClip, slots: [slot.name] }, () =>
+        send<{ draft: { voice_design_prompt: string; preview_text: string; archetype?: string } }>(withLang(place, "/api/voices/design/draft"), {
+          body: { slot: slot.name },
+        }),
+      );
+      const next: Draft = { prompt: draft.voice_design_prompt, previewText: draft.preview_text, analysisId: null, archetype: draft.archetype, from: t.geminiDraft };
+      setDraft(slot.name, next);
+    } catch (err) {
+      setDraftError(errorText(err));
+    } finally {
+      setDrafting(false);
+    }
+  }
   const close = () => {
     setDesigning(false);
     setDraft(slot.name, null);
@@ -94,6 +116,22 @@ export default function SlotRow({
         <div className="vd-slot-actions">
           {/* A version's card plays the clip beside its previews. */}
           {newest ? null : <ReferenceClip slot={slot} />}
+          {viewer.designs && !newest && !formOpen && slot.reference ? (
+            <>
+              {/* Said beside the button: a disabled button's tooltip reaches nobody by keyboard or touch. */}
+              {keys.gemini ? null : <span className="vd-muted">{t.analyseNeedsKey}</span>}
+              <button
+                type="button"
+                className="bs-btn"
+                title={[t.draftFromClipTitle, t.gameClipNote].join("\n\n")}
+                disabled={drafting || !keys.gemini}
+                onClick={() => void draftFromClip()}
+              >
+                {drafting ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Ear size={14} aria-hidden="true" />}
+                {drafting ? t.analysing : t.draftFromClip}
+              </button>
+            </>
+          ) : null}
           {viewer.designs && !newest && !formOpen ? (
             <button type="button" className="bs-btn" onClick={() => setDesigning(true)}>
               <Plus size={14} aria-hidden="true" />
@@ -109,6 +147,7 @@ export default function SlotRow({
           </p>
         ) : null}
       </header>
+      {draftError ? <ErrorText message={draftError} /> : null}
 
       {shown && newest ? <VersionCard key={newest.id} design={newest} slot={slot} newest /> : null}
       {/* Folded so the version being worked on is the one in view; the older one is a click away. */}
