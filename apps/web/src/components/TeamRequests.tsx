@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUiText } from "@/components/UiTextProvider";
+import { GAME_LABELS } from "@/lib/game";
 import { send } from "@/lib/send";
 import { fill } from "@/lib/site-text/format";
 import { requestLangName as nameOf } from "@/lib/teams/branch-text";
@@ -82,6 +83,7 @@ export default function TeamRequests({ initial, besides = {} }: Props) {
                     })
                   : `${request.lang} ${nameOf(request)}`}
               </span>
+              <span>{GAME_LABELS[request.game]}</span>
               <span className="text-muted-foreground text-xs" suppressHydrationWarning>
                 {age(request.createdAt, t)}
               </span>

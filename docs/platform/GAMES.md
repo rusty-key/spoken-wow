@@ -17,9 +17,14 @@ text in tables of its own.
 ## The rules
 
 - **A team belongs to one game** (`team.game`, migration 0173). It can change only while the team
-  has no takes, recordings or text overrides. People working on both games have two teams.
+  has no takes, recordings, text overrides or plain packs. One person still works in one team per
+  language, so somebody voicing German for Classic cannot also join a Retail team for German.
 - **Classic is the default.** An address that names no team is Classic's, and a Retail team is never
   a language's core team, even where it alone voices the language.
+- **A Retail team joins a language that already has a Classic team.** The language's own pages are
+  Classic's, so without one they would have nothing to show.
+- **Each game's text has its own maintainers.** Retail's are in `retail.language_grant`, and the
+  admins of its teams appoint them.
 - **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic

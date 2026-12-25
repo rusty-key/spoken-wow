@@ -11,6 +11,9 @@ import { db } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 
+import { GAMES } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+
 import { DELETED_FROM } from "./delete";
 import { forgetTeams, type TeamId } from "./store";
 
@@ -198,7 +201,7 @@ export async function uniqueLang({ textByTeam = false } = {}): Promise<Lang> {
 /** uniqueLang's row, with the activity and grants left in it; its teams are dropped first. */
 export async function dropLang(lang: Lang): Promise<void> {
   await asSystem.query(`delete from "activity" where "lang" = $1`, [lang]);
-  await asSystem.query(`delete from "language_grant" where "lang" = $1`, [lang]);
+  for (const game of GAMES) await asSystem.query(`delete from ${tableOf(game, "language_grant")} where "lang" = $1`, [lang]);
   await asSystem.query(`delete from "language" where "code" = $1`, [lang]);
   forgetLanguages();
 }

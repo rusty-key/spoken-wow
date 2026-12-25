@@ -14,7 +14,7 @@ export const GAME_TABLES = [
   "broadcast_text", "broadcast_text_upload", "gossip_broadcast", "gossip_merge",
   "contribution", "contribution_hit", "contribution_sender",
   "name_contribution", "name_contribution_uploader",
-  "entity_name", "lore_line", "missing_audio_hit",
+  "entity_name", "language_grant", "lore_line", "missing_audio_hit",
   "npc", "npc_body", "npc_body_suggestion", "npc_body_suggestion_contribution",
   "npc_direction_locale", "npc_resolution", "npc_sex", "npc_sighting",
   "quest_class_word", "quest_corpus_meta", "quest_level", "quest_line", "quest_line_speaker", "quest_line_speaker_removed", "quest_spawn",

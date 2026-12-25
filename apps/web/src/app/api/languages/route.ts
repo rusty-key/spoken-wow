@@ -38,13 +38,13 @@ export async function GET() {
     shown.map(async (state) => {
       if (!shared.has(state.code)) return { code: state.code, name: langName(state.code), enabled: state.enabled };
       const first = await defaultTeamOf(state.code);
-      const teams = (await teamsOf(state.code)).map(({ slug, name, id }) => ({ slug, name, core: id === first?.id, id }));
+      const teams = (await teamsOf(state.code)).map(({ slug, name, id, game }) => ({ slug, name, game, core: id === first?.id, id }));
       const offered = admin ? teams : teams.filter((team) => team.id === member.get(state.code));
       return {
         code: state.code,
         name: langName(state.code),
         enabled: state.enabled,
-        teams: offered.map(({ slug, name, core, id }) => ({ slug, name, core, kind: kinds.get(id) ?? "ai" })),
+        teams: offered.map(({ slug, name, game, core, id }) => ({ slug, name, game, core, kind: kinds.get(id) ?? "ai" })),
       };
     }),
   );
