@@ -90,6 +90,8 @@ function objectsQuery(team: TeamId, from: string | null, cursor: string | null):
             select 'designs', "sha256" from "voice_design_clip" where "teamId" = $1
             union
             select 'designs', unnest(array["patchedSha256", "rawSha256"]) from "infill_clip" where "teamId" = $1
+            union
+            select 'designs', "sha256" from "voice_offer" where "teamId" = $1 and "sha256" is not null
           )
           select o."prefix", o."sha256" from "objects" o
            where (o."prefix", o."sha256") > ($2, $3)

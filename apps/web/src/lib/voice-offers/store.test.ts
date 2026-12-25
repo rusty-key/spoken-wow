@@ -108,6 +108,29 @@ describe("an offered voice", () => {
     );
     await expect(offer()).rejects.toMatchObject({ status: 429 });
   });
+
+  it("is refused past the day's allowance when several arrive at once", async () => {
+    await asSystem.query(
+      `insert into "voice_offer" ("teamId", "lang", "slot", "sha256", "createdBy", "closedAt", "closedAs")
+       select $1, $2, 'orc-male-shady', repeat('0', 64), $3, now(), 'replaced' from generate_series(1, $4)`,
+      [main, lang, user.id, OFFERS_PER_DAY - 1],
+    );
+    const sent = await Promise.allSettled([offer(), offer(), offer()]);
+    expect(sent.filter((one) => one.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("is not taken by a team being deleted, not even one whose deletion starts meanwhile", async () => {
+    await asSystem.query(`update "team" set "deletingAt" = now() where "id" = $1`, [main]);
+    try {
+      expect(await store.offerVoices(lang)).toEqual([]);
+      await expect(offer()).rejects.toMatchObject({ status: 404 });
+      await expect(
+        asSystem.query(`insert into "voice_offer" ("teamId", "lang", "slot", "sha256", "createdBy") values ($1, $2, 'x', repeat('0', 64), $3)`, [main, lang, user.id]),
+      ).rejects.toMatchObject({ code: "SPTD1" });
+    } finally {
+      await asSystem.query(`update "team" set "deletingAt" = null where "id" = $1`, [main]);
+    }
+  });
 });
 
 describe("the voices one can be offered for", () => {

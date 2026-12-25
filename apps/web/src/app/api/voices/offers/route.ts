@@ -4,7 +4,8 @@
  */
 import { langParam } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
-import { failed } from "@/lib/voice-design/access";
+import { UPSTREAM_FAILED } from "@/lib/upstream-failed";
+import { DesignError } from "@/lib/voice-design/access";
 import { MAX_OFFER_BYTES, MAX_OFFER_PROMPT, offerLink } from "@/lib/voice-offers/rules";
 import { makeOffer } from "@/lib/voice-offers/store";
 
@@ -34,13 +35,17 @@ export async function POST(request: Request) {
   if (text("original") !== "yes") return refused("Confirm that the voice is your own design.");
   const link = text("link") ? offerLink(text("link")) : null;
   if (text("link") && !link) return refused("The link must be an ElevenLabs share link.");
-  const prompt = text("prompt");
+  // A form sends each line break as two characters; the page counts one.
+  const prompt = text("prompt").replaceAll("\r\n", "\n");
   if (prompt.length > MAX_OFFER_PROMPT) return refused(`Keep the prompt under ${MAX_OFFER_PROMPT} characters.`);
 
   try {
     await makeOffer({ lang, slot: text("voice"), audio: Buffer.from(await audio.arrayBuffer()), link, prompt, userId: session.user.id });
     return Response.json({ ok: true }, { status: 201 });
   } catch (error) {
-    return failed(error);
+    if (error instanceof DesignError) return refused(error.message, error.status);
+    // Any account can send here, so what failed on our side goes to the log and not to the page.
+    console.error("[voice-offers]", error);
+    return refused("Something went wrong on our side. Try again later.", UPSTREAM_FAILED);
   }
 }

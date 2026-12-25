@@ -5,6 +5,7 @@ const { makeOffer, account } = vi.hoisted(() => ({ makeOffer: vi.fn(async () => 
 vi.mock("@/lib/session", () => ({ currentSession: async () => (account.signedIn ? { user: { id: "u1" } } : null) }));
 vi.mock("@/lib/voice-offers/store", () => ({ makeOffer }));
 
+const { DesignError } = await import("@/lib/voice-design/access");
 const { POST } = await import("./route");
 
 function offer(fields: Record<string, string | File> = {}) {
@@ -25,6 +26,25 @@ describe("POST /api/voices/offers", () => {
     expect(makeOffer).toHaveBeenCalledWith(
       expect.objectContaining({ lang: "enUS", slot: "orc-male-shady", link: "https://elevenlabs.io/x", prompt: "calm", userId: "u1" }),
     );
+  });
+
+  it("counts a line break once, as the form does", async () => {
+    const prompt = `${"x".repeat(1990)}\n\n\n\n\n\n\n\n\ny`;
+    expect((await offer({ prompt })).status).toBe(201);
+    expect(makeOffer).toHaveBeenCalledWith(expect.objectContaining({ prompt }));
+  });
+
+  it("says what the sender can act on, and keeps any other failure to the log", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    makeOffer.mockRejectedValueOnce(new DesignError("There is no voice orc-mail.", 404));
+    expect(await (await offer()).json()).toEqual({ error: "There is no voice orc-mail." });
+    const cause = new Error('insert violates "voice_offer_lang_fkey" at /srv/spoken');
+    makeOffer.mockRejectedValueOnce(cause);
+    const response = await offer();
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(await response.text()).not.toMatch(/voice_offer|srv/);
+    expect(log).toHaveBeenCalledWith(expect.any(String), cause);
+    log.mockRestore();
   });
 
   it("needs an account", async () => {

@@ -1,5 +1,5 @@
 /**
- * Voices players designed themselves, offered from /listen (migration 0175). They go to the team
+ * Voices players designed themselves, offered from /listen (migration 0177). They go to the team
  * whose voices /listen plays, whichever team the sender works in, and wait on its /voices/design.
  */
 import "server-only";
@@ -9,12 +9,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import type { PoolClient } from "pg";
+
 import { storageRefusalResponse } from "@/lib/blobs/keep";
-import { queryIn, withTeam, type TeamId } from "@/lib/db";
+import { ALL_TEAMS, query, withTeam, type TeamId } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { probeRecording } from "@/lib/recordings/probe";
 import { asTeam } from "@/lib/teams/acting";
-import { asTeamOf, readAs, teamKindOf } from "@/lib/teams/store";
+import { asTeamOf, readAs } from "@/lib/teams/store";
 import { DesignError } from "@/lib/voice-design/access";
 import { keepDesignAudio } from "@/lib/voice-design/audio";
 import { listenTeamOf } from "@/lib/voice-feedback/public";
@@ -35,10 +37,12 @@ export type VoiceOffer = {
   createdAt: string;
 };
 
-/** The team that takes offers for `lang`; none where no team voices it, or voice actors do. */
+/** The team that takes offers for `lang`; none where no team voices it, voice actors do, or it is being deleted. */
 async function offerTeamOf(lang: Lang): Promise<TeamId | null> {
   const team = await listenTeamOf(lang);
-  return team && (await teamKindOf(team)) !== "va" ? team : null;
+  if (!team) return null;
+  const takes = await query(`select 1 from "team" where "id" = $1 and "kind" <> 'va' and "deletingAt" is null`, [team]);
+  return takes.length > 0 ? team : null;
 }
 
 const voicesOf = async (team: TeamId) => [...usedVoices(await rosterOf(team))].sort((a, b) => a.localeCompare(b));
@@ -69,31 +73,44 @@ export async function makeOffer({ lang, slot, audio, link, prompt, userId }: New
   const team = await offerTeamOf(lang);
   if (!team) throw new DesignError("This language takes no voices.", 404);
   if (!(await voicesOf(team)).includes(slot)) throw new DesignError(`There is no voice ${slot}.`, 404);
-  // Before the audio is kept: the archive never deletes, so a refused file must not reach it.
-  const [{ sent }] = await queryIn<{ sent: number }>(
-    "*",
-    `select count(*)::int as "sent" from "voice_offer" where "createdBy" = $1 and "createdAt" > now() - interval '1 day'`,
-    [userId],
-  );
-  if (sent >= OFFERS_PER_DAY) throw new DesignError("You have sent as many voices as one day takes. Try again tomorrow.", 429);
   await refuseAudio(audio);
+  const id = await reserve(team, lang, slot, link, prompt, userId);
 
   const sha256 = await asTeam(lang, team, async () => {
     if (await storageRefusalResponse(lang)) throw new DesignError("This language's team cannot keep new audio right now. Try again later.", 409);
     return keepDesignAudio(audio, lang);
   });
   await withTeam(team, async (client) => {
-    // Two sends of one voice at once would both find no open offer, and the second insert would fail.
-    await client.query(`select pg_advisory_xact_lock(hashtext($1))`, [`voice-offer:${team}:${lang}:${slot}:${userId}`]);
+    await lockSender(client, userId);
     await client.query(
       `update "voice_offer" set "closedAt" = now(), "closedAs" = 'replaced', "closedBy" = $3
         where "lang" = $1 and "slot" = $2 and "createdBy" = $3 and "closedAt" is null`,
       [lang, slot, userId],
     );
-    await client.query(
-      `insert into "voice_offer" ("lang", "slot", "sha256", "link", "prompt", "createdBy") values ($1, $2, $3, $4, $5, $6)`,
-      [lang, slot, sha256, link, prompt, userId],
+    await client.query(`update "voice_offer" set "sha256" = $2, "closedAt" = null, "closedAs" = null where "id" = $1`, [id, sha256]);
+  });
+}
+
+/** Until the transaction ends, one account's sends wait for each other: two at once would each miss the other's row. */
+const lockSender = (client: PoolClient, userId: string) =>
+  client.query(`select pg_advisory_xact_lock(hashtext($1))`, [`voice-offer:${userId}`]);
+
+/**
+ * Uses up one of the sender's daily allowance and gives the offer's id. Before the audio is kept:
+ * the archive never deletes, so a send past the allowance must not reach it.
+ */
+async function reserve(team: TeamId, lang: Lang, slot: string, link: string | null, prompt: string, userId: string): Promise<string> {
+  return withTeam(ALL_TEAMS, async (client) => {
+    await lockSender(client, userId);
+    const { rows } = await client.query<{ id: string }>(
+      `insert into "voice_offer" ("teamId", "lang", "slot", "link", "prompt", "createdBy", "closedAt", "closedAs")
+       select $1, $2, $3, $4, $5, $6, now(), 'unsent'
+        where (select count(*) from "voice_offer" where "createdBy" = $6 and "createdAt" > now() - interval '1 day') < $7
+       returning "id"`,
+      [team, lang, slot, link, prompt, userId, OFFERS_PER_DAY],
     );
+    if (!rows[0]) throw new DesignError("You have sent as many voices as one day takes. Try again tomorrow.", 429);
+    return rows[0].id;
   });
 }
 
