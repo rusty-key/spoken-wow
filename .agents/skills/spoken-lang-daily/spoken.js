@@ -1,10 +1,8 @@
 // Helpers for /spoken-lang-daily. Set window.__spokenCfg = { lang, doneModels } first, then run
 // this whole file with javascript_tool in the spoken.quest tab; it creates window.__spoken.
 // Every call afterwards stays under the 45 s the tool gives one call.
-window.__spoken = (({ lang, doneModels, tbcQuestCeiling } = {}) => {
-  if (!/^[a-z]{2}[A-Z]{2}$/.test(lang ?? "") || lang === "enUS") throw new Error("set window.__spokenCfg = { lang: 'frFR', doneModels: [...], tbcQuestCeiling } first");
-  // TBC_QUEST_CEILING from apps/web/src/lib/quests/line-client.ts, passed in so there is one source.
-  if (!Number.isInteger(tbcQuestCeiling)) throw new Error("set window.__spokenCfg.tbcQuestCeiling from TBC_QUEST_CEILING in apps/web/src/lib/quests/line-client.ts");
+window.__spoken = (({ lang, doneModels } = {}) => {
+  if (!/^[a-z]{2}[A-Z]{2}$/.test(lang ?? "") || lang === "enUS") throw new Error("set window.__spokenCfg = { lang: 'frFR', doneModels: [...] } first");
   const LANG = lang;
   // Takes of these models count as done; takes of any other model get re-voiced. v4 and v4 Turbo
   // sound the same, so both count by default.
@@ -109,20 +107,19 @@ window.__spoken = (({ lang, doneModels, tbcQuestCeiling } = {}) => {
     return [...seen.values()];
   }
 
-  // Like lib/quests/line-client.ts (PR #909): the site shows and voices only Era + Forever. A row
-  // from another client (TBC Anniversary, 1.12, 3.3.5a, Retail), or a quest below tbcQuestCeiling the Classic
-  // corpus lacks (Wowhead TBC imports carry a Forever build), is not an open item.
+  // The site shows and voices only Era + Forever, so a row from another client (TBC Anniversary,
+  // 1.12, 3.3.5a, Retail) is not an open item, unless its quest is in Era or Forever too.
   const FOCUS = ["era", "forever"];
-  const enQuest = new Map();
+  const inFocus = new Map();
   async function isOtherClient(r) {
-    if (r.client?.family && !FOCUS.includes(r.client.family)) return true;
+    if (!r.client?.family || FOCUS.includes(r.client.family)) return false;
     const q = r.quest && r.quest !== "gossip" ? r.quest.questId : null;
-    if (q == null || q >= tbcQuestCeiling) return false;
-    if (!enQuest.has(q)) {
+    if (q == null) return true;
+    if (!inFocus.has(q)) {
       const hit = await json(`/api/quests/search?lang=enUS&client=all&line=q:${q}:${r.quest.stage}`);
-      enQuest.set(q, (hit.lines ?? []).some((l) => !l.clientFamily || FOCUS.includes(l.clientFamily)));
+      inFocus.set(q, (hit.lines ?? []).some((l) => l.clients?.some((family) => FOCUS.includes(family))));
     }
-    return !enQuest.get(q);
+    return !inFocus.get(q);
   }
 
   /** A contributions tab's rows with text, to check before accepting. Pages until every id is
@@ -254,7 +251,7 @@ window.__spoken = (({ lang, doneModels, tbcQuestCeiling } = {}) => {
     // The search's `english` is only NPC name and quest title; the enUS search gives the English text.
     const en = await json(`/api/quests/search?lang=enUS&client=all&line=${encodeURIComponent(l.lineId)}`);
     const enText = (en.lines ?? []).find((x) => x.lineId === l.lineId)?.text ?? null;
-    return { lineId: l.lineId, variant: l.variant, text: l.text, originalText: l.originalText, enText, isEnglish: enText !== null && l.text === enText, skipReason: l.skipReason, voice: l.voice, npc: `${l.npcId} ${l.npcName}`, hasAudio: l.hasAudio, stale: l.stale, take: l.take, override: l.override, file: l.fileName, ignored: l.ignored, clientFamily: l.clientFamily ?? null };
+    return { lineId: l.lineId, variant: l.variant, text: l.text, originalText: l.originalText, enText, isEnglish: enText !== null && l.text === enText, skipReason: l.skipReason, voice: l.voice, npc: `${l.npcId} ${l.npcName}`, hasAudio: l.hasAudio, stale: l.stale, take: l.take, override: l.override, file: l.fileName, ignored: l.ignored, clients: l.clients ?? [] };
   }
 
   /** What a report's client text is to the corpus: missing (new), known, changed (a correction). */

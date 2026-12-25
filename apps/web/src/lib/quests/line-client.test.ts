@@ -36,48 +36,46 @@ const facts: LineClientFacts = {
     [4, "3.3.5/12340"],
     [5, ""],
   ]),
+  sentFrom: new Map([
+    ["q:490", ["1.60.1"]],
+    ["q:891", ["2.5.6", "1.15.9", "1.60.1"]],
+    ["q:1324", ["2.5.6"]],
+    ["q:8325", ["2.5.6"]],
+    ["q:94237", ["1.60.1", "1.60.2"]],
+    ["g:bbb", ["1.60.1"]],
+  ]),
 };
 
-const clientsOf = (lines: CorpusLine[]) =>
-  Object.fromEntries(markClients(lines, facts).map((row) => [`${row.lineId}#${row.contributionId}`, row.clientFamily ?? null]));
+const clientsOf = (row: CorpusLine) => markClients([row], facts)[0].clients ?? null;
 
 describe("markClients", () => {
-  it("takes a speaker's client from the contribution that wrote it, and none from the extract", () => {
-    expect(
-      clientsOf([
-        line("q:1324:accept", 1324),
-        line("q:78132:accept", 78132, 3),
-        line("q:94237:accept", 94237, 2),
-        line("g:aaa", null, 4),
-        line("g:bbb", null, 1),
-      ]),
-    ).toEqual({
-      "q:1324:accept#null": null,
-      "q:78132:accept#3": "era",
-      "q:94237:accept#2": "forever",
-      "g:aaa#4": "legacy",
-      "g:bbb#1": "anniversary",
-    });
+  it("puts a quest in every client that sent it, whatever its id", () => {
+    // Forever's quests are on both sides of TBC's.
+    expect(clientsOf(line("q:490:accept", 490, 2))).toEqual(["forever"]);
+    expect(clientsOf(line("q:891:accept", 891, 1))).toEqual(["era", "anniversary", "forever"]);
+    expect(clientsOf(line("q:8325:accept", 8325, 1))).toEqual(["anniversary"]);
+    expect(clientsOf(line("q:94237:accept", 94237, 2))).toEqual(["forever"]);
   });
 
-  it("keeps a quest the extract has with the focus bin, whatever client sent its speaker", () => {
-    // TBC Anniversary still has Classic's quests, and adds a giver as one more speaker.
-    expect(clientsOf([line("q:9665:complete", 9665, 1), line("q:1324:accept~human-male-gruff", 1324, 4)])).toEqual({
-      "q:9665:complete#1": null,
-      "q:1324:accept~human-male-gruff#4": null,
-    });
+  it("does not take a TBC quest as Forever's because the Wowhead import wrote its speaker", () => {
+    expect(clientsOf(line("q:8325:accept", 8325, 2))).toEqual(["anniversary"]);
   });
 
-  it("keeps a contribution with no build with the focus bin", () => {
-    expect(clientsOf([line("g:ccc", null, 5)])).toEqual({ "g:ccc#5": null });
+  it("puts a quest the extract has in Era and Forever too, whatever client sent its speaker", () => {
+    expect(clientsOf(line("q:1324:accept~human-male-gruff", 1324, 4))).toEqual(["era", "anniversary", "forever"]);
+    expect(clientsOf(line("q:9665:complete", 9665, 1))).toEqual(["era", "forever"]);
   });
 
-  it("takes a quest the Classic extract lacks, below the ceiling, as TBC whatever sent it", () => {
-    // q:8326 is Sunstrider Isle; Wowhead's TBC pages came in with a Forever build.
-    expect(clientsOf([line("q:8326:accept", 8326, 2), line("q:9463:accept", 9463)])).toEqual({
-      "q:8326:accept#2": "anniversary",
-      "q:9463:accept#null": "anniversary",
-    });
+  it("puts a greeting in its speaker's client and every client that sent it", () => {
+    expect(clientsOf(line("g:aaa", null))).toEqual(["era", "forever"]);
+    expect(clientsOf(line("g:aaa", null, 4))).toEqual(["legacy"]);
+    expect(clientsOf(line("g:bbb:f", null, 1))).toEqual(["anniversary", "forever"]);
+  });
+
+  it("falls back to a quest's speaker when no player has sent it, and to nothing with no build", () => {
+    expect(clientsOf(line("q:78132:accept", 78132, 3))).toEqual(["era"]);
+    expect(clientsOf(line("q:78133:accept", 78133, 5))).toBeNull();
+    expect(clientsOf(line("g:ccc", null, 5))).toBeNull();
   });
 });
 
@@ -85,10 +83,12 @@ describe("the client filter", () => {
   const corpus = {
     lines: markClients(
       [
+        line("q:490:accept", 490, 2),
+        line("q:891:accept", 891, 1),
         line("q:1324:accept", 1324),
-        line("q:9463:accept", 9463),
-        line("q:94237:accept", 94237, 2),
+        line("q:8325:accept", 8325, 1),
         line("g:aaa", null, 4),
+        line("g:ccc", null, 5),
       ],
       facts,
     ),
@@ -96,15 +96,19 @@ describe("the client filter", () => {
   const ids = (filters: Parameters<typeof search>[2]) =>
     search(corpus, new Set(), filters).lines.map((row) => row.lineId).sort();
 
-  it("shows Era + Forever by default, the way the Contributions pages do", () => {
-    expect(ids({})).toEqual(["q:1324:accept", "q:94237:accept"]);
-    expect(ids({ client: "low-effort" })).toEqual(["g:aaa", "q:9463:accept"]);
-    expect(ids({ client: "anniversary" })).toEqual(["q:9463:accept"]);
-    expect(ids({ client: "all" })).toHaveLength(4);
+  it("shows Era + Forever by default, and a line nothing is known of", () => {
+    expect(ids({})).toEqual(["g:ccc", "q:1324:accept", "q:490:accept", "q:891:accept"]);
+    expect(ids({ client: "low-effort" })).toEqual(["g:aaa", "q:8325:accept"]);
+    expect(ids({ client: "all" })).toHaveLength(6);
+  });
+
+  it("shows a quest in several clients under each", () => {
+    expect(ids({ client: "era" })).toEqual(["q:1324:accept", "q:891:accept"]);
+    expect(ids({ client: "anniversary" })).toEqual(["q:1324:accept", "q:8325:accept", "q:891:accept"]);
   });
 
   it("finds any line by its id, so a report or contribution link still reaches it", () => {
-    expect(ids({ line: "q:9463:accept" })).toEqual(["q:9463:accept"]);
+    expect(ids({ line: "q:8325:accept" })).toEqual(["q:8325:accept"]);
   });
 });
 

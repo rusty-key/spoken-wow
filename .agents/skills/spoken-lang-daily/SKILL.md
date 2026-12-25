@@ -76,8 +76,7 @@ cookie. Never ask for a password or token, never read cookies.
 1. Open `https://spoken.quest/<lang>/contributions/quests` (or use the open tab). If it
    redirects to the login, stop and ask the maintainer to log in in that tab. A 404 while logged
    in means the account has no maintainer rights for this language: stop and say so.
-2. Read `TBC_QUEST_CEILING` from `apps/web/src/lib/quests/line-client.ts` in this repository. Run
-   `window.__spokenCfg = { lang: "<lang>", doneModels: <from config>, tbcQuestCeiling: <that value> }`
+2. Run `window.__spokenCfg = { lang: "<lang>", doneModels: <from config> }`
    with that tool, then read `spoken.js` from this folder and run its **whole content**. Answer:
    `"__spoken loaded for <lang>"`. Any navigation of the tab drops `window.__spoken`; then load both
    again. The helpers only use `fetch`, so the tab never has to navigate.
@@ -109,8 +108,8 @@ them in the report.
 
 **Other clients are not an open item** (PR #909). The site shows and voices only Era + Forever.
 Rows from TBC Anniversary, the legacy clients (1.12, 2.4.3, 3.3.5a) or Retail are accepted but not
-shown. `blockedOther` counts waiting rows of such clients, plus quests below 13000 the Classic
-corpus lacks (Wowhead TBC imports with a Forever build). In the report only as a number in
+shown, unless their quest is in Era or Forever too. `blockedOther` counts waiting rows of quests only
+such clients have. In the report only as a number in
 brackets, never under "For you" and not in the dev log.
 
 If the language is in `status().paused`: still do steps 2–5, skip step 6 and say in the report who

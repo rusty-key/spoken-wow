@@ -40,7 +40,7 @@ import { newVoiceName, type Roster } from "@/lib/voices/roster";
 import { tableOf } from "@/lib/tables";
 import { gameOf, scopeKey, teamOrEnglish } from "@/lib/teams/store";
 import { loadBaseRoster, loadRoster, ROSTER_STAMP } from "@/lib/voices/roster-store";
-import { markClients, type LineClientFacts } from "@/lib/quests/line-client";
+import { markClients, subjectOfLine, type LineClientFacts } from "@/lib/quests/line-client";
 
 
 /**
@@ -445,7 +445,8 @@ const indexKey = Symbol.for("spoken.quests-line-index");
  */
 export async function corpus(lang: Lang = BASE_LANG, named?: Game): Promise<Corpus> {
   const game = named ?? (await gameOf(lang));
-  const stamp = await stampOf(game, lang);
+  const [tables, clients] = await Promise.all([stampOf(game, lang), marksClients(game) ? clientsStamp() : ""]);
+  const stamp = `${tables}|${clients}`;
   return memoByLang(cacheKey, `${game}:${await scopeKey(lang)}`, stamp, async () => {
     const [lines, facts] = await Promise.all([build(game, lang), marksClients(game) ? lineClientFacts(game) : null]);
     return { lines: shareStrings(facts ? markClients(lines, facts) : lines) };
@@ -466,19 +467,36 @@ export async function corpusAround(lang: Lang, around: Around, named?: Game): Pr
   return { lines: marksClients(game) ? markClients(lines, await lineClientFacts(game, lines)) : lines };
 }
 
-/** Retail is one client, and Classic's quest id ranges say nothing of its quests. */
+/** Retail is one client, with nothing to tell apart. */
 const marksClients = (game: Game) => game === DEFAULT_GAME;
 
+const CLIENTS_STAMP_MS = 60 * 60 * 1000;
+let clientsRead: { at: number; stamp: Promise<string> } | null = null;
+
 /**
- * What lib/quests/line-client.ts decides a row's client by. Both move only with quest_line and
- * its speakers, which the stamp covers: a contribution's build never changes, and the extract's
- * rows are English, whose quest_line every language's stamp reads.
+ * line_client's part of the stamp, read at most once an hour. Players add rows all day, more so
+ * when a client is patched, and each would otherwise rebuild every language's catalogue.
  */
+function clientsStamp(): Promise<string> {
+  if (clientsRead && Date.now() - clientsRead.at < CLIENTS_STAMP_MS) return clientsRead.stamp;
+  const read = {
+    at: Date.now(),
+    stamp: query<{ stamp: string }>(`select count(*)::text as "stamp" from "line_client"`, []).then((rows) => rows[0].stamp),
+  };
+  read.stamp.catch(() => {
+    if (clientsRead === read) clientsRead = null;
+  });
+  clientsRead = read;
+  return read.stamp;
+}
+
+/** What lib/quests/line-client.ts decides a row's clients by. */
 async function lineClientFacts(game: Game, only?: CorpusLine[]): Promise<LineClientFacts> {
   // Null reads every quest and contribution.
   const questIds = only ? [...new Set(only.flatMap((line) => line.questId ?? []))] : null;
   const contributionIds = only ? [...new Set(only.flatMap((line) => line.contributionId ?? []))] : null;
-  const [quests, contributions] = await Promise.all([
+  const subjects = only ? [...new Set(only.map(subjectOfLine))] : null;
+  const [quests, contributions, sent] = await Promise.all([
     query<{ questId: number }>(
       `select distinct "questId" from ${tableOf(game, "quest_line")}
         where "origin" = 'extracted' and "questId" is not null and ($1::int[] is null or "questId" = any($1))`,
@@ -490,10 +508,17 @@ async function lineClientFacts(game: Game, only?: CorpusLine[]): Promise<LineCli
           and ($1::int[] is null or c."id" = any($1))`,
       [contributionIds],
     ),
+    query<{ subject: string; versions: string[] }>(
+      `select "subject", array_agg("version") as "versions" from "line_client"
+        where $1::text[] is null or "subject" = any($1)
+        group by "subject"`,
+      [subjects],
+    ),
   ]);
   return {
     extractedQuests: new Set(quests.map((row) => row.questId)),
     contributionBuilds: new Map(contributions.map((row) => [row.id, row.build])),
+    sentFrom: new Map(sent.map((row) => [row.subject, row.versions])),
   };
 }
 

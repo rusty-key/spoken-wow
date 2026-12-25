@@ -630,23 +630,16 @@ lines are accepted and kept, but the explorer, a queued batch and the Missing au
 (`/missing-audio` and its dashboard tile) leave them out unless the client filter asks for
 them. The filter takes the Contributions pages' bins (`?client=low-effort`, `?client=anniversary`,
 `?client=all`; absent is `focus`, Era + Forever). A lookup by `?line=` finds a line whatever its
-client. Nothing stores the client: `lib/quests/line-client.ts` derives it per row when the
-catalogue is built. A speaker the extract wrote has none and counts as focus, and so does every
-row of a quest the extract has, whoever sent its speaker. Any other speaker a contribution wrote
-has that contribution's `build`; one with no build counts as focus. A line keeps the client of
-whoever sent it first, since a later identical upload only counts on that row. A quest the
-Classic extract has no row for,
-with an id below 13000, is TBC Anniversary whatever sent it (the extract ends at 9665, Season of
-Discovery starts at 78000, Forever's own quests at 80000), which catches the Wowhead imports and
-their Forever build. Gossip has no quest id, so gossip scraped from Wowhead's TBC pages still
-reads as Forever.
+client.
 
-**Every client a line is sent from is recorded** in `line_client` (migration 0180), under
-`q:{questId}` or a greeting's line id, whether or not the corpus already has the line
-(`lib/quests/record-line-clients.ts`). One quest can be in several clients, and no range of ids says which.
-No row means nobody has sent it from that client, not that the client lacks it. The Wowhead import
-counts as Era and Forever (`seeded`) until a player sends the quest from that client's version. The explorer's
-filter does not read this table yet.
+**A line can be in several clients,** and shows under each. No range of ids says which: Forever's
+quests are both below and above TBC's. What the Classic extract has is in Era and Forever. A quest
+is also in every client a player has sent it from, in any language, which intake records in
+`line_client` (migration 0180, `lib/quests/record-line-clients.ts`) whether or not the corpus already has
+the line. The Wowhead import counts there as Era and Forever (`seeded`). A greeting is in its
+speaker's client and every client that sent it. No record means unknown, not absent, and a line
+nothing is known of stays in view. `lib/quests/line-client.ts` works this out when the catalogue is
+built, and a client newly recorded shows within the hour.
 
 **Gossip is a source, not an explorer of its own.** The source filter takes several values,
 written `?source=accept,gossip`, so one view holds an NPC's greetings beside their quest text.
