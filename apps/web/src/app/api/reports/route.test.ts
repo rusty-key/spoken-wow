@@ -313,7 +313,7 @@ describe("POST /api/reports", () => {
       expect((await POST(post(valid({ lineId: line.lineId, variants: mine })))).status).toBe(200);
 
       const { rows } = await asSystem.query<{ variants: string | null; saidFor: string | null; addon: string | null }>(
-        `select "context"->'fields'->>'variants' as "variants", "context"->'fields'->>'saidFor' as "saidFor",
+        `select "context"->'heard'->>'variants' as "variants", "context"->'heard'->>'saidFor' as "saidFor",
                 "context"->'fields'->>'addon' as "addon" from "report" where "ip" = $1 order by "id"`,
         [ip],
       );

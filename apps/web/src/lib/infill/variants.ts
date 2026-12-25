@@ -9,6 +9,7 @@ import { ALL_TEAMS, queryIn, type TeamId } from "@/lib/db";
 import { INFILL_MODEL } from "@/lib/generation/fish-infill";
 import { BASE_LANG } from "@/lib/lang";
 import { corpus } from "@/lib/quests/catalogue";
+import type { HeardVariants } from "@/lib/reports/context";
 import { queryAs, readAs, asTeamOf } from "@/lib/teams/store";
 import { fishCost } from "@/lib/voices/fish";
 
@@ -17,7 +18,7 @@ import { readersFor, type Side } from "./readers";
 import { questSides } from "./sides";
 import type { InfillRun, InfillVariant } from "./types";
 import type { Made, Measure } from "./voice";
-import { kindsIn, wordsOf, type Reader } from "./words";
+import { kindsIn, readerName, wordsOf, type Reader } from "./words";
 
 type RunFile = { file: string; side: Side | null };
 
@@ -416,7 +417,7 @@ const HEARD = /^\d{1,15}(,\d{1,15}){0,9}$/;
  * What a report keeps of the variants its player heard in `file`: their ids, and who they are said
  * for ("orc warrior"). Null when `ids` names none of that file's. Any team's, as any team's pack played.
  */
-export async function heardVariants(file: string, ids: unknown): Promise<{ variants: string; saidFor: string } | null> {
+export async function heardVariants(file: string, ids: unknown): Promise<HeardVariants | null> {
   if (typeof ids !== "string" || !HEARD.test(ids)) return null;
   const rows = await queryIn<Reader & { id: string }>(
     ALL_TEAMS,
@@ -425,6 +426,5 @@ export async function heardVariants(file: string, ids: unknown): Promise<{ varia
     [ids.split(","), file],
   );
   if (rows.length === 0) return null;
-  const readers = rows.map((row) => [row.race, row.class].filter(Boolean).join(" "));
-  return { variants: rows.map((row) => row.id).join(","), saidFor: [...new Set(readers)].join(", ") };
+  return { variants: rows.map((row) => row.id).join(","), saidFor: [...new Set(rows.map(readerName))].join(", ") };
 }

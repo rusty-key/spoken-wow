@@ -132,7 +132,7 @@ export async function POST(request: Request) {
   // The variants are looked up, not taken at their word: a link can name any id.
   const heard = addressed.file ? await heardVariants(addressed.file, body.variants) : null;
   const context =
-    envelope || heard ? { fields: { ...envelope?.fields, ...heard }, text: envelope?.text ?? null } : null;
+    envelope || heard ? { fields: envelope?.fields ?? {}, text: envelope?.text ?? null, ...(heard && { heard }) } : null;
 
   await createReport({
     source,

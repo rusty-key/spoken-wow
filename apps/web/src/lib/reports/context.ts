@@ -10,7 +10,11 @@ import { nameless } from "@/lib/contributions/reader";
 import type { Source } from "@/lib/sections";
 import { isSlug } from "@/lib/teams/slug";
 
-export type ReportContext = { fields: Record<string, string>; text: string | null };
+/** The race and class variants heard in a quests line: their ids, and who they are said for. */
+export type HeardVariants = { variants: string; saidFor: string };
+
+/** `fields` and `text` are what the addon claims. `heard` is what the site looked up itself. */
+export type ReportContext = { fields: Record<string, string>; text: string | null; heard?: HeardVariants };
 
 /**
  * The context in a raw envelope, or null when it is not one of `source`'s.
@@ -241,6 +245,6 @@ export function contextFacts(
     w.seen,
     [f.kind, f.creature, f.sex && w.sex[f.sex]].filter(Boolean).join(", ") || undefined,
   );
-  add(w.saidFor, f.saidFor);
+  add(w.saidFor, context.heard?.saidFor);
   return facts;
 }
