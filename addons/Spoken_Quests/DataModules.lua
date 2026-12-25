@@ -725,6 +725,11 @@ local QUEST_MOMENTS = {
     [Enums.SoundEvent.QuestComplete] = "complete",
 }
 
+--- Whether a voice pack brought the quest's words, which are then in the Text Language, not English.
+function DataModules:IsPackWorded(questID)
+    return Spoken ~= nil and Spoken.ContentOrigin ~= nil and Spoken:ContentOrigin("quests", "text", questID) ~= nil
+end
+
 --- Whether the text on screen is word for word one this speaker's lines are made from, with its
 --- tokens filled in for this player. False where the speaker has lines in the client's language
 --- and none says this: Blizzard changed the words, or the corpus line was taken from a client
@@ -742,7 +747,8 @@ function DataModules:IsTextKnown(soundData)
     if Enums.SoundEvent:IsQuestEvent(soundData.event) then
         local moment = QUEST_MOMENTS[soundData.event]
         CollectTexts("QuestWordingLookup", format("%d-%s", soundData.questID or 0, moment), true, texts)
-        if next(texts) == nil and Language:GetClientLanguage() == "enUS" then
+        -- Words in another language would read as Blizzard having changed the English on screen.
+        if next(texts) == nil and Language:GetClientLanguage() == "enUS" and not self:IsPackWorded(soundData.questID) then
             local quest = SpokenQuestsText and SpokenQuestsText[soundData.questID]
             if quest and type(quest[moment]) == "string" then
                 texts[quest[moment]] = true
