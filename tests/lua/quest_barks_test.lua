@@ -418,8 +418,10 @@ CloseAll()
 stub.Advance(15)
 
 -- The game greets each time the selected NPC is clicked, not only as it is selected.
-local function ClickWorld(button)
+local function ClickWorld(button, held)
     for _, hook in ipairs(WorldFrame.hooks.OnMouseDown or {}) do hook(WorldFrame, button) end
+    stub.Advance(held or 0.1)
+    for _, hook in ipairs(WorldFrame.hooks.OnMouseUp or {}) do hook(WorldFrame, button) end
 end
 world.npcFriendly = true
 _G.CheckInteractDistance = function() return true end
@@ -429,7 +431,13 @@ Reset()
 ClickWorld("LeftButton")
 stub.Advance(0.1)
 Expect("clicking the NPC already selected greets again", Bark("n1-orc-v1"), true)
-stub.Advance(2)
+stub.Advance(15)
+Reset()
+-- Turning the camera or running with the mouse presses on whatever is under the cursor.
+ClickWorld("LeftButton", 1)
+stub.Advance(0.1)
+Expect("...but holding a mouse button on it to steer does not", Bark("n"), false)
+stub.Advance(15)
 Reset()
 world.mouseoverGUID = "Creature-0-0-0-0-9999-0"
 ClickWorld("LeftButton")
