@@ -22,6 +22,7 @@
 import type { PoolClient, QueryResultRow } from "pg";
 
 import { recordActivity } from "@/lib/activity/store";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { ALL_TEAMS, queryIn, withTeam, type TeamId } from "@/lib/db";
 import { viewersIn } from "@/lib/grants/store";
@@ -114,14 +115,15 @@ export async function createReport(input: {
 /**
  * The teams a report is filed with: the team whose pack played, else the reporter's, else the
  * team with plain packs, whose packs a report naming no team (an older addon, the plain pack)
- * played. Else every team of the language, since none of them is the one.
+ * played. Else every Classic team of the language, since none of them is the one: a report from
+ * another game names its team.
  */
 async function reportTeams(lang: Lang, context: ReportContext | null | undefined): Promise<TeamId[]> {
   const pack = await packTeamOf(lang, context);
   if (pack) return [pack];
   const team = (await ownerOf(lang)) ?? (await plainTeamOf(lang));
   if (team) return [team];
-  return (await teamsOf(lang)).map((each) => each.id);
+  return (await teamsOf(lang)).filter((each) => each.game === DEFAULT_GAME).map((each) => each.id);
 }
 
 /**
