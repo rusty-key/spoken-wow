@@ -2,6 +2,8 @@
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 **Expressive, character-driven AI voiceover for WoW Forever.** NPCs speak their quest text and gossip, places tell their stories, and books read themselves aloud.
 
 Spoken is made and tested on WoW Forever. It also installs on Classic Era and Anniversary, as it is.

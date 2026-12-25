@@ -18,6 +18,8 @@ license: MIT
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Voiced dialogue for the quests only a Horde character can take.
 
 **You need two more addons for this to do anything:**

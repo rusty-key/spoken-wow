@@ -309,6 +309,7 @@ export const EN = {
   listenBar: {
     text: "Help us design new voices",
     cta: "Listen and vote",
+    offer: "Offer your own voice",
     close: "Close",
   },
   footer: {

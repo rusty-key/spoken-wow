@@ -18,6 +18,8 @@ manager: true
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Narrated zone lore for **[Spoken](https://www.curseforge.com/wow/addons/spoken)**'s Places module. This addon is data only — it does nothing on its own.
 
 ## The voice, as of 0.3.0

@@ -51,11 +51,13 @@ describe('the feedback announcement', () => {
     }
   })
 
-  it('draws one line with the link and a close button', () => {
+  it('draws one line with both links and a close button', () => {
     setUiLanguage('enUS')
     const html = renderToStaticMarkup(createElement(AnnouncementBanner, { onOpen: () => undefined, onClose: () => undefined }))
     expect(html).toContain('Share feedback on new voices:')
-    expect(html).toContain('spoken.quest/listen')
+    expect(html).toContain('>spoken.quest/listen<')
+    expect(html).toContain('Or offer your own:')
+    expect(html).toContain('>spoken.quest/listen/offer<')
     expect(html).toContain('aria-label="Dismiss"')
   })
 })

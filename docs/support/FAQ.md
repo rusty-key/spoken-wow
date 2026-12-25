@@ -202,7 +202,7 @@ Press the **Report** (bug) button on the subtitles or the window while the line 
 
 Voices do get redone, and specific feedback is what helps most: which character or race, in which language, and what is off, such as the accent, the age, the tone, the pace or how a name is said. An example of a line or NPC helps too. Post it here on the Discord.
 
-You can also rate the English voices at https://spoken.quest/listen: play each one, vote on whether it fits the character, and add a note on what would make it right. It needs no account. For a single bad line, press the **Report** (bug) button while it plays.
+You can also rate the English voices at https://spoken.quest/listen: play each one, vote on whether it fits the character, and add a note on what would make it right. It needs no account. If you designed a voice that fits better, send a sample at https://spoken.quest/listen/offer (this one needs an account). For a single bad line, press the **Report** (bug) button while it plays.
 
 ## How do I report a bug or a Lua error?
 
@@ -218,6 +218,6 @@ Nothing leaves your game until you send it. `/sp send` shows these steps in game
 
 ## How can I help with voices, translations or code?
 
-Voices and translations are worked on with the team on the Discord: https://spoken.quest/discord. The addon is open source at https://github.com/rusty-key/spoken-wow, and issues and pull requests are welcome.
+Voices and translations are worked on with the team on the Discord: https://spoken.quest/discord. To offer a voice you designed yourself, send a sample at https://spoken.quest/listen/offer; it needs an account. The addon is open source at https://github.com/rusty-key/spoken-wow, and issues and pull requests are welcome.
 
 Anyone can also make a voice pack, for example in a new language or with other voices. The guide is at https://github.com/rusty-key/spoken-wow/blob/master/community/README.md, and the voices are generated with your own key. Submit the pack at https://spoken.quest/packs: once it is approved, it shows on the Spoken Manager's **Community** page.

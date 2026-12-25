@@ -18,6 +18,8 @@ license: MIT
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
+## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+
 Voiced dialogue for the quests **both factions** can take. Neutral hubs like Booty Bay, Gadgetzan, Everlook and Ratchet live here, along with every other quest whose giver talks to either side.
 
 **Everyone wants this pack**, and on its own it is only part of the story. Pair it with your side, and with the player:

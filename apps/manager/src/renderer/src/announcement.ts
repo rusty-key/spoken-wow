@@ -4,6 +4,7 @@ import type { Product, ProductStatus, Settings } from '@shared/types'
 /** Change the id to show a new announcement to players who closed the last one. */
 export const ANNOUNCEMENT_ID = 'listen-2026-11'
 export const LISTEN_URL = 'https://spoken.quest/listen'
+export const OFFER_URL = 'https://spoken.quest/listen/offer'
 
 /**
  * The upcoming voices are English. A player with voice packs installed sees it when one of them is English;

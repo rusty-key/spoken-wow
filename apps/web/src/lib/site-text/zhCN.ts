@@ -298,6 +298,7 @@ const zhCN: Dictionary = {
   listenBar: {
     text: "帮我们设计新声音",
     cta: "试听并投票",
+    offer: "提供你自己的声音",
     close: "关闭",
   },
   footer: {
