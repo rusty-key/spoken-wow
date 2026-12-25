@@ -1258,14 +1258,13 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
         with conn, conn.cursor() as cur:
             psycopg2.extras.execute_values(
                 cur, """insert into "npc_bark_set" ("setId", "race", "gender", "flavor",
-                          "greeting", "farewell", "pissed", "build") values %s
+                          "greeting", "farewell", "pissed") values %s
                         on conflict ("setId") do update set
                           "race" = excluded."race", "gender" = excluded."gender",
                           "flavor" = excluded."flavor", "greeting" = excluded."greeting",
-                          "farewell" = excluded."farewell", "pissed" = excluded."pissed",
-                          "build" = excluded."build" """,
+                          "farewell" = excluded."farewell", "pissed" = excluded."pissed" """,
                 [(row["setId"], row["race"], row["gender"], row["flavor"], row["greeting"],
-                  row["farewell"], row["pissed"], sounds["build"]) for row in sets])
+                  row["farewell"], row["pissed"]) for row in sets])
 
             types = sorted({(row["race"], row["gender"], row["flavor"]) for row in sets
                             if row["race"]}, key=str)
@@ -1275,15 +1274,15 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                 voiced[type_] = cur.fetchone()[0]
             barks = bark_rows(sets, transcripts, lambda *type_: voiced[type_])
 
-            cur.execute("""select "gameFile", "race", "gender", "flavor", "origin", "originalText",
+            cur.execute("""select "gameFile", "race", "gender", "flavor", "origin", "text",
                                   "isCurrent", "version"
                              from "npc_bark" where "lang" = %s""", (LANG,))
             current, highest = {}, {}
-            for game_file, race, gender, flavor, origin, original, is_current, version in cur:
+            for game_file, race, gender, flavor, origin, text, is_current, version in cur:
                 key = (game_file, race, gender, flavor)
                 highest[key] = max(highest.get(key, 0), version)
                 if is_current:
-                    current[key] = {"origin": origin, "originalText": original}
+                    current[key] = {"origin": origin, "text": text}
 
             for bark in barks:
                 key = (bark["gameFile"], bark["race"], bark["gender"], bark["flavor"])
@@ -1297,11 +1296,9 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                                       and "flavor" is not distinct from %s and "lang" = %s
                                       and "isCurrent" """, (*key, LANG))
                 cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "flavor",
-                                 "kind", "lang", "version", "isCurrent", "origin", "text",
-                                 "originalText")
-                               values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s, %s)""",
-                            (*key, bark["kind"], LANG, highest.get(key, 0) + 1, bark["text"],
-                             bark["text"]))
+                                 "kind", "lang", "version", "isCurrent", "origin", "text")
+                               values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s)""",
+                            (*key, bark["kind"], LANG, highest.get(key, 0) + 1, bark["text"]))
                 counts["inserted" if action == "insert" else "versioned"] += 1
             counts["unvoiced types"] = sum(1 for ok in voiced.values() if not ok)
     finally:

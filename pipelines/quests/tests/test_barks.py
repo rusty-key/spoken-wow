@@ -46,6 +46,6 @@ def test_unvoiced_type_and_untranscribed_file_get_no_bark():
 
 def test_bark_version_rule():
     assert decide_bark(None, "Hi.") == "insert"
-    assert decide_bark({"origin": "extracted", "originalText": "Hi."}, "Hi.") == "skip"
-    assert decide_bark({"origin": "extracted", "originalText": "Hi."}, "Hello.") == "version"
-    assert decide_bark({"origin": "edited", "originalText": "Hi."}, "Hello.") == "skip"
+    assert decide_bark({"origin": "extracted", "text": "Hi."}, "Hi.") == "skip"
+    assert decide_bark({"origin": "extracted", "text": "Hi."}, "Hello.") == "version"
+    assert decide_bark({"origin": "edited", "text": "Hi."}, "Hello.") == "skip"
