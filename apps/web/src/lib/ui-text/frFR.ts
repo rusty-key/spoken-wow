@@ -3266,7 +3266,6 @@ const frFR: Dictionary = {
       title: "Proposer votre propre voix",
       lede: "Vous avez créé une voix qui convient mieux à un personnage que la nôtre ? Envoyez-nous un extrait. Les responsables de cette langue les écoutent tous.",
       start: "Envoyer une voix",
-      close: "Fermer",
       signIn: "Connectez-vous pour envoyer une voix",
       one: "Une voix",
       many: "Plusieurs voix",
@@ -3295,7 +3294,8 @@ const frFR: Dictionary = {
       send: "Envoyer",
       sending: "Envoi : {done} sur {total}",
       sent: "Envoyé",
-      allSent: "Tout est envoyé. Merci !",
+      allSent: "C'est envoyé. Merci !",
+      another: "Envoyer une autre voix",
     },
   },
 };

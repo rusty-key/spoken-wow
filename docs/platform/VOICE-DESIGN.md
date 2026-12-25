@@ -244,8 +244,9 @@ Players' opinions help you judge a voice. You make the final call.
 
 ## Players' own voices
 
-Players who design voices themselves can send them from the top of the **Listen** page, under
-**Offer your own voice**. It takes an account.
+Players who design voices themselves can send them on their own page, `/listen/offer`, which
+**Send a voice** at the top of the **Listen** page opens. Link to it directly, with the language in
+front (`/deDE/listen/offer`). It takes an account.
 
 - One voice: choose it and upload an MP3. Several: a zip with one MP3 per voice, named after it
   (`orc-male-shady.mp3`); **Copy voice names** gives the list. At most 10 MB and 3 minutes each, and
@@ -260,7 +261,7 @@ Players who design voices themselves can send them from the top of the **Listen*
 - **Dismiss** takes an offer off the page and keeps its row (`voice_offer`). Sending a voice again
   replaces the sender's earlier one.
 - Offers go to the language's first team, as Listen's votes do. Where that is a voice actor team,
-  the form is not shown.
+  Listen does not show the button and `/listen/offer` leads back to Listen.
 
 ## 6. Make it the slot's voice
 

@@ -3263,7 +3263,6 @@ const koKR: Dictionary = {
       title: "직접 만든 목소리 제안하기",
       lede: "저희 목소리보다 캐릭터에 더 어울리는 목소리를 디자인하셨나요? 샘플을 보내 주세요. 이 언어의 관리자가 모두 들어 봅니다.",
       start: "목소리 보내기",
-      close: "닫기",
       signIn: "로그인하고 목소리 보내기",
       one: "목소리 하나",
       many: "목소리 여러 개",
@@ -3292,7 +3291,8 @@ const koKR: Dictionary = {
       send: "보내기",
       sending: "보내는 중: {total}개 중 {done}개",
       sent: "보냄",
-      allSent: "모두 보냈습니다. 감사합니다!",
+      allSent: "보냈습니다. 감사합니다!",
+      another: "다른 목소리 보내기",
     },
   },
 };

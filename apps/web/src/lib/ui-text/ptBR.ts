@@ -3265,7 +3265,6 @@ const ptBR: Dictionary = {
       title: "Ofereça sua própria voz",
       lede: "Criou uma voz que combina mais com um personagem do que a nossa? Envie uma amostra. Os responsáveis por este idioma ouvem todas.",
       start: "Enviar uma voz",
-      close: "Fechar",
       signIn: "Entre para enviar uma voz",
       one: "Uma voz",
       many: "Várias vozes",
@@ -3294,7 +3293,8 @@ const ptBR: Dictionary = {
       send: "Enviar",
       sending: "Enviando: {done} de {total}",
       sent: "Enviado",
-      allSent: "Tudo foi enviado. Obrigado!",
+      allSent: "Enviado. Obrigado!",
+      another: "Enviar outra voz",
     },
   },
 };

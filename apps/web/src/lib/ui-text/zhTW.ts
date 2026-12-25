@@ -3255,7 +3255,6 @@ const zhTW: Dictionary = {
       title: "提供你自己的聲音",
       lede: "你設計的聲音比我們的更適合某個角色？傳一段樣本給我們吧。此語言的維護者會聽每一段。",
       start: "傳送聲音",
-      close: "關閉",
       signIn: "登入後傳送聲音",
       one: "一個聲音",
       many: "多個聲音",
@@ -3284,7 +3283,8 @@ const zhTW: Dictionary = {
       send: "傳送",
       sending: "正在傳送：第 {done} 個，共 {total} 個",
       sent: "已傳送",
-      allSent: "全部已傳送。謝謝！",
+      allSent: "已傳送。謝謝！",
+      another: "再傳送一個聲音",
     },
   },
 };

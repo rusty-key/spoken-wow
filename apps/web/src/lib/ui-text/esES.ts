@@ -3265,7 +3265,6 @@ const esES: Dictionary = {
       title: "Propón tu propia voz",
       lede: "¿Has diseñado una voz que encaja mejor con un personaje que la nuestra? Envíanos una muestra. Los responsables de este idioma las escuchan todas.",
       start: "Enviar una voz",
-      close: "Cerrar",
       signIn: "Inicia sesión para enviar una voz",
       one: "Una voz",
       many: "Varias voces",
@@ -3294,7 +3293,8 @@ const esES: Dictionary = {
       send: "Enviar",
       sending: "Enviando: {done} de {total}",
       sent: "Enviado",
-      allSent: "Todo está enviado. ¡Gracias!",
+      allSent: "Enviado. ¡Gracias!",
+      another: "Enviar otra voz",
     },
   },
 };

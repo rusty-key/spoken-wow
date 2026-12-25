@@ -3268,7 +3268,6 @@ const deDE: Dictionary = {
       title: "Eigene Stimme vorschlagen",
       lede: "Hast du eine Stimme gestaltet, die besser zu einem Charakter passt als unsere? Schick uns eine Hörprobe. Die Betreuer dieser Sprache hören sich jede an.",
       start: "Stimme senden",
-      close: "Schließen",
       signIn: "Melde dich an, um eine Stimme zu senden",
       one: "Eine Stimme",
       many: "Mehrere Stimmen",
@@ -3297,7 +3296,8 @@ const deDE: Dictionary = {
       send: "Senden",
       sending: "Wird gesendet: {done} von {total}",
       sent: "Gesendet",
-      allSent: "Alles ist gesendet. Danke!",
+      allSent: "Gesendet. Danke!",
+      another: "Weitere Stimme senden",
     },
   },
 };

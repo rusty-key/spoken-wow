@@ -3353,7 +3353,6 @@ export const EN = {
       title: "Offer your own voice",
       lede: "Designed a voice that fits a character better than ours? Send us a sample. The maintainers of this language listen to every one.",
       start: "Send a voice",
-      close: "Close",
       signIn: "Sign in to send a voice",
       one: "One voice",
       many: "Several voices",
@@ -3382,7 +3381,8 @@ export const EN = {
       send: "Send",
       sending: "Sending: {done} of {total}",
       sent: "Sent",
-      allSent: "Everything is sent. Thank you!",
+      allSent: "Sent. Thank you!",
+      another: "Send another voice",
     },
   },
 };

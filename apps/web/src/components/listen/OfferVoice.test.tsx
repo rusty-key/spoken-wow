@@ -25,14 +25,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const closed = () => render(<OfferVoice lang="deDE" voices={VOICES} signedIn />);
-const offer = () => {
-  closed();
-  fireEvent.click(screen.getByRole("button", { name: "Send a voice" }));
-};
+const offer = () => render(<OfferVoice lang="deDE" voices={VOICES} signedIn />);
 const mp3 = (name = "take 3.mp3") => new File(["mp3"], name, { type: "audio/mpeg" });
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
-const agree = () => userEvent.click(screen.getByRole("checkbox", { hidden: true }));
+const agree = () => userEvent.click(screen.getByRole("checkbox"));
 const field = (name: string | RegExp) => screen.getByLabelText(name) as HTMLInputElement;
 
 async function chooseZip(files: Record<string, string>) {
@@ -47,16 +43,6 @@ test("asks a visitor to sign in first", () => {
   expect(screen.queryByLabelText("Voice")).toBeNull();
 });
 
-test("opens from the call to action, and keeps what was filled in when closed", async () => {
-  closed();
-  expect(screen.queryByRole("combobox", { name: "Voice" })).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "Send a voice" }));
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Voice" }), "narrator");
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
-  await userEvent.click(screen.getByRole("button", { name: "Send a voice" }));
-  expect((screen.getByRole("combobox", { name: "Voice" }) as HTMLSelectElement).value).toBe("narrator");
-});
-
 test("sends one file, whatever its name, for the voice chosen, once its rights are confirmed", async () => {
   offer();
   await userEvent.selectOptions(field("Voice"), "orc-male-shady");
@@ -65,7 +51,8 @@ test("sends one file, whatever its name, for the voice chosen, once its rights a
   expect(button("Send").disabled).toBe(true);
   await agree();
   await userEvent.click(button("Send"));
-  expect(await screen.findByText("Sent")).toBeTruthy();
+  expect(await screen.findByText("Sent. Thank you!")).toBeTruthy();
+  expect(screen.getByRole("listitem").textContent).toBe("orc-male-shady");
   expect(sent).toHaveLength(1);
   expect(sent[0].url).toBe("/api/voices/offers?lang=deDE");
   expect(Object.fromEntries([...sent[0].body].filter(([name]) => name !== "audio"))).toEqual({
@@ -74,6 +61,22 @@ test("sends one file, whatever its name, for the voice chosen, once its rights a
     prompt: "",
     original: "yes",
   });
+});
+
+test("starts the next voice from an empty form, its rights not yet confirmed", async () => {
+  offer();
+  await userEvent.selectOptions(field("Voice"), "narrator");
+  await userEvent.upload(field("Sample (MP3)"), mp3());
+  await agree();
+  await userEvent.click(button("Send"));
+  const another = await screen.findByRole("button", { name: "Send another voice" });
+  expect(document.activeElement).toBe(another);
+  await userEvent.click(another);
+  expect(field("Voice").value).toBe("");
+  await userEvent.selectOptions(field("Voice"), "orc-male-shady");
+  expect(field("Sample (MP3)").files).toHaveLength(0);
+  await userEvent.upload(field("Sample (MP3)"), mp3());
+  expect(button("Send").disabled).toBe(true);
 });
 
 test("keeps a link that is not ElevenLabs' on the page", async () => {
@@ -102,7 +105,9 @@ test("lists a zip's voices and what it leaves out, and retries only what failed"
   answer = () => Response.json({ ok: true });
   await waitFor(() => expect(button("Send").disabled).toBe(false));
   await userEvent.click(button("Send"));
-  expect(await screen.findByText("Everything is sent. Thank you!")).toBeTruthy();
+  expect(await screen.findByText("Sent. Thank you!")).toBeTruthy();
+  expect(screen.getByText("narrator")).toBeTruthy();
+  expect(screen.getByText("orc-male-shady")).toBeTruthy();
   expect(sent.slice(2).map(({ body }) => body.get("voice"))).toEqual(["narrator"]);
 });
 

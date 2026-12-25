@@ -3217,7 +3217,6 @@ const zhCN: Dictionary = {
       title: "提供你自己的声音",
       lede: "你设计的声音比我们的更适合某个角色？给我们发一段样本吧。该语言的维护者会听每一段。",
       start: "发送声音",
-      close: "关闭",
       signIn: "登录后发送声音",
       one: "一个声音",
       many: "多个声音",
@@ -3246,7 +3245,8 @@ const zhCN: Dictionary = {
       send: "发送",
       sending: "正在发送：第 {done} 个，共 {total} 个",
       sent: "已发送",
-      allSent: "全部已发送。谢谢！",
+      allSent: "已发送。谢谢！",
+      another: "再发送一个声音",
     },
   },
 };

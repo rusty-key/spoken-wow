@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, Copy, Loader2, LogIn, Send, Upload, X } from "lucide-react";
+import { Check, ChevronRight, Copy, Loader2, LogIn, Plus, Send, X } from "lucide-react";
 import { useId, useState } from "react";
 
 import Link from "@/components/LocaleLink";
@@ -10,7 +10,6 @@ import { send } from "@/components/voice-design/context";
 import { withLang, type Lang } from "@/lib/lang";
 import { zipEntries } from "@/lib/pack-import/pack";
 import { fill } from "@/lib/site-text/format";
-import { cn } from "@/lib/utils";
 import { matchOffers, MAX_OFFER_BYTES, MAX_OFFER_PROMPT, offerLink, type Refusal } from "@/lib/voice-offers/rules";
 
 type Mode = "one" | "many";
@@ -31,7 +30,6 @@ const row = (slot: string, file: string, read: Row["read"]): Row => ({ slot, fil
 export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voices: string[]; signedIn: boolean }) {
   const t = useUiText().listen.offer;
   const id = useId();
-  const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("one");
   const [rows, setRows] = useState<Row[]>([]);
   const [slot, setSlot] = useState("");
@@ -62,10 +60,10 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
     take([]);
   }
 
-  /** A file not sent yet moves to the voice chosen; after a send, the next voice starts empty. */
+  /** The file already chosen moves to the new voice; a refused one is cleared with its error. */
   function chooseSlot(next: string) {
     setSlot(next);
-    if (next && rows[0]?.state === "ready") return setRows(rows.map((row) => ({ ...row, slot: next, error: null })));
+    if (next && rows.length > 0) return setRows(rows.map((row) => ({ ...row, slot: next, error: null })));
     take([]);
     setFileField((n) => n + 1);
   }
@@ -122,6 +120,13 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
     setProgress(null);
   }
 
+  function another() {
+    take([]);
+    setSlot("");
+    // The next voice needs its own word that it is original.
+    setOriginal(false);
+  }
+
   async function copyNames() {
     try {
       await navigator.clipboard.writeText(voices.join("\n"));
@@ -133,8 +138,8 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
     }
   }
 
-  const unsent = rows.filter((row) => row.state !== "sent").length;
   const busy = progress !== null;
+  const done = rows.length > 0 && rows.every((row) => row.state === "sent");
 
   const details = (row: Row) =>
     row.state === "sent" ? (
@@ -177,156 +182,160 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
       </p>
     ) : null;
 
-  return (
-    <section className="ls-offer" aria-labelledby={`${id}-title`}>
-      <div className="ls-offer-head">
-        <div className="ls-offer-pitch">
-          <h2 id={`${id}-title`}>{t.title}</h2>
-          <p>{t.lede}</p>
-        </div>
-        {!signedIn ? (
-          <Link href="/login" className="bs-btn bs-btn-primary ls-offer-cta">
-            <LogIn size={16} aria-hidden="true" />
-            {t.signIn}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            className={cn("bs-btn ls-offer-cta", !open && "bs-btn-primary")}
-            aria-expanded={open}
-            aria-controls={`${id}-form`}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? <X size={16} aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
-            {open ? t.close : t.start}
-          </button>
-        )}
+  const leftOut =
+    refused.length > 0 ? (
+      <div>
+        <p>{t.refusedTitle}</p>
+        <ul className="ls-offer-refused">
+          {refused.map(({ path, reason: why }) => (
+            <li key={path}>
+              <X size={13} aria-hidden="true" />
+              <span>
+                <code>{path}</code>: {reason[why]}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      {signedIn ? (
-        // Hidden rather than removed, so closing the form keeps what was filled in.
-        <div id={`${id}-form`} className="ls-offer-body" hidden={!open}>
-          <div className="bs-chips" role="group" aria-label={t.title}>
-            {(["one", "many"] as const).map((value) => (
-              <button key={value} type="button" className="bs-chip" aria-pressed={mode === value} disabled={busy} onClick={() => chooseMode(value)}>
-                {value === "one" ? t.one : t.many}
-              </button>
+    ) : null;
+
+  if (!signedIn) {
+    return (
+      <Link href="/login" className="bs-btn bs-btn-primary ls-offer-cta">
+        <LogIn size={16} aria-hidden="true" />
+        {t.signIn}
+      </Link>
+    );
+  }
+
+  if (done) {
+    return (
+      <div className="ls-offer-form">
+        <div id={`${id}-done`}>
+          <h2 className="ls-offer-done">{t.allSent}</h2>
+          <ul className="ls-offer-voices">
+            {rows.map(({ slot }) => (
+              <li key={slot} className="ls-offer-sent">
+                <Check size={14} aria-hidden="true" />
+                {slot}
+              </li>
             ))}
-          </div>
-
-          {mode === "one" ? (
-            <div className="ls-offer-fields">
-              <label htmlFor={`${id}-voice`}>{t.voice}</label>
-              <select
-                id={`${id}-voice`}
-                className="ls-note"
-                value={slot}
-                disabled={busy}
-                onChange={(event) => chooseSlot(event.target.value)}
-              >
-                <option value="">{t.chooseVoice}</option>
-                {voices.map((voice) => (
-                  <option key={voice} value={voice}>
-                    {voice}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor={`${id}-file`}>{t.file}</label>
-              <input
-                key={fileField}
-                id={`${id}-file`}
-                type="file"
-                accept=".mp3,audio/mpeg"
-                disabled={busy || !slot}
-                onChange={(event) => chooseFile(event.target.files?.[0])}
-              />
-            </div>
-          ) : (
-            <>
-              <p>{t.zipHelp}</p>
-              <div className="ls-offer-actions">
-                <button type="button" className="bs-btn" onClick={() => void copyNames()}>
-                  {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                  {copied ? t.copied : t.copyNames}
-                </button>
-                <details className="ls-offer-names">
-                  <summary>
-                    <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />
-                    {t.showNames}
-                  </summary>
-                  <pre>{voices.join("\n")}</pre>
-                </details>
-              </div>
-              <div className="ls-offer-fields">
-                <label htmlFor={`${id}-zip`}>{t.zip}</label>
-                <input
-                  id={`${id}-zip`}
-                  type="file"
-                  accept=".zip,application/zip"
-                  disabled={busy}
-                  onChange={(event) => void chooseZip(event.target.files?.[0])}
-                />
-              </div>
-            </>
-          )}
-
-          {error ? (
-            <p className="ls-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          {refused.length > 0 ? (
-            <div>
-              <p>{t.refusedTitle}</p>
-              <ul className="ls-offer-refused">
-                {refused.map(({ path, reason: why }) => (
-                  <li key={path}>
-                    <X size={13} aria-hidden="true" />
-                    <span>
-                      <code>{path}</code>: {reason[why]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {rows.length > 0 ? (
-            <>
-              {unsent > 0 ? <p className="vd-muted">{t.linkHelp}</p> : null}
-              <ul className="ls-offer-rows">
-                {rows.map((row) => (
-                  <li key={row.slot} className="ls-offer-row">
-                    <div>
-                      <strong>{row.slot}</strong>
-                      <p className="vd-muted">{row.file}</p>
-                    </div>
-                    <div className="ls-offer-details">
-                      {details(row)}
-                      {problem(row)}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {unsent > 0 ? (
-                <>
-                  <label className="ls-follow-check">
-                    <Checkbox checked={original} disabled={busy} onCheckedChange={(on) => setOriginal(on === true)} />
-                    <span>{t.original}</span>
-                  </label>
-                  <p className="vd-muted">{t.privacy}</p>
-                  <button type="button" className="bs-btn bs-btn-primary" disabled={busy || !original} onClick={() => void sendAll()}>
-                    {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Send size={14} aria-hidden="true" />}
-                    {progress ? fill(t.sending, progress) : t.send}
-                  </button>
-                </>
-              ) : (
-                <p role="status">{t.allSent}</p>
-              )}
-            </>
-          ) : null}
+          </ul>
         </div>
+        {leftOut}
+        {/* The Send button is gone, so focus lands here and a screen reader reads what was sent. */}
+        <button type="button" className="bs-btn bs-btn-primary" autoFocus aria-describedby={`${id}-done`} onClick={another}>
+          <Plus size={14} aria-hidden="true" />
+          {t.another}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ls-offer-form">
+      <div className="bs-chips" role="group" aria-label={t.title}>
+        {(["one", "many"] as const).map((value) => (
+          <button key={value} type="button" className="bs-chip" aria-pressed={mode === value} disabled={busy} onClick={() => chooseMode(value)}>
+            {value === "one" ? t.one : t.many}
+          </button>
+        ))}
+      </div>
+
+      {mode === "one" ? (
+        <div className="ls-offer-fields">
+          <label htmlFor={`${id}-voice`}>{t.voice}</label>
+          <select
+            id={`${id}-voice`}
+            className="ls-note"
+            value={slot}
+            disabled={busy}
+            onChange={(event) => chooseSlot(event.target.value)}
+          >
+            <option value="">{t.chooseVoice}</option>
+            {voices.map((voice) => (
+              <option key={voice} value={voice}>
+                {voice}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`${id}-file`}>{t.file}</label>
+          <input
+            key={fileField}
+            id={`${id}-file`}
+            type="file"
+            accept=".mp3,audio/mpeg"
+            disabled={busy || !slot}
+            onChange={(event) => chooseFile(event.target.files?.[0])}
+          />
+        </div>
+      ) : (
+        <>
+          <p>{t.zipHelp}</p>
+          <div className="ls-offer-actions">
+            <button type="button" className="bs-btn" onClick={() => void copyNames()}>
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              {copied ? t.copied : t.copyNames}
+            </button>
+            <details className="ls-offer-names">
+              <summary>
+                <ChevronRight className="vd-chevron" size={14} aria-hidden="true" />
+                {t.showNames} ({voices.length})
+              </summary>
+              <pre tabIndex={0} role="region" aria-label={t.showNames}>
+                {voices.join("\n")}
+              </pre>
+            </details>
+          </div>
+          <div className="ls-offer-fields">
+            <label htmlFor={`${id}-zip`}>{t.zip}</label>
+            <input
+              id={`${id}-zip`}
+              type="file"
+              accept=".zip,application/zip"
+              disabled={busy}
+              onChange={(event) => void chooseZip(event.target.files?.[0])}
+            />
+          </div>
+        </>
+      )}
+
+      {error ? (
+        <p className="ls-error" role="alert">
+          {error}
+        </p>
       ) : null}
-    </section>
+
+      {leftOut}
+
+      {rows.length > 0 ? (
+        <>
+          <p className="vd-muted">{t.linkHelp}</p>
+          <ul className="ls-offer-rows">
+            {rows.map((row) => (
+              <li key={row.slot} className="ls-offer-row">
+                <div>
+                  <strong>{row.slot}</strong>
+                  <p className="vd-muted">{row.file}</p>
+                </div>
+                <div className="ls-offer-details">
+                  {details(row)}
+                  {problem(row)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <label className="ls-follow-check">
+            <Checkbox checked={original} disabled={busy} onCheckedChange={(on) => setOriginal(on === true)} />
+            <span>{t.original}</span>
+          </label>
+          <p className="vd-muted">{t.privacy}</p>
+          <button type="button" className="bs-btn bs-btn-primary" disabled={busy || !original} onClick={() => void sendAll()}>
+            {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Send size={14} aria-hidden="true" />}
+            {progress ? fill(t.sending, progress) : t.send}
+          </button>
+        </>
+      ) : null}
+    </div>
   );
 }
