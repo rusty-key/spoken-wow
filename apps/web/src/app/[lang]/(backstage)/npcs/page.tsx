@@ -6,12 +6,12 @@ import NpcEditor from "@/components/NpcEditor";
 import { LinkTabs } from "@/components/StatusTabs";
 import TypesEditor from "@/components/TypesEditor";
 import { Contained, Wide } from "@/components/Width";
-import { clientOf } from "@/lib/contributions/client";
 import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
-import { gameClientFilter, matchesClient } from "@/lib/contributions/client";
+import { gameClientFilter, matchesClients, type ClientFamily } from "@/lib/contributions/client";
+import { listNpcClients } from "@/lib/npc/clients";
 import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { countBodySuggestions, listBodySuggestions } from "@/lib/npc/suggestions";
@@ -62,11 +62,12 @@ export default async function Page({
   const tab = admin && (asked === "types" || asked === "review") ? asked : "npcs";
   const npcs = tab === "npcs";
   const game = await gameOf(lang);
-  const [t, roster, resolutions, bodies, languageDirections, suggestions, counted] = await Promise.all([
+  const [t, roster, resolutions, clients, bodies, languageDirections, suggestions, counted] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     // English names are only read to match a search against.
     npcs ? listResolutions(game, lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
+    npcs ? listNpcClients(game) : new Map<string, ClientFamily[]>(),
     npcs ? listBodies(game) : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
     tab === "review" ? listBodySuggestions(game) : [],
@@ -77,7 +78,7 @@ export default async function Page({
     const summary = summaryFromResolution(row, roster);
     return {
     ...summary,
-    client: row.build ? clientOf(row.build).family : null,
+    clients: clients.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     bodies: bodies.get(resolutionKey(row.npcKind, row.npcId)) ?? [],
     direction: row.direction ?? null,
     languageDirection: languageDirections.get(resolutionKey(row.npcKind, row.npcId)) ?? null,
@@ -90,7 +91,7 @@ export default async function Page({
   const read = filtersOf(param, defaultName);
   const filters = { ...read, client: gameClientFilter(game, read.client) };
   const view = pageOfNpcs(all, roster, filters);
-  const inBin = all.filter((row) => matchesClient(row.client, filters.client));
+  const inBin = all.filter((row) => matchesClients(row.clients, filters.client));
   // Decided over every NPC, not the page shown, so the column does not come and go with paging.
   const anyDirection = all.some((row) => row.direction);
 

@@ -5,7 +5,7 @@
  */
 import { pageOf } from "../contributions/query";
 import { flavorOptionsFor } from "../contributions/speaker";
-import { clientFilterOf, matchesClient, type ClientFamily, type ClientFilter } from "../contributions/client";
+import { clientFilterOf, matchesClients, type ClientFamily, type ClientFilter } from "../contributions/client";
 import type { NpcSummary } from "../contributions/triage";
 import type { Roster } from "../voices/roster";
 import { isProvenance, type Provenance } from "./npc";
@@ -14,8 +14,8 @@ import type { NpcBodyAnswer } from "./store";
 export const PAGE_SIZE = 100;
 
 export type NpcRow = NpcSummary & {
-  /** The client family whose guess filed it; null for one only the extract names. */
-  client: ClientFamily | null;
+  /** Empty when nothing says which clients it is in. */
+  clients: readonly ClientFamily[];
   bodies: NpcBodyAnswer[];
   direction: string | null;
   /** The page language's own direction. */
@@ -157,7 +157,7 @@ export function pageOfNpcs(
 ): { rows: NpcRow[]; total: number; page: number; pages: number } {
   const needle = filters.query.trim().toLowerCase();
   const matching = rows
-    .filter((npc) => matchesClient(npc.client, filters.client))
+    .filter((npc) => matchesClients(npc.clients, filters.client))
     .filter((npc) => matchesQuery(npc, needle))
     .filter((npc) => filters.name === "all" || npc.nameState === filters.name)
     .filter((npc) => !filters.provenance || npc.provenance === filters.provenance)

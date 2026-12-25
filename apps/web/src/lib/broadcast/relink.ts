@@ -203,11 +203,11 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
     await client.query(
       `insert into ${tableOf(game, "quest_line_speaker")}
          ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender",
-          "flavor", "voice", "contributionId")
+          "flavor", "voice", "contributionId", "addedBy")
        select $1, s."variant", s."lang",
               (select coalesce(max(o."ord"), 0) from ${tableOf(game, "quest_line_speaker")} o where o."lang" = s."lang")
                 + row_number() over (partition by s."lang" order by s."ord"),
-              s."npcType", s."npcId", s."npcName", s."race", s."gender", s."flavor", s."voice", s."contributionId"
+              s."npcType", s."npcId", s."npcName", s."race", s."gender", s."flavor", s."voice", s."contributionId", s."addedBy"
          from ${tableOf(game, "quest_line_speaker")} s
         where s."lineId" = $2 and s."lang" = any($3::text[])
           and not exists (select 1 from ${tableOf(game, "quest_line_speaker")} t where t."lineId" = $1 and t."lang" = s."lang")`,

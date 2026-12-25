@@ -33,6 +33,7 @@ afterEach(async () => {
   admin = false;
   recordActivity.mockClear();
   await db().query(`delete from "contribution" where "ip" = $1`, [ip]);
+  await db().query(`delete from "npc_client" where "npcId" = 12345`);
 });
 
 afterAll(async () => {
@@ -41,8 +42,8 @@ afterAll(async () => {
 
 async function kindless(locale: string): Promise<number> {
   const { rows } = await db().query<{ id: number }>(
-    `insert into "contribution" ("source", "key", "locale", "meta", "raw", "dedup", "text", "ip")
-     values ('quests', 'q:1:accept', $2, '{"npc": "12345"}', 'raw', $3, 'Words.', $1) returning "id"`,
+    `insert into "contribution" ("source", "key", "locale", "build", "meta", "raw", "dedup", "text", "ip")
+     values ('quests', 'q:1:accept', $2, '1.60.1/70938', '{"npc": "12345"}', 'raw', $3, 'Words.', $1) returning "id"`,
     [ip, locale, `${ip}-${locale}`],
   );
   return rows[0].id;
@@ -64,6 +65,8 @@ describe("POST /api/contributions/kind", () => {
     expect(response.status).toBe(200);
     const { rows } = await db().query(`select "npcKind" from "contribution" where "id" = $1`, [id]);
     expect(rows[0].npcKind).toBe("creature");
+    const { rows: clients } = await db().query(`select "npcKind", "version" from "npc_client" where "npcId" = 12345`);
+    expect(clients).toContainEqual({ npcKind: "creature", version: "1.60.1" });
     expect(recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: "contribution.edited",

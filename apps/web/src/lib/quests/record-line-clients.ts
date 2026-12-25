@@ -3,15 +3,12 @@
  * intake for every line, because most of what arrives is a line the corpus has, which is dropped,
  * and a copy of a waiting contribution only raises its count.
  */
-import { clientOf } from "@/lib/contributions/client";
+import { reportedVersion } from "@/lib/contributions/client";
 import type { Submission } from "@/lib/contributions/contributions";
 import { questIdOf, type LineState } from "@/lib/contributions/known";
 import { lineClientSubject } from "@/lib/contributions/naming";
 import { db } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
-
-/** Intake is public, and a made-up version would be a row for good. */
-const VERSION = /^\d(\.\d{1,3}){2}$/;
 
 /** Null for a greeting the corpus lacks, whose id is not known until it is accepted. */
 function subjectOf(submission: Submission, state: LineState | undefined): string | null {
@@ -32,8 +29,8 @@ export async function recordLineClients(
   const seen = new Map<string, { subject: string; version: string }>();
   for (const [index, submission] of submissions.entries()) {
     const subject = subjectOf(submission, states[index]);
-    const { version } = clientOf(submission.build);
-    if (subject && version && VERSION.test(version)) seen.set(`${subject}|${version}`, { subject, version });
+    const version = reportedVersion(submission.build);
+    if (subject && version) seen.set(`${subject}|${version}`, { subject, version });
   }
   if (seen.size === 0) return;
   // Sorted because two players' files hold the same quests in different orders, and would deadlock.

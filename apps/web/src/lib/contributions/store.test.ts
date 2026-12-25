@@ -204,7 +204,7 @@ describe("fillContributionNpcs", () => {
   it("fills a row with no NPC without counting the resend", async () => {
     await createContribution("classic", submission({ meta: {}, raw: "first" }));
     const filled = await fillContributionNpcs("classic", [
-      { dedup: `${dedup}-one`, meta: { npc: "12345 X", kind: "creature" }, raw: "second" },
+      { dedup: `${dedup}-one`, build: "", meta: { npc: "12345 X", kind: "creature" }, raw: "second" },
     ]);
     expect(filled).toEqual([`${dedup}-one`]);
     const [row] = ours(await listContributions("classic", "new"));
@@ -217,9 +217,9 @@ describe("fillContributionNpcs", () => {
     await createContribution("classic", submission());
     await createContribution("classic", submission({ meta: {}, text: "Kill six.", dedup: `${dedup}-two` }));
     const filled = await fillContributionNpcs("classic", [
-      { dedup: `${dedup}-one`, meta: { npc: "999 Y" }, raw: "x" },
-      { dedup: `${dedup}-two`, meta: { npc: "999 Y" }, raw: "x" },
-      { dedup: `${dedup}-none`, meta: { npc: "1 Z" }, raw: "x" },
+      { dedup: `${dedup}-one`, build: "", meta: { npc: "999 Y" }, raw: "x" },
+      { dedup: `${dedup}-two`, build: "", meta: { npc: "999 Y" }, raw: "x" },
+      { dedup: `${dedup}-none`, build: "", meta: { npc: "1 Z" }, raw: "x" },
     ]);
     expect(filled).toEqual([`${dedup}-two`]);
     const rows = ours(await listContributions("classic", "new"));

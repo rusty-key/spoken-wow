@@ -1484,6 +1484,11 @@ with a moderator answer from the file, and lists every answer it kept over a dif
 A dump answer that knows only the creature's model (`model-77`) fills an NPC nobody answered
 and updates its own kind, and leaves every other answer, a player's client included: a race
 somebody named says more than a model, and replacing it would take the NPC's voice away.
+**An NPC can be in several clients,** and `/npcs` lists it under each. What the Classic extract has is
+in Era and Forever. An NPC is also in every client a player has sent it from, which intake records in
+`npc_client` (migration 0181, `lib/npc/clients.ts`) whether or not the corpus already has the line. The
+Wowhead import counts there as Era and Forever (`seeded`), unless players sent the NPC only from other
+clients. `npc.build` is only the client of the report that last answered who the NPC is.
 Names are per language, in `entity_name`. On `/npcs` an admin, or a text maintainer of the page's
 language, renames an NPC in that language, English included, and the page shows each NPC's name in
 it where it has one. A name from another language is marked with that language, and Keep makes it
