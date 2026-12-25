@@ -1,6 +1,6 @@
 # Games
 
-Design, 2026-12-25. Step 1 is built; the rest is planned.
+Design, 2026-12-25. Steps 1 and 3 are built; the rest is planned.
 
 ## Why
 
@@ -40,7 +40,8 @@ copy, because its rows belong to a team and a team to a game.
 
 Classic's tables stay in the `public` schema. Retail's go in a `retail` schema of the same database,
 with the same shapes. Both draw row ids from the same sequences, so a merge never renumbers a
-contribution. Line ids keep the frozen formats in `AGENTS.md`.
+contribution. A migration that changes one game's table changes the other's too, and
+`lib/tables.schema.test.ts` fails when it does not. Line ids keep the frozen formats in `AGENTS.md`.
 
 ## How a request knows its game
 
@@ -64,7 +65,8 @@ catalogue query took 1.3 to 1.6 s instead of 0.2 to 0.3 s, and sorting it 186 ms
 Separate tables keep Classic's catalogue and its rebuilds at today's size. One process still shares
 its memory, so **before Retail's text is imported**:
 
-- a catalogue nobody has read for a while is dropped, with a cap per worker;
+- a catalogue nobody has read for an hour is dropped, and a worker keeps at most 16 of a kind
+  (`lib/memo.ts`);
 - the droplet moves to 8 GB and 4 vCPUs, by a resize of CPU and RAM only, since a larger disk cannot
   be undone.
 

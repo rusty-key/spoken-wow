@@ -22,6 +22,9 @@ import { isSettled, RELEASE_SECTIONS, UNSETTLED_STATES, type ReleaseSection, typ
 import { insertRun, type ReleaseRun } from "@/lib/releases/store";
 import { syncActive } from "@/lib/releases/sync";
 
+import { GAMES } from "@/lib/game";
+import { isGameTable, tableOf } from "@/lib/tables";
+
 import { TeamError } from "./admin";
 import { membersOf } from "./members";
 import { forgetTeams, TEAM_ORDER, type TeamId } from "./store";
@@ -50,6 +53,11 @@ export const DELETED = [
 ] as const;
 
 export type DeletedTable = (typeof DELETED)[number];
+
+/** DELETED as SQL names. A table each game has its own copy of is there once per game. */
+export const DELETED_FROM: readonly string[] = DELETED.flatMap((table) =>
+  isGameTable(table) ? GAMES.map((game) => tableOf(game, table)) : [`"${table}"`],
+);
 
 /** A pack of the team players can install: its newest release of the pack, not delisted since. */
 export type LivePack = { lang: Lang; section: ReleaseSection; version: string | null };
@@ -339,7 +347,7 @@ export async function finishDeletion(client: PoolClient, team: TeamId, actorId: 
   );
   await client.query(`update "report" set "teamId" = null where "teamId" = $1 and "queue" = 'audio'`, [team]);
   await client.query(`update "release_run" set "promotes" = null where "teamId" = $1`, [team]);
-  for (const table of DELETED) await client.query(`delete from "${table}" where "teamId" = $1`, [team]);
+  for (const table of DELETED_FROM) await client.query(`delete from ${table} where "teamId" = $1`, [team]);
   // team_member, team_language and invite cascade; an approved request forgets the team.
   await client.query(`delete from "team" where "id" = $1`, [team]);
   const hidden: Lang[] = [];

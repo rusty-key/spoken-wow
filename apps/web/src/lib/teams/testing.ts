@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 
-import { DELETED } from "./delete";
+import { DELETED_FROM } from "./delete";
 import { forgetTeams, type TeamId } from "./store";
 
 let fixtures: Pool | undefined;
@@ -162,7 +162,7 @@ export async function runningJob(lang: Lang, team: TeamId): Promise<{ cleanup: (
 
 /** The team with every row under it, as a deletion takes them, and its reports. */
 export async function dropTeam(team: TeamId): Promise<void> {
-  for (const table of [...DELETED, "report"]) await asSystem.query(`delete from "${table}" where "teamId" = $1`, [team]);
+  for (const table of [...DELETED_FROM, `"report"`]) await asSystem.query(`delete from ${table} where "teamId" = $1`, [team]);
   await asSystem.query(`delete from "team" where "id" = $1`, [team]);
   // A language it shared is one team's again: the memo would still have the caller in no team there.
   forgetTeams();
