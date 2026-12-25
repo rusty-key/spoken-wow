@@ -15,9 +15,12 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
   },
+  notFound: () => {
+    throw new Error("not found");
+  },
 }));
 
-const { backstageDenied, requireBackstage } = await import("./backstage");
+const { backstageDenied, featureDenied, requireBackstage, requireFeature } = await import("./backstage");
 
 beforeEach(() => {
   session = null;
@@ -53,5 +56,17 @@ describe("requireBackstage", () => {
     await expect(requireBackstage("enUS")).rejects.toThrow("redirect /profile");
     grants = [{ lang: "enUS", capability: "edit" }];
     await expect(requireBackstage("enUS")).resolves.toBeUndefined();
+  });
+});
+
+describe("an unreleased feature", () => {
+  it("is refused to a maintainer and open to a site admin", async () => {
+    session = { user: { id: "u", role: "member" } };
+    grants = [{ lang: "enUS", capability: "admin" }];
+    expect((await featureDenied("barks"))?.status).toBe(403);
+    await expect(requireFeature("barks")).rejects.toThrow("not found");
+    session = { user: { id: "u", role: "admin" } };
+    expect(await featureDenied("barks")).toBeNull();
+    await expect(requireFeature("barks")).resolves.toBeUndefined();
   });
 });
