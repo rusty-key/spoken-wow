@@ -153,8 +153,10 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
       if (claimed.reclaimed) console.warn(`infill: variant ${claimed.id} was left unfinished, and may be paid for twice`);
       try {
         const take = await infillTake(claimed.file);
-        // Back in line, where the next claim drops it: its take is no longer the live one.
-        if (!take || take.version !== claimed.takeVersion) return await store.releaseVariant(run.teamId, claimed.id, null);
+        // Failed, not put back in line: with the same audio still live it would be claimed again at once, for ever.
+        if (!take || take.version !== claimed.takeVersion) {
+          return await store.failVariant(run.teamId, claimed.id, "The line or its take changed. Measure again.");
+        }
         const answer = await make(take, claimed.phrase, claimed, { apiKey });
         if (answer.ok) return await store.saveMade(run.teamId, claimed.id, answer.made);
         const { kind, message } = answer.failure;
