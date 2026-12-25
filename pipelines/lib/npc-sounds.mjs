@@ -1,9 +1,7 @@
-// The game's own NPC voice clips (greeting, farewell, pissed) as file ids, per NPCSounds row, from
-// Forever's tables. A pack that voices these moments mutes the game's files from this list, so a
-// file left off it plays the game's voice beside ours.
+// The game's NPC voice clips as file ids, per NPCSounds row. A pack that voices these moments mutes
+// the files listed here, so one left off plays the game's voice beside ours.
 //
-// A shopkeeper's row has its own greeting kit, the plain greetings plus the shop lines, so a set
-// here is a row, not a voice.
+// Two rows can share a voice: a shopkeeper's has the plain greetings plus the shop lines.
 //
 //   node pipelines/lib/npc-sounds.mjs          (make npc-sounds)
 //   node pipelines/lib/npc-sounds.mjs --check  fails if the client's tables would change the file

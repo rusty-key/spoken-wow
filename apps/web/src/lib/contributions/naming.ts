@@ -25,7 +25,7 @@ export function barkType(race: string, gender: string, flavor: string | null): s
   return [race, gender, flavor].filter(Boolean).join("-");
 }
 
-/** A bark's id, e.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
+/** E.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
 export function barkLineId(gameFile: number, race: string, gender: string, flavor: string | null): string {
   return `n:${gameFile}:${barkType(race, gender, flavor)}`;
 }
@@ -43,15 +43,12 @@ export function parseBarkLineId(lineId: string): BarkKey | null {
   return match ? { gameFile: Number(match[1]), race: match[2], gender: match[3], flavor: match[4] ?? null } : null;
 }
 
-/**
- * barkLineId in SQL, for a query that has to name a bark by its npc_bark row (`alias`). The
- * same format, held to it by lib/barks/catalogue.test.ts.
- */
+/** barkLineId in SQL; `alias` is an npc_bark row. The two formats must match. */
 export function barkLineIdSql(alias: string): string {
   return `'n:' || ${alias}."gameFile" || ':' || concat_ws('-', ${alias}."race", ${alias}."gender", ${alias}."flavor")`;
 }
 
-/** A bark's file, named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
+/** Named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
 export function barkFileName(gameFile: number, voice: string): string {
   return `n${gameFile}-${voice}`;
 }

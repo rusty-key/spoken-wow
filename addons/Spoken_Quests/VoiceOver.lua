@@ -663,8 +663,7 @@ local defaults = {
             -- On, the NPC's own greeting is heard and what Spoken reads waits for it
             -- (GreetingFirst.lua); off, Silence NPC Voices cuts it where a pack has one.
             GreetingFirst = false,
-            -- On, the game's NPC greetings are muted and ours play. Off until the player says so:
-            -- it replaces the game's own voices.
+            -- Off until the player says so: it mutes the game's own NPC greetings.
             Barks = false,
             -- Off, no quest dialog, greeting or gossip reads itself: nothing plays until
             -- the Play button on the window is pressed (UI/DialogPlayButton.lua) or

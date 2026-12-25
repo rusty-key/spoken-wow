@@ -414,7 +414,7 @@ export async function sectionContext(
   source: "places" | "bosses" | "quests",
   lang: Lang,
   seesMadeBy: boolean,
-  // One folder of the section's files and the line ids that own them: the barks of quests.
+  // One folder of the section's files and the line ids that own them.
   only?: { folder: string; lineIdPrefix: string },
 ): Promise<SearchContext> {
   const [takeRows, reportRows, dirt] = await Promise.all([

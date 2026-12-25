@@ -269,9 +269,8 @@ descriptions-published: ## Record the current descriptions as pasted into the si
 dungeons: ## Rebuild addons/Spoken/Data/Dungeons.lua from pipelines/lib/dungeons.json and the client's Map table
 	@node pipelines/lib/dungeons.mjs
 
-# Every NPC's own greeting, farewell and pissed clips, as file ids, from Forever's NPCSounds and
-# SoundKitEntry tables. A pack that voices those moments mutes the game's clips from this list, and
-# a file missing from it plays the game's voice beside ours. Run it when the Forever pin moves.
+# The game clips a pack mutes when it voices greetings, farewells and pissed lines. A file missing
+# from the list plays the game's voice beside ours, so run it when the Forever pin moves.
 npc-sounds: ## Rebuild pipelines/quests/voice/npc-sounds.json from the client's NPC voice tables
 	@node pipelines/lib/npc-sounds.mjs
 

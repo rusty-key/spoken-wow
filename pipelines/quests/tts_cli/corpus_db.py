@@ -1319,7 +1319,7 @@ def _add_npc_types(cur, display_rows) -> int:
     npcs = cur.fetchall()
     defaults = fallback_flavors([(body_name(race, gender), flavor)
                                  for _, race, gender, flavor, _ in npcs if race and gender])
-    # A player's sighting leaves a client row with no race (apps/web/src/lib/quests/sightings.ts).
+    # A player's sighting leaves a client row with no race.
     answered = {npc_id for npc_id, race, _, _, provenance in npcs if race or provenance != "client"}
     rows = npc_types(display_rows, answered, defaults)
     # rowcount would count the last page only, or the select above when nothing is new.
@@ -1365,10 +1365,10 @@ DEFAULT_BARKS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspat
 
 
 def read_barks(cur) -> dict:
-    """What the Gossip pack's bark tables are built from (tts_cli/bark_tables.py): English's
-    current barks of every type a set wants, with the voice that reads each; the game's sets, each
-    with the type it is read by ('derived' where its creatures named it, not the game); every
-    creature's type and set; and each race-gender's default flavor for the creatures that have none."""
+    """English's current barks of every type a set wants, with the voice that reads each; the game's
+    sets, each with the type it is read by ('derived' where its creatures named it, not the game);
+    every creature's type and set; and each race-gender's default flavor for the creatures that have
+    none."""
     from tts_cli.naming import bark_type
 
     cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind", b."text",

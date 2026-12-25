@@ -93,8 +93,7 @@ local function FooterCheck(page, frame, y, label, tip, write)
     return check
 end
 
--- On/off settings other addons have the player asked about once (Spoken:SuggestOption), in the
--- welcome window or in one of their own.
+-- On/off settings of other addons the player is asked about once.
 OptionOffer = { byId = {}, order = {} }
 
 -- Past the welcome window's own wait and the narrator offer's, so those open first.
@@ -110,8 +109,7 @@ local function MarkAsked(id)
     Addon.db.global.SuggestedOptions[id] = true
 end
 
--- A window in the settings' frame, named `name`: dragged, closing on Escape and running `onHide`
--- as it closes.
+-- `name` is the frame's global name, which is what lets Escape close it.
 local function Dialog(owner, name, width, onHide)
     local frame = Window(name)
     owner.frame = frame
@@ -142,8 +140,7 @@ local function Dialog(owner, name, width, onHide)
     return frame
 end
 
--- The window's shell, in `owner`: the frame named `name`, closing on Escape and running `onHide` as it
--- closes, and the settings-page layout scrolling inside it. A window is put on screen with Resize.
+-- A dialog with the settings-page layout scrolling inside it, put on screen with Resize.
 local function Shell(owner, name, onHide)
     local frame = Dialog(owner, name, WIDTH, onHide)
 
@@ -392,7 +389,6 @@ function OptionOffer:Gather(delay)
     C_Timer.After(delay, function() self:AskPending() end)
 end
 
---- The first offer the player can still be asked, once nothing else is asking.
 function OptionOffer:AskPending()
     self.gathering = nil
     if not Addon.db then return end

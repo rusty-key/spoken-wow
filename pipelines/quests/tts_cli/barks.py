@@ -1,9 +1,8 @@
 """NPC barks: the game's greeting, farewell and pissed clips per NPC type, and our text for them.
 
-Inputs are voice/npc-sounds.json (make npc-sounds: every NPCSounds row's clips by kind, and the
-type that reads the row) and a transcript of the clips by file id, made locally from the game's
-audio, which never enters the repo or the database. corpus_db.import_barks writes both, and the
-database writes the barks each type wants (npc_bark_fill, migration 0172).
+Inputs are voice/npc-sounds.json and a transcript of the clips by file id, made locally from the
+game's audio, which never enters the repo or the database. The database writes the barks each type
+wants from them (npc_bark_fill).
 """
 from __future__ import annotations
 
