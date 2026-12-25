@@ -8,10 +8,10 @@ import { keepDesignAudio } from "@/lib/voice-design/audio";
 import { lineTake } from "@/lib/voice-design/sources";
 import { transcribe, type FishOptions } from "@/lib/voices/fish";
 
-import { decode, encodeFlac, encodeMp3, framesOf, patch, RATE, silencesOf, wavOf } from "./audio";
+import { decode, encodeFlac, encodeMp3, framesOf, patch, RATE, silencesOf, startsOf, wavOf } from "./audio";
 import { planPhrases, type Phrase, type Plan, type Replaced } from "./phrases";
 import type { InfillTake } from "./store";
-import { editsFor, placeholdersOf, spanOf, transcriptWith, wordsOf, type Edit, type Placeholder, type Reader, type Span } from "./words";
+import { editsFor, joinAdjacent, placeholdersOf, spanOf, transcriptWith, wordsOf, type Edit, type Placeholder, type Reader, type Span } from "./words";
 
 /** Every request for one variant. A stuck one would hold its place in the key's limit. */
 const DEADLINE_MS = 90_000;
@@ -31,11 +31,11 @@ export type Made = {
 };
 
 /** The words of a take each placeholder can change: "a traveler" can become "an orc". */
-function replacedIn(shown: string, placeholders: readonly Placeholder[], times: readonly number[], silences: [number, number][], duration: number): Replaced[] {
+function replacedIn(shown: string, placeholders: readonly Placeholder[], times: readonly number[], starts: readonly number[], silences: [number, number][], duration: number): Replaced[] {
   const said = wordsOf(shown);
   return placeholders.map(({ word, kind }) => {
     const from = word > 0 && /^\W*an?$/i.test(said[word - 1]) ? word - 1 : word;
-    return { from, to: word + 1, kind, start: times[from], end: spanOf(word, times, silences, duration).end };
+    return { from, to: word + 1, kind, start: starts[from], end: spanOf(word, times, starts, silences, duration).end };
   });
 }
 
@@ -54,7 +54,7 @@ export async function measureTake(take: InfillTake, sentences: readonly number[]
     return blocked("The take's word times do not fit its audio.");
   }
   const silences = await silencesOf(samples);
-  const replaced = replacedIn(shown, placeholders, times, silences, duration);
+  const replaced = replacedIn(shown, placeholders, times, startsOf(samples, times), silences, duration);
   return { durationSec: duration, blocked: null, ...planPhrases({ replaced, times, silences, sentences, duration }) };
 }
 
@@ -121,17 +121,22 @@ export async function makeVariant(
   const placeholders = placeholdersOf(line.originalText, shown, line.playerGender);
   const own = placeholders && phrase.placeholders.map((i) => placeholders[i]);
   const audio = await lineTake(line, BASE_LANG, take.version);
-  const edits = own && editsFor(shown, own, reader);
-  if (!times || !own || !edits || !audio) return stopped("The take no longer matches its line. Measure it again.");
+  const wanted = own && editsFor(shown, own, reader);
+  if (!times || !own || !wanted || !audio) return stopped("The take no longer matches its line. Measure it again.");
 
   const whole = await decode(audio);
   const { window } = phrase;
   const offset = Math.round(window.start * RATE);
   const silences = await silencesOf(whole);
-  const spans = own.map(({ word }, i): Span => ({
-    start: times[edits[i].from],
-    end: spanOf(word, times, silences, whole.length / RATE).end,
-  }));
+  const starts = startsOf(whole, times);
+  // Only the phrase ships, so nothing outside it may change.
+  const { edits, spans } = joinAdjacent(
+    wanted,
+    own.map(({ word }, i) => ({
+      start: Math.max(starts[wanted[i].from], phrase.start),
+      end: Math.min(spanOf(word, times, starts, silences, whole.length / RATE).end, phrase.end),
+    })),
+  );
   const sent = wordsOf(shown).slice(window.from, window.to).join(" ");
   const inWindow = edits.map((edit) => ({ ...edit, from: edit.from - window.from, to: edit.to - window.from }));
 

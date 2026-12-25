@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { editsFor, kindsIn, placeholdersOf, spanOf, transcriptWith, type Reader } from "./words";
+import { editsFor, joinAdjacent, kindsIn, placeholdersOf, spanOf, transcriptWith, type Reader } from "./words";
 
 const reader = { race: "orc", class: "mage" };
 
@@ -69,13 +69,27 @@ describe("the new words", () => {
 
 describe("a span", () => {
   const times = [0, 0.56, 1.84];
+  const starts = [0, 0.46, 1.7];
   it("ends at the pause before the next word", () => {
-    expect(spanOf(1, times, [[1.34, 1.87]], 3)).toEqual({ start: 0.56, end: 1.34 });
+    expect(spanOf(1, times, starts, [[1.34, 1.87]], 3)).toEqual({ start: 0.46, end: 1.34 });
   });
   it("ends at the next word where the voice runs on, ignoring the word's own stop", () => {
-    expect(spanOf(1, times, [[0.6, 0.7]], 3)).toEqual({ start: 0.56, end: 1.84 });
+    expect(spanOf(1, times, starts, [[0.6, 0.7]], 3)).toEqual({ start: 0.46, end: 1.7 });
   });
   it("ends at the clip's end for a last word with no pause after it", () => {
-    expect(spanOf(2, times, [], 3)).toEqual({ start: 1.84, end: 3 });
+    expect(spanOf(2, times, starts, [], 3)).toEqual({ start: 1.7, end: 3 });
+  });
+});
+
+it("replaces words with nothing between them as one", () => {
+  const edits = [
+    { from: 1, to: 2, words: ["orc"] },
+    { from: 2, to: 3, words: ["mage."] },
+    { from: 5, to: 6, words: ["mage"] },
+  ];
+  const spans = [{ start: 0.7, end: 1 }, { start: 1, end: 1.8 }, { start: 3, end: 3.5 }];
+  expect(joinAdjacent(edits, spans)).toEqual({
+    edits: [{ from: 1, to: 3, words: ["orc", "mage."] }, edits[2]],
+    spans: [{ start: 0.7, end: 1.8 }, spans[2]],
   });
 });

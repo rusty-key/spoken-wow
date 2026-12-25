@@ -7,11 +7,11 @@ import { keepDesignAudio } from "@/lib/voice-design/audio";
 import { lineTake } from "@/lib/voice-design/sources";
 import type { FishOptions } from "@/lib/voices/fish";
 
-import { decode, encodeMp3, RATE, silencesOf } from "./audio";
+import { decode, encodeMp3, RATE, silencesOf, startsOf } from "./audio";
 import { addClip, type InfillTake } from "./store";
 import type { InfillClip, InfillSpans } from "./types";
 import { replaceWords } from "./voice";
-import { editsFor, placeholdersOf, spanOf, transcriptWith, type Edit, type Placeholder, type Reader, type Span } from "./words";
+import { editsFor, joinAdjacent, placeholdersOf, spanOf, transcriptWith, type Edit, type Placeholder, type Reader, type Span } from "./words";
 
 /** For all of a clip's requests: nginx gives up at 60 s, and a clip finished after that is paid for unseen. */
 const DEADLINE_MS = 45_000;
@@ -38,12 +38,13 @@ export async function suggestSpans(take: InfillTake): Promise<InfillSpans> {
   if (!times) return { spans: placeholders.map(() => null) };
   const samples = await samplesOf(take);
   const silences = await silencesOf(samples);
-  return { spans: placeholders.map(({ word }) => spanOf(word, times, silences, samples.length / RATE)) };
+  const starts = startsOf(samples, times);
+  return { spans: placeholders.map(({ word }) => spanOf(word, times, starts, silences, samples.length / RATE)) };
 }
 
 /** The placeholder's span, begun at its article where that is said again too. */
-function widened(span: Span, edit: Edit, { word }: Placeholder, times: number[] | null): Span {
-  return times && edit.from < word ? { ...span, start: Math.min(span.start, times[edit.from]) } : span;
+function widened(span: Span, edit: Edit, { word }: Placeholder, starts: number[] | null): Span {
+  return starts && edit.from < word ? { ...span, start: Math.min(span.start, starts[edit.from]) } : span;
 }
 
 export async function makeClip(
@@ -60,14 +61,16 @@ export async function makeClip(
   if (spans.length !== placeholders.length) throw new InfillError("Every word to replace needs its start and end.");
   const whole = await samplesOf(take);
   const durationSec = whole.length / RATE;
-  const cuts = spans.map((span, i) => widened(span, edits[i], placeholders[i], take.wordTimes));
+  const starts = take.wordTimes && startsOf(whole, take.wordTimes);
+  const cuts = spans.map((span, i) => widened(span, edits[i], placeholders[i], starts));
   for (const [i, { start, end }] of cuts.entries()) {
     if (!(start >= (cuts[i - 1]?.end ?? 0) && end > start && end <= durationSec + 0.01)) {
       throw new InfillError("A word's start and end must be inside the clip, in order, and not overlap the next word's.");
     }
   }
 
-  const replaced = await replaceWords(whole, take.shown, edits, cuts, options, AbortSignal.timeout(DEADLINE_MS));
+  const joined = joinAdjacent(edits, cuts);
+  const replaced = await replaceWords(whole, take.shown, joined.edits, joined.spans, options, AbortSignal.timeout(DEADLINE_MS));
   if (!replaced.ok) return replaced;
   const { samples, raw } = replaced;
 

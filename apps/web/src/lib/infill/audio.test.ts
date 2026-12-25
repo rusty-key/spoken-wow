@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decode, encodeMp3, FRAME, framesOf, patch, RATE, silencesOf } from "./audio";
+import { decode, encodeMp3, FRAME, framesOf, patch, RATE, silencesOf, startsOf } from "./audio";
 
 const filled = (length: number, value: number) => new Int16Array(length).fill(value);
 
@@ -45,4 +45,26 @@ it("decodes what it encodes, at the same length, and finds its pause", async () 
   const [[start, end]] = await silencesOf(samples);
   expect(start).toBeCloseTo(1, 1);
   expect(end).toBeCloseTo(1.5, 1);
+});
+
+describe("where a word starts", () => {
+  /** A tone with the quiet stretches given: the closed mouth before a "tr", or the end of the word before. */
+  const voice = (...quiet: [number, number][]) =>
+    new Int16Array(RATE * 3).map((_, i) => (quiet.some(([a, b]) => i >= a * RATE && i < b * RATE) ? 40 : 6000) * Math.sin(i / 20));
+
+  it("is the quiet before its first sound, which its time comes after", () => {
+    const [, start] = startsOf(voice([0.98, 1.04]), [0, 1.12]);
+    expect(start).toBeGreaterThan(0.97);
+    expect(start).toBeLessThan(1.05);
+  });
+
+  it("is not a stop inside the word, nor before the word ahead of it", () => {
+    const starts = startsOf(voice([1.09, 1.16], [0.92, 0.95]), [0, 1, 1.12]);
+    expect(starts[2]).toBeGreaterThanOrEqual(1);
+    expect(starts[2]).toBeLessThanOrEqual(1.06);
+  });
+
+  it("is the take's own start for its first word", () => {
+    expect(startsOf(voice(), [0.08, 1])[0]).toBe(0);
+  });
 });

@@ -106,15 +106,37 @@ export function transcriptWith(shown: string, edits: readonly Edit[], first = 0)
 /** A closing pause must start at least this long after the word does, or it is the word's own stop. */
 const MIN_WORD = 0.2;
 
-/** A word in seconds: to the last pause before the next word, or to that word where the voice runs on. */
+/**
+ * A word in seconds: to the last pause before the next word, or to that word where the voice runs on.
+ * `starts` are where the words can be cut (./audio, startsOf).
+ */
 export function spanOf(
   word: number,
   times: readonly number[],
+  starts: readonly number[],
   silences: readonly (readonly [number, number])[],
   duration: number,
 ): Span {
-  const start = times[word];
   const next = times[word + 1] ?? duration;
-  const pause = silences.filter(([quiet]) => quiet >= start + MIN_WORD && quiet < next).at(-1);
-  return { start, end: Math.min(pause?.[0] ?? next, duration) };
+  const pause = silences.filter(([quiet]) => quiet >= times[word] + MIN_WORD && quiet < next).at(-1);
+  return { start: starts[word], end: Math.min(pause?.[0] ?? starts[word + 1] ?? duration, duration) };
+}
+
+/**
+ * Edits with no word between them made one. Said apart, the first is asked for in a gap of a few
+ * tenths of a second against a word already replaced, and fish.audio can answer with the whole sentence.
+ */
+export function joinAdjacent(edits: readonly Edit[], spans: readonly Span[]): { edits: Edit[]; spans: Span[] } {
+  const joined: { edits: Edit[]; spans: Span[] } = { edits: [], spans: [] };
+  for (const [i, edit] of edits.entries()) {
+    const last = joined.edits.at(-1);
+    if (last?.to === edit.from) {
+      joined.edits.push({ from: joined.edits.pop()!.from, to: edit.to, words: [...last.words, ...edit.words] });
+      joined.spans.push({ start: joined.spans.pop()!.start, end: spans[i].end });
+    } else {
+      joined.edits.push(edit);
+      joined.spans.push(spans[i]);
+    }
+  }
+  return joined;
 }

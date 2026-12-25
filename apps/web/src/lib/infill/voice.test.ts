@@ -50,7 +50,8 @@ const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) 
 const options = { apiKey: "k", fetchImpl: fetchImpl as unknown as typeof fetch };
 
 beforeEach(async () => {
-  audio = await encodeMp3(tone(5, [[0.8, 1.45], [2.8, 3.15]]));
+  // The last two are the quiet before "a" and before "adventurer".
+  audio = await encodeMp3(tone(5, [[0.8, 1.45], [2.8, 3.15], [1.86, 1.9], [2, 2.04]]));
   heard = "Bring me a warrior.";
   sent = [];
   frames = 10;
@@ -73,7 +74,10 @@ it("sends the phrase's sentence alone, and keeps what it needs to cut it again",
   expect(sent).toHaveLength(1);
   expect(sent[0].transcript).toBe("Bring me a warrior, and hurry to the mill.");
   expect(answer.made).toMatchObject({ said: "Bring me a warrior, and hurry to the mill.", masterSha256: "master", flag: null });
-  expect(answer.made.spans).toMatchObject([{ from: 5, to: 6, words: "warrior,", start: 2.1 }]);
+  expect(answer.made.spans).toMatchObject([{ from: 5, to: 6, words: "warrior," }]);
+  // Before the word's time, 2.1: by then its first sound has been said.
+  expect(answer.made.spans[0].start).toBeCloseTo(2.02, 1);
+  expect(answer.made.spans[0].start).toBeLessThan(2.05);
 
   // What was said besides the word is the take's own, and the phrase grew by what the word did.
   const master = await decode(kept.get("master")!);
@@ -90,8 +94,22 @@ it("says the article again with a word that changes it", async () => {
   heard = "bring me an orc";
   const answer = await makeVariant(race, await phraseOf(race), { race: "orc", class: null }, options);
   expect(sent[0].transcript).toBe("Bring me an orc, and hurry to the mill.");
-  expect(sent[0].prefix_frames).toBe(Math.round(((2 - 1.12) * RATE) / FRAME));
-  expect(answer).toMatchObject({ ok: true, made: { flag: null, spans: [{ from: 4, to: 6, words: "an orc,", start: 2 }] } });
+  expect(answer).toMatchObject({ ok: true, made: { flag: null, spans: [{ from: 4, to: 6, words: "an orc," }] } });
+  const { start } = (answer as Extract<typeof answer, { ok: true }>).made.spans[0];
+  expect(start).toBeCloseTo(1.88, 1);
+  expect(sent[0].prefix_frames).toBe(Math.round(((start - 1.12) * RATE) / FRAME));
+});
+
+it("says a race and class that follow each other in one request", async () => {
+  const both = {
+    ...take,
+    line: { ...take.line, originalText: "Go now. Bring me $r $c, and hurry to the mill." },
+    shown: "Go now. Bring me traveler adventurer, and hurry to the mill.",
+  } as InfillTake;
+  heard = "bring me orc warrior";
+  const answer = await makeVariant(both, await phraseOf(both), { race: "orc", class: "warrior" }, options);
+  expect(sent.map(({ transcript }) => transcript)).toEqual(["Bring me orc warrior, and hurry to the mill."]);
+  expect(answer).toMatchObject({ ok: true, made: { flag: null, spans: [{ from: 4, to: 6, words: "orc warrior," }] } });
 });
 
 it("flags a word that is missing, too long, or could not be checked", async () => {
