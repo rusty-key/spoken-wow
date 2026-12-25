@@ -76,6 +76,16 @@ export function matchesClient(family: ClientFamily | null, filter: ClientFilter)
   return family === filter;
 }
 
+/**
+ * Whether something in several clients is in view, such as an NPC that kept its id while a later
+ * client redrew it. In focus if any of them is; no families reads as `matchesClient`'s null.
+ */
+export function matchesClients(families: readonly ClientFamily[], filter: ClientFilter): boolean {
+  if (families.length === 0) return matchesClient(null, filter);
+  if (filter === "low-effort") return families.every((family) => matchesClient(family, filter));
+  return families.some((family) => matchesClient(family, filter));
+}
+
 export type ClientSummary = {
   family: ClientFamily;
   /** e.g. "Classic Era 1.15.7" -- the family plus the version, what the table shows. */

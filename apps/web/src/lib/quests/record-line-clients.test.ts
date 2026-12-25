@@ -9,6 +9,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Submission } from "@/lib/contributions/contributions";
 import { intakeStates } from "@/lib/contributions/intake";
 import { closeDb, db } from "@/lib/db";
+import { corpusAround } from "@/lib/quests/catalogue";
+import { matchingLines } from "@/lib/search";
 
 let questId: number;
 let lineId: string;
@@ -98,5 +100,20 @@ describe("the clients a line was sent from", () => {
     await intakeStates("classic", [quest("?/?"), quest(""), quest("9.x-made-up/1")]);
     await intakeStates("retail", [quest("12.0.7/65432")]);
     expect(await clientsOf(`q:${questId}`)).toEqual([]);
+  });
+
+  it("brings a quest TBC sent first into view once a Forever player sends the same words", async () => {
+    await line(`q:${questId}:accept`, "accept", questId);
+    await db().query(
+      `insert into "quest_line_speaker" ("lineId", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
+       select $1, 'enUS', coalesce(max("ord"), 0) + 1, 'creature', $2, 'Tester', 'human', 'male', 'human-male-standard'
+         from "quest_line_speaker" where "lang" = 'enUS'`,
+      [`q:${questId}:accept`, npcId],
+    );
+    const shown = async () => matchingLines(await corpusAround("enUS", { questId }, "classic"), new Set()).length;
+    await intakeStates("classic", [quest("2.5.6/70577")]);
+    expect(await shown()).toBe(0);
+    await intakeStates("classic", [quest("1.60.1/70938")]);
+    expect(await shown()).toBe(1);
   });
 });
