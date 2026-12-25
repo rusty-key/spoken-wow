@@ -79,8 +79,8 @@ export async function POST(request: Request) {
   const installId = installIdFrom(body.installId);
   // One hit per upload against the single route's allowance -- see intake.ts.
   const [recent, installRecent, session] = await Promise.all([
-    countRecentContributions(DEFAULT_GAME, ip, CONTRIBUTION_WINDOW_MS),
-    installId ? countRecentInstallUploads(DEFAULT_GAME, installId, CONTRIBUTION_WINDOW_MS) : 0,
+    countRecentContributions(ip, CONTRIBUTION_WINDOW_MS),
+    installId ? countRecentInstallUploads(installId, CONTRIBUTION_WINDOW_MS) : 0,
     auth.api.getSession({ headers: await headers() }),
   ]);
   if (recent >= CONTRIBUTIONS_PER_HOUR || installRecent >= INSTALL_UPLOADS_PER_HOUR) {
@@ -154,15 +154,15 @@ export async function POST(request: Request) {
   if (installId) await recordMissingAudio(DEFAULT_GAME, installId, hits);
   if (sightings.length > 0) {
     const uploader = uploaderOf({ userId: identity.userId, installId });
-    await Promise.all([recordSightings(sightings, uploader), recordObservedNames(DEFAULT_GAME, sightings, uploader)]);
+    await Promise.all([recordSightings(DEFAULT_GAME, sightings, uploader), recordObservedNames(DEFAULT_GAME, sightings, uploader)]);
   }
 
-  await recordContributionHit(DEFAULT_GAME, ip, installId);
+  await recordContributionHit(ip, installId);
 
   // After the response: Cloudflare gives up on an origin at 100 seconds, and the lines are stored
   // by now. Worked out first so the file's text is not held in memory for the whole run.
   const speakers = speakersOf(unknown);
-  after(() => resolveSpeakers(speakers));
+  after(() => resolveSpeakers(DEFAULT_GAME, speakers));
 
   return Response.json({
     ok: true,

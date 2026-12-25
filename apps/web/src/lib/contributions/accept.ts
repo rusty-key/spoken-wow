@@ -119,7 +119,7 @@ type Resolutions = {
   byId: Map<number, NpcResolution[]>;
 };
 
-async function resolutionsFor(contributions: readonly Contribution[]): Promise<Resolutions> {
+async function resolutionsFor(game: Game, contributions: readonly Contribution[]): Promise<Resolutions> {
   const keys: { npcKind: NpcRowKind; npcId: number }[] = [];
   const ids: number[] = [];
   for (const contribution of contributions) {
@@ -128,12 +128,13 @@ async function resolutionsFor(contributions: readonly Contribution[]): Promise<R
     if (observed.npcKind) keys.push({ npcKind: observed.npcKind, npcId: observed.npcId });
     else ids.push(observed.npcId);
   }
-  const [byKey, byId] = await Promise.all([getResolutions(keys), getResolutionsById([...new Set(ids)])]);
+  const [byKey, byId] = await Promise.all([getResolutions(game, keys), getResolutionsById(game, [...new Set(ids)])]);
   return { byKey, byId };
 }
 
 /** Who speaks a quests contribution, from the npc table -- the same lookup triage.ts's page renders from. */
 async function resolvedSpeaker(
+  game: Game,
   meta: Record<string, string>,
   lang: Lang,
   resolutions?: Resolutions,
@@ -145,11 +146,11 @@ async function resolvedSpeaker(
   if (observed.npcKind) {
     resolution = resolutions
       ? resolutions.byKey.get(resolutionKey(observed.npcKind, observed.npcId))
-      : await getResolution(observed.npcKind, observed.npcId);
+      : await getResolution(game, observed.npcKind, observed.npcId);
   } else {
     const rows = resolutions
       ? resolutions.byId.get(observed.npcId)
-      : (await getResolutionsById([observed.npcId])).get(observed.npcId);
+      : (await getResolutionsById(game, [observed.npcId])).get(observed.npcId);
     const lookup = idOnlyResolution(rows);
     if (lookup.conflict.length) return "conflict";
     resolution = lookup.resolution;
@@ -213,10 +214,11 @@ function indexOf(lines: readonly CorpusLine[], roster: Roster): CorpusIndex {
 }
 
 async function speakerFor(
+  game: Game,
   contribution: Contribution,
   resolutions?: Resolutions,
 ): Promise<{ ok: true; speaker: Speaker } | Extract<ResolveRefusal, { reason: "needs-speaker" }>> {
-  const speaker = await resolvedSpeaker(observationMeta(contribution), isLang(contribution.locale) ? contribution.locale : BASE_LANG, resolutions);
+  const speaker = await resolvedSpeaker(game, observationMeta(contribution), isLang(contribution.locale) ? contribution.locale : BASE_LANG, resolutions);
   if (speaker === "conflict") {
     return {
       ok: false,
@@ -255,7 +257,7 @@ async function prepareLine(
   corpusLines?: readonly CorpusLine[],
   resolutions?: Resolutions,
 ): Promise<{ ok: true; prepared: Prepared } | ResolveRefusal> {
-  const found = await speakerFor(contribution, resolutions);
+  const found = await speakerFor(game, contribution, resolutions);
   if (!found.ok) return found;
   const { speaker } = found;
 
@@ -428,13 +430,13 @@ async function questsInExplorer(game: Game, candidates: readonly Contribution[])
   const gossip = unwritten.filter((c) => c.locale === BASE_LANG && !(c.meta.quest && c.meta.event));
   const [moments, resolutions, lines] = await Promise.all([
     momentsInExplorer(game, unwritten),
-    gossip.length ? resolutionsFor(gossip) : undefined,
+    gossip.length ? resolutionsFor(game, gossip) : undefined,
     gossip.length ? corpus().then((c) => c.lines) : [],
   ]);
   for (const id of moments) found.add(id);
   for (const contribution of unwritten) {
     if (contribution.locale === BASE_LANG || (contribution.meta.quest && contribution.meta.event)) continue;
-    const speaker = await speakerFor(contribution);
+    const speaker = await speakerFor(game, contribution);
     if (!speaker.ok || !contribution.text || !isLang(contribution.locale)) continue;
     const plan = await resolveGossip(game, contribution.locale, contribution.text, speaker.speaker);
     if (plan.kind === "exists") found.add(contribution.id);
@@ -478,7 +480,7 @@ async function addSpeakerOnce(
     `select 1 from ${tableOf(game, "quest_line_speaker")} where "lineId" = $1 and "npcType" = $2 and "npcId" = $3`,
     [lineId, speaker.npcType, speaker.npcId],
   );
-  if (!rowCount) await insertSpeaker(client, { lineId, variant, lang, speaker, contributionId });
+  if (!rowCount) await insertSpeaker(game, client, { lineId, variant, lang, speaker, contributionId });
 }
 
 /** The structure a language's row for a moment takes: the id, file and player gender. */
@@ -588,13 +590,13 @@ async function acceptQuestMoment(
   // moment, and only one of them may find it missing.
   await lockLine(client, identity.lineId);
   const taken = await momentTaken(game, client, lang, identity.lineId);
-  const speakers = await momentSpeakers(client, identity.lineId);
+  const speakers = await momentSpeakers(game, client, identity.lineId);
   const spoken = momentSpeaks(speakers, contribution);
   if (taken && spoken !== "others") return null;
 
   let speaker: Speaker | null = null;
   if (spoken !== "this-npc") {
-    const found = await speakerFor(contribution);
+    const found = await speakerFor(game, contribution);
     if (!found.ok) return found;
     speaker = found.speaker;
   }
@@ -603,12 +605,12 @@ async function acceptQuestMoment(
     for (const row of await ownRows(game, client, identity, text, lang)) {
       await insertLine(game, client, contribution.id, userId, row, text, lang);
       if (speaker && spoken === "nobody") {
-        await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
+        await insertSpeaker(game, client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
     }
   }
   if (speaker && spoken === "others") {
-    await addToMoment(client, identity.lineId, speaker, { contributionId: contribution.id }, speakers);
+    await addToMoment(game, client, identity.lineId, speaker, { contributionId: contribution.id }, speakers);
   }
   await nameAsShown(game, client, contribution, userId);
   return null;
@@ -633,7 +635,7 @@ export async function writeWording(
   if (!identity || identity.questId === null || !contribution.text) {
     return { ok: false, reason: "malformed", message: "Only a quest line can be another wording." };
   }
-  const found = await speakerFor(contribution);
+  const found = await speakerFor(game, contribution);
   if (!found.ok) return found;
   // Narrowed here: a closure does not keep the narrowing of a property.
   const questId = identity.questId;
@@ -659,7 +661,7 @@ export async function writeWording(
     };
     for (const row of await ownRows(game, client, wording, text, lang)) {
       await insertLine(game, client, contribution.id, userId, row, text, lang);
-      await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker: found.speaker, contributionId: contribution.id });
+      await insertSpeaker(game, client, { lineId: row.lineId, variant: 0, lang, speaker: found.speaker, contributionId: contribution.id });
     }
     return { ok: true as const, lineId: wording.lineId };
   });
@@ -1131,7 +1133,7 @@ export async function resolveContribution(
       }
     }
 
-    if (status === "accepted") await suggestBody(client, contribution);
+    if (status === "accepted") await suggestBody(game, client, contribution);
 
     const updated = await client.query<Contribution>(
       `update ${tableOf(game, "contribution")}
@@ -1209,7 +1211,7 @@ async function acceptGossip(
         { ...prepared.identity, playerGender: null, originalText: prepared.text },
         prepared.text, BASE_LANG,
       );
-      await insertSpeaker(client, {
+      await insertSpeaker(game, client, {
         lineId: prepared.identity.lineId, variant: 0, lang: BASE_LANG, speaker: prepared.speaker, contributionId: contribution.id,
       });
     }
@@ -1242,7 +1244,7 @@ async function acceptTranslatedGossip(
 ): Promise<ResolveRefusal | null> {
   const text = contribution.text;
   if (!text) return { ok: false, reason: "malformed", message: "contribution has no text to voice" };
-  const found = await speakerFor(contribution);
+  const found = await speakerFor(game, contribution);
   if (!found.ok) return found;
   const { speaker } = found;
   const lang = contribution.locale as Lang;
@@ -1259,7 +1261,7 @@ async function acceptTranslatedGossip(
     if (!(await momentTaken(game, client, lang, identity.lineId))) {
       for (const row of await ownRows(game, client, identity, text, lang)) {
         await insertLine(game, client, contribution.id, userId, row, text, lang);
-        if (plan.kind === "line") await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
+        if (plan.kind === "line") await insertSpeaker(game, client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
     }
     if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(game, client, contribution.id, lineId, 0, speaker);

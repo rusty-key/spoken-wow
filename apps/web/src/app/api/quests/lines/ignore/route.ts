@@ -12,9 +12,11 @@
  */
 import { query } from "@/lib/db";
 import { requireConfigure, requireIn } from "@/lib/generation/authz";
-import type { Lang } from "@/lib/lang";
+import { BASE_LANG, type Lang } from "@/lib/lang";
 import { lineIndex } from "@/lib/quests/catalogue";
 import { clearIgnore, writeIgnore } from "@/lib/quests/ignores";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -46,11 +48,13 @@ async function guard(
 
 /**
  * A line of the language's explorer, or at `scope=all` (no language) of any language's: an
- * ignore everywhere may be of a line only one language has, which English's index lacks.
+ * ignore everywhere may be of a line only one language has, which English's index lacks. Of the
+ * English site's game there, since its dialog is what sends scope=all.
  */
 async function isKnownLine(lineId: string, lang: Lang | null): Promise<boolean> {
   if (lang) return (await lineIndex(lang)).has(lineId);
-  const rows = await query(`select 1 from "quest_line" where "lineId" = $1 and "isCurrent" limit 1`, [lineId]);
+  const game = await gameOf(BASE_LANG);
+  const rows = await query(`select 1 from ${tableOf(game, "quest_line")} where "lineId" = $1 and "isCurrent" limit 1`, [lineId]);
   return rows.length > 0;
 }
 

@@ -12,9 +12,10 @@
 import { requireRegenerate } from "@/lib/generation/authz";
 import { acceptedContributions, observationMeta } from "@/lib/contributions/store";
 import { idOnlyResolution } from "@/lib/contributions/triage";
-import { DEFAULT_GAME } from "@/lib/game";
+import { BASE_LANG } from "@/lib/lang";
 import { observedFrom } from "@/lib/npc/resolve";
 import { getResolutions, getResolutionsById, resolutionKey, type NpcRowKind } from "@/lib/npc/store";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,9 @@ export async function GET() {
   const { denied } = await requireRegenerate();
   if (denied) return denied;
 
-  const rows = await acceptedContributions(DEFAULT_GAME);
+  // English, whose right it was checked by.
+  const game = await gameOf(BASE_LANG);
+  const rows = await acceptedContributions(game);
 
   // One query for every row's resolution, not one per row -- observedFrom is pure and cheap, so
   // it runs twice (once to build the keys, once below per row) rather than kept in a parallel
@@ -37,10 +40,10 @@ export async function GET() {
     if (observed.npcKind !== null) keys.push({ npcKind: observed.npcKind, npcId: observed.npcId });
     else idOnlyIds.add(observed.npcId);
   }
-  const resolutions = await getResolutions(keys);
+  const resolutions = await getResolutions(game, keys);
   // A kind-less row is answered the way the triage page and accept answer it: by id alone, when
   // the answers on file agree. A conflict leaves the speaker null and says so.
-  const idOnly = await getResolutionsById([...idOnlyIds]);
+  const idOnly = await getResolutionsById(game, [...idOnlyIds]);
 
   const body = rows
     .map((row) => {

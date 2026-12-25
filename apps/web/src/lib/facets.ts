@@ -16,6 +16,7 @@
 import type { Lang } from "./lang";
 import { offeredZones, type QuestZone } from "./quests/sightings";
 import type { Roster } from "./voices/roster";
+import { gameOf } from "./teams/store";
 import { loadRoster } from "./voices/roster-store";
 import { GENDERS } from "./voices/voices";
 
@@ -55,5 +56,5 @@ export async function facets(lang: Lang): Promise<Facets> {
     };
     built.set(roster, value);
   }
-  return { ...value, zones: await offeredZones() };
+  return { ...value, zones: await offeredZones(await gameOf(lang)) };
 }

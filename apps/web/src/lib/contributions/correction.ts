@@ -160,7 +160,7 @@ export async function acceptCorrection(
     if (contribution.source === "readables") {
       await saveBookText({ lineId: target.lineId, text, note: correctionNote(id), editedBy: userId, lang });
     } else if (lang === BASE_LANG) {
-      const refusal = await correctEnglish(momentOf(target.lineId), target.variant, text, id, userId);
+      const refusal = await correctEnglish(game, momentOf(target.lineId), target.variant, text, id, userId);
       if (refusal) return refusal;
     } else {
       await saveQuestText({
@@ -280,7 +280,7 @@ async function markAccepted(
 ): Promise<CorrectionOutcome> {
   const { id } = contribution;
   return withTextTeam(lang, async (client, team) => {
-    await suggestBody(client, contribution);
+    await suggestBody(game, client, contribution);
     const updated = await client.query<Contribution>(
       `update ${tableOf(game, "contribution")}
           set "status" = 'accepted', "resolvedBy" = $2, "updatedAt" = now()
@@ -351,6 +351,7 @@ async function questLinesReplaced(lang: Lang, target: CorpusText, text: string):
  * which the corrections tab uses to split a plain line (readers.ts), not a split one.
  */
 async function correctEnglish(
+  game: Game,
   moment: string,
   variant: number,
   template: string,
@@ -370,7 +371,7 @@ async function correctEnglish(
       message: "This line has a side for each player gender, and the correction is one player's words. Edit it in the explorer.",
     };
   }
-  await writeEnglishOriginal(rows, variant, text, userId, {
+  await writeEnglishOriginal(game, rows, variant, text, userId, {
     originalText: template,
     contributionId,
     note: correctionNote(contributionId),

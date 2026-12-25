@@ -13,19 +13,7 @@ const SRC = path.resolve(__dirname, "..");
  * Files that still name a game's table directly, so read Classic whatever the game. A file leaves
  * once its queries take a game; none may join.
  */
-const UNSCOPED = [
-  "app/api/quests/lines/ignore/route.ts",
-  "lib/lines/delete.ts",
-  "lib/npc/store.ts",
-  "lib/npc/suggestions.ts",
-  "lib/quests/levels.ts",
-  "lib/quests/moment-rewrite.ts",
-  "lib/quests/sightings.ts",
-  "lib/quests/speakers.ts",
-  "lib/quests/text.ts",
-  "lib/takes/pieces.ts",
-  "lib/voices/types-store.ts",
-];
+const UNSCOPED: string[] = [];
 
 // `${join} "npc"` names one as well: the keyword is in the interpolated part.
 const NAMED = new RegExp(`(?:\\b(?:from|join|into|update)|\\$\\{[^}]*\\})\\s+"(?:${GAME_TABLES.join("|")})"`, "i");

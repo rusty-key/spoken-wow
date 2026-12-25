@@ -19,6 +19,7 @@ import { fill } from "@/lib/site-text/format";
 import { can, isAdmin } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 import { aiAllowedIn, canHere } from "@/lib/teams/kind";
+import { gameOf } from "@/lib/teams/store";
 import { uiText } from "@/lib/ui-text";
 import { loadRoster } from "@/lib/voices/roster-store";
 
@@ -60,15 +61,16 @@ export default async function Page({
   const asked = search.tab;
   const tab = admin && (asked === "types" || asked === "review") ? asked : "npcs";
   const npcs = tab === "npcs";
+  const game = await gameOf(lang);
   const [t, roster, resolutions, bodies, languageDirections, suggestions, counted] = await Promise.all([
     readingLang(lang).then(uiText),
     loadRoster(lang),
     // English names are only read to match a search against.
-    npcs ? listResolutions(lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
-    npcs ? listBodies() : new Map<string, NpcBodyAnswer[]>(),
+    npcs ? listResolutions(game, lang, { englishNames: lang !== BASE_LANG && Boolean(param("q")) }) : [],
+    npcs ? listBodies(game) : new Map<string, NpcBodyAnswer[]>(),
     npcs && ownDirections ? listLanguageDirections(lang) : new Map<string, string>(),
-    tab === "review" ? listBodySuggestions() : [],
-    admin && tab !== "review" ? countBodySuggestions() : 0,
+    tab === "review" ? listBodySuggestions(game) : [],
+    admin && tab !== "review" ? countBodySuggestions(game) : 0,
   ]);
   const waiting = tab === "review" ? suggestions.length : counted;
   const all = resolutions.map((row) => {
