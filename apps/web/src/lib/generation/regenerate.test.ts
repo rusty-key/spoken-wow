@@ -131,6 +131,11 @@ function stub({ voices = DEFAULT_VOICES, speech, dictionary }: StubOptions = {})
   };
 }
 
+function dialogueInputs(calls: { url: string; body?: unknown }[]) {
+  const dialogue = calls.find((call) => call.url.endsWith("/v1/text-to-dialogue/with-timestamps"));
+  return (dialogue!.body as { inputs: { text: string; voice_id: string }[] }).inputs;
+}
+
 async function fileFor(lineId: string): Promise<string> {
   return audioRelPath((await lineIndex()).get(lineId)![0]);
 }
@@ -638,14 +643,46 @@ describe("a line whose spoken text has been rewritten", () => {
     const result = await regenerate(SOLO, options);
     expect(result.ok).toBe(true);
 
-    const dialogue = calls.find((call) => call.url.endsWith("/v1/text-to-dialogue/with-timestamps"));
-    const body = dialogue!.body as { inputs: { text: string; voice_id: string }[] };
-    expect(body.inputs).toEqual([
+    expect(dialogueInputs(calls)).toEqual([
       { text: `${LEAD_IN}A voice crackles.`, voice_id: "voice-human-male-standard" },
       { text: "[Scottish accent] Hiccup!", voice_id: "voice-dwarf-male-grim" },
       { text: "Static.", voice_id: "voice-narrator-male" },
       { text: "[Scottish accent] Ho Ho!", voice_id: "voice-dwarf-male-grim" },
     ]);
+  });
+
+  it("narrates a line that is only a direction without the NPC's own voice", async () => {
+    const { options, calls } = stub({ voices: { "narrator-male": "voice-narrator-male" } });
+
+    const result = await regenerate(STAGE_DIRECTION, options);
+
+    expect(result.ok).toBe(true);
+    expect(dialogueInputs(calls).map((input) => input.voice_id)).toEqual(["voice-narrator-male"]);
+  });
+
+  it("voices a line a marker hands whole to another slot without the NPC's own voice", async () => {
+    const { options, calls } = stub({ voices: { "dwarf-male-grim": "voice-dwarf-male-grim" } });
+    await writeOverride("enUS", await fileFor(SOLO), SOLO, "_dwarf-male-grim_ Ho Ho!", null);
+
+    const result = await regenerate(SOLO, options);
+
+    expect(result.ok).toBe(true);
+    expect(dialogueInputs(calls).map((input) => input.voice_id)).toEqual(["voice-dwarf-male-grim"]);
+  });
+
+  it.each([
+    ["without", { "narrator-male": "voice-narrator-male" }],
+    ["with", { "human-male-standard": "voice-human-male-standard" }],
+  ])("refuses a line that is only a marker, %s the NPC's own voice", async (_, voices) => {
+    const { options, calls } = stub({ voices });
+    await writeOverride("enUS", await fileFor(SOLO), SOLO, "_dwarf-male-grim_", null);
+
+    const result = await regenerate(SOLO, options);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failure.kind).toBe("bad-request");
+    expect(calls.some((call) => call.url.includes("/v1/text-to"))).toBe(false);
   });
 
   it("refuses a marker naming a slot that does not exist, before spending anything", async () => {
