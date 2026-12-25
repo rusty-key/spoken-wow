@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 
-import { plainTeamSql, releaseClipsSql, releaseTeamId, releaseTeamSql, scriptTeamId } from "./release-team.mjs";
+import { plainTeamSql, releaseClipsSql, releaseGame, releaseTeamId, releaseTeamSql, scriptTeamId } from "./release-team.mjs";
 import { seedDatabase } from "./test-db.mjs";
 
 const TEAM = "0b7e6a3c-1d2f-4a5b-8c9d-0e1f2a3b4c5d";
@@ -25,6 +25,14 @@ test("a build reads the clips the team ships: a release's team's, else the plain
 test("anything but a uuid is refused, so nothing else is inlined", () => {
   assert.throws(() => releaseTeamSql("$1", { SPOKEN_RELEASE_TEAM: "x'); drop table take; --" }), /not a team id/);
   assert.throws(() => releaseTeamSql("$1", { SPOKEN_RELEASE_TEAM: "stimmen" }), /not a team id/);
+});
+
+test("a build outside a release is Classic's, and asks no database", async () => {
+  assert.equal(await releaseGame(() => assert.fail("queried"), {}), "classic");
+});
+
+test("a team the database lacks is an error, not Classic", async () => {
+  await assert.rejects(releaseGame(async () => ({ rows: [] }), { SPOKEN_RELEASE_TEAM: TEAM }), /no team/);
 });
 
 // Needs DATABASE_URL naming a migrated test database, as an owner that bypasses row-level
@@ -53,6 +61,13 @@ const teamOf = (sql, code) => seed.sql(`select ${sql.replaceAll("$1", seed.lit(c
 test("outside a release, a language with no plain packs reads no team, not another", { skip }, () => {
   assert.equal(teamOf(releaseTeamSql("$1", {}), lang), plain.id);
   assert.equal(teamOf(releaseTeamSql("$1", {}), lone), null);
+});
+
+test("a release reads its team's game", { skip }, async () => {
+  const query = async (sql) => ({ rows: seed.sql(sql).map(([game]) => ({ game })) });
+  const retail = seed.team(lang, { packName: "slug", game: "retail" });
+  assert.equal(await releaseGame(query, { SPOKEN_RELEASE_TEAM: retail.id }), "retail");
+  assert.equal(await releaseGame(query, { SPOKEN_RELEASE_TEAM: plain.id }), "classic");
 });
 
 test("a script reads the team it names, else the one with plain packs", { skip }, () => {

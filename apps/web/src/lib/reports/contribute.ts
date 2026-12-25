@@ -34,7 +34,10 @@ import { wordingsOfMomentSql } from "@/lib/contributions/naming";
 import { contributionByDedup, type Contribution } from "@/lib/contributions/store";
 import { submissionFrom } from "@/lib/contributions/submission";
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import type { Report } from "./reports";
 import { setStatus } from "./store";
@@ -84,8 +87,11 @@ export function reportSubmission(report: Report): Submission | string {
 }
 
 /** What the report's text is to the corpus, and whether it is stored yet. */
-export async function reportContribution(submission: Submission): Promise<ReportContribution> {
-  const [state, stored] = await Promise.all([reportState(submission), contributionByDedup(submission.dedup)]);
+export async function reportContribution(game: Game, submission: Submission): Promise<ReportContribution> {
+  const [state, stored] = await Promise.all([
+    reportState(game, submission),
+    contributionByDedup(game, submission.dedup),
+  ]);
   return {
     locale: submission.locale,
     text: submission.text ?? "",
@@ -113,14 +119,15 @@ export async function contributeReport(
   userId: string,
   accept: CorrectionAccept = {},
 ): Promise<ContributeOutcome> {
-  const state = await reportState(submission);
+  const game = await gameOf(lang);
+  const state = await reportState(game, submission);
   if (state.kind === "known") {
     return { ok: false, reason: "refused", message: "The line already speaks this text, so it is not a contribution." };
   }
 
   // A refused accept already stored it, and storing again would count the player twice.
-  if (!(await contributionByDedup(submission.dedup))) {
-    await storeSubmission(submission, {
+  if (!(await contributionByDedup(game, submission.dedup))) {
+    await storeSubmission(game, submission, {
       body: report.body,
       name: report.name,
       email: report.email,
@@ -128,15 +135,15 @@ export async function contributeReport(
       ip: null,
     });
   }
-  const stored = await contributionByDedup(submission.dedup);
+  const stored = await contributionByDedup(game, submission.dedup);
   if (!stored) return { ok: false, reason: "not-found" };
 
   const outcome =
     state.kind === "missing"
-      ? await resolveContribution(stored.id, "accepted", userId)
+      ? await resolveContribution(game, stored.id, "accepted", userId)
       : "as" in accept
-        ? await acceptAsWording(stored.id, userId)
-        : await acceptCorrection(stored.id, userId, accept.pick, state, undefined, accept.drops);
+        ? await acceptAsWording(game, stored.id, userId)
+        : await acceptCorrection(game, stored.id, userId, accept.pick, state, undefined, accept.drops);
   if (!outcome.ok) {
     if (outcome.reason === "not-found") return outcome;
     return {
@@ -157,14 +164,14 @@ export async function contributeReport(
  * are compared on their text rather than what they print. Never on a team's override: a correction
  * changes the original, which the override sits above.
  */
-async function reportState(submission: Submission): Promise<LineState> {
-  const [state] = await lineStates([submission]);
+async function reportState(game: Game, submission: Submission): Promise<LineState> {
+  const [state] = await lineStates(game, [submission]);
   const { quest, event } = submission.meta;
   if (state.kind === "missing" || submission.source !== "quests" || !quest || !event || !submission.text) return state;
 
   const rows = await query<{ lineId: string; variant: number; text: string }>(
     `select "lineId", "variant", "text"
-       from "quest_line"
+       from ${tableOf(game, "quest_line")}
       where "lang" = $2 and "isCurrent" and ${wordingsOfMomentSql(`"questId"`, `"source"`, "$1")}
       order by "lineId" ~ ':w[0-9]+(:[mf])?$', "lineId", "variant"`,
     [`q:${quest}:${event}`, submission.locale],

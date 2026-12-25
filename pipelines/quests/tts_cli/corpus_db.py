@@ -35,11 +35,13 @@ import os
 from collections import Counter
 from datetime import datetime, timezone
 
-from tts_cli.corpus import (GENERIC_TYPES, NO_VOICE, SCHEMA_VERSION, english_skip_reason, load_corpus,
-                            write_corpus)
+from tts_cli.corpus import (DEFAULT_CORPUS_PATH, GENERIC_TYPES, NO_VOICE, SCHEMA_VERSION, english_skip_reason,
+                            load_corpus, write_corpus)
 from tts_cli.flavors import fallback_flavors, is_model_voice
+from tts_cli.games import CLASSIC, DEFAULT_GAME, RETAIL, Tables, team_tables
 from tts_cli.naming import moment_of
 from tts_cli.npc_bodies import body_name
+from tts_cli.retail_corpus import build_number, load_retail, refuse_retail
 
 LANG = "enUS"
 
@@ -88,7 +90,7 @@ def _line_key(row):
     return tuple(row[field] for field in LINE_FIELDS)
 
 
-def answered_models(cur, lines):
+def answered_models(cur, lines, t=CLASSIC):
     """{(npcType, npcId): (race, gender, flavor, voice)} for the NPCs the dump knows only by
     model but the npc table already names a race and gender for: answers a model answer leaves
     alone. A bare type ("creature") is not one: a speaker row needs a gender."""
@@ -96,9 +98,9 @@ def answered_models(cur, lines):
     if not keys:
         return {}
     cur.execute(
-        """select "npcKind", "npcId", "race", "gender", "flavor",
+        f"""select "npcKind", "npcId", "race", "gender", "flavor",
                   "voice_for"("race", "gender", "flavor")
-             from "npc"
+             from {t.npc}
             where ("npcKind", "npcId") in %s and "provenance" <> 'none'
               and "race" !~ '^model-[0-9]+$' and "gender" is not null""",
         (tuple(keys),),
@@ -266,7 +268,7 @@ def npc_answers(npcs) -> list:
     return rows
 
 
-def _import_types(cur, npcs):
+def _import_types(cur, npcs, game=DEFAULT_GAME):
     """Every type, flavor and voice the file's NPCs name that the site has none of yet, so the
     npc rows have somewhere to stand -- the file is an export of a site an admin may have
     added types to. Insert-only, and a voice is assigned only to a type or a flavor this import
@@ -293,17 +295,19 @@ def _import_types(cur, npcs):
         if not (new_race or new_flavor) or not voice or is_model_voice(voice):
             continue
         # The types are every team's, so every team's roster gets the voice. As the table owner
-        # with no spoken.team, the column default is null, so each team is named.
+        # with no spoken.team, the column default is null, so each team is named. Not a Classic
+        # team's for a Retail race, which nobody there is ever asked to voice.
+        teams = """from "team" t where %s = 'classic' or t."game" = %s"""
         cur.execute("""insert into "voice" ("teamId", "name", "race", "gender")
-                       select t."id", %s, %s, %s from "team" t
-                       on conflict do nothing""", (voice, race, gender or ""))
+                       select t."id", %s, %s, %s """ + teams + """
+                       on conflict do nothing""", (voice, race, gender or "", game, game))
         cur.execute("""insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
-                       select t."id", %s, %s, %s, %s from "team" t
+                       select t."id", %s, %s, %s, %s """ + teams + """
                        on conflict do nothing""",
-                    (race, gender, flavor if new_flavor else None, voice))
+                    (race, gender, flavor if new_flavor else None, voice, game, game))
 
 
-def _import_npcs(cur, npc_rows):
+def _import_npcs(cur, npc_rows, t=CLASSIC):
     """The file's NPC answers into the npc table (apps/web migration 0070), each under its own
     provenance and only over an answer ranked no higher: the extract's `corpus` answers over a
     display read, a client guess or nothing. A moderator's answer is kept, even against the
@@ -320,7 +324,7 @@ def _import_npcs(cur, npc_rows):
           """insert into "npc_import" ("npcKind", "npcId", "race", "gender", "flavor",
                                        "provenance", "doubtful") values %s""")
     cur.execute(
-        """delete from "npc" n
+        f"""delete from {t.npc} n
             where n."provenance" = 'corpus'
               and not exists (select 1 from "npc_import" i
                                where i."npcKind" = n."npcKind" and i."npcId" = n."npcId")""")
@@ -328,14 +332,14 @@ def _import_npcs(cur, npc_rows):
         """select i."npcKind", i."npcId", n."race", n."gender", n."flavor", n."provenance",
                   i."race", i."gender", i."flavor", i."provenance"
              from "npc_import" i
-             join "npc" n on n."npcKind" = i."npcKind" and n."npcId" = i."npcId"
+             join {npc} n on n."npcKind" = i."npcKind" and n."npcId" = i."npcId"
             where not ({replaces})
               and (n."race", n."gender", n."flavor", n."provenance")
                   is distinct from (i."race", i."gender", i."flavor", i."provenance")
-            order by 1, 2""".format(replaces=_REPLACES.format(old="n", new="i")))
+            order by 1, 2""".format(npc=t.npc, replaces=_REPLACES.format(old="n", new="i")))
     kept = [(r[0], r[1], tuple(r[2:6]), tuple(r[6:10])) for r in cur.fetchall()]
     cur.execute(
-        """insert into "npc" as n ("npcKind", "npcId", "race", "gender", "flavor",
+        """insert into {npc} as n ("npcKind", "npcId", "race", "gender", "flavor",
                                     "provenance", "confirmed", "doubtful")
             select "npcKind", "npcId", "race", "gender", "flavor", "provenance",
                    "provenance" in ('corpus', 'display', 'moderator') and not "doubtful", "doubtful"
@@ -349,7 +353,7 @@ def _import_npcs(cur, npc_rows):
               and (n."race", n."gender", n."flavor", n."provenance")
                   is distinct from (excluded."race", excluded."gender", excluded."flavor",
                                     excluded."provenance")""".format(
-            replaces=_REPLACES.format(old="n", new="excluded")))
+            npc=t.npc, replaces=_REPLACES.format(old="n", new="excluded")))
     return kept
 
 
@@ -383,16 +387,16 @@ def npc_body_answers(npc_bodies, npcs) -> list:
     return rows
 
 
-def split_bodies(alias: str) -> str:
+def split_bodies(alias: str, t=CLASSIC) -> str:
     """Whether npc_body row `alias` has a sibling. An NPC is split by two or more npc_body rows;
     one alone (a moderator's body an import kept) splits nothing, so it is left out of
     everything a split NPC is built from."""
-    return f"""exists (select 1 from "npc_body" o
+    return f"""exists (select 1 from {t.npc_body} o
                         where o."npcKind" = {alias}."npcKind" and o."npcId" = {alias}."npcId"
                           and (o."race", o."sex") is distinct from ({alias}."race", {alias}."sex"))"""
 
 
-def _import_npc_bodies(cur, rows):
+def _import_npc_bodies(cur, rows, t=CLASSIC):
     """The file's split NPCs into npc_body. An answer lands over one ranked no higher, a
     moderator's stays unless marked doubtful, and a `corpus` body the file no longer carries goes,
     as does a `corpus` body left alone under its id (one body is no split).
@@ -405,19 +409,19 @@ def _import_npc_bodies(cur, rows):
               """insert into "npc_body_import" ("npcKind", "npcId", "race", "sex", "weight",
                                                 "flavor", "provenance", "doubtful") values %s""")
     cur.execute(
-        """delete from "npc_body" x
+        f"""delete from {t.npc_body} x
             where x."provenance" = 'corpus'
               and not exists (select 1 from "npc_body_import" i
                                where i."npcKind" = x."npcKind" and i."npcId" = x."npcId"
                                  and i."race" = x."race" and i."sex" = x."sex")""")
     cur.execute(
-        """insert into "npc_body" as x ("npcKind", "npcId", "race", "sex", "weight", "flavor",
+        """insert into {npc_body} as x ("npcKind", "npcId", "race", "sex", "weight", "flavor",
                                          "provenance", "confirmed", "doubtful")
             select i."npcKind", i."npcId", i."race", i."sex", i."weight", i."flavor", i."provenance",
                    i."provenance" in ('corpus', 'display', 'moderator') and not i."doubtful",
                    i."doubtful"
               from "npc_body_import" i
-              join "npc" n on n."npcKind" = i."npcKind" and n."npcId" = i."npcId"
+              join {npc} n on n."npcKind" = i."npcKind" and n."npcId" = i."npcId"
             on conflict ("npcKind", "npcId", "race", "sex") do update
               set "weight" = coalesce(excluded."weight", x."weight"), "flavor" = excluded."flavor",
                   "provenance" = excluded."provenance", "confirmed" = excluded."confirmed",
@@ -426,19 +430,19 @@ def _import_npc_bodies(cur, rows):
               and (x."weight", x."flavor", x."provenance", x."doubtful")
                   is distinct from (coalesce(excluded."weight", x."weight"), excluded."flavor",
                                     excluded."provenance", excluded."doubtful")""".format(
-            replaces=_REPLACES.format(old="x", new="excluded")))
-    cur.execute("""delete from "npc_body" x where x."provenance" = 'corpus' and not """
-                + split_bodies("x"))
+            npc=t.npc, npc_body=t.npc_body, replaces=_REPLACES.format(old="x", new="excluded")))
+    cur.execute(f"""delete from {t.npc_body} x where x."provenance" = 'corpus' and not """
+                + split_bodies("x", t))
 
 
 
-def export_npc_bodies(cur) -> list:
+def export_npc_bodies(cur, t=CLASSIC) -> list:
     """npc_body as the file's npcBodies, for the NPCs it splits."""
     cur.execute(
-        """select "npcKind", "npcId", "race", "sex", "gender", "weight",
+        f"""select "npcKind", "npcId", "race", "sex", "gender", "weight",
                   case when "provenance" = 'corpus' and "doubtful" then null else "flavor" end,
-                  "provenance", voice_for("race", "gender", "flavor") from "npc_body" b
-            where """ + split_bodies("b") + """
+                  "provenance", voice_for("race", "gender", "flavor") from {t.npc_body} b
+            where """ + split_bodies("b", t) + """
             order by "npcKind", "npcId", "sex", "weight" desc nulls last, "updatedAt", "race" """
     )
     return [{"npcType": kind, "npcId": npc_id, "race": race, "sex": sex, "gender": gender,
@@ -473,8 +477,12 @@ class DatabaseNotEmpty(Exception):
     """import-corpus was pointed at a database that already holds the corpus."""
 
 
+class LinesMissing(Exception):
+    """A Retail file lacks lines an earlier one brought."""
+
+
 def import_corpus(path, verbose=True, force=False):
-    """corpus.json.gz -> Postgres, ONCE: to seed an empty database (CI's, a new local one) from
+    """corpus.json.gz -> Classic's tables, ONCE: to seed an empty database (CI's, a new local one) from
     the committed export.
 
     Dangerous anywhere else. The file is only an export, so it lags the database: importing it
@@ -483,11 +491,13 @@ def import_corpus(path, verbose=True, force=False):
     through extract instead.
     `force` is for rebuilding a database deliberately, never for keeping one up to date.
     """
+    corpus = load_corpus(path)
+    refuse_retail(corpus)
     if not force:
         conn = connect()
         try:
             with conn, conn.cursor() as cur:
-                cur.execute("""select exists (select 1 from "quest_line")""")
+                cur.execute(f"""select exists (select 1 from {CLASSIC.quest_line})""")
                 filled = cur.fetchone()[0]
         finally:
             conn.close()
@@ -495,12 +505,36 @@ def import_corpus(path, verbose=True, force=False):
             raise DatabaseNotEmpty(
                 "quest_line already holds the corpus. import-corpus only seeds an empty "
                 "database; take a new dump in with extract. --force overwrites it anyway.")
-    return import_corpus_data(load_corpus(path), verbose)
+    return import_corpus_data(corpus, verbose)
 
 
-def import_corpus_data(corpus, verbose=True):
+def import_retail(path, build, verbose=True, force=False):
+    """Retail's text from `path` -> Retail's tables (tts_cli/retail_corpus.py). `build` is the
+    client build it came from.
+
+    Meant to be run again for each new build. The file is the whole of Retail's text: its speakers
+    replace the last import's, so a file with part of it is refused unless forced.
+    """
+    return import_corpus_data(load_retail(path, build), verbose, force)
+
+
+def _refuse_missing_lines(cur, corpus, t):
+    brought = {moment_of(row["lineId"]) for row in corpus["lines"]}
+    cur.execute(
+        f"""select distinct "lineId" from {t.quest_line_speaker}
+             where "lang" = %s and "contributionId" is null and "addedBy" is null order by 1""",
+        (LANG,))
+    missing = [line_id for line_id, in cur.fetchall() if moment_of(line_id) not in brought]
+    if missing:
+        raise LinesMissing(
+            f"{len(missing)} lines imported before are not in the file, e.g. {missing[0]}, and "
+            "would lose their speakers. Give it all of Retail's text, or --force if they are gone.")
+
+
+def import_corpus_data(corpus, verbose=True, force=False):
     """A corpus -> quest_line, quest_line_speaker, quest_spawn: the committed export, or a
-    fresh extract of the world database.
+    fresh extract of the world database, or Retail's text (import_retail). The corpus says whose
+    tables it goes in.
 
     Rerunnable by construction, and the rule for a line that already exists is the one
     pipelines/readables/tools/lib/promote.mjs states: unchanged text is skipped, changed text
@@ -513,23 +547,26 @@ def import_corpus_data(corpus, verbose=True):
     same argument for a book page's structure.
     """
     marked = corpus["schemaVersion"] >= CONTRIBUTIONS_MARKED
+    t = Tables(corpus.get("game", DEFAULT_GAME))
 
     counts = Counter()
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
-            cur.execute("""select "id" from "contribution" """)
+            if t.game == RETAIL and not force:
+                _refuse_missing_lines(cur, corpus, t)
+            cur.execute(f"""select "id" from {t.contribution} """)
             known_contributions = {r[0] for r in cur.fetchall()}
             cur.execute(
-                """select "lineId", "npcType", "npcId", "npcName", "race", "gender", "flavor",
+                f"""select "lineId", "npcType", "npcId", "npcName", "race", "gender", "flavor",
                           "voice"
-                     from "quest_line_speaker"
+                     from {t.quest_line_speaker}
                     where "lang" = %s and "contributionId" is not null""",
                 (LANG,),
             )
             contributed_speakers = {tuple(r) for r in cur.fetchall()}
             cur.execute(
-                """select "lineId", "npcType", "npcId" from "quest_line_speaker"
+                f"""select "lineId", "npcType", "npcId" from {t.quest_line_speaker}
                     where "lang" = %s and "addedBy" is not null""",
                 (LANG,),
             )
@@ -540,25 +577,32 @@ def import_corpus_data(corpus, verbose=True):
                 _bulk(cur, "quest_line_speaker_removed", [
                           (r["moment"], r["npcType"], r["npcId"], r["removedBy"])
                           for r in corpus["removedSpeakers"]],
-                      """insert into "quest_line_speaker_removed"
+                      f"""insert into {t.quest_line_speaker_removed}
                            ("moment", "npcType", "npcId", "removedBy")
                          values %s on conflict do nothing""")
-            cur.execute("""select "moment", "npcType", "npcId" from "quest_line_speaker_removed" """)
+            cur.execute(f"""select "moment", "npcType", "npcId" from {t.quest_line_speaker_removed} """)
             removed_speakers = {tuple(r) for r in cur.fetchall()}
             lines, contributed = split_contributed(
                 corpus["lines"], corpus["schemaVersion"], known_contributions,
                 contributed_speakers, added_speakers,
             )
-            answers = answered_models(cur, lines)
+            answers = answered_models(cur, lines, t)
             answered = sum(1 for row in lines
                            if is_model_voice(row["voice"]) and (row["npcType"], row["npcId"]) in answers)
             lines = with_answered_voices(lines, answers)
             variants = _variants(lines)
+            # Beside the line, not part of what tells two apart: the same words of two builds are
+            # one line, from the newer.
+            builds = {}
+            for row in lines:
+                key, build = (row["lineId"], _line_key(row)), row.get("clientBuild")
+                if build and (key not in builds or build_number(build) > build_number(builds[key])):
+                    builds[key] = build
 
             # The extract's own timestamp, kept so the export can reproduce it. Without it
             # every export would differ from the file it replaced in exactly one field.
             cur.execute(
-                """insert into "quest_corpus_meta" ("id", "schemaVersion", "generatedAt")
+                f"""insert into {t.quest_corpus_meta} ("id", "schemaVersion", "generatedAt")
                    values (true, %s, %s)
                    on conflict ("id") do update set
                      "schemaVersion" = excluded."schemaVersion",
@@ -573,23 +617,33 @@ def import_corpus_data(corpus, verbose=True):
             # writes in bulk, so its time no longer depends on the distance to the database.
             _progress("reading what quest_line holds")
             cur.execute(
-                """select "lineId", "variant", "origin", "text", "originalText"
-                     from "quest_line" where "lang" = %s and "isCurrent" """,
+                f"""select "lineId", "variant", "origin", "text", "originalText"
+                     from {t.quest_line} where "lang" = %s and "isCurrent" """,
                 (LANG,),
             )
             live = {(r[0], r[1]): r[2:] for r in cur.fetchall()}
             cur.execute(
-                """select "lineId", "variant", max("version") from "quest_line"
+                f"""select "lineId", "variant", max("version") from {t.quest_line}
                     where "lang" = %s group by 1, 2""",
                 (LANG,),
             )
             highest = {(r[0], r[1]): r[2] for r in cur.fetchall()}
+            # What the last import recorded under an edit, or running it again would record the
+            # same text again.
+            cur.execute(
+                f"""select distinct on ("lineId", "variant") "lineId", "variant", "text", "originalText"
+                     from {t.quest_line} where "lang" = %s and "origin" = 'extracted'
+                    order by "lineId", "variant", "version" desc""",
+                (LANG,),
+            )
+            recorded = {(r[0], r[1]): r[2:] for r in cur.fetchall()}
 
             unchanged, retire, inserts = [], [], []
             split = split_here(variants, live)
             for line_id, payloads in variants.items():
                 for variant, payload in enumerate(payloads):
                     row = dict(zip(LINE_FIELDS, payload))
+                    build = builds.get((line_id, payload))
                     current = live.get((line_id, variant))
 
                     if (line_id, variant) in split:
@@ -603,12 +657,16 @@ def import_corpus_data(corpus, verbose=True):
                         action = "skip"
                     else:
                         action = "record" if current[0] == "edited" else "promote"
+                        if action == "record" and recorded.get((line_id, variant)) == \
+                                (row["text"], row["originalText"]):
+                            counts["recorded before"] += 1
+                            continue
                     counts[action] += 1
 
                     structure = (
                         row["source"], row["questId"], row["questTitle"],
                         row["playerGender"], row["fileName"], row["generatable"],
-                        row["skipReason"],
+                        row["skipReason"], build,
                     )
                     if action == "skip":
                         # The structural fields still move: an edit changes what is said,
@@ -622,34 +680,35 @@ def import_corpus_data(corpus, verbose=True):
                          action == "promote", row["source"], row["questId"],
                          row["questTitle"], row["playerGender"], row["fileName"],
                          row["text"], row["originalText"], row["generatable"],
-                         row["skipReason"])
+                         row["skipReason"], build)
                     )
 
             _bulk(cur, "quest_line: structure of unchanged lines", unchanged,
-                  """update "quest_line" q
+                  f"""update {t.quest_line} q
                         set "source" = v.source, "questId" = v.qid, "questTitle" = v.title,
                             "playerGender" = v.gender, "fileName" = v.file,
-                            "generatable" = v.gen, "skipReason" = v.skip
+                            "generatable" = v.gen, "skipReason" = v.skip,
+                            "clientBuild" = v.build
                        from (values %s)
-                         as v(lid, var, source, qid, title, gender, file, gen, skip)
+                         as v(lid, var, source, qid, title, gender, file, gen, skip, build)
                       where q."lineId" = v.lid and q."variant" = v.var
                         and q."lang" = '""" + LANG + """' and q."isCurrent" """,
-                  "(%s, %s::smallint, %s, %s::integer, %s, %s, %s, %s::boolean, %s)")
+                  "(%s, %s::smallint, %s, %s::integer, %s, %s, %s, %s::boolean, %s, %s)")
             # Before the inserts: the new live version would otherwise collide with the old
             # one on quest_line_current_idx.
             _bulk(cur, "quest_line: retired versions", retire,
-                  """update "quest_line" q set "isCurrent" = false
+                  f"""update {t.quest_line} q set "isCurrent" = false
                        from (values %s) as v(lid, var)
                       where q."lineId" = v.lid and q."variant" = v.var
                         and q."lang" = '""" + LANG + """' and q."isCurrent" """,
                   "(%s, %s::smallint)")
             _bulk(cur, "quest_line: new versions", inserts,
-                  """insert into "quest_line"
+                  f"""insert into {t.quest_line}
                        ("lineId", "variant", "lang", "version", "isCurrent", "origin",
                         "source", "questId", "questTitle", "playerGender", "fileName",
-                        "text", "originalText", "generatable", "skipReason")
+                        "text", "originalText", "generatable", "skipReason", "clientBuild")
                      values %s""",
-                  "(%s, %s, %s, %s, %s, 'extracted', %s, %s, %s, %s, %s, %s, %s, %s, %s)")
+                  "(%s, %s, %s, %s, %s, 'extracted', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)")
 
             # Speakers, wholesale. `ord` is the row's place in the corpus's own list, which
             # is what lets the export reproduce the file rather than a reordering of it.
@@ -662,7 +721,7 @@ def import_corpus_data(corpus, verbose=True):
             # truth, and the contribution has done its job (below). The same goes for a speaker
             # an admin added by hand (migration 0076), marked by its "addedBy".
             cur.execute(
-                """delete from "quest_line_speaker"
+                f"""delete from {t.quest_line_speaker}
                     where "lang" = %s and "contributionId" is null and "addedBy" is null""",
                 (LANG,),
             )
@@ -690,7 +749,7 @@ def import_corpus_data(corpus, verbose=True):
                         + speaker
                     )
             _bulk(cur, "quest_line_speaker", speaker_rows,
-                  """insert into "quest_line_speaker"
+                  f"""insert into {t.quest_line_speaker}
                        ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName",
                         "race", "gender", "flavor", "voice")
                      values %s""")
@@ -698,14 +757,14 @@ def import_corpus_data(corpus, verbose=True):
             # numbering, after every speaker the site already wrote, in the file's order.
             if added_rows:
                 cur.execute(
-                    """select greatest(coalesce(max("ord") + 1, 0), %s) from "quest_line_speaker"
+                    f"""select greatest(coalesce(max("ord") + 1, 0), %s) from {t.quest_line_speaker}
                         where "lang" = %s""",
                     (ORD_FLOOR, LANG),
                 )
                 first = cur.fetchone()[0]
                 added_rows = [row[:3] + (first + i,) + row[3:] for i, row in enumerate(added_rows)]
                 _bulk(cur, "quest_line_speaker: added by hand", added_rows,
-                      """insert into "quest_line_speaker"
+                      f"""insert into {t.quest_line_speaker}
                            ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName",
                             "race", "gender", "flavor", "voice", "addedBy")
                          values %s""")
@@ -713,23 +772,25 @@ def import_corpus_data(corpus, verbose=True):
             npc_rows = npc_answers(corpus.get("npcs", []))
             kept_npcs = []
             if "npcs" in corpus:
-                _import_types(cur, corpus["npcs"])
-                kept_npcs = _import_npcs(cur, npc_rows)
-                # The site reads an NPC's voice from npc alone (apps/web migration 0071).
-                cur.execute("""select "npc_from_speakers"()""")
+                _import_types(cur, corpus["npcs"], t.game)
+                kept_npcs = _import_npcs(cur, npc_rows, t)
+            # The site reads an NPC's voice from npc alone (apps/web migration 0071). Retail's file
+            # may name no NPCs, and its speakers then answer for them all.
+            if "npcs" in corpus or t.game == RETAIL:
+                cur.execute(f"""select {t.npc_from_speakers}()""")
             body_rows = npc_body_answers(_bodies_of(corpus), corpus.get("npcs", []))
             if "npcBodies" in corpus or "npcSexes" in corpus:
-                _import_npc_bodies(cur, body_rows)
+                _import_npc_bodies(cur, body_rows, t)
 
             # A contributed speaker only from a marked file: in an older one, the rows that
             # would match are its own round-tripped copies, skipped above or not. A speaker added
             # by hand is marked in every file that carries one, so needs no schema check.
             cur.execute(
-                """delete from "quest_line_speaker" c
+                f"""delete from {t.quest_line_speaker} c
                     where c."lang" = %s
                       and (c."addedBy" is not null or (%s and c."contributionId" is not null))
                       and exists (
-                        select 1 from "quest_line_speaker" e
+                        select 1 from {t.quest_line_speaker} e
                          where e."contributionId" is null and e."addedBy" is null
                            and e."lang" = c."lang"
                            and e."lineId" = c."lineId" and e."variant" = c."variant"
@@ -741,7 +802,7 @@ def import_corpus_data(corpus, verbose=True):
             superseded_added = sum(overtaken)
             superseded = len(overtaken) - superseded_added
 
-            cur.execute("""delete from "quest_spawn" """)
+            cur.execute(f"""delete from {t.quest_spawn} """)
             spawn_rows = []
             for key, spawns in corpus["spawns"].items():
                 npc_type, npc_id = key.split(":")
@@ -753,14 +814,14 @@ def import_corpus_data(corpus, verbose=True):
                 # No on-conflict clause: nine of these points are listed twice in the dump
                 # and both copies are kept, for the reason the duplicate speakers are.
                 _bulk(cur, "quest_spawn", spawn_rows,
-                      """insert into "quest_spawn" ("npcType", "npcId", "map", "x", "y")
+                      f"""insert into {t.quest_spawn} ("npcType", "npcId", "map", "x", "y")
                          values %s""")
             _progress("committing")
         # Until autovacuum gets to the rows just written, a freshly seeded database (CI's, a new
         # local one) plans the translated catalogue's joins blind and builds it ten times slower.
         with conn, conn.cursor() as cur:
-            cur.execute("""analyze "quest_line", "quest_line_speaker", "npc", "entity_name",
-                                   "quest_spawn" """)
+            cur.execute(f"""analyze {t.quest_line}, {t.quest_line_speaker}, {t.npc}, {t.entity_name},
+                                    {t.quest_spawn} """)
     finally:
         conn.close()
 
@@ -775,6 +836,8 @@ def import_corpus_data(corpus, verbose=True):
             f"{counts['record']} recorded without promoting (edited here), "
             f"{counts['split']} left out (split by player gender here), "
             f"{counts['skip']} unchanged"
+            + (f", {counts['recorded before']} recorded by an earlier import"
+               if counts["recorded before"] else "")
         )
         print(f"{len(speaker_rows)} speakers, {len(npc_rows)} NPCs ({len(body_rows)} bodies of split "
               f"ones), {len(spawn_rows)} spawn points")
@@ -809,23 +872,23 @@ def _with_contribution(row, contribution_id, added_by=None):
     return row
 
 
-def _speaker_rows(cur):
+def _speaker_rows(cur, t=CLASSIC):
     """Every exported row: a line and one NPC speaking it, in the corpus's row order."""
     # A line's speakers are every language's: English's where it has any, otherwise
     # the ones a language wrote when it accepted the moment first, each NPC once. The
     # web catalogue reads them the same way (catalogue.ts SPEAKERS). Ordered by the
     # corpus's own row order, which is what `ord` records, English's first.
     cur.execute(
-        """select s."npcType", s."npcId",
+        f"""select s."npcType", s."npcId",
                   -- Another language's row names the NPC as its client did: English's name
                   -- stands in where English has one, and for an English row written without a
                   -- name because English had none (catalogue.ts SPEAKER_NAME).
                   case when s."lang" = %(lang)s and s."npcName" <> '' then s."npcName" else coalesce(
-                    (select n."name" from "entity_name" n
+                    (select n."name" from {t.entity_name} n
                       where n."kind" = s."npcType" and n."entityId" = s."npcId"::text
                         and n."lang" = %(lang)s and n."isCurrent"),
                     nullif(s."npcName", ''),
-                    (select n."name" from "entity_name" n
+                    (select n."name" from {t.entity_name} n
                       where n."kind" = s."npcType" and n."entityId" = s."npcId"::text and n."isCurrent"
                       order by n."lang" limit 1),
                     'npc ' || s."npcId") end,
@@ -842,11 +905,11 @@ def _speaker_rows(cur):
                           partition by s."lineId", s."variant", s."npcType", s."npcId",
                                        s."lang" = %(lang)s
                           order by s."ord", s."id") as "nth"
-                   from "quest_line_speaker" s
+                   from {t.quest_line_speaker} s
                ) ranked
                where case when "hasEnglish" then "lang" = %(lang)s else "nth" = 1 end
              ) s
-             join "quest_line" l
+             join {t.quest_line} l
                on l."lineId" = s."lineId" and l."variant" = s."variant"
               and l."lang" = %(lang)s and l."isCurrent"
             order by s."lang" <> %(lang)s, s."ord" """,
@@ -855,7 +918,7 @@ def _speaker_rows(cur):
     return cur.fetchall()
 
 
-def export_corpus(path, check=False, verbose=True):
+def export_corpus(path, check=False, verbose=True, team=None):
     """quest_line + quest_line_speaker + quest_spawn -> corpus.json.gz.
 
     The only writer of the committed file: a new dump goes into the table (extract), and the
@@ -863,24 +926,36 @@ def export_corpus(path, check=False, verbose=True):
     compares instead of writing, which is what CI runs: if an import followed by an export
     does not reproduce the file byte for byte, the table is not carrying everything the
     build needs, and that is worth failing a build over.
+
+    `team` is a release's, whose game's tables are read. Another game's corpus says whose it is,
+    which is how the build tells (cli-main.py), and Classic's file is as it always was.
     """
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
+            t = team_tables(cur, team)
+            if t.game != DEFAULT_GAME:
+                if os.path.abspath(path) == os.path.abspath(DEFAULT_CORPUS_PATH):
+                    raise SystemExit(f"{path} is Classic's: write {t.game}'s corpus elsewhere, with --corpus")
+                # voice_for reads the English Classic team's roster otherwise, which lacks the
+                # races only Retail has.
+                cur.execute("""select set_config('spoken.team', %s, true)""", (team,))
             cur.execute(
-                """select "schemaVersion", "generatedAt" from "quest_corpus_meta"
+                f"""select "schemaVersion", "generatedAt" from {t.quest_corpus_meta}
                     where "id" """
             )
             meta = cur.fetchone()
             if meta is None:
                 raise SystemExit(
-                    "quest_line has not been seeded -- run: make quests-import-corpus"
+                    f"{t.quest_line} has not been seeded -- run: "
+                    + ("make quests-import-corpus" if t.game == DEFAULT_GAME
+                       else f"cli-main.py import-corpus --game {t.game}")
                 )
 
-            rows = _speaker_rows(cur)
+            rows = _speaker_rows(cur, t)
 
             cur.execute(
-                """select "npcType", "npcId", "map", "x", "y" from "quest_spawn"
+                f"""select "npcType", "npcId", "map", "x", "y" from {t.quest_spawn}
                     order by "id" """
             )
             spawn_rows = cur.fetchall()
@@ -890,18 +965,18 @@ def export_corpus(path, check=False, verbose=True):
             # The import's default for the extract's flavorless NPC is not the file's (npc_answers),
             # but the voice is the one it reads with, default flavor and all: the site's.
             cur.execute(
-                """select "npcKind", "npcId", "race", "gender",
+                f"""select "npcKind", "npcId", "race", "gender",
                           case when "provenance" = 'corpus' and "doubtful" then null else "flavor" end,
-                          "provenance", voice_for("race", "gender", "flavor") from "npc"
+                          "provenance", voice_for("race", "gender", "flavor") from {t.npc}
                     order by "npcKind", "npcId" """
             )
             npc_rows = cur.fetchall()
 
-            body_rows = export_npc_bodies(cur)
+            body_rows = export_npc_bodies(cur, t)
 
             cur.execute(
-                """select "moment", "npcType", "npcId", "removedBy"
-                     from "quest_line_speaker_removed" order by 1, 2, 3"""
+                f"""select "moment", "npcType", "npcId", "removedBy"
+                     from {t.quest_line_speaker_removed} order by 1, 2, 3"""
             )
             removed_rows = cur.fetchall()
     finally:
@@ -944,6 +1019,7 @@ def export_corpus(path, check=False, verbose=True):
     # This code's schema rather than the one the last import recorded: what the export writes
     # is defined here, and a file that marks its contributions must say that it does.
     corpus = {
+        **({} if t.game == DEFAULT_GAME else {"game": t.game}),
         "schemaVersion": SCHEMA_VERSION,
         # Postgres is the corpus; this file is its export and nothing else writes it.
         "producedBy": "export-corpus",
@@ -981,7 +1057,14 @@ def export_corpus(path, check=False, verbose=True):
 def ignore_rows(cur, lang="enUS", team=None):
     """{lineId: reason} for the lines `lang`'s pack leaves out. Another team's ignore in `lang` is
     for its own pack only, and the build connects as the owner, whom row-level security does not
-    bind, so the team is filtered here: `team`, else the language's plain team."""
+    bind, so the team is filtered here: `team`, else the language's plain team.
+
+    An ignore no team made is about Classic's text, and Retail has other words under the same id, so
+    a Retail team's pack leaves out only what the team itself ignored."""
+    if team_tables(cur, team).game != DEFAULT_GAME:
+        cur.execute("""select "lineId", "reason" from "line_ignore"
+                        where "lang" = %s and "teamId" = %s::uuid order by "lineId" """, (lang, team))
+        return dict(cur.fetchall())
     cur.execute(
         """select distinct on ("lineId") "lineId", "reason" from "line_ignore"
             where "lang" is null
@@ -1038,7 +1121,7 @@ def export_ignores(path, lang="enUS", team=None, check=False, verbose=True):
     return True
 
 
-def export_locale_text(lang, path, verbose=True):
+def export_locale_text(lang, path, verbose=True, team=None):
     """One language's gossip text as its client shows it -> `path` (tts_cli/locale_text.py).
 
     `localeText` is the line as the world database has it, which is what that language's
@@ -1061,10 +1144,11 @@ def export_locale_text(lang, path, verbose=True):
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
+            t = team_tables(cur, team)
             cur.execute(
-                """select distinct on ("lineId", "variant")
+                f"""select distinct on ("lineId", "variant")
                           "lineId", "originalText", "localeText"
-                     from "quest_line"
+                     from {t.quest_line}
                     where "lang" = %s and "source" = 'gossip'
                       and coalesce("localeText", '') <> ''
                     order by "lineId", "variant", "version" desc""",
@@ -1073,7 +1157,7 @@ def export_locale_text(lang, path, verbose=True):
             lines = [{"lineId": line_id, "originalText": original, "localeText": text}
                      for line_id, original, text in cur.fetchall()]
             names = [{"kind": kind, "entityId": entity_id, "name": name}
-                     for _, kind, entity_id, name in _current_names(cur, lang)]
+                     for _, kind, entity_id, name in _current_names(cur, lang, t)]
     finally:
         conn.close()
 
@@ -1084,14 +1168,14 @@ def export_locale_text(lang, path, verbose=True):
     return lines
 
 
-def _current_names(cur, lang=None):
+def _current_names(cur, lang=None, t=CLASSIC):
     """(lang, kind, entityId, name) of every current NPC, object and item name in `lang`, or in
     every language but English. What the addon shows for them, whoever wrote it: names are only
     displayed, and respellings for the voice live in the lexicon, never here."""
     from tts_cli.giver_names import KINDS
 
     cur.execute(
-        """select "lang", "kind", "entityId", "name" from "entity_name"
+        f"""select "lang", "kind", "entityId", "name" from {t.entity_name}
             where "isCurrent" and "name" <> '' and "kind" = any(%s)
               and (("lang" = %s) or (%s is null and "lang" <> %s))
             order by "lang", "kind", "entityId" """,

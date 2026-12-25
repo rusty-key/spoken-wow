@@ -17,13 +17,14 @@ import { contributeReport, reportContribution, reportSubmission } from "@/lib/re
 import { requireReportQueue } from "@/lib/reports/access";
 import type { Report } from "@/lib/reports/reports";
 import { reportById } from "@/lib/reports/store";
+import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const found = await guarded(new URL(request.url).searchParams.get("id"), false);
   if ("denied" in found) return found.denied;
-  return Response.json(await reportContribution(found.submission));
+  return Response.json(await reportContribution(await gameOf(found.lang), found.submission));
 }
 
 export async function POST(request: Request) {
@@ -80,7 +81,7 @@ async function guarded(
   if (typeof sent === "string") {
     return { denied: Response.json({ error: sent }, { status: 409 }) };
   }
-  const [submission] = await keepClassWords([sent]);
+  const [submission] = await keepClassWords(await gameOf(lang), [sent]);
   if (writes || submission.locale !== lang) {
     const { denied } = await requireCapability("text", (await knownLang(submission.locale)) ?? BASE_LANG);
     if (denied) return { denied };

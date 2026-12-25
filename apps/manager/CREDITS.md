@@ -15,5 +15,8 @@ Every file is in `src/renderer/src/assets/games/`, resized and compressed from t
 | `logo-anniversary.png` | https://warcraft.wiki.gg/wiki/File:WoW_BC_Classic_Anniversary_logo.png | Blizzard press logo, no source URL stated on the page |
 | `art-anniversary.jpg` | https://warcraft.wiki.gg/wiki/File:BC_Classic_Anniversary_Edition_launch_key_art.jpg | Launch key art by Dmitry Prozorov, from https://worldofwarcraft.blizzard.com/en-us/news/24242436 |
 | `icon-anniversary.png` | https://warcraft.wiki.gg/wiki/File:WoWClassic-BC-Icon.svg | Wiki game icon (SVG drawn at 96 px), no source stated on the page |
+| `logo-retail.png` | https://warcraft.wiki.gg/wiki/File:Midnight_2024_logo.png | https://blizzard.gamespress.com/en/midnightreveal |
+| `art-retail.jpg` | https://warcraft.wiki.gg/wiki/File:Hope_Shall_Rise_key_art.jpg | Key art by Bayard Wu, from https://blizzard.gamespress.com/en/midnightPEU (middle strip of the picture only) |
+| `icon-retail.png` | https://warcraft.wiki.gg/wiki/File:WoW-Icon-alt2.svg | Icon used by Blizzard Support, as the page says (SVG drawn at 96 px) |
 
 Fonts: Noto Sans and Cinzel, from the `@fontsource` packages, under the SIL Open Font License 1.1.

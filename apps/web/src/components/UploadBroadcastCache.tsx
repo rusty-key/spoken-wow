@@ -20,6 +20,7 @@ import { parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/c
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
 import { fill } from "@/lib/site-text/format";
 import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_GAME, GAME_LABELS, GAMES, type Game } from "@/lib/game";
 import { BASE_LANG, BUILTIN, isClientLang, type Lang } from "@/lib/lang";
 
 const CLIENT_LOCALES = BUILTIN.filter((locale) => locale.client);
@@ -47,6 +48,7 @@ function merge(caches: { build: number; texts: CachedBroadcastText[] }[]): Loade
 export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boolean; lang: Lang }) {
   const t = useUiText().contribute;
   const [locale, setLocale] = useState<Lang>(isClientLang(lang) ? lang : BASE_LANG);
+  const [game, setGame] = useState<Game>(DEFAULT_GAME);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +101,7 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
       const response = await fetch("/api/broadcast-text", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lang: locale, build, texts }),
+        body: JSON.stringify({ lang: locale, game, build, texts }),
       }).catch(() => null);
       const body = await response?.json().catch(() => null);
       if (!response?.ok) {
@@ -118,6 +120,21 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
+      <label className="flex items-center gap-2 text-sm">
+        {t.game}
+        <select
+          value={game}
+          onChange={(event) => setGame(event.target.value as Game)}
+          className="bg-background rounded border px-2 py-1"
+        >
+          {GAMES.map((option) => (
+            <option key={option} value={option}>
+              {GAME_LABELS[option]}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label className="flex items-center gap-2 text-sm">
         {t.gameLanguage}
         <select
