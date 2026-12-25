@@ -1324,6 +1324,7 @@ function SoundQueue:SetMuted(value)
     else
         if head and head.silent == "cut" and head.nextSoundTimer
             and (not head.spokenAt or GetTime() < head.spokenAt) then
+            KeepPlace(head)
             CancelSpeakTimer(head)
         end
         self:Advance()
