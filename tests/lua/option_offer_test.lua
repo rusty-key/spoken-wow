@@ -18,7 +18,7 @@ env.Addon:Enable()
 local Spoken, Offer, Welcome = _G.Spoken, env.OptionOffer, env.Welcome
 
 local available, on = false, false
-Spoken:SuggestOption("barks", { title = "Greetings", text = "Why.", accept = "Use", decline = "Keep",
+Spoken:SuggestOption("barks", { title = "Greetings", text = "Why.", accept = "Use Every One Of These Voices", decline = "Keep",
     isAvailable = function() return available end,
     isOn = function() return on end,
     set = function(value) on = value end })
@@ -45,6 +45,7 @@ available = true
 PacksLoaded()
 Expect("once available, it is offered", Shown(), true)
 Expect("...and marked asked", Asked(), true)
+Expect("a long label widens its button", Offer.accept:GetWidth() >= Offer.accept:GetTextWidth() + 20, true)
 Click(Offer.accept)
 Expect("accepting turns it on", on, true)
 Expect("...and closes the window", Shown(), false)
@@ -64,6 +65,9 @@ Forget()
 on = true
 PacksLoaded()
 Expect("an option already on is not offered", Shown(), false)
+on = false
+PacksLoaded()
+Expect("...nor once it is turned off again", Shown(), false)
 
 Forget()
 combat = true
@@ -103,6 +107,9 @@ local box = Welcome.options.barks
 PacksLoaded()
 Expect("the welcome window carries the box, unticked", box:IsShown() and not box:GetChecked(), true)
 Expect("...and no offer window opens over it", Shown(), false)
+-- The window scrolls: a row under the styles is off a small screen, unseen.
+Expect("the box is above the styles, in view as the window opens",
+    box.layoutRow.line < Welcome.styles[1].layoutRow.line, true)
 Welcome.frame:Hide()
 Expect("closing the welcome counts as asked", Asked(), true)
 PacksLoaded()

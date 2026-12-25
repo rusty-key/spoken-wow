@@ -231,13 +231,7 @@ function Welcome:Build()
     end
     self.modules = layout:List(modules)
 
-    -- How lines appear: the same list as Spoken's settings page, a sketch on each row. Choosing
-    -- subtitles shows one, so it can be seen and dragged into place now.
-    layout:Section(L.WELCOME_SHOW, true)
-    local styles = {}
-    for _, style in ipairs(Options:Styles()) do table.insert(styles, Options:StyleCard(style)) end
-    StyleChoices(self, layout, styles)
-
+    -- Above the styles: the window scrolls, and a box out of view still counts as asked.
     self.options = {}
     for _, id in ipairs(OptionOffer.order) do
         local offer = OptionOffer.byId[id]
@@ -245,6 +239,13 @@ function Welcome:Build()
         layout:ShowWhen(box, offer.isAvailable)
         self.options[id] = box
     end
+
+    -- How lines appear: the same list as Spoken's settings page, a sketch on each row. Choosing
+    -- subtitles shows one, so it can be seen and dragged into place now.
+    layout:Section(L.WELCOME_SHOW, true)
+    local styles = {}
+    for _, style in ipairs(Options:Styles()) do table.insert(styles, Options:StyleCard(style)) end
+    StyleChoices(self, layout, styles)
 
     -- The footer: the header's divider again, as wide and as centred, then the switches on the
     -- left and the two ways out on the right: Lower Other Sounds where the client has it, and the
@@ -398,8 +399,10 @@ function OptionOffer:AskPending()
     end
     for _, id in ipairs(self.order) do
         local offer = self.byId[id]
-        if not Asked(id) and not offer.isOn() and offer.isAvailable() then
-            return self:Show(id)
+        if not Asked(id) and offer.isAvailable() then
+            if not offer.isOn() then return self:Show(id) end
+            -- Turned on unasked, from the settings: the player knows of it.
+            MarkAsked(id)
         end
     end
 end
@@ -419,6 +422,10 @@ function OptionOffer:Show(id)
     end)
     local decline = Button(page, offer.decline, function() frame:Hide() end)
     decline:SetPoint("RIGHT", accept, "LEFT", -10, 0)
+    for _, button in ipairs({ accept, decline }) do
+        Layout.FitButton(button)
+        button:SetWidth(math.max(BUTTON_WIDTH, button:GetWidth()))
+    end
     self.accept, self.decline = accept, decline
     self:Resize()
     layout:Refresh()
