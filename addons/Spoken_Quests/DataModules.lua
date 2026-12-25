@@ -74,6 +74,7 @@ local LOAD_ALL_MODULES = true
 ---@field LineTextByFileName? table<string, string> Maps the filenames of lines with no take to their words
 ---@field TitleByQuestID? table<number, string> Maps Quest ID to its title in the pack's language
 ---@field SoundPiecesByFileName? table<string, string> Maps sound filenames kept as sentence pieces to each piece's seconds, packed as clip.pieces takes them
+---@field SoundVariantsByFileName? table<string, string> Maps sound filenames to their recordings that say a real race or class, packed as Variants:Apply reads them
 ---@field QuestFileLookupByNPCID? table<string, table<number, string>> Maps a quest line's filename and its giver's Creature ID to the line in that giver's own voice, where it differs
 ---@field QuestFileLookupByObjectID? table<string, table<number, string>> Maps a quest line's filename and its giver's GameObject ID to the line in that giver's own voice, where it differs
 ---@field GossipFileLookupByNPCID? table<number, table<string, string>> Maps a creature's gossip stems to their replacements in this pack
@@ -1236,6 +1237,7 @@ local function UsePackSound(soundData, module, fileName, genderedName)
     soundData.pieces = module.SoundPiecesByFileName and module.SoundPiecesByFileName[fileName] or nil
     soundData.module = module
     soundData.language = language
+    Variants:Apply(soundData, module.SoundVariantsByFileName and module.SoundVariantsByFileName[fileName])
     EasterEggs:Apply(soundData)
     return true
 end

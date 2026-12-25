@@ -117,15 +117,18 @@ local function QueryValue(value)
 end
 
 --- The report address for `target`, filed under `language`. `file`, the sound that played,
---- tells the site which line the player heard when several answer to the address.
+--- tells the site which line the player heard when several answer to the address. `variants`,
+--- the ids of the race and class recordings heard in it, tells which of those to make again.
 ---@param target string
 ---@param language? string
 ---@param file? string
+---@param variants? string
 ---@return string url
-function ReportButton:Link(target, language, file)
+function ReportButton:Link(target, language, file, variants)
     local url = Spoken:ReportURL("quests", target, language)
     if type(file) == "string" and file ~= "" then
         url = url .. "?file=" .. QueryValue(file)
+        if variants then url = url .. "&variants=" .. QueryValue(variants) end
     end
     return url
 end
@@ -150,7 +153,7 @@ end
 --- line missing from a German pack plays the English fallback, and its report ("no German")
 --- belongs beside the German line: filed under the clip's language, it reached the English page.
 function ReportButton:ShowLink(target, clip)
-    local url = self:Link(target, Language:GetVoiceLanguage(), clip and clip.fileName)
+    local url = self:Link(target, Language:GetVoiceLanguage(), clip and clip.fileName, clip and clip.variants)
     if not (Spoken and Spoken.ShowReport) then
         ShowCopy(url)
         return

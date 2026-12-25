@@ -4,6 +4,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
+  include them.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Send us a voice you made:** the voice feedback message in chat now links to
   spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
 - **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*

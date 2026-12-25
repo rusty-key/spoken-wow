@@ -137,6 +137,95 @@ Q:PauseQueue()
 Q:ResumeQueue()
 Expect("...but never past its last piece", world.played[#world.played], Piece(line, 3))
 
+---------------------------------------------------------------- a sentence kept as several pieces
+-- Pieces 2 to 4 are one sentence, and piece 3 is said for this player.
+local function Joined(more)
+    Fresh()
+    line = H.Clip({ pieces = "2 1 1 1 2", joined = { [3] = true, [4] = true } })
+    for key, value in pairs(more or {}) do line[key] = value end
+    quests:Enqueue(line)
+end
+local function Take(clip, name)
+    return clip.path:gsub("%.ogg$", "") .. "\\" .. name .. ".ogg"
+end
+
+Joined()
+local sentences = Q:Sentences(line)
+Expect("joined pieces are one sentence", #sentences, 3)
+Expect("...from its first piece's start", sentences[2].start * line.length, 2)
+Expect("...to its last piece's end", sentences[2].finish * line.length, 5)
+stub.Advance(3.5)
+Q:PauseQueue()
+Q:ResumeQueue()
+Expect("paused inside a sentence, it plays on from the sentence's start", world.played[#world.played], Piece(line, 2))
+Expect("...its progress too", Q:VoiceElapsed(line), 2)
+
+Joined()
+stub.Advance(2.9)
+Q:PauseQueue()
+Q:ResumeQueue()
+Expect("a piece's last moment is not its sentence's", world.played[#world.played], Piece(line, 2))
+
+Joined()
+stub.Advance(4.8)
+Q:PauseQueue()
+Q:ResumeQueue()
+Expect("a sentence's last moment plays on from the next", world.played[#world.played], Piece(line, 5))
+
+Joined()
+stub.Advance(2.5)
+Q:SetMuted(true)
+stub.Advance(1)
+Q:SetMuted(false)
+Expect("unmuted inside a sentence, it plays on from the sentence's start", world.played[#world.played], Piece(line, 2))
+Expect("...its progress too", Q:VoiceElapsed(line), 2)
+
+Joined()
+Expect("a hold is set by the sentence", Q:HoldAfter(line, 2), true)
+stub.Advance(4.9)
+Expect("...and lets the whole of it be said", Q:IsPaused(), false)
+stub.Advance(0.2)
+Expect("...before it holds", Q:IsPaused(), true)
+Expect("the last sentence holds nothing", Q:HoldAfter(line, 3), false)
+Expect("there is no sentence past the last", Q:PlayFrom(line, 4), false)
+Q:PlayFrom(line, 3)
+Expect("a line is played from a sentence by its number", world.played[#world.played], Piece(line, 5))
+
+Joined()
+Q:AddSectionFinder(function() return 3.2 end)
+stub.Advance(4.5)
+Q:StopQueue()
+Q:TogglePauseQueue()
+Expect("Stop never goes back to the middle of a sentence", world.played[#world.played], Piece(line, 2))
+
+Joined({ takes = { [3] = { file = "03-r5", base = 1.5 } } })
+stub.Advance(3.05)
+Expect("a piece with a recording of its own plays that", world.played[3], Take(line, "03-r5"))
+stub.Advance(1)
+Expect("...and the next follows by that one's length", world.played[4], Piece(line, 4))
+
+Fresh()
+line = H.Clip({ pieces = "2 1 2", takes = { [2] = { file = "02-c1", base = 1.5 } } })
+world.missing[Take(line, "02-c1")] = true
+quests:Enqueue(line)
+stub.Advance(2.05)
+Expect("one that is missing gives way to the piece it stands in for", world.played[#world.played], Piece(line, 2))
+Expect("...whose length the line takes", line.length, 5.5)
+stub.Advance(1.4)
+Expect("...so the next piece waits for it", world.played[#world.played], Piece(line, 2))
+stub.Advance(0.2)
+Expect("...and follows", world.played[#world.played], Piece(line, 3))
+
+Fresh()
+line = H.Clip({ length = 3 })
+line.base = { path = line.path, length = 2 }
+line.path = Take(line, "01-r5")
+local base = line.base.path
+world.missing[line.path] = true
+quests:Enqueue(line)
+Expect("a whole clip that is missing gives way to the one it stands in for", world.played[#world.played], base)
+Expect("...with its length", line.length, 2)
+
 ---------------------------------------------------------------- a gate keeps the place too
 Fresh()
 local hold = nil
