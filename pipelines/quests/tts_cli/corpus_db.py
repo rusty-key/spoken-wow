@@ -1274,6 +1274,7 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
         with conn, conn.cursor() as cur:
             cur.execute('select count(*) from "npc_bark" where "lang" = %s', (LANG,))
             before = cur.fetchone()[0]
+            # In one statement each, here and below: every statement runs npc_bark_fill.
             psycopg2.extras.execute_values(
                 cur, """insert into "npc_bark_set" ("setId", "race", "gender", "flavor",
                           "greeting", "farewell", "pissed") values %s
@@ -1282,21 +1283,19 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                           "flavor" = excluded."flavor", "greeting" = excluded."greeting",
                           "farewell" = excluded."farewell", "pissed" = excluded."pissed" """,
                 [(row["setId"], row["race"], row["gender"], row["flavor"], row["greeting"],
-                  row["farewell"], row["pissed"]) for row in sets])
+                  row["farewell"], row["pissed"]) for row in sets], page_size=max(1, len(sets)))
             # A transcript that changed retires the extracted barks read from it; the fill below
             # (the clip trigger) leaves a bark alone once one exists, so the new text is written here.
-            cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind"
-                             from "npc_bark" b
+            cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind", c."text"
+                             from "npc_bark" b join "npc_bark_clip" c using ("gameFile", "lang")
                             where b."lang" = %s and b."isCurrent" and b."origin" = 'extracted'""", (LANG,))
-            changed = [(row, transcripts[str(row[0])]) for row in cur.fetchall()
-                       if str(row[0]) in transcripts]
-            cur.execute("""select "gameFile", "text" from "npc_bark_clip" where "lang" = %s""", (LANG,))
-            old = dict(cur.fetchall())
-            changed = [(row, text) for row, text in changed if old.get(row[0], text) != text]
+            changed = [(bark, transcripts[str(bark[0])]) for *bark, old in cur.fetchall()
+                       if transcripts.get(str(bark[0]), old) != old]
             psycopg2.extras.execute_values(
                 cur, """insert into "npc_bark_clip" ("gameFile", "lang", "text") values %s
                         on conflict ("gameFile", "lang") do update set "text" = excluded."text" """,
-                [(int(game_file), LANG, text) for game_file, text in sorted(transcripts.items())])
+                [(int(game_file), LANG, text) for game_file, text in sorted(transcripts.items())],
+                page_size=max(1, len(transcripts)))
             for bark, text in changed:
                 _reword_bark(cur, *bark, text)
             cur.execute('select count(*) from "npc_bark" where "lang" = %s', (LANG,))
@@ -1334,7 +1333,7 @@ def _add_npc_types(cur, display_rows) -> int:
                   where n."race" is null and n."provenance" = 'client'
                 returning 1""",
         [("creature", row["npcId"], row["race"], row["gender"], row["flavor"], "display",
-          row["sex"]) for row in rows], fetch=True)) if rows else 0
+          row["sex"]) for row in rows], fetch=True, page_size=len(rows))) if rows else 0
 
 
 def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
@@ -1351,7 +1350,7 @@ def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
                 cur.execute('delete from "npc_bark_creature"')
                 psycopg2.extras.execute_values(
                     cur, 'insert into "npc_bark_creature" ("npcId", "setId") values %s',
-                    sorted(creature_sets.items()))
+                    sorted(creature_sets.items()), page_size=max(1, len(creature_sets)))
     finally:
         conn.close()
     if verbose:
