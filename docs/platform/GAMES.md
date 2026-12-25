@@ -1,6 +1,6 @@
 # Games
 
-Design, 2026-12-25. Steps 1 to 4 are built on the site; the rest is planned.
+Design, 2026-12-25. Steps 1 to 4 are built, with the importer of step 5; Retail's packs and text are not.
 
 ## Why
 
@@ -93,18 +93,96 @@ its memory, so **before Retail's text is imported**:
    Every team is Classic's, so nothing changes on the site. `lib/tables.test.ts` fails on a
    file that names a game's table directly.
 2. **Convert the rest**, section by section: quests and names, NPCs,
-   readables, places and bosses, contributions, reports and releases. The pipelines' exports and
-   imports take a game too.
+   readables, places and bosses, contributions, reports and releases. What a release runs reads its
+   team's game (*The pipelines*, below).
 3. **Retail's tables.** The `retail` schema, its grants, triggers and foreign keys, a check in CI
    that both games' tables have one shape, and the memory work above.
 4. **Retail on the site.** Contributions go to the game of their build, reports take `?game=`, the
    team switch groups teams by game, a request for a team names its game, and text maintainers get
    a game. A Retail team never has plain packs, whose folders are Classic's.
-5. **Retail's text**, imported from the packs of the people who made it, each line with its build.
+5. **Retail's text**, imported from the packs of the people who made it, each line with its build
+   (*Importing Retail's text*, below).
 6. **Retail's packs**, in a list of their own, so a Manager that does not read `clients` never
    offers one to a Classic player.
 
 No team may become Retail's on production before step 4 is out.
+
+## The pipelines
+
+A release names its team in `SPOKEN_RELEASE_TEAM`, and every step reads the tables of that team's
+game. A build that names no team is Classic's. `pipelines/lib/games.mjs` and
+`pipelines/quests/tts_cli/games.py` name the tables, as `lib/tables.ts` does for the site, and
+`pipelines/lib/games.test.mjs` fails when the three disagree.
+
+The files a build reads from the repo are Classic's: `corpus.json.gz`, `ignored.json`, the quest
+sides, gossip aliases and Compendium corrections, the places' Lua and `Books.lua`. So a Retail
+release:
+
+- exports its corpus and ignore list to `build/quests/retail/<lang>/`, and its corpus says
+  `"game": "retail"`, which tells the build to use none of the above;
+- reads its places from `retail.lore_line`;
+- indexes every page it has in its readables pack, since `Books.lua` does not;
+- leaves out only the lines its own team ignored;
+- ships quests as Shared and Gossip, since nothing says which side a Retail quest is on.
+
+The extractors, the `*-sync` targets, the locale and world-database importers and the exports the
+addons ship are Classic's alone.
+
+## Importing Retail's text
+
+```sh
+cd pipelines/quests
+python cli-main.py import-corpus --game retail --build 12.0.7/65432 --corpus retail.json
+```
+
+`--build` is the client the text came from, `<version>/<build number>` as `GetBuildInfo` gives it.
+It is kept per line, in `quest_line.clientBuild`. The file is JSON, gzipped if its name ends in `.gz`:
+
+```json
+{
+  "game": "retail",
+  "lines": [
+    {
+      "lineId": "q:783:accept",
+      "source": "accept",
+      "questId": 783,
+      "questTitle": "The quest's title",
+      "npcType": "creature",
+      "npcId": 823,
+      "npcName": "The speaker's name",
+      "race": "human",
+      "gender": "male",
+      "flavor": null,
+      "voice": "human-male-standard",
+      "originalText": "The text as the game holds it, $N and all.",
+      "text": "The text to speak, if it differs.",
+      "build": "11.2.5/63906"
+    }
+  ],
+  "npcs": [],
+  "npcBodies": [],
+  "spawns": {}
+}
+```
+
+- A line is one NPC saying one text. A second NPC saying it is another line with the same `lineId`.
+- `lineId` follows the frozen formats in `AGENTS.md`, and `:m` or `:f` at its end is the player's
+  gender. The importer works out the file name and whether the line can be voiced.
+- `npcType` is `creature`, `gameobject` or `item`.
+- `flavor`, `text` and `build` are optional, and so are `questId` and `questTitle` where no quest is
+  behind the line. A line's own `build` wins over `--build`.
+- `npcs`, `npcBodies` and `spawns` are optional, in the shape of `corpus.json.gz`. Without `npcs`,
+  each NPC is answered from its lines. Leave the key out rather than give an empty list, which
+  takes back the answers of the last import.
+
+The file holds all of Retail's quest text, not the changes. Import the next build's the same way: the
+same words change nothing but their build, new words become a new version, and an edit made on the
+site stands. A file that lacks a line an earlier one brought is refused, since the line would lose
+its speakers; `--force` takes it.
+
+Nothing crosses between games. Retail's import refuses a file that does not say
+`"game": "retail"` and any line from a client below 10, and Classic's refuses a file that says it or
+that holds a line from Retail's.
 
 ## Later
 

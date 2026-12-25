@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { DEFAULT_GAME } from "../../pipelines/lib/games.mjs";
 import { BASE_LOCALE, isClientLocale } from "../../pipelines/lib/locales.mjs";
 import { tocExtra } from "./stage-pack.mjs";
 
@@ -17,15 +18,16 @@ export function englishVersion(changelog) {
 
 /**
  * Each of the plan's folders (release-pack.mjs) with the arguments of its `cli-main.py build`, past
- * its store and dist. `changelogVersion` is English's, for a folder the plan gives no version;
+ * its store, dist and `inputs`. `changelogVersion` is English's, for a folder the plan gives no version;
  * `badge` says whether the language has a badged icon, without which a plan whose badge is
  * optional wears English's mark.
  */
-export function buildArgs(lang, plan, { changelogVersion = null, localeText = null, badge = true }) {
+export function buildArgs(lang, plan, { changelogVersion = null, localeText = null, badge = true, inputs = [] }) {
   const extra = tocExtra(plan.toc).flatMap(([key, value]) => ["--toc-extra", `${key}=${value}`]);
   return plan.folders.map(({ folder, pack, title, version }) => ({
     folder,
     args: [
+      ...inputs,
       "--module", folder,
       "--pack", pack,
       "--version", version ?? changelogVersion,
@@ -49,6 +51,10 @@ export async function questsSteps(lang, { root, plan, run }) {
   const version = plan.folders.some((p) => p.version === null)
     ? englishVersion(await readFile(join(root, "docs/quests/CHANGELOG.md"), "utf8"))
     : null;
+  // The corpus and ignore list the build reads by default are committed files, and Classic's.
+  const own = plan.game === DEFAULT_GAME ? null : join(root, "build/quests", plan.game, lang);
+  const corpus = own ? ["--corpus", join(own, "corpus.json.gz")] : [];
+  const ignored = own ? ["--ignored", join(own, "ignored.json")] : [];
   const badge = existsSync(join(quests, "assets/icon", `spoken-quests-${lang}.tga`));
   const venv = join(quests, ".venv/bin/python");
   const env = {
@@ -57,15 +63,15 @@ export async function questsSteps(lang, { root, plan, run }) {
   };
   const python = (args) => run(existsSync(venv) ? venv : "python3", ["cli-main.py", ...args], { cwd: quests, env, label: `cli-main.py ${args[0]}` });
   return [
-    ["export the corpus", () => python(["export-corpus"])],
-    ["export the ignore list", () => python(["export-ignores", "--lang", lang])],
+    ["export the corpus", () => python(["export-corpus", ...corpus])],
+    ["export the ignore list", () => python(["export-ignores", "--lang", lang, ...ignored])],
     ...(localeText
       ? [["export the gossip text", async () => {
           await mkdir(dirname(localeText), { recursive: true });
           python(["export-locale-text", "--lang", lang, "--out", localeText]);
         }]]
       : []),
-    ...buildArgs(lang, plan, { changelogVersion: version, localeText, badge }).map(({ folder, args }) => [
+    ...buildArgs(lang, plan, { changelogVersion: version, localeText, badge, inputs: [...corpus, ...ignored] }).map(({ folder, args }) => [
       `build ${folder}`,
       () => python(["build", "--store", store, "--dist", join(root, "dist"), ...args]),
     ]),

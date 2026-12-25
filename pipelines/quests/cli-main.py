@@ -23,6 +23,7 @@ from tts_cli.build import (DEFAULT_ADDONS_DIR, DEFAULT_DIST_DIR,
 from tts_cli.corpus import DEFAULT_CORPUS_PATH, load_corpus
 from tts_cli.factions import (DEFAULT_FACTIONS_PATH, PACKS, load_sides, pack_stems,
                               pack_title)
+from tts_cli.games import DEFAULT_GAME, SCHEMAS
 from tts_cli.gossip_text import DEFAULT_ALIASES_PATH, load_aliases
 from tts_cli.ignores import BASE_LANG, DEFAULT_OVERRIDES_PATH, ignored_path, load_pack_ignored
 from tts_cli.locale_text import load_locale_text
@@ -45,10 +46,16 @@ imp = subparsers.add_parser(
     "import-corpus",
     help="DANGEROUS. corpus.json.gz -> Postgres, once, to seed an empty database. Refuses a "
          "database that already holds the corpus.")
-imp.add_argument("--corpus", default=DEFAULT_CORPUS_PATH)
+imp.add_argument("--corpus", default=None, help=f"default: {DEFAULT_CORPUS_PATH}; Retail has none")
 imp.add_argument("--force", action="store_true",
                  help="Import into a filled database anyway, putting back the file's text and "
-                      "speakers. Only to rebuild a database on purpose.")
+                      "speakers. Only to rebuild a database on purpose. For Retail, also take "
+                      "a file that lacks lines an earlier one had.")
+imp.add_argument("--game", default=DEFAULT_GAME, choices=SCHEMAS,
+                 help="Whose text the file holds and whose tables it goes in. Retail's may be "
+                      "imported again for each new build (docs/platform/GAMES.md).")
+imp.add_argument("--build", default=None,
+                 help="Retail only: the client build the text came from, e.g. 12.0.7/65432")
 loc = subparsers.add_parser(
     "import-locale",
     help="The world DB's *_locN text for one language -> Postgres. Needs MySQL and DATABASE_URL.")
@@ -138,6 +145,8 @@ ins.add_argument("--force", action="store_true",
                  help="Replace an existing install, moving it aside first")
 
 args = parser.parse_args()
+# The team a release builds for: its game's tables are the ones the exports read.
+release_team = os.environ.get("SPOKEN_RELEASE_TEAM") or None
 
 if args.mode == "init-db":
     from tts_cli.init_db import (download_and_extract_latest_db_dump,
@@ -158,10 +167,18 @@ elif args.mode == "import-corpus":
     # Imported here rather than at the top, the way extract is: psycopg2 is in
     # requirements-extract.txt, and the everyday path deliberately installs no database
     # client at all.
-    from tts_cli.corpus_db import DatabaseNotEmpty, import_corpus
+    from tts_cli.corpus_db import DatabaseNotEmpty, LinesMissing, import_corpus, import_retail
+    from tts_cli.retail_corpus import WrongGame
     try:
-        import_corpus(args.corpus, force=args.force)
-    except DatabaseNotEmpty as refused:
+        if args.game == DEFAULT_GAME:
+            if args.build:
+                raise SystemExit("--build is for --game retail")
+            import_corpus(args.corpus or DEFAULT_CORPUS_PATH, force=args.force)
+        elif not args.corpus or not args.build:
+            raise SystemExit(f"--game {args.game} needs --corpus and --build")
+        else:
+            import_retail(args.corpus, args.build, force=args.force)
+    except (DatabaseNotEmpty, LinesMissing, WrongGame, ValueError) as refused:
         raise SystemExit(f"refused: {refused}")
 
 elif args.mode == "import-locale":
@@ -180,13 +197,12 @@ elif args.mode == "import-npc-bodies":
 elif args.mode == "export-ignores":
     from tts_cli.corpus_db import export_ignores
     path = args.ignored or ignored_path(args.lang)
-    team = os.environ.get("SPOKEN_RELEASE_TEAM") or None
-    if not export_ignores(path, args.lang, team, check=args.check) and args.check:
+    if not export_ignores(path, args.lang, release_team, check=args.check) and args.check:
         raise SystemExit(1)
 
 elif args.mode == "export-corpus":
     from tts_cli.corpus_db import export_corpus
-    same = export_corpus(args.corpus, check=args.check)
+    same = export_corpus(args.corpus, check=args.check, team=release_team)
     if args.check and not same:
         # Worth failing a build over: the file the addon build reads no longer matches what
         # the table would produce, so the table is not carrying everything it needs to.
@@ -194,7 +210,7 @@ elif args.mode == "export-corpus":
 
 elif args.mode == "export-locale-text":
     from tts_cli.corpus_db import export_locale_text
-    export_locale_text(args.lang, args.out)
+    export_locale_text(args.lang, args.out, team=release_team)
 
 elif args.mode == "export-giver-names":
     from tts_cli.corpus_db import export_giver_names
@@ -240,15 +256,22 @@ elif args.mode == "build":
     from tts_cli.store import stored_files
     from tts_cli.voice_files import stored_stems, with_voice_files
     # Each NPC in its own voice's file, wherever the store has that file's audio.
-    aliases = load_aliases(args.aliases)
-    corpus = with_voice_files(load_corpus(args.corpus), stored_stems(stored_files(args.store)), aliases)
+    corpus = load_corpus(args.corpus)
+    classic = corpus.get("game", DEFAULT_GAME) == DEFAULT_GAME
+    if not classic and not args.ignored:
+        raise SystemExit(f'a {corpus["game"]} corpus needs --ignored: {ignored} is Classic\'s')
+    # The aliases, the sides and the hand corrections are committed for Classic's quests, and
+    # Retail's have the same ids.
+    aliases = load_aliases(args.aliases) if classic else {}
+    sides = load_sides(args.factions) if classic else {}
+    corpus = with_voice_files(corpus, stored_stems(stored_files(args.store)), aliases)
     # None for the whole store rather than the 'all' stem set, so a store file the corpus
     # cannot address still ships in the complete pack the way it always has.
     include = None if args.pack == "all" else \
-        pack_stems(corpus, load_sides(args.factions), args.pack, aliases)
+        pack_stems(corpus, sides, args.pack, aliases)
     report = build_module(corpus, args.store, args.dist,
                           args.module, args.version, progress=True,
-                          ignored=load_pack_ignored(corpus, ignored, args.overrides),
+                          ignored=load_pack_ignored(corpus, ignored, args.overrides if classic else ""),
                           include=include,
                           title=args.module_title or pack_title(args.pack),
                           language=args.language, locale_text=locale_text,

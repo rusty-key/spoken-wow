@@ -10,7 +10,8 @@
 // current row -- it lands underneath as a non-current version, once (a re-run that brings the
 // same text again records nothing).
 
-import { releaseClipsSql, releaseTeamSql } from "../../../lib/release-team.mjs";
+import { tableOf } from "../../../lib/games.mjs";
+import { releaseClipsSql, releaseGame, releaseTeamSql } from "../../../lib/release-team.mjs";
 import { isEnabled, query, transaction, close } from "../voice/db.mjs";
 
 export { isEnabled, close };
@@ -29,10 +30,11 @@ export async function readInstances() {
 
 /** Ordered by instance position, then boss position. Retired bosses only on request. */
 export async function readBosses({ includeRetired = false } = {}) {
+  const game = await releaseGame(query);
   const { rows } = await query(
     `select b."id", b."map", b."key", b."position", b."encounterIds", b."creatureId",
             b."displayId", b."zone", b."retired"
-       from "boss" b join "boss_instance" i on i."map" = b."map"
+       from ${tableOf(game, "boss")} b join ${tableOf(game, "boss_instance")} i on i."map" = b."map"
       where $1 or not b."retired"
       order by i."position", i."map", b."position", b."id"`,
     [includeRetired],
@@ -201,8 +203,9 @@ export async function recordStory({ bossId, lang, text, source = null, origin = 
 
 /** Current stories, every language: bossId -> lang -> { text, source, origin }. */
 export async function readStories() {
+  const game = await releaseGame(query);
   const { rows } = await query(
-    `select "bossId", "lang", "text", "source", "origin" from "boss_line" where "isCurrent"`,
+    `select "bossId", "lang", "text", "source", "origin" from ${tableOf(game, "boss_line")} where "isCurrent"`,
   );
   const out = new Map();
   for (const r of rows) {
@@ -217,6 +220,7 @@ export async function readStories() {
  * `text` is what its pack shows: the words the take was voiced from, else the story's today.
  */
 export async function readLiveTakes(lang) {
+  const game = await releaseGame(query);
   const { rows } = await query(
     `select c."lineId", c."file", c."durationSec", c."wordTimes", t."spokenHash",
             coalesce(c."shownText" #>> '{}', l."text") as "text"
@@ -224,8 +228,8 @@ export async function readLiveTakes(lang) {
        -- What only a take records, for a take: a recording was cut from no text.
        left join "take" t on not c."recorded" and t."source" = 'bosses' and t."lang" = $1 and t."file" = c."file"
                          and t."isCurrent" and t."teamId" = ${releaseTeamSql("$1")}
-       left join "boss" b on c."lineId" = 'boss:' || b."map" || ':' || b."key"
-       left join "boss_line" l on l."bossId" = b."id" and l."lang" = $1 and l."isCurrent"`,
+       left join ${tableOf(game, "boss")} b on c."lineId" = 'boss:' || b."map" || ':' || b."key"
+       left join ${tableOf(game, "boss_line")} l on l."bossId" = b."id" and l."lang" = $1 and l."isCurrent"`,
     [lang],
   );
   return rows;
