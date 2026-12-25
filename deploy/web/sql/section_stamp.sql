@@ -32,5 +32,6 @@ select (select coalesce(max("id"), 0) || ':' || count(*) || ':'
             (select coalesce(max("id"), 0) || ':' || count(*) || ':'
                     || coalesce(sum("id") filter (where "isCurrent"), 0) from "npc_bark")
             || ' / npc ' ||
-            (select count(*) || ':' || coalesce(max("updatedAt")::text, '') from "npc")
+            -- As a number: a timestamp's text follows each server's time zone.
+            (select count(*) || ':' || coalesce(extract(epoch from max("updatedAt"))::text, '') from "npc")
           else '' end;
