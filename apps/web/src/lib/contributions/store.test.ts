@@ -122,6 +122,14 @@ describe("createContribution", () => {
     expect(row.count).toBe(1);
   });
 
+  it("keeps every build the same text arrives from, once each", async () => {
+    for (const build of ["2.5.6/70006", "1.60.1/70790", "2.5.6/70006", "1.60.1/70790", "1.60.1/70938", "?/?", "made up"]) {
+      await createContribution("classic", submission({ build }));
+    }
+    const [row] = ours(await listContributions("classic", "new"));
+    expect(row).toMatchObject({ count: 7, build: "2.5.6/70006", otherBuilds: ["1.60.1/70790", "1.60.1/70938"] });
+  });
+
   it("bumps the count when the same text arrives again", async () => {
     await createContribution("classic", submission());
     await createContribution("classic", submission());

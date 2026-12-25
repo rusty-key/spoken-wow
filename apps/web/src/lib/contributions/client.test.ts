@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildFilterOf, buildOptions, clientFilterOf, clientOf, matchesBuild, matchesClient, matchesClients,
+  buildFilterOf, buildOptions, clientFilterOf, clientOf, clientsLabel, clientsOf, matchesBuild, matchesClient, matchesClients,
+  sentFrom,
 } from "./client";
 
 describe("the build filter", () => {
@@ -12,11 +13,11 @@ describe("the build filter", () => {
   });
 
   it("keeps every row when no build is picked, and only that build's when one is", () => {
-    const row = clientOf("1.60.1/70790");
+    const row = [clientOf("1.60.1/70790")];
     expect(matchesBuild(row, undefined)).toBe(true);
     expect(matchesBuild(row, "70790")).toBe(true);
     expect(matchesBuild(row, "69913")).toBe(false);
-    expect(matchesBuild(clientOf(undefined), "70790")).toBe(false);
+    expect(matchesBuild([clientOf(undefined)], "70790")).toBe(false);
   });
 
   it("offers each build once, newest first, with its row count", () => {
@@ -24,6 +25,26 @@ describe("the build filter", () => {
       { value: "70790", label: "70790 · Forever 1.60.1 (2)" },
       { value: "9999", label: "9999 · Forever 1.60.1 (1)" },
     ]);
+  });
+});
+
+describe("a contribution sent from several clients", () => {
+  const row = { build: "2.5.6/70006", otherBuilds: ["1.60.1/70790", "1.60.1/70938"] };
+
+  it("is in view under each of them, and in focus when one is", () => {
+    const shown = (["focus", "forever", "anniversary", "era", "low-effort"] as const).map((filter) => sentFrom(clientsOf(row), filter));
+    expect(shown).toEqual([true, true, true, false, false]);
+  });
+
+  it("is found by any of their builds", () => {
+    expect(matchesBuild(clientsOf(row), "70938")).toBe(true);
+    expect(matchesBuild(clientsOf(row), "70006")).toBe(true);
+    expect(matchesBuild(clientsOf(row), "61582")).toBe(false);
+  });
+
+  it("names each client once, and the build only of a single one", () => {
+    expect(clientsLabel(clientsOf(row), "enUS")).toBe("TBC Anniversary 2.5.6, Forever 1.60.1 · enUS");
+    expect(clientsLabel(clientsOf({ build: "1.60.1/70790", otherBuilds: [] }), "enUS")).toBe("Forever 1.60.1 · enUS · 70790");
   });
 });
 

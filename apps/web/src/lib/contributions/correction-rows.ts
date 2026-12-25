@@ -14,7 +14,7 @@ import { explorerHref } from "@/lib/links";
 import { observedFrom } from "@/lib/npc/resolve";
 
 import { classWordMarks, isMarked } from "./class-words";
-import { clientOf, matchesClient } from "./client";
+import { clientsOf, sentFrom } from "./client";
 import { readable } from "./compare";
 import { tabOf, type LineState } from "./known";
 import { momentOf } from "./naming";
@@ -60,7 +60,8 @@ export async function correctionRowsFor(
   ]);
 
   return candidates.flatMap(({ row, state }) => {
-    if (!matchesClient(clientOf(row.build).family, client)) return [];
+    const clients = clientsOf(row);
+    if (!sentFrom(clients, client)) return [];
     const quest = source === "quests" ? questFor(row) : null;
     if (source === "quests" && !matchesStage(quest, stage)) return [];
     const observed = observedFrom(observationMeta(row));
@@ -84,7 +85,7 @@ export async function correctionRowsFor(
         closest: state.closest,
         quest: quest === "gossip" || quest === null ? null : { ...quest, classWord: isMarked(marks, row) },
         title: source === "readables" ? bookTitleOf(row.meta) : null,
-        client: clientOf(row.build),
+        clients,
         locale: row.locale,
         count: row.count,
         createdAt: row.createdAt,

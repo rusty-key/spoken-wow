@@ -28,7 +28,7 @@ const row: CorrectionRow = {
   closest: 0,
   quest: { title: "Domina el raptor", questId: 197, stage: "progress", classWord: false },
   npc: { npcId: 715, npcName: "Hemet Nesingwary" },
-  client: { family: "forever", label: "Forever 1.60.1", version: "1.60.1", buildNumber: "70638" },
+  clients: [{ family: "forever", label: "Forever 1.60.1", version: "1.60.1", buildNumber: "70638" }],
   locale: "esMX",
   count: 1,
   createdAt: "2026-11-24T05:54:00Z",
