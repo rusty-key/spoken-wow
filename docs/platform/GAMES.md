@@ -1,6 +1,6 @@
 # Games
 
-Design, 2026-12-25. Steps 1 to 4 are built, with the importer of step 5; Retail's packs and text are not.
+Design, 2026-12-25. Every step is built except Retail's text itself, which is still to be imported.
 
 ## Why
 
