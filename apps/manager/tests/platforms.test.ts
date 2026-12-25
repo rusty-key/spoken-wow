@@ -205,7 +205,7 @@ describe('an AddOns folder that is itself a link', () => {
     write(path.join(real, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.4.0'))
     fs.rmSync(game.addOnsPath, { recursive: true })
     fs.symlinkSync(real, game.addOnsPath, 'junction')
-    const state = { version: 1 as const, manualGames: [], hiddenGames: [], installs: {} }
+    const state = { version: 1 as const, manualGames: [], hiddenGames: [], audioOutside: [], installs: {} }
     const all = await computeStatuses(game, { ...emptyCatalog(), releases: { spoken: [release] } }, DEFAULT_SETTINGS, state)
     return all.find((s) => s.productId === 'spoken')!
   }
@@ -229,7 +229,7 @@ describe('an AddOns folder that is itself a link', () => {
   it('is not reported as linked when it is a plain folder', async () => {
     const game = await makeGame(tmpDir())
     write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
-    const state = { version: 1 as const, manualGames: [], hiddenGames: [], installs: {} }
+    const state = { version: 1 as const, manualGames: [], hiddenGames: [], audioOutside: [], installs: {} }
     const all = await computeStatuses(game, { ...emptyCatalog(), releases: { spoken: [release] } }, DEFAULT_SETTINGS, state)
     expect(all.find((s) => s.productId === 'spoken')!.state).toBe('up-to-date')
   })

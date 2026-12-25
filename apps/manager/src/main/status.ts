@@ -8,6 +8,7 @@ import { latestFor } from './catalog'
 import { channelTag, isChannelRelease } from '../shared/channel'
 import { loadPackState } from './packs-state'
 import { allowedFolders, isLinked, isLinkedCheckout, linkedCheckoutMessage, linkedMessage } from './guard'
+import { packLinked } from './outside'
 import { getRecord, type StateFile } from './state'
 
 /** The `## Version:` line of a toc file's text. */
@@ -65,7 +66,7 @@ export async function computeStatuses(
 
     let linked = inCheckout && installedFolders.length > 0
     for (const folder of installedFolders) {
-      if (await isLinked(path.join(game.addOnsPath, folder))) {
+      if (await packLinked(game, folder)) {
         linked = true
         break
       }

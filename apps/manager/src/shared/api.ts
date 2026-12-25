@@ -1,6 +1,6 @@
 // The contract between the window and the main process. The preload exposes `ManagerApi` as
 // `window.manager`; the main process answers each channel.
-import type { Catalog, CatalogUpdate, CommunityCatalog, ContributorView, GameInstall, JobProgress, ManualZip, ProductStatus, ReleaseRow, SendResult, Settings, SharingStatus, Snapshot, StoreId } from './types'
+import type { AudioOutside, Catalog, CatalogUpdate, CommunityCatalog, ContributorView, GameInstall, JobProgress, ManualZip, ProductStatus, ReleaseRow, SendResult, Settings, SharingStatus, Snapshot, StoreId } from './types'
 
 export const CHANNELS = {
   snapshot: 'manager:snapshot',
@@ -14,6 +14,8 @@ export const CHANNELS = {
   install: 'manager:install',
   uninstall: 'manager:uninstall',
   cancel: 'manager:cancel',
+  audioOutside: 'manager:audio-outside',
+  setAudioOutside: 'manager:audio-outside:set',
   setSettings: 'manager:settings:set',
   pickFolder: 'manager:pick-folder',
   openPath: 'manager:open-path',
@@ -110,6 +112,9 @@ export interface ManagerApi {
   /** Removes the folders the manager installed for a product. */
   uninstall(gameId: string, productId: string): Promise<string>
   cancel(jobId: string): Promise<void>
+  audioOutside(gameId: string): Promise<AudioOutside>
+  /** Moves the game's voice files out of AddOns or back; refused while the game runs. Returns the job id. */
+  setAudioOutside(gameId: string, on: boolean): Promise<string>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   /** The system folder picker; null when cancelled. */
   pickFolder(): Promise<string | null>
