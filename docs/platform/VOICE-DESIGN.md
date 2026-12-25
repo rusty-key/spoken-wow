@@ -244,7 +244,7 @@ Players' opinions help you judge a voice. You make the final call.
 
 ## Players' own voices
 
-Players who design voices themselves can send them from the foot of the **Listen** page, under
+Players who design voices themselves can send them from the top of the **Listen** page, under
 **Offer your own voice**. It takes an account.
 
 - One voice: choose it and upload an MP3. Several: a zip with one MP3 per voice, named after it

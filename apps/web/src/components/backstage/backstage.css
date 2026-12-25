@@ -3404,39 +3404,65 @@ label.vd-theme:hover {
   resize: none;
 }
 
-/* Offer your own voice, under the voices on /listen */
+/* Offer your own voice: the page's one gold panel, above the voices on /listen */
 .ls-offer {
-  margin-top: 32px;
+  margin-bottom: 24px;
   border-radius: 10px;
-  background: var(--bs-panel);
-  box-shadow: inset 0 0 0 1px var(--bs-line);
+  background: color-mix(in srgb, var(--bs-gold) 8%, var(--bs-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bs-gold) 36%, transparent);
   font-size: 13.5px;
   line-height: 20px;
 }
-.ls-offer-title {
+.ls-offer-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 14px 18px;
-  cursor: pointer;
-  list-style: none;
+  justify-content: space-between;
+  gap: 14px 32px;
+  padding: 18px 20px;
 }
-.ls-offer-title::-webkit-details-marker {
-  display: none;
+.ls-offer-pitch {
+  flex: 1 1 320px;
+  min-width: 0;
 }
-.ls-offer-title h2 {
-  margin: 0;
-  font-size: 15px;
+.ls-offer-pitch h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
   font-weight: 600;
+  line-height: 24px;
+  text-wrap: balance;
 }
-.ls-offer[open] > .ls-offer-title .vd-chevron {
-  transform: rotate(90deg);
+.ls-offer-pitch p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--bs-text-2);
+}
+.ls-offer-cta {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.ls-offer-cta:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
 }
 .ls-offer-body {
   display: grid;
   justify-items: start;
-  gap: 14px;
-  padding: 0 18px 18px;
+  gap: 16px;
+  max-width: 900px;
+  padding: 4px 20px 20px;
+}
+.ls-offer-body[hidden] {
+  display: none;
+}
+.ls-offer-label {
+  color: var(--bs-text-2);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.ls-offer-details .ls-note + .ls-offer-label {
+  margin-top: 6px;
 }
 .ls-offer-body p {
   margin: 0;
@@ -3472,9 +3498,19 @@ label.vd-theme:hover {
   gap: 10px 16px;
 }
 .ls-offer-names summary {
-  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  list-style: none;
   color: var(--bs-text-2);
   cursor: pointer;
+}
+.ls-offer-names summary::-webkit-details-marker {
+  display: none;
+}
+.ls-offer-names[open] .vd-chevron {
+  transform: rotate(90deg);
 }
 .ls-offer-names pre {
   max-height: 240px;
@@ -3517,7 +3553,7 @@ label.vd-theme:hover {
 }
 .ls-offer-details {
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .ls-offer-sent {
   display: flex;
@@ -3529,6 +3565,10 @@ label.vd-theme:hover {
   .ls-offer-row,
   .ls-offer-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ls-offer-cta {
+    width: 100%;
+    white-space: normal;
   }
 }
 

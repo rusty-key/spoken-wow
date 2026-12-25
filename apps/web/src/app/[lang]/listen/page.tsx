@@ -68,9 +68,9 @@ export default async function Page({
                 {followed === "1" ? t.followed : t.followFailed}
               </p>
             ) : null}
+            {offerable.length > 0 ? <OfferVoice lang={lang} voices={offerable} signedIn={signedIn} /> : null}
             <FollowBox lang={lang} initial={follow} />
             <Listen lang={lang} voices={voices} dealt={shuffle(voices)} votes={votes} />
-            {offerable.length > 0 ? <OfferVoice lang={lang} voices={offerable} signedIn={signedIn} /> : null}
           </BackstagePage>
         </div>
       </UiTextProvider>

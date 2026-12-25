@@ -3352,6 +3352,8 @@ export const EN = {
     offer: {
       title: "Offer your own voice",
       lede: "Designed a voice that fits a character better than ours? Send us a sample. The maintainers of this language listen to every one.",
+      start: "Send a voice",
+      close: "Close",
       signIn: "Sign in to send a voice",
       one: "One voice",
       many: "Several voices",

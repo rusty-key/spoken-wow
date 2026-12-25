@@ -3265,6 +3265,8 @@ const frFR: Dictionary = {
     offer: {
       title: "Proposer votre propre voix",
       lede: "Vous avez créé une voix qui convient mieux à un personnage que la nôtre ? Envoyez-nous un extrait. Les responsables de cette langue les écoutent tous.",
+      start: "Envoyer une voix",
+      close: "Fermer",
       signIn: "Connectez-vous pour envoyer une voix",
       one: "Une voix",
       many: "Plusieurs voix",
