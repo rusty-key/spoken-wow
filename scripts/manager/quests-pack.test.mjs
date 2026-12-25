@@ -116,3 +116,18 @@ test("English builds its Gossip pack with the barks and their quieter copies, an
   }
   assert.ok(!(await calls("koKR")).flat().some((arg) => /bark/.test(arg)));
 });
+
+test("a Retail release exports to files of its own and builds from them, never Classic's committed ones", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const team = { ...plain("enUS"), slug: "stories", packName: "slug", game: "retail" };
+  const calls = [];
+  for (const [, step] of await questsSteps("enUS", { root, plan: releasePlan("quests", "enUS", team), run: (_tool, args) => calls.push(args) })) await step();
+  const own = ["--corpus", `${root}build/quests/retail/enUS/corpus.json.gz`];
+  const ignored = ["--ignored", `${root}build/quests/retail/enUS/ignored.json`];
+  assert.deepEqual(calls[0], ["cli-main.py", "export-corpus", ...own]);
+  assert.deepEqual(calls[1], ["cli-main.py", "export-ignores", "--lang", "enUS", ...ignored]);
+  const builds = calls.filter(([, command]) => command === "build");
+  assert.ok(builds.length > 0);
+  for (const args of builds) for (const flags of [own, ignored]) assert.deepEqual(args.slice(args.indexOf(flags[0]), args.indexOf(flags[0]) + 2), flags);
+  assert.ok(!calls.flat().some((arg) => /bark/.test(arg)));
+});

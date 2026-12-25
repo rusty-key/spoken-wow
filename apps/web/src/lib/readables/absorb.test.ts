@@ -181,7 +181,7 @@ describe("absorb", () => {
 
   it("still finds the folded page by its minted key", async () => {
     await fold();
-    const page = await pageById(MINTED.slice(2), "esES");
+    const page = await pageById("classic", MINTED.slice(2), "esES");
     expect(page?.id).toBe(REAL);
   });
 

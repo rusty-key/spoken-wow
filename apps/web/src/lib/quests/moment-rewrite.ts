@@ -16,13 +16,15 @@ import { audioRelPath } from "@/lib/audio";
 import { answersQuestMomentSql, baseLineId, momentOf, playerGenderForms } from "@/lib/contributions/naming";
 import type { CorpusLine } from "@/lib/corpus";
 import { db, withTeam } from "@/lib/db";
-import { ownerOrAll } from "@/lib/teams/store";
+import type { Game } from "@/lib/game";
+import { gameOf, ownerOrAll } from "@/lib/teams/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender, playerGenderSides } from "@/lib/player-words";
 import { validateOverride } from "@/lib/quests/override";
 import { writeOverride } from "@/lib/quests/overrides";
 import { lockLine, ORD_FLOOR } from "@/lib/quests/speakers";
 import { QuestTextConflict, saveQuestText } from "@/lib/quests/text";
+import { tableOf } from "@/lib/tables";
 import { skipReasonFor } from "@/lib/text-gate";
 
 type MomentRow = Pick<
@@ -35,10 +37,11 @@ type MomentRow = Pick<
  * ids finds them, a side's or a voice's (`{lineId}~{voice}`) included.
  */
 export async function momentLines(lang: Lang, lineId: string, variant: number): Promise<MomentRow[]> {
+  const game = await gameOf(lang);
   const moment = momentOf(baseLineId(lineId));
   const { rows } = await db().query<MomentRow>(
     `select "lineId", "source", "questId", "questTitle", "playerGender", "fileName", "originalText", "text"
-       from "quest_line"
+       from ${tableOf(game, "quest_line")}
       where ${answersQuestMomentSql(`"lineId"`, "$1")} and "variant" = $2 and "lang" = $3 and "isCurrent"
       order by "lineId"`,
     [moment, variant, lang],
@@ -73,7 +76,7 @@ export async function rewriteMoment(
   if (!split) {
     for (const draft of drafts) await writeOverride(lang, draft.file, draft.lineId, draft.text, rewrite.userId);
   } else if (lang === BASE_LANG) {
-    await splitEnglish(rows[0], drafts, variant, rewrite.userId);
+    await splitEnglish(await gameOf(lang), rows[0], drafts, variant, rewrite.userId);
   } else {
     // Splitting makes the lines and their files, which no override can.
     await saveQuestText({ lineId: rows[0].lineId, variant, lang, text: rewrite.text, editedBy: rewrite.userId });
@@ -96,6 +99,7 @@ type Correction = {
  * line, and would put its own text back over any other. A split's lines are safe from it either way.
  */
 export async function writeEnglishOriginal(
+  game: Game,
   rows: readonly MomentRow[],
   variant: number,
   text: string,
@@ -103,12 +107,12 @@ export async function writeEnglishOriginal(
   correction: Correction,
 ): Promise<void> {
   const { split, drafts } = draftsFor(BASE_LANG, rows, text);
-  if (split) return splitEnglish(rows[0], drafts, variant, userId, correction);
+  if (split) return splitEnglish(game, rows[0], drafts, variant, userId, correction);
   const changed = drafts.filter((draft) => draft.text !== draft.current);
   if (!changed.length) return;
   const retired = changed.map((form) => form.lineId);
-  await inMoment(retired, variant, (client) =>
-    insertVersions(client, changed, variant, { userId, origin: "edited", correction }),
+  await inMoment(game, retired, variant, (client) =>
+    insertVersions(game, client, changed, variant, { userId, origin: "edited", correction }),
   );
 }
 
@@ -118,6 +122,7 @@ export async function writeEnglishOriginal(
  * being current; its takes stay under its own file.
  */
 async function splitEnglish(
+  game: Game,
   plain: MomentRow,
   drafts: readonly MomentRow[],
   variant: number,
@@ -125,19 +130,20 @@ async function splitEnglish(
   correction?: Correction,
 ): Promise<void> {
   const forms = drafts.map((form) => ({ ...form, originalText: correction?.originalText ?? form.originalText }));
-  await inMoment([plain.lineId], variant, async (client) => {
-    await insertVersions(client, forms, variant, {
+  await inMoment(game, [plain.lineId], variant, async (client) => {
+    await insertVersions(game, client, forms, variant, {
       userId,
       origin: correction ? "contributed" : "edited",
       correction,
       replaces: [plain.lineId],
     });
-    await copySpeakers(client, plain.lineId, variant, forms.map((form) => form.lineId));
+    await copySpeakers(game, client, plain.lineId, variant, forms.map((form) => form.lineId));
   });
 }
 
 /** `retired` stop being current under the moment's lock, then `write` runs in that transaction. */
 async function inMoment(
+  game: Game,
   retired: string[],
   variant: number,
   write: (client: PoolClient) => Promise<void>,
@@ -146,7 +152,7 @@ async function inMoment(
     // A speaker added meanwhile would reach the plain line only, after the copies were taken.
     await lockLine(client, momentOf(retired[0]));
     const { rowCount } = await client.query(
-      `update "quest_line" set "isCurrent" = false
+      `update ${tableOf(game, "quest_line")} set "isCurrent" = false
         where "lineId" = any($1::text[]) and "variant" = $2 and "lang" = $3 and "isCurrent"`,
       [retired, variant, BASE_LANG],
     );
@@ -156,6 +162,7 @@ async function inMoment(
 }
 
 async function insertVersions(
+  game: Game,
   client: PoolClient,
   forms: readonly MomentRow[],
   variant: number,
@@ -166,13 +173,13 @@ async function insertVersions(
     const { text } = form;
     const skipReason = skipReasonFor(text, BASE_LANG, form.playerGender);
     const { rows } = await client.query<{ version: number }>(
-      `insert into "quest_line"
+      `insert into ${tableOf(game, "quest_line")}
          ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
           "questTitle", "playerGender", "fileName", "text", "originalText", "generatable",
           "skipReason", "editedBy", "note")
        select $1, $2, $3, coalesce(max("version"), 0) + 1, true, $4, $5, $6, $7, $8, $9,
               $10, $11, $12, $13, $14, $15
-         from "quest_line" where "lineId" = $1 and "variant" = $2 and "lang" = $3
+         from ${tableOf(game, "quest_line")} where "lineId" = $1 and "variant" = $2 and "lang" = $3
        returning "version"`,
       [
         form.lineId, variant, BASE_LANG, origin, form.source, form.questId, form.questTitle,
@@ -206,19 +213,25 @@ async function insertVersions(
  * The plain line's speakers, in every language, onto each side, because the export joins speakers
  * to lines by id.
  */
-async function copySpeakers(client: PoolClient, plain: string, variant: number, sides: string[]): Promise<void> {
+async function copySpeakers(
+  game: Game,
+  client: PoolClient,
+  plain: string,
+  variant: number,
+  sides: string[],
+): Promise<void> {
   // One writer at a time past this point, so no two inserts pick the same `ord`.
   // Within the statement the max is read once, so row_number spaces the copies apart.
   await client.query(`select pg_advisory_xact_lock(hashtext('quest_line_speaker.contributed_ord'))`);
   await client.query(
-    `insert into "quest_line_speaker"
+    `insert into ${tableOf(game, "quest_line_speaker")}
        ("lineId", "variant", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender",
         "flavor", "voice", "contributionId", "addedBy")
      select f."lineId", s."variant", s."lang",
-            greatest((select coalesce(max(o."ord") + 1, 0) from "quest_line_speaker" o where o."lang" = s."lang"), $3)
+            greatest((select coalesce(max(o."ord") + 1, 0) from ${tableOf(game, "quest_line_speaker")} o where o."lang" = s."lang"), $3)
               + row_number() over (partition by s."lang" order by f."lineId", s."ord", s."id") - 1,
             s."npcType", s."npcId", s."npcName", s."race", s."gender", s."flavor", s."voice", s."contributionId", s."addedBy"
-       from "quest_line_speaker" s cross join unnest($4::text[]) as f ("lineId")
+       from ${tableOf(game, "quest_line_speaker")} s cross join unnest($4::text[]) as f ("lineId")
       where s."lineId" = $1 and s."variant" = $2`,
     [plain, variant, ORD_FLOOR, sides],
   );

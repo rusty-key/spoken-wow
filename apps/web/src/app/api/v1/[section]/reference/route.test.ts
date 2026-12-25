@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Grant } from "@/lib/permissions";
 import { asSystem } from "@/lib/teams/testing";
 
@@ -26,7 +27,7 @@ let readNoRows: string;
 let readKo: string;
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   await asSystem.query(
     `insert into "language" ("code", "enabled", "name", "native", "bcp47", "provider", "client")
      values ('qaXX', true, 'Test', 'Test', 'qa-XX', 'ja', true) on conflict do nothing`,

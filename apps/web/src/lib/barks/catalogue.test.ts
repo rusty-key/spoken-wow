@@ -4,7 +4,9 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { asSystem } from "@/lib/teams/testing";
+import { asTeam } from "@/lib/teams/acting";
+import { forgetTeams } from "@/lib/teams/store";
+import { asSystem, dropTeam, newTeamIn, randomLang } from "@/lib/teams/testing";
 
 import { barkCatalogue, entryOf } from "./catalogue";
 
@@ -43,6 +45,30 @@ describe("barkCatalogue", () => {
     }
     const mine = (await barkCatalogue("enUS")).filter((entry) => entry.gameFile === FILE + 1);
     expect(mine.map((entry) => [entry.text, entry.version, entry.sets])).toEqual([["New.", 2, [FILE]]]);
+  });
+});
+
+describe("a Retail team", () => {
+  it("has no barks, whose clips are Classic's", async () => {
+    const lang = randomLang();
+    const team = await newTeamIn(lang, false);
+    try {
+      await asSystem.query(`insert into "npc_bark_set" values ($1, 'orc', 'female', 'standard', array[$2::int], '{}', '{}')`,
+        [FILE, FILE + 3]);
+      await asSystem.query(
+        `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
+                                 "isCurrent", "origin", "text")
+         values ($1, 'orc', 'female', 'standard', 'greeting', $2, 1, true, 'extracted', 'Hi.')`,
+        [FILE + 3, lang]);
+      forgetTeams();
+      expect(await asTeam(lang, team, () => barkCatalogue(lang))).toHaveLength(1);
+      await asSystem.query(`update "team" set "game" = 'retail' where "id" = $1`, [team]);
+      forgetTeams();
+      expect(await asTeam(lang, team, () => barkCatalogue(lang))).toEqual([]);
+    } finally {
+      await dropTeam(team);
+      forgetTeams();
+    }
   });
 });
 

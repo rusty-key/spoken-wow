@@ -357,6 +357,17 @@ def test_a_line_kept_as_pieces_ships_its_folder_and_their_lengths(tmp_path):
     assert "generated\\sound_pieces_table.lua" in _toc(tmp_path)
 
 
+def test_the_toc_counts_the_packs_audio_files(tmp_path):
+    # Spoken blames slow reloads on the packs with the most files, so each piece counts.
+    build_module(CORPUS, str(_pieces_store(tmp_path)), str(tmp_path / "dist"), "Mod",
+                 toc_extra=[("X-Spoken-Team", "stimmen")])
+
+    toc = _toc(tmp_path)
+    assert ("## X-Spoken-Team: stimmen\n## X-Spoken-Files: 4\n"
+            "## X-Spoken-FirstFile: generated\\sounds\\gossip\\abc123.ogg\n") in toc
+    assert toc.index("X-Spoken-FirstFile") < toc.index("generated\\sound_length_table.lua")
+
+
 def test_a_pack_without_pieces_has_no_pieces_table(tmp_path):
     store = _store(tmp_path, "quests/5-accept.ogg")
 

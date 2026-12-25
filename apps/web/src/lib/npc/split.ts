@@ -3,6 +3,7 @@
  * another race (an Ironforge Reveler drawn as a gnome). Seeing one writes nothing: it is suggested
  * to the site admin (suggestions.ts), and addBody runs on their word alone.
  */
+import type { Game } from "@/lib/game";
 import { defaultFlavorFor } from "@/lib/quests/catalogue";
 
 import { voiceFromDisplays } from "./display-voices";
@@ -49,6 +50,7 @@ export function canHaveBodies(npc: NpcResolution): boolean {
  * an import can split an NPC without it.
  */
 export async function addBody(
+  game: Game,
   npc: NpcResolution,
   body: Body & { flavor: string | null; doubtful: boolean },
   resolvedBy: string,
@@ -59,7 +61,7 @@ export async function addBody(
   const own = { race: npc.race, sex, flavor: npc.flavor, doubtful: false };
   const answered = bodies.some((row) => row.race === own.race && row.sex === own.sex);
   for (const row of answered || isOwnBody(npc, body) ? [body] : [own, body]) {
-    await upsertBody({
+    await upsertBody(game, {
       ...row, npcKind: npc.npcKind, npcId: npc.npcId, weight: null, provenance: "moderator",
       confirmed: true, note: null, resolvedBy,
     });
@@ -84,14 +86,22 @@ export function isVoicedAs(npc: NpcResolution, bodies: readonly NpcBodyAnswer[],
 }
 
 /** Whether what the player saw says nothing about the NPC's one answer. */
-export async function answersAnotherBody(observed: Observed, npc: NpcResolution | null): Promise<boolean> {
+export async function answersAnotherBody(
+  game: Game,
+  observed: Observed,
+  npc: NpcResolution | null,
+): Promise<boolean> {
   const seen = bodySeen(observed, npc);
   if (!npc || !seen) return false;
-  return !isOwnBody(npc, seen) || (await getBodies(npc.npcKind, npc.npcId)).length >= 2;
+  return !isOwnBody(npc, seen) || (await getBodies(game, npc.npcKind, npc.npcId)).length >= 2;
 }
 
-export async function bodyToSuggest(observed: Observed, npc: NpcResolution | null): Promise<Body | null> {
+export async function bodyToSuggest(
+  game: Game,
+  observed: Observed,
+  npc: NpcResolution | null,
+): Promise<Body | null> {
   const seen = bodySeen(observed, npc);
-  if (!npc || !seen || isVoicedAs(npc, await getBodies(npc.npcKind, npc.npcId), seen)) return null;
+  if (!npc || !seen || isVoicedAs(npc, await getBodies(game, npc.npcKind, npc.npcId), seen)) return null;
   return seen;
 }
