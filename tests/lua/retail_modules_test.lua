@@ -240,6 +240,11 @@ loaded.Spoken_Places:Set("loreDiscoveredOnly", false)
 loaded.Spoken_Places:ToggleLoreWindow()
 Expect("a zone whose continent has no story is shown under Other Lands, opened",
     H.RowsIn(loaded.Spoken_Places.window)["Eversong Woods"] ~= nil, true)
+loaded.Spoken_Places:ToggleLoreWindow()
+stub.world.playerMapID = 84
+loaded.Spoken_Places:ToggleLoreWindow()
+Expect("where neither the player's zone nor any continent has a story, the tab lands on Other Lands",
+    loaded.Spoken_Places.window.page.title.text, "Other Lands")
 
 --- Whether the Quests tab on `client` names a pack's group 367 `name`.
 local function HasGroup(client, name)

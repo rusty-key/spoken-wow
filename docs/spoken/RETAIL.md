@@ -11,6 +11,12 @@ differs from Spoken". Remove an item when it lands.
   bring. Nobody has run them in a Retail client yet.
 - **The download rows on the modules' settings pages** name Classic's packs, as does the "No usable
   voice packs" dialog, which opens on Retail only when an installed pack fails to load.
+- **Classic's voice packs copied into Retail by hand.** `Spoken_Quests/DataModules.lua` turns
+  `checkAddonVersion` off while it loads a pack. Check in game whether Retail then loads a pack whose
+  .toc leaves it out: a quest that shares a Classic id would play Classic's recording.
+- **The Zones tab's page is blank with no content pack.** It should say that one is needed.
+- **Places has no fallback to English place by place,** so a pack or text pack with some places in the
+  player's language hides those that are only in English (`docs/contributors/CONTENT-PACKS.md`).
 - **What a content pack cannot bring yet:** area names in other languages, so an area is matched
   only on an English client; gossip text; and the lines NPCs say after a quest or in the world.
 - **Other continents.** Zones off Kalimdor, the Eastern Kingdoms and Quel'Thalas are listed under

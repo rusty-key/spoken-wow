@@ -20,7 +20,7 @@ them. A pack never replaces a module's data whole, and two packs can each bring 
 ## LoadOnDemand: 1
 ## X-Spoken-Content: midnight
 ## X-Spoken-ContentFormat: 1
-## X-Spoken-Needs: content-packs
+## X-Spoken-Needs: content-packs, content-quests
 
 Dungeons.lua
 Bosses.lua
@@ -33,7 +33,7 @@ Places.lua
 | --- | --- |
 | `X-Spoken-Content` | A name for the content, such as `midnight`. Its presence makes the addon a content pack. |
 | `X-Spoken-ContentFormat` | `1`. Spoken skips a pack whose format it cannot read. |
-| `X-Spoken-Needs` | Optional. Features of Spoken the pack needs, comma-separated, each a name `Spoken:Supports` knows (`docs/spoken/API.md`). A Spoken without one of them does not load the pack and tells the player at login to update Spoken. `story:<kind>` names are not accepted here: the modules register them after content packs load. |
+| `X-Spoken-Needs` | Optional. Features of Spoken the pack needs, comma-separated, each a name `Spoken:Supports` knows (`docs/spoken/API.md`). A Spoken without one of them does not load the pack and tells the player at login to update Spoken. `story:<kind>` names are not accepted here: the modules register them after content packs load. A pack with quests needs `content-quests`: an older Spoken takes the rest of the pack and drops its quests without telling the player. |
 
 `LoadOnDemand` and `Dependencies: Spoken` are required. Spoken loads every installed content pack
 while it loads, after its own files and before its modules, so a module finds the pack's tables as
@@ -93,8 +93,14 @@ assigns its tables afresh (`Spoken:ApplyContent`). A module not installed takes 
 Places' lore is taken only in a language Places already has lore in, built in or from a text pack: a
 pack's zones in a language of its own are not read. On Retail a client's own language is read where
 a pack has places in it, else English. One place in that language is enough, and it hides every
-place the packs have only in English, so translate all of a pack's places or none. A text pack's translation of a place wins over a content
-pack's.
+place the packs have only in English, so translate all of a pack's places or none. A text pack with
+places does the same for its language, even where it translates none of the pack's. A text pack's
+translation of a place wins over a content pack's.
+
+File quests, books and dungeons under a zone, not a continent: one filed under a continent's own map
+gets a line of its own under Other Lands. A continent's story opens once the player has found one of
+its zones, so a pack that tells a continent tells a zone on it too. Quel'Thalas is a continent of its
+own here, and its zones do not count for the Eastern Kingdoms.
 
 ## Ids
 

@@ -58,6 +58,7 @@ end
 local env, Spoken = Boot({ Pack(nil, MIDNIGHT) })
 Expect("a content pack loads with Spoken", loads, 1)
 Expect("Spoken says it takes content packs", Spoken:Supports("content-packs"), true)
+Expect("...and their quests", Spoken:Supports("content-quests"), true)
 Expect("RegisterContent is on the Public API", type(Spoken.RegisterContent), "function")
 
 ---------------------------------------------------------------- Spoken's own tables, at once

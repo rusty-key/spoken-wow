@@ -1672,6 +1672,7 @@ end
 local FEATURES = {
     stories = true, captions = true, callbacks = true, log = true, narrators = true,
     ["text-packs"] = true, ["interface-packs"] = true, ["content-packs"] = true,
+    ["content-quests"] = true,
 }
 
 --- Public. Whether this Spoken has `feature`: a name from docs/spoken/API.md, or "story:<kind>"
