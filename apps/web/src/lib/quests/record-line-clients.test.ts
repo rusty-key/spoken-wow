@@ -96,6 +96,14 @@ describe("the clients a line was sent from", () => {
     ]);
   });
 
+  it("does not take a TBC quest as Forever's because the Wowhead import has it", async () => {
+    await intakeStates("classic", [
+      quest("2.5.6/70577"),
+      sent("1.60.1/70235", { quest: String(questId), event: "accept", from: "wowhead" }),
+    ]);
+    expect(await clientsOf(`q:${questId}`)).toEqual([{ version: "2.5.6", seeded: false }]);
+  });
+
   it("records nothing for a build no client reports, or for Retail", async () => {
     await intakeStates("classic", [quest("?/?"), quest(""), quest("9.x-made-up/1")]);
     await intakeStates("retail", [quest("12.0.7/65432")]);

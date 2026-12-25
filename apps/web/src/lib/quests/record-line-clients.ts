@@ -3,7 +3,7 @@
  * intake for every line, because most of what arrives is a line the corpus has, which is dropped,
  * and a copy of a waiting contribution only raises its count.
  */
-import { reportedVersion } from "@/lib/contributions/client";
+import { playerVersion } from "@/lib/contributions/client";
 import type { Submission } from "@/lib/contributions/contributions";
 import { questIdOf, type LineState } from "@/lib/contributions/known";
 import { lineClientSubject } from "@/lib/contributions/naming";
@@ -29,7 +29,7 @@ export async function recordLineClients(
   const seen = new Map<string, { subject: string; version: string }>();
   for (const [index, submission] of submissions.entries()) {
     const subject = subjectOf(submission, states[index]);
-    const version = reportedVersion(submission.build);
+    const version = playerVersion(submission);
     if (subject && version) seen.set(`${subject}|${version}`, { subject, version });
   }
   if (seen.size === 0) return;
