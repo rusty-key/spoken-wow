@@ -78,7 +78,14 @@ type SuggestionRow = {
 
 const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex"`;
 
-const WAITING = `"status" = 'new' and ${suggestionStands("npc_body_suggestion")}`;
+// A `seen` envelope suggests a body for an NPC with no type (lib/quests/sightings.ts), and has no
+// contribution to stand on.
+const SEEN_ONLY = `(
+  exists (select 1 from "npc" n where n."npcKind" = "npc_body_suggestion"."npcKind"
+             and n."npcId" = "npc_body_suggestion"."npcId" and n."race" is null)
+  and not exists (select 1 from "npc_body_suggestion_contribution" l where l."suggestionId" = "npc_body_suggestion"."id"))`;
+
+const WAITING = `"status" = 'new' and (${suggestionStands("npc_body_suggestion")} or ${SEEN_ONLY})`;
 
 /** Those still waiting, less any whose body the NPC has been given by hand meanwhile. */
 async function waiting(): Promise<{ row: SuggestionRow; npc: NpcResolution; bodies: NpcBodyAnswer[] }[]> {
@@ -131,8 +138,9 @@ async function suggestedAnswer(
   { race, sex }: SuggestionRow,
   looks: readonly BodyEvidence[],
 ): Promise<Pick<BodySuggestion, "flavor" | "provenance">> {
-  const answers = await Promise.all(looks.map((look) => flavorSeen(look, sex, race)));
-  return answers.find((answer) => answer.provenance === "display") ?? answers[0] ?? { flavor: null, provenance: "client" };
+  const seen = looks.length ? looks : [{ modelFileId: null, displayIds: [] }];
+  const answers = await Promise.all(seen.map((look) => flavorSeen(look, sex, race)));
+  return answers.find((answer) => answer.provenance === "display") ?? answers[0];
 }
 
 async function evidenceFor(ids: number[]): Promise<Map<number, BodyEvidence[]>> {

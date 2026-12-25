@@ -21,7 +21,7 @@ export function englishVersion(changelog) {
  * `badge` says whether the language has a badged icon, without which a plan whose badge is
  * optional wears English's mark.
  */
-export function buildArgs(lang, plan, { changelogVersion = null, localeText = null, badge = true }) {
+export function buildArgs(lang, plan, { changelogVersion = null, localeText = null, barks = null, badge = true }) {
   const extra = tocExtra(plan.toc).flatMap(([key, value]) => ["--toc-extra", `${key}=${value}`]);
   return plan.folders.map(({ folder, pack, title, version }) => ({
     folder,
@@ -36,6 +36,7 @@ export function buildArgs(lang, plan, { changelogVersion = null, localeText = nu
       ...(plan.toc.author ? ["--author", plan.toc.author] : []),
       // The gossip text is --language's.
       ...(title !== null && localeText && pack === "gossip" ? ["--locale-text", localeText] : []),
+      ...(barks && pack === "gossip" ? ["--barks", barks] : []),
     ],
   }));
 }
@@ -46,6 +47,8 @@ export async function questsSteps(lang, { root, plan, run }) {
   const english = lang === BASE_LOCALE;
   const store = english ? join(quests, "audio") : join(root, "build/quests", lang, "audio");
   const localeText = !english && isClientLocale(lang) ? join(root, "build/quests", lang, "locale-text.json.gz") : null;
+  // Only English's barks are voiced.
+  const barks = english ? join(quests, "corpus/barks.json") : null;
   const version = plan.folders.some((p) => p.version === null)
     ? englishVersion(await readFile(join(root, "docs/quests/CHANGELOG.md"), "utf8"))
     : null;
@@ -65,7 +68,13 @@ export async function questsSteps(lang, { root, plan, run }) {
           python(["export-locale-text", "--lang", lang, "--out", localeText]);
         }]]
       : []),
-    ...buildArgs(lang, plan, { changelogVersion: version, localeText, badge }).map(({ folder, args }) => [
+    ...(barks
+      ? [
+          ["export the barks", () => python(["export-barks", "--path", barks])],
+          ["quieten the barks", () => run(process.execPath, [join(root, "scripts/audio/quiet-barks.mjs"), store], { cwd: root, label: "quiet-barks.mjs" })],
+        ]
+      : []),
+    ...buildArgs(lang, plan, { changelogVersion: version, localeText, barks, badge }).map(({ folder, args }) => [
       `build ${folder}`,
       () => python(["build", "--store", store, "--dist", join(root, "dist"), ...args]),
     ]),

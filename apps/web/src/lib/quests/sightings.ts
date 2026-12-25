@@ -52,14 +52,24 @@ export async function recordSightings(sightings: readonly Sighting[], uploader: 
       zones.push(zone);
     }
   }
-  // An NPC the database has no row for gets the body a player's model showed, as a client answer:
-  // the next pack then knows its type. Never over a row that exists, whoever wrote it.
+  // The envelope is unauthenticated, so an NPC with no type has the body suggested to the site admin
+  // (lib/npc/suggestions.ts) rather than answered: the next pack would voice it by that answer.
   const bodied = sightings.filter((s) => s.npcType === "creature" && s.body);
   if (bodied.length > 0) {
     await query(
-      `insert into "npc" ("npcKind", "npcId", "race", "gender", "provenance")
-       select 'creature', i, r, g, 'client' from unnest($1::int[], $2::text[], $3::text[]) as s (i, r, g)
-       where exists (select 1 from "gender" x where x."race" = r and x."gender" = g)
+      `with "seen" as (
+         select distinct i, r, case g when 'male' then 2 else 3 end as x
+           from unnest($1::int[], $2::text[], $3::text[]) as s (i, r, g)
+           join "gender" t on t."race" = r and t."gender" = g
+           left join "npc" n on n."npcKind" = 'creature' and n."npcId" = i
+          where g in ('male', 'female') and n."race" is null and n."provenance" is distinct from 'none'
+       ), "added" as (
+         insert into "npc" ("npcKind", "npcId", "provenance")
+         select distinct 'creature', i, 'client' from "seen"
+         on conflict do nothing
+       )
+       insert into "npc_body_suggestion" ("npcKind", "npcId", "race", "sex")
+       select 'creature', i, r, x from "seen"
        on conflict do nothing`,
       [bodied.map((s) => s.npcId), bodied.map((s) => s.body!.race), bodied.map((s) => s.body!.gender)],
     );
