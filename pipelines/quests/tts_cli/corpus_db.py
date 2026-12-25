@@ -1352,9 +1352,8 @@ DEFAULT_BARKS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspat
 
 
 def read_barks(cur) -> dict:
-    """What the Gossip pack's bark tables are built from (tts_cli/bark_tables.py): English's
-    current barks with the voice that reads each, the game's sets, every creature's type, and each
-    race-gender's default flavor for the creatures that have none."""
+    """English's current barks with the voice that reads each, the game's sets, every creature's
+    type, and each race-gender's default flavor for the creatures that have none."""
     from tts_cli.naming import bark_type
 
     cur.execute("""select "gameFile", "race", "gender", "flavor", "kind", "text",

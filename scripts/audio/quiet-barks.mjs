@@ -3,10 +3,9 @@
 //
 //   node scripts/audio/quiet-barks.mjs <store> [oggenc flags]     (SPOKEN_ARCHIVE_URL for a store of pointers)
 //
-// An addon's sound has no position, so a bark is as loud from across the street as up close. The
-// addon picks a copy by how far the NPC stands. The game's own clips fade from full at 8 yards to
-// nothing at 45 (its SoundKit table), and these are about where that falls at the distances an
-// addon can tell apart.
+// An addon's sound has no position, so the addon picks a copy by how far the NPC stands. The game's
+// own clips fade from full at 8 yards to nothing at 45, and these levels are about where that falls
+// at the distances an addon can tell apart.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
