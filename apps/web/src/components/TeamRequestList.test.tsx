@@ -15,7 +15,7 @@ const request: TeamRequest = {
   lang: "deDE",
   langName: null,
   langNative: null,
-  teamName: "Crew",
+  teamName: "Crew", game: "classic",
   note: null,
   state: "pending",
   reason: null,

@@ -15,9 +15,9 @@ import { fileURLToPath } from "node:url";
 import { quote } from "../../../lib/lua-text.mjs";
 import { packTimes } from "../../../lib/word-times.mjs";
 import { loadEnvFile } from "../lib/env.mjs";
-import { readLines, shipped } from "../lib/loredata.mjs";
+import { shipped } from "../lib/loredata.mjs";
 import { clipOnDisk, onDiskAsPieces, readPieceLengths } from "../../../lib/pieces.mjs";
-import { close as closeStore, LANG, loadCurrentLore, loadManifest, packDir, soundsDir } from "./store.mjs";
+import { close as closeStore, LANG, loadCurrentLore, loadManifest, loadPlaces, packDir, soundsDir } from "./store.mjs";
 
 // The manifest stores a POSIX path because that is what the files on disk are.
 // WoW addresses its own files with backslashes, and Audio.lua already builds the
@@ -135,7 +135,7 @@ export function renderLookup(zones, subzones) {
 export async function buildLookup() {
   const manifest = await loadManifest();
   const currentLore = await loadCurrentLore();
-  const lore = shipped(await readLines());
+  const lore = shipped(await loadPlaces());
   const pieceLengths = readPieceLengths("places", LANG);
 
   const zones = new Map();      // mapID -> row

@@ -26,13 +26,14 @@ import "server-only";
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
-import { withTextTeam } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 
 import { BASE_LANG, type Lang } from "@/lib/lang";
 
 import { speakPlayerTokens } from "@/lib/player-words";
 import { isGeneratable } from "./tools";
-import { BOOK_ID_COMPAT, PAGE_COUNT } from "@readables-tools/lib/page.mjs";
+import { BOOK_ID_COMPAT, pageCountIn } from "@readables-tools/lib/page.mjs";
 
 export type BookVersion = {
   lineId: string;
@@ -64,8 +65,9 @@ export async function bookHistory(
   lineId: string,
   lang: Lang = BASE_LANG,
 ): Promise<BookVersion[]> {
+  const game = await gameOf(lang);
   const rows = await query<Row>(
-    `select ${COLUMNS} from "book_line"
+    `select ${COLUMNS} from ${tableOf(game, "book_line")}
       where "lineId" = $1 and "lang" = $2
       order by "version" desc`,
     [lineId, lang],
@@ -91,21 +93,22 @@ export async function saveBookText(args: {
   audit?: ApiAudit;
 }): Promise<BookVersion & { wrote: boolean }> {
   const lang = args.lang ?? BASE_LANG;
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows: currentRows } = await client.query<Row>(
-      `select ${COLUMNS} from "book_line"
+      `select ${COLUMNS} from ${tableOf(game, "book_line")}
         where "lineId" = $1 and "lang" = $2 and "isCurrent" for update`,
       [args.lineId, lang],
     );
     const current = currentRows[0];
 
     const { rows: titled } = await client.query<{ title: string }>(
-      `select "title" from "book_line"
+      `select "title" from ${tableOf(game, "book_line")}
         where "lineId" = $1 and "lang" = $2 and "isCurrent"`,
       [args.lineId, lang],
     );
     const { rows: placed } = await client.query<{ lineId: string }>(
-      `select "lineId" from "book_page" where "lineId" = $1`,
+      `select "lineId" from ${tableOf(game, "book_page")} where "lineId" = $1`,
       [args.lineId],
     );
     if (!placed[0]) {
@@ -130,14 +133,14 @@ export async function saveBookText(args: {
     }
 
     const { rows: maxRows } = await client.query<{ version: string }>(
-      `select coalesce(max("version"), 0) as "version" from "book_line"
+      `select coalesce(max("version"), 0) as "version" from ${tableOf(game, "book_line")}
         where "lineId" = $1 and "lang" = $2`,
       [args.lineId, lang],
     );
     const version = Number(maxRows[0].version) + 1;
 
     await client.query(
-      `update "book_line" set "isCurrent" = false
+      `update ${tableOf(game, "book_line")} set "isCurrent" = false
         where "lineId" = $1 and "lang" = $2 and "isCurrent"`,
       [args.lineId, lang],
     );
@@ -150,16 +153,16 @@ export async function saveBookText(args: {
     // (player-words.ts) as the catalogue speaks it.
     const { generatable, skipReason } = isGeneratable(speakPlayerTokens(text, lang));
     const { rows: inserted } = await client.query<Row>(
-      `insert into "book_line"
+      `insert into ${tableOf(game, "book_line")}
          ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId",
           "pageNumber", "pageCount", "title", "ownerKind", "ownerIds", "material",
           "text", "generatable", "skipReason", "editedBy", "note")
        select p."lineId", $2, $3, true, 'edited', p."pageTextId", ${BOOK_ID_COMPAT}, p."pageNumber",
-              ${PAGE_COUNT},
+              ${pageCountIn(tableOf(game, "book_page"))},
               coalesce($9, e."title", ''), p."ownerKind", p."ownerIds", coalesce(p."material", 0),
               $4, $7, $8, $5, $6
-         from "book_page" p
-         left join "book_line" e on e."lineId" = p."lineId" and e."lang" = '${BASE_LANG}' and e."isCurrent"
+         from ${tableOf(game, "book_page")} p
+         left join ${tableOf(game, "book_line")} e on e."lineId" = p."lineId" and e."lang" = '${BASE_LANG}' and e."isCurrent"
         where p."lineId" = $1
        returning ${COLUMNS}`,
       [args.lineId, lang, version, text, args.editedBy, args.note?.trim() || null, generatable, skipReason, titled[0]?.title ?? null],
@@ -202,22 +205,23 @@ export async function restoreBookText(
   lang: Lang,
   by: string | null,
 ): Promise<BookVersion> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows } = await client.query<Row>(
-      `select ${COLUMNS} from "book_line"
+      `select ${COLUMNS} from ${tableOf(game, "book_line")}
         where "lineId" = $1 and "lang" = $2 and "version" = $3 for update`,
       [lineId, lang, version],
     );
     if (!rows[0]) throw new BookMissing(`${lineId} has no version ${version}`);
 
     const { rows: was } = await client.query<{ version: number }>(
-      `update "book_line" set "isCurrent" = false
+      `update ${tableOf(game, "book_line")} set "isCurrent" = false
         where "lineId" = $1 and "lang" = $2 and "isCurrent"
         returning "version"`,
       [lineId, lang],
     );
     await client.query(
-      `update "book_line" set "isCurrent" = true
+      `update ${tableOf(game, "book_line")} set "isCurrent" = true
         where "lineId" = $1 and "lang" = $2 and "version" = $3`,
       [lineId, lang, version],
     );
@@ -241,9 +245,10 @@ export async function restoreBookText(
 
 /** Takes a first translation back, so the page reads as untranslated again. */
 export async function retireBookText(lineId: string, version: number, lang: Lang, by: string | null): Promise<void> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rowCount } = await client.query(
-      `update "book_line" set "isCurrent" = false
+      `update ${tableOf(game, "book_line")} set "isCurrent" = false
         where "lineId" = $1 and "lang" = $2 and "version" = $3 and "isCurrent"`,
       [lineId, lang, version],
     );

@@ -9,6 +9,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { asSystem } from "@/lib/teams/testing";
 
 import { catalogue, instanceFacets, isKnownLine, lineByPath } from "./catalogue";
@@ -126,8 +127,8 @@ describe("the boss catalogue", () => {
 
     const entries = ofMap(await catalogue("enUS"));
     expect(entries.map((e) => e.bossId)).toEqual([live]);
-    expect(await isKnownLine(`boss:${MAP}:gone ${tag}`)).toBe(false);
-    expect(await isKnownLine(`boss:${MAP}:live ${tag}`)).toBe(true);
+    expect(await isKnownLine(DEFAULT_GAME, `boss:${MAP}:gone ${tag}`)).toBe(false);
+    expect(await isKnownLine(DEFAULT_GAME, `boss:${MAP}:live ${tag}`)).toBe(true);
   });
 
   it("files are {map}/{slug} with the collision suffix, the same on every build", async () => {
@@ -146,7 +147,7 @@ describe("the boss catalogue", () => {
     expect(once.get(first)).toBe(`${MAP}/k-x${tag}`);
     expect(once.get(second)).toMatch(new RegExp(`^${MAP}/k-x${tag}-[0-9a-f]{6}$`));
 
-    const entry = await lineByPath(MAP, `k-x${tag}`, "enUS");
+    const entry = await lineByPath("classic", MAP, `k-x${tag}`, "enUS");
     expect(entry?.bossId).toBe(first);
     expect(entry?.id).toBe(`boss:${MAP}:k x${tag}`);
   });

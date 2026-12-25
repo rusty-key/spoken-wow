@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { seedDatabase } from "../../../lib/test-db.mjs";
-import { close, readLiveTakes } from "./store.mjs";
+import { close, readBosses, readLiveTakes, readStories } from "./store.mjs";
 
 const seed = seedDatabase();
 const skip = seed ? false : "DATABASE_URL is not set";
@@ -47,5 +47,27 @@ test("a voice actor team's release reads its recordings, which carry no words of
     (await readLiveTakes(lang)).map(({ lineId, durationSec, wordTimes, spokenHash, text }) => ({ lineId, durationSec, wordTimes, spokenHash, text })),
     [{ lineId, durationSec: 2.5, wordTimes: null, spokenHash: null, text: null }],
   );
+  delete process.env.SPOKEN_RELEASE_TEAM;
+});
+
+test("a release reads its game's bosses and stories, though both games have the boss", { skip }, async () => {
+  const id = 900_000_000 + randomInt(1e8);
+  const retail = seed.team(lang, { packName: "slug", game: "retail" });
+  for (const [schema, words] of [["public", "Classic's."], ["retail", "Retail's."]]) {
+    seed.sql(`insert into "${schema}"."boss_instance" ("map", "kind", "zone", "position") values (${id}, 'dungeon', 1, ${id})`);
+    seed.onCleanup(`delete from "${schema}"."boss_instance" where "map" = ${id}`);
+    seed.sql(`insert into "${schema}"."boss" ("id", "map", "key", "position", "encounterIds", "retired") values (${id}, ${id}, 'twin', 1, '{}', ${schema === "public"})`);
+    seed.onCleanup(`delete from "${schema}"."boss" where "id" = ${id}`);
+    seed.sql(`insert into "${schema}"."boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text") values (${id}, '${lang}', 1, true, 'edited', ${seed.lit(words)})`);
+    seed.onCleanup(`delete from "${schema}"."boss_line" where "bossId" = ${id}`);
+  }
+  const twin = `boss:${id}:twin`;
+  for (const team of [b, retail]) seed.take({ team: team.id, source: "bosses", lang, file: `twin-${id}`, lineId: twin, sha256: "c".repeat(64) });
+  for (const [team, words, retired] of [[b, "Classic's.", true], [retail, "Retail's.", false]]) {
+    process.env.SPOKEN_RELEASE_TEAM = team.id;
+    assert.equal((await readLiveTakes(lang)).find((take) => take.lineId === twin).text, words);
+    assert.equal((await readStories()).get(id).get(lang).text, words);
+    assert.deepEqual((await readBosses({ includeRetired: true })).filter((boss) => boss.id === id).map((boss) => boss.retired), [retired]);
+  }
   delete process.env.SPOKEN_RELEASE_TEAM;
 });

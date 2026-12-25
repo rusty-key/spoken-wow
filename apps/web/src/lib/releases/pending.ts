@@ -16,8 +16,10 @@
 import { barkLineIdSql, barkTypeSql } from "@/lib/contributions/naming";
 import "server-only";
 
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
-import { ownerOf, readAsActing, teamKindOf } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, ownerOf, readAsActing, teamKindOf } from "@/lib/teams/store";
 import { namesOf } from "@/lib/users/store";
 
 import { RELEASE_SECTIONS, type PendingChange, type PendingView, type ReleaseSection } from "./sections";
@@ -31,10 +33,10 @@ const LISTED = 200;
  * German, not ids. Each is a lateral join on `c` and yields "title" and "text"; a line with no
  * text row yet yields nulls and shows by its id. Gossip has no quest, so it is titled as gossip.
  */
-const TEXT: Record<ReleaseSection, string> = {
+const textSql = (game: Game): Record<ReleaseSection, string> => ({
   // A bark (n:{gameFile}:{type}) has no quest_line row; it is titled by its type and kind.
   quests: `(select coalesce(l."questTitle", case when l."lineId" like 'g:%' then 'Gossip' end) as "title", l."text"
-              from "quest_line" l
+              from ${tableOf(game, "quest_line")} l
              where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" order by l."variant" limit 1)
             union all
             (select ${barkTypeSql("b")} || ' ' || b."kind", b."text"
@@ -42,23 +44,23 @@ const TEXT: Record<ReleaseSection, string> = {
               where c."lineId" like 'n:%' and b."lang" = $2 and b."isCurrent"
                 and c."lineId" = ${barkLineIdSql("b")})
             limit 1`,
-  places: `select l."name" as "title", coalesce(l."full", l."short") as "text" from "lore_line" l
+  places: `select l."name" as "title", coalesce(l."full", l."short") as "text" from ${tableOf(game, "lore_line")} l
             where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" limit 1`,
-  readables: `select l."title", l."text" from "book_line" l
+  readables: `select l."title", l."text" from ${tableOf(game, "book_line")} l
                where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" limit 1`,
-  bosses: `select concat_ws(' · ', b."zone", b."key") as "title", l."text" from "boss" b
-             join "boss_line" l on l."bossId" = b."id" and l."lang" = $2 and l."isCurrent"
+  bosses: `select concat_ws(' · ', b."zone", b."key") as "title", l."text" from ${tableOf(game, "boss")} b
+             join ${tableOf(game, "boss_line")} l on l."bossId" = b."id" and l."lang" = $2 and l."isCurrent"
             where c."lineId" = 'boss:' || b."map" || ':' || b."key" limit 1`,
-};
+});
 
 /** Per section, the takes its build leaves out, as a condition on `t`: a retired boss ships none. */
-const SHIPPED: Record<ReleaseSection, string> = {
+const shippedSql = (game: Game): Record<ReleaseSection, string> => ({
   quests: "",
   places: "",
   readables: "",
-  bosses: `and not exists (select 1 from "boss" b
+  bosses: `and not exists (select 1 from ${tableOf(game, "boss")} b
                             where 'boss:' || b."map" || ':' || b."key" = t."lineId" and b."retired")`,
-};
+});
 
 type Row = {
   file: string;
@@ -107,7 +109,8 @@ const LIVE = `($4::timestamptz is null and t."isCurrent"
  * A restore counts only when it put back something other than what was live at `$3`: cutting
  * v3 and going back to v2 is an undo, and players already have v2.
  */
-function changed(section: ReleaseSection): string {
+function changed(game: Game, section: ReleaseSection): string {
+  const shipped = shippedSql(game)[section];
   return `
   with until_live as (${liveAt("$4::timestamptz")}),
        since_live as (${liveAt("$3::timestamptz")})
@@ -115,7 +118,7 @@ function changed(section: ReleaseSection): string {
     from "take" t
     left join until_live on until_live."file" = t."file"
    where t."source" = $1 and t."lang" = $2 and ${LIVE} and t."teamId" = spoken_team()
-     and ($3::timestamptz is null or t."createdAt" > $3) ${SHIPPED[section]}
+     and ($3::timestamptz is null or t."createdAt" > $3) ${shipped}
   union all
   -- A file restored and regenerated since counts once, as the newer take; restored twice, once,
   -- at the latest.
@@ -128,7 +131,7 @@ function changed(section: ReleaseSection): string {
       left join since_live on since_live."file" = t."file"
      where $3::timestamptz is not null and a."kind" = 'take.restored' and a."lang" = $2
        and a."source" = $1 and a."at" > $3 and ($4::timestamptz is null or a."at" <= $4)
-       and ${LIVE} and t."createdAt" <= $3 ${SHIPPED[section]}
+       and ${LIVE} and t."createdAt" <= $3 ${shipped}
        and t."version" is distinct from since_live."version"
      order by a."subject", a."at" desc
   ) restored`;
@@ -166,7 +169,8 @@ const SINCE_BOUNDS = `d."deletedAt" > $3 and ($4::timestamptz is null or d."dele
  * whoever deleted it last. A file with none live any more leaves the pack, which players hear as
  * the clip they had going away, so it counts as put back, at the version they had.
  */
-function recordingsChanged(section: ReleaseSection): string {
+function recordingsChanged(game: Game, section: ReleaseSection): string {
+  const shipped = shippedSql(game)[section];
   const made = `($3::timestamptz is null or t."createdAt" > $3)`;
   return `
   with until_live as (${recordingAt("$4::timestamptz")}),
@@ -178,13 +182,13 @@ function recordingsChanged(section: ReleaseSection): string {
     from until_live t
     left join since_live s on $3::timestamptz is not null and s."file" = t."file"
     left join lateral (${lastDeleted('t."file"', SINCE_BOUNDS, `and d."version" > t."version"`)}) gone on true
-   where t."version" is distinct from s."version" ${SHIPPED[section]}
+   where t."version" is distinct from s."version" ${shipped}
   union all
   select t."file", t."lineId", t."version", gone."deletedAt", gone."deletedBy", 'restored'
     from since_live t
     left join until_live u on u."file" = t."file"
     cross join lateral (${lastDeleted('t."file"', SINCE_BOUNDS)}) gone
-   where $3::timestamptz is not null and u."file" is null ${SHIPPED[section]}`;
+   where $3::timestamptz is not null and u."file" is null ${shipped}`;
 }
 
 async function shipsRecordings(lang: Lang): Promise<boolean> {
@@ -225,8 +229,9 @@ export async function pendingChanges(
   { list = true, people = list, until = null }: { list?: boolean; people?: boolean; until?: Date | null } = {},
 ): Promise<PendingView> {
   const recorded = await shipsRecordings(lang);
-  const query = recorded ? recordingsChanged(section) : changed(section);
-  return summarize(section, lang, query, [since, until], { list, people, since, until, recorded });
+  const game = await gameOf(lang);
+  const query = recorded ? recordingsChanged(game, section) : changed(game, section);
+  return summarize(game, section, lang, query, [since, until], { list, people, since, until, recorded });
 }
 
 /**
@@ -286,7 +291,7 @@ export async function stagedChanges(
 ): Promise<PendingView> {
   const recorded = await shipsRecordings(lang);
   const query = staged(recorded ? "recording" : "take");
-  return summarize(section, lang, query, [runId, playersHave], { list, people, since, until, recorded });
+  return summarize(await gameOf(lang), section, lang, query, [runId, playersHave], { list, people, since, until, recorded });
 }
 
 /** Per changed file `c`, the version live now as "version", which a staged one may no longer be. */
@@ -302,6 +307,7 @@ const LIVE_NOW = {
 
 /** Counts, people and the newest lines of `CHANGED`, a query on `$1` section and `$2` language then `extra`. */
 async function summarize(
+  game: Game,
   section: ReleaseSection,
   lang: Lang,
   CHANGED: string,
@@ -328,7 +334,7 @@ async function summarize(
         lang,
         `select c.*, x."title", x."text", live_now."version" as "current"
            from (select * from (${CHANGED}) changed order by "at" desc limit ${LISTED}) c
-           left join lateral (${TEXT[section]}) x on true
+           left join lateral (${textSql(game)[section]}) x on true
            left join lateral (${LIVE_NOW[recorded ? "recording" : "take"]}) live_now on true
           order by c."at" desc`,
         params,
