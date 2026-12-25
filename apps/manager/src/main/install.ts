@@ -23,7 +23,7 @@ import {
   isLinkedCheckout,
   volumeOf
 } from './guard'
-import { WORK_DIR, checkOutside, outsideFolders, outsideRoot, outsideWorkDir, tidyOutside } from './outside'
+import { WORK_DIR, checkOutside, outsideRemovals, outsideRoot, outsideWorkDir, tidyOutside } from './outside'
 import { getRecord, loadState, log, removeRecord, setRecord, updateState } from './state'
 
 export { WORK_DIR }
@@ -740,15 +740,15 @@ export async function installProduct(
     }
 
     const stale = await staleFolders(game, product, ctx.dataPath, folders)
-    // The zip's own clips go into AddOns; older ones left outside it would play in their place.
-    const outside = product.kind === 'voices' ? await outsideFolders(game, [...folders, ...stale]) : []
+    // The zip's own clips go into AddOns, and the older ones outside it would only fill the drive.
+    const outside = product.kind === 'voices' ? await outsideRemovals(game, [...folders, ...stale]) : []
 
     rep.set(release.assetSize, release.assetSize, 0)
     rep.send('installing')
     const { created } = await applyChanges(
       game,
       product.id,
-      [...folders.map((folder) => ({ folder, staged: path.join(stagingJob, folder) })), ...stale.map((folder) => ({ folder })), ...outside.map((folder) => ({ folder, outside: true }))],
+      [...folders.map((folder) => ({ folder, staged: path.join(stagingJob, folder) })), ...stale.map((folder) => ({ folder })), ...outside],
       ops,
       ctx.signal
     )
@@ -801,14 +801,14 @@ export async function uninstallProduct(game: GameInstall, product: Product, ctx:
     if (!(await fs.promises.stat(target)).isDirectory()) continue
     present.push(folder)
   }
-  const outside = product.kind === 'voices' ? await outsideFolders(game, wanted) : []
+  const outside = product.kind === 'voices' ? await outsideRemovals(game, wanted) : []
 
   rep.send('installing', 'Removing')
   if (present.length + outside.length > 0) {
     await applyChanges(
       game,
       product.id,
-      [...present.map((folder) => ({ folder })), ...outside.map((folder) => ({ folder, outside: true }))],
+      [...present.map((folder) => ({ folder })), ...outside],
       ops,
       ctx.signal
     )

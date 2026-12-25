@@ -14,7 +14,7 @@ import { cleanContributorTmp, cleanLeftovers, clearDownloads } from './cleanup'
 import { ContributorService, NO_SECRET_BOX, withUserAgent } from './contributor'
 import type { SecretBox } from './contributor-store'
 import { addGame, notSupportedMessage, removeGame, scanGames } from './games'
-import { folderKey, isGameRunning, isLinked } from './guard'
+import { allowedFolders, folderKey, isGameRunning, isLinked } from './guard'
 import { fetchReleases } from './github'
 import { t, setMainLanguage } from './i18n'
 import { installProduct, recoverInterrupted, uninstallProduct, type FsOps, type JobContext } from './install'
@@ -76,7 +76,7 @@ export const SHARE_POLL_MS = 5 * 60 * 1000
 /** The waits after the 1st, 2nd, 3rd and later failed sends in a row. */
 export const SHARE_BACKOFF_MS = [1, 5, 15, 60].map((m) => m * 60 * 1000)
 
-function findsAudioOutside(spoken: string | undefined): boolean {
+function findsAudioOutside(spoken: string | null | undefined): boolean {
   return !!spoken && (compareVersions(spoken, AUDIO_OUTSIDE_SPOKEN) ?? -1) >= 0
 }
 
@@ -510,13 +510,17 @@ export class ManagerService {
     return { files, bytes, lines: changed ? lines : null }
   }
 
+  private async installedSpoken(game: GameInstall): Promise<string | undefined> {
+    return (await computeStatuses(game, this.effectiveCatalog(), this.settings, loadState(this.opts.dataPath), [productById('spoken')!]))[0]?.installedVersion
+  }
+
   /** Installs the newest Spoken release when the installed one is older than the pack needs; refuses when none is new enough. */
   private async ensureSpoken(game: GameInstall, product: Product, ctx: JobContext, outside: boolean): Promise<void> {
     const packs = this.requiredSpoken(product)
-    const need = outside && (!packs || (compareVersions(packs, AUDIO_OUTSIDE_SPOKEN) ?? -1) < 0) ? AUDIO_OUTSIDE_SPOKEN : packs
+    const need = outside && !findsAudioOutside(packs) ? AUDIO_OUTSIDE_SPOKEN : packs
     if (!need) return
-    const spoken = (await computeStatuses(game, this.effectiveCatalog(), this.settings, loadState(this.opts.dataPath), [productById('spoken')!]))[0]
-    if (spoken?.installedVersion && (compareVersions(spoken.installedVersion, need) ?? -1) >= 0) return
+    const spoken = await this.installedSpoken(game)
+    if (spoken && (compareVersions(spoken, need) ?? -1) >= 0) return
     const release = this.pickRelease('spoken')
     if (!release || (compareVersions(release.version, need) ?? -1) < 0) {
       throw new PlainError(t('service.needsSpoken', { product: product.title, need }))
@@ -723,7 +727,7 @@ export class ManagerService {
 
   private voiceFolders(): string[] {
     const voices = this.productLists().all.filter((p) => p.kind === 'voices')
-    return [...new Set(voices.flatMap((p) => [...(p.folders ?? []), ...(p.legacy?.folders ?? [])]))]
+    return [...new Set(voices.flatMap(allowedFolders))]
   }
 
   /** Another game reading the same AddOns folder would look for the clips in its own Sound folder, and play none. */
@@ -732,8 +736,7 @@ export class ManagerService {
     if ((await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))) return false
     const folder = folderKey(game.addOnsPath)
     if (this.games.some((g) => g.id !== game.id && folderKey(g.addOnsPath) === folder)) return false
-    const spoken = (await computeStatuses(game, this.effectiveCatalog(), this.settings, loadState(this.opts.dataPath), [productById('spoken')!]))[0]
-    return findsAudioOutside(spoken?.installedVersion)
+    return findsAudioOutside(await this.installedSpoken(game))
   }
 
   /** Channel packs alone move: a zip's pack is put into AddOns by every version of it. */

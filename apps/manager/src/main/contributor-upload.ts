@@ -70,8 +70,15 @@ async function filesUnder(root: string, dir: string, prefix: string, out: Array<
   }
 }
 
-/** The zip's root is `<folder>/`; `outside` is the pack's folder of clips kept outside AddOns. The clips are Ogg already, so nothing is compressed. */
-export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal, outside?: string): Promise<void> {
+export interface ZipOptions {
+  /** The pack's folder of clips kept outside AddOns. */
+  outside?: string
+  /** The files the pack must hold: its rev reads as current even when its clips are gone, and a silent pack would reach every player. */
+  expected?: string[]
+}
+
+/** The zip's root is `<folder>/`. The clips are Ogg already, so nothing is compressed. */
+export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal, { outside, expected = [] }: ZipOptions = {}): Promise<void> {
   if (signal.aborted) throw new CancelledError()
   const files: Array<[string, string]> = []
   const root = path.join(addOns, folder)
@@ -83,6 +90,9 @@ export async function zipFolder(addOns: string, folder: string, dest: string, si
       await filesUnder(outside, outside, folder, clips)
       files.push(...clips.filter(([, inZip]) => !inside.has(inZip)))
     }
+    const found = new Set(files.map(([, inZip]) => inZip))
+    const missing = expected.filter((p) => !found.has(`${folder}/${p}`)).length
+    if (missing > 0) throw new PlainError(t('upload.missingFiles', { folder, count: missing }))
   } catch (err) {
     if (err instanceof PlainError) throw err
     if (errorCode(err) === 'ENOENT') throw new PlainError(t('upload.notInstalled', { folder }))

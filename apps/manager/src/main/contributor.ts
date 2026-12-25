@@ -12,7 +12,7 @@ import { ContributorStore, parseAccount, type Account, type SecretBox, type Uplo
 import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVersions, uploadCurseForge, uploadGitHub, zipFolder, zipName, type UploadProgress } from './contributor-upload'
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
 import { folderKey, isLinked, isLinkedCheckout } from './guard'
-import { outsideRoot, packFiles } from './outside'
+import { outsideRoot, packLinked } from './outside'
 import type { JobManager, JobSpec } from './jobs'
 import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
@@ -285,7 +285,7 @@ export class ContributorService {
           folder,
           ...(version && compareVersions(version, version) !== null ? { version } : {}),
           ...(title ? { title } : {}),
-          linked: inCheckout || (await isLinked(path.join(game.addOnsPath, folder))) || (await isLinked(path.join(outsideRoot(game), folder))),
+          linked: inCheckout || (await packLinked(game, folder)),
           stale,
           ...(!stale && entry.notes ? { notes: entry.notes } : {})
         }
@@ -406,11 +406,8 @@ export class ContributorService {
   }
 
   private async zipPack(game: GameInstall, folder: string, dest: string, signal: AbortSignal): Promise<void> {
-    // The pack's rev says it is current even when its clips are gone, and a silent pack would reach every player.
-    const here = await packFiles(game, folder)
-    const missing = Object.keys(loadPackState(game, folder)?.files ?? {}).filter((p) => !here.has(p))
-    if (missing.length > 0) throw new PlainError(t('upload.missingFiles', { folder, count: missing.length }))
-    await zipFolder(game.addOnsPath, folder, dest, signal, path.join(outsideRoot(game), folder))
+    const expected = Object.keys(loadPackState(game, folder)?.files ?? {})
+    await zipFolder(game.addOnsPath, folder, dest, signal, { outside: path.join(outsideRoot(game), folder), expected })
   }
 
   /** The installed pack, when it is one of the language's and a release would send it to `store`. */

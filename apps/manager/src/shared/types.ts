@@ -285,7 +285,6 @@ export interface Settings {
   dismissedAnnouncement: string
 }
 
-/** Keeping a game's voice files outside its AddOns folder, as Settings shows it. */
 export interface AudioOutside {
   on: boolean
   /** Whether the switch is shown: Spoken there must know the place, and the AddOns folder must be the game's own. */
@@ -294,7 +293,7 @@ export interface AudioOutside {
   left: string[]
 }
 
-/** The product id of the job that moves them. */
+/** The product id of the job that moves voice files. */
 export const VOICE_FILES = 'voice-files'
 
 /** The first Spoken that looks for a pack's clips outside AddOns. */

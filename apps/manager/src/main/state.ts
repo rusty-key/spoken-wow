@@ -116,7 +116,7 @@ export interface StateFile {
   hiddenGames: string[]
   /** gameId -> productId -> record. */
   installs: Record<string, Record<string, InstallRecord>>
-  /** Games whose voice files are kept outside AddOns. */
+  /** Game ids. */
   audioOutside: string[]
 }
 

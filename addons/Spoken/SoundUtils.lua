@@ -121,7 +121,7 @@ end
 -- for seconds once a few packs are installed. It does not look through Sound\.
 local PACK_FILE = "^Interface\\AddOns\\(Spoken%a-Audio[^\\]*\\.+)$"
 
---- PlaySoundFile, for a pack's file wherever it is kept. AddOns is tried first: a clip in both places
+--- AddOns is tried first: a clip in both places
 --- means another addon manager has put a newer pack there, and the one outside is the old recording.
 local function PlayFile(path, channel)
     local willPlay, handle = PlaySoundFile(path, channel)

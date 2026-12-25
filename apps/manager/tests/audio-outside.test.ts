@@ -253,7 +253,7 @@ describe('what else touches a pack', () => {
   it('a contributor zip holds the clips kept outside', async () => {
     const { game } = await installed()
     const dest = path.join(tmpDir(), 'p.zip')
-    await zipFolder(game.addOnsPath, PACK, dest, new AbortController().signal, path.join(outsideRoot(game), PACK))
+    await zipFolder(game.addOnsPath, PACK, dest, new AbortController().signal, { outside: path.join(outsideRoot(game), PACK) })
     const names = await new Promise<string[]>((resolve, reject) =>
       yauzl.open(dest, (err, zf) => {
         if (err || !zf) return reject(err)

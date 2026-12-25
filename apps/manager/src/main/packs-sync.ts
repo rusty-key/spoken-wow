@@ -10,7 +10,7 @@ import { downloadAsset, sha256OfFile } from './download'
 import { PlainError, formatBytes, isAbortError, throwIfAborted } from './errors'
 import { ensureFreeSpace, isGameRunning, isLinked, linkedMessage } from './guard'
 import { applyChanges, backupDirFor, checkWritable, defaultOps, doneMessage, pruneBackups, refuseUnresolved, staleFolders, staleNote, workDir, type Change, type FsOps, type JobContext, type JobResult } from './install'
-import { checkOutside, outsideFolders, outsideRoot, outsideWorkDir, packFiles, placeOf, tidyOutside } from './outside'
+import { checkOutside, isAudio, outsideFolders, outsideRemovals, outsideRoot, outsideWorkDir, packFiles, placesOf, tidyOutside } from './outside'
 import { newestRev } from './packs-catalog'
 import { planPack } from './packs-plan'
 import type { ChannelFile, ChannelManifest } from './packs-remote'
@@ -48,7 +48,6 @@ export function blobDir(game: GameInstall, outside = false): string {
 type Link = (from: string, to: string) => Promise<void>
 const hardLink: Link = (from, to) => fs.promises.link(from, to)
 
-/** Where a job builds its new folders: beside the AddOns folder's, and for clips kept outside it, beside those. */
 function stagingDirs(game: GameInstall, jobId: string): { inside: string; outside: string } {
   const job = jobId.replace(/[^\w.-]/g, '_')
   return { inside: path.join(workDir(game), 'staging', job), outside: path.join(outsideWorkDir(game), 'staging', job) }
@@ -61,7 +60,7 @@ async function dropStaging(game: GameInstall, jobId: string): Promise<void> {
   await tidyOutside(game)
 }
 
-/** Builds a pack's new folders in staging from hard links to `from`, or copies where the drive has none; returns the swap. */
+/** Hard links to `from`, or copies where the drive has none; returns the swap. */
 async function stagePack(
   game: GameInstall,
   packId: string,
@@ -75,15 +74,12 @@ async function stagePack(
   const out = path.join(dirs.outside, packId)
   await fs.promises.mkdir(inside, { recursive: true })
   const made = new Map<string, Promise<unknown>>()
-  let clips = 0
   await eachLimit(
     files,
     STAGE_PARALLEL,
     async (f) => {
       throwIfAborted(signal)
-      const moves = placeOf(game, packId, f.path, outside) !== placeOf(game, packId, f.path, false)
-      if (moves) clips++
-      const to = path.join(moves ? out : inside, ...segments(f.path))
+      const to = path.join(outside && isAudio(f.path) ? out : inside, ...segments(f.path))
       const dir = path.dirname(to)
       if (!made.has(dir)) made.set(dir, fs.promises.mkdir(dir, { recursive: true }))
       await made.get(dir)
@@ -96,8 +92,8 @@ async function stagePack(
     () => undefined
   )
   const changes: Change[] = [{ folder: packId, staged: inside }]
-  if (clips > 0) changes.push({ folder: packId, outside: true, staged: out })
-  else if ((await outsideFolders(game, [packId])).length > 0) changes.push({ folder: packId, outside: true })
+  if (outside && files.some((f) => isAudio(f.path))) changes.push({ folder: packId, outside: true, staged: out })
+  else changes.push(...(await outsideRemovals(game, [packId])))
   return changes
 }
 
@@ -255,7 +251,7 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
     const { created } = await applyChanges(
       game,
       product.id,
-      [...changes, ...stale.map((folder) => ({ folder })), ...(await outsideFolders(game, stale)).map((folder) => ({ folder, outside: true }))],
+      [...changes, ...stale.map((folder) => ({ folder })), ...(await outsideRemovals(game, stale))],
       ops,
       ctx.signal
     )
@@ -264,12 +260,13 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
     // the state, and the next sync hashes it.
     for (const { manifest } of plans) {
       const files: Record<string, PackFileState> = {}
+      const placeOf = placesOf(game, manifest.packId, outside)
       await eachLimit(
         manifest.files,
         STAGE_PARALLEL,
         async (f) => {
           try {
-            const st = await fs.promises.stat(placeOf(game, manifest.packId, f.path, outside))
+            const st = await fs.promises.stat(placeOf(f.path))
             files[f.path] = { sha256: f.sha256, size: st.size, mtimeMs: st.mtimeMs }
           } catch (err) {
             log(`Could not record ${manifest.packId}/${f.path}:`, err)
@@ -328,7 +325,8 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
     // A developer's link in a pack's place: it is not the manager's to move, and must not stop the others.
     if (await isLinked(path.join(game.addOnsPath, folder))) continue
     const local = [...(await packFiles(game, folder))]
-    if (local.every(([p, l]) => l.file === placeOf(game, folder, p, input.outside))) continue
+    const placeOf = placesOf(game, folder, input.outside)
+    if (local.every(([p, l]) => l.file === placeOf(p))) continue
     packs.push({ folder, files: local.map(([p, l]) => ({ path: p, from: l.file })) })
     bytes += local.reduce((n, [, l]) => n + l.size, 0)
   }

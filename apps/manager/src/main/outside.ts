@@ -6,11 +6,11 @@ import type { GameInstall } from '../shared/types'
 import { PlainError } from './errors'
 import { canWrite, findEntrySync, isLinked, linkedMessage } from './guard'
 import { t } from './i18n'
-import { listLocal, type LocalFile } from './packs-plan'
+import { AUDIO, listLocal, type LocalFile } from './packs-plan'
 
 export const WORK_DIR = '.spoken-manager'
 
-const isAudio = (p: string): boolean => /\.(mp3|ogg)$/i.test(p)
+export const isAudio = (p: string): boolean => AUDIO.test(p)
 
 function soundDir(game: GameInstall): string {
   return path.join(game.root, findEntrySync(game.root, 'Sound') ?? 'Sound')
@@ -26,16 +26,25 @@ export function outsideWorkDir(game: GameInstall): string {
   return path.join(outsideRoot(game), WORK_DIR)
 }
 
-/** Refuses a link anywhere on the way to the packs' audio, and a folder that cannot be written. */
+/** The first link on the way to the packs' audio, or null: what is behind one is not the manager's to change. */
+export async function linkedOutside(game: GameInstall, folders: string[] = []): Promise<string | null> {
+  const root = outsideRoot(game)
+  for (const p of [soundDir(game), root, outsideWorkDir(game), ...folders.map((f) => path.join(root, f))]) if (await isLinked(p)) return p
+  return null
+}
+
+export async function packLinked(game: GameInstall, folder: string): Promise<boolean> {
+  return (await isLinked(path.join(game.addOnsPath, folder))) || (await isLinked(path.join(outsideRoot(game), folder)))
+}
+
 export async function checkOutside(game: GameInstall, folders: string[]): Promise<void> {
   const root = outsideRoot(game)
-  for (const p of [soundDir(game), root, outsideWorkDir(game), ...folders.map((f) => path.join(root, f))]) {
-    if (await isLinked(p)) throw new PlainError(`${path.relative(game.root, p)}: ${linkedMessage()}`)
-  }
+  const link = await linkedOutside(game, folders)
+  if (link) throw new PlainError(`${path.relative(game.root, link)}: ${linkedMessage()}`)
   if (!(await canWrite(root))) throw new PlainError(t('install.notWritable', { path: root }))
 }
 
-/** Those of `folders` that have audio outside AddOns; checked as `checkOutside` does when there are any. */
+/** Those of `folders` that have audio outside AddOns. Throws where a link leads to one, or it cannot be written. */
 export async function outsideFolders(game: GameInstall, folders: string[]): Promise<string[]> {
   const root = outsideRoot(game)
   const there = folders.filter((f) => fs.lstatSync(path.join(root, f), { throwIfNoEntry: false }))
@@ -43,13 +52,17 @@ export async function outsideFolders(game: GameInstall, folders: string[]): Prom
   return there
 }
 
+export async function outsideRemovals(game: GameInstall, folders: string[]): Promise<{ folder: string; outside: true }[]> {
+  return (await outsideFolders(game, folders)).map((folder) => ({ folder, outside: true }))
+}
+
 /**
  * Removes the working folders outside AddOns once they are empty, which is all rmdir takes. Except on Windows, where it
  * takes a junction whatever that leads to, so a player's own link there is left alone.
  */
 export async function tidyOutside(game: GameInstall): Promise<void> {
+  if (await linkedOutside(game)) return
   const work = outsideWorkDir(game)
-  for (const p of [soundDir(game), outsideRoot(game), work]) if (await isLinked(p)) return
   for (const dir of [path.join(work, 'staging'), path.join(work, 'blobs'), work, outsideRoot(game)]) {
     await fs.promises.rmdir(dir).catch(() => undefined)
   }
@@ -72,19 +85,22 @@ export async function foldersWithAudioInAddOns(game: GameInstall, folders: strin
   return out
 }
 
-export function placeOf(game: GameInstall, packId: string, relPath: string, outside: boolean): string {
-  return path.join(outside && isAudio(relPath) ? outsideRoot(game) : game.addOnsPath, packId, ...relPath.split('/'))
+/** Made once per pack: finding Sound/Spoken reads two folders, and a pack has thousands of clips. */
+export function placesOf(game: GameInstall, packId: string, outside: boolean): (relPath: string) => string {
+  const inside = path.join(game.addOnsPath, packId)
+  const clips = outside ? path.join(outsideRoot(game), packId) : inside
+  return (relPath) => path.join(isAudio(relPath) ? clips : inside, ...relPath.split('/'))
 }
 
 /**
- * A pack's files, wherever each is. A clip in both places is taken from AddOns: the manager leaves none there, so
+ * A clip in both places is taken from AddOns: the manager leaves none there, so
  * another addon manager has put a newer pack over this one.
  */
 export async function packFiles(game: GameInstall, packId: string): Promise<Map<string, LocalFile & { file: string }>> {
   const out = new Map<string, LocalFile & { file: string }>()
-  for (const [p, l] of await listLocal(path.join(outsideRoot(game), packId))) {
-    if (isAudio(p)) out.set(p, { ...l, file: placeOf(game, packId, p, true) })
-  }
-  for (const [p, l] of await listLocal(path.join(game.addOnsPath, packId))) out.set(p, { ...l, file: placeOf(game, packId, p, false) })
+  const outside = placesOf(game, packId, true)
+  const inside = placesOf(game, packId, false)
+  for (const [p, l] of await listLocal(path.join(outsideRoot(game), packId))) if (isAudio(p)) out.set(p, { ...l, file: outside(p) })
+  for (const [p, l] of await listLocal(path.join(game.addOnsPath, packId))) out.set(p, { ...l, file: inside(p) })
   return out
 }
