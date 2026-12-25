@@ -8,9 +8,8 @@ import { stripLang } from "./lang";
 const AUTH_PAGES = /^\/(login|register|forgot-password|reset-password|invite)(?=[/?#]|$)/;
 
 /**
- * `next` as a page of this site, or null. It arrives in a link anybody can write, so an address
- * that leads off the site must not get through: a sign-in link to our own page would then hand
- * the person to somebody else's.
+ * `next` as a page of this site, or null. Anybody can write the link it arrives in, so one leading
+ * off the site must not get through.
  */
 export function returnPath(next: unknown): string | null {
   if (typeof next !== "string" || !next.startsWith("/")) return null;
@@ -29,7 +28,6 @@ export function returnPath(next: unknown): string | null {
   return path;
 }
 
-/** `/login` or `/register`, leading back to `next` when it is a page to come back to. */
 export function signInHref(next: unknown, page: "/login" | "/register" = "/login"): string {
   const path = returnPath(next);
   return path ? `${page}?next=${encodeURIComponent(path)}` : page;
