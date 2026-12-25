@@ -286,8 +286,8 @@ const corpusKey = Symbol.for("spoken.readables-corpus");
 export async function loadBookCorpus(client?: Pick<PoolClient, "query">): Promise<BookCorpus> {
   const q = client ?? db();
   const { rows } = await q.query<{ stamp: string }>(
-    `select ${versionStamp("book_line", "true")} || '|' || ${bookPageStamp()} || '|' ||
-            ${versionStamp("entity_name", `"kind" in ('item', 'gameobject')`)} as "stamp"`,
+    `select ${versionStamp('"book_line"', "true")} || '|' || ${bookPageStamp()} || '|' ||
+            ${versionStamp('"entity_name"', `"kind" in ('item', 'gameobject')`)} as "stamp"`,
   );
   return memoByLang(corpusKey, "", rows[0]?.stamp ?? "", () => readCorpus(q));
 }

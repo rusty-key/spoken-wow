@@ -362,8 +362,8 @@ export type NpcBodyAnswer = {
  * Whether npc_body row `alias` is one of two or more for its NPC, which is what splits it. A row
  * alone (a moderator's body an import kept) splits nothing, and the NPC's own row answers for it.
  */
-export function splitBody(alias: string): string {
-  return `exists (select 1 from "npc_body" o
+export function splitBody(alias: string, table = `"npc_body"`): string {
+  return `exists (select 1 from ${table} o
     where o."npcKind" = ${alias}."npcKind" and o."npcId" = ${alias}."npcId"
       and (o."race", o."sex") <> (${alias}."race", ${alias}."sex"))`;
 }

@@ -202,12 +202,12 @@ async function stampOf(lang: Lang = BASE_LANG): Promise<string> {
 }
 
 function stampSql(lang: Lang): { sql: string; params: unknown[] } {
-  const english = versionStamp("lore_line", `"lang" = '${BASE_LANG}'`);
+  const english = versionStamp('"lore_line"', `"lang" = '${BASE_LANG}'`);
   // Another language is read over the English lines and names its places in entity_name, so
   // its memo moves with either of those as well as with its own prose: one statement.
   if (lang === BASE_LANG) return { sql: english, params: [] };
   return {
-    sql: `(${english} || '|' || ${versionStamp("lore_line", `"lang" = $1`)} || '|' ||
+    sql: `(${english} || '|' || ${versionStamp('"lore_line"', `"lang" = $1`)} || '|' ||
            ${nameStamp(["zone", "subzone"])})`,
     params: [lang],
   };

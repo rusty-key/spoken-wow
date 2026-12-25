@@ -325,6 +325,7 @@ export async function finishDeletion(client: PoolClient, team: TeamId, actorId: 
     `with "moved" as (
        select r."id", (select tl."teamId" from "team_language" tl join "team" t on t."id" = tl."teamId"
                         where tl."lang" = r."lang" and tl."teamId" <> $1 and t."deletingAt" is null
+                          and t."game" = (select "game" from "team" where "id" = $1)
                         order by ${TEAM_ORDER} limit 1) as "to"
          from "report" r where r."teamId" = $1 and r."queue" = 'text')
      update "report" r set "teamId" = m."to" from "moved" m where r."id" = m."id"`,

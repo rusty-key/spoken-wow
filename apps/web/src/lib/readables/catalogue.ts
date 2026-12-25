@@ -179,8 +179,8 @@ async function stampOf(lang: Lang): Promise<string> {
 
 function stampSql(lang: Lang): { sql: string; params: unknown[] } {
   return {
-    sql: `(${versionStamp("book_line", `"lang" = $1`)} || '|' ||
-           ${versionStamp("book_line", `"lang" = '${BASE_LANG}'`)} || '|' ||
+    sql: `(${versionStamp('"book_line"', `"lang" = $1`)} || '|' ||
+           ${versionStamp('"book_line"', `"lang" = '${BASE_LANG}'`)} || '|' ||
            ${bookPageStamp()} || '|' ||
            ${nameStamp(["item", "gameobject"])} || '|' ||
            -- voiced() speaks a team's tokens in its row's words, so they are part of a page.

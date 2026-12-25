@@ -111,7 +111,7 @@ function stampSql(lang: Lang): { sql: string; params: unknown[] } {
        (select count(*) || ':' || coalesce(sum(hashtext("bossId" || ':' || "version"))
                                      filter (where "isCurrent"), 0)
           from "boss_line" where "lang" = $1) || '|' ||
-       ${versionStamp("entity_name", `"kind" in ('boss', 'instance') and "lang" in ($1, '${BASE_LANG}')`)}
+       ${versionStamp('"entity_name"', `"kind" in ('boss', 'instance') and "lang" in ($1, '${BASE_LANG}')`)}
        )`,
     params: [lang],
   };
