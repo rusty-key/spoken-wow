@@ -1983,7 +1983,6 @@ const zhTW: Dictionary = {
       name: "種類",
       text: "文字",
       search: "搜尋招呼語和 NPC 類型…",
-      ownLine: "類型條目",
     },
   },
   voices: {

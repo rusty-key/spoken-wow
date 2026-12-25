@@ -17,8 +17,7 @@ create table "npc_bark_set" (
   "flavor"   text,
   "greeting" integer[] not null,
   "farewell" integer[] not null,
-  "pissed"   integer[] not null,
-  "build"    text      not null
+  "pissed"   integer[] not null
 );
 
 create table "npc_bark" (
@@ -35,7 +34,6 @@ create table "npc_bark" (
   -- never replaces it.
   "origin"       text        not null check ("origin" in ('extracted', 'edited')),
   "text"         text        not null,
-  "originalText" text        not null,
   "editedBy"     text        references "user" ("id") on delete set null,
   "note"         text,
   "createdAt"    timestamptz not null default now(),

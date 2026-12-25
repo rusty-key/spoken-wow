@@ -39,9 +39,9 @@ beforeAll(async () => {
     [GREETING, FAREWELL, OWN_GREETING]);
   // One set the game reads as orc-female-standard, and a named NPC's own, which it names no type for.
   await asSystem.query(
-    `insert into "npc_bark_set" ("setId", "race", "gender", "flavor", "greeting", "farewell", "pissed", "build")
-     values ($1, 'orc', 'female', 'standard', array[$3::int], array[$4::int], '{}', 'test'),
-            ($2, null, null, null, array[$5::int], '{}', '{}', 'test')`,
+    `insert into "npc_bark_set" ("setId", "race", "gender", "flavor", "greeting", "farewell", "pissed")
+     values ($1, 'orc', 'female', 'standard', array[$3::int], array[$4::int], '{}'),
+            ($2, null, null, null, array[$5::int], '{}', '{}')`,
     [GAME_SET, OWN_SET, GREETING, FAREWELL, OWN_GREETING]);
   await npc(INNKEEPER, "orc", "female", "standard");
   await npc(VARIMATHRAS, "orc", "female", "standard");

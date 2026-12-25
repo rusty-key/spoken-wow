@@ -1247,9 +1247,9 @@ def _reword_bark(cur, game_file, race, gender, flavor, kind, text) -> None:
     version = cur.fetchone()[0]
     cur.execute(f'update "npc_bark" set "isCurrent" = false where {same} and "isCurrent"', key)
     cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "lang", "kind",
-                     "version", "isCurrent", "origin", "text", "originalText")
-                   values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s, %s)""",
-                (*key, kind, version, text, text))
+                     "version", "isCurrent", "origin", "text")
+                   values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s)""",
+                (*key, kind, version, text))
 
 
 def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
@@ -1276,14 +1276,13 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
             before = cur.fetchone()[0]
             psycopg2.extras.execute_values(
                 cur, """insert into "npc_bark_set" ("setId", "race", "gender", "flavor",
-                          "greeting", "farewell", "pissed", "build") values %s
+                          "greeting", "farewell", "pissed") values %s
                         on conflict ("setId") do update set
                           "race" = excluded."race", "gender" = excluded."gender",
                           "flavor" = excluded."flavor", "greeting" = excluded."greeting",
-                          "farewell" = excluded."farewell", "pissed" = excluded."pissed",
-                          "build" = excluded."build" """,
+                          "farewell" = excluded."farewell", "pissed" = excluded."pissed" """,
                 [(row["setId"], row["race"], row["gender"], row["flavor"], row["greeting"],
-                  row["farewell"], row["pissed"], sounds["build"]) for row in sets])
+                  row["farewell"], row["pissed"]) for row in sets])
             # A transcript that changed retires the extracted barks read from it; the fill below
             # (the clip trigger) leaves a bark alone once one exists, so the new text is written here.
             cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind"

@@ -4,14 +4,12 @@ import "server-only";
 
 import { durationOf } from "@/lib/places/tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
-import { failure, busy } from "@/lib/generation/errors";
-import { BUSY, withTakeLock } from "@/lib/generation/lock";
+import { failure } from "@/lib/generation/errors";
+import { regenerateNarrated } from "@/lib/generation/narrated";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
 import { currentConfig } from "@/lib/generation/settings";
 import { spokenHash } from "@/lib/generation/spoken-hash";
 import type { Speaker } from "@/lib/generation/speakers/speaker";
-import { timesFor } from "@/lib/generation/word-times";
-import { commitTake } from "@/lib/takes/commit";
 import { isVoiceable } from "@/lib/text-gate";
 
 import { barkEntry, spokenFor } from "./catalogue";
@@ -43,62 +41,13 @@ export async function regenerateBark(
 
   const voices = await speaker.voices(lang);
   if (voices.error && voices.ids.size === 0) return { ok: false, failure: failure("auth", voices.error) };
-  const voiceId = voices.ids.get(voice);
-  if (!voiceId) {
-    return {
-      ok: false,
-      failure: failure("voice-missing", `${speaker.missing(voice)}. Create it on /voices before voicing this bark.`),
-    };
-  }
 
-  const outcome = await withTakeLock("quests", file, async (): Promise<RegenerateResult> => {
-    const config = await currentConfig(lang);
-    const spokenText = spokenFor(entry, lang, speaker.provider, config.raceTags);
-    const speech = await speaker.speak({ turns: [{ text: spokenText, voiceId }], lang, dialogue: false });
-    if (!speech.ok) return { ok: false, failure: speech.failure };
-
-    const committed = await commitTake(
-      "quests",
-      file,
-      speech.audio,
-      {
-        lineId,
-        voice,
-        narratorVoice: null,
-        voiceId,
-        modelId: speech.made.modelId,
-        characters: spokenText.length,
-        credits: speech.credits,
-        provider: speaker.provider,
-        costUsd: speech.costUsd,
-        settings: speech.made.settings,
-        spokenHash: spokenHash(spokenText),
-        dictionaryId: speech.made.dictionaryId,
-        dictionaryVersion: speech.made.dictionaryVersion,
-        leadIn: speech.leadIn,
-        leadInSec: speech.leadInSec,
-        createdBy,
-        wordTimes: timesFor(entry.text, speech.words),
-        shownText: entry.text,
-      },
-      { lang, batchId: options.batchId, measure: (clip) => durationOf(clip).catch(() => null) },
-    );
-    return {
-      ok: true,
-      lineId,
-      file,
-      version: committed.version,
-      bytes: committed.bytes,
-      characters: spokenText.length,
-      credits: speech.credits,
-      costUsd: speech.costUsd,
-      voice,
-      voiceId,
-      spokenText,
-      dictionaryVersion: speech.made.dictionaryVersion,
-      sharedWith: 0,
-    };
-  }, lang);
-
-  return outcome === BUSY ? { ok: false, failure: busy(file) } : outcome;
+  const { raceTags } = await currentConfig(lang);
+  const spoken = spokenFor(entry, lang, speaker.provider, raceTags);
+  return regenerateNarrated(
+    "quests",
+    { lineId, file, voice, spoken, shown: entry.text, hash: spokenHash(spoken) },
+    createdBy,
+    { ...options, lang, measure: (clip) => durationOf(clip).catch(() => null) },
+  );
 }

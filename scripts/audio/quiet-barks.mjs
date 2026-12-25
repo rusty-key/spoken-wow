@@ -16,26 +16,19 @@ import { fileURLToPath } from "node:url";
 
 import { readPointer } from "../lib/clip-pointer.mjs";
 import { archiveBase, downloadVerified, eachParallel } from "../lib/download.mjs";
+import { encodeWith, run } from "../lib/ogg.mjs";
 
 const LEVELS = { mid: 0.4, far: 0.2 };
 
-const finished = (child, what) =>
-  new Promise((done, fail) => {
-    child.on("error", fail);
-    child.on("close", (code) => (code === 0 ? done() : fail(new Error(`${what} exited ${code}`))));
-  });
-
 async function quieten(from, to, gain, oggFlags) {
-  const decode = ["-nostdin", "-loglevel", "error", "-i", from, "-af", `volume=${gain}`, "-ac", "1", "-map_metadata", "-1", "-bitexact"];
-  if (extname(to) !== ".ogg") {
-    await finished(spawn("ffmpeg", [...decode, "-codec:a", "libmp3lame", "-q:a", "6", "-y", to], { stdio: ["ignore", "ignore", "inherit"] }), `ffmpeg on ${from}`);
+  const filter = ["-af", `volume=${gain}`];
+  if (extname(to) === ".ogg") {
+    // oggenc numbers each stream at random, and a player would download every copy again each release.
+    await encodeWith(from, to, { filter, oggFlags: ["--serial", "1", ...oggFlags] });
     return;
   }
-  const ffmpeg = spawn("ffmpeg", [...decode, "-f", "wav", "-"], { stdio: ["ignore", "pipe", "inherit"] });
-  // oggenc numbers each stream at random, and a player would download every copy again each release.
-  const oggenc = spawn("oggenc", ["-Q", "--serial", "1", ...oggFlags, "-o", to, "-"], { stdio: ["pipe", "ignore", "inherit"] });
-  ffmpeg.stdout.pipe(oggenc.stdin);
-  await Promise.all([finished(ffmpeg, `ffmpeg on ${from}`), finished(oggenc, `oggenc for ${to}`)]);
+  const args = ["-nostdin", "-loglevel", "error", "-i", from, ...filter, "-ac", "1", "-codec:a", "libmp3lame", "-q:a", "6", to];
+  await run(spawn("ffmpeg", args, { stdio: ["ignore", "ignore", "inherit"] }), `ffmpeg on ${from}`);
 }
 
 /** How many barks `store` holds, each now with its quieter copies. */

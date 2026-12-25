@@ -83,7 +83,7 @@ test("the synced barks are production's alone, though this machine types their N
     values ('creature', 7, '${race}', '${gender}', 'display');`;
   psql(up, `${types} ${npc("orc", "female")}
     insert into "npc_bark_clip" ("gameFile", "text") values (5, 'Hail.');
-    insert into "npc_bark_set" ("setId", "greeting", "farewell", "pissed", "build") values (1, '{5}', '{}', '{}', 'test');
+    insert into "npc_bark_set" ("setId", "greeting", "farewell", "pissed") values (1, '{5}', '{}', '{}');
     insert into "npc_bark_creature" ("npcId", "setId") values (7, 1);`);
   psql(down, `${types} ${npc("troll", "male")}`);
   const sync = () => execFileSync("bash", [SCRIPT, "quests", "npc_bark_set", "npc_bark", "npc_bark_creature", "npc_bark_clip"], {

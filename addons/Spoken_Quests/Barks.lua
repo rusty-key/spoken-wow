@@ -67,10 +67,6 @@ function Barks:Active()
     end
 end
 
-function Barks:IsOn()
-    return self:Active() ~= nil
-end
-
 --- Mutes the game's clips the pack voices, or gives them back when barks are off.
 function Barks:Apply()
     local module = self:Active()
@@ -271,6 +267,11 @@ local function Approach(guid, shop, unit)
     Greet(guid, count >= PISSED_VISITS and { "pissed" } or shop and { "greeting", "shop" } or { "greeting" }, unit)
 end
 
+--- Whether Spoken silences the greeting ahead of a window it is about to read.
+local function SilencedAhead()
+    return not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead and Spoken:IsMutingGameDialogueAhead()
+end
+
 local function Opened(event)
     local guid = Utils:GetNPCGUID()
     if not guid then
@@ -294,7 +295,7 @@ local function Opened(event)
             return
         end
         -- Unheard, it is still a visit: the game counts it towards the NPC's annoyance.
-        if not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead and Spoken:IsMutingGameDialogueAhead() then
+        if SilencedAhead() then
             Count(guid)
             return
         end
@@ -329,7 +330,7 @@ local function Clicked()
     -- After Spoken's own handler for the click, which may silence the greeting ahead of a window
     -- it will read: the window then counts the visit, as an unheard greeting.
     Addon:ScheduleTimer(function()
-        if not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead and Spoken:IsMutingGameDialogueAhead() then
+        if SilencedAhead() then
             return
         end
         Selected()

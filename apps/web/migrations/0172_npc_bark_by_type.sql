@@ -48,10 +48,10 @@ declare
   written integer;
 begin
   insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
-                          "isCurrent", "origin", "text", "originalText")
+                          "isCurrent", "origin", "text")
   select distinct on (f."gameFile", p."race", p."gender", p."flavor")
          f."gameFile", p."race", p."gender", p."flavor", f."kind", c."lang", 1, true, 'extracted',
-         c."text", c."text"
+         c."text"
     from "npc_bark_pair" p
     join "npc_bark_set" s on s."setId" = p."setId"
     cross join lateral (select g, 'greeting', 1 from unnest(s."greeting") g

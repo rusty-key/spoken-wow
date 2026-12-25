@@ -204,8 +204,8 @@ def test_a_creature_with_an_answer_keeps_it_over_its_display(cur):
 def test_a_changed_transcript_goes_above_versions_later_than_the_current(cur):
     for version, current in ((1, True), (2, False)):
         cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "kind", "version",
-                                               "isCurrent", "origin", "text", "originalText")
-                       values (%s, 'orc', 'female', 'greeting', %s, %s, 'extracted', 'Hail.', 'Hail.')""",
+                                               "isCurrent", "origin", "text")
+                       values (%s, 'orc', 'female', 'greeting', %s, %s, 'extracted', 'Hail.')""",
                     (NPC_ID, version, current))
     _reword_bark(cur, NPC_ID, "orc", "female", None, "greeting", "Hail!")
     cur.execute('select "version", "isCurrent", "text" from "npc_bark" where "gameFile" = %s order by 1', (NPC_ID,))

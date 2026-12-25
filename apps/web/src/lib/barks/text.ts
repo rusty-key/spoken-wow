@@ -26,12 +26,12 @@ export type BarkVersion = {
   createdAt: string;
 };
 
-type Row = Omit<BarkVersion, "lineId" | "createdAt"> & { createdAt: Date; kind: BarkKind; originalText: string };
+type Row = Omit<BarkVersion, "lineId" | "createdAt"> & { createdAt: Date; kind: BarkKind };
 
-const COLUMNS = `"version", "isCurrent", "origin", "text", "editedBy", "note", "createdAt", "kind", "originalText"`;
+const COLUMNS = `"version", "isCurrent", "origin", "text", "editedBy", "note", "createdAt", "kind"`;
 const WHERE = `"gameFile" = $1 and "race" = $2 and "gender" = $3 and "flavor" is not distinct from $4 and "lang" = $5`;
 
-function toVersion(lineId: string, { kind: _kind, originalText: _original, ...row }: Row): BarkVersion {
+function toVersion(lineId: string, { kind: _kind, ...row }: Row): BarkVersion {
   return { lineId, ...row, createdAt: row.createdAt.toISOString() };
 }
 
@@ -93,10 +93,10 @@ export async function saveBark(args: {
     await client.query(`update "npc_bark" set "isCurrent" = false where ${WHERE} and "isCurrent"`, params(key, lang));
     const { rows: inserted } = await client.query<Row>(
       `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "lang", "kind", "version", "isCurrent",
-                               "origin", "text", "originalText", "editedBy", "note")
-       values ($1, $2, $3, $4, $5, $6, $7, true, 'edited', $8, $9, $10, $11)
+                               "origin", "text", "editedBy", "note")
+       values ($1, $2, $3, $4, $5, $6, $7, true, 'edited', $8, $9, $10)
        returning ${COLUMNS}`,
-      [...params(key, lang), rows[0].kind, version, text, rows[0].originalText, args.editedBy, note],
+      [...params(key, lang), rows[0].kind, version, text, args.editedBy, note],
     );
     await recordActivity(
       { team, kind: "text.edited", lang, actorId: args.editedBy, source: "quests", subject: lineId, lineId,

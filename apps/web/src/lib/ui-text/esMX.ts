@@ -1993,7 +1993,6 @@ const esMX: Dictionary = {
       name: "Clase",
       text: "Texto",
       search: "Buscar frases y tipos de PNJ…",
-      ownLine: "línea del tipo",
     },
   },
   voices: {

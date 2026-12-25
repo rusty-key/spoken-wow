@@ -8,16 +8,14 @@ export type BarksSection = ExplorerSection<ResultLine, LineFilters>;
 export function barksSection(types: string[], words: SectionWords): BarksSection {
   return {
     source: "quests",
-    narrated: null,
     api: "/api/barks",
     textApi: "text",
-    audio: { route: "/api/quests", path: (line) => line.file },
+    takes: { api: "/api/quests", path: (line) => line.file },
     facetLabel: words.facet,
     facets: types.map((type, index) => ({ value: index + 1, label: type })),
     chip: (line) => line.type,
     shortText: false,
     labels: { name: words.name, text: words.text, search: words.search },
-    ownLineText: words.ownLine,
     detail: (line) => (
       <>
         game file {line.gameFile}

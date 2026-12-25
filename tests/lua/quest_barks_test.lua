@@ -73,7 +73,7 @@ local function CloseAll(event)
     stub.Advance(0.8)
 end
 
-Expect("barks are off until the player turns them on", muted[557764] or VO.Barks:IsOn(), false)
+Expect("barks are off until the player turns them on", muted[557764] or VO.Barks:Active() ~= nil, false)
 local offer = offered.barks or {}
 Expect("barks are offered once a pack carries them", offer.isAvailable and offer.isAvailable(), true)
 if offer.set then offer.set(true) end
@@ -81,9 +81,9 @@ Expect("accepting mutes the game's clips at once", muted[557764] and muted[55777
 Expect("...and reads as on", offer.isOn and offer.isOn(), true)
 _G.SpokenEnv.Sources:SetTurnedOff("gossip", true)
 Expect("they are not offered while Gossip is turned off", offer.isAvailable and offer.isAvailable(), false)
-Expect("...and give the game's clips back with it", muted[557764] or VO.Barks:IsOn(), false)
+Expect("...and give the game's clips back with it", muted[557764] or VO.Barks:Active() ~= nil, false)
 _G.SpokenEnv.Sources:SetTurnedOff("gossip", false)
-Expect("...until it is turned on again", muted[557764] and VO.Barks:IsOn(), true)
+Expect("...until it is turned on again", muted[557764] and VO.Barks:Active() ~= nil, true)
 VO.DataModules:GetModule("TestPack").METADATA.Language = "deDE"
 Expect("...nor from a pack not in the voice language", offer.isAvailable and offer.isAvailable(), false)
 VO.DataModules:GetModule("TestPack").METADATA.Language = nil
