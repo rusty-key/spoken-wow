@@ -147,7 +147,7 @@ describe("the boss catalogue", () => {
     expect(once.get(first)).toBe(`${MAP}/k-x${tag}`);
     expect(once.get(second)).toMatch(new RegExp(`^${MAP}/k-x${tag}-[0-9a-f]{6}$`));
 
-    const entry = await lineByPath(MAP, `k-x${tag}`, "enUS");
+    const entry = await lineByPath("classic", MAP, `k-x${tag}`, "enUS");
     expect(entry?.bossId).toBe(first);
     expect(entry?.id).toBe(`boss:${MAP}:k x${tag}`);
   });

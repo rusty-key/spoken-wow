@@ -156,7 +156,7 @@ describe("the places catalogue overlay", () => {
     const entry = await asActor(u.id, () => teamLineByPath(Number(mapID), slug, lang));
     expect(entry?.override?.text).toBe("Written here.");
     expect(entry?.hash).toBe(await storedHash(fx.zone));
-    expect((await asActor(u.id, () => lineByPath(Number(mapID), slug, lang)))?.override).toBeUndefined();
+    expect((await asActor(u.id, () => lineByPath("classic", Number(mapID), slug, lang)))?.override).toBeUndefined();
   });
 
   it("keeps a second team's override from the privileged team", async () => {

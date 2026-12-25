@@ -91,7 +91,7 @@ describe("a team's game", () => {
     const second = await team(lang, "classic", "c");
     const line = `q:${randomUUID()}`;
     await createReport({
-      source: "quests", lang, lineId: line, target: null, category: "wrong_voice", body: "x",
+      source: "quests", game: "classic", lang, lineId: line, target: null, category: "wrong_voice", body: "x",
       userId: null, name: null, email: null, ip: "test-game",
     });
     const rows = await systemRows<{ teamId: string }>(`select "teamId" from "report" where "lineId" = $1`, [line]);

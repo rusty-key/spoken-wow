@@ -1494,6 +1494,7 @@ const ruRU: Dictionary = {
     cacheCounts: "файлов: {files}, текстов: {texts}",
     cacheSent: "Получено текстов: {texts}, новых: {added}, обновлённых: {changed}. Спасибо.",
     sendAs: "Отправить тексты ({texts}) как {lang}",
+    game: "Игра",
     gameLanguage: "Язык игры",
     noCacheFiles: "Файлов DBCache здесь нет. Они лежат в Cache/ADB/<language>/.",
     cacheEmpty: "В этих файлах нет текста персонажей. Поговорите с парой персонажей, выйдите из игры и выберите их снова.",

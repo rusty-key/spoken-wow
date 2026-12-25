@@ -12,6 +12,7 @@
  */
 import { query } from "@/lib/db";
 import { requireConfigure, requireIn } from "@/lib/generation/authz";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { lineIndex } from "@/lib/quests/catalogue";
 import { clearIgnore, writeIgnore } from "@/lib/quests/ignores";
@@ -39,7 +40,9 @@ async function guard(
   if (new URL(request.url).searchParams.get("scope") === "all") {
     const { session, denied } = await requireConfigure();
     if (denied) return { lang: null, userId: null, denied };
-    return { lang: null, userId: session.user.id, denied: null };
+    // Only Classic has ignores for every language (lib/quests/ignores.ts).
+    const everywhere = (await gameOf(BASE_LANG)) === DEFAULT_GAME;
+    return { lang: everywhere ? null : BASE_LANG, userId: session.user.id, denied: null };
   }
   const { session, lang, denied } = await requireIn(request, "ignore");
   if (denied) return { lang: null, userId: null, denied };

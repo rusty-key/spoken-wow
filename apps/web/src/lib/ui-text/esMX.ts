@@ -1493,6 +1493,7 @@ const esMX: Dictionary = {
     cacheCounts: "{files} archivos, {texts} textos",
     cacheSent: "Recibidos {texts} textos: {added} nuevos, {changed} actualizados. Gracias.",
     sendAs: "Enviar {texts} textos como {lang}",
+    game: "Juego",
     gameLanguage: "Idioma del juego",
     noCacheFiles: "No hay archivos DBCache ahí. Están en Cache/ADB/<language>/.",
     cacheEmpty: "Esos archivos no tienen texto de PNJ. Habla con algunos PNJ, cierra sesión y vuelve a elegirlos.",

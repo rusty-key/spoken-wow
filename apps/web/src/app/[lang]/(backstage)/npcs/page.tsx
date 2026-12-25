@@ -11,7 +11,7 @@ import { summaryFromResolution } from "@/lib/contributions/speaker";
 import { BASE_LANG, localeHref } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { viewerOf } from "@/lib/grants/store";
-import { matchesClient } from "@/lib/contributions/client";
+import { gameClientFilter, matchesClient } from "@/lib/contributions/client";
 import { filtersOf, nameStateOf, pageOfNpcs } from "@/lib/npc/list";
 import { listBodies, listLanguageDirections, listResolutions, resolutionKey, type NpcBodyAnswer } from "@/lib/npc/store";
 import { countBodySuggestions, listBodySuggestions } from "@/lib/npc/suggestions";
@@ -87,7 +87,8 @@ export default async function Page({
   });
   // A maintainer who is not the admin comes here for the names their language still lacks.
   const defaultName = renames && !admin ? "other" : "all";
-  const filters = filtersOf(param, defaultName);
+  const read = filtersOf(param, defaultName);
+  const filters = { ...read, client: gameClientFilter(game, read.client) };
   const view = pageOfNpcs(all, roster, filters);
   const inBin = all.filter((row) => matchesClient(row.client, filters.client));
   // Decided over every NPC, not the page shown, so the column does not come and go with paging.
@@ -125,6 +126,7 @@ export default async function Page({
           <BodySuggestions initial={suggestions} roster={roster.data} />
         ) : (
           <NpcEditor
+            game={game}
             initial={view.rows}
             total={view.total}
             all={all.length}

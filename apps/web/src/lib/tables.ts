@@ -3,7 +3,7 @@
  * for SQL. A query takes its game as an argument rather than from the connection's search_path,
  * where a caller that forgot to say would silently read Classic.
  */
-import type { Game } from "@/lib/game";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 
 /** The Postgres schema each game's tables are in. */
 const SCHEMAS: Record<Game, string> = { classic: "public", retail: "retail" };
@@ -29,4 +29,9 @@ export function isGameTable(table: string): table is GameTable {
 /** `table` of `game`, quoted for SQL. */
 export function tableOf(game: Game, table: GameTable): string {
   return `"${SCHEMAS[game]}"."${table}"`;
+}
+
+/** The game of a shared table's row, by its team. A row with no team is Classic's. */
+export function teamGameSql(teamId: string): string {
+  return `coalesce((select t."game" from "team" t where t."id" = ${teamId}), '${DEFAULT_GAME}')`;
 }

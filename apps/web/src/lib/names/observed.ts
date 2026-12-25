@@ -8,7 +8,7 @@ import type { Sighting } from "@/lib/contributions/sighting";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
-import type { Game } from "@/lib/game";
+import { GAMES, type Game } from "@/lib/game";
 import { BASE_LANG, clientLang, type Lang } from "@/lib/lang";
 import { tableOf } from "@/lib/tables";
 import { gameOf, withTextTeam } from "@/lib/teams/store";
@@ -121,9 +121,15 @@ export async function countObservedNames(lang: Lang): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
-/** Read before anything else, so the permission is checked before a missing id is reported. */
-export async function observedNameLang(game: Game, id: number): Promise<string | null> {
-  const rows = await query<{ lang: string }>(`select "lang" from ${tableOf(game, "name_contribution")} where "id" = $1`, [id]);
+/**
+ * Read before anything else, so the permission is checked before a missing id is reported. Of
+ * either game: an id is in one only, and what resolves it looks in the acting team's.
+ */
+export async function observedNameLang(id: number): Promise<string | null> {
+  const rows = await query<{ lang: string }>(
+    GAMES.map((game) => `select "lang" from ${tableOf(game, "name_contribution")} where "id" = $1`).join(" union all "),
+    [id],
+  );
   return rows[0]?.lang ?? null;
 }
 

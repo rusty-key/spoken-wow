@@ -310,7 +310,7 @@ export async function baseCatalogue(lang: Lang): Promise<CatalogueEntry[]> {
  * baseCatalogue in a game already known. English read beside another language takes that
  * language's game: English's own readers may be in the other one.
  */
-async function gameCatalogue(game: Game, lang: Lang): Promise<CatalogueEntry[]> {
+export async function gameCatalogue(game: Game, lang: Lang): Promise<CatalogueEntry[]> {
   return baseAt(game, lang, await stampOf(game, lang));
 }
 
@@ -385,20 +385,21 @@ export { stampOf as catalogueStamp };
  *
  * Memoised like catalogue() and addressableFiles(), and for the same reason.
  */
-export async function linesByPath(lang: Lang = BASE_LANG): Promise<Map<string, CatalogueEntry>> {
+export async function linesByPath(game: Game, lang: Lang = BASE_LANG): Promise<Map<string, CatalogueEntry>> {
   // Keyed on the catalogue it was built from, so it rebuilds exactly when that does and
   // asks the database nothing of its own.
-  const entries = await baseCatalogue(lang);
+  const entries = await gameCatalogue(game, lang);
   return memoOn(byPathKey, entries, () => new Map(entries.map((e) => [e.file, e])));
 }
 
 export async function lineByPath(
+  game: Game,
   mapID: number,
   slug: string,
   lang: Lang = BASE_LANG,
 ): Promise<CatalogueEntry | undefined> {
   if (!Number.isInteger(mapID)) return undefined;
-  return (await linesByPath(lang)).get(`${mapID}/${slug}`);
+  return (await linesByPath(game, lang)).get(`${mapID}/${slug}`);
 }
 
 /** lineByPath in the acting team's catalogue, for a page that shows what the team's take says. */

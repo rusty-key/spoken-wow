@@ -11,14 +11,11 @@
  * language.
  */
 import { requireAdminSession } from "@/lib/generation/authz";
-import { contributionLocale, observationMeta, setContributionNpc } from "@/lib/contributions/store";
-import { DEFAULT_GAME } from "@/lib/game";
-import { BASE_LANG } from "@/lib/lang";
+import { contributionPlace, observationMeta, setContributionNpc } from "@/lib/contributions/store";
 import { knownLang } from "@/lib/languages/catalogue";
 import { INT32_MAX, NPC_ROW_KINDS, type NpcRowKind } from "@/lib/npc/npc";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 import type { NpcResolution } from "@/lib/npc/store";
-import { gameOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +41,9 @@ export async function POST(request: Request) {
   // Permission before existence, as ../kind does, so a member learns nothing about which ids exist.
   const { session, denied } = await requireAdminSession();
   if (denied) return denied;
-  const locale = await contributionLocale(DEFAULT_GAME, id);
+  const place = await contributionPlace(id);
 
-  const recorded = await setContributionNpc(DEFAULT_GAME, id, { npcKind, npcId, npcName }, session.user.id);
+  const recorded = place && (await setContributionNpc(place.game, id, { npcKind, npcId, npcName }, session.user.id));
   if (!recorded) {
     return Response.json(
       { error: "no such quest contribution, or its envelope already names its NPC" },
@@ -60,8 +57,7 @@ export async function POST(request: Request) {
   try {
     // Read back through observationMeta, as every other reader of the row does, so what gets
     // resolved is exactly what triage, accept and the export will see.
-    const lang = await knownLang(locale);
-    resolution = await resolveNpc(await gameOf(lang ?? BASE_LANG), observedFrom(observationMeta(recorded)), lang);
+    resolution = await resolveNpc(place.game, observedFrom(observationMeta(recorded)), await knownLang(place.locale));
   } catch {
     resolution = null;
   }

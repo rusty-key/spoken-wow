@@ -4,7 +4,7 @@
  *
  * Node-free, for client components.
  */
-import type { ClientFamily } from "@/lib/contributions/client";
+import { clientOf, type ClientFamily } from "@/lib/contributions/client";
 
 export const GAMES = ["classic", "retail"] as const;
 
@@ -22,4 +22,9 @@ export function isGame(value: unknown): value is Game {
 
 export function gameOfClient(family: ClientFamily | null): Game {
   return family === "retail" ? "retail" : DEFAULT_GAME;
+}
+
+/** The game whose client sent an envelope, by its `build` field. */
+export function gameOfBuild(build: string | null | undefined): Game {
+  return gameOfClient(clientOf(build).family);
 }
