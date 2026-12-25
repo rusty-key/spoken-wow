@@ -1995,7 +1995,6 @@ const frFR: Dictionary = {
       name: "Genre",
       text: "Texte",
       search: "Rechercher répliques et types de PNJ…",
-      ownLine: "ligne du type",
     },
   },
   voices: {

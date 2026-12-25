@@ -1946,7 +1946,6 @@ const zhCN: Dictionary = {
       name: "种类",
       text: "文本",
       search: "搜索招呼语和 NPC 类型…",
-      ownLine: "类型条目",
     },
   },
   voices: {

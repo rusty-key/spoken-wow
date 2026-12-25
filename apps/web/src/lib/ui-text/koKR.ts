@@ -1991,7 +1991,6 @@ const koKR: Dictionary = {
       name: "종류",
       text: "문장",
       search: "인사말과 NPC 유형 검색…",
-      ownLine: "유형 줄",
     },
   },
   voices: {

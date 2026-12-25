@@ -66,7 +66,8 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   ai: boolean;
 }) {
   const { source, api, nameOf } = section;
-  const { narrated } = section;
+  // Where a team may rewrite text and a listener report a line: a bark's would address a quest line.
+  const narrated = section.source === "quests" ? null : section.source;
   const t = useUiText();
   const lang = useLang();
   const place = usePlace();
@@ -383,7 +384,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
     (line: L) => {
       setRowStates((current) => ({ ...current, [line.id]: { phase: "busy" } }));
 
-      fetch(withLang(place, `${api}/regenerate`), {
+      fetch(withLang(place, `${section.takes?.api ?? api}/regenerate`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lineId: line.id }),

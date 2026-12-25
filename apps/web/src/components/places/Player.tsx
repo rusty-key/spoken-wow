@@ -12,7 +12,7 @@ import { canPlay, type ExplorerLine, type ExplorerSection } from "@/components/e
  * shared with quests.
  */
 type Props<L extends ExplorerLine> = {
-  section: Pick<ExplorerSection<L>, "api" | "audio">;
+  section: Pick<ExplorerSection<L>, "api" | "takes">;
   line: L | null;
   /** Take version, used only to bust the browser cache after a regeneration. */
   version?: number;
@@ -27,14 +27,14 @@ export function Player<L extends ExplorerLine>({ section, line, version, audioRe
   // A line with no take has nothing to play, and passing a src that 404s would leave the
   // transport enabled over silence.
   const playable = line !== null && canPlay(line);
-  const path = line ? (section.audio ? section.audio.path(line) : `${line.file}.mp3`) : "";
+  const path = line ? (section.takes ? section.takes.path(line) : `${line.file}.mp3`) : "";
 
   return (
     <AudioPlayer
       audioRef={audioRef}
       src={
         playable
-          ? withLang(place, `${section.audio?.route ?? section.api}/audio/${path}${query.size ? `?${query}` : ""}`)
+          ? withLang(place, `${section.takes?.api ?? section.api}/audio/${path}${query.size ? `?${query}` : ""}`)
           : undefined
       }
       title={line?.name ?? null}

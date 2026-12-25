@@ -24,7 +24,7 @@ export type RowState =
   | { phase: "error"; message: string };
 
 type Props<L extends ExplorerLine> = {
-  section: Pick<ExplorerSection<L>, "source" | "narrated" | "facetLabel" | "ownLine" | "ownLineText" | "detail">;
+  section: Pick<ExplorerSection<L>, "source" | "facetLabel" | "ownLine" | "ownLineText" | "detail">;
   line: L;
   current: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
@@ -199,9 +199,9 @@ export function LineRow<L extends ExplorerLine>({
                   {line.override.text}
                 </span>
               )}
-              {line.override?.drifted && canOverride && section.narrated && (
+              {line.override?.drifted && canOverride && section.source !== "quests" && (
                 <TextOverrideDrift
-                  source={section.narrated}
+                  source={section.source}
                   lineId={line.id}
                   text={line.override.text}
                   onAnswered={() => onOverrideAnswered(line)}

@@ -29,8 +29,8 @@ afterAll(async () => {
 async function extracted(text: string) {
   await asSystem.query(
     `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
-                             "isCurrent", "origin", "text", "originalText")
-     values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', 1, true, 'extracted', $2, $2)`,
+                             "isCurrent", "origin", "text")
+     values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', 1, true, 'extracted', $2)`,
     [FILE, text]);
 }
 
@@ -51,8 +51,8 @@ describe("saveBark", () => {
     expect([saved.version, saved.origin, saved.wrote]).toEqual([2, "edited", true]);
     const history = await barkHistory(ID, "enUS");
     expect(history.map((v) => [v.version, v.isCurrent])).toEqual([[2, true], [1, false]]);
-    const { rows } = await asSystem.query(`select "kind", "originalText" from "npc_bark" where "gameFile" = $1 and "version" = 2`, [FILE]);
-    expect(rows[0]).toEqual({ kind: "greeting", originalText: "Mok'ra." });
+    const { rows } = await asSystem.query(`select "kind" from "npc_bark" where "gameFile" = $1 and "version" = 2`, [FILE]);
+    expect(rows[0]).toEqual({ kind: "greeting" });
   });
 
   it("refuses a stale editor and writes nothing for the same text", async () => {
