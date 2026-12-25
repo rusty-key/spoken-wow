@@ -1,9 +1,9 @@
 /**
- * Splitting an NPC by body when a player sees it drawn as a body its voice is not: another sex,
- * or another race (an Ironforge Reveler drawn as a gnome). The extract splits the NPCs the world
- * database knows; a contribution splits the rest. The NPC's own answer becomes its own body's,
- * and the body seen is answered from the client's report.
+ * The bodies an NPC is voiced as, against the body a player saw it drawn as: another sex, or
+ * another race (an Ironforge Reveler drawn as a gnome). Seeing one writes nothing: it is suggested
+ * to the site admin (suggestions.ts), and addBody runs on their word alone.
  */
+import type { Game } from "@/lib/game";
 import { defaultFlavorFor } from "@/lib/quests/catalogue";
 
 import { voiceFromDisplays } from "./display-voices";
@@ -12,93 +12,96 @@ import type { Observed } from "./resolve";
 import { isSex, SEX_GENDER, sexOf, type Sex } from "./npc";
 import { getBodies, upsertBody, type NpcBodyAnswer, type NpcResolution } from "./store";
 
-export type BodyInput = Omit<NpcBodyAnswer, "gender" | "updatedAt">;
+type Body = { race: string; sex: Sex };
 
 /** The race a player saw: the model's where the map knows it, else the NPC's own. */
 function seenRace(observed: Observed, sex: Sex, race: string): string {
   return raceOfModel(observed.modelFileId, SEX_GENDER[sex]) ?? race;
 }
 
-/** The body the player saw, answered from what the client reported. */
-async function answerFor(observed: Observed, sex: Sex, race: string): Promise<BodyInput> {
+/**
+ * The flavor to offer for a body the player saw. May read the whole catalogue, so never call it
+ * while holding a transaction.
+ */
+export async function flavorSeen(
+  observed: Pick<Observed, "modelFileId" | "displayIds">,
+  sex: Sex,
+  race: string,
+): Promise<{ flavor: string | null; provenance: "display" | "client" }> {
   const gender = SEX_GENDER[sex];
   const displays = observed.displayIds.length
     ? await voiceFromDisplays(observed.displayIds, observed.modelFileId)
     : null;
-  const exact = displays?.exact && displays.voice.gender === gender && displays.voice.race === race
-    ? displays.voice : null;
+  if (displays?.exact && displays.voice.gender === gender && displays.voice.race === race) {
+    return { flavor: displays.voice.flavor, provenance: "display" };
+  }
   const offered = displays && !displays.exact && displays.gender === gender && displays.race === race ? displays.flavors : [];
-  const fallback = exact ? null : await defaultFlavorFor(race, gender);
-  return {
-    npcKind: "creature",
-    npcId: observed.npcId as number,
-    race,
-    sex,
-    weight: null,
-    flavor: exact ? exact.flavor : offered.length && !offered.includes(fallback ?? "") ? offered[0] : fallback,
-    provenance: exact ? "display" : "client",
-    confirmed: Boolean(exact),
-    doubtful: false,
-    note: null,
-    resolvedBy: null,
-  };
+  const fallback = await defaultFlavorFor(race, gender);
+  return { flavor: offered.length && !offered.includes(fallback ?? "") ? offered[0] : fallback, provenance: "client" };
+}
+
+/** Whether the NPC can have several bodies: a beast's type has no gender to split by. */
+export function canHaveBodies(npc: NpcResolution): boolean {
+  return Boolean(npc.race) && sexOf(npc.gender) !== null;
 }
 
 /**
- * Split `npc` into its own body and `other`: its own answer, as `own` restamps it, for the body
- * it is -- unless that body is answered already. Every split goes through here, so a split NPC
- * always has its own body's row.
+ * Splitting keeps the NPC's present answer as its own body's. `body` may itself be the NPC's own:
+ * an import can split an NPC without it.
  */
-export async function splitNpc(
+export async function addBody(
+  game: Game,
   npc: NpcResolution,
-  other: BodyInput,
-  own: Partial<BodyInput> = {},
-  bodies?: NpcBodyAnswer[],
+  body: Body & { flavor: string | null; doubtful: boolean },
+  resolvedBy: string,
+  bodies: readonly NpcBodyAnswer[],
 ): Promise<void> {
   const sex = sexOf(npc.gender);
-  if (sex === null || !npc.race || (other.sex === sex && other.race === npc.race)) {
-    throw new Error(`splitNpc: ${npc.npcKind}/${npc.npcId} is not another body`);
-  }
-  const race = npc.race;
-  if (!(bodies ?? (await getBodies(npc.npcKind, npc.npcId))).some((row) => row.sex === sex && row.race === race)) {
-    await upsertBody({
-      npcKind: npc.npcKind,
-      npcId: npc.npcId,
-      race,
-      sex,
-      weight: null,
-      flavor: npc.flavor,
-      provenance: npc.provenance === "none" ? "client" : npc.provenance,
-      confirmed: npc.confirmed,
-      doubtful: npc.doubtful,
-      note: null,
-      resolvedBy: npc.resolvedBy,
-      ...own,
+  if (sex === null || !npc.race) throw new Error(`addBody: ${npc.npcKind}/${npc.npcId} has no body of its own`);
+  const own = { race: npc.race, sex, flavor: npc.flavor, doubtful: false };
+  const answered = bodies.some((row) => row.race === own.race && row.sex === own.sex);
+  for (const row of answered || isOwnBody(npc, body) ? [body] : [own, body]) {
+    await upsertBody(game, {
+      ...row, npcKind: npc.npcKind, npcId: npc.npcId, weight: null, provenance: "moderator",
+      confirmed: true, note: null, resolvedBy,
     });
   }
-  await upsertBody(other);
 }
 
-/**
- * Split `npc` if the player saw it drawn as a body its voice is not, or answer the body seen on
- * an NPC split already. Returns whether the NPC is split; false where the player saw the body it
- * is voiced as, or a model the map cannot name with the sex it is voiced as.
- */
-export async function splitByBody(observed: Observed, npc: NpcResolution | null): Promise<boolean> {
+function bodySeen(observed: Observed, npc: NpcResolution | null): Body | null {
   const sex = observed.sex;
-  if (observed.npcKind !== "creature" || observed.npcId === null || !isSex(sex) || !npc?.race) return false;
-  const own = sexOf(npc.gender);
-  if (own === null || npc.provenance === "none") return false;
-  const race = seenRace(observed, sex, npc.race);
-  const bodies = await getBodies("creature", observed.npcId);
-  // A split is two or more rows: a row alone (a moderator's body an import kept) splits nothing.
-  if (bodies.length >= 2 && bodies.some((row) => row.sex === sex && row.race === race)) return true;
-  if (sex === own && race === npc.race) {
-    // Its own body: nothing to split, or, beside another body's row, that body answered.
-    if (!bodies.some((row) => row.sex !== sex || row.race !== race)) return false;
-    await upsertBody(await answerFor(observed, sex, race));
-    return true;
-  }
-  await splitNpc(npc, await answerFor(observed, sex, race), {}, bodies);
-  return true;
+  if (observed.npcKind !== "creature" || observed.npcId === null || !isSex(sex) || !npc?.race) return null;
+  if (sexOf(npc.gender) === null || npc.provenance === "none") return null;
+  return { race: seenRace(observed, sex, npc.race), sex };
+}
+
+function isOwnBody(npc: NpcResolution, body: Body): boolean {
+  return body.race === npc.race && body.sex === sexOf(npc.gender);
+}
+
+/** Whether `npc` is voiced as `body`. One npc_body row alone splits nothing: the npc row answers. */
+export function isVoicedAs(npc: NpcResolution, bodies: readonly NpcBodyAnswer[], body: Body): boolean {
+  if (bodies.length < 2) return isOwnBody(npc, body);
+  return bodies.some((row) => row.race === body.race && row.sex === body.sex);
+}
+
+/** Whether what the player saw says nothing about the NPC's one answer. */
+export async function answersAnotherBody(
+  game: Game,
+  observed: Observed,
+  npc: NpcResolution | null,
+): Promise<boolean> {
+  const seen = bodySeen(observed, npc);
+  if (!npc || !seen) return false;
+  return !isOwnBody(npc, seen) || (await getBodies(game, npc.npcKind, npc.npcId)).length >= 2;
+}
+
+export async function bodyToSuggest(
+  game: Game,
+  observed: Observed,
+  npc: NpcResolution | null,
+): Promise<Body | null> {
+  const seen = bodySeen(observed, npc);
+  if (!npc || !seen || isVoicedAs(npc, await getBodies(game, npc.npcKind, npc.npcId), seen)) return null;
+  return seen;
 }

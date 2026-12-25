@@ -1,4 +1,4 @@
-// Runs install and uninstall jobs: one at a time per game folder, the rest wait in a queue.
+// Runs install and uninstall jobs: one at a time per AddOns folder, the rest wait in a queue.
 import { randomUUID } from 'node:crypto'
 import type { JobProgress } from '../shared/types'
 import { isAbortError, plainMessage, PlainError } from './errors'
@@ -7,6 +7,8 @@ import { t } from './i18n'
 
 export interface JobSpec {
   gameId: string
+  /** Jobs on one lane never run side by side; games sharing an AddOns folder must share a lane. Default: the game's id. */
+  lane?: string
   productId: string
   action: JobProgress['action']
   /** The work. Emits its own progress and `done`; throws to fail. */
@@ -20,6 +22,7 @@ export interface JobSpec {
 
 interface Job {
   id: string
+  lane: string
   spec: JobSpec
   controller: AbortController
   state: 'queued' | 'running' | 'finished'
@@ -45,13 +48,13 @@ export class JobManager {
         return j.id
       }
     }
-    const job: Job = { id: randomUUID(), spec, controller: new AbortController(), state: 'queued' }
+    const job: Job = { id: randomUUID(), lane: spec.lane ?? spec.gameId, spec, controller: new AbortController(), state: 'queued' }
     this.jobs.set(job.id, job)
-    const q = this.queues.get(spec.gameId) ?? []
+    const q = this.queues.get(job.lane) ?? []
     q.push(job)
-    this.queues.set(spec.gameId, q)
-    this.publish(job, 'queued', q.length > 1 || this.running.has(spec.gameId) ? t('jobs.waiting') : undefined)
-    void this.pump(spec.gameId)
+    this.queues.set(job.lane, q)
+    this.publish(job, 'queued', q.length > 1 || this.running.has(job.lane) ? t('jobs.waiting') : undefined)
+    void this.pump(job.lane)
     return job.id
   }
 
@@ -60,9 +63,9 @@ export class JobManager {
     const job = this.jobs.get(jobId)
     if (!job || job.state === 'finished') return false
     if (job.state === 'queued') {
-      const q = this.queues.get(job.spec.gameId) ?? []
+      const q = this.queues.get(job.lane) ?? []
       this.queues.set(
-        job.spec.gameId,
+        job.lane,
         q.filter((j) => j !== job)
       )
       job.state = 'finished'
@@ -94,6 +97,10 @@ export class JobManager {
     return [...this.jobs.values()].filter((j) => j.state !== 'finished').map((j) => j.id)
   }
 
+  busy(lane: string, productId: string): boolean {
+    return [...this.jobs.values()].some((j) => j.state !== 'finished' && j.lane === lane && j.spec.productId === productId)
+  }
+
   private publish(job: Job, phase: JobProgress['phase'], message?: string): void {
     this.emit(job, {
       jobId: job.id,
@@ -117,12 +124,12 @@ export class JobManager {
     }
   }
 
-  private async pump(gameId: string): Promise<void> {
-    if (this.running.has(gameId)) return
-    const q = this.queues.get(gameId) ?? []
+  private async pump(lane: string): Promise<void> {
+    if (this.running.has(lane)) return
+    const q = this.queues.get(lane) ?? []
     const job = q.shift()
     if (!job) return
-    this.running.add(gameId)
+    this.running.add(lane)
     job.state = 'running'
     let ended = false
     let outcome: 'done' | 'error' | 'cancelled' = 'done'
@@ -154,10 +161,10 @@ export class JobManager {
     } finally {
       job.state = 'finished'
       this.jobs.delete(job.id)
-      this.running.delete(gameId)
+      this.running.delete(lane)
       job.spec.onEnded?.(outcome)
       this.settle()
-      void this.pump(gameId)
+      void this.pump(lane)
     }
   }
 }

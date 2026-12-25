@@ -40,7 +40,6 @@ const spoken: string[] = [];
 const speaker: Speaker = {
   provider: "elevenlabs",
   modelId: "test-model",
-  seedStrategy: "none",
   voices: async () => ({ ids: new Map([["narrator-male", "test-narrator"]]), error: null }),
   missing: (voice) => `no ${voice}`,
   speak: async (request: SpeakRequest) => {

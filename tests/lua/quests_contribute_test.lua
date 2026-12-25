@@ -162,6 +162,27 @@ do
     local nameless = Gather:GetSeen("creature:12349")
     Expect("an NPC the client gives no name is still kept, without one", nameless and nameless:find("\nname=", 1, true), nil)
     Expect("...where it was met", seen("creature:12349"), "1413")
+
+    -- The window opens before the model is read, so the first sighting has no body.
+    local bodyOf, body = VoiceOver.Utils.GetBodyForGUID, nil
+    VoiceOver.Utils.GetBodyForGUID = function() return body end
+    local function bodyKept()
+        local kept = Gather:GetSeen("creature:12350")
+        return kept and kept:match("\nbody=([^\n]+)\n")
+    end
+    world.npcGUID = "Creature-0-0-0-0-12350-0"
+    VoiceOver.Contribute:SeeSpeaker()
+    Expect("an NPC whose model is not read yet is kept without a body", seen("creature:12350") .. tostring(bodyKept()), "1413nil")
+    body = "orc-female"
+    VoiceOver.Contribute:SeeSpeaker()
+    Expect("...and gets it once the model is", bodyKept(), "orc-female")
+    body = nil
+    world.playerMapID = 1411
+    VoiceOver.Contribute:SeeSpeaker()
+    Expect("met again with no model, it keeps the body it had", bodyKept(), "orc-female")
+    Expect("...in both zones", seen("creature:12350"), "1413,1411")
+    VoiceOver.Utils.GetBodyForGUID = bodyOf
+    world.playerMapID = 1413
     Gather:Clear()
     world.npcGUID = "Creature-0-0-0-0-12345-0"
     VoiceOver.Contribute:HasGap()
@@ -326,6 +347,17 @@ do
         SpokenEnv.Spoken.Contribute:Detemplate("尊贵的德鲁伊。"), "尊贵的$C。")
     Expect("gossip keeps the loose boundary it always had",
         SpokenEnv.Spoken.Contribute:Detemplate("你好，德鲁伊。"), "你好，$C。")
+    world.playerName = "风 木"
+    Expect("a Forever main name is swapped between punctuation, not inside a word",
+        SpokenEnv.Spoken.Contribute:Detemplate("暴风城的木头和死木部族。你好，风。"),
+        "暴风城的木头和死木部族。你好，$N。")
+    Expect("a page that writes the Forever name whole takes all of it",
+        SpokenEnv.Spoken.Contribute:Detemplate("你好，风 木！"), "你好，$N！")
+    world.playerName = "風 木"
+    Expect("...in 繁體 too",
+        SpokenEnv.Spoken.Contribute:Detemplate("暴風城的木頭。你好，風。"),
+        "暴風城的木頭。你好，$N。")
+    world.playerName = "小明"
     Expect("a Chinese client is what takes the strict boundary",
         SpokenEnv.Spoken.Contribute:StrictClass(), true)
     stub.SetLocale("enUS")

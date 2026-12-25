@@ -9,12 +9,16 @@
  * Needs DATABASE_URL and migrations applied:
  *   docker compose up -d postgres && deploy/bin/migrate.sh "$PWD/web"
  */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import type { PoolClient } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
 
-import { release, startLeader, stillHeld, tryAcquire } from "./leader";
+import { isLiveRelease, release, startLeader, stillHeld, tryAcquire } from "./leader";
 import type { Leader } from "./leader";
 
 /**
@@ -121,6 +125,59 @@ describe("startLeader", () => {
     expect([a.held(), b.held()].filter(Boolean)).toHaveLength(1);
   });
 
+  it("does not lead from a release that is no longer live", async () => {
+    const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50, live: () => false });
+    leaders.push(leader);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(leader.held()).toBe(false);
+    expect(await tryAcquire(await contender(), key)).toBe(true);
+  });
+
+  it("stops claiming once its release is replaced, and hands the lock over once drained", async () => {
+    let live = true;
+    let takes = 1;
+    const leader = startLeader({ key, retryMs: 20, heartbeatMs: 20, live: () => live, drained: () => takes === 0 });
+    leaders.push(leader);
+    await until(() => leader.held());
+
+    live = false;
+    await until(() => !leader.held());
+    const next = await contender();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await tryAcquire(next, key)).toBe(false);
+
+    takes = 0;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await tryAcquire(next, key)).toBe(true);
+  });
+
+  it("claims again when a rollback makes its release live mid-drain", async () => {
+    let live = true;
+    const leader = startLeader({ key, retryMs: 20, heartbeatMs: 20, live: () => live, drained: () => false });
+    leaders.push(leader);
+    await until(() => leader.held());
+
+    live = false;
+    await until(() => !leader.held());
+    live = true;
+    await until(() => leader.held());
+  });
+
+  it("hands the lock over after the longest drain even with a take that never settles", async () => {
+    let live = true;
+    const leader = startLeader({
+      key, retryMs: 20, heartbeatMs: 20, live: () => live, drained: () => false, maxDrainMs: 100,
+    });
+    leaders.push(leader);
+    await until(() => leader.held());
+
+    live = false;
+    const next = await contender();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await tryAcquire(next, key)).toBe(true);
+  });
+
   it("releases the lock on stop so a new contender can take it", async () => {
     const leader = startLeader({ key, retryMs: 20, heartbeatMs: 50 });
     leaders.push(leader);
@@ -152,5 +209,37 @@ describe("startLeader", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(leader.held()).toBe(false);
+  });
+});
+
+describe("isLiveRelease", () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spoken-root-")));
+    for (const stamp of ["old", "new"]) fs.mkdirSync(path.join(root, "releases", stamp, "apps", "web"), { recursive: true });
+    fs.symlinkSync(path.join(root, "releases", "new"), path.join(root, "current"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("is true inside the release current names", () => {
+    expect(isLiveRelease(path.join(root, "releases", "new", "apps", "web"))).toBe(true);
+  });
+
+  it("is false inside a release current has moved on from", () => {
+    expect(isLiveRelease(path.join(root, "releases", "old", "apps", "web"))).toBe(false);
+  });
+
+  it("is true outside any release, as in a checkout", () => {
+    expect(isLiveRelease(path.join(root, "apps", "web"))).toBe(true);
+  });
+
+  it("is false once the release it ran from has been pruned", () => {
+    const pruned = path.join(root, "releases", "old");
+    fs.rmSync(pruned, { recursive: true });
+    expect(isLiveRelease(path.join(pruned, "apps", "web"))).toBe(false);
   });
 });

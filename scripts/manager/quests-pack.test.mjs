@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { packsFor } from "../lib/packs.mjs";
-import { buildArgs, englishVersion } from "./quests-pack.mjs";
+import { buildArgs, englishVersion, questsSteps } from "./quests-pack.mjs";
 import { releasePlan } from "./release-pack.mjs";
 
 test("English's version is the newest audio section of the changelog", () => {
@@ -80,4 +82,52 @@ test("a second team's derived pack keeps its language's badge and gossip text", 
     "--toc-extra", "X-Spoken-TeamName=Stimmen",
     "--locale-text", "text.json.gz",
   ]);
+});
+
+test("a language's release exports that language's ignore list before it builds", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  for (const lang of ["enUS", "koKR"]) {
+    const calls = [];
+    const run = (_tool, args) => calls.push(args);
+    const steps = await questsSteps(lang, { root, plan: pagePlan(lang), run });
+    await steps.find(([name]) => name === "export the ignore list")[1]();
+    assert.deepEqual(calls, [["cli-main.py", "export-ignores", "--lang", lang]]);
+  }
+});
+
+test("English builds its Gossip pack with the barks and their quieter copies, and a language without", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const calls = async (lang) => {
+    const made = [];
+    for (const [name, step] of await questsSteps(lang, { root, plan: pagePlan(lang), run: (_tool, args) => made.push(args) })) {
+      if (name !== "export the gossip text") await step();
+    }
+    return made;
+  };
+  const english = await calls("enUS");
+  const at = (word) => english.findIndex((args) => args.some((arg) => arg.endsWith(word)));
+  const builds = english.filter(([, command]) => command === "build");
+  assert.ok(at("export-barks") >= 0 && at("export-barks") < english.indexOf(builds[0]));
+  assert.ok(at("quiet-barks.mjs") >= 0 && at("quiet-barks.mjs") < english.indexOf(builds[0]));
+  for (const args of builds) {
+    const gossip = args[args.indexOf("--pack") + 1] === "gossip";
+    assert.equal(args.includes("--barks"), gossip);
+    if (gossip) assert.equal(args[args.indexOf("--barks") + 1], join(root, "pipelines/quests/corpus/barks.json"));
+  }
+  assert.ok(!(await calls("koKR")).flat().some((arg) => /bark/.test(arg)));
+});
+
+test("a Retail release exports to files of its own and builds from them, never Classic's committed ones", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const team = { ...plain("enUS"), slug: "stories", packName: "slug", game: "retail" };
+  const calls = [];
+  for (const [, step] of await questsSteps("enUS", { root, plan: releasePlan("quests", "enUS", team), run: (_tool, args) => calls.push(args) })) await step();
+  const own = ["--corpus", `${root}build/quests/retail/enUS/corpus.json.gz`];
+  const ignored = ["--ignored", `${root}build/quests/retail/enUS/ignored.json`];
+  assert.deepEqual(calls[0], ["cli-main.py", "export-corpus", ...own]);
+  assert.deepEqual(calls[1], ["cli-main.py", "export-ignores", "--lang", "enUS", ...ignored]);
+  const builds = calls.filter(([, command]) => command === "build");
+  assert.ok(builds.length > 0);
+  for (const args of builds) for (const flags of [own, ignored]) assert.deepEqual(args.slice(args.indexOf(flags[0]), args.indexOf(flags[0]) + 2), flags);
+  assert.ok(!calls.flat().some((arg) => /bark/.test(arg)));
 });

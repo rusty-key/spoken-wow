@@ -209,6 +209,7 @@ jobs:
       - name: Publish to the manager channel
         if: ${{ !inputs.dry_run && (inputs.manager || inputs.manager_only) }}
         env:
+          AUTO_NOTES: ${{ inputs.release_id != '' && '1' || '' }}
           GH_TOKEN: ${{ github.token }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

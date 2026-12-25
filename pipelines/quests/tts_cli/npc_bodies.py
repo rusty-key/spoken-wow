@@ -35,19 +35,25 @@ class Display(NamedTuple):
     sound: str | None
 
 
-def npc_bodies(display_rows, npcs) -> list:
-    """The corpus's `npcBodies` for the creatures among `npcs` drawn as two or more bodies.
-
-    `display_rows` are (entry, slot, probability, DisplayRaceID, DisplaySexID, npc_sound_name).
-    Only a creature with a humanoid answer is split: a model slot or a generic type has no body.
-    """
+def displays_by_creature(display_rows) -> dict:
+    """{creature id: [Display]} for the displays drawn as a race and a sex we know. `display_rows`
+    are (entry, slot, probability, DisplayRaceID, DisplaySexID, npc_sound_name)."""
     displays = defaultdict(list)
     for entry, slot, probability, race_id, sex_id, sound in display_rows:
         race = RACE_DICT.get(int(race_id))
         if race and int(sex_id) in UNIT_SEX:
             displays[int(entry)].append(Display(int(slot), int(probability or 0), race,
                                                 int(sex_id), sound))
+    return displays
 
+
+def npc_bodies(display_rows, npcs) -> list:
+    """The corpus's `npcBodies` for the creatures among `npcs` drawn as two or more bodies.
+
+    `display_rows` are as displays_by_creature takes them.
+    Only a creature with a humanoid answer is split: a model slot or a generic type has no body.
+    """
+    displays = displays_by_creature(display_rows)
     split = []
     for npc in sorted(npcs, key=lambda npc: npc["npcId"]):
         if npc["npcType"] != "creature" or npc.get("gender") not in ("male", "female"):

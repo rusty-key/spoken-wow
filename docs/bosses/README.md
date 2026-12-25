@@ -43,7 +43,8 @@ Spoken's voice language first, else one in If a Voice Is Missing's language (non
 Between packs of one language the higher bitrate wins, then the folder name; there is no saved choice.
 The narrator times the words to the recording only where the story is shown in the pack's language.
 Where no pack has the clip, the story is words alone (`textOnly`), shown for its reading time even with
-the sound off.
+the sound off. With no bosses pack installed at all, chat says so at the first such story of the session and
+links to the Bosses page, which has the download (`addons/Spoken/VoiceNotice.lua`).
 Opened, the tab lands on the dungeon the player is in, else the continent.
 
 A pack entry may carry `text`, the words its take was voiced from, else the story's current ones.

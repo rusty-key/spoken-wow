@@ -46,7 +46,6 @@ export type TakeFields = {
   narratorVoice?: string | null;
   voiceId?: string | null;
   modelId?: string | null;
-  seed?: number | null;
   outputFormat?: string | null;
   settings?: unknown;
   characters?: number | null;
@@ -205,12 +204,12 @@ async function insertLive(input: {
     await client.query(
       `insert into "take"
          ("source", "lang", "file", "lineId", "version", "isCurrent", "origin",
-          "voice", "narratorVoice", "voiceId", "modelId", "seed", "outputFormat", "settings",
+          "voice", "narratorVoice", "voiceId", "modelId", "outputFormat", "settings",
           "characters", "credits", "durationSec", "bytes", "spokenHash", "dictionaryId",
           "dictionaryVersion", "leadIn", "leadInSec", "createdBy", "archiveFile",
           "provider", "costUsd", "wordTimes", "sha256", "shownText")
-       values ($1, $2, $3, $4, $5, true, $29, $6, $7, $8, $9, $10, $11, $12::jsonb,
-               $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28)`,
+       values ($1, $2, $3, $4, $5, true, $28, $6, $7, $8, $9, $10, $11::jsonb,
+               $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)`,
       [
         source,
         lang,
@@ -221,7 +220,6 @@ async function insertLive(input: {
         fields.narratorVoice ?? null,
         fields.voiceId ?? null,
         fields.modelId ?? null,
-        fields.seed ?? null,
         fields.outputFormat ?? null,
         fields.settings === undefined || fields.settings === null
           ? null

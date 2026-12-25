@@ -61,7 +61,7 @@ afterAll(async () => {
 });
 
 async function answer(npcId: number, race: string, gender: string | null, flavor: string | null): Promise<void> {
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature",
     npcId,
     npcName: `Speaker ${npcId}`,

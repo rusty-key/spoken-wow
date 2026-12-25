@@ -7,9 +7,11 @@
  * id spaces overlap and a bare id would merge a Stormwind City Guard with a Wanted Poster.
  */
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { saveName } from "@/lib/names/store";
-import { queryAs, readAs } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, queryAs, readAs } from "@/lib/teams/store";
 
 // Defined in npc.ts, which is free of node imports -- see its own docstring for why that
 // split exists (ContributionTable.tsx, a client component, needs PROVENANCES as a value, and
@@ -28,6 +30,8 @@ export type NpcResolution = {
   npcId: number;
   /** English where English names it, otherwise whichever language does. */
   npcName: string | null;
+  /** The language npcName is in. Optional because tests build a resolution by hand. */
+  npcNameLang?: string | null;
   race: string | null;
   gender: string | null;
   flavor: string | null;
@@ -43,22 +47,36 @@ export type NpcResolution = {
   resolvedBy: string | null;
   /** Bracketed. Every read carries it; optional because tests build a resolution by hand. */
   direction?: string | null;
+  /** Its English name, where listResolutions was asked for it. */
+  englishName?: string | null;
   updatedAt: string;
 };
 
-/** The language an NPC's shown name is in: English where English names it. */
-const NAME = `(select e."name" from "entity_name" e
+/**
+ * A column of an NPC's shown name: `lang`'s (an SQL expression) where it has one, else English's,
+ * else any.
+ */
+const nameIn = (game: Game, lang: string, column: "name" | "lang") => `(select e."${column}" from ${tableOf(game, "entity_name")} e
                 where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
-                order by e."lang" <> '${BASE_LANG}', e."lang" limit 1)`;
+                order by e."lang" <> ${lang}, e."lang" <> '${BASE_LANG}', e."lang" limit 1)`;
 
-const COLUMNS = `n."npcKind", n."npcId", ${NAME} as "npcName", n."race", n."gender", n."flavor",
+const columnsIn = (game: Game, lang: string) => `n."npcKind", n."npcId", ${nameIn(game, lang, "name")} as "npcName",
+                 ${nameIn(game, lang, "lang")} as "npcNameLang", n."race", n."gender", n."flavor",
                  n."provenance", n."confirmed", n."doubtful", n."modelFileId", n."sex",
                  n."creatureType", n."build", n."note", n."resolvedBy", n."direction", n."updatedAt"::text`;
 
-export async function getResolution(kind: NpcRowKind, npcId: number): Promise<NpcResolution | null> {
+const columns = (game: Game) => columnsIn(game, `'${BASE_LANG}'`);
+
+/** Named in `lang` where it has a name there, else in English. */
+export async function getResolution(
+  game: Game,
+  kind: NpcRowKind,
+  npcId: number,
+  lang: Lang = BASE_LANG,
+): Promise<NpcResolution | null> {
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n where n."npcKind" = $1 and n."npcId" = $2`,
-    [kind, npcId],
+    `select ${columnsIn(game, "$3")} from ${tableOf(game, "npc")} n where n."npcKind" = $1 and n."npcId" = $2`,
+    [kind, npcId, lang],
   );
   return rows[0] ?? null;
 }
@@ -78,6 +96,7 @@ export async function getResolution(kind: NpcRowKind, npcId: number): Promise<Np
  * English page.
  */
 export async function upsertResolution(
+  game: Game,
   input: Omit<NpcResolution, "updatedAt" | "direction"> & { nameLang?: Lang },
 ): Promise<NpcResolution> {
   // The `where` compares ranks rather than special-casing `moderator`: without it, a `none`
@@ -89,7 +108,7 @@ export async function upsertResolution(
   // the row a no-op, not a match failure -- so the read-back below is what keeps this
   // function's return type honest in that case.
   await db().query(
-    `insert into "npc" as n
+    `insert into ${tableOf(game, "npc")} as n
        ("npcKind", "npcId", "race", "gender", "flavor", "provenance", "confirmed",
         "doubtful", "modelFileId", "sex", "creatureType", "build", "note", "resolvedBy")
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
@@ -121,12 +140,12 @@ export async function upsertResolution(
     ],
   );
   if (input.npcName?.trim()) {
-    await nameIfUnnamed(input.npcKind, input.npcId, input.npcName.trim(), input.nameLang ?? BASE_LANG);
+    await nameIfUnnamed(game, input.npcKind, input.npcId, input.npcName.trim(), input.nameLang ?? BASE_LANG);
   }
 
   // Read back either way: a write the `where` turned into a no-op means the row on disk
   // outranks this submission or already is it, and that row is the answer.
-  const stored = await getResolution(input.npcKind, input.npcId);
+  const stored = await getResolution(game, input.npcKind, input.npcId);
   if (!stored) throw new Error(`upsertResolution: no row for ${input.npcKind}/${input.npcId}`);
   return stored;
 }
@@ -136,8 +155,13 @@ export async function upsertResolution(
  * outranks it and a corpus refresh must not clear it. Leaves updatedAt alone: every catalogue's
  * stamp reads it, and no catalogue carries directions.
  */
-export async function setDirection(kind: NpcRowKind, npcId: number, direction: string | null): Promise<void> {
-  await db().query(`update "npc" set "direction" = $3 where "npcKind" = $1 and "npcId" = $2`, [
+export async function setDirection(
+  game: Game,
+  kind: NpcRowKind,
+  npcId: number,
+  direction: string | null,
+): Promise<void> {
+  await db().query(`update ${tableOf(game, "npc")} set "direction" = $3 where "npcKind" = $1 and "npcId" = $2`, [
     kind,
     npcId,
     direction,
@@ -150,20 +174,21 @@ function byNpc(rows: DirectionRow[]): Map<string, string> {
   return new Map(rows.map((row) => [resolutionKey(row.npcKind, row.npcId), row.direction]));
 }
 
-/** Every NPC's global direction, keyed by resolutionKey. */
-export async function listDirections(): Promise<Map<string, string>> {
+/** The global direction of each of the game's NPCs, keyed by resolutionKey. */
+export async function listDirections(game: Game): Promise<Map<string, string>> {
   const { rows } = await db().query<DirectionRow>(
-    `select "npcKind", "npcId", "direction" from "npc" where "direction" is not null`,
+    `select "npcKind", "npcId", "direction" from ${tableOf(game, "npc")} where "direction" is not null`,
   );
   return byNpc(rows);
 }
 
 /** The reading team's own directions in `lang`, keyed by resolutionKey. */
 export async function listLanguageDirections(lang: Lang): Promise<Map<string, string>> {
+  const game = await gameOf(lang);
   return byNpc(
     await readAs<DirectionRow>(
       lang,
-      `select "npcKind", "npcId", "direction" from "npc_direction_locale" where "lang" = $1`,
+      `select "npcKind", "npcId", "direction" from ${tableOf(game, "npc_direction_locale")} where "lang" = $1`,
       [lang],
     ),
   );
@@ -171,8 +196,9 @@ export async function listLanguageDirections(lang: Lang): Promise<Map<string, st
 
 /** Each NPC's direction as `lang` voices it: the language's own, else the global one. */
 export async function directionsIn(lang: Lang): Promise<Map<string, string>> {
-  if (lang === BASE_LANG) return listDirections();
-  const [global, own] = await Promise.all([listDirections(), listLanguageDirections(lang)]);
+  const game = await gameOf(lang);
+  if (lang === BASE_LANG) return listDirections(game);
+  const [global, own] = await Promise.all([listDirections(game), listLanguageDirections(lang)]);
   return new Map([...global, ...own]);
 }
 
@@ -184,17 +210,18 @@ export async function setLanguageDirection(
   direction: string | null,
   updatedBy: string,
 ): Promise<void> {
+  const game = await gameOf(lang);
   if (direction === null) {
     await queryAs(
       lang,
-      `delete from "npc_direction_locale" where "lang" = $1 and "npcKind" = $2 and "npcId" = $3`,
+      `delete from ${tableOf(game, "npc_direction_locale")} where "lang" = $1 and "npcKind" = $2 and "npcId" = $3`,
       [lang, kind, npcId],
     );
     return;
   }
   await queryAs(
     lang,
-    `insert into "npc_direction_locale" ("lang", "npcKind", "npcId", "direction", "updatedBy")
+    `insert into ${tableOf(game, "npc_direction_locale")} ("lang", "npcKind", "npcId", "direction", "updatedBy")
      values ($1, $2, $3, $4, $5)
      on conflict ("teamId", "lang", "npcKind", "npcId") do update
         set "direction" = excluded."direction", "updatedAt" = now(), "updatedBy" = excluded."updatedBy"`,
@@ -214,11 +241,11 @@ export async function renameNpc(kind: NpcRowKind, npcId: number, name: string, e
  * An NPC's name as a contribution gave it, where its language has no name yet.
  * As 'contributed', so the extract's own name, when it comes, promotes over it.
  */
-async function nameIfUnnamed(kind: NpcRowKind, npcId: number, name: string, lang: Lang): Promise<void> {
+async function nameIfUnnamed(game: Game, kind: NpcRowKind, npcId: number, name: string, lang: Lang): Promise<void> {
   await db().query(
-    `insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
+    `insert into ${tableOf(game, "entity_name")} ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
      select $1, $2, $4, 1, true, 'contributed', $3
-      where not exists (select 1 from "entity_name"
+      where not exists (select 1 from ${tableOf(game, "entity_name")}
                          where "kind" = $1 and "entityId" = $2 and "lang" = $4)
      on conflict do nothing`,
     [kind, String(npcId), name, lang],
@@ -236,11 +263,11 @@ async function nameIfUnnamed(kind: NpcRowKind, npcId: number, name: string, lang
  * data under the other's number. So this stays read-only sugar for display; every write in
  * this module keeps requiring a kind, and this function must never be used to choose one.
  */
-export async function getResolutionsById(npcIds: number[]): Promise<Map<number, NpcResolution[]>> {
+export async function getResolutionsById(game: Game, npcIds: number[]): Promise<Map<number, NpcResolution[]>> {
   if (npcIds.length === 0) return new Map();
 
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n where n."npcId" = any($1::int[]) and n."npcKind" <> 'item'`,
+    `select ${columns(game)} from ${tableOf(game, "npc")} n where n."npcId" = any($1::int[]) and n."npcKind" <> 'item'`,
     [npcIds],
   );
   const grouped = new Map<number, NpcResolution[]>();
@@ -276,12 +303,13 @@ export function parseResolutionKey(id: string): { npcKind: NpcRowKind; npcId: nu
  * the table's own two-column key, in a single query.
  */
 export async function getResolutions(
+  game: Game,
   keys: { npcKind: NpcRowKind; npcId: number }[],
 ): Promise<Map<string, NpcResolution>> {
   if (keys.length === 0) return new Map();
 
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n
+    `select ${columns(game)} from ${tableOf(game, "npc")} n
       where exists (
         select 1 from unnest($1::text[], $2::int[]) as pairs("npcKind", "npcId")
          where n."npcKind" = pairs."npcKind" and n."npcId" = pairs."npcId"
@@ -293,11 +321,23 @@ export async function getResolutions(
 
 /**
  * Every NPC on file, for /npcs: every one the extract carries and every one a contribution
- * named, items included -- an item starts quests, and its type picks who reads them.
+ * named, items included -- an item starts quests, and its type picks who reads them. Named in
+ * `lang` where it can be, since that is the language a rename there is saved in. English names
+ * too only when asked: they cost a lookup per NPC.
  */
-export async function listResolutions(): Promise<NpcResolution[]> {
+export async function listResolutions(
+  game: Game,
+  lang: Lang = BASE_LANG,
+  { englishNames = false }: { englishNames?: boolean } = {},
+): Promise<NpcResolution[]> {
+  const english = englishNames
+    ? `, (select e."name" from ${tableOf(game, "entity_name")} e
+           where e."kind" = n."npcKind" and e."entityId" = n."npcId"::text and e."isCurrent"
+             and e."lang" = '${BASE_LANG}') as "englishName"`
+    : "";
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n order by n."npcId", n."npcKind"`,
+    `select ${columnsIn(game, "$1")}${english} from ${tableOf(game, "npc")} n order by n."npcId", n."npcKind"`,
+    [lang],
   );
   return rows;
 }
@@ -307,9 +347,9 @@ export async function listResolutions(): Promise<NpcResolution[]> {
  *
  * What /contributions/game-data asks the client about. The unconfirmed index covers it.
  */
-export async function listUnconfirmed(kind: NpcKind): Promise<NpcResolution[]> {
+export async function listUnconfirmed(game: Game, kind: NpcKind): Promise<NpcResolution[]> {
   const { rows } = await db().query<NpcResolution>(
-    `select ${COLUMNS} from "npc" n
+    `select ${columns(game)} from ${tableOf(game, "npc")} n
       where n."confirmed" = false and n."npcKind" = $1
       order by n."npcId"`,
     [kind],
@@ -340,10 +380,21 @@ export type NpcBodyAnswer = {
  * Whether npc_body row `alias` is one of two or more for its NPC, which is what splits it. A row
  * alone (a moderator's body an import kept) splits nothing, and the NPC's own row answers for it.
  */
-export function splitBody(alias: string): string {
-  return `exists (select 1 from "npc_body" o
+export function splitBody(game: Game, alias: string): string {
+  return `exists (select 1 from ${tableOf(game, "npc_body")} o
     where o."npcKind" = ${alias}."npcKind" and o."npcId" = ${alias}."npcId"
       and (o."race", o."sex") <> (${alias}."race", ${alias}."sex"))`;
+}
+
+/**
+ * Whether npc_body_suggestion row `alias` stands: decided, or still shown by a contribution that is
+ * accepted. One a reviewer took back is no evidence.
+ */
+export function suggestionStands(game: Game, alias: string): string {
+  return `(${alias}."status" <> 'new' or exists (
+    select 1 from ${tableOf(game, "npc_body_suggestion_contribution")} l
+      join ${tableOf(game, "contribution")} c on c."id" = l."contributionId"
+     where l."suggestionId" = ${alias}."id" and c."status" = 'accepted'))`;
 }
 
 const BODY_COLUMNS = `x."npcKind", x."npcId", x."race", x."sex"::int as "sex", x."gender", x."weight",
@@ -354,18 +405,21 @@ const BODY_COLUMNS = `x."npcKind", x."npcId", x."race", x."sex"::int as "sex", x
 const BODY_ORDER = `x."sex", x."weight" desc nulls last, x."updatedAt", x."race"`;
 
 /** An NPC's bodies, men first; none for an NPC that is not split. */
-export async function getBodies(kind: NpcRowKind, npcId: number): Promise<NpcBodyAnswer[]> {
+export async function getBodies(game: Game, kind: NpcRowKind, npcId: number): Promise<NpcBodyAnswer[]> {
   const { rows } = await db().query<NpcBodyAnswer>(
-    `select ${BODY_COLUMNS} from "npc_body" x where x."npcKind" = $1 and x."npcId" = $2 order by ${BODY_ORDER}`,
+    `select ${BODY_COLUMNS} from ${tableOf(game, "npc_body")} x where x."npcKind" = $1 and x."npcId" = $2 order by ${BODY_ORDER}`,
     [kind, npcId],
   );
   return rows;
 }
 
-/** Every split NPC's bodies, keyed by resolutionKey. */
-export async function listBodies(): Promise<Map<string, NpcBodyAnswer[]>> {
+/** Every split NPC's bodies, or those of the creatures among `npcIds`, keyed by resolutionKey. */
+export async function listBodies(game: Game, npcIds?: readonly number[]): Promise<Map<string, NpcBodyAnswer[]>> {
   const { rows } = await db().query<NpcBodyAnswer>(
-    `select ${BODY_COLUMNS} from "npc_body" x order by x."npcKind", x."npcId", ${BODY_ORDER}`,
+    `select ${BODY_COLUMNS} from ${tableOf(game, "npc_body")} x
+      ${npcIds ? `where x."npcKind" = 'creature' and x."npcId" = any($1::int[])` : ""}
+      order by x."npcKind", x."npcId", ${BODY_ORDER}`,
+    npcIds && [npcIds],
   );
   const grouped = new Map<string, NpcBodyAnswer[]>();
   for (const row of rows) {
@@ -380,10 +434,11 @@ export async function listBodies(): Promise<Map<string, NpcBodyAnswer[]>> {
  * must have an npc row.
  */
 export async function upsertBody(
+  game: Game,
   input: Omit<NpcBodyAnswer, "gender" | "updatedAt">,
 ): Promise<NpcBodyAnswer> {
   const { rows } = await db().query<NpcBodyAnswer>(
-    `insert into "npc_body" as x
+    `insert into ${tableOf(game, "npc_body")} as x
        ("npcKind", "npcId", "race", "sex", "weight", "flavor", "provenance", "confirmed", "doubtful",
         "note", "resolvedBy")
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
@@ -409,7 +464,7 @@ export async function upsertBody(
   );
   // No row back where the ranking refused the write or nothing changed: the stored one stands.
   if (rows[0]) return rows[0];
-  const stored = (await getBodies(input.npcKind, input.npcId))
+  const stored = (await getBodies(game, input.npcKind, input.npcId))
     .find((row) => row.race === input.race && row.sex === input.sex);
   if (!stored) throw new Error(`upsertBody: no row for ${input.npcKind}/${input.npcId}/${input.race}/${input.sex}`);
   return stored;
@@ -419,20 +474,26 @@ export async function upsertBody(
  * One body taken away. A split needs two bodies, so taking away the second-last takes the last
  * with it, and the NPC speaks in its npc row's one voice again.
  */
-export async function deleteBody(kind: NpcRowKind, npcId: number, race: string, sex: Sex): Promise<void> {
+export async function deleteBody(
+  game: Game,
+  kind: NpcRowKind,
+  npcId: number,
+  race: string,
+  sex: Sex,
+): Promise<void> {
   await db().query(
     `with gone as (
-       delete from "npc_body" where "npcKind" = $1 and "npcId" = $2 and "race" = $3 and "sex" = $4
+       delete from ${tableOf(game, "npc_body")} where "npcKind" = $1 and "npcId" = $2 and "race" = $3 and "sex" = $4
      )
-     delete from "npc_body" x
+     delete from ${tableOf(game, "npc_body")} x
       where x."npcKind" = $1 and x."npcId" = $2 and not (x."race" = $3 and x."sex" = $4)
-        and (select count(*) from "npc_body" y
+        and (select count(*) from ${tableOf(game, "npc_body")} y
               where y."npcKind" = $1 and y."npcId" = $2 and not (y."race" = $3 and y."sex" = $4)) < 2`,
     [kind, npcId, race, sex],
   );
 }
 
 /** A moderator's "one voice after all": every line of the NPC goes back to its npc row's. */
-export async function unsplit(kind: NpcRowKind, npcId: number): Promise<void> {
-  await db().query(`delete from "npc_body" where "npcKind" = $1 and "npcId" = $2`, [kind, npcId]);
+export async function unsplit(game: Game, kind: NpcRowKind, npcId: number): Promise<void> {
+  await db().query(`delete from ${tableOf(game, "npc_body")} where "npcKind" = $1 and "npcId" = $2`, [kind, npcId]);
 }

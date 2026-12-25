@@ -11,9 +11,14 @@ import { withLang } from "@/lib/lang";
 import type { Design } from "@/lib/voice-design/types";
 import type { AccountVoice } from "@/lib/voices/elevenlabs";
 
-import { send, useWorkbench, useWorkbenchPlace } from "./context";
+import { fill } from "@/lib/site-text/format";
 
-export default function PickVoice({ slot }: { slot: string }) {
+import { send, useWorkbench, useWorkbenchPlace } from "./context";
+import ErrorText from "./ErrorText";
+import InlineConfirm from "./InlineConfirm";
+
+/** `quiet` once the slot has a version: designing the next one is the usual way on, not this. */
+export default function PickVoice({ slot, quiet = false }: { slot: string; quiet?: boolean }) {
   const t = useUiText().voiceDesign;
   const { lang, keys, updateDesign } = useWorkbench();
   const place = useWorkbenchPlace();
@@ -21,6 +26,8 @@ export default function PickVoice({ slot }: { slot: string }) {
   const [voices, setVoices] = useState<AccountVoice[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Picking makes a version at once, so the choice is asked about first.
+  const [chosen, setChosen] = useState<AccountVoice | null>(null);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -44,7 +51,7 @@ export default function PickVoice({ slot }: { slot: string }) {
     });
 
   const pick = (voice: AccountVoice) => {
-    setOpen(false);
+    setChosen(null);
     return run(async () => {
       const { design } = await send<{ design: Design }>(withLang(place, "/api/voices/design/pick"), { body: { slot, voiceId: voice.voiceId } });
       updateDesign(design);
@@ -62,7 +69,7 @@ export default function PickVoice({ slot }: { slot: string }) {
         }}
       >
         <PopoverTrigger asChild>
-          <button type="button" className="bs-btn" title={t.pickVoiceTitle} disabled={busy || !keys.elevenlabs}>
+          <button type="button" className={quiet ? "bs-btn bs-btn-text" : "bs-btn"} title={t.pickVoiceTitle} disabled={busy || !keys.elevenlabs}>
             {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Library size={14} aria-hidden="true" />}
             {t.pickVoice}
           </button>
@@ -74,7 +81,15 @@ export default function PickVoice({ slot }: { slot: string }) {
               <CommandEmpty className="py-3 text-center text-xs">{voices === null ? t.pickVoiceLoading : t.pickVoiceNone}</CommandEmpty>
               <CommandGroup>
                 {(voices ?? []).map((voice) => (
-                  <CommandItem key={voice.voiceId} value={`${voice.name} ${voice.voiceId}`} className="text-xs" onSelect={() => void pick(voice)}>
+                  <CommandItem
+                    key={voice.voiceId}
+                    value={`${voice.name} ${voice.voiceId}`}
+                    className="text-xs"
+                    onSelect={() => {
+                      setOpen(false);
+                      setChosen(voice);
+                    }}
+                  >
                     <span className="min-w-0 flex-1 truncate">{voice.name}</span>
                     <span className="text-muted-foreground shrink-0">{voice.category}</span>
                   </CommandItem>
@@ -84,11 +99,19 @@ export default function PickVoice({ slot }: { slot: string }) {
           </Command>
         </PopoverContent>
       </Popover>
-      {error ? (
-        <p role="alert" className="vd-error">
-          {error}
-        </p>
+      {chosen ? (
+        <InlineConfirm
+          question={fill(t.pickVoiceConfirm, { slot, name: chosen.name })}
+          label={t.pickVoiceGo}
+          open
+          danger={false}
+          Icon={Library}
+          onCancel={() => setChosen(null)}
+          onConfirm={() => void pick(chosen)}
+          trigger={null}
+        />
       ) : null}
+      {error ? <ErrorText message={error} /> : null}
     </div>
   );
 }

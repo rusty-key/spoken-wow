@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { asActor } from "@/lib/teams/acting";
 import { forgetTeams } from "@/lib/teams/store";
@@ -40,7 +41,7 @@ async function story(): Promise<void> {
 }
 
 beforeEach(async () => {
-  fx = await createNarratedFixtures();
+  fx = await createNarratedFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   a = await newTeamIn(lang, true);
   b = await newTeamIn(lang, false);
@@ -87,7 +88,7 @@ describe("the bosses catalogue overlay", () => {
     const entry = await asActor(u.id, () => teamLineByPath(Number(map), slug, lang));
     expect(entry?.override?.text).toBe("Written here.");
     expect(entry?.hash).toBe(await storedHash(fx.boss.lineId));
-    expect((await asActor(u.id, () => lineByPath(Number(map), slug, lang)))?.override).toBeUndefined();
+    expect((await asActor(u.id, () => lineByPath("classic", Number(map), slug, lang)))?.override).toBeUndefined();
   });
 
   it("is the base for a team with no overrides", async () => {

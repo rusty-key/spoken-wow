@@ -5,27 +5,31 @@ import BackstagePage from "@/components/backstage/BackstagePage";
 import Workbench, { type GroupView, type SlotView } from "@/components/voice-design/Workbench";
 import { apiKeyStatus } from "@/lib/api-key";
 import type { CorpusLine } from "@/lib/corpus";
+import { bareDirection, directionFor } from "@/lib/generation/narration";
 import { readPreference } from "@/lib/generation/preference";
+import { currentConfig } from "@/lib/generation/settings";
 import { viewerOf } from "@/lib/grants/store";
 import { langName, withLang } from "@/lib/lang";
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
-import { can, canViewVoices, isAdmin } from "@/lib/permissions";
+import { can, canManageVoices, canViewVoices, isAdmin } from "@/lib/permissions";
 import { corpus, lineIndex } from "@/lib/quests/catalogue";
 import { currentSession } from "@/lib/session";
 import { aiAllowedIn } from "@/lib/teams/kind";
 import { fill } from "@/lib/site-text/format";
 import { uiText } from "@/lib/ui-text";
-import { groupOf } from "@/lib/voice-design/groups";
+import { slotGroups } from "@/lib/voice-design/groups";
 import { defaultSampleLines, previewTextCandidates, sampleText, slotNpcs } from "@/lib/voice-design/lines";
 import { liveTakes, liveTakeUrl } from "@/lib/voice-design/live";
 import { listSampleSettings, priced } from "@/lib/voice-design/sample-settings";
-import { latestAnalyses, listDesigns } from "@/lib/voice-design/store";
+import { forViewer, sentDesigns } from "@/lib/voice-design/sent";
+import { listDesigns } from "@/lib/voice-design/store";
 import type { Design } from "@/lib/voice-design/types";
+import { openOffers } from "@/lib/voice-offers/store";
 import { cloneName } from "@/lib/voices/clone-name";
 import { pointersOf } from "@/lib/voices/pointers";
-import { listReferences } from "@/lib/voices/references";
+import { listReferences, referenceText } from "@/lib/voices/references";
 import { listSamples } from "@/lib/voices/samples";
-import { slots } from "@/lib/voices/slots";
+import { slots, type VoiceSlot } from "@/lib/voices/slots";
 
 export const metadata: Metadata = { title: "Voice design · Spoken" };
 
@@ -36,22 +40,23 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ status?: string; q?: string; players?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; players?: string; offers?: string }>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
-  const { status, q, players } = await searchParams;
-  const t = (await uiText(await readingLang(lang))).voiceDesign;
+  const { status, q, players, offers: offered } = await searchParams;
+  const ui = await uiText(await readingLang(lang));
+  const t = ui.voiceDesign;
   const session = await currentSession();
   // 404 rather than a redirect, as /voices: a member has no business learning this page exists.
   const viewer = session ? await viewerOf(session) : null;
   if (!session || !canViewVoices(viewer, lang) || !(await aiAllowedIn(lang))) notFound();
   const userId = session.user.id;
+  const designer = can(viewer, "configure", lang);
 
-  const [all, designs, analyses, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers] = await Promise.all([
+  const [all, designs, references, { lines }, index, eleven, gemini, anthropic, preference, overrides, pointers, { raceTags }, offers] = await Promise.all([
     slots(lang),
     listDesigns(lang),
-    latestAnalyses(lang),
     listReferences(lang),
     corpus(lang),
     lineIndex(lang),
@@ -61,6 +66,8 @@ export default async function Page({
     readPreference(userId, lang),
     listSampleSettings(lang),
     pointersOf(lang, userId),
+    currentConfig(lang),
+    openOffers(lang, designer),
   ]);
   const [own, ...slotSettings] = await priced([
     { modelId: preference.elevenlabs.modelId, voiceSettings: preference.elevenlabs.voiceSettings, slot: "" },
@@ -87,60 +94,57 @@ export default async function Page({
     return file ? withLang(place, `/api/voices/${slot}/samples/${encodeURIComponent(file)}`) : null;
   };
 
-  // Players' votes are for the people who design the language's voices, not every viewer of /voices.
-  const designer = can(viewer, "configure", lang);
   const bySlot = new Map<string, Design[]>();
   for (const found of designs) {
-    const design = designer ? found : { ...found, showings: [], feedbackSummary: null };
+    const design = forViewer(found, designer);
     bySlot.set(design.slot, [...(bySlot.get(design.slot) ?? []), design]);
   }
 
-  const live = liveTakes(place, index, designs.flatMap((design) => design.samples));
+  const live = await liveTakes(place, lang, index, designs.flatMap((design) => design.samples));
 
-  const views: SlotView[] = all
-    .filter((slot) => slot.name.split("-").length >= 2)
-    .map((slot) => {
-      const own = byVoice.get(slot.name) ?? [];
-      const designed = bySlot.get(slot.name) ?? [];
-      const candidates = previewTextCandidates(own, slot.name);
-      // Candidates too: a version made from one after the page loaded still finds its line.
-      const texts = new Set([...candidates, ...designed.map((design) => design.previewText)]);
-      const previewLines: SlotView["previewLines"] = {};
-      for (const line of own) {
-        const text = line.text.trim();
-        if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
-      }
-      return {
-        name: slot.name,
-        group: groupOf(slot.name),
-        lineCount: slot.lineCount,
-        npcs: slotNpcs(own, slot.name),
-        reference: referenceUrl(slot.name),
-        candidates,
-        sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
-        previewLines,
-        designs: designed,
-        pointedVoiceId: pointers.get(slot.name) ?? null,
-      };
-    });
-  const groups: GroupView[] = [...new Set(views.map((slot) => slot.group))].map((group) => ({
-    group,
-    analysis: analyses.get(group) ?? null,
-    slots: views.filter((slot) => slot.group === group),
-  }));
+  const view = (slot: VoiceSlot): SlotView => {
+    const own = byVoice.get(slot.name) ?? [];
+    const designed = bySlot.get(slot.name) ?? [];
+    const candidates = previewTextCandidates(own, slot.name);
+    // Candidates too: a version made from one after the page loaded still finds its line.
+    const texts = new Set([...candidates, ...designed.map((design) => design.previewText)]);
+    const previewLines: SlotView["previewLines"] = {};
+    for (const line of own) {
+      const text = line.text.trim();
+      if (texts.has(text) && !previewLines[text]) previewLines[text] = { lineId: line.lineId, npcName: line.npcName, src: liveTakeUrl(place, line) };
+    }
+    const sent = sentDesigns(designed);
+    return {
+      name: slot.name,
+      lineCount: slot.lineCount,
+      npcs: slotNpcs(own, slot.name),
+      reference: referenceUrl(slot.name),
+      referenceText: referenceText(references.get(slot.name)),
+      direction: bareDirection(directionFor(slot.name, raceTags) ?? ""),
+      candidates,
+      sampleChars: defaultSampleLines(own, slot.name).reduce((sum, line) => sum + sampleText(line.text).length, 0),
+      previewLines,
+      designs: sent.designs,
+      partial: sent.partial,
+      offers: offers.get(slot.name) ?? [],
+      pointedVoiceId: pointers.get(slot.name) ?? null,
+    };
+  };
+  const groups: GroupView[] = slotGroups(all).map((group) => ({ ...group, slots: group.slots.map(view) }));
 
   return (
-    <BackstagePage title={fill(t.title, { lang: langName(lang) })} description={t.lede} width="wide">
+    <BackstagePage title={fill(t.title, { lang: langName(lang) })} description={t.lede} back={{ href: "/voices", label: ui.menu.voices }} width="wide">
       <Workbench
         groups={groups}
         live={live}
-        viewer={{ id: userId, designs: designer, admin: isAdmin(session.user.role) }}
+        viewer={{ id: userId, designs: designer, admin: isAdmin(session.user.role), managesVoices: canManageVoices(viewer, lang) }}
         keys={{ elevenlabs: eleven !== null, gemini: gemini !== null, anthropic: anthropic !== null }}
         own={{ modelId: own.modelId, voiceSettings: own.voiceSettings, rate: own.rate }}
         sampleSettings={sampleSettings}
         initialFilter={status}
         initialQuery={q}
         initialPlayers={players}
+        initialOffered={offered === "1"}
       />
     </BackstagePage>
   );

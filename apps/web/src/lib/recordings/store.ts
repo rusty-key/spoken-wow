@@ -11,9 +11,6 @@
  */
 import "server-only";
 
-import { randomBytes } from "node:crypto";
-import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
 import { recordActivity } from "@/lib/activity/store";
@@ -38,7 +35,7 @@ import { asTeamOf, readAs, teamOf } from "@/lib/teams/store";
 
 import type { LiveRecording } from "./live";
 import type { RecordingFormat } from "./match";
-import { probeRecording } from "./probe";
+import { probeBytes } from "./probe";
 
 export type Recording = {
   version: number;
@@ -148,27 +145,22 @@ export type Upload = {
   originalName: string | null;
   credit: string;
   createdBy: string;
+  /** The standing acceptance this upload is licensed under (migration 0159). */
+  agreementId: string | null;
 };
 
 /**
  * Store an upload as the file's newest recording, which makes it the live one.
  *
- * Probed before anything is archived, from a scratch copy, so a rejected file leaves
- * nothing behind. The version is taken under a per-file advisory lock: two actors dropping
- * the same line at once would otherwise both read the same max and one insert would fail
- * on the unique key after its bytes were already written.
+ * Probed before anything is archived, so a rejected file leaves nothing behind. The version is
+ * taken under a per-file advisory lock: two actors dropping the same line at once would otherwise
+ * both read the same max and one insert would fail on the unique key after its bytes were already
+ * written.
  */
 export async function commitRecording(
   upload: Upload,
 ): Promise<{ recording: Recording } | { error: string }> {
-  const scratch = path.join(os.tmpdir(), `spoken-recording-${randomBytes(6).toString("hex")}`);
-  let probed;
-  try {
-    await fs.writeFile(scratch, upload.data);
-    probed = await probeRecording(scratch);
-  } finally {
-    await fs.rm(scratch, { force: true });
-  }
+  const probed = await probeBytes(upload.data);
   if ("error" in probed) return { error: probed.error };
 
   const { source, lang, file } = upload;
@@ -198,8 +190,8 @@ export async function commitRecording(
     } = await client.query<Recording>(
       `insert into "recording"
          ("source", "lang", "file", "lineId", "version", "format", "archiveFile", "bytes",
-          "durationSec", "originalName", "credit", "createdBy", "sha256")
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          "durationSec", "originalName", "credit", "createdBy", "sha256", "agreementId")
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        returning ${COLUMNS}`,
       [
         source,
@@ -217,6 +209,7 @@ export async function commitRecording(
         upload.credit,
         upload.createdBy,
         sha256,
+        upload.agreementId,
       ],
     );
     await recordActivity(

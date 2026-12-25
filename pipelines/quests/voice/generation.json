@@ -6,7 +6,6 @@
     "style": 0,
     "use_speaker_boost": true
   },
-  "seed_strategy": "npc",
   "race_tags": {
     "dwarf": "[Scottish accent]"
   }

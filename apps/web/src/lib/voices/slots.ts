@@ -22,6 +22,9 @@ import { loadRoster } from "./roster-store";
 export type VoiceSlot = {
   /** e.g. "orc-male-shady" — the ElevenLabs voice name this project resolves by. */
   name: string;
+  /** The roster's, not the name's: `elemental-earth` is a flavor of a type with no gender. */
+  race: string;
+  gender: string | null;
   /** Corpus lines this voice would speak. */
   lineCount: number;
   /** Distinct NPCs using it, which is the better measure of how much it carries. */
@@ -29,7 +32,7 @@ export type VoiceSlot = {
 };
 
 /**
- * Every voice on the roster, with what it carries.
+ * Every voice on the roster something is read by, with what it carries.
  *
  * Alphabetical rather than busiest-first: at fifty-odd voices the list is something you
  * navigate to find one row, and the flavors of a race-gender then sit together.
@@ -49,27 +52,47 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
 
   for (const line of corpusLines) {
     if (hasNarration(line.text) && line.voice !== NARRATOR_VOICE) count(NARRATOR_VOICE, line.npcId);
-    if (line.generatable) count(line.voice, line.npcId);
+    if (line.generatable || awaitsTranslation(line)) count(line.voice, line.npcId);
   }
 
-  return roster.voiceNames.map((name) => ({
-    name,
-    lineCount: lines.get(name) ?? 0,
-    npcCount: npcs.get(name)?.size ?? 0,
-  })).sort((a, b) => a.name.localeCompare(b.name));
+  return roster.voiceNames.filter((name) => isUsed(roster, name)).map((name) => {
+    const { race, gender } = roster.familyOf(name)!;
+    return { name, race, gender: gender || null, lineCount: lines.get(name) ?? 0, npcCount: npcs.get(name)?.size ?? 0 };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The narrator reads every line's stage directions, whatever type it is assigned to. */
+function isUsed(roster: Roster, name: string): boolean {
+  return roster.isRead(name) || name === NARRATOR_VOICE;
+}
+
+/** The roster's voices that are slots, for checking many names against one roster. */
+export function usedVoices(roster: Roster): Set<string> {
+  return new Set(roster.voiceNames.filter((name) => isUsed(roster, name)));
+}
+
+/**
+ * A line this language has yet to translate is not generatable, yet its voice will speak it once
+ * it is. One whose NPC has no type has no voice to speak it.
+ */
+function awaitsTranslation(line: CorpusLine): boolean {
+  return line.skipReason === "untranslated" && line.race !== "";
 }
 
 const slotsKey = Symbol.for("spoken.voice-slots");
 
 /**
+ * The language's own corpus, not English's: it voices every line with this language's roster,
+ * splits a moment the way this language's text does, and lists a line once however many
+ * content patches English keeps it for.
+ *
  * Tied to the catalogue's own array rather than memoised forever: the counts come from the
  * lines, and the lines are a table now -- an edit that moves a line to another voice moves
  * the counts with it. Per roster too, as each team's is its own instance.
  */
 export async function slots(lang: Lang): Promise<VoiceSlot[]> {
-  const lines = (await corpus()).lines;
   // A voice an admin just added is a slot before any line speaks in it.
-  const roster = await loadRoster(lang);
+  const [{ lines }, roster] = await Promise.all([corpus(lang), loadRoster(lang)]);
   const perRoster = memoOn(slotsKey, lines, () => new WeakMap<Roster, VoiceSlot[]>());
   let value = perRoster.get(roster);
   if (!value) perRoster.set(roster, (value = voiceSlots(lines, roster)));
@@ -91,7 +114,8 @@ export async function isVoiceSlot(name: string, lang: Lang): Promise<boolean> {
   // The roster alone, not isVoice: a model slot (voices.ts isModelVoice) names the voice some
   // lines are in, but nothing may be cloned, cut or uploaded for one until which voice each
   // model gets has been decided.
-  return (await loadRoster(lang)).voiceNames.includes(name);
+  const roster = await loadRoster(lang);
+  return roster.voiceNames.includes(name) && isUsed(roster, name);
 }
 
 /**
@@ -105,7 +129,7 @@ export async function slotClones(names: readonly string[]): Promise<Set<string>>
   });
   const langs = [...new Set(clones.map((clone) => clone.lang))];
   const rosters = new Map(
-    await Promise.all(langs.map(async (lang) => [lang, new Set((await loadRoster(lang)).voiceNames)] as const)),
+    await Promise.all(langs.map(async (lang) => [lang, usedVoices(await loadRoster(lang))] as const)),
   );
   return new Set(clones.filter((clone) => rosters.get(clone.lang)?.has(clone.voice)).map((clone) => clone.name));
 }

@@ -142,6 +142,8 @@ end
 --       font     = [[Interface\AddOns\...\x.ttf]], -- optional; draws this clip's header, label
 --                                             -- and text, for a script the game's font has no
 --                                             -- glyphs for; the player's size stays
+--       historyActions = { { label = fun(clip), onClick = fun(clip), visible = fun(clip)? } },
+--                                             -- optional; buttons on its Playback History row
 --       timings  = { 0, .42, .61, ... },      -- optional; when each word of the transcript starts,
 --                                             -- in seconds, one per Spoken:CaptionWords(transcript),
 --                                             -- or the same as one string, "0 .42 .61"
@@ -570,6 +572,14 @@ end
 ---@param id string
 function Spoken:SuggestNarrator(id)
     if type(id) == "string" then Narrators:Suggest(id) end
+end
+
+--- Public. Ask the player, once ever, whether to turn on a setting of another addon's, where it is
+--- available and not already on: in the welcome window if that is yet to be seen, in a window of
+--- its own if not. `offer` is { title, text, accept, decline, isAvailable, isOn, set(on) }.
+---@param id string
+function Spoken:SuggestOption(id, offer)
+    if type(id) == "string" and type(offer) == "table" then OptionOffer:Suggest(id, offer) end
 end
 
 --- Re-read the speaking clip's presentation -- after a setting changed an action's
@@ -1353,6 +1363,17 @@ function Spoken:CreateRoundButton(parent, kind, name, icon)
     return Actions.NewRound(parent, kind, name, icon)
 end
 
+--- A button at the top of Playback History that opens a module's settings page. Call it before the
+--- window is first opened.
+function Spoken:SetHistoryLink(label, onClick)
+    History.link = { label = label, onClick = onClick }
+end
+
+--- Redraw Playback History if it is open: for a module whose `present.historyActions` labels changed.
+function Spoken:RefreshHistory()
+    History:Refresh()
+end
+
 --- `button`, a Button the caller made, dressed as a square Play button with the game's checkbox for
 --- its border (`button:SetState(state)`, a state of `Spoken:PlayState`, `button:MatchBox(checkbox)`): the quest log's rows.
 function Spoken:DressBoxButton(button)
@@ -1364,6 +1385,16 @@ end
 ---@return boolean
 function Spoken:Skip()
     return SoundQueue:Skip()
+end
+
+--- Public. Take `clip` out of the queue, as the player does from the queue menu. A line speaking
+--- stops and the next plays. False where `clip` is not queued, and for a line speaking that the
+--- client gave no handle to stop, which plays on.
+---@param clip SpokenClip
+---@return boolean
+function Spoken:Remove(clip)
+    if type(clip) ~= "table" then return false end
+    return SoundQueue:RemoveSoundFromQueue(clip)
 end
 
 --- Public. Replay the line before the current one, or the most recent line after the queue drained.
@@ -1422,6 +1453,19 @@ function Spoken:AddGate(fn)
     SoundQueue:AddGate(fn)
 end
 
+--- Public. Ask your gate, the function you gave AddGate, again after it changed its mind. Gates are
+--- otherwise asked only before a line starts, so the line speaking talks on through a gate that
+--- closes. A line speaking that it now holds stops and waits at the head while one no gate holds
+--- plays; a line it let go plays if nothing is speaking and the player has not paused. Other gates
+--- are not asked about the line speaking. Returns whether a speaking line was stopped; false for
+--- anything but a function.
+---@param gate fun(clip: SpokenClip): string?
+---@return boolean
+function Spoken:Recheck(gate)
+    if type(gate) ~= "function" then return false end
+    return SoundQueue:Recheck(gate)
+end
+
 --------------------------------------------------------------------------------
 -- Stories: a dungeon's, a boss's or a quest's, for another addon's Play button
 --------------------------------------------------------------------------------
@@ -1440,6 +1484,92 @@ end
 -- Additive: guard on the field, `if Spoken.PlayStory then`.
 
 local storyTellers = {}
+
+-- Spoken Readables, once registered. Without it the book calls answer nil, 0 or false.
+local bookReader
+
+--- Who reads books: Spoken Readables. `reader.Page()` gives the page on the game's book window
+--- ({ book, page, pages, title, pageId } or nil), `reader.Reading(book)` whether a page of `book`
+--- is queued or speaking, `reader.ReadFrom(book, page)` reads from that page on and returns how
+--- many pages are queued, `reader.Stop(book)` stops one book or every one, and
+--- `reader.HideButtons(hidden)` hides its buttons on the game's book window, and `reader.Find(title,
+--- firstPage)` gives the id of the book of that title.
+function Spoken:RegisterBookReader(reader)
+    Require(type(reader) == "table" and type(reader.Page) == "function" and type(reader.Reading) == "function"
+        and type(reader.ReadFrom) == "function" and type(reader.Stop) == "function"
+        and type(reader.HideButtons) == "function" and type(reader.Find) == "function",
+        "RegisterBookReader needs Page, Reading, ReadFrom, Stop, HideButtons and Find")
+    bookReader = reader
+end
+
+-- A minted book's id is a string (`n{uuid}`), every other book's a number.
+local function IsBookId(book)
+    return type(book) == "number" or type(book) == "string"
+end
+
+--- Public. The page on the game's book window, if Spoken has it: { book = id, page = n, pages = n,
+--- title = string, reading = boolean (a page of this book is queued or speaking) }. A new table each
+--- call. Nil with no book open, a page Spoken does not know, or without Spoken Readables.
+---@return table?
+function Spoken:GetBookPage()
+    if not bookReader then return nil end
+    local page = bookReader.Page()
+    if type(page) ~= "table" or not page.book then return nil end
+    return { book = page.book, page = page.page, pages = page.pages, title = page.title,
+        reading = bookReader.Reading(page.book) and true or false }
+end
+
+--- Public. Read `book` from its page number `page` on, what was queued of it before taken out, as
+--- the book's Play button does from that page. `book` defaults to the one on the game's book
+--- window. Returns how many pages are queued, 0 where nothing can be read.
+---@param page number
+---@param book (number|string)?
+---@return number
+function Spoken:ReadBookFrom(page, book)
+    if not bookReader or type(page) ~= "number" then return 0 end
+    if book == nil then
+        local open = bookReader.Page()
+        book = open and open.book
+    end
+    if not IsBookId(book) then return 0 end
+    return tonumber(bookReader.ReadFrom(book, page)) or 0
+end
+
+--- Public. The book Spoken knows by `title`, as the game's book window shows it in the player's
+--- language, for a book an addon keeps by its title and words (a library): its id for
+--- ReadBookFrom, StopBook and IsReadingBook, or nil where Spoken has no such book. Where several
+--- books share the title, `firstPage` (its first page's text as the book window showed it) picks
+--- the one with that page.
+---@param title string
+---@param firstPage string?
+---@return (number|string)?
+function Spoken:FindBook(title, firstPage)
+    if not bookReader or type(title) ~= "string" or title == "" then return nil end
+    return bookReader.Find(title, type(firstPage) == "string" and firstPage or nil)
+end
+
+--- Public. Whether a page of `book` is queued or speaking.
+---@param book number|string
+---@return boolean
+function Spoken:IsReadingBook(book)
+    if not bookReader or not IsBookId(book) then return false end
+    return bookReader.Reading(book) and true or false
+end
+
+--- Public. Take `book`'s pages out of the queue, or every book's with nil, and nothing else: a
+--- quest line queued too stays.
+---@param book (number|string)?
+function Spoken:StopBook(book)
+    if bookReader and (book == nil or IsBookId(book)) then bookReader.Stop(book) end
+end
+
+--- Public. Hide Spoken's buttons on the game's book window (Play, Open in the Compendium) while
+--- your own window covers it, or give them back with false. They come back when the book window
+--- closes, so hide them again each time a book opens.
+---@param hidden boolean
+function Spoken:SetBookButtonsHidden(hidden)
+    if bookReader then bookReader.HideButtons(hidden and true or false) end
+end
 
 --- Who tells the stories of `kind`. `teller.source` is the module's source;
 --- `teller.Keys(id)` lists the clip keys of the story `id`, a story per boss of an encounter; and
@@ -1577,7 +1707,7 @@ local caption = {}
 ---@field totalWeight number   the words' span; the clip's length when `timed`
 ---@field progress? number     the share of the recording played, 0 to 1; nil for a clip with no length
 ---@field speaking boolean
----@field activeWord? integer  the word being read, set only while speaking
+---@field activeWord? integer  the word being read, set only while speaking; nil until the voice reaches the first word
 ---@field timed boolean        the words' times come from the clip's present.timings, not an estimate
 ---@field highlight boolean    the player's Highlight Words, false with Show Words off
 ---@field typewriter boolean   the player's Type Words Out, false with Show Words off

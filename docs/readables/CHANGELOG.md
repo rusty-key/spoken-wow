@@ -5,6 +5,8 @@ existing compatible sound pack unless the release notes say otherwise.
 
 ## Unreleased
 
+- **Pause stops a line at a sentence, and Resume carries on from there.** Update Spoken to 3.15.0
+  or later with it. *([rusty-key](https://github.com/rusty-key))*
 - **The pack is a smaller download.** Update Spoken to 3.13.0 or later with it.
   *([rusty-key](https://github.com/rusty-key))*
 - **Language packs carry pages English lacks.** A page that exists only in another language, such

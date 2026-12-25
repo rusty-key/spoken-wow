@@ -266,6 +266,10 @@ function SoundQueue:Resumes(clip)
     return clip ~= nil and not clip.textOnly and PieceLengths(clip) ~= nil
 end
 
+local function ResetPiece(clip)
+    clip.piece, clip.pieceEndsAt = nil, nil
+end
+
 local function KeepPlace(clip)
     local pieces = PieceLengths(clip)
     if pieces and clip.piece and clip.pieceEndsAt and clip.piece < #pieces
@@ -770,7 +774,7 @@ function SoundQueue:PlaySound(clip)
     -- A text-only line has nothing to play and leaves the game's dialogue alone.
     local muted = self:IsMuted()
     clip.silent = (clip.textOnly or muted) and true or nil
-    -- A muted line kept as pieces still steps through them, silent, so an unmute plays on from one.
+    -- A muted line kept as pieces still steps through them, silent, so a line mute cut off plays on from its piece.
     local willPlay = (pieces and PlayPiece(clip, clip.piece or 1, channel)) or clip.silent
         or (not pieces and SoundUtils:PlaySound(clip, channel))
     if not willPlay then
@@ -859,10 +863,31 @@ end
 ---@return boolean stopped  whether a speaking clip was cut off
 function SoundQueue:RecheckGates(source)
     local head = self.sounds[1]
-    if not head or head.source ~= source or not head.nextSoundTimer or not self:GetHeldReason(head) then
+    if not head or head.source ~= source then
         return false
     end
-    StopKeeping(head)
+    return self:Recheck()
+end
+
+--- Ask `gate`, or every gate without one, about the clip speaking, then let a clip they let go
+--- play. Only the caller's gate for another addon: the others promised a line already speaking
+--- that it plays on.
+---@param gate function?
+---@return boolean stopped  whether a speaking clip was cut off
+function SoundQueue:Recheck(gate)
+    local head = self.sounds[1]
+    local held
+    if head and head.nextSoundTimer then
+        if gate then held = Ask(gate, head) else held = self:GetHeldReason(head) end
+    end
+    -- A clip the client gave no handle to stop talks on, and the next would start over it.
+    if not held or not self:CanBePaused() then
+        self:Advance()
+        return false
+    end
+    -- Quiet: the clip stays queued, and a source told it stopped ends what follows it, such as
+    -- a book's pages still to come.
+    StopKeeping(head, true)
     -- Nothing of ours is speaking now. Advance mutes again if something else starts.
     self:MuteGameDialogue(nil)
     self:Advance()
@@ -997,7 +1022,8 @@ function SoundQueue:Add(clip, source, front)
 
     -- Only once admitted: a refused add of a line already queued must not lose its place.
     -- A hold that never fired belongs to a page no longer shown: heard again, the line plays through.
-    clip.piece, clip.pieceEndsAt, clip.holdAfter = nil, nil, nil
+    ResetPiece(clip)
+    clip.holdAfter = nil
     self.soundIdCounter = self.soundIdCounter + 1
     clip.id = self.soundIdCounter
     clip.source = source
@@ -1031,7 +1057,9 @@ end
 --- goes on, a click queues it or already has.
 function SoundQueue:PlayState(clip)
     if clip and self:GetCurrentSound() == clip then
-        if self:IsPaused() then return "replay" end
+        -- Paused at a sentence, Play goes on from it: Replay would promise the start.
+        local halt = self:HaltedBy()
+        if halt then return halt == "pause" and "play" or "replay" end
         if self:GetNowPlaying() == clip then return "stop" end
         return "play"
     end
@@ -1047,6 +1075,10 @@ end
 function SoundQueue:PlayNow(clip, source)
     if not clip then
         return false
+    end
+    -- Paused, the line goes on even where a new one would be refused: it was already let play.
+    if self:IsPaused() and clip == self:GetCurrentSound() then
+        return self:ResumeQueue()
     end
     -- A reason, so a Play button clicked by hand says why nothing happened.
     local refused = WhyRefused(source, clip)
@@ -1117,6 +1149,8 @@ function SoundQueue:Previous()
         if head.nextSoundTimer then
             StopKeeping(head, true)
         end
+        -- Kept to speak again from its start, not from the sentence it was cut in.
+        ResetPiece(head)
         for index, queued in ipairs(self.sounds) do
             if queued == previous then
                 MoveToFront(index)
@@ -1245,20 +1279,40 @@ function SoundQueue:ToggleMuted()
     return self:SetMuted(not self:IsMuted())
 end
 
--- The game's Toggle Sound key (Ctrl+S) switches effects, ambience and dialog and leaves Master,
--- where Spoken speaks by default: a player who pressed it to silence the game still heard every
--- line. Only a mute the key took is lifted by it, so one the player set stays.
+-- Sound Effects off leaves Master on, where Spoken speaks by default, so a player who silenced
+-- the game still heard every line. The switch is followed, not the Toggle Sound key, as players
+-- rebind the key or flip the switch in the game's settings. Only a mute this took is lifted, so
+-- one the player set stays.
+function SoundQueue:FollowGameSound()
+    if not Addon.db or SoundUtils:IsMutedByPlayer("SFX") then return end
+    if GetCVar("Sound_EnableSFX") == "0" and Addon.db.profile.Audio.MuteWithToggleSound then
+        if self:SetMuted(true) then Addon.db.char.MutedWithGameSound = true end
+    elseif Addon.db.char.MutedWithGameSound then
+        self:SetMuted(false)
+    end
+end
+
+-- The CVar, or on older option panels the box's label.
+local SFX_NAMES = { sound_enablesfx = true, enable_sfx = true }
+
+-- The switch is the account's and the mute the character's: another character can turn the
+-- game's sound back on while this one is logged out. CVAR_UPDATE comes inside the key's first
+-- write, so following waits a frame: a line resumed before the key switches Dialog on holds no
+-- mute of it, and the NPC's voice talks over the line.
+local gameSound = CreateFrame("Frame")
+gameSound:RegisterEvent("CVAR_UPDATE")
+gameSound:RegisterEvent("PLAYER_LOGIN")
+local function Follow() SoundQueue:FollowGameSound() end
+gameSound:SetScript("OnEvent", function(_, event, name)
+    if event == "CVAR_UPDATE" and not (type(name) == "string" and SFX_NAMES[string.lower(name)]) then return end
+    C_Timer.After(0, Follow)
+end)
+
+-- The key switches dialog with the rest, so a Dialog mute Spoken holds is the player's now, and
+-- lifting it when the line ends would switch their NPC voices back on.
 if Sound_ToggleSound then
     hooksecurefunc("Sound_ToggleSound", function()
-        if GetCVar("Sound_EnableAllSound") == "0" or not Addon.db then return end
-        SoundUtils:ReleaseChannels()
-        if GetCVar("Sound_EnableSFX") == "0" then
-            if SoundQueue:SetMuted(true) then
-                Addon.db.char.MutedWithGameSound = true
-            end
-        elseif Addon.db.char.MutedWithGameSound then
-            SoundQueue:SetMuted(false)
-        end
+        if GetCVar("Sound_EnableAllSound") ~= "0" then SoundUtils:ReleaseChannels() end
     end)
 end
 
@@ -1293,7 +1347,7 @@ end
 function SoundQueue:ReplayQueue()
     local head = self:GetCurrentSound()
     if head then
-        head.piece, head.pieceEndsAt = nil, nil
+        ResetPiece(head)
     end
     if self:IsPaused() then
         return self:ResumeQueue()

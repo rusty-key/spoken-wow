@@ -4,11 +4,65 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Other addons can read how the player set Spoken's windows, and give a window its default place,**
+  with `Spoken:GetPlayerOptions` and `Spoken:SetPlayerDefaultPlace`.
+  *([Nearyn](https://github.com/Nearyn))*
+- **Send us a voice you made:** the voice feedback message in chat now links to
+  spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
+- **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
+- **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
+  /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
+- **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
+  Place under Places, When to Read.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
+  to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
+- **More quests show Play in the quest log and the objective tracker,** such as "Terror of the Desert
+  Skies". *([rusty-key](https://github.com/rusty-key))*
+- **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
+  says what to do about them. *([rusty-key](https://github.com/rusty-key))*
+- **A book's words wait for the voice to finish reading the title** before they light up or type out.
+  *([rusty-key](https://github.com/rusty-key))*
+
+## 3.16.0 — 2026-12-23
+
+- **Mute any NPC, or any single line, repeatable quests included,** with the new buttons in Playback
+  History (/sp history), or target an NPC and type /spq mute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Choose whether mutes apply to this character or all of them,** under Muted NPCs and Lines on the
+  Gossip and World Chatter pages. NPCs whose greetings you muted now skip World Chatter too.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Spoken's settings list the NPCs you muted again,** each with Unmute.
+  *([rusty-key](https://github.com/rusty-key))*
+- **Subtitles Only shows its buttons, Report included, from the first line you play.**
+  *([rusty-key](https://github.com/rusty-key))*
+- **Gossip plays an NPC's updated voice from newly built voice packs, whatever language your game is in.**
+  *([anon1231823](https://github.com/anon1231823))*
+- **Azeroth's Compendium plays new quest recordings from updated voice packs, even for quests you already completed.**
+  *([anon1231823](https://github.com/anon1231823))*
+- **Mute With the Game's Sound follows the game's Sound Effects switch,** whichever key or setting
+  turns it off. Find it under Playback in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+- **With the Gamepad UI on, Spoken Quests' error messages go to chat,** so the controller keeps
+  working after them. *([rusty-key](https://github.com/rusty-key))*
+
+## 3.15.1 — 2026-12-20
+
+- **The game's Toggle Sound key (Ctrl+S) no longer mutes Spoken unless you turn it on,**
+  under Keys in Spoken's settings. *([rusty-key](https://github.com/rusty-key))*
+
+## 3.15.0 — 2026-12-17
+
+- **Voice Only shows playback buttons, as the subtitles do, while a line plays.** Drag them anywhere,
+  or turn them off under Voice Only in Spoken's settings. *([anon1231823](https://github.com/anon1231823))*
+- **Play resumes a paused line from its sentence,** in the Compendium and the quest log, and Skip
+  Backward replays the line it cut from its start. *([rusty-key](https://github.com/rusty-key))*
 - **Subtitles Only types in step with the voice and highlights words as it types.** Turn off
   Highlight Words to hide the highlight. *([anon1231823](https://github.com/anon1231823))*
 - **Playback History lists every line this session played, and a click copies its report link.**
   Find it under Fix a Problem, or type /sp history. *([Loukky](https://github.com/Loukky))*
 - **Places only the minimap names, such as Crusader's Outpost in Tirisfal Glades, play their story and count as found.**
+  *([AstroCat00](https://github.com/AstroCat00))*
+- **With MapUtils' One map zoomed in, clicking an area on the world map opens its story and the right area lights up.**
   *([AstroCat00](https://github.com/AstroCat00))*
 - **Spoken tells you in chat when a guildmate or groupmate has a newer voice pack.**
   Hide it under Contribute & Report.
@@ -18,10 +72,12 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
-- **Other addons can dress their windows as Spoken's and keep its window beside them:**
-  `Spoken:GetPlayerOptions` and `PLAYER_OPTIONS_CHANGED`, and `Spoken:SetPlayerDefaultPlace`,
-  `Spoken:IsPlayerPlaced` and `Spoken:ResetPlayerPlaces`. A window the player placed stays there.
-  *([Nearyn](https://github.com/Nearyn))*
+- **With Stop When Window Closes on, a quest's progress text keeps reading on the reward page in
+  DialogueUI and Immersion.** *([vlex26](https://github.com/vlex26))*
+- **Other addons can take a line out of the queue, and have the gates asked again,** with
+  `Spoken:Remove` and `Spoken:Recheck`. *([Nearyn](https://github.com/Nearyn))*
+- **Other addons can follow, read and stop a book from their own book window or library,** with
+  `Spoken:GetBookPage`, `Spoken:ReadBookFrom` and `Spoken:FindBook`. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.14.0 — 2026-12-08
 

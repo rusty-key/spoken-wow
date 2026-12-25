@@ -58,6 +58,8 @@ type Props<L extends ExplorerLine> = {
   onRegenerate: (line: L) => void;
   /** Say this take is fine as it stands, despite a pronunciation having moved under it. */
   onClearDirty: (line: L) => void;
+  /** Delete the line's text in the page's language. Null but for an admin. */
+  onDelete: ((line: L) => void) | null;
 };
 
 // The same colour discipline as the quests explorer: red is only ever a real problem, amber
@@ -116,6 +118,7 @@ export function LineRow<L extends ExplorerLine>({
   onRename,
   onRegenerate,
   onClearDirty,
+  onDelete,
 }: Props<L>) {
   const playable = canPlay(line);
   // Nothing written in this language: no text to read, voice or play, but one to write.
@@ -196,7 +199,7 @@ export function LineRow<L extends ExplorerLine>({
                   {line.override.text}
                 </span>
               )}
-              {line.override?.drifted && canOverride && (
+              {line.override?.drifted && canOverride && section.source !== "quests" && (
                 <TextOverrideDrift
                   source={section.source}
                   lineId={line.id}
@@ -324,6 +327,16 @@ export function LineRow<L extends ExplorerLine>({
                     aria: fill(t.catalogue.row.actions.clearMarkFor, { subject: line.name }),
                     title: t.catalogue.row.clearMarkTitle,
                     onClick: () => onClearDirty(line),
+                  },
+                ]
+              : []),
+            // Only where the language has text of its own: an untranslated row shows English's.
+            ...(onDelete && overridable
+              ? [
+                  {
+                    label: t.catalogue.row.deleteLine,
+                    aria: fill(t.catalogue.row.actions.deleteLineFor, { subject: line.name }),
+                    onClick: () => onDelete(line),
                   },
                 ]
               : []),

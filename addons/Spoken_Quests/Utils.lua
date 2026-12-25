@@ -268,12 +268,24 @@ function Utils:Ordered(tbl, sorter)
     return orderedNext, tbl, nil
 end
 
+-- A bridge that stood down leaves no Page to ask.
+local function BridgePage(name)
+    local bridge = rawget(VoiceOver, name)
+    return bridge and bridge.Page and bridge:Page()
+end
+
 --- The page DialogueUI's window shows, as the dialog event it stands for, or nil while it is
 --- closed or the bridge is not loaded.
 ---@return string?
 function Utils:DialogueUIPage()
-    local bridge = rawget(VoiceOver, "DialogueUIBridge")
-    return bridge and bridge.Page and bridge:Page()
+    return BridgePage("DialogueUIBridge")
+end
+
+--- The dialog event of the page a window replacing the game's quest frame shows, or nil while
+--- none is open.
+---@return string?
+function Utils:QuestWindowPage()
+    return BridgePage("DialogueUIBridge") or BridgePage("ImmersionBridge")
 end
 
 --- Whether a text colour is light: DialogueUI writes light on its dark theme, dark on parchment.
@@ -289,4 +301,15 @@ function Utils:DialogueUIThemeID()
         return 2
     end
     return 1
+end
+
+--- Whether any of the frames with these global names is on screen.
+function Utils:AnyShown(names)
+    for _, name in ipairs(names) do
+        local frame = _G[name]
+        if frame and frame.IsVisible and frame:IsVisible() then
+            return true
+        end
+    end
+    return false
 end

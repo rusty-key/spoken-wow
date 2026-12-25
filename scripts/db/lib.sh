@@ -21,8 +21,12 @@ upstream() {
     DATABASE_URL="$SOURCE_DB" bash -c "$1"
   else
     : "${DROPLET:?no droplet configured: export SPOKEN_DROPLET=deploy@<host>}"
+    # The droplet's login shell need not be bash (it is fish), so bash runs the command. It goes
+    # as base64, which no shell's quoting touches; stdin stays free for the SQL.
+    local script
+    script=$(printf '%s' "set -a; . $REMOTE_ROOT/shared/app.env; set +a; $1" | base64 | tr -d '\n')
     # shellcheck disable=SC2086 -- SSH carries its own flags
-    $SSH "$DROPLET" "set -a; . $REMOTE_ROOT/shared/app.env; set +a; $1"
+    $SSH "$DROPLET" "bash -c 'eval \"\$(printf %s $script | base64 -d)\"'"
   fi
 }
 

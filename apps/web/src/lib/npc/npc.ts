@@ -22,6 +22,9 @@ export type NpcKind = (typeof NPC_KINDS)[number];
 export const NPC_ROW_KINDS = [...NPC_KINDS, "item"] as const;
 export type NpcRowKind = (typeof NPC_ROW_KINDS)[number];
 
+/** The answer to a contribution's missing speaker. */
+export type NpcNaming = { npcKind: NpcRowKind; npcId: number; npcName: string };
+
 // The ceiling of the `integer` columns an NPC id lands in (migrations 0030 and 0048). Past it
 // Postgres refuses the insert, so every path that takes an id from outside checks it first.
 export const INT32_MAX = 2147483647;

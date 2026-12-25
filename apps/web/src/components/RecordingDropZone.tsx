@@ -1,9 +1,10 @@
 "use client";
 
 import { Loader2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePlace } from "@/components/LangProvider";
+import Link from "@/components/LocaleLink";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const uploading = progress !== null && progress.done < progress.total;
+  const [agreed, setAgreed] = useAgreed();
 
   async function match(dropped: File[]) {
     if (dropped.length === 0) return;
@@ -81,6 +83,7 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
         const result = await uploadRecording(place, { source, file: match.file }, current.files.get(match.name)!);
         state.done++;
         if (!result.ok) state.failed.push({ name: match.name, error: result.error });
+        if (!result.ok && result.agreement) setAgreed(false);
         setProgress({ ...state, failed: [...state.failed] });
       }
     }
@@ -92,6 +95,18 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
   const drop = useFileDrop((files) => {
     if (!uploading) void match(files);
   });
+
+  if (agreed === false) {
+    const here = typeof window === "undefined" ? "" : window.location.pathname + window.location.search;
+    return (
+      <div className="rounded-md border border-dashed px-3 py-2 text-sm">
+        {t.agreementNeeded}{" "}
+        <Link href={`/agreement?next=${encodeURIComponent(here)}`} className="underline underline-offset-4">
+          {t.agreementLink}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -175,4 +190,25 @@ export default function RecordingDropZone({ source, onUploaded }: { source: Sour
       )}
     </div>
   );
+}
+
+/**
+ * Whether the actor has a standing agreement; null until known. Asked here so the drop zone says
+ * so before a session's files are chosen, rather than refusing each of them after.
+ */
+function useAgreed(): [boolean | null, (agreed: boolean) => void] {
+  const [agreed, setAgreed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/agreement")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { standing: unknown } | null) => {
+        if (live && body) setAgreed(body.standing !== null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return [agreed, setAgreed];
 }

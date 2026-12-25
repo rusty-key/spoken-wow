@@ -12,6 +12,7 @@
  * a lexicon change with no before or after, a text edit with no previous version -- so
  * every field a backfill could not supply is optional.
  */
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import type { Capability } from "@/lib/permissions";
 import type { Branch, Settings } from "@/lib/teams/found";
@@ -88,6 +89,8 @@ export type ActivityDetail = {
   "text.restored": { version: number; from?: number | null };
   /** An undone first translation: the line has no current version in the language any more. */
   "text.retired": { version: number };
+  /** An admin deleted a line's text in the language, `versions` rows of it. */
+  "line.deleted": { versions: number };
   /** A team's language's player words, each reader's as "name / race"; null where it has none. */
   "text.player_words": { before: string | null; after: string | null };
   "name.edited": { version: number; name?: string; note?: string | null } & ApiAuditDetail;
@@ -106,7 +109,7 @@ export type ActivityDetail = {
   // Voices.
   "voice.cloned": { voiceId?: string; sampleCount?: number | null };
   /** A voice already in the account, renamed into the slot; `from` is its name before. */
-  "voice.adopted": { voiceId?: string; from?: string };
+  "voice.adopted": { voiceId?: string; from?: string; silent?: boolean };
   "reference.set": { sample?: string; transcript?: string | null };
   "reference.edited": { transcript?: string | null };
   "reference.deleted": Record<string, never>;
@@ -126,6 +129,7 @@ export type ActivityDetail = {
     doubtful?: boolean;
   };
   "npc.split": { npcName?: string | null; race?: string; sex?: number };
+  "npc.body_rejected": { npcName?: string | null; race: string; sex: number };
   "npc.unsplit": { npcName?: string | null; race?: string; sex?: number };
   /** An NPC made one more speaker of a line by hand, or taken off it. Subject: the line. */
   "npc.speaker_added": { npcName?: string | null; npcType: string; npcId: number };
@@ -174,6 +178,7 @@ export type ActivityDetail = {
   "team.own_storage": { ownStorage: boolean };
   /** Whether the team's releases skip review and its packs go unlabelled. */
   "team.official": { official: boolean };
+  "team.game": { game: Game };
   /** A language handed to another team, by team slug. Only older rows: a language is no longer handed over. */
   "team.language_moved": { from: string; to: string };
   /** A team made beside the team `beside`, by slug; filed under the new team. Only older rows. */

@@ -98,6 +98,14 @@ describe.skipIf(!tools)("cutPieces", () => {
     expect(oggDurationSec(oggs[0]) + oggDurationSec(oggs[1])).toBeGreaterThanOrEqual(6.62);
   });
 
+  it("measures the pauses of a take whose times put every cut out of reach of one", async () => {
+    // Cuts at 4.25 and 8.25 s, 0.65 and 1.05 s past the pauses that end at 3.6 and 7.2 s.
+    const late = [0, 1, 2, 4.5, 5, 6, 8.5, 9, 9.5];
+    const { method, oggs } = await cutPieces(sentences(), { shownText: SAID, wordTimes: late });
+    expect(method).toBe("pauses");
+    expect(oggs).toHaveLength(3);
+  });
+
   it("measures the pauses of a take without them", async () => {
     const { method, oggs } = await cutPieces(sentences(), {});
     expect(method).toBe("pauses");
@@ -248,6 +256,30 @@ describe.skipIf(!tools)("cutting at commit, and the backfill", () => {
       await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
       await asSystem.query(`delete from "take" where "file" = $1`, [file]);
       await asSystem.query(`delete from "quest_line" where "fileName" = $1`, [stem]);
+    }
+  });
+
+  it("cuts several takes at once with jobs, each once", async () => {
+    const restore = useArchiveForTests(memoryBlobs(), "r2");
+    // Three different masters: the same seconds of tone encode to the same bytes.
+    const masters = [10.2, 10.4, 10.6].map((seconds) => fs.readFileSync(sentences(seconds)));
+    const shas = masters.map((master) => sha256Of(master));
+    const files = masters.map(() => `gossip/${Math.random().toString(16).slice(2)}pieces-jobs.mp3`);
+    try {
+      for (const [i, master] of masters.entries()) {
+        await commitTake("quests", files[i], master, { lineId: `g:pieces-jobs-${i}` });
+      }
+      await db().query(`delete from "take_pieces" where "sha256" = any($1)`, [shas]);
+
+      const { cut } = await cutMissingForPack("quests", "enUS", await english(), 60_000, new Set(), undefined, 3);
+      expect(cut).toBeGreaterThanOrEqual(3);
+      const { rows } = await db().query(`select count(*)::int as "n" from "take_pieces" where "sha256" = any($1)`, [shas]);
+      expect(rows[0].n).toBe(3);
+    } finally {
+      restore();
+      await db().query(`delete from "take_pieces" where "sha256" = any($1)`, [shas]);
+      await db().query(`delete from "take_encoding" where "sha256" = any($1)`, [shas]);
+      await asSystem.query(`delete from "take" where "file" = any($1)`, [files]);
     }
   });
 

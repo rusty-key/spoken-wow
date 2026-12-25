@@ -276,14 +276,20 @@ Tests: `tests/lua/player_dialogueui_style_test.lua`, against a fake DialogueUI.
 
 ## Voice Only
 
-Nothing of Spoken's on screen: the lines are only heard, and the keys still stop, replay and skip
-them. The first time a line waits behind a stop with nothing on screen to show it, Spoken says so
-in chat (`STOPPED_REMINDER`). The window and subtitle rows are hidden. With DialogueUI installed, Show Narrator, Highlight Words, Type Words Out and Type Out By
+No words on screen: the lines are only heard. While one plays, the subtitles' playback buttons
+show in a row on their band (`UI/PlaybackControl.lua`): the grabber, Previous, Pause for a line kept
+in pieces, Stop or Replay, Next, Stop All and Report. They fade in as a line starts and out once the
+queue is done, step aside for Immersion and DialogueUI as the windows do, and go over DialogueUI's
+dialog with Show Spoken Over DialogueUI. Show Playback Controls (on by default) turns them off;
+Lock Position, Shadow Behind Words and Show Progress Bar apply to them, and the other window and
+subtitle rows are hidden. With the controls off, or hidden by a dialog, the first time a line waits
+behind a stop Spoken says so in chat (`STOPPED_REMINDER`). With DialogueUI installed, Show Narrator, Highlight Words, Type Words Out and Type Out By
 still mark DialogueUI's own quest, gossip and book text (`Spoken:GetCaption`), so the page offers
 them under this style too (`DialogueUIOptions:WordRowsShown`).
 
 ## Tests
 
 `tests/lua/settings_ux_test.lua` (the rows of each style, the commands), `player_frame_test.lua`,
-`subtitle_pages_test.lua`, `player_dialogueui_style_test.lua`, `battlegrounds_test.lua`, and
+`subtitle_pages_test.lua`, `player_dialogueui_style_test.lua`, `playback_control_test.lua`,
+`battlegrounds_test.lua`, and
 `tests/captions/verify.lua` for the words.

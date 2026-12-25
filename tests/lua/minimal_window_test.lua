@@ -362,19 +362,28 @@ local Spoken = _G.Spoken
 local opts = Spoken:GetPlayerOptions()
 Expect("GetPlayerOptions: the style shown and Window Size", opts.style .. " " .. opts.scale, "minimal 0.7")
 Expect("...the caption lines, the portrait, the lock", opts.lines .. " " .. tostring(opts.hidePortrait) .. " " .. tostring(opts.locked), "2 false false")
-Expect("...the same table on every call", Spoken:GetPlayerOptions() == opts, true)
+opts.lines = 99
+Expect("...a new table on every call, ours to change", Spoken:GetPlayerOptions().lines, 2)
 local told = 0
 local optHandle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function() told = told + 1 end)
-env.PlayerFrame:RefreshConfig()
-Expect("PLAYER_OPTIONS_CHANGED: not fired when nothing changed", told, 0)
+env.Addon:OptionsWritten()
+Expect("PLAYER_OPTIONS_CHANGED: not fired when a write changes nothing", told, 0)
 env.Addon.db.profile.Frame.HidePortrait = true
-env.PlayerFrame:RefreshConfig()
-Expect("...fired once when Hide Portrait changes", told .. " " .. tostring(Spoken:GetPlayerOptions().hidePortrait), "1 true")
-env.Addon.db.profile.Transcript.Lines = 1
-env.Transcript:RefreshConfig()
-Expect("...and when the caption lines change", told .. " " .. Spoken:GetPlayerOptions().lines, "2 1")
+env.Subtitle:Update(); env.PlayerFrame:RefreshConfig(); env.Transcript:RefreshConfig(); env.Transcript:Update()
+Expect("...nor looked for as the windows and captions are drawn", told, 0)
+env.Addon:OptionsWritten()
+Expect("...fired once where the option is written", told .. " " .. tostring(Spoken:GetPlayerOptions().hidePortrait), "1 true")
 env.Addon.db.profile.Frame.HidePortrait = false
-env.Addon.db.profile.Transcript.Lines = 2
+env.Addon:OptionsWritten()
+local ctrl = _G.IsControlKeyDown
+_G.IsControlKeyDown = function() return true end
+env.Actions.WheelSize(1, "FrameScale")
+Expect("...Ctrl and the wheel, Window Size", told .. " " .. Spoken:GetPlayerOptions().scale, "3 0.75")
+env.Actions.WheelSize(-1, "FrameScale")
+_G.IsControlKeyDown = ctrl
+env.Addon:SetPlayerStyle("classic")
+Expect("...another narrator style", told .. " " .. Spoken:GetPlayerOptions().style, "5 classic")
+env.Addon:SetPlayerStyle("minimal")
 env.PlayerFrame:RefreshConfig()
 Spoken:UnregisterCallback(optHandle)
 
@@ -398,8 +407,8 @@ Expect("a window the player placed keeps its place", At(M.frame), "TOPLEFT BOTTO
 Expect("IsPlayerPlaced: placed", Spoken:IsPlayerPlaced("minimal"), true)
 Spoken:SetPlayerDefaultPlace("minimal", "TOP", 0, -100)
 Expect("...even when an addon gives another default", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
-Spoken:ResetPlayerPlaces()
-Expect("ResetPlayerPlaces forgets it: the addon's default", tostring(Spoken:IsPlayerPlaced("minimal")) .. " " .. At(M.frame), "false TOP TOP true -143")
+env.PlayerFrame:Reset()
+Expect("the player's Reset Positions forgets it: the addon's default", tostring(Spoken:IsPlayerPlaced("minimal")) .. " " .. At(M.frame), "false TOP TOP true -143")
 Spoken:SetPlayerDefaultPlace("minimal", nil)
 Expect("...nil gives Spoken's default back", At(M.frame), "BOTTOM BOTTOM true 200")
 

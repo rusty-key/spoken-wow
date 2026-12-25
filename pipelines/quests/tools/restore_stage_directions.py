@@ -127,8 +127,7 @@ def main() -> None:
 
     # One file, one override. A file shared by several lines can have several restorations -
     # five quests give Captain Shatterskull's line both with and without a full stop inside
-    # the direction - so the lowest npcId wins, which is the rule canonicalNpcId already uses
-    # to decide how a shared file regenerates.
+    # the direction - so the lowest npcId wins, whichever order the rows came in.
     by_file: dict[str, dict] = {}
     conflicts = 0
     for entry in kept:

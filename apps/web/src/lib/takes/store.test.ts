@@ -20,7 +20,7 @@ process.env.SPOKEN_QUESTS_AUDIO_HISTORY = path.join(root, "audio-history");
 
 const { closeDb } = await import("@/lib/db");
 const { asSystem } = await import("@/lib/teams/testing");
-const { listTakes, livePath, liveTakes, setLiveTake, takePath } = await import("./store");
+const { listTakes, livePath, liveTakes, newestTakesBefore, setLiveTake, takePath } = await import("./store");
 const { forgetTeams, teamOf } = await import("@/lib/teams/store");
 
 /** A file no other run will collide with, so this can share a database with anything else. */
@@ -74,6 +74,21 @@ describe("listing takes", () => {
 
   it("answers for a file with no takes at all rather than throwing", async () => {
     expect(await listTakes("quests", file)).toEqual([]);
+  });
+});
+
+describe("the newest take before a date", () => {
+  it("is the last one made before it, and says whether it is live", async () => {
+    await record(1);
+    await record(2);
+    await record(3, true);
+    await asSystem.query(
+      `update "take" set "createdAt" = case "version" when 3 then '2026-12-01'::timestamptz else '2026-11-20'::timestamptz end where "file" = $1`,
+      [file],
+    );
+
+    expect(await newestTakesBefore("quests", [file], new Date("2026-11-29T00:00:00Z"))).toEqual(new Map([[file, { version: 2, isCurrent: false }]]));
+    expect(await newestTakesBefore("quests", [file], new Date("2026-11-01T00:00:00Z"))).toEqual(new Map());
   });
 });
 

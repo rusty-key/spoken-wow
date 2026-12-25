@@ -2465,7 +2465,8 @@ function C.PlayState(clip)
 end
 
 --- A click on a Play button whose line is `clip` (nil when not queued): Stop and Replay stop the
---- queue and play the line again; a line waiting behind a stopped one plays now; one not queued is
+--- queue and play the line again; a paused line goes on from its sentence; a line waiting behind a
+--- stopped one plays now; one not queued is
 --- started with `start()`; one waiting behind a line speaking is left where it is.
 function C.PlayClick(clip, start)
 	local spoken = _G.Spoken

@@ -18,12 +18,13 @@ from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
 from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossip_hash_from_line_id,
-                            moment_of, quest_moment_stem, quest_stem_from_line_id,
-                            several_wordings, split_voice, subfolder_from_line_id,
+                            moment_of, quest_moment_stem, quest_stem_from_line_id, several_wordings,
+                            split_player_gender_prefix, split_voice, subfolder_from_line_id,
                             variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
-from tts_cli.store import (SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder, quest_titles,
-                           stored_files, take_text, word_times)
+from tts_cli.bark_tables import bark_tables
+from tts_cli.store import (AUDIO_EXTENSIONS, SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder,
+                           quest_titles, stored_files, take_text, word_times)
 from tts_cli.utils import (get_first_n_words, get_last_n_words,
                            replace_dollar_bs_with_space)
 
@@ -56,7 +57,7 @@ MODULE_LUA = """if not VoiceOver or not VoiceOver.DataModules then return end
 
 {define}
 
-function {module}:GetSoundPath(fileName, event)
+function {module}:GetSoundPath(fileName, event, level)
     setfenv(1, VoiceOver)
     if Enums.SoundEvent:IsQuestEvent(event) then
         return format([[generated\\sounds\\quests\\%s{extension}]], fileName)
@@ -64,6 +65,8 @@ function {module}:GetSoundPath(fileName, event)
         return format([[generated\\sounds\\gossip\\%s{extension}]], fileName)
     elseif Enums.SoundEvent.QuestFollowup and event == Enums.SoundEvent.QuestFollowup then
         return format([[generated\\sounds\\followup\\%s{extension}]], fileName)
+    elseif Enums.SoundEvent.NPCBark and event == Enums.SoundEvent.NPCBark then
+        return format([[generated\\sounds\\barks%s\\%s{extension}]], level and "-" .. level or "", fileName)
     end
 end
 
@@ -239,6 +242,7 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     """
     gossip_by_id = {"creature": {}, "gameobject": {}}
     gossip_by_name = {"creature": {}, "gameobject": {}}
+    gossip_voices = {"creature": {}, "gameobject": {}}
     questlog = {"creature": {}, "gameobject": {}, "item": {}}
     names = {"creature": {}, "gameobject": {}, "item": {}}
     quest_ids = {}
@@ -311,8 +315,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
             if kind not in gossip_by_id:
                 continue
             text = escape_lua_string(line["originalText"])
-            # The bare hash: the addon adds the gender prefix when resolving.
-            digest = gossip_hash_from_line_id(line["lineId"])
+            # From the file, not the id: a voice recorded under an alias has the alias's name.
+            _, digest = split_player_gender_prefix(line["fileName"])
             own = gossip_hash_from_line_id(base_id)
             if line.get("npcBody") and kind == "creature":
                 gossip_by_body.setdefault(line["npcId"], {}).setdefault(line["npcBody"], {})[own] = digest
@@ -325,6 +329,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
                 sex_of[line["npcId"]] = GENDER_SEX[npc["gender"]]
                 if npc.get("race"):
                     bodies_of[line["npcId"]] = {body_name(npc["race"], npc["gender"]): True}
+            if voice and not line.get("npcBody"):
+                gossip_voices[kind].setdefault(line["npcId"], {})[own] = digest
             gossip_by_id[kind].setdefault(line["npcId"], {})[text] = digest
             # Same-named NPCs of different voices share one entry here, so it names the line's
             # own file, never a voice's that only some of them speak.
@@ -369,6 +375,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         "item_name_lookups": ("ItemNameLookupByItemID", names["item"]),
         "followup_lookups": ("FollowupLookup", followup),
         "npc_quest_file_lookups": ("QuestFileLookupByNPCID", quest_files["creature"]),
+        "npc_gossip_voice_lookups": ("GossipFileLookupByNPCID", gossip_voices["creature"]),
+        "object_gossip_voice_lookups": ("GossipFileLookupByObjectID", gossip_voices["gameobject"]),
         "quest_wording_lookups": ("QuestWordingLookup", wordings),
         "object_quest_file_lookups": ("QuestFileLookupByObjectID", quest_files["gameobject"]),
         "npc_sex_gossip_file_lookups": ("GossipFileLookupByNPCSex", gossip_by_sex),
@@ -385,8 +393,9 @@ def build_tables(corpus: dict, ignored=()) -> dict:
 
 #: Every entry names gossip audio, directly or through GossipAliases, so only a pack holding
 #: gossip carries these. The body and sex tables stay in every pack: quest lines read them too.
-GOSSIP_TEXT_TABLES = ("npc_gossip_file_lookups", "object_gossip_file_lookups",
-                      "npc_name_gossip_file_lookups", "object_name_gossip_file_lookups")
+GOSSIP_LOOKUP_TABLES = ("npc_gossip_file_lookups", "object_gossip_file_lookups",
+                        "npc_name_gossip_file_lookups", "object_name_gossip_file_lookups",
+                        "npc_gossip_voice_lookups", "object_gossip_voice_lookups")
 
 
 def carries_gossip(include) -> bool:
@@ -406,11 +415,10 @@ LOCALE_TABLES = {
 def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
     """One client locale's gossip tables, as {output filename: (lua table name, data)}.
 
-    Keyed by the locale's text and pointing at the English line's hash, which names the
-    file in every pack. A row is joined to the corpus on its moment and originalText -- the
-    English text is what a translated row is anchored to, and the language's own text may
-    make one line of English's two or two of its one -- so it takes its speakers from the
-    corpus, and a row whose English has since changed is dropped.
+    The locale's text points at the selected recording's stem. A row joins the corpus
+    on its moment and English text. A translation can split or combine the English
+    player-gender variants, so it takes its speakers from the corpus and drops rows whose
+    English has changed.
     """
     texts = {}
     for row in rows:
@@ -425,7 +433,8 @@ def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
         if kind not in tables:
             continue
         # A split NPC's bodies find the line's own stem, and GossipFileLookupByNPCBody the rest.
-        stem = gossip_hash_from_line_id(base_id if line.get("npcBody") else line["lineId"])
+        stem = (gossip_hash_from_line_id(base_id) if line.get("npcBody")
+                else split_player_gender_prefix(line["fileName"])[1])
         for text in texts.get((moment_of(base_id), line["originalText"]), ()):
             tables[kind].setdefault(line["npcId"], {})[escape_lua_string(text)] = stem
     return {filename: (table_name, tables[kind])
@@ -488,6 +497,17 @@ def write_lua_table(path: str, module_name: str, table_name: str, data,
         f.write("\n")
 
 
+def file_count_keys(module_dir: str) -> list:
+    """The same two keys scripts/lib/pack-files.mjs must write, which Spoken reads to find large
+    packs. Each sentence piece counts: the client's cost is per file."""
+    audio = sorted(os.path.relpath(os.path.join(folder, name), module_dir)
+                   for folder, _, names in os.walk(module_dir)
+                   for name in names if name.lower().endswith(AUDIO_EXTENSIONS))
+    if not audio:
+        return []
+    return [("X-Spoken-Files", str(len(audio))), ("X-Spoken-FirstFile", audio[0].replace(os.sep, "\\"))]
+
+
 def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
                title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None) -> str:
     """The TOC, listing exactly the files this build produced.
@@ -519,7 +539,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
                  progress: bool = False, ignored=(), include=None,
                  title: str = DEFAULT_TITLE, language: str = None,
                  locale_text: list = None, icon_language: str = None, toc_extra=(),
-                 locale_names=(), author: str = None) -> dict:
+                 locale_names=(), author: str = None, barks=None) -> dict:
     """Assemble the data module. Returns a report.
 
     An ignored line's audio is left behind as well as its lookup entry, so a take made
@@ -529,9 +549,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `include` is a set of store-relative stems ('quests/5-accept', no extension) and makes
     this one pack of several: the store is staged once and built into a pack per side of the
     war. None means everything in the store. The lookup tables are not narrowed with it, except
-    GOSSIP_TEXT_TABLES - they map text to ids and hashes rather than to files, and
-    an entry whose audio is in a pack the player did not install simply finds no length and
-    stays quiet. See tts_cli/factions.py.
+    GOSSIP_LOOKUP_TABLES, which ship only with gossip audio: an entry whose audio is in a pack
+    the player did not install finds no length and stays quiet. See tts_cli/factions.py.
 
     `locale_text` is `language`'s rows from tts_cli.locale_text, and adds that language's
     gossip tables under generated/<language>/, loaded only on a client in it. Only the
@@ -543,6 +562,9 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `icon_language` is the badge the pack wears, `language`'s unless given: a team's pack in a
     language nobody drew a badge for wears English's mark, and its title names the language.
     `toc_extra` and `author` are module_toc's.
+
+    `barks` is corpus/barks.json. Only a pack carrying gossip gets the bark tables, built over the
+    bark audio it carries.
     """
     if locale_text is not None and (not language or language == "enUS"):
         raise ValueError("locale text belongs to a language pack; pass its language")
@@ -581,8 +603,12 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     tables = build_tables(corpus, ignored)
     if not carries_gossip(include):
-        for name in GOSSIP_TEXT_TABLES:
+        for name in GOSSIP_LOOKUP_TABLES:
             del tables[name]
+    if barks is not None and carries_gossip(include):
+        carried_stems = {os.path.splitext(rel)[0] for rel in audio}
+        for table_name, data in bark_tables(barks, carried_stems).items():
+            tables[f"bark_{table_name[4:].lower()}"] = (table_name, data)
     written = []
     for filename, (table_name, data) in sorted(tables.items()):
         write_lua_table(os.path.join(generated_dir, filename + ".lua"),
@@ -659,7 +685,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
             # The unguarded tables are built from the English corpus whatever the pack speaks.
             f.write(f'{lua_global(module_name)}.LookupLocale = "enUS"\n')
     with open(os.path.join(module_dir, module_name + ".toc"), "w", encoding="utf-8") as f:
-        f.write(module_toc(module_name, sorted(written), version, title, language, toc_extra, author))
+        f.write(module_toc(module_name, sorted(written), version, title, language,
+                           [*toc_extra, *file_count_keys(module_dir)], author))
 
     return {
         "moduleDir": module_dir,

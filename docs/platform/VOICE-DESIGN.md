@@ -64,10 +64,12 @@ and two:
   ("Soft, gentle s sounds. Clean professional audiobook recording, close to a warm studio
   microphone, natural and full-bodied, no harshness, no room echo.") brought the median s-level over
   45 slots from 0.495 to 0.018 (live takes: 0.065), but it smoothed rough voices such as orcs and
-  undead, so it is no longer added. Add it yourself where it fits, and de-ess a voice that comes
-  out harsh. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
-  them unchanged. Keep `eleven_ttv_v3`: `eleven_multilingual_ttv_v2` had soft s sounds but far
-  more room echo.
+  undead and made lines sound sterile, so do not use it. Where s sounds come out harsh, end with
+  the short form instead ("Soft, gentle s sounds, recorded close to the microphone, no room echo."),
+  or de-ess the voice. Voice settings do not fix harsh s sounds: speaker boost off and similarity 0.4 left
+  them unchanged. These measurements were made with `eleven_ttv_v3`; the site now designs with
+  `eleven_ttv_v4` and they have not been repeated on it. Don't go back to `eleven_multilingual_ttv_v2`:
+  it had soft s sounds but far more room echo.
 - **Words can shift the perceived gender.** "Higher than most", "slightly nasal", "wiry" and "tight"
   made a male orc sound female. Say "unmistakably masculine" (or feminine) and get attitude from the
   delivery, not from the pitch.
@@ -86,14 +88,13 @@ Example (orc-male-guard, accepted on the first try):
 A battle-hardened older male orc soldier, hulking and scarred. Low, dark, hollow voice with
 heavy guttural gravel and an audible throat growl, rough and breathy at the edges. Speaks in
 short, clipped, barked phrases with a slow, simmering menace between them; gruff, impatient
-and intimidating, a guard who expects to be obeyed. General American accent. Soft, gentle s sounds.
-Clean professional audiobook recording, close to a warm studio microphone, natural and full-bodied,
-no harshness, no room echo.
+and intimidating, a guard who expects to be obeyed. General American accent. Soft, gentle s sounds,
+recorded close to the microphone, no room echo.
 ```
 
 ## 3. Design, pick and save
 
-- **Design 3 previews** calls Voice Design (`eleven_ttv_v3`) and keeps all three on the site. The
+- **Design 3 previews** calls Voice Design (`eleven_ttv_v4`) and keeps all three on the site. The
   three previews of one design differ enormously (s-levels of 0.74, 0.18 and 0.70 on one slot), so
   each is measured. The page shows its **s**-level (how harsh the s sounds are; live takes sit near
   0.07); its tooltip adds the **room** tail (the echo after a phrase, in dB), the speech **level** and,
@@ -114,8 +115,8 @@ no harshness, no room echo.
 designed on the ElevenLabs dashboard, added from the library, or the slot's live voice. The one you
 pick becomes the slot's next version, held by you, with no prompt and no previews; voice its lines
 and review it like any other. Nothing is spent. The site never deletes a picked voice from your
-account, nor a designed voice that a picked version of your team uses, and never remixes a picked
-voice: it may be a clone of somebody's real voice. **Back to vN** removes a picked version until
+account, nor a designed voice that a picked version of your team uses. You can remix a picked voice
+like a designed one; whether that is right for a clone is your call. **Back to vN** removes a picked version until
 players are shown it. Re-cloning a slot on `/voices` still replaces its live voice, even when a
 picked version uses it.
 
@@ -162,10 +163,13 @@ the live take lacking or ask the version for something the live take does not ha
   scourge-male-standard v2 was 136 Hz against the reference's 89, 10-15 dB louder at 1-4 kHz and far
   less breathy, an articulate elf rather than an undead. Look at the picture under its answer.
 
-**Add to review** under an answer keeps it with your next verdict as an *observation*: how the
-version sounds next to the live take, labelled with who observed it. It is never your note. Its
+Both judges also suggest prompt words to change. **Add to review**, under the answers once no judge
+is still working, keeps every judge's finding with your next verdict as an *observation*: how the
+version sounds next to the live take, labelled with who observed it. It is never your note. Each
+judge's prompt changes come along ticked; untick the ones you disagree with. Each finding's
 opposite goes into your note as a wish ("slower, breathier" observed puts "faster, less breathy" in
-the note); edit it before you give the verdict. Revise reads observations as the version's state,
+the note); edit it before you give the verdict. Adding again, after a judge you retried answers,
+adds only what is new. Revise reads observations as the version's state,
 never as an instruction. Verdicts given before observations existed hold What's different's notes
 as plain notes; they were left as they were.
 
@@ -193,7 +197,7 @@ as plain notes; they were left as they were.
   nobody has reviewed yet, from its siblings' notes. It fills in the next version's form with what it
   heard and a rewritten prompt. Edit the draft, then **Design 3 previews**.
 - **Remix from review** keeps the voice and changes only what the review asks for: Gemini writes the
-  changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix
+  changes ("Add a thick Scottish accent. Keep the timbre and pace."), then ElevenLabs Voice Remix (`eleven_ttv_v4`)
   makes the next version from this version's voice. Gemini also rewrites the whole prompt, which the
   new version keeps as its description. Use it when the voice is close; use Generate
   when it is wrong at the root. Only the voice's holder can remix, and only while it is in their
@@ -233,9 +237,31 @@ Players' opinions help you judge a voice. You make the final call.
   skips count for nothing.
 - Listen reads the language's first team (the one with plain packs), whoever is looking.
 - When a slot is shown again, everyone who voted in an earlier round (Skip aside) gets an email,
-  at most one a day listing every voice that changed. Signed-in voters are emailed at their
-  account's address. Anonymous voters give an address on the page and confirm it first. Every email
-  has a one-click unsubscribe. The emails go out from the droplet, every quarter hour.
+  once a day at 17:00 UTC, listing every voice shown again since the last one. Signed-in voters are
+  emailed at their account's address. Anonymous voters give an address on the page and confirm it
+  first. Every email has a one-click unsubscribe. The emails go out from the droplet. **Send now**
+  on the site admin's Users page sends everything waiting at once.
+
+## Players' own voices
+
+Players who design voices themselves can send them on their own page, `/listen/offer`, which
+**Send a voice** at the top of the **Listen** page opens. Link to it directly, with the language in
+front (`/deDE/listen/offer`). It takes an account.
+
+- One voice: choose it and upload an MP3. Several: a zip with one MP3 per voice, named after it
+  (`orc-male-shady.mp3`); **Copy voice names** gives the list. At most 10 MB and 3 minutes each, and
+  200 a day per account.
+- With each comes an ElevenLabs share link and the prompt, both optional. A sample alone cannot voice
+  lines, and a voice ID works only in its owner's account, so the link is what makes a voice usable.
+- The sender confirms the voice is their own design and copies no real person or game audio.
+- Offers wait on `/voices/design`: **Player voices** filters to the slots that have some, and an open
+  slot lists each with its sample, sender, link and prompt. Players never hear them.
+- To use one, open its link, add the voice to your ElevenLabs account, then press **Use an ElevenLabs
+  voice** on the slot. It becomes the next version: voice its lines and show it to players as any other.
+- **Dismiss** takes an offer off the page and keeps its row (`voice_offer`). Sending a voice again
+  replaces the sender's earlier one.
+- Offers go to the language's first team, as Listen's votes do. Where that is a voice actor team,
+  Listen does not show the button and `/listen/offer` leads back to Listen.
 
 ## 6. Make it the slot's voice
 

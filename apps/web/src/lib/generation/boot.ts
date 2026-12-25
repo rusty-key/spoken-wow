@@ -54,7 +54,8 @@ export function ensureQueueRunning(): void {
     .then(forgetTeams)
     .catch((error) => console.error("teams: could not give English a team", error));
 
-  const leader = startLeader();
+  // The leader only asks once it has led, which is after the worker exists.
+  const leader = startLeader({ drained: () => worker.inFlight() === 0 });
   const worker = startWorker(leader.held);
   const upkeep = startStorageUpkeep(leader.held);
   holder[key] = { leader, worker };
@@ -75,7 +76,7 @@ export function ensureQueueRunning(): void {
    * install its, at the cost that nothing closes the HTTP server first: requests in flight
    * when this exits are cut rather than drained.
    *
-   * `kill_timeout: 30000`, because pm2's default is 1600 ms - shorter than a single
+   * A long `kill_timeout`, because pm2's default is 1600 ms - shorter than a single
    * ElevenLabs call, so without it every reload SIGKILLs mid-generation and the handover
    * degrades to lease reclaim.
    */

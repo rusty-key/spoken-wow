@@ -212,6 +212,18 @@ stub.FireEvent("QUEST_ACCEPTED", afterAccept)
 stub.Advance(3)
 Expect("read-after-accept reads the offer once it is accepted", ACCEPT_LINE)
 
+-- Mute Line pressed on an earlier read of the same offer, while this one waits for the accept.
+StartScenario()
+OpenPage()
+stub.Advance(3)
+local offerKey = string.format("q%d:accept", afterAccept)
+VO.Addon:SetLineMutedKey(offerKey, "Test Quest", true)
+CloseWindow()
+stub.FireEvent("QUEST_ACCEPTED", afterAccept)
+stub.Advance(3)
+Expect("read-after-accept leaves an offer muted while it waited quiet", "")
+VO.Addon:SetLineMutedKey(offerKey, nil, false)
+
 -- The server's answer comes after the window has closed, and can be slow.
 StartScenario()
 OpenPage()

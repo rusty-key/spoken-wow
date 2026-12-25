@@ -256,7 +256,7 @@ test("a release whose takes are in a team's own bucket needs a site's archive ro
   }
 });
 
-test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a folder of pointers", { skip }, async () => {
+test("a release ships a quests line cut into pieces as a folder of pointers, and SPOKEN_PIECES=0 ships it whole", { skip }, async () => {
   const { sql, lit } = seed;
   const encoded = "d".repeat(64);
   const [first, second] = ["e".repeat(64), "f".repeat(64)];
@@ -267,20 +267,20 @@ test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a fol
   const archive = createServer((_request, response) => response.writeHead(200, { "content-length": "10" }).end());
   await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));
   const out = join(ROOT, "build", "quests", lang, "audio");
-  const build = (pieces) => {
+  const build = (whole) => {
     const env = {
       PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
-      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, ...(pieces ? { SPOKEN_PIECES: "1" } : {}),
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`, ...(whole ? { SPOKEN_PIECES: "0" } : {}),
     };
     return promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
   };
   try {
-    await build(false);
+    await build(true);
     const [stem] = Object.keys(JSON.parse(readFileSync(join(out, "durations.json"), "utf8")));
     assert.match(readFileSync(join(out, `${stem}.ogg`), "utf8"), new RegExp(`encodings/${encoded} 10`));
-    assert.throws(() => readFileSync(join(out, "pieces.json")), "no pieces unless asked for");
+    assert.throws(() => readFileSync(join(out, "pieces.json")), "no pieces when turned off");
 
-    await build(true);
+    await build(false);
     assert.throws(() => readFileSync(join(out, `${stem}.ogg`)), "the line's file is a folder");
     assert.match(readFileSync(join(out, stem, "01.ogg"), "utf8"), new RegExp(`encodings/${first} 6`));
     assert.match(readFileSync(join(out, stem, "02.ogg"), "utf8"), new RegExp(`encodings/${second} 4`));
@@ -301,7 +301,35 @@ test("with SPOKEN_PIECES, a release ships a quests line cut into pieces as a fol
   }
 });
 
-test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, its lengths beside the pack", { skip }, async () => {
+test("a bark ships whole though its take was cut, as the addon plays its one file", { skip }, async () => {
+  const { sql, lit } = seed;
+  const [sha, whole] = ["3".repeat(64), "4".repeat(64)];
+  const gameFile = 900_000_000 + randomInt(1e8);
+  const [[race, gender, flavor, voice]] = sql(`select "race", "gender", "flavor", "voice_for"("race", "gender", "flavor") from "flavor"
+       where "voice_for"("race", "gender", "flavor") is not null limit 1`);
+  const stem = `barks/n${gameFile}-${voice}`;
+  sql(`insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version", "isCurrent", "origin", "text")
+       values (${gameFile}, ${lit(race)}, ${lit(gender)}, ${lit(flavor)}, 'greeting', ${lit(lang)}, 1, true, 'extracted', 'Hi. You.')`);
+  seed.take({ team: b.id, source: "quests", lang, file: `${stem}.mp3`, lineId: `n:${gameFile}:${race}-${gender}-${flavor}`, sha256: sha });
+  sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', ${lit(OGG_SHA)}, 7, 1.4), ('quests', ${lit(sha)}, 'ogg-q0-44k', ${lit(whole)}, 9, 2)`);
+  sql(`insert into "take_pieces" ("source", "sha256", "profile", "method", "encodedSha256s", "bytes", "lengthsSec")
+       values ('quests', ${lit(sha)}, 'ogg-q0-44k', 'pauses', array[${lit("5".repeat(64))}, ${lit("6".repeat(64))}], '{4, 5}', '{1, 1}')`);
+  const out = join(ROOT, "build", "quests", lang, "audio");
+  const env = { PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id, SPOKEN_ARCHIVE_URL: "https://archive.invalid/" };
+  try {
+    await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
+    assert.equal(readFileSync(join(out, `${stem}.ogg`), "utf8"), `spoken-clip-pointer encodings/${whole} 9\n`);
+  } finally {
+    sql(`delete from "npc_bark" where "gameFile" = ${gameFile}`);
+    sql(`delete from "take" where "sha256" = ${lit(sha)}`);
+    sql(`delete from "take_pieces" where "sha256" = ${lit(sha)}`);
+    sql(`delete from "take_encoding" where "sha256" in (${lit(sha)}, ${lit(B_SHA)})`);
+    removeBuild("quests");
+  }
+});
+
+test("a readables page cut into pieces ships as a folder, its lengths beside the pack", { skip }, async () => {
   const { sql, lit } = seed;
   const [first, second] = ["1".repeat(64), "2".repeat(64)];
   encoded("readables", B_SHA);
@@ -312,7 +340,7 @@ test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, it
   const sounds = join(ROOT, "build", "readables", lang, "Sounds");
   try {
     const env = {
-      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id, SPOKEN_PIECES: "1",
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
       SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`,
     };
     await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], { env });
@@ -321,8 +349,8 @@ test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, it
     assert.equal(readFileSync(join(sounds, "b-1", "02.ogg"), "utf8"), `spoken-clip-pointer encodings/${second} 3\n`);
     assert.deepEqual(readPieceLengths("readables", lang), { "b-1": "1 .4" });
 
-    // Without SPOKEN_PIECES the page is one clip again, and the last run's lengths are gone.
-    delete env.SPOKEN_PIECES;
+    // With SPOKEN_PIECES=0 the page is one clip again, and the last run's lengths are gone.
+    env.SPOKEN_PIECES = "0";
     await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "readables"], { env });
     assert.deepEqual(readdirSync(sounds).sort(), [".from-takes", "b-1.ogg"]);
     assert.deepEqual(readPieceLengths("readables", lang), {});
@@ -336,5 +364,41 @@ test("with SPOKEN_PIECES, a readables page cut into pieces ships as a folder, it
       // Another run's lengths are still there.
     }
     removeBuild("readables");
+  }
+});
+
+test("a quests line whose team deleted a piece from its own bucket ships whole, though its clip is in ours", { skip }, async () => {
+  const { sql, lit } = seed;
+  const encoded = "d".repeat(64);
+  const [first, second] = ["3".repeat(64), "4".repeat(64)];
+  sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', ${lit(encoded)}, 10, 9)`);
+  sql(`insert into "take_pieces" ("source", "sha256", "profile", "method", "encodedSha256s", "bytes", "lengthsSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', 'times', array[${lit(first)}, ${lit(second)}], '{6, 4}', '{5.25, 3.75}')`);
+  // The pieces were cut after the team brought its bucket; the whole clip stayed in ours.
+  const [backend] = sql(`insert into "storage_backend" ("teamId", "label", "provider", "endpoint", "bucket", "accessKeyId", "secretSealed")
+    values (${lit(b.id)}, 'test', 'r2', 'https://bucket.invalid', 'team-test', 'key', 'sealed') returning "id"`)[0];
+  sql(`insert into "archive_object" ("prefix", "sha256", "backendId", "teamId") values ('encodings', ${lit(second)}, ${lit(backend)}, ${lit(b.id)})`);
+  // The team deleted the second piece: the site answers 404 for it alone.
+  const archive = createServer((request, response) =>
+    response.writeHead(request.url.endsWith(second) ? 404 : 200, { "content-length": "10" }).end());
+  await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));
+  const out = join(ROOT, "build", "quests", lang, "audio");
+  try {
+    const env = {
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/api/archive/`,
+    };
+    await promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], { env });
+    const [stem] = Object.keys(JSON.parse(readFileSync(join(out, "durations.json"), "utf8")));
+    assert.match(readFileSync(join(out, `${stem}.ogg`), "utf8"), new RegExp(`encodings/${encoded} 10`));
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "pieces.json"), "utf8")), {});
+  } finally {
+    archive.close();
+    sql(`delete from "archive_object" where "backendId" = ${lit(backend)}`);
+    sql(`delete from "storage_backend" where "id" = ${lit(backend)}`);
+    sql(`delete from "take_pieces" where "sha256" = ${lit(B_SHA)}`);
+    sql(`delete from "take_encoding" where "sha256" = ${lit(B_SHA)}`);
+    removeBuild("quests");
   }
 });

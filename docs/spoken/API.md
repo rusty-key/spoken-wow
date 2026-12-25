@@ -133,7 +133,7 @@ caption = {
     totalWeight  = 12.4,    -- the words' span; the clip's length when `timed`
     progress     = 0.35,    -- share of the recording played, 0 to 1; nil for a clip with no length
     speaking     = true,
-    activeWord   = 4,       -- index into words, only while speaking
+    activeWord   = 4,       -- index into words, only while speaking; nil until the voice reaches the first word
     timed        = false,   -- the words' times are the recording's own, not an estimate
     highlight    = true,    -- as GetCaptionOptions
     typewriter   = false,
@@ -150,6 +150,10 @@ word = {
     joined = false,         -- cut from the same run of text as the word before, with no space (Chinese)
 }
 ```
+
+`activeWord` can be nil while `speaking` is true: a book's first page often reads the title, which
+is not among `words`, before the page's text. Light nothing then, and with `typewriter` on show
+none of the words yet.
 
 To mark the same words in your own copy of the line, split it with `SplitCaption` and match by
 `first`/`last`. Spoken Quests does this inside DialogueUI
@@ -191,12 +195,14 @@ its text as your window shows it, and its words from `SplitCaption(text)` passed
 | `Spoken:PlayFromSentence(clip, index)` | `boolean`: plays the line speaking or paused from its sentence `index`, as for a page of your window turned to before the voice reached it, or back to. False where the line has no sentences, `index` is not one of them, or `clip` is not the line at the head or a gate holds it. |
 | `Spoken:HoldAfter(clip, index)` | `boolean`: pauses the line once its sentence `index` has been spoken, so `Resume` plays on from the next, as for a page of your window that ends there. One hold per line, used once; `nil` takes it off. False where the line has no sentences, `index` is its last or not one of them, or the voice is past it. |
 | `Spoken:Skip()` | `boolean`: ends the line at the head, speaking or held, and goes on. False where nothing was skipped, and for a line the client gave no handle to stop, which plays on. |
+| `Spoken:Remove(clip)` | `boolean`: takes `clip` out of the queue, as the player does from the queue menu; a line speaking stops and the next plays. False where `clip` is not queued, and for a line speaking that the client gave no handle to stop, which plays on. |
 | `Spoken:Previous()` | `boolean`: replays the line before the current one, or the last line heard once the queue is empty. False where there is none. |
 | `Spoken:CanPrevious()` | `boolean`: whether `Previous` has a line to go back to. |
 | `Spoken:GetWaitingCount()` | `integer`: lines waiting behind the head. |
 | `Spoken:GetHeldReason(clip)` | Why `clip` waits at the head without speaking, such as combat, in the player's language; nil where nothing holds it. |
 | `Spoken:StopAll()` | Stops and clears every line of every source, and unpauses. A line speaking that the client gave no handle to stop stays and plays to its end. |
 | `Spoken:AddGate(fn)` | Holds a queued line while `fn(clip)` returns a reason, a string in the player's language that `GetHeldReason` gives; nil lets it play. Applies to every source. Asked about every queued line, as often as the queue moves and the windows redraw, so keep it cheap. A line it does not hold plays ahead of one it holds; a line already speaking normally plays on. A gate stays for the session. Any other true value reads as "waiting", and a gate that raises holds nothing. |
+| `Spoken:Recheck(gate)` | `boolean`: asks your `gate`, the function you gave `AddGate`, again after it changed its mind; gates are otherwise asked only before a line starts. A line speaking that it now holds stops and waits at the head while one no gate holds plays; a line it let go plays if nothing is speaking and the player has not paused. Other gates are not asked about the line speaking. True where a speaking line was stopped; false for anything but a function. |
 
 ### Clips
 
@@ -215,6 +221,7 @@ Spoken's own clip tables; read them, never change them. These fields are Public:
 | `present.transcript` | The words read. May be nil. |
 | `present.portrait.creatureID` | The creature speaking, where the line has one. May be nil. |
 | `story` | `{ kind, id }` as on the caption. |
+| `book` | On a `readables` line, `{ id, page }`: the book and the page number the line starts on. With Read Book as One Line on, one line reads on to the end of the book. |
 
 Every other field belongs to the module that queued the clip.
 
@@ -239,14 +246,33 @@ beside them.
 
 | Call | Returns |
 |---|---|
-| `Spoken:GetPlayerOptions()` | A table: `style` (as shown now, a preview included: `"subtitle"`, `"minimal"`, `"classic"`, `"dialogueui"`, `"none"` or a narrator's id), `scale` (Window Size), `locked` (Lock Windows), `hidePortrait`, `lines` (caption lines, 1 or 2), `subtitleScale` (Subtitle Size), `subtitleShadow` (0 to 1). The same table on every call: read it, never change it. |
+| `Spoken:GetPlayerOptions()` | A table: `style` (as shown now, a preview included: `"subtitle"`, `"minimal"`, `"classic"`, `"dialogueui"`, `"none"` or a narrator's id), `scale` (Window Size), `locked` (Lock Windows), `hidePortrait`, `lines` (caption lines, 1 or 2), `subtitleScale` (Subtitle Size), `subtitleShadow` (0 to 1). A new table each call, yours to keep. |
 | `Spoken:SetPlayerDefaultPlace(window, point, x, y)` | Where `window` (`"minimal"`, `"classic"` or `"dialogueui"`) rests while the player has not placed it: its `point` `x`, `y` from the same point of `UIParent`, in `UIParent`'s units, at any Window Size. `nil` for `point` gives Spoken's default back. `false` for an unknown window or point. |
 | `Spoken:IsPlayerPlaced(window)` | Whether the player placed that window themselves. |
-| `Spoken:ResetPlayerPlaces()` | Every window and the subtitles back where they rest by default, their saved places forgotten, as Reset Positions does. |
+
+The names `"minimal"`, `"classic"` and `"dialogueui"` are part of the contract, like a function's.
+Each window has one default place, shared by every addon: where two addons call
+`SetPlayerDefaultPlace` for the same window, the last call wins.
 
 The player's own place always comes first: a window they dragged stays there, and a drag after
-`SetPlayerDefaultPlace` saves a place as usual. `PLAYER_OPTIONS_CHANGED` (no payload) fires when one
+`SetPlayerDefaultPlace` saves a place as usual. To send a window back to its default, point the
+player at Reset Positions in Spoken's settings. `PLAYER_OPTIONS_CHANGED` (no payload) fires when one
 of `GetPlayerOptions`' options changes, so a window dressed from them can follow at once.
+
+## Books
+
+For an addon with its own book window or library, over the game's book window or apart from it.
+Spoken Readables answers these; without it they answer `nil`, `0` or nothing. A book's id is a
+number, or a string (`"n…"`) for a book only players' clients have shown.
+
+| Call | Returns |
+|---|---|
+| `Spoken:GetBookPage()` | The page on the game's book window: `{ book, page, pages, title, reading }`, `reading` being whether a page of this book is queued or speaking. A new table each call. `nil` with no book open or a page Spoken does not know. |
+| `Spoken:ReadBookFrom(page, book?)` | Reads `book` (the open one by default) from its page number `page` on, as its Play button does from there: behind the line speaking, what was queued of it taken out first. Returns how many pages are queued, `0` where nothing can be read. |
+| `Spoken:StopBook(book?)` | Takes `book`'s pages out of the queue, or every book's with `nil`. Other lines stay. |
+| `Spoken:FindBook(title, firstPage?)` | The id of the book Spoken knows by `title` (case and outer spaces aside) as the game's book window shows it in the player's language, for a book you keep by its title and words, as a library does; `nil` where Spoken has none. Where several share the title, the one whose first page is `firstPage`, its text as the book window showed it. |
+| `Spoken:IsReadingBook(book)` | Whether a page of `book` is queued or speaking. |
+| `Spoken:SetBookButtonsHidden(hidden)` | Hides Spoken's Play and Open in the Compendium on the game's book window while your window covers it; `false` gives them back, and so does the book window closing, so hide them each time a book opens. |
 
 ## Events
 
@@ -289,6 +315,7 @@ on this page, so your style keeps working however Spoken's own windows change.
 |---|---|
 | `Spoken:RegisterNarrator(id, info)` | Adds the style. `info.addon` is your addon's folder: Spoken names it by its title on the style's card and where it offers the style. `info.title` and `info.description` are its card's words, in the player's language; `info.picture`, optional, a texture for the card. `info.Update(clip)` is called whenever the line to show changes: the clip, or nil to show nothing. `info.settings(layout)`, optional, adds a section of rows to Spoken's page, shown while it is the style. Register while your addon loads, so the card is there when the page is built. Raises for a wrong argument, or an `id` that is one of Spoken's own styles. Registering `id` again replaces it. |
 | `Spoken:SuggestNarrator(id)` | Offers your style to the player, once ever, whatever style they have now; not if it is already theirs. Offers made while the addons load, and offers made within a second of each other later, from any addon, come in one window that names the addons offering them: a card for each, a "Keep" card for the player's current style, and Preview. Choosing one applies it. At a first login the welcome window lists every style instead, and counts as the offer. |
+| `Spoken:SuggestOption(id, offer)` | Asks the player, once ever, whether to turn on a setting of yours: in the welcome window if they have yet to see it, in a window of its own if not. `offer` is `{ title, text, accept, decline, isAvailable, isOn, set }`; nothing is asked while `isAvailable()` is false or `isOn()` is true, and `set(true)` is called if they accept. |
 
 `Update` is told a line only when there is one to show: the line at the head of the queue, unless
 the player turned the narrator off for its part, or DialogueUI's dialog covers the screen. While

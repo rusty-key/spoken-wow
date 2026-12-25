@@ -9,6 +9,8 @@ match the heading whole.
 
 ## Unreleased
 
+- **Pause stops a line at a sentence, and Resume carries on from there.** Update Spoken to 3.15.0
+  or later with it. *([rusty-key](https://github.com/rusty-key))*
 - **The pack is a smaller download.** Update Spoken to 3.13.0 or later with it.
   *([rusty-key](https://github.com/rusty-key))*
 - **The pack has the bosses' icon in the AddOns list, and a language's pack shows its language on

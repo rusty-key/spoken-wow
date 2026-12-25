@@ -42,11 +42,13 @@ local PUBLIC = {
     "RegisterCallback", "UnregisterCallback",
     "RegisterText", "RegisterInterfaceStrings", "RegisterContent",
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
-    "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
+    "RegisterNarrator", "SuggestNarrator", "SuggestOption", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
     "GetQueue", "AddGate", "WordMarks",
     "GetSentences", "HoldAfter", "PlayFromSentence",
-    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced", "ResetPlayerPlaces",
+    "Remove", "Recheck",
+    "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
 }
 do
     local marked, pending = {}, false
@@ -90,7 +92,7 @@ local METHODS = {
     -- frame, settings
     "GetPlayerFrame", "GetSettingsCategory", "OpenSettings", "RefreshPlayer",
     "GetPlayerStyle", "SetPlayerHost", "AddDialogueUISettings",
-    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced", "ResetPlayerPlaces",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
     -- Azeroth's Compendium's Text Size, which Places, Readables and Quests draw their words at
     "CompendiumFontSize", "SetCompendiumFontSize",
     -- the profile a feature addon's own AceDB settings start a new character on
@@ -109,6 +111,8 @@ local METHODS = {
     "CreateDialogueUIRow",
     -- a dungeon's or a boss's story, for another addon's Play button
     "RegisterStoryTeller", "HasStory", "PlayStory", "IsPlayingStory", "StopStory",
+    -- books, read by Spoken Readables
+    "RegisterBookReader", "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
     -- the voices the player hears, in order, and the voice a pack is in
     "GetLanguageChoice", "GetVoiceOrder", "SetVoiceOrder", "VoiceOf", "SplitVoice", "VoiceName",
     -- the controls the modules' windows draw
@@ -185,6 +189,57 @@ Spoken:StopAll()
 Expect("StopAll empties", Spoken:GetQueueSize(), 0)
 Expect("...and unpauses", Spoken:IsPaused(), false)
 Spoken:Unmute()
+
+-- Remove and Recheck, as a queue menu and a gate of another addon's call them.
+do
+    local first, second = H.Clip(), H.Clip()
+    src:Enqueue(first)
+    src:Enqueue(second)
+    Expect("Remove takes a waiting line out", tostring(Spoken:Remove(second)) .. " " .. Spoken:GetQueueSize(), "true 1")
+    Expect("...false for a line not queued", Spoken:Remove(second), false)
+    Expect("...and for no clip, without raising", Spoken:Remove(nil), false)
+    local third = H.Clip()
+    src:Enqueue(third)
+    Expect("Remove of the line speaking stops it and the next plays",
+        tostring(Spoken:Remove(first)) .. " " .. tostring(Spoken:GetNowPlaying() == third), "true true")
+
+    local holding, combat = false, false
+    local gate = function(clip) if holding and clip == third then return "a page is open" end end
+    Spoken:AddGate(gate)
+    -- Another addon's gate, which lets a line already speaking play on.
+    Spoken:AddGate(function() if combat then return "in combat" end end)
+    Expect("Recheck leaves a line no gate holds speaking", Spoken:Recheck(gate), false)
+    Expect("...still speaking", Spoken:IsPlaying(third), true)
+    Expect("...false for no gate", Spoken:Recheck(), false)
+    combat = true
+    Expect("Recheck asks only its own gate about the line speaking", Spoken:Recheck(gate), false)
+    Expect("...so another's gate lets it play on", Spoken:IsPlaying(third), true)
+    combat = false
+    local fourth = H.Clip()
+    src:Enqueue(fourth)
+    local told
+    third.stopCallback = function() told = true end
+    holding = true
+    Expect("Recheck stops the line speaking that a gate now holds", Spoken:Recheck(gate), true)
+    Expect("...without telling its module it ended, since it stays queued", told, nil)
+    Expect("...and the line no gate holds plays meanwhile, the held one behind it",
+        tostring(Spoken:GetNowPlaying() == fourth) .. " " .. tostring(Spoken:GetQueue()[2] == third), "true true")
+    Spoken:Remove(fourth)
+    Expect("...the held line waits at the head, silent", tostring(Spoken:GetQueue()[1] == third) .. " "
+        .. tostring(Spoken:GetNowPlaying()), "true nil")
+    holding = false
+    Spoken:Recheck(gate)
+    Expect("Recheck plays a line its gate let go, at once", Spoken:IsPlaying(third), true)
+    third.stopCallback = nil
+    local handle = third.handle
+    third.handle = nil
+    holding = true
+    Expect("Recheck cannot stop a line the client gave no handle to stop", Spoken:Recheck(gate), false)
+    Expect("...which plays on", Spoken:IsPlaying(third), true)
+    third.handle = handle
+    holding = false
+    Spoken:StopAll()
+end
 
 ---------------------------------------------------------------- stories
 -- No teller for a kind, or no id: every answer is false.

@@ -18,6 +18,7 @@
     <Include file="Locale\Interface.lua"/>
     <Include file="Options.lua"/>
     <Include file="UI\SettingsPanel.lua"/>
+    <Include file="UI\MutedList.lua"/>
     <Include file="UI\GossipSettingsPanel.lua"/>
     <Include file="UI\ChatterSettingsPanel.lua"/>
     <Include file="FuzzySearch.lua"/>
@@ -30,6 +31,7 @@
     <Include file="DataModules.lua"/>
     <Include file="Player.lua"/>
     <Include file="GreetingFirst.lua"/>
+    <Include file="Barks.lua"/>
     <Include file="VoiceOver.lua"/>
     <Include file="FollowupLines.lua"/>
     <Include file="Followup.lua"/>

@@ -285,14 +285,16 @@ function Subtitle:Build()
     frame:EnableMouseWheel(false)
     frame:SetScript("OnUpdate", function(_, elapsed) self:Tick(elapsed) end)
     frame:Hide()
-    self:BuildControls()
+    self:Place()
 
     self.shadow = frame:CreateTexture(nil, "BACKGROUND")
     self.shadow:SetTexture(SHADOW)
     -- Hung from the top, so an eased height grows downward.
     self.shadow:SetPoint("TOP", frame, "TOP", 0, 0)
-    -- Hung from the background's foot, so the buttons follow it as it eases to a new size.
-    self.controls:SetPoint("TOP", self.shadow, "BOTTOM", 0, -CONTROL_OFFSET)
+    -- Sized before the buttons' row hangs from it: a texture sized later places the row but not the
+    -- buttons in it, and the first line would show none.
+    self.shadow:SetSize(WIDTH, 100)
+    self:BuildControls()
 
     -- One frame for the row over the words, so Show Name and Title hides it whole.
     local row = CreateFrame("Frame", nil, frame)
@@ -368,7 +370,6 @@ function Subtitle:Build()
     self.measure:SetWordWrap(false)
     self.measure:Hide()
     self.lines = {}
-    self:Place()
 end
 
 --- `self.track` is the frame the fill runs along; `self.fillRoom`, how far in from each end it runs.
@@ -936,6 +937,8 @@ function Subtitle:BuildControls()
     local frame = self.frame
     local controls = CreateFrame("Frame", nil, frame)
     controls:SetSize(CONTROL_SIZE * 7 + CONTROL_GAP * 6, CONTROL_SIZE)
+    -- Hung from the background's foot, so the buttons follow it as it eases to a new size.
+    controls:SetPoint("TOP", self.shadow, "BOTTOM", 0, -CONTROL_OFFSET)
     controls:SetFrameLevel(frame:GetFrameLevel() + 2)
     controls:SetAlpha(0)
     controls:Hide()
@@ -968,7 +971,7 @@ function Subtitle:BuildControls()
     controls:SetScript("OnHide", HideControls)
     frame:SetScript("OnHide", HideControls)
 
-    -- self.pause is Stop/Replay; Pause/Resume is self.pauseButton, before it. LayOutControls places them.
+    -- self.pause is Stop/Replay; Pause/Resume is self.pauseButton.
     self.pauseButton = Actions.PauseButton(controls, nil, function() self:UpdateControls() end)
     self.pauseButton:Hide()
     local pause = Actions.StopButton(controls, nil, function() self:UpdateControls() end)

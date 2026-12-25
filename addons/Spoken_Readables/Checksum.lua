@@ -129,6 +129,18 @@ function SpokenReadables:CoreIsCurrent()
 		and contribute.Detemplate and true or false
 end
 
+--- Every checksum a page on screen may be keyed under: as shown and marked, and, where the client
+--- wrote the reader's name, class or race in, with the tokens put back as the packs key it.
+function SpokenReadables:ChecksumsOf(text)
+	local checksums = { self:ChecksumOf(text), self:MarkedChecksumOf(text) }
+	local tokened = self:TokenedText(text)
+	if tokened and tokened ~= text then
+		checksums[#checksums + 1] = self:ChecksumOf(tokened)
+		checksums[#checksums + 1] = self:MarkedChecksumOf(tokened)
+	end
+	return checksums
+end
+
 --- The page with this reader's name, class and race put back as tokens, as the site keys it, so
 --- every character's copy of a page is one page. Nil where the Spoken folder is too old to do it.
 function SpokenReadables:TokenedText(text)

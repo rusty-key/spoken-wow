@@ -5,6 +5,8 @@ import "server-only";
 
 const SEND_TIMEOUT_MS = 10_000;
 
+export type Attachment = { filename: string; content: Uint8Array };
+
 /**
  * Hand one plain-text email to the mail provider; resolves whether it took it.
  *
@@ -12,8 +14,11 @@ const SEND_TIMEOUT_MS = 10_000;
  * unawaited: a mail provider that is down or slow must not turn that act into an error or a
  * wait. A failure is logged by subject only, since the body can carry a credential.
  */
-export function sendEmail(to: string, subject: string, text: string, headers?: Record<string, string>): Promise<boolean> {
-  return send(to, subject, text, headers).then(
+/** What some emails add to the text: list headers, files. */
+export type EmailExtras = { headers?: Record<string, string>; attachments?: Attachment[] };
+
+export function sendEmail(to: string, subject: string, text: string, extras: EmailExtras = {}): Promise<boolean> {
+  return send(to, subject, text, extras).then(
     () => true,
     (error) => {
       console.error(`email: could not send "${subject}"`, error);
@@ -81,6 +86,7 @@ export function sendFollowConfirmEmail(to: string, url: string): Promise<boolean
 export function sendVoicesChangedEmail(
   to: string,
   voices: { name: string; langName: string; listen: string }[],
+  offers: { langName: string; url: string }[],
   unsubscribe: string,
 ): Promise<boolean> {
   const lines = voices.map((voice) => `- ${voice.name} (${voice.langName}): ${voice.listen}`);
@@ -92,19 +98,23 @@ export function sendVoicesChangedEmail(
       "",
       ...lines,
       "",
+      "Designed a voice that fits better? Send us a sample:",
+      ...offers.map((offer) => `- ${offer.langName}: ${offer.url}`),
+      "",
       `Stop these emails: ${unsubscribe}`,
     ].join("\n"),
-    { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    { headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } },
   );
 }
 
-async function send(to: string, subject: string, text: string, headers?: Record<string, string>): Promise<void> {
+async function send(to: string, subject: string, text: string, { headers, attachments }: EmailExtras): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM;
   if (!apiKey || !from) {
     // Lets the flows be tried locally without a Resend account.
     if (process.env.NODE_ENV !== "production") {
-      console.info(`email: RESEND_API_KEY or RESEND_FROM unset; email to ${to}: ${subject}\n${text}`);
+      const files = attachments?.map((file) => ` + ${file.filename} (${file.content.byteLength} bytes)`).join("") ?? "";
+      console.info(`email: RESEND_API_KEY or RESEND_FROM unset; email to ${to}: ${subject}${files}\n${text}`);
       return;
     }
     throw new Error("RESEND_API_KEY and RESEND_FROM must be set");
@@ -113,7 +123,21 @@ async function send(to: string, subject: string, text: string, headers?: Record<
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to, subject, text, ...(headers ? { headers } : {}) }),
+    body: JSON.stringify({
+      from,
+      to,
+      subject,
+      text,
+      ...(headers ? { headers } : {}),
+      ...(attachments?.length
+        ? {
+            attachments: attachments.map((file) => ({
+              filename: file.filename,
+              content: Buffer.from(file.content).toString("base64"),
+            })),
+          }
+        : {}),
+    }),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   if (!response.ok) {

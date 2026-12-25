@@ -41,6 +41,7 @@ local world = {
     stopped = {},      -- handles StopSound was asked to stop, in order
     kitSounds = {},    -- every PlaySound, as {kit, channel}: UI clicks and the item cue
     missing = {},      -- paths PlaySoundFile refuses, as a set
+    outside = {},      -- paths under Sound\ that exist, as a set: the client refuses the rest
     cvars = {},        -- overrides; anything unset reads as "1"
     cvarLog = {},      -- every SetCVar, as {key, value}, so a toggle can be asserted
 
@@ -183,7 +184,14 @@ local function Widget(kind, name)
         if self.name then world.panels[self.name] = true end
         for _, fn in ipairs(self.hooks.OnShow or {}) do fn(self) end
     end
-    function w:Hide() self.shown = false; if self.name then world.panels[self.name] = nil end end
+    -- As the client: a shown frame hidden runs OnHide.
+    function w:Hide()
+        local was = self.shown
+        self.shown = false
+        if self.name then world.panels[self.name] = nil end
+        local hide = was and self.scripts and self.scripts.OnHide
+        if hide then hide(self) end
+    end
     function w:SetShown(v) if v then self:Show() else self:Hide() end end
     function w:SetText(t) self.text = t; self.lines = { t } end
     function w:AddLine(t) self.lines = self.lines or {}; table.insert(self.lines, t) end
@@ -495,6 +503,7 @@ function _G.UnitClass() return world.playerClass, world.playerClassFile, world.p
 function _G.UnitRace() return world.playerRace, world.playerRaceFile end
 function _G.GetRealmName() return "Realm" end
 function _G.UnitGUID(unit)
+    if unit == "mouseover" and world.mouseoverGUID then return world.mouseoverGUID end
     if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
     return world.npcGUID
 end
@@ -502,7 +511,8 @@ function _G.UnitExists() return true end
 function _G.UnitIsPlayer() return false end
 function _G.UnitCanAttack() return not world.npcFriendly end
 function _G.UnitSex(unit) return unit == "player" and world.playerSex or world.unitSex end
-function _G.UnitIsDead() return false end
+function _G.UnitIsDead() return world.npcDead or false end
+function _G.UnitPlayerControlled() return world.npcControlled or false end
 function _G.UnitIsDeadOrGhost() return world.playerDead end
 function _G.UnitIsUnit(a, b) return a == b end
 function _G.UnitCreatureType() return world.creatureType end
@@ -511,9 +521,11 @@ function _G.UnitCreatureType() return world.creatureType end
 local CVAR_DEFAULTS = { InputDeviceInterfaceStyle = "0" }
 function _G.GetCVar(key) return world.cvars[key] or CVAR_DEFAULTS[key] or "1" end
 function _G.GetCVarBool(key) return _G.GetCVar(key) == "1" end
+-- Every write fires CVAR_UPDATE at once, as the client does, whoever made it.
 function _G.SetCVar(key, value)
     world.cvars[key] = tostring(value)
     table.insert(world.cvarLog, { key, tostring(value) })
+    M.FireEvent("CVAR_UPDATE", key, tostring(value))
 end
 -- The Toggle Sound key binding (Ctrl+S), as every client's FrameXML has it: effects, ambience
 -- and dialog together, keyed on effects, and Master left alone.
@@ -525,7 +537,7 @@ function _G.Sound_ToggleSound()
     _G.SetCVar("Sound_EnableDialog", on)
 end
 function _G.PlaySoundFile(path, channel)
-    if world.missing[path] then return false end
+    if world.missing[path] or (path:find("^Sound\\") and not world.outside[path]) then return false end
     table.insert(world.played, path)
     world.playedChannels[#world.played] = channel
     return true, #world.played
@@ -999,6 +1011,7 @@ string.format = function(fmt, ...)
 end
 _G.format = string.format
 _G.strlower = string.lower
+_G.time = os.time
 _G.strupper = string.upper
 _G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 _G.gsub = string.gsub
@@ -1502,11 +1515,11 @@ end
 function M.LoadSpoken(addonDirectory)
     for _, file in ipairs({ "Environment", "Version", "Core", "Languages", "Texts", "Interface", "Content", "SoundUtils", "Callbacks", "SoundQueue", "Sources", "Developer", "OtherSounds",
         "BackgroundSound", "Strings", "Locale/deDE", "Locale/esES", "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN",
-        "Locale/zhTW", "Data/DeveloperList", "PackUpdates", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
+        "Locale/zhTW", "Data/DeveloperList", "PackUpdates", "UI/DeveloperTooltip", "UI/Layout", "UI/DialogueUITheme", "UI/Transcript", "UI/Subtitle", "UI/WordMarks", "UI/Search", "UI/Portrait", "UI/StaticPortrait", "UI/Actions", "UI/PlaybackControl", "UI/Snap", "UI/Face", "UI/Narrators", "UI/PlayerFrame",
         "UI/MinimalPlayer", "UI/Ellesmere", "UI/DialogueUIPlayer", "UI/DialogueUITransitions", "UI/MinimapButton", "UI/History",
         -- Real LibDeflate, not a hand-faked stub library: Contribute:Encode's round trip through
         -- actual compression is the point of testing it at all.
-        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice" }) do
+        "UI/Options", "UI/DialogueUIOptions", "UI/Welcome", "API", "Libs/LibDeflate/LibDeflate", "Compat", "UI/ContributeBox", "Contribute", "Gather", "Chat", "Feedback", "VoiceNotice", "SlowReload" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     -- Azeroth's Compendium, its dungeons and its text view (Compendium.xml).
@@ -1570,7 +1583,7 @@ end
 
 --- Reset every piece of sound state a test can observe.
 function M.ResetSound()
-    for _, key in ipairs({ "played", "playedChannels", "stopped", "kitSounds", "missing", "cvars", "cvarLog" }) do
+    for _, key in ipairs({ "played", "playedChannels", "stopped", "kitSounds", "missing", "outside", "cvars", "cvarLog" }) do
         world[key] = {}
     end
 end
@@ -1726,7 +1739,7 @@ function M.LoadQuests(addonDirectory, spokenDirectory)
     end
     for _, file in ipairs({ "Version", "Enums", "Utils", "NPCModel", "Language", "Debug", "Strings", "Locale/deDE", "Locale/esES",
         "Locale/frFR", "Locale/ptBR", "Locale/ruRU", "Locale/koKR", "Locale/zhCN", "Locale/zhTW", "FuzzySearch",
-        "EasterEggs", "DataModules", "ReportButton", "Player", "GreetingFirst", "VoiceOver", "Contribute" }) do
+        "EasterEggs", "DataModules", "ReportButton", "Player", "GreetingFirst", "Barks", "VoiceOver", "Contribute" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     return VO, env
@@ -1751,7 +1764,7 @@ function M.LoadQuestsAlone(addonDirectory)
         VO[module] = setmetatable({}, { __index = function() return function() end end })
     end
     for _, file in ipairs({ "Version", "Enums", "Utils", "NPCModel", "Language", "Debug", "Strings", "FuzzySearch", "EasterEggs",
-        "DataModules", "ReportButton", "Player", "GreetingFirst", "VoiceOver", "Contribute" }) do
+        "DataModules", "ReportButton", "Player", "GreetingFirst", "Barks", "VoiceOver", "Contribute" }) do
         dofile(addonDirectory .. file .. ".lua")
     end
     return VO
@@ -1765,6 +1778,7 @@ function M.LoadQuestsPanel(addonDirectory, VO)
     -- has loaded and hooked its own already.
     if not VO.DialogueUIBridge then dofile(addonDirectory .. "UI/DialogueUIBridge.lua") end
     dofile(addonDirectory .. "UI/SettingsPanel.lua")
+    dofile(addonDirectory .. "UI/MutedList.lua")
     dofile(addonDirectory .. "UI/GossipSettingsPanel.lua")
     dofile(addonDirectory .. "UI/ChatterSettingsPanel.lua")
     return VO.SettingsPanel

@@ -5,6 +5,8 @@
 // id is inlined: checked here to be a uuid, so the text inlined is never anything else.
 import { execFileSync } from "node:child_process";
 
+import { DEFAULT_GAME, isGame } from "./games.mjs";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The release's team id, null outside a release; throws on anything but a uuid. */
@@ -24,6 +26,18 @@ export function plainTeamSql(langExpr) {
 export function releaseTeamSql(langExpr, env = process.env) {
   const team = releaseTeamId(env);
   return team ? `'${team}'::uuid` : plainTeamSql(langExpr);
+}
+
+/**
+ * The game whose text a build reads: its release's team's, and Classic outside a release. `query`
+ * is pg's, or anything that takes SQL and gives back `{ rows }`.
+ */
+export async function releaseGame(query, env = process.env) {
+  const team = releaseTeamId(env);
+  if (!team) return DEFAULT_GAME;
+  const { rows } = await query(`select "game" from "team" where "id" = '${team}'`);
+  if (!isGame(rows[0]?.game)) throw new Error(`no team ${team} in this database`);
+  return rows[0].game;
 }
 
 /**

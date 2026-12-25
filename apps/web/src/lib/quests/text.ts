@@ -16,7 +16,8 @@ import "server-only";
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
-import { withTextTeam } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 import { answersQuestMomentSql, baseLineId, momentOf, playerGenderForms } from "@/lib/contributions/naming";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender } from "@/lib/player-words";
@@ -68,9 +69,10 @@ export async function questTextHistory(
   variant: number,
   lang: Lang,
 ): Promise<QuestTextVersion[]> {
+  const game = await gameOf(lang);
   lineId = baseLineId(lineId);
   const rows = await query<Row>(
-    `select ${COLUMNS} from "quest_line"
+    `select ${COLUMNS} from ${tableOf(game, "quest_line")}
       where "lineId" = $1 and "variant" = $2 and "lang" = $3
       order by "version" desc`,
     [lineId, variant, lang],
@@ -107,11 +109,12 @@ export async function saveQuestText(args: {
   const text = args.text.trim();
   if (!text) throw new Error("the text cannot be empty");
   const moment = momentOf(args.lineId);
+  const game = await gameOf(args.lang);
 
   return withTextTeam(args.lang, async (client, team) => {
     // Every current row of the moment in this language, so a split can retire the others.
     const { rows: momentRows } = await client.query<Structure>(
-      `select ${COLUMNS}, ${STRUCTURE} from "quest_line"
+      `select ${COLUMNS}, ${STRUCTURE} from ${tableOf(game, "quest_line")}
         where ${answersQuestMomentSql(`"lineId"`, "$1")} and "variant" = $2 and "lang" = $3 and "isCurrent"
         for update`,
       [moment, args.variant, args.lang],
@@ -119,7 +122,7 @@ export async function saveQuestText(args: {
     const current = momentRows.find((row) => row.lineId === args.lineId);
 
     const { rows: englishRows } = await client.query<Structure>(
-      `select ${COLUMNS}, ${STRUCTURE} from "quest_line"
+      `select ${COLUMNS}, ${STRUCTURE} from ${tableOf(game, "quest_line")}
         where "lineId" = $1 and "variant" = $2 and "lang" = $3 and "isCurrent"`,
       [args.lineId, args.variant, BASE_LANG],
     );
@@ -161,7 +164,7 @@ export async function saveQuestText(args: {
     }
 
     await client.query(
-      `update "quest_line" set "isCurrent" = false
+      `update ${tableOf(game, "quest_line")} set "isCurrent" = false
         where "lineId" = any($1::text[]) and "variant" = $2 and "lang" = $3 and "isCurrent"`,
       [[...written, ...retired], args.variant, args.lang],
     );
@@ -170,7 +173,7 @@ export async function saveQuestText(args: {
     for (const target of targets) {
       const own = momentRows.find((row) => row.lineId === target.lineId);
       const { rows: maxRows } = await client.query<{ version: string }>(
-        `select coalesce(max("version"), 0) as "version" from "quest_line"
+        `select coalesce(max("version"), 0) as "version" from ${tableOf(game, "quest_line")}
           where "lineId" = $1 and "variant" = $2 and "lang" = $3`,
         [target.lineId, args.variant, args.lang],
       );
@@ -183,7 +186,7 @@ export async function saveQuestText(args: {
       const source = own ?? from;
       // localeText from the language's own row only, since the English has none.
       const { rows: inserted } = await client.query<Row>(
-        `insert into "quest_line"
+        `insert into ${tableOf(game, "quest_line")}
            ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
             "questTitle", "playerGender", "fileName", "text", "originalText", "localeText",
             "generatable", "skipReason", "editedBy", "note")
@@ -249,9 +252,11 @@ export async function restoreQuestText(
   by: string | null,
 ): Promise<QuestTextVersion> {
   refuseEnglish(lang);
+  lineId = baseLineId(lineId);
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows } = await client.query<Row>(
-      `select ${COLUMNS} from "quest_line"
+      `select ${COLUMNS} from ${tableOf(game, "quest_line")}
         where "lineId" = $1 and "variant" = $2 and "lang" = $3 and "version" = $4 for update`,
       [lineId, variant, lang, version],
     );
@@ -260,7 +265,7 @@ export async function restoreQuestText(
     // undoes a split; one side alone cannot undo a merge, so that asks for the $G instead.
     const moment = momentOf(lineId);
     const { rows: others } = await client.query<{ lineId: string }>(
-      `select "lineId" from "quest_line"
+      `select "lineId" from ${tableOf(game, "quest_line")}
         where ${answersQuestMomentSql(`"lineId"`, "$1")} and "lineId" <> $2
           and "variant" = $3 and "lang" = $4 and "isCurrent"`,
       [moment, lineId, variant, lang],
@@ -269,13 +274,13 @@ export async function restoreQuestText(
       throw new QuestTextConflict("this line is one for every player now: write its $G again to split it");
     }
     const { rows: was } = await client.query<{ version: number }>(
-      `update "quest_line" set "isCurrent" = false
+      `update ${tableOf(game, "quest_line")} set "isCurrent" = false
         where "lineId" = any($1::text[]) and "variant" = $2 and "lang" = $3 and "isCurrent"
         returning "version"`,
       [lineId === moment ? [lineId, ...others.map((row) => row.lineId)] : [lineId], variant, lang],
     );
     const { rows: restored } = await client.query<Row>(
-      `update "quest_line" set "isCurrent" = true
+      `update ${tableOf(game, "quest_line")} set "isCurrent" = true
         where "lineId" = $1 and "variant" = $2 and "lang" = $3 and "version" = $4
        returning ${COLUMNS}`,
       [lineId, variant, lang, version],
@@ -306,9 +311,10 @@ export async function retireQuestText(
   by: string | null,
 ): Promise<void> {
   refuseEnglish(lang);
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rowCount } = await client.query(
-      `update "quest_line" set "isCurrent" = false
+      `update ${tableOf(game, "quest_line")} set "isCurrent" = false
         where "lineId" = $1 and "variant" = $2 and "lang" = $3 and "version" = $4 and "isCurrent"`,
       [lineId, variant, lang, version],
     );

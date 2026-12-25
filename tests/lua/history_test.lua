@@ -166,6 +166,32 @@ Expect("...the hand-in named", seen["quest-complete"]:find(VO.L.QUEST_PART_COMPL
 Expect("...each still saying the quest", seen["quest-complete"]:find("Wolves Across the Border", 1, true) ~= nil, true)
 Expect("...and no two rows alike", titles[1] ~= titles[2] and titles[2] ~= titles[3] and titles[1] ~= titles[3], true)
 
+---------------------------------------------------------------- a quest's line is muted alone
+Expect("a quest line's row offers Mute Line", row.buttons[1]:GetText(), VO.L.HISTORY_MUTE_LINE)
+Expect("...and no Mute NPC, which leaves quests read", #row.buttons, 1)
+
+---------------------------------------------------------------- the way to what is muted
+History.frame:Hide()
+-- Built again, as the window of a client whose modules registered before it was first opened.
+Boot()
+VO = stub.LoadQuests(here .. "/../../addons/Spoken_Quests/", SPOKEN)
+VO.Addon:OnInitialize()
+env, History = _G.SpokenEnv, _G.SpokenEnv.History
+local opened = 0
+VO.ChatterSettingsPanel = { Open = function() opened = opened + 1; return true end }
+History:Show()
+local link = History.linkButton
+Expect("the list links to what is muted", link and link:GetText(), VO.L.OPT_MUTED_NPCS)
+local lockdown = _G.InCombatLockdown
+_G.InCombatLockdown = function() return true end
+link:GetScript("OnClick")(link)
+Expect("in combat, where settings stay shut, the list stays", History.frame:IsShown(), true)
+_G.InCombatLockdown = function() return false end
+link:GetScript("OnClick")(link)
+Expect("...and out of it makes way for the settings", History.frame:IsShown(), false)
+Expect("...each click opening their page", opened, 2)
+_G.InCombatLockdown = lockdown
+
 ---------------------------------------------------------------- an empty session
 Boot()
 History:Show()

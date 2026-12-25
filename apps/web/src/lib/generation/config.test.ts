@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { VOICE_CONFIG_DIR } from "@/lib/paths";
-import { FALLBACK, fromFileShape, isSeedStrategy, V4_MODELS, voiceSettingsOf } from "./config";
+import { FALLBACK, fromFileShape, V4_MODELS, voiceSettingsOf } from "./config";
 import { PHONEME_SYNTAX } from "./lexicon";
 import {
   generationPath,
@@ -57,7 +57,6 @@ describe("fromFileShape", () => {
           style: 0.1,
           use_speaker_boost: false,
         },
-        seed_strategy: "none",
         race_tags: { dwarf: "[Scottish accent]" },
       }),
     ).toEqual({
@@ -68,7 +67,6 @@ describe("fromFileShape", () => {
         style: 0.1,
         use_speaker_boost: false,
       },
-      seedStrategy: "none",
       raceTags: { dwarf: "[Scottish accent]" },
     });
   });
@@ -94,25 +92,12 @@ describe("fromFileShape", () => {
     });
   });
 
-  it("refuses a seed strategy the code does not implement", () => {
-    expect(fromFileShape({ seed_strategy: "per-line" }).seedStrategy).toBe(FALLBACK.seedStrategy);
-  });
-
   it("keeps the committed tags when the file omits race_tags", () => {
     expect(fromFileShape({ model_id: "eleven_v3" }).raceTags).toEqual(FALLBACK.raceTags);
   });
 
   it("refuses an empty model id", () => {
     expect(fromFileShape({ model_id: "" }).modelId).toBe(FALLBACK.modelId);
-  });
-});
-
-describe("isSeedStrategy", () => {
-  it("accepts only the implemented strategies", () => {
-    expect(isSeedStrategy("npc")).toBe(true);
-    expect(isSeedStrategy("none")).toBe(true);
-    expect(isSeedStrategy("random")).toBe(false);
-    expect(isSeedStrategy(null)).toBe(false);
   });
 });
 

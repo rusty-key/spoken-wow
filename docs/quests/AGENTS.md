@@ -49,8 +49,8 @@ the suite runs one file at a time.
   (`check-synced`), and `make quests-sync` is destructive.
 - `pipelines/quests/tts_cli/factions.py` owns the four-way split, using the race masks of the
   committed `Data/Compendium.lua`, then `corpus/factions.json` for quests the Compendium does not
-  list. Every pack carries the full lookup tables except the four keyed by gossip text
-  (`GOSSIP_TEXT_TABLES` in `tts_cli/build.py`), which ship only in a pack holding gossip audio
+  list. Every pack carries the full lookup tables except the gossip text and speaker lookups
+  (`GOSSIP_LOOKUP_TABLES` in `tts_cli/build.py`), which ship only in a pack holding gossip audio
   (`carries_gossip`: Gossip and All), beside the audio they name.
 - A pack ships one audio format, `ogg-q0-44k`; `store.py:audio_extension` refuses a store
   holding two.
@@ -68,7 +68,8 @@ the suite runs one file at a time.
 (`make quests-export-corpus`), written by nothing else: a new dump goes into the database
 (`extract`), never into the file. Never hand-edit or merge-build it; change the database and
 export. `import-corpus` only seeds an empty database (it refuses a filled one); never run it
-against a live one. The pack build reads that file and never a database. MySQL (vmangos) is touched only
+against a live one. `--game retail` is another thing: Retail's text into Retail's tables, for each new
+client build (`docs/platform/GAMES.md`). The pack build reads that file and never a database. MySQL (vmangos) is touched only
 by the rare extract and import targets.
 
 **Filenames come from `tts_cli/naming.py` alone.** `apps/web/src/lib/audio.ts` mirrors its
@@ -97,7 +98,8 @@ app. A job spends credits, so a collaborator reads the report and queues the fil
 
 **Ignored lines** (`line_ignore`) are keyed on `lineId`, not on the file, because a dead line
 can share a file with a live one. `make quests-export-ignores` writes `corpus/ignored.json`
-for the pack build.
+for the English pack build. With `LOCALE` it writes `build/quests/<lang>/ignored.json`, which adds
+that language's own ignores and which its pack build requires.
 
 **Stage directions:** a capitalised `<…>` span is read by the narrator. A lowercase one is a
 sound the NPC makes. ElevenLabs and fish.audio receive it as an audio tag; VoiceStudio receives

@@ -463,8 +463,9 @@ export function startWorker(isLeader: () => boolean, options: WorkerOptions = {}
           continue;
         }
 
-        if (stopped) {
-          // A stop landed while this claim's round trip was in flight. claimNext already
+        if (stopped || !isLeader()) {
+          // A stop, or the lead passing on, landed while this claim's round trip was in flight:
+          // a leader no longer live may hand the lock over with no take running. claimNext already
           // marked the row "running" and spent one of its attempts; handing it back with
           // retryJob rather than starting it is what keeps a rolling deploy's SIGTERM from
           // stranding the row for its whole five-minute lease. Losing an attempt to a

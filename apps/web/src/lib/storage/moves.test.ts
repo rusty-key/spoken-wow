@@ -24,6 +24,7 @@ beforeAll(async () => {
 afterEach(async () => {
   await asSystem.query(`delete from "storage_move" where "teamId" = $1`, [fr.team]);
   await asSystem.query(`delete from "take" where "teamId" = $1`, [fr.team]);
+  await asSystem.query(`delete from "voice_offer" where "teamId" = $1`, [fr.team]);
   for (const restore of restores.splice(0).reverse()) await restore();
 });
 
@@ -78,6 +79,21 @@ describe("moving a team's objects", () => {
     }
     const [row] = await systemRows(`select "state", "total", "copied", "already", "missing" from "storage_move" where "id" = $1`, [move.id]);
     expect(row).toEqual({ state: "done", total: 7, copied: 7, already: 0, missing: 0 });
+  });
+
+  it("copies the voices players offered the team", async () => {
+    const house = ours();
+    const backend = await bucket();
+    const data = randomBytes(32);
+    const sha256 = sha256Of(data);
+    house.objects.set(`designs/${sha256}`, { data, contentType: "audio/mpeg" });
+    await asSystem.query(
+      `insert into "voice_offer" ("teamId", "lang", "slot", "sha256", "createdBy") values ($1, 'frFR', 'move-test', $2, $3)`,
+      [fr.team, sha256, user.id],
+    );
+    const move = await startMove(fr.team, null, backend.id, user.id);
+    expect(await runMoveForTests(move.id)).toBe("done");
+    expect(backend.store.objects.has(`designs/${sha256}`)).toBe(true);
   });
 
   it("brings a team bucket's objects home without deleting them there", async () => {

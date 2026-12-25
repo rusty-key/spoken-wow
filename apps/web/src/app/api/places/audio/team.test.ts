@@ -1,11 +1,13 @@
 /**
- * A places take across a language's teams: a request hears the team it acts in, and any other
- * team, the core one included, is a 404, as it is for somebody in none of them. No session.
+ * A places take across a language's teams: a request hears the team it acts in, and naming any
+ * other team is a 404. An address naming no team plays to anyone, as the public report pages need.
+ * No session.
  *
  * Needs DATABASE_URL and migrations through 0118 applied.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
@@ -45,7 +47,7 @@ async function take(team: string, line: { id: string; file: string }, sha: strin
 
 beforeEach(async () => {
   restore = useArchiveForTests(memoryBlobs(), "r2");
-  fx = await createFixtures();
+  fx = await createFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   otherLang = await uniqueLang();
   await asSystem.query(`update "language" set "enabled" = true where "code" = $1`, [lang]);
@@ -98,11 +100,17 @@ describe("GET /api/places/audio across teams", () => {
     expect(core.headers.get("location")).toBe(`https://archive.test/takes/${SHA_A}`);
   });
 
-  it("is a 404 for another team, the core one included, and for somebody in none", async () => {
-    expect((await asTeam(lang, b, () => get(shared))).status).toBe(404);
+  it("is a 404 for another team the address names, the core one included", async () => {
     expect((await asTeam(lang, a, () => get(shared, slugs.get(b)))).status).toBe(404);
-    expect((await get(shared)).status).toBe(404);
     expect((await get(shared, slugs.get(b))).status).toBe(404);
+  });
+
+  it("plays an address naming no team to anyone: a member their own take, an outsider the core one's", async () => {
+    const member = await asTeam(lang, b, () => get(shared));
+    expect(member.headers.get("location")).toBe(`https://archive.test/takes/${SHA_B}`);
+    const outsider = await get(shared);
+    expect(outsider.status).toBe(302);
+    expect(outsider.headers.get("location")).toBe(`https://archive.test/takes/${SHA_A}`);
   });
 
   it("answers an unknown slug, or a team of another language, with 404", async () => {
