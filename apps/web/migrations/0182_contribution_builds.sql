@@ -1,8 +1,5 @@
--- EVERY CLIENT A CONTRIBUTION WAS SENT FROM. "build" is the first sender's, and the same words sent
--- again only raised "count", so a line a TBC player sent first stayed hidden from the Forever filter
--- however many Forever players sent it.
---
--- "otherBuilds" is the later senders' builds, never "build" itself.
+-- EVERY CLIENT A CONTRIBUTION WAS SENT FROM. "build" is the first sender's, "otherBuilds" the later
+-- ones', or a line a TBC player sent first stays hidden from the Forever filter.
 --
 -- Additive: the previous release leaves the column at its default.
 alter table "contribution" add column "otherBuilds" text[] not null default '{}';

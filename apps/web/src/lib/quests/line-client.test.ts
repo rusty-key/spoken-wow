@@ -30,11 +30,12 @@ function line(lineId: string, questId: number | null, contributionId: number | n
 const facts: LineClientFacts = {
   extractedQuests: new Set([1324, 9665]),
   contributionBuilds: new Map([
-    [1, "2.5.5/63796"],
-    [2, "1.60.1/70235"],
-    [3, "1.15.7/62581"],
-    [4, "3.3.5/12340"],
-    [5, ""],
+    [1, ["2.5.5/63796"]],
+    [2, ["1.60.1/70235"]],
+    [3, ["1.15.7/62581"]],
+    [4, ["3.3.5/12340"]],
+    [5, [""]],
+    [6, ["2.5.6/70006", "1.60.1/70938"]],
   ]),
   sentFrom: new Map([
     ["q:490", ["1.60.1"]],
@@ -69,6 +70,7 @@ describe("markClients", () => {
   it("puts a greeting in its speaker's client and every client that sent it", () => {
     expect(clientsOf(line("g:aaa", null))).toEqual(["era", "forever"]);
     expect(clientsOf(line("g:aaa", null, 4))).toEqual(["legacy"]);
+    expect(clientsOf(line("g:aaa", null, 6))).toEqual(["anniversary", "forever"]);
     expect(clientsOf(line("g:bbb:f", null, 1))).toEqual(["anniversary", "forever"]);
   });
 

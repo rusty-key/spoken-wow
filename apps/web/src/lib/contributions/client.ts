@@ -104,7 +104,7 @@ export function buildFilterOf(value: unknown): string | undefined {
   return typeof value === "string" && /^\d{1,10}$/.test(value) ? value : undefined;
 }
 
-/** Every client a contribution was sent from, its first sender's first. */
+/** The first sender's client first. */
 export function clientsOf(row: { build: string; otherBuilds: readonly string[] }): ClientSummary[] {
   return [row.build, ...row.otherBuilds].map(clientOf);
 }
@@ -117,7 +117,7 @@ export function matchesBuild(clients: readonly ClientSummary[], build: string | 
   return build === undefined || clients.some((client) => client.buildNumber === build);
 }
 
-/** What a row shows of them: "TBC Anniversary 2.5.6, Forever 1.60.1". A build only when there is one client. */
+/** With the build only for a single client: beside several, it would not say whose it is. */
 export function clientsLabel(clients: readonly ClientSummary[], locale: string): string {
   const labels = [...new Set(clients.map((client) => client.label))];
   const build = labels.length === 1 ? clients[0].buildNumber : null;

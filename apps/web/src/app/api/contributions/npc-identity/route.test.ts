@@ -83,6 +83,15 @@ describe("POST /api/contributions/npc-identity", () => {
     );
   });
 
+  it("puts the NPC in every client that sent the line", async () => {
+    const id = await contribution({});
+    await db().query(`update "contribution" set "otherBuilds" = '{1.60.1/70938}' where "id" = $1`, [id]);
+    admin = true;
+    await POST(post({ id, npcKind: "item", npcId: 247857, npcName: "Nibbled-On Book" }));
+    const { rows } = await db().query(`select "version" from "npc_client" where "npcId" = 247857 order by 1`);
+    expect(rows).toEqual([{ version: "1.15.7" }, { version: "1.60.1" }]);
+  });
+
   // An item starts quests too; the database refused one here before migration 0073.
   it("records an item", async () => {
     const id = await contribution({});

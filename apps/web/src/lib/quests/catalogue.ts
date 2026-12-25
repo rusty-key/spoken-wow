@@ -495,8 +495,8 @@ async function lineClientFacts(game: Game, only?: CorpusLine[]): Promise<LineCli
         where "origin" = 'extracted' and "questId" is not null and ($1::int[] is null or "questId" = any($1))`,
       [questIds],
     ),
-    query<{ id: number; build: string }>(
-      `select c."id", c."build" from ${tableOf(game, "contribution")} c
+    query<{ id: number; builds: string[] }>(
+      `select c."id", c."build" || c."otherBuilds" as "builds" from ${tableOf(game, "contribution")} c
         where c."id" in (select "contributionId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" is not null)
           and ($1::int[] is null or c."id" = any($1))`,
       [contributionIds],
@@ -510,7 +510,7 @@ async function lineClientFacts(game: Game, only?: CorpusLine[]): Promise<LineCli
   ]);
   return {
     extractedQuests: new Set(quests.map((row) => row.questId)),
-    contributionBuilds: new Map(contributions.map((row) => [row.id, row.build])),
+    contributionBuilds: new Map(contributions.map((row) => [row.id, row.builds])),
     sentFrom: new Map(sent.map((row) => [row.subject, row.versions])),
   };
 }

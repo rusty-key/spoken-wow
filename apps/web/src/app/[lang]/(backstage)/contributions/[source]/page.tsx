@@ -384,18 +384,19 @@ export default async function Page({
     roster,
   );
   const anyBuild = contributions
-    .filter((row) => sentFrom(clientsOf(row), client))
+    .map((row) => ({ ...row, clients: clientsOf(row) }))
+    .filter((row) => sentFrom(row.clients, client))
     .filter((row) => matchesStage(questFor(row), stage))
     .filter((row) => matchesSearch({ text: row.text, npc: npcs[row.id], quest: questFor(row) }, q, searchIn));
   // Read before the build narrows the rows, or picking one would empty the dropdown of the others.
   // From whatever the switch shows, so a build only corrections came from can still be picked.
   const sentClients = [
-    ...(show === "corrections" ? [] : anyBuild.map(clientsOf)),
-    ...(show === "lines" ? [] : anyBuildCorrections.map((row) => row.clients)),
-  ].flat();
+    ...(show === "corrections" ? [] : anyBuild),
+    ...(show === "lines" ? [] : anyBuildCorrections),
+  ].flatMap((row) => row.clients);
   // A row can also be from clients the client filter leaves out, whose builds do not belong under it.
   const builds = buildOptions(sentClients.filter(({ family }) => matchesClient(family, client)));
-  const filtered = anyBuild.filter((row) => matchesBuild(clientsOf(row), build));
+  const filtered = anyBuild.filter((row) => matchesBuild(row.clients, build));
 
   // Counted after the other filters, so each tab's count matches what it shows.
   const hasSpeaker = await momentHasSpeaker(game, filtered);
@@ -475,7 +476,7 @@ export default async function Page({
     key: row.key,
     locale: row.locale,
     pack: packHeard(row),
-    clients: clientsOf(row),
+    clients: row.clients,
     count: row.count,
     text: row.text,
     status: row.status,

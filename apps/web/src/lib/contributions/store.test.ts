@@ -126,8 +126,9 @@ describe("createContribution", () => {
     for (const build of ["2.5.6/70006", "1.60.1/70790", "2.5.6/70006", "1.60.1/70790", "1.60.1/70938", "?/?", "made up"]) {
       await createContribution("classic", submission({ build }));
     }
+    await createContribution("classic", submission({ build: "1.15.9/1", meta: { npc: "12345 X", from: "wowhead" } }));
     const [row] = ours(await listContributions("classic", "new"));
-    expect(row).toMatchObject({ count: 7, build: "2.5.6/70006", otherBuilds: ["1.60.1/70790", "1.60.1/70938"] });
+    expect(row).toMatchObject({ count: 8, build: "2.5.6/70006", otherBuilds: ["1.60.1/70790", "1.60.1/70938"] });
   });
 
   it("bumps the count when the same text arrives again", async () => {

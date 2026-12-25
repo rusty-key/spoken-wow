@@ -24,8 +24,8 @@ import { baseLineId, lineClientSubject } from "@/lib/contributions/naming";
 export type LineClientFacts = {
   /** Every quest id the Classic extract has a row for, in any language. */
   extractedQuests: ReadonlySet<number>;
-  /** Each contribution's `build`, by contribution id. */
-  contributionBuilds: ReadonlyMap<number, string>;
+  /** By contribution id. */
+  contributionBuilds: ReadonlyMap<number, readonly string[]>;
   /** The client versions players sent each quest or greeting from, by subjectOfLine. */
   sentFrom: ReadonlyMap<string, readonly string[]>;
 };
@@ -37,7 +37,7 @@ export function subjectOfLine({ questId, lineId }: Pick<CorpusLine, "lineId" | "
 function clientsOf(line: CorpusLine, facts: LineClientFacts): ClientFamily[] {
   const { questId, contributionId } = line;
   const found = new Set<ClientFamily>();
-  const add = (build: string | undefined) => {
+  const add = (build: string) => {
     const client = clientOf(build);
     if (client.version !== null) found.add(client.family);
   };
@@ -45,7 +45,9 @@ function clientsOf(line: CorpusLine, facts: LineClientFacts): ClientFamily[] {
   if (extracted) for (const family of EXTRACT_FAMILIES) found.add(family);
   for (const version of facts.sentFrom.get(subjectOfLine(line)) ?? []) add(version);
   // A quest's own reports outrank its speaker's: the Wowhead import calls every page Forever's.
-  if (contributionId != null && (questId === null || found.size === 0)) add(facts.contributionBuilds.get(contributionId));
+  if (contributionId != null && (questId === null || found.size === 0)) {
+    for (const build of facts.contributionBuilds.get(contributionId) ?? []) add(build);
+  }
   return CLIENT_FAMILIES.filter((family) => found.has(family));
 }
 

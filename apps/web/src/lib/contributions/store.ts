@@ -83,7 +83,8 @@ export function observationMeta(
   return meta;
 }
 
-const observed = (row: Contribution) => ({ meta: observationMeta(row), build: row.build });
+const observed = (row: Contribution) =>
+  [row.build, ...row.otherBuilds].map((build) => ({ meta: observationMeta(row), build }));
 
 /** Never throws: the NPC is on the contribution by now, and an error would read as a refusal. */
 async function recordNamedNpcs(game: Game, named: Pick<Submission, "meta" | "build">[]): Promise<void> {
@@ -117,7 +118,7 @@ export async function setContributionNpc(
   );
   const row = rows[0];
   if (!row) return null;
-  await recordNamedNpcs(game, [observed(row)]);
+  await recordNamedNpcs(game, observed(row));
   // The kind as stored, not as asked: the update keeps an envelope's own kind over the answer's.
   await recordActivity({
     kind: "contribution.edited",
@@ -186,7 +187,7 @@ export async function setContributionNpcKind(
   );
   const row = rows[0];
   if (!row) return false;
-  await recordNamedNpcs(game, [observed(row)]);
+  await recordNamedNpcs(game, observed(row));
   await recordActivity({
     kind: "contribution.edited",
     lang: isLang(row.locale) ? row.locale : null,
@@ -268,6 +269,8 @@ function roundsByDedup(submissions: readonly Submission[]): Submission[][] {
 
 /** The resend's build, once each. Intake is public, so only one shaped like a client's is kept. */
 const ADD_BUILD = `case when excluded."build" ~ '^\\d{1,2}(\\.\\d{1,3}){2}/(\\d{1,10}|\\?)$'
+                               -- The import says Forever whatever page it read.
+                               and coalesce(excluded."meta"->>'from', '') <> 'wowhead'
                                and excluded."build" <> all("contribution"."otherBuilds" || "contribution"."build")
                               then "contribution"."otherBuilds" || excluded."build"
                               else "contribution"."otherBuilds" end`;

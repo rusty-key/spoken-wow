@@ -83,7 +83,6 @@ export type ContributionRow = Pick<
   Contribution,
   "id" | "source" | "key" | "locale" | "count" | "text" | "status" | "createdAt" | "body"
 > & {
-  /** The game clients the text was sent from. */
   clients: ClientSummary[];
   /** The voice packs' language when it is not the client's (triage.ts packHeard), else null. */
   pack: string | null;
