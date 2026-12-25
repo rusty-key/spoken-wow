@@ -34,7 +34,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 
 - Python 3.10+ — the pipeline
 - Node 24 and pnpm — **only** to run the web explorer locally
-- Docker — the vmangos MySQL when refreshing the corpus, and the explorer's Postgres
+- OrbStack `ubuntu` — the vmangos MariaDB when refreshing the corpus, and the explorer's Postgres
 
 ## Installation
 
@@ -65,7 +65,7 @@ column it didn't previously capture.
 
 ```bash
 pip install -r requirements-extract.txt   # adds pandas, numpy, PyMySQL
-docker compose up -d mysql                # the vmangos world DB
+orb -m ubuntu sudo systemctl enable --now mariadb   # the vmangos world DB, in OrbStack
 python cli-main.py init-db                # download and import the vmangos dump
 DATABASE_URL=… python cli-main.py extract # into Postgres, as import-corpus would take it
 make quests-export-corpus                 # then the committed file, from the database
@@ -117,6 +117,27 @@ SoundKitEntry tables; `make npc-sounds` rebuilds it. A shopkeeper has a row of i
 greeting holds the plain greetings and the shop lines together. A row's `voice` is the voice that
 reads it, where `apps/web/src/lib/npc/display-voices.json` names one; the rows without one are the
 named NPCs' own sets and the Skybourne ones. A file missing from the list plays the game's voice.
+
+Our text for those clips lives in two tables (migration 0160). `npc_bark_set` is the game's sets
+as `npc-sounds.json` lists them, each with the NPC type that reads it; a set with no type whose
+files all belong to one typed set takes that set's type, or muting the typed set would silence
+its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
+by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
+an NPC, so it has no speakers.
+
+```bash
+make quests-import-barks TRANSCRIPTS=~/.cache/npc-greetings/transcripts-enUS.json
+make quests-import-npc-types    # needs the vmangos MySQL
+```
+
+The transcript is each clip's text by file id, made locally from the game's audio; the audio
+never enters the repo or the database. `import-barks` reruns safely: unchanged text is skipped, a
+changed transcript becomes a new version, and an edited bark is never replaced.
+`import-npc-types` gives every one-body creature of the world database that `npc` lacks its type
+from its displays, as provenance `display`, and never changes a row that exists: the vendors,
+guards and trainers with no lines greet the player too. It also writes `npc_bark_creature`, the
+voice set each creature's displays name in Forever's tables: a bark plays only for a creature
+whose own set is muted, since most named NPCs have a voice of their own that never is.
 
 ## Usage
 
