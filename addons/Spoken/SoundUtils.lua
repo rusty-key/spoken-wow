@@ -167,7 +167,8 @@ function SoundUtils:PlayCue(channel)
 end
 
 --- Whether a pack's file is in its own folder: Spoken Manager can keep a pack's voice files outside
---- AddOns, and the pack's .toc says the same either way. Call with sound on, as for TestSound.
+--- AddOns, and the pack's .toc says the same either way. With sound off
+--- this is always false.
 ---@param folder string
 ---@param file string
 ---@return boolean

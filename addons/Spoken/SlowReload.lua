@@ -1,11 +1,9 @@
 setfenv(1, SpokenEnv)
 
 -- The client appears to look through every file under Interface\AddOns on /reload, switched-off
--- addons included, so large voice packs can freeze it for half a minute. An addon cannot count files,
--- so this times the reload and reads each pack's count off its .toc.
+-- addons included. An addon cannot count files, so each pack's .toc carries its count.
 SlowReload = {
-    -- Seconds.
-    SLOW = 2,
+    SLOW = 2, -- seconds
     -- Seconds. Longer than this, the computer's clock was changed.
     LONGEST = 600,
     -- With fewer voice files than this in all, something else is slow.
@@ -24,7 +22,6 @@ local function Saved()
     return global.SlowReload
 end
 
---- Seconds the reload took, or nil where the saved time cannot be trusted.
 function SlowReload:Elapsed(leftAt)
     if type(leftAt) ~= "number" then return nil end
     local elapsed = loadedAt - leftAt
@@ -32,7 +29,7 @@ function SlowReload:Elapsed(leftAt)
     return elapsed
 end
 
---- Most files first, and the total. A pack built before the count was written is left out.
+--- A pack built before the count was written is left out.
 function SlowReload:Packs()
     local packs, total = {}, 0
     for i, folder, count in Spoken:EnumerateAddonsWithKey("X-Spoken-Files") do
@@ -55,26 +52,22 @@ function SlowReload:Message(packs)
     for i = 1, math.min(self.NAMED, #packs) do
         local files = packs[i].files
         lines[i] = format(L.SLOW_RELOAD_PACK_FMT, Addon:Title(packs[i].folder),
-            BreakUpLargeNumbers and BreakUpLargeNumbers(files) or tostring(files))
+            BreakUpLargeNumbers and BreakUpLargeNumbers(files) or files)
     end
     return format(L.SLOW_RELOAD_FMT, self.SLOW, table.concat(lines, "\n"))
 end
 
 function SlowReload:Warn()
+    if InCombatLockdown and InCombatLockdown() then
+        SpokenLayout.AfterCombat(function() self:Warn() end)
+        return
+    end
     -- With sound off no file plays, so files kept outside AddOns cannot be told from the rest.
     if SoundUtils:WhyInaudible("Master") then return end
     local packs, total = self:Packs()
     if total < self.FEWEST_FILES then return end
     Saved().told = true
     SpokenLayout.Confirm(self:Message(packs), L.SLOW_RELOAD_HIDE, OKAY, function() Saved().hide = true end)
-end
-
-function SlowReload:WarnOutOfCombat()
-    if InCombatLockdown and InCombatLockdown() then
-        SpokenLayout.AfterCombat(function() SlowReload:WarnOutOfCombat() end)
-        return
-    end
-    self:Warn()
 end
 
 function SlowReload:Entered(isLogin, isReload)
@@ -88,7 +81,7 @@ function SlowReload:Entered(isLogin, isReload)
     if not elapsed then return end
     saved.slow = elapsed > self.SLOW and (saved.slow or 0) + 1 or 0
     if saved.slow < 2 or saved.told or saved.hide then return end
-    C_Timer.After(self.DELAY, function() SlowReload:WarnOutOfCombat() end)
+    C_Timer.After(self.DELAY, function() self:Warn() end)
 end
 
 local events = CreateFrame("Frame")

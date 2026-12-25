@@ -1,6 +1,5 @@
-// Writes into a built pack's .toc how many audio files it holds, and the path of the first. An addon
-// cannot list a folder: this is how addons/Spoken/SlowReload.lua knows which packs are large and, by
-// playing that one file, whether the pack's audio is in AddOns at all.
+// An addon cannot list a folder, so a built pack's .toc says how many audio files it holds, and names
+// one for addons/Spoken/SlowReload.lua to play, to learn whether the pack's audio is in AddOns.
 // pipelines/quests/tts_cli/build.py must write the same two keys.
 //
 //   node scripts/lib/pack-files.mjs <the pack's folder>
@@ -10,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { listFiles } from "../manager/manifest.mjs";
 
-/** `toc` with the count of the audio among `files`, "/" paths in the pack. */
+/** `files` are "/" paths in the pack. */
 export function withPackFiles(toc, files) {
   const audio = files.filter((path) => /\.(ogg|mp3)$/i.test(path)).sort();
   const lines = toc.split("\n").filter((line) => !/^## X-Spoken-(Files|FirstFile):/.test(line));

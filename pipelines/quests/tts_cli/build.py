@@ -497,12 +497,12 @@ def write_lua_table(path: str, module_name: str, table_name: str, data,
 def file_count_keys(module_dir: str) -> list:
     """The same two keys scripts/lib/pack-files.mjs must write, which Spoken reads to find large
     packs. Each sentence piece counts: the client's cost is per file."""
-    audio = sorted(os.path.relpath(os.path.join(folder, name), module_dir).replace(os.sep, "/")
+    audio = sorted(os.path.relpath(os.path.join(folder, name), module_dir)
                    for folder, _, names in os.walk(module_dir)
                    for name in names if name.lower().endswith(AUDIO_EXTENSIONS))
     if not audio:
         return []
-    return [("X-Spoken-Files", str(len(audio))), ("X-Spoken-FirstFile", audio[0].replace("/", "\\"))]
+    return [("X-Spoken-Files", str(len(audio))), ("X-Spoken-FirstFile", audio[0].replace(os.sep, "\\"))]
 
 
 def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
