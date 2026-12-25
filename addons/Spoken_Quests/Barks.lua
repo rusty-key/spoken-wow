@@ -374,6 +374,20 @@ function Barks:Setup()
         return
     end
     self.ready = true
+    if Spoken.SuggestOption then
+        Spoken:SuggestOption("barks", {
+            title = L.OPT_BARKS,
+            text = L.BARKS_OFFER_TEXT,
+            accept = L.BARKS_OFFER_ACCEPT,
+            decline = L.BARKS_OFFER_DECLINE,
+            isAvailable = function() return Barks:IsAvailable() and Addon:IsPartOn("gossip") end,
+            isOn = function() return Addon.db.profile.Audio.Barks == true end,
+            set = function(on)
+                Addon.db.profile.Audio.Barks = on
+                Barks:Apply()
+            end,
+        })
+    end
     for _, source in ipairs(Sources()) do
         source:AddGate(function()
             if GreetingFirst:IsOn() and Barks:IsWaiting() then
