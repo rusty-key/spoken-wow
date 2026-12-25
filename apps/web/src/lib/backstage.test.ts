@@ -10,7 +10,7 @@ vi.mock("@/lib/grants/store", () => ({
   viewerOf: async (s: typeof session) => (s ? { role: s.user.role, grants } : null),
 }));
 // A request with no team in its address: the core team's.
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-spoken-rest": "/frFR/quests?q=wolf" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
@@ -48,7 +48,7 @@ describe("backstageDenied", () => {
 
 describe("requireBackstage", () => {
   it("sends somebody signed out to sign in, and a member to their profile", async () => {
-    await expect(requireBackstage("enUS")).rejects.toThrow("redirect /login");
+    await expect(requireBackstage("enUS")).rejects.toThrow("redirect /login?next=%2Fquests%3Fq%3Dwolf");
     session = { user: { id: "u", role: "member" } };
     await expect(requireBackstage("enUS")).rejects.toThrow("redirect /profile");
     grants = [{ lang: "enUS", capability: "edit" }];

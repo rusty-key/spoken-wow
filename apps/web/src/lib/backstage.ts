@@ -10,7 +10,7 @@ import { redirect } from "next/navigation";
 
 import { viewerOf } from "@/lib/grants/store";
 import { localeHref, type Lang } from "@/lib/lang";
-import { pagePlace, requireSeenTeam } from "@/lib/lang-server";
+import { pagePlace, redirectToSignIn, requireSeenTeam } from "@/lib/lang-server";
 import { seesBackstage } from "@/lib/permissions";
 import { currentSession } from "@/lib/session";
 
@@ -21,7 +21,7 @@ import { currentSession } from "@/lib/session";
 export async function requireBackstage(lang: Lang): Promise<void> {
   const place = await pagePlace(lang);
   const session = await currentSession();
-  if (!session) redirect(localeHref(place, "/login"));
+  if (!session) await redirectToSignIn(place);
   if (!seesBackstage(await viewerOf(session))) redirect(localeHref(place, "/profile"));
   await requireSeenTeam(lang);
 }

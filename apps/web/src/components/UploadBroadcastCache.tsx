@@ -10,11 +10,12 @@
  * The language is asked for rather than guessed: nothing in the file says which it is, only
  * the folder it came from.
  */
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useFileDrop } from "@/components/useFileDrop";
+import { useSignInHref } from "@/components/useSignInHref";
 import type { RecordedTexts } from "@/lib/broadcast/store";
 import { parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
@@ -47,6 +48,7 @@ function merge(caches: { build: number; texts: CachedBroadcastText[] }[]): Loade
 
 export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boolean; lang: Lang }) {
   const t = useUiText().contribute;
+  const loginHref = useSignInHref();
   const [locale, setLocale] = useState<Lang>(isClientLang(lang) ? lang : BASE_LANG);
   const [game, setGame] = useState<Game>(DEFAULT_GAME);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -59,7 +61,7 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
   if (!signedIn) {
     return (
       <p className="text-sm">
-        <Link href="/login" className="underline">
+        <Link href={loginHref} className="underline">
           Sign in
         </Link>{" "}
         to send a cache.
