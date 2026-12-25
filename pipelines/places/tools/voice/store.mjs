@@ -18,9 +18,10 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import { plainTeamSql, releaseClipsSql, releaseTeamId, releaseTeamSql } from "../../../lib/release-team.mjs";
+import { DEFAULT_GAME, tableOf } from "../../../lib/games.mjs";
+import { plainTeamSql, releaseClipsSql, releaseGame, releaseTeamId, releaseTeamSql } from "../../../lib/release-team.mjs";
 import { BASE_LOCALE, CODES } from "../lib/locales.mjs";
-import { ROOT } from "../lib/loredata.mjs";
+import { readLines, ROOT } from "../lib/loredata.mjs";
 import * as db from "./db.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -156,11 +157,27 @@ async function loadFromDatabase() {
   return manifest;
 }
 
+/**
+ * Every place the pack may voice, in readLines' shape. Classic's are the committed lore the addon
+ * carries; another game's are in its tables only.
+ */
+export async function loadPlaces() {
+  const game = db.isEnabled() ? await releaseGame(db.query) : DEFAULT_GAME;
+  if (game === DEFAULT_GAME) return readLines();
+  // Zones first, as readLines has them.
+  const { rows } = await db.query(
+    `select "mapID", "key", "kind", "name", "short", "full", "source" from ${tableOf(game, "lore_line")}
+      where "isCurrent" and "lang" = '${BASE_LOCALE}'
+      order by "kind" desc, "mapID", "key" collate "C"`,
+  );
+  return rows;
+}
+
 /** From the table, as the committed lore files can lag it. With no database those takes ship no words. */
 export async function loadCurrentLore() {
   if (!db.isEnabled()) return new Map();
   const { rows } = await db.query(
-    `select "lineId", "full" from "lore_line" where "isCurrent" and "lang" = '${LANG}'`,
+    `select "lineId", "full" from ${tableOf(await releaseGame(db.query), "lore_line")} where "isCurrent" and "lang" = '${LANG}'`,
   );
   return new Map(rows.map((row) => [row.lineId, row.full]));
 }

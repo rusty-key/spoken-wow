@@ -98,7 +98,7 @@ afterAll(async () => {
 
 async function contribution(key: string, text: string, meta: Record<string, string>): Promise<number> {
   const dedup = `accept-test-${Math.random().toString(36).slice(2)}`;
-  await createContribution({
+  await createContribution("classic", {
     source: "quests",
     key,
     locale: "enUS",
@@ -132,7 +132,7 @@ function gossipContribution(text: string, speakerId: number): Promise<number> {
 }
 
 async function speaker(id: number, race: string, gender: string | null, flavor: string | null = null): Promise<void> {
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature",
     npcId: id,
     npcName: "Test Speaker",
@@ -205,7 +205,7 @@ async function ignoresOf(lineId: string): Promise<{ lang: string | null; reason:
 describe("resolveContribution: quests accept", () => {
   it("refuses a kind-less contribution whose id has conflicting answers, until one is chosen", async () => {
     await speaker(npcId, "orc", "female", "standard");
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "gameobject",
       npcId,
       npcName: "Test Speaker",
@@ -224,12 +224,12 @@ describe("resolveContribution: quests accept", () => {
     });
     const id = await questContribution({ kind: "" });
 
-    const refused = await resolveContribution(id, "accepted", RESOLVER);
+    const refused = await resolveContribution("classic", id, "accepted", RESOLVER);
     expect(refused).toMatchObject({ ok: false, reason: "needs-speaker" });
     expect((refused as { message: string }).message).toMatch(/conflicting/);
 
-    expect(await setContributionNpcKind(id, "creature", RESOLVER)).toBe(true);
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect(await setContributionNpcKind("classic", id, "creature", RESOLVER)).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
     const speakers = (await lineIndex()).get(questLineId(questId, "accept"))!;
     expect(speakers[0]).toMatchObject({ race: "orc", contributionId: id });
   });
@@ -238,14 +238,14 @@ describe("resolveContribution: quests accept", () => {
     // A client guess can name any race the model table knows; the roster decides what is voiced.
     await speaker(npcId, "draenei", "female");
     const id = await questContribution();
-    const outcome = await resolveContribution(id, "accepted", RESOLVER);
+    const outcome = await resolveContribution("classic", id, "accepted", RESOLVER);
     expect(outcome).toMatchObject({ ok: false, reason: "needs-speaker" });
     expect((outcome as { message: string }).message).toMatch(/No voice reads draenei-female yet/);
   });
 
   it("refuses a quests contribution whose NPC has no resolved speaker", async () => {
     const id = await questContribution();
-    const outcome = await resolveContribution(id, "accepted", RESOLVER);
+    const outcome = await resolveContribution("classic", id, "accepted", RESOLVER);
     expect(outcome).toMatchObject({ ok: false, reason: "needs-speaker" });
 
     const { rows } = await asSystem.query(`select "status" from "contribution" where "id" = $1`, [id]);
@@ -256,7 +256,7 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "tauren", "male", "warrior");
 
     const id = await questContribution();
-    const outcome = await resolveContribution(id, "accepted", RESOLVER);
+    const outcome = await resolveContribution("classic", id, "accepted", RESOLVER);
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.contribution.status).toBe("accepted");
@@ -288,13 +288,13 @@ describe("resolveContribution: quests accept", () => {
     // Its speaker sits above the extract's own numbering, clear of any re-import.
     const [row] = await speakersOf(id);
     expect(row.ord).toBeGreaterThanOrEqual(1_000_000);
-    expect(await lineIsInExplorer(outcome.contribution)).toBe(true);
+    expect(await lineIsInExplorer("classic", outcome.contribution)).toBe(true);
   });
 
   it("voices a progress line like any other", async () => {
     await speaker(npcId, "orc", "female", "standard");
     const id = await questContribution({ event: "progress" });
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     expect(await linesFor(questLineId(questId, "progress"))).toEqual([
       { origin: "contributed", generatable: true, skipReason: null },
@@ -305,8 +305,8 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "orc", "female", "standard");
 
     const id = await questContribution();
-    await resolveContribution(id, "accepted", RESOLVER);
-    await resolveContribution(id, "accepted", RESOLVER);
+    await resolveContribution("classic", id, "accepted", RESOLVER);
+    await resolveContribution("classic", id, "accepted", RESOLVER);
 
     expect(await speakersOf(id)).toHaveLength(1);
     expect(await linesFor(questLineId(questId, "accept"))).toHaveLength(1);
@@ -316,10 +316,10 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "orc", "female", "standard");
 
     const id = await questContribution();
-    await resolveContribution(id, "accepted", RESOLVER);
+    await resolveContribution("classic", id, "accepted", RESOLVER);
 
-    expect(await resolveContribution(id, "new", RESOLVER, undefined, true)).toMatchObject({ ok: false, reason: "one-way" });
-    expect(await resolveContribution(id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await resolveContribution("classic", id, "new", RESOLVER, undefined, true)).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await resolveContribution("classic", id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
 
     const { rows } = await asSystem.query(`select "status" from "contribution" where "id" = $1`, [id]);
     expect(rows[0].status).toBe("accepted");
@@ -330,9 +330,9 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "orc", "female", "standard");
 
     const id = await questContribution();
-    await resolveContribution(id, "accepted", RESOLVER);
+    await resolveContribution("classic", id, "accepted", RESOLVER);
 
-    expect(await resolveContribution(id, "rejected", RESOLVER, undefined, true)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "rejected", RESOLVER, undefined, true)).toMatchObject({ ok: true });
     const { rows } = await asSystem.query(`select "status" from "contribution" where "id" = $1`, [id]);
     expect(rows[0].status).toBe("rejected");
     expect(await ignoresOf(questLineId(questId, "accept"))).toEqual([
@@ -353,7 +353,7 @@ describe("resolveContribution: quests accept", () => {
     );
     const second = await newTeamIn("deDE", false, "accept-second");
     try {
-      expect(await resolveContribution(id, "rejected", RESOLVER, undefined, true)).toMatchObject({ ok: true });
+      expect(await resolveContribution("classic", id, "rejected", RESOLVER, undefined, true)).toMatchObject({ ok: true });
       expect(await systemRows(`select "lang", "teamId" from "line_ignore" where "lineId" = $1`, [lineId])).toEqual([
         { lang: "deDE", teamId: null },
       ]);
@@ -370,12 +370,12 @@ describe("resolveContribution: quests accept", () => {
 
     // quest 33 accept is a real, committed corpus line (corpus.test.ts pins the same one).
     const id = await questContribution({ quest: "33", event: "accept", title: "Wolves Across the Border" });
-    const outcome = await resolveContribution(id, "accepted", RESOLVER);
+    const outcome = await resolveContribution("classic", id, "accepted", RESOLVER);
     expect(outcome.ok).toBe(true);
 
     expect(await speakersOf(id)).toEqual([{ lineId: "q:33:accept", ord: expect.any(Number) }]);
     expect((await linesFor("q:33:accept")).map((l) => l.origin)).not.toContain("contributed");
-    if (outcome.ok) expect(await lineIsInExplorer(outcome.contribution)).toBe(true);
+    if (outcome.ok) expect(await lineIsInExplorer("classic", outcome.contribution)).toBe(true);
   });
 
   it("the corpus wins on a collision with its own speaker: writes nothing", async () => {
@@ -386,7 +386,7 @@ describe("resolveContribution: quests accept", () => {
       { quest: "33", event: "accept", title: "Wolves Across the Border", kind: rows[0].npcType },
       rows[0].npcId,
     );
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
     expect(await speakersOf(id)).toHaveLength(0);
   });
 
@@ -395,7 +395,7 @@ describe("resolveContribution: quests accept", () => {
 
     // The corpus has q:166:complete:m and :f and no bare q:166:complete.
     const id = await questContribution({ quest: "166", event: "complete", title: "The Defias Brotherhood" });
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     // Its NPC speaks both sides, as the dump's speakers do.
     expect((await speakersOf(id)).map((row) => row.lineId).sort()).toEqual(["q:166:complete:f", "q:166:complete:m"]);
@@ -412,8 +412,8 @@ describe("resolveContribution: quests accept", () => {
     const first = await questContribution({}, npcId, "Bring me six wolf pelts, druid.");
     const second = await questContribution({}, secondNpcId, "Bring me six wolf pelts, mage.");
 
-    expect((await resolveContribution(first, "accepted", RESOLVER)).ok).toBe(true);
-    expect((await resolveContribution(second, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", first, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", second, "accepted", RESOLVER)).ok).toBe(true);
 
     expect(await linesFor(questLineId(questId, "accept"))).toHaveLength(1);
     expect(await speakersOf(second)).toEqual([{ lineId: questLineId(questId, "accept"), ord: expect.any(Number) }]);
@@ -429,7 +429,7 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "tauren", "male", "warrior");
     const text = "The winds carry word of you, stranger. Walk with the Earth Mother.";
     const id = await gossipContribution(text, npcId);
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     const hash = gossipHash(text, "tauren", "male");
     const group = (await lineIndex()).get(gossipLineId(hash));
@@ -441,7 +441,7 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "creature", null);
     const text = "The ground hums beneath your feet, stranger.";
     const id = await gossipContribution(text, npcId);
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     const { rows } = await asSystem.query(
       `select "lineId", "race", "gender", "voice" from "quest_line_speaker" where "contributionId" = $1`,
@@ -455,10 +455,10 @@ describe("resolveContribution: quests accept", () => {
   it("a second NPC of a generic type joins the narrator's line rather than minting another", async () => {
     const text = "Something stirs in the roots, stranger.";
     await speaker(npcId, "creature", null);
-    expect((await resolveContribution(await gossipContribution(text, npcId), "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", await gossipContribution(text, npcId), "accepted", RESOLVER)).ok).toBe(true);
     await speaker(npcId + 1, "creature", null);
     const second = await gossipContribution(text, npcId + 1);
-    expect((await resolveContribution(second, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", second, "accepted", RESOLVER)).ok).toBe(true);
 
     expect((await speakersOf(second)).map((s) => s.lineId)).toEqual([gossipLineId(gossipHash(text, "narrator", "male"))]);
   });
@@ -472,7 +472,7 @@ describe("resolveContribution: quests accept", () => {
       await speaker(npcId, type, null);
       const text = "Creak. The old wood remembers you.";
       const id = await gossipContribution(text, npcId);
-      expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+      expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
       const { rows } = await asSystem.query(
         `select "lineId", "race", "gender", "voice" from "quest_line_speaker" where "contributionId" = $1`,
         [id],
@@ -491,13 +491,13 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "tauren", "male", "warrior");
     const text = "The plains remember every hoofbeat, stranger.";
     const first = await gossipContribution(text, npcId);
-    expect((await resolveContribution(first, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", first, "accepted", RESOLVER)).ok).toBe(true);
     // Its only speaker now speaks it in another voice's line, so the catalogue lists no plain row.
     await speaker(npcId, "tauren", "male", "elder");
 
     await speaker(npcId + 1, "tauren", "male", "warrior");
     const second = await gossipContribution(text, npcId + 1);
-    expect((await resolveContribution(second, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", second, "accepted", RESOLVER)).ok).toBe(true);
 
     const lineId = gossipLineId(gossipHash(text, "tauren", "male"));
     expect((await speakersOf(second)).map((s) => s.lineId)).toEqual([lineId]);
@@ -507,7 +507,7 @@ describe("resolveContribution: quests accept", () => {
     await speaker(npcId, "tauren", "male", "warrior");
     const template = "Well met, $N. The $R $c walks with the Earth Mother.";
     const id = await gossipContribution(template, npcId);
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     // Hashed on the template, as the extract hashes the world database's own.
     const lineId = gossipLineId(gossipHash(template, "tauren", "male"));
@@ -524,7 +524,7 @@ describe("resolveContribution: quests accept", () => {
     // an NPC the corpus does not have saying it.
     await speaker(npcId, "human", "male", "official");
     const id = await gossipContribution(GUARD_TEXT, npcId);
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     expect((await speakersOf(id)).map((s) => s.lineId)).toEqual([GUARD_LINE]);
     expect((await linesFor(GUARD_LINE)).map((l) => l.origin)).not.toContain("contributed");
@@ -540,7 +540,7 @@ describe("resolveContributions: a batch, side by side", () => {
     const first = await questContribution({}, npcId, "Bring me six wolf pelts, druid.");
     const second = await questContribution({}, npcId + 1, "Bring me six wolf pelts, mage.");
 
-    const outcomes = await resolveContributions([first, second], "accepted", RESOLVER);
+    const outcomes = await resolveContributions("classic", [first, second], "accepted", RESOLVER);
     expect([first, second].map((id) => (outcomes.get(id) as { ok: boolean }).ok)).toEqual([true, true]);
 
     expect(await linesFor(questLineId(questId, "accept"))).toHaveLength(1);
@@ -553,7 +553,7 @@ describe("resolveContributions: a batch, side by side", () => {
     const first = await questContribution({}, npcId, "Bring me six wolf pelts, druid.");
     const second = await questContribution({}, npcId, "Bring me six wolf pelts, mage.");
 
-    await resolveContributions([first, second], "accepted", RESOLVER);
+    await resolveContributions("classic", [first, second], "accepted", RESOLVER);
     expect([...(await speakersOf(first)), ...(await speakersOf(second))]).toHaveLength(1);
   });
 
@@ -564,7 +564,7 @@ describe("resolveContributions: a batch, side by side", () => {
     const first = await gossipContribution(text, npcId);
     const second = await gossipContribution(text, npcId + 1);
 
-    const outcomes = await resolveContributions([first, second], "accepted", RESOLVER);
+    const outcomes = await resolveContributions("classic", [first, second], "accepted", RESOLVER);
     expect([first, second].map((id) => (outcomes.get(id) as { ok: boolean }).ok)).toEqual([true, true]);
 
     const lineId = gossipLineId(gossipHash(text, "tauren", "male"));
@@ -579,7 +579,7 @@ describe("resolveContributions: a batch, side by side", () => {
     const complete = await questContribution({ event: "complete" }, npcId, "Well done, druid.");
 
     try {
-      const outcomes = await resolveContributions([accept, complete], "accepted", RESOLVER);
+      const outcomes = await resolveContributions("classic", [accept, complete], "accepted", RESOLVER);
       expect(outcomes.get(accept)).toMatchObject({ ok: true });
       expect(outcomes.get(complete)).toMatchObject({ ok: true });
     } finally {
@@ -624,7 +624,7 @@ describe("resolveContributions: a batch, side by side", () => {
     const good = await questContribution({}, npcId);
     const unresolved = await questContribution({ event: "complete" }, npcId + 2);
 
-    const outcomes = await resolveContributions([good, unresolved], "accepted", RESOLVER);
+    const outcomes = await resolveContributions("classic", [good, unresolved], "accepted", RESOLVER);
     expect(outcomes.get(good)).toMatchObject({ ok: true });
     expect(outcomes.get(unresolved)).toMatchObject({ ok: false, reason: "needs-speaker" });
   });
@@ -650,7 +650,7 @@ describe("resolveContribution: a translation", () => {
     meta: Record<string, string> = { title: "Liberado de la colmena", kind: "creature", npc: "7880 Ginro" },
   ): Promise<number> {
     const dedup = `accept-test-${Math.random().toString(36).slice(2)}`;
-    await createContribution({
+    await createContribution("classic", {
       source: "quests",
       key: `${quest}:${event}`,
       locale: LOCALE,
@@ -684,7 +684,7 @@ describe("resolveContribution: a translation", () => {
     if (existing.length) return;
 
     const id = await translation("4265", "complete", "Bem-vindo de volta, $N.");
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     const { rows } = await asSystem.query<{ variant: number }>(
       `select "variant" from "quest_line" where "lineId" = 'q:4265:complete' and "lang" = $1`,
@@ -696,7 +696,7 @@ describe("resolveContribution: a translation", () => {
   /** This test's own English line for questId's accept, spoken by npcId, as an English accept writes it. */
   async function englishLine(): Promise<void> {
     await speaker(npcId, "tauren", "male", "warrior");
-    expect((await resolveContribution(await questContribution(), "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", await questContribution(), "accepted", RESOLVER)).ok).toBe(true);
   }
 
   async function nameIn(kind: string, entityId: number): Promise<{ name: string; origin: string }[]> {
@@ -716,10 +716,10 @@ describe("resolveContribution: a translation", () => {
     });
     // Ginro is not who English has speaking it: accepting makes him one more speaker, so he needs an answer.
     const other = await translation(String(questId), "accept", "Traga-me seis peles de lobo, $N.");
-    const rows = async () => (await listContributions("new", LOCALE)).filter((row) => row.id === same || row.id === other);
-    expect(await momentHasSpeaker(await rows())).toEqual(new Set());
+    const rows = async () => (await listContributions("classic", "new", LOCALE)).filter((row) => row.id === same || row.id === other);
+    expect(await momentHasSpeaker("classic", await rows())).toEqual(new Set());
     await englishLine();
-    expect(await momentHasSpeaker(await rows())).toEqual(new Set([same]));
+    expect(await momentHasSpeaker("classic", await rows())).toEqual(new Set([same]));
   });
 
   it("names the quest and the NPC in the language, as the client showed them", async () => {
@@ -729,7 +729,7 @@ describe("resolveContribution: a translation", () => {
       kind: "creature",
       npc: `${npcId} Orador de Teste`,
     });
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     // Not 'edited': an import that finds the game's own name must be free to promote over it.
     expect(await nameIn("quest", questId)).toEqual([{ name: "Uma Missão de Teste", origin: "contributed" }]);
@@ -748,8 +748,8 @@ describe("resolveContribution: a translation", () => {
       kind: "creature",
       npc: `${npcId} O Segundo Nome`,
     });
-    expect((await resolveContribution(first, "accepted", RESOLVER)).ok).toBe(true);
-    expect((await resolveContribution(second, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", first, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", second, "accepted", RESOLVER)).ok).toBe(true);
 
     expect(await nameIn("quest", questId)).toEqual([{ name: "O Primeiro Título", origin: "contributed" }]);
     expect(await nameIn("creature", npcId)).toEqual([{ name: "O Primeiro Nome", origin: "contributed" }]);
@@ -761,7 +761,7 @@ describe("resolveContribution: a translation", () => {
       title: "Uma Missão de Teste",
       npc: `${npcId} Orador de Teste`,
     });
-    expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+    expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
     expect(await nameIn("quest", questId)).toHaveLength(1);
     expect(await nameIn("creature", npcId)).toEqual([]);
@@ -790,7 +790,7 @@ describe("resolveContribution: a translation", () => {
     }
 
     async function accepted(id: number): Promise<Contribution> {
-      const outcome = await resolveContribution(id, "accepted", RESOLVER);
+      const outcome = await resolveContribution("classic", id, "accepted", RESOLVER);
       expect(outcome.ok).toBe(true);
       if (!outcome.ok) throw new Error("refused");
       return outcome.contribution;
@@ -819,7 +819,7 @@ describe("resolveContribution: a translation", () => {
         [contribution.id],
       );
       expect(speakers).toEqual([{ lineId: momentId(), lang: LOCALE, voice: "tauren-male-warrior" }]);
-      expect(await lineIsInExplorer(contribution)).toBe(true);
+      expect(await lineIsInExplorer("classic", contribution)).toBe(true);
     });
 
     it("lists it in the language and not in English", async () => {
@@ -842,7 +842,7 @@ describe("resolveContribution: a translation", () => {
     });
 
     it("refuses one whose speaker nobody has answered, and writes nothing", async () => {
-      const outcome = await resolveContribution(await native(), "accepted", RESOLVER);
+      const outcome = await resolveContribution("classic", await native(), "accepted", RESOLVER);
       expect(outcome).toMatchObject({ ok: false, reason: "needs-speaker" });
       expect(await rowsIn(LOCALE)).toEqual([]);
     });
@@ -854,7 +854,7 @@ describe("resolveContribution: a translation", () => {
 
       expect((await rowsIn(LOCALE)).map((row) => row.text)).toEqual([PORTUGUESE]);
       expect(await speakersOf(second.id)).toEqual([]);
-      expect(await lineIsInExplorer(second)).toBe(true);
+      expect(await lineIsInExplorer("classic", second)).toBe(true);
     });
 
     it("becomes the translation of the English line once English sends it", async () => {
@@ -880,7 +880,7 @@ describe("resolveContribution: a translation", () => {
       expect(await speakersOf(english.id)).toEqual([]);
       const listed = (await corpus(BASE_LANG)).lines.filter((line) => line.lineId === momentId());
       expect(listed).toEqual([expect.objectContaining({ npcId, voice: "tauren-male-warrior" })]);
-      expect(await lineIsInExplorer(english)).toBe(true);
+      expect(await lineIsInExplorer("classic", english)).toBe(true);
     });
 
     it("names the language's speaker in English, where English has a name for the NPC", async () => {
@@ -914,7 +914,7 @@ describe("resolveContribution: a translation", () => {
       const translated = await accepted(await native());
       expect(await speakersOf(translated.id)).toEqual([]);
 
-      expect(await resolveContribution(translated.id, "new", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
+      expect(await resolveContribution("classic", translated.id, "new", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
     });
 
     it("translates English that landed after the catalogue was read", async () => {
@@ -923,7 +923,7 @@ describe("resolveContribution: a translation", () => {
       await englishLine();
       const id = await native();
 
-      const outcome = await resolveContribution(id, "accepted", RESOLVER, before);
+      const outcome = await resolveContribution("classic", id, "accepted", RESOLVER, before);
       expect(outcome.ok).toBe(true);
       expect(await speakersOf(id)).toEqual([]);
       expect((await rowsIn(LOCALE)).map((row) => row.originalText)).toEqual(["Bring me six wolf pelts, druid."]);
@@ -971,7 +971,7 @@ describe("resolveContribution: a translation", () => {
     it("writes one line where English has two, translating the male one", async () => {
       await englishByPlayerGender();
       const id = await translation(String(questId), "accept", "Saudações.", { kind: "creature", npc: `${npcId} Orador` });
-      expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+      expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
       expect(await lines(LOCALE)).toEqual([
         { lineId: momentId(), playerGender: null, fileName: questFileName(questId, "accept"), originalText: "Well met, $glad:lass;." },
@@ -983,7 +983,7 @@ describe("resolveContribution: a translation", () => {
     it("writes two lines where its own text branches on the player's gender, though English has one", async () => {
       await englishLine();
       const id = await translation(String(questId), "accept", "Saudações, $gsenhor:senhora;.", { kind: "creature", npc: `${npcId} Orador` });
-      expect((await resolveContribution(id, "accepted", RESOLVER)).ok).toBe(true);
+      expect((await resolveContribution("classic", id, "accepted", RESOLVER)).ok).toBe(true);
 
       const file = questFileName(questId, "accept");
       expect(await lines(LOCALE)).toEqual([
@@ -1035,7 +1035,7 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
 
   async function greeting(lang: string, text: string, speakerId = npcId, name = "Test Speaker"): Promise<number> {
     const dedup = `accept-test-${Math.random().toString(36).slice(2)}`;
-    await createContribution({
+    await createContribution("classic", {
       source: "quests",
       key: `npc:${speakerId}`,
       locale: lang,
@@ -1056,7 +1056,7 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
   }
 
   async function accepted(id: number): Promise<Contribution> {
-    const outcome = await resolveContribution(id, "accepted", RESOLVER);
+    const outcome = await resolveContribution("classic", id, "accepted", RESOLVER);
     if (!outcome.ok) throw new Error(JSON.stringify(outcome));
     return outcome.contribution;
   }
@@ -1115,7 +1115,7 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
     ]);
     expect(await speakersOf(portuguese.id)).toEqual([]);
     expect(await linesSpeaking(bt)).toEqual([lineId]);
-    expect(await lineIsInExplorer(portuguese)).toBe(true);
+    expect(await lineIsInExplorer("classic", portuguese)).toBe(true);
   });
 
   it("translates English's two player-gender lines as one, its own text having no $g", async () => {
@@ -1209,8 +1209,8 @@ describe("resolveContribution: a greeting in any language", { timeout: 20_000 },
     // Found again by its words: the same line, nothing written twice.
     const again = await accepted(await greeting(LOCALE, `  ${PORTUGUESE.toUpperCase()} `));
     expect(await speakersOf(again.id)).toEqual([]);
-    expect(await lineIsInExplorer(contribution)).toBe(true);
-    expect(await lineIsInExplorer(again)).toBe(true);
+    expect(await lineIsInExplorer("classic", contribution)).toBe(true);
+    expect(await lineIsInExplorer("classic", again)).toBe(true);
   });
 
   it("re-accepting changes nothing", async () => {
@@ -1317,7 +1317,7 @@ describe("resolveContribution: a readables contribution, in any language", () =>
   /** A readables contribution as the addon files one: keyed on the checksum, naming no page. */
   async function readablesRow(over: { locale: string; text: string; meta: Record<string, string> }): Promise<number> {
     const dedup = `accept-test-${Math.random().toString(36).slice(2)}`;
-    await createContribution({
+    await createContribution("classic", {
       source: "readables",
       key: dedup,
       locale: over.locale,
@@ -1391,8 +1391,8 @@ describe("resolveContribution: a readables contribution, in any language", () =>
 
   it("writes a translation of a page found by another language's words, naming its owner", async () => {
     const id = await readablesRow({ locale: "esES", text: `Palabras esMX uno ${base}.`, meta: { book: "Libro", number: "1" } });
-    expect(await lineIsInExplorer({ ...(await row(id)), status: "accepted" })).toBe(false);
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await lineIsInExplorer("classic", { ...(await row(id)), status: "accepted" })).toBe(false);
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await textOf(`b:${base}`, "esES")).toEqual({ text: `Palabras esMX uno ${base}.`, origin: "contributed", title: "Libro" });
     const { rows: names } = await asSystem.query(
       `select "name", "origin" from "entity_name" where "kind" = 'gameobject' and "entityId" = $1 and "lang" = 'esES' and "isCurrent"`,
@@ -1400,39 +1400,39 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     );
     // Not 'edited': an import that finds the game's own name must be free to promote over it.
     expect(names).toEqual([{ name: "Libro", origin: "contributed" }]);
-    expect(await lineIsInExplorer(await row(id))).toBe(true);
+    expect(await lineIsInExplorer("classic", await row(id))).toBe(true);
   });
 
   it("writes a correction as a new version", async () => {
     await textRow(`b:${base}`, "esES", "Viejo texto.");
     const id = await readablesRow({ locale: "esES", text: `Palabras esMX uno ${base}.`, meta: { book: "Libro", number: "1" } });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await versionsOf(`b:${base}`, "esES")).toEqual([
       { version: 2, isCurrent: true, text: `Palabras esMX uno ${base}.` },
       { version: 1, isCurrent: false, text: "Viejo texto." },
     ]);
-    expect(await lineIsInExplorer(await row(id))).toBe(true);
+    expect(await lineIsInExplorer("classic", await row(id))).toBe(true);
     // A correction is written too, so it is as one-way as a first version.
-    expect(await resolveContribution(id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await resolveContribution("classic", id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
   });
 
   it("counts an accepted readables correction as in the explorer", async () => {
     await textRow(`b:${base}`, "esES", "Viejo texto.");
     const id = await readablesRow({ locale: "esES", text: `Words one ${base}.`, meta: { book: "Libro", number: "1" } });
-    expect(await acceptCorrection(id, RESOLVER)).toMatchObject({ ok: true });
-    expect(await lineIsInExplorer(await row(id))).toBe(true);
+    expect(await acceptCorrection("classic", id, RESOLVER)).toMatchObject({ ok: true });
+    expect(await lineIsInExplorer("classic", await row(id))).toBe(true);
   });
 
   it("writes the page a moderator named, and is one-way once written", async () => {
     const id = await readablesRow({ locale: "ptBR", text: "Olá, $N. Esta é a página.", meta: { book: "Livro de Teste", number: "1" } });
-    await setContributionMatch(id, { lineId: `b:${base + 1}` }, RESOLVER);
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    await setContributionMatch("classic", id, { lineId: `b:${base + 1}` }, RESOLVER);
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await textOf(`b:${base + 1}`, "ptBR")).toEqual({
       text: "Olá, $N. Esta é a página.", origin: "contributed", title: "Livro de Teste",
     });
-    expect(await resolveContribution(id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
+    expect(await resolveContribution("classic", id, "rejected", RESOLVER)).toMatchObject({ ok: false, reason: "one-way" });
     // The match under a written page cannot move either.
-    expect(await setContributionMatch(id, null, RESOLVER)).toBeNull();
+    expect(await setContributionMatch("classic", id, null, RESOLVER)).toBeNull();
     expect((await row(id)).matchLineId).toBe(`b:${base + 1}`);
   });
 
@@ -1440,8 +1440,8 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     const title = `Instrucciones ${base}`;
     const first = await readablesRow({ locale: "esES", text: `Uno ${base}.`, meta: { book: title, number: "1" } });
     const third = await readablesRow({ locale: "esES", text: `Tres ${base}.`, meta: { book: title, number: "3" } });
-    expect(await resolveContribution(first, "accepted", RESOLVER)).toMatchObject({ ok: true });
-    expect(await resolveContribution(third, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", first, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", third, "accepted", RESOLVER)).toMatchObject({ ok: true });
     const pages = await pagesTitled(title, "esES");
     expect(pages).toHaveLength(2);
     expect(new Set(pages.map((p) => p.bookId)).size).toBe(1);
@@ -1468,7 +1468,7 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     try {
       await blocker.query("begin");
       await blocker.query(`lock table "book_page" in share mode`);
-      const resolving = Promise.all([resolveContribution(a, "accepted", RESOLVER), resolveContribution(b, "accepted", RESOLVER)]);
+      const resolving = Promise.all([resolveContribution("classic", a, "accepted", RESOLVER), resolveContribution("classic", b, "accepted", RESOLVER)]);
       await bothWaiting();
       await blocker.query("commit");
       outcomes = await resolving;
@@ -1483,7 +1483,7 @@ describe("resolveContribution: a readables contribution, in any language", () =>
 
   it("keeps a page's own title when an English correction names no book", async () => {
     const id = await readablesRow({ locale: "enUS", text: `New words one ${base}.`, meta: { number: "1", object: String(base) } });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await textOf(`b:${base}`, "enUS")).toEqual({
       text: `New words one ${base}.`, origin: "edited", title: `A Test Tome ${base}`,
     });
@@ -1497,16 +1497,16 @@ describe("resolveContribution: a readables contribution, in any language", () =>
       `update "contribution" set "status" = 'accepted', "matchLineId" = $2 where "id" = any($1::int[])`,
       [[english, translated, lacking], `b:${base}`],
     );
-    expect(await lineIsInExplorer(await row(english))).toBe(true);
-    expect(await lineIsInExplorer(await row(translated))).toBe(true);
-    expect(await lineIsInExplorer(await row(lacking))).toBe(false);
+    expect(await lineIsInExplorer("classic", await row(english))).toBe(true);
+    expect(await lineIsInExplorer("classic", await row(translated))).toBe(true);
+    expect(await lineIsInExplorer("classic", await row(lacking))).toBe(false);
   });
 
   it("refuses a row whose match changed since the moderator saw it", async () => {
     const id = await readablesRow({ locale: "esES", text: `Palabras esMX uno ${base}.`, meta: { book: "Libro", number: "1" } });
     const seen = { kind: "translation", lineId: `b:${base}`, via: "text" } as const;
     await textRow(`b:${base}`, "esES", "Otro texto.");
-    expect(await resolveContribution(id, "accepted", RESOLVER, undefined, false, seen)).toMatchObject({
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER, undefined, false, seen)).toMatchObject({
       ok: false, reason: "changed",
     });
     expect(await versionsOf(`b:${base}`, "esES")).toHaveLength(1);
@@ -1515,20 +1515,20 @@ describe("resolveContribution: a readables contribution, in any language", () =>
   it("accepts an English page the corpus lacks", async () => {
     const title = `New in Forever ${base}`;
     const id = await readablesRow({ locale: "enUS", text: `Forever only ${base}.`, meta: { book: title, number: "1" } });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await pagesTitled(title, "enUS")).toHaveLength(1);
   });
 
   it("refuses an ambiguous row until a moderator answers, and writes nothing", async () => {
     const id = await readablesRow({ locale: "enUS", text: `Unseen ${base}.`, meta: { book: DUSTY, number: "1" } });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: false, reason: "needs-page" });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: false, reason: "needs-page" });
     expect((await row(id)).status).toBe("new");
     expect(await pagesTitled(DUSTY, "enUS")).toHaveLength(2);
   });
 
   it("refuses a row whose words the page already has", async () => {
     const id = await readablesRow({ locale: "esMX", text: `Palabras esMX dos ${base}.`, meta: { book: `Libro ${base}`, number: "2" } });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: false, reason: "malformed" });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: false, reason: "malformed" });
     expect(await versionsOf(`b:${base + 1}`, "esMX")).toHaveLength(1);
   });
 
@@ -1537,14 +1537,14 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     const first = await readablesRow({
       locale: "esES", text: `Palabras esMX uno ${base}.`, meta: { book: "Libro", number: "1", object: renumbered },
     });
-    expect(await resolveContribution(first, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", first, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await ownersOf(`b:${base}`)).toEqual({ ownerKind: "object", ownerIds: [base, base + 5] });
 
     // Found by that object now, as a correction of the same page.
     const second = await readablesRow({
       locale: "esES", text: `Otras palabras ${base}.`, meta: { book: "Libro", number: "1", object: renumbered },
     });
-    expect(await resolveContribution(second, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", second, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await versionsOf(`b:${base}`, "esES")).toHaveLength(2);
     expect(await ownersOf(`b:${base}`)).toEqual({ ownerKind: "object", ownerIds: [base, base + 5] });
   });
@@ -1553,7 +1553,7 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     const id = await readablesRow({
       locale: "esES", text: `Carta ${base}.`, meta: { book: `Carta lisa ${base}`, number: "1", item: String(LETTER_COPY_ITEM) },
     });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     const [page] = await pagesTitled(`Carta lisa ${base}`, "esES");
     expect(await ownersOf(page.lineId)).toEqual({ ownerKind: null, ownerIds: null });
   });
@@ -1561,7 +1561,7 @@ describe("resolveContribution: a readables contribution, in any language", () =>
   it("gives a minted page the item it was read from, named so the page keeps its title", async () => {
     const item = base + 6;
     const id = await readablesRow({ locale: "esES", text: `Nueva ${base}.`, meta: { book: `Nuevo ${base}`, number: "1", item: String(item) } });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     const [page] = await pagesTitled(`Nuevo ${base}`, "esES");
     expect(await ownersOf(page.lineId)).toEqual({ ownerKind: "item", ownerIds: [item] });
     const listed = (await catalogue("esES")).find((p) => p.id === page.lineId);
@@ -1578,7 +1578,7 @@ describe("resolveContribution: a readables contribution, in any language", () =>
       locale: "esES", text: `Polvo corregido ${base}.`,
       meta: { book: `Libro polvoriento ${base}`, number: "1", object: String(base + 31) },
     });
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await ownersOf(`b:${base + 30}`)).toEqual({ ownerKind: "object", ownerIds: [base + 31] });
     const german = (await catalogue("deDE")).find((p) => p.id === `b:${base + 30}`);
     expect(german?.title).toBe(`Staubiges Buch ${base}`);
@@ -1591,8 +1591,8 @@ describe("resolveContribution: a readables contribution, in any language", () =>
     const id = await readablesRow({
       locale: "esES", text: `Polvo uno ${base}.`, meta: { book: DUSTY, number: "1", object: String(base) },
     });
-    await setContributionMatch(id, { lineId: `b:${base + 10}` }, RESOLVER);
-    expect(await resolveContribution(id, "accepted", RESOLVER)).toMatchObject({ ok: true });
+    await setContributionMatch("classic", id, { lineId: `b:${base + 10}` }, RESOLVER);
+    expect(await resolveContribution("classic", id, "accepted", RESOLVER)).toMatchObject({ ok: true });
     expect(await ownersOf(`b:${base + 10}`)).toEqual({ ownerKind: null, ownerIds: null });
   });
 });

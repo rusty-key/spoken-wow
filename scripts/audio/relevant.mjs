@@ -5,6 +5,7 @@
 // line of a moment it had as `m-`/`f-` lines. Shipped, those would still play: the addon tries the
 // player's `m-`/`f-` file before the plain one.
 
+import { DEFAULT_GAME, tableOf } from "../../pipelines/lib/games.mjs";
 import { speakQuestTokens } from "../../pipelines/lib/player-words.mjs";
 
 // A shipped clip and the words it shows must agree on which file a stem belongs to.
@@ -27,12 +28,7 @@ const LINE_STEM = `case split_part("lineId", ':', 1)
                   when 'q' then 'quests' when 'g' then 'gossip' when 'f' then 'followup' end
                 || '/' || "fileName"`;
 
-/**
- * psql's query for those stems: each current line's subfolder and file. A bark's file name has to
- * match bark_file_name in pipelines/quests/tts_cli/naming.py, which owns the format.
- */
-export const NAMED_QUESTS_SQL = `select distinct ${LINE_STEM}
-           from "quest_line" where "lang" = :'lang' and "isCurrent"
+const BARK_STEMS = `
          union
          select 'barks/n' || "gameFile" || '-' || "voice" from (
            select "gameFile", "voice_for"("race", "gender", "flavor") as "voice"
@@ -40,15 +36,23 @@ export const NAMED_QUESTS_SQL = `select distinct ${LINE_STEM}
           where "voice" is not null`;
 
 /**
+ * psql's query for those stems: each current line's subfolder and file. A bark's file name has to
+ * match bark_file_name in pipelines/quests/tts_cli/naming.py, which owns the format. Barks are
+ * Classic's alone.
+ */
+export const namedQuestsSql = (game) => `select distinct ${LINE_STEM}
+           from ${tableOf(game, "quest_line")} where "lang" = :'lang' and "isCurrent"${game === DEFAULT_GAME ? BARK_STEMS : ""}`;
+
+/**
  * What a take with no saved words ships. JSON, because a raw tab or newline in a line would shift every row after it. Ordered so a file
  * two lines name always gives the same words. Never line_override: a rewrite can hold respellings.
  */
-export const CURRENT_TEXT_SQL = `select ${LINE_STEM},
+export const currentTextSql = (game) => `select ${LINE_STEM},
                 to_json("text")::text, coalesce("playerGender", '')
-           from "quest_line" where "lang" = :'lang' and "isCurrent"
+           from ${tableOf(game, "quest_line")} where "lang" = :'lang' and "isCurrent"
           order by "lineId", "variant"`;
 
-/** Each stem's current line, as written: the first of CURRENT_TEXT_SQL's rows naming it. */
+/** Each stem's current line, as written: the first of currentTextSql's rows naming it. */
 export function currentLines(rows) {
   const byStem = new Map();
   for (const { stem, text, playerGender } of rows) {

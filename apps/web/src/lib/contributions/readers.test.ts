@@ -33,7 +33,7 @@ function copy(event: string, text: string, readerSex?: string): Submission {
 }
 
 async function readBy(id: string): Promise<string[]> {
-  return (await readersOf([{ lineId: id, variant: 0, lang: "enUS" }]))("enUS", id, 0);
+  return (await readersOf("classic", [{ lineId: id, variant: 0, lang: "enUS" }]))("enUS", id, 0);
 }
 
 beforeAll(async () => {
@@ -49,18 +49,18 @@ afterAll(async () => {
 
 describe("intakeStates", () => {
   it("records the gender of each reader whose copy says what the line says", async () => {
-    await intakeStates([copy("accept", "'Ey boss-mon, ya need help?", "2")]);
+    await intakeStates("classic", [copy("accept", "'Ey boss-mon, ya need help?", "2")]);
     expect(await readBy(lineId)).toEqual(["m"]);
   });
 
   it("records nothing for a copy that differs, or that says no gender", async () => {
-    await intakeStates([copy("accept", "'Ey boss-lady, ya need help?", "3"), copy("accept", "'Ey boss-mon, ya need help?")]);
+    await intakeStates("classic", [copy("accept", "'Ey boss-lady, ya need help?", "3"), copy("accept", "'Ey boss-mon, ya need help?")]);
     expect(await readBy(lineId)).toEqual(["m"]);
   });
 
   it("gathers both genders, from one file or several, each once", async () => {
-    await intakeStates([copy("complete", "Good work.", "3"), copy("complete", "Good work.", "2"), copy("complete", "Good work.", "3")]);
-    await intakeStates([copy("complete", "Good work.", "2")]);
+    await intakeStates("classic", [copy("complete", "Good work.", "3"), copy("complete", "Good work.", "2"), copy("complete", "Good work.", "3")]);
+    await intakeStates("classic", [copy("complete", "Good work.", "2")]);
     expect(await readBy(other)).toEqual(["f", "m"]);
   });
 

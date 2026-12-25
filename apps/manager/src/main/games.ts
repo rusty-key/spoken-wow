@@ -1,6 +1,6 @@
 // Finds World of Warcraft installs: the registry, Battle.net's product list, the usual folders,
 // and folders the player added by hand. One GameInstall per flavor folder, and only for the game
-// versions Spoken runs on (SUPPORTED_FLAVORS): Retail, Classic and the PTRs and betas never appear.
+// versions Spoken runs on (SUPPORTED_FLAVORS): Classic and the PTRs and betas never appear.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -27,7 +27,16 @@ function isFlavorFolderName(name: string): boolean {
 const LABELS: Record<Flavor, string> = {
   forever: 'WoW: Forever',
   classic_era: 'WoW: Classic Era',
-  anniversary: 'WoW: Anniversary'
+  anniversary: 'WoW: Anniversary',
+  retail: 'WoW: Retail'
+}
+
+/** Blizzard's product code for each game, for a folder whose `.flavor.info` is missing. Retail's is plain `wow`. */
+const PRODUCT_CODES: Record<Flavor, string> = {
+  forever: 'wow_forever',
+  classic_era: 'wow_classic_era',
+  anniversary: 'wow_anniversary',
+  retail: 'wow'
 }
 
 export function labelFor(flavor: Flavor): string {
@@ -141,7 +150,7 @@ export async function describeFlavorFolder(
   if (!flavor) return null
 
   const fromFlavorFile = parseFlavorInfo((await readText(path.join(root, '.flavor.info'))) ?? '')
-  const product = fromFlavorFile ?? `wow_${flavor}`
+  const product = fromFlavorFile ?? PRODUCT_CODES[flavor]
 
   let gameVersion: string | undefined
   const buildText =

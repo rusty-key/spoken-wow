@@ -5,13 +5,14 @@
 import "server-only";
 
 import { barkFileName, barkLineId, parseBarkLineId } from "@/lib/contributions/naming";
+import { DEFAULT_GAME } from "@/lib/game";
 import { shapedText } from "@/lib/generation/files";
 import { LAYOUTS, type Layout } from "@/lib/generation/layout";
 import { currentConfig } from "@/lib/generation/settings";
 import { spokenHash } from "@/lib/generation/spoken-hash";
 import type { Lang } from "@/lib/lang";
 import { sectionContext, type SearchContext } from "@/lib/places/catalogue";
-import { readAs } from "@/lib/teams/store";
+import { gameOf, readAs } from "@/lib/teams/store";
 import { newVoiceName } from "@/lib/voices/roster";
 
 import type { VoicedBark } from "./search";
@@ -48,8 +49,9 @@ export function entryOf(row: BarkRow): BarkEntry {
   };
 }
 
-/** In type order, then greeting, farewell, pissed, then the game's file order. */
+/** In type order, then greeting, farewell, pissed, then the game's file order. None for a Retail team: the clips are Classic's. */
 export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<BarkEntry[]> {
+  if ((await gameOf(lang)) !== DEFAULT_GAME) return [];
   const rows = await readAs<BarkRow>(
     lang,
     `with "played" as (

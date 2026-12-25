@@ -129,7 +129,7 @@ afterAll(async () => {
 describe("acceptCorrection", () => {
   it("writes an English correction as a new version of the original and accepts it", async () => {
     const id = await contribution("enUS", "Greetings, $N.");
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
 
     const { rows } = await asSystem.query(
@@ -149,13 +149,13 @@ describe("acceptCorrection", () => {
     expect(logged[0].detail.contribution).toBe(id);
 
     // The printed text is untouched, so the row is still a correction.
-    const [state] = await lineStates([{ source: "quests", locale: "enUS", text: "Greetings, $N.", meta: { quest: String(quest), event: "accept" } }]);
+    const [state] = await lineStates("classic", [{ source: "quests", locale: "enUS", text: "Greetings, $N.", meta: { quest: String(quest), event: "accept" } }]);
     expect(state.kind).toBe("changed");
   });
 
   it("writes a translation's correction as a new version, noted as one", async () => {
     const id = await contribution("deDE", "Guten Tag, $N.");
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
 
     const { rows } = await asSystem.query(
@@ -168,7 +168,7 @@ describe("acceptCorrection", () => {
 
   it("refuses a translation's correction that lost a token, the client's one reader's word", async () => {
     const id = await contribution("deDE", "Guten Tag, Krieger.");
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome).toMatchObject({ ok: false, reason: "malformed", message: expect.stringContaining("$N") });
 
     const { rows } = await asSystem.query(
@@ -184,7 +184,7 @@ describe("acceptCorrection", () => {
     try {
       // As many tokens as the game's print ("Hallo, $N."), one fewer than the text it would replace.
       const id = await contribution("deDE", "Hallo du, $N.");
-      expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({
+      expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({
         ok: false,
         reason: "malformed",
         message: expect.stringContaining("$C"),
@@ -200,22 +200,22 @@ describe("acceptCorrection", () => {
     await asSystem.query(`update "quest_line" set "text" = 'Wie läuft die Jagd auf $n?' where ${current}`, [lineId]);
     try {
       const id = await contribution("deDE", "Wie läuft die Jagd auf Tethis?");
-      const refused = await acceptCorrection(id, ACCEPTER);
+      const refused = await acceptCorrection("classic", id, ACCEPTER);
       expect(refused).toMatchObject({ ok: false, reason: "malformed", dropped: ["$N"] });
-      expect(await acceptCorrection(id, ACCEPTER, undefined, undefined, undefined, ["$C"])).toMatchObject({
+      expect(await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, undefined, ["$C"])).toMatchObject({
         ok: false,
         dropped: ["$N"],
       });
 
       // Confirming one token does not cover another the line gained since.
       await asSystem.query(`update "quest_line" set "text" = 'Wie läuft die Jagd auf $n, $C?' where ${current}`, [lineId]);
-      expect(await acceptCorrection(id, ACCEPTER, undefined, undefined, undefined, ["$N"])).toMatchObject({
+      expect(await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, undefined, ["$N"])).toMatchObject({
         ok: false,
         dropped: ["$N", "$C"],
       });
       await asSystem.query(`update "quest_line" set "text" = 'Wie läuft die Jagd auf $n?' where ${current}`, [lineId]);
 
-      expect(await acceptCorrection(id, ACCEPTER, undefined, undefined, undefined, ["$N"])).toMatchObject({ ok: true });
+      expect(await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, undefined, ["$N"])).toMatchObject({ ok: true });
       const { rows } = await asSystem.query(`select "text" from "quest_line" where ${current}`, [lineId]);
       expect(rows).toEqual([{ text: "Wie läuft die Jagd auf Tethis?" }]);
 
@@ -232,7 +232,7 @@ describe("acceptCorrection", () => {
   it("refuses a $g correction that would drop a token from the side it was not compared with", async () => {
     // Closest to the :f wording, which has no $N; the save would also rewrite :m, which has one.
     const id = await contribution("deDE", "Willkommen, $gHeld:Heldin;.", "accept", twoSidedQuest);
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({
       ok: false,
       reason: "malformed",
       message: expect.stringContaining("$N"),
@@ -251,7 +251,7 @@ describe("acceptCorrection", () => {
 
   it("accepts a correction without $g to one side, whose own branch no reader takes the other way", async () => {
     const id = await contribution("deDE", "Sei willkommen, Heldin.", "accept", twoSidedQuest);
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({ ok: true });
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
 
     const { rows } = await asSystem.query(
       `select "lineId", "text" from "quest_line"
@@ -267,12 +267,12 @@ describe("acceptCorrection", () => {
   it("accepts a $g correction that keeps each side's tokens for the readers of that side", async () => {
     // :m's female side has a $N no female reader hears, since they read :f.
     const id = await contribution("deDE", "Willkommen, $gHeld, $N:Heldin;.", "accept", twoSidedQuest);
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({ ok: true });
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
   });
 
   it("splits a plain line the site wrote when the correction branches on $g", async () => {
     const id = await contribution("enUS", "Well met, $glad:lass;.", "accept", contributedQuest);
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
 
     const { rows } = await asSystem.query(
@@ -297,7 +297,7 @@ describe("acceptCorrection", () => {
       { lineId: `${moments[1]}:m`, npcId: 2104, contributionId: null },
     ]);
 
-    const [state] = await lineStates([
+    const [state] = await lineStates("classic", [
       { source: "quests", locale: "enUS", text: "Well met, $glad:lass;.", meta: { quest: String(contributedQuest), event: "accept" } },
     ]);
     expect(state.kind).toBe("known");
@@ -305,7 +305,7 @@ describe("acceptCorrection", () => {
 
   it("writes each side of a split moment in its reader's words", async () => {
     const id = await contribution("enUS", "Hail and well met, $glad:lass;.", "accept", splitQuest);
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
 
     const { rows } = await asSystem.query(
@@ -321,13 +321,13 @@ describe("acceptCorrection", () => {
 
   it("refuses a correction without $g for a split moment, which is one reader's words", async () => {
     const id = await contribution("enUS", "Hail and well met, lad.", "accept", splitQuest);
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(!outcome.ok && outcome.reason).toBe("malformed");
   });
 
   it("splits an extracted line too, the site being the corpus", async () => {
     const id = await contribution("enUS", "Well met, $glad:lass;.", "accept", extractedQuest);
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
     const { rows } = await asSystem.query(
       `select "lineId" from "quest_line" where "lineId" = any($1::text[]) and "isCurrent" order by "lineId"`,
@@ -338,7 +338,7 @@ describe("acceptCorrection", () => {
 
   it("splits a plain line by gender from the line as it now stands, the player's text on their side", async () => {
     const id = await contribution("enUS", "Hail, sister.\n\nGo now.", "accept", genderedQuest);
-    const outcome = await acceptCorrection(id, ACCEPTER, undefined, undefined, "f");
+    const outcome = await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, "f");
     expect(outcome.ok && outcome.contribution.status).toBe("accepted");
     // The row keeps what the player's client showed.
     expect(outcome.ok && outcome.contribution.text).toBe("Hail, sister.\n\nGo now.");
@@ -356,13 +356,13 @@ describe("acceptCorrection", () => {
 
   it("refuses a split by gender where the line is split already", async () => {
     const id = await contribution("enUS", "Hail, friend.", "accept", splitQuest);
-    const outcome = await acceptCorrection(id, ACCEPTER, undefined, undefined, "f");
+    const outcome = await acceptCorrection("classic", id, ACCEPTER, undefined, undefined, "f");
     expect(!outcome.ok && outcome.reason).toBe("not-a-correction");
   });
 
   it("refuses a contribution the corpus does not differ from", async () => {
     const id = await contribution("enUS", "Hello, $N.");
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok).toBe(false);
     expect(!outcome.ok && outcome.reason).toBe("not-a-correction");
     const { rows } = await asSystem.query(`select "status" from "contribution" where "id" = $1`, [id]);
@@ -370,7 +370,7 @@ describe("acceptCorrection", () => {
   });
 
   it("answers not-found for an id that is not there", async () => {
-    expect(await acceptCorrection(999_999_999, ACCEPTER)).toEqual({ ok: false, reason: "not-found" });
+    expect(await acceptCorrection("classic", 999_999_999, ACCEPTER)).toEqual({ ok: false, reason: "not-found" });
   });
 });
 
@@ -408,7 +408,7 @@ describe("acceptCorrection: a readables page", () => {
   async function readablesRow(text: string): Promise<number> {
     const dedup = `correction-test-${Math.random().toString(36).slice(2)}`;
     dedups.push(dedup);
-    await createContribution({
+    await createContribution("classic", {
       source: "readables", key: dedup, locale: "esES", build: "1.15.7/61582", text,
       meta: { page: dedup, book: `Libro ${base}`, number: "1" },
       raw: `raw:${dedup}`, dedup, body: null, name: null, email: null, userId: null, ip: null,
@@ -428,12 +428,12 @@ describe("acceptCorrection: a readables page", () => {
 
   it("accepts a readables correction as the page's new words, and the same words are then known", async () => {
     const id = await readablesRow(english);
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({ ok: true });
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true });
     expect(await versions()).toEqual([
       { version: 1, text: "Viejo texto.", origin: "extracted", note: null },
       { version: 2, text: english, origin: "edited", note: correctionNote(id) },
     ]);
-    const [state] = await lineStates([{ source: "readables", locale: "esES", text: english, meta: {} }]);
+    const [state] = await lineStates("classic", [{ source: "readables", locale: "esES", text: english, meta: {} }]);
     expect(state).toEqual({ kind: "known", lineId: page, variant: 0 });
   });
 
@@ -441,7 +441,7 @@ describe("acceptCorrection: a readables page", () => {
     const id = await readablesRow(english);
     const before = await versions();
     // The corpus already says it, so the second accept is refused and writes no version.
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({ ok: false, reason: "not-a-correction" });
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: false, reason: "not-a-correction" });
     expect(await versions()).toEqual(before);
   });
 
@@ -450,7 +450,7 @@ describe("acceptCorrection: a readables page", () => {
     const id = await readablesRow(text);
     await saveBookText({ lineId: page, text, note: correctionNote(id), editedBy: ACCEPTER, lang: "esES" });
     const before = await versions();
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({ ok: true, contribution: { status: "accepted" } });
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({ ok: true, contribution: { status: "accepted" } });
     expect(await versions()).toEqual(before);
   });
 
@@ -458,7 +458,7 @@ describe("acceptCorrection: a readables page", () => {
     await saveBookText({ lineId: page, text: `Hola, $N, ${base}.`, note: null, editedBy: ACCEPTER, lang: "esES" });
     const id = await readablesRow(`Hola, Pedro, ${base}.`);
     const before = await versions();
-    expect(await acceptCorrection(id, ACCEPTER)).toMatchObject({
+    expect(await acceptCorrection("classic", id, ACCEPTER)).toMatchObject({
       ok: false,
       reason: "malformed",
       message: expect.stringContaining("$N"),
@@ -471,8 +471,8 @@ describe("acceptCorrection: a readables page", () => {
 describe("editCorrectionText", () => {
   it("accepts the moderator's edit of the player's text, keeping the paste as sent", async () => {
     const id = await contribution("enUS", "Greetings, $c.");
-    expect(await editCorrectionText(id, "Greetings, priest.", ACCEPTER)).toEqual({ ok: true, previous: "Greetings, $c." });
-    const outcome = await acceptCorrection(id, ACCEPTER);
+    expect(await editCorrectionText("classic", id, "Greetings, priest.", ACCEPTER)).toEqual({ ok: true, previous: "Greetings, $c." });
+    const outcome = await acceptCorrection("classic", id, ACCEPTER);
     expect(outcome.ok && outcome.contribution.text).toBe("Greetings, priest.");
     expect(outcome.ok && outcome.contribution.raw).toBe("raw");
     const { rows } = await asSystem.query<{ text: string }>(
@@ -480,14 +480,14 @@ describe("editCorrectionText", () => {
       [lineId],
     );
     expect(rows[0].text).toBe("Greetings, priest.");
-    expect(await editCorrectionText(id, "Too late.", ACCEPTER)).toEqual({ ok: true, previous: null });
+    expect(await editCorrectionText("classic", id, "Too late.", ACCEPTER)).toEqual({ ok: true, previous: null });
     const after = await asSystem.query<{ text: string }>(`select "text" from "contribution" where "id" = $1`, [id]);
     expect(after.rows[0].text).toBe("Greetings, priest.");
   });
 
   it("refuses an empty edit and one past a paste's cap", async () => {
     const id = await contribution("enUS", "Greetings, $c.");
-    expect(await editCorrectionText(id, "   ", ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
-    expect(await editCorrectionText(id, "a".repeat(70_000), ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
+    expect(await editCorrectionText("classic", id, "   ", ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
+    expect(await editCorrectionText("classic", id, "a".repeat(70_000), ACCEPTER)).toMatchObject({ ok: false, reason: "malformed" });
   });
 });

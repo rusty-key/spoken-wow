@@ -10,6 +10,7 @@
 import { requireAdmin } from "@/lib/generation/authz";
 import { INT32_MAX } from "@/lib/npc/npc";
 import { decideBody, suggestedBody, type BodyDecision } from "@/lib/npc/suggestions";
+import { gameOf } from "@/lib/teams/store";
 import { loadRoster } from "@/lib/voices/roster-store";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   if (body.action === "reject") {
     decision = { action: "reject" };
   } else if (body.action === "add" || body.action === "replace") {
-    const suggested = await suggestedBody(id);
+    const suggested = await suggestedBody(await gameOf(lang), id);
     if (!suggested) return Response.json({ error: REFUSALS["not-found"].error }, { status: 404 });
     const flavor = text(body.flavor, 64);
     const refusal = (await loadRoster(lang)).isAnswer(suggested.race, suggested.gender, flavor);
