@@ -5,7 +5,7 @@ setfenv(1, SpokenEnv)
 -- so this times the reload and reads each pack's count off its .toc.
 SlowReload = {
     -- Seconds.
-    SLOW = 5,
+    SLOW = 2,
     -- Seconds. Longer than this, the computer's clock was changed.
     LONGEST = 600,
     -- With fewer voice files than this in all, something else is slow.

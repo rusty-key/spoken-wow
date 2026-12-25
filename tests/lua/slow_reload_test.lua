@@ -75,8 +75,10 @@ Fresh()
 Reload(20); Reload(2); Reload(20)
 Expect("a quick reload in between starts the count again", Shown(), nil)
 Fresh()
-Reload(5); Reload(5)
-Expect("five seconds is not over five", Shown(), nil)
+Reload(2); Reload(2)
+Expect("two seconds is not over two", Shown(), nil)
+Reload(3); Reload(3)
+Expect("...three is", Shown() ~= nil, true)
 
 ---------------------------------------------------------------- a clock that cannot be trusted
 Fresh()
