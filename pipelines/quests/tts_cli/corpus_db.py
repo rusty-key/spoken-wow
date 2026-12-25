@@ -1319,7 +1319,7 @@ def _add_npc_types(cur, display_rows) -> int:
     npcs = cur.fetchall()
     defaults = fallback_flavors([(body_name(race, gender), flavor)
                                  for _, race, gender, flavor, _ in npcs if race and gender])
-    # A player's sighting leaves a client row with no race (apps/web/src/lib/quests/sightings.ts).
+    # A player's sighting leaves a client row with no race.
     answered = {npc_id for npc_id, race, _, _, provenance in npcs if race or provenance != "client"}
     rows = npc_types(display_rows, answered, defaults)
     # rowcount would count the last page only, or the select above when nothing is new.

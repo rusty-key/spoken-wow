@@ -583,8 +583,8 @@ local function SeeSpeaker()
     for _, known in ipairs(keptZones or {}) do
         met = met or known == zone
     end
-    -- The body the model shows, so the site can give an NPC it has no row for a type to bark in. The
-    -- model is mostly read after the window opens, so a sighting kept without one is kept again.
+    -- The site types an NPC it has no row for by its body. The model is mostly read after the window
+    -- opens, so a sighting kept without a body is kept again.
     local keptBody = kept and kept:match("\nbody=([^\n]+)\n")
     local body = kind == "creature" and Utils:GetBodyForGUID(Utils:GetNPCGUID()) or keptBody
     if met and keptName == name and keptBody == body then
@@ -611,7 +611,6 @@ local function SeeSpeaker()
     Spoken.Gather:See(npc, zones, Spoken.Contribute:Envelope("seen", fields), name)
 end
 
---- SeeSpeaker for the NPC on screen, where the contribution log is on.
 function Contribute:SeeSpeaker()
     if Spoken and Spoken.Gather and Spoken.Gather.IsEnabled and Spoken.Gather:IsEnabled() then
         pcall(SeeSpeaker)

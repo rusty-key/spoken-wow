@@ -78,8 +78,7 @@ type SuggestionRow = {
 
 const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex"`;
 
-// A `seen` envelope suggests a body for an NPC with no type (lib/quests/sightings.ts), and has no
-// contribution to stand on.
+// A `seen` envelope suggests a body for an NPC with no type, and has no contribution to stand on.
 const SEEN_ONLY = `(
   exists (select 1 from "npc" n where n."npcKind" = "npc_body_suggestion"."npcKind"
              and n."npcId" = "npc_body_suggestion"."npcId" and n."race" is null)

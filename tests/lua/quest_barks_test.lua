@@ -1,5 +1,3 @@
--- NPC barks: with a pack that carries them, the game's greeting, farewell and pissed clips are
--- muted and ours play at the same moments, one at a time, cut or waited for as the game's would be.
 -- Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path

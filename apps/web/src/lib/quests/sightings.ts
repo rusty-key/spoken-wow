@@ -53,8 +53,8 @@ export async function recordSightings(sightings: readonly Sighting[], uploader: 
       zones.push(zone);
     }
   }
-  // The envelope is unauthenticated, so an NPC with no type has the body suggested to the site admin
-  // (lib/npc/suggestions.ts) rather than answered: the next pack would voice it by that answer.
+  // The envelope is unauthenticated, so a body for an NPC with no type is suggested to the site
+  // admin, not answered: the next pack would voice the NPC by that answer.
   const bodied = sightings.filter((s) => s.npcType === "creature" && s.body);
   if (bodied.length > 0) {
     await query(

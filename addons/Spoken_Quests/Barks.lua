@@ -1,14 +1,10 @@
 setfenv(1, VoiceOver)
 
--- NPC barks (Audio.Barks, with a pack that carries them): the game's own greeting, farewell
--- and pissed clips are muted, and an NPC says ours at the same moments, so one voice runs from
--- the click to the goodbye. As in the game, one bark plays at a time: one that would start while
--- another plays is dropped, so a window shut at once says only its greeting. Ours follows
--- Spoken's rule for the game's greeting: cut where Spoken reads the window, unless the player
--- turned on NPC Voice Before Reading, when Spoken's line waits for it instead.
+-- NPC barks: the game's own greeting, farewell and pissed clips are muted, and an NPC says ours at
+-- the same moments. As in the game, a bark that would start while another plays is dropped. Ours is
+-- cut where Spoken reads the window, unless NPC Voice Before Reading is on, when Spoken's line waits.
 Barks = {}
 
--- Every window the game greets with, and the events that close them.
 local OPEN_EVENTS = { "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",
     "MERCHANT_SHOW", "TRAINER_SHOW", "BANKFRAME_OPENED", "TAXIMAP_OPENED", "AUCTION_HOUSE_SHOW",
     "PET_STABLE_SHOW", "CONFIRM_BINDER", "PETITION_VENDOR_SHOW", "OPEN_TABARD_FRAME" }
@@ -23,15 +19,13 @@ local WINDOWS = { "GossipFrame", "QuestFrame", "MerchantFrame", "ClassTrainerFra
 local PISSED_VISITS, PISSED_WINDOW = 3, 10
 -- The game greets as an NPC is selected; a window it opens within this long is the same greeting.
 local SELECT_GRACE = 3
--- An addon's sound has no position, so it is as loud from across the street as up close. A pack
--- carries quieter copies (BarkLevels); the client tells an addon only whether a unit is within
--- about 10 yards (check 3) or 28 (check 4), so those pick the copy.
+-- An addon's sound has no position, so a pack carries quieter copies for a farther NPC. The client
+-- tells an addon only whether a unit is within about 10 yards (check 3) or 28 (check 4).
 local NEAR_CHECK, MID_CHECK = 3, 4
--- After the last window hides, how long the NPC may open another and still be the same visit: a
--- quest accepted or turned in closes its window, and the next one comes back from the server.
+-- A quest accepted or turned in closes its window, and the next one comes back from the server: a
+-- window opened within this long is the same visit.
 local REVISIT_GRACE = 0.5
--- How often a closing visit looks again for windows still on screen (a dialog addon fades out),
--- and how long before it stops looking.
+-- A dialog addon fading out keeps its window on screen after the close.
 local POLL, POLL_LIMIT = 0.1, 5
 
 local muted = {}         -- the game's files this addon muted, to give back
@@ -44,8 +38,8 @@ local greetedAt = {}     -- when each NPC last greeted on being selected
 local busyUntil = 0      -- a bark plays until then
 local greetingUntil = 0  -- Spoken's lines wait until then
 
---- The pack whose bark tables are used: the first that carries them, in the voice language. A
---- pack in another language would replace the game's own greetings in the client's language.
+--- The first pack with barks in the voice language: one in another would replace the game's
+--- greetings in the client's language.
 function Barks:Module()
     local wanted = Language:GetVoiceLanguage()
     for _, module in DataModules:GetModules() do
@@ -67,7 +61,6 @@ function Barks:Active()
     end
 end
 
---- Mutes the game's clips the pack voices, or gives them back when barks are off.
 function Barks:Apply()
     local module = self:Active()
     applied = module
@@ -116,15 +109,15 @@ local function KnownPools(module, id)
     return nil, false
 end
 
---- Whether the unit is a creature the game greets the player with: not a player, a foe, a
---- corpse or the player's own summon. A client that hides the answer in combat gets no greeting.
+--- Whether the game would have the unit greet the player. A client that hides the answer in combat
+--- gets no greeting.
 local function Greets(unit)
     return NotSecret(UnitIsPlayer(unit)) == false and NotSecret(UnitCanAttack("player", unit)) == false
         and NotSecret(UnitIsDead(unit)) == false and NotSecret(UnitPlayerControlled(unit)) == false
 end
 
---- Whether a creature's barks depend on its model, which then has to be loaded before it greets.
---- `unit`, when given, leaves out a creature that never greets, so mobs passed over are not loaded.
+--- Whether a creature's model has to be loaded before it greets. `unit`, when given, leaves out a
+--- creature that never greets, so mobs passed over are not loaded.
 function Barks:NeedsModel(id, unit)
     local module = self:Active()
     if not module or (unit and not Greets(unit)) then
@@ -133,7 +126,7 @@ function Barks:NeedsModel(id, unit)
     return not select(2, KnownPools(module, id))
 end
 
---- Which of `count` lines to say; a seam for tests.
+--- A seam for tests.
 function Barks.Random(count)
     return math.random(count)
 end
@@ -145,7 +138,6 @@ local function PoolsOf(module, guid)
     if not id then
         return nil
     end
-    -- Only a muted set has pools: an NPC with a voice of its own keeps it.
     local pools, named = KnownPools(module, id)
     if named then
         return pools
@@ -166,7 +158,6 @@ local function PoolsOf(module, guid)
     return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
--- The sources whose lines wait for a greeting: quests, gossip and NPC chat.
 local function Sources()
     return { Player.source, Player.gossipSource, Player.chatterSource }
 end
@@ -182,7 +173,7 @@ local function Within(unit, check)
     return not ok or inside
 end
 
---- The quieter copy for an NPC at `unit`'s distance, or nil for full volume.
+--- Nil for full volume.
 local function LevelOf(module, unit)
     if not unit or Within(unit, NEAR_CHECK) then
         return nil
@@ -196,8 +187,7 @@ local function LevelOf(module, unit)
 end
 
 --- Says one of the NPC's `kinds` lines, unless a bark is already playing. Returns its length, or
---- false while the NPC's model is still loading. `unit` is where the NPC stands, for its
---- distance; nil plays at full volume.
+--- false while the NPC's model is still loading. A nil `unit` plays at full volume.
 local function Say(guid, kinds, unit)
     local module = GetTime() >= busyUntil and Barks:Active()
     -- Unheard, it would still hold Spoken's lines for its length.
@@ -248,7 +238,6 @@ local function Greet(guid, kinds, unit)
     end
 end
 
---- Counts a visit or a selection of the NPC, and returns how many in a short while.
 local function Count(guid)
     local now, recent = GetTime(), {}
     for _, at in ipairs(visits[guid] or {}) do
@@ -259,7 +248,6 @@ local function Count(guid)
     return #recent
 end
 
---- A visit or a selection of the NPC: greets, or grumbles on the third in a short while.
 local function Approach(guid, shop, unit)
     local count = Count(guid)
     pending = nil
@@ -277,19 +265,16 @@ local function Opened(event)
     if not guid then
         return
     end
-    -- Another window of the visit, or the NPC's next one coming back from the server.
     closing = nil
     if visit == guid then
         return
     end
     visit = guid
-    -- Selected a moment ago, it has greeted already.
     if greetedAt[guid] and GetTime() - greetedAt[guid] < SELECT_GRACE then
         return
     end
-    -- Spoken silences the game's greeting where it is about to read the window, unless the
-    -- player asked to hear the NPC first; ours is that greeting, so it stays unsaid too. Asked a
-    -- frame later: Spoken decides in its own handler for the same event, which may run after this.
+    -- A frame later: Spoken decides whether to silence the greeting in its own handler for the same
+    -- event, which may run after this one.
     Addon:ScheduleTimer(function()
         if visit ~= guid then
             return
@@ -327,8 +312,8 @@ local function Clicked()
     if not guid or guid ~= NotSecret(UnitGUID("target")) then
         return
     end
-    -- After Spoken's own handler for the click, which may silence the greeting ahead of a window
-    -- it will read: the window then counts the visit, as an unheard greeting.
+    -- After Spoken's own handler for the click, which may silence the greeting ahead of a window;
+    -- the window then counts the visit.
     Addon:ScheduleTimer(function()
         if SilencedAhead() then
             return
@@ -397,7 +382,6 @@ function Barks:Setup()
             end
         end)
     end
-    -- A greeting that waited for the NPC's model says itself once the model is in.
     table.insert(NPCModel.onLoaded, function(guid)
         if pending and pending.guid == guid then
             local kinds, unit = pending.kinds, pending.unit
@@ -423,7 +407,7 @@ function Barks:Setup()
             Opened(event)
         end
     end)
-    -- Packs load after login; the mutes follow them.
+    -- Packs load after login.
     Spoken:RegisterCallback("VOICE_PACKS_LOADED", function() Barks:Apply() end)
     Spoken:RegisterCallback("PART_SWITCHED", function(part)
         if part == "gossip" then Barks:Apply() end
