@@ -294,6 +294,7 @@ function Options:Preview(style)
     Subtitle:ShowSample(style == "subtitle")
     PlayerFrame:ShowSample(style == "minimal" or style == "classic" or style == "dialogueui"
         or Narrators.byId[style] ~= nil)
+    Addon:OptionsWritten()
 end
 
 -- Where Spoken lives outside the game: a row each, its icon and its address to copy, the game being
@@ -495,6 +496,10 @@ local function Build()
         PlaybackControl:RefreshConfig()
         Options:UpdateRows()
     end
+    -- A row's write, for an option other addons read too (GetPlayerOptions): they are told.
+    local function Told(write)
+        return function(v) write(v); Addon:OptionsWritten() end
+    end
     local refreshTranscript = function() Transcript:RefreshConfig(); Options:UpdateRows() end
     -- The subtitle's own: redrawing it is enough, on every step of a drag, without the captions'
     -- full refresh and every row's.
@@ -568,12 +573,12 @@ local function Build()
         function() return PlaybackControl:IsOn() end,
         function(v) cfg().PlaybackControl.Enabled = v end, refresh), function() return Style() == "none" end)
     Only(layout:Slider(L.OPT_SCALE, SIZES.FrameScale[1], SIZES.FrameScale[2], SIZES.FrameScale[3],
-        function() return cfg().FrameScale end, function(v) cfg().FrameScale = v end, refresh), InWindow)
+        function() return cfg().FrameScale end, Told(function(v) cfg().FrameScale = v end), refresh), InWindow)
     -- With Show Narrator off there are no subtitles to size.
     local subtitleSize = layout:Slider(L.OPT_SUBTITLE_SIZE, SIZES.SubtitleScale[1], SIZES.SubtitleScale[2],
         SIZES.SubtitleScale[3],
         function() return transcript().SubtitleScale end,
-        function(v) transcript().SubtitleScale = v end, refreshSubtitle)
+        Told(function(v) transcript().SubtitleScale = v end), refreshSubtitle)
     Only(subtitleSize, Subtitles)
     Requires(subtitleSize, Narrator, L.REASON_NARRATOR)
     Only(layout:Checkbox(L.OPT_SHOW_NARRATOR, nil,
@@ -602,7 +607,7 @@ local function Build()
     Only(size, function() return InWindow() or Subtitles() end)
     Requires(size, Narrator, L.REASON_NARRATOR)
     Only(layout:Checkbox(L.OPT_LOCK_FRAME, nil,
-        function() return cfg().LockFrame end, function(v) cfg().LockFrame = v end, refresh), Shown)
+        function() return cfg().LockFrame end, Told(function(v) cfg().LockFrame = v end), refresh), Shown)
     -- Nothing on the windows or the subtitles shows their wheel shortcuts.
     local wheel = layout:Note(L.WINDOW_WHEEL_HINT, nil, 40)
     Only(wheel, function() return Small() or DUI() or Subtitles() end)
@@ -812,7 +817,7 @@ local function Build()
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,
-        function(v) transcript().SubtitleShadow = v end, function() refreshSubtitle(); PlaybackControl:RefreshConfig() end)
+        Told(function(v) transcript().SubtitleShadow = v end), function() refreshSubtitle(); PlaybackControl:RefreshConfig() end)
     -- Voice Only's controls sit on the subtitles' band, words or none.
     Only(shadow, function() return Subtitles() or Controls() end)
     Requires(shadow, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
@@ -824,7 +829,7 @@ local function Build()
     -- row, and greyed while it is off.
     layout:Indent()
     local subtitlePortrait = layout:Checkbox(L.OPT_HIDE_PORTRAIT, nil,
-        function() return cfg().HidePortrait end, function(v) cfg().HidePortrait = v end,
+        function() return cfg().HidePortrait end, Told(function(v) cfg().HidePortrait = v end),
         function() refresh(); Subtitle:Update() end)
     layout:Outdent()
     Only(subtitlePortrait, Subtitles)
@@ -832,7 +837,7 @@ local function Build()
     -- The windows' portrait: not the DialogueUI window's, whose header has the face's socket
     -- built in.
     Only(layout:Checkbox(L.OPT_HIDE_PORTRAIT, nil,
-        function() return cfg().HidePortrait end, function(v) cfg().HidePortrait = v end, refresh),
+        function() return cfg().HidePortrait end, Told(function(v) cfg().HidePortrait = v end), refresh),
         function() return InWindow() and not DUI() end)
     local progress = layout:Checkbox(L.OPT_SUBTITLE_PROGRESS, nil,
         function() return transcript().SubtitleProgress ~= false end,
@@ -854,7 +859,7 @@ local function Build()
     local function Rolling() return transcript().SubtitleScroll == "line" end
     local lines = layout:Slider(L.TRANSCRIPT_LINES, 1, 2, 1,
         function() return transcript().Lines end,
-        function(v) transcript().Lines = v end, refreshText,
+        Told(function(v) transcript().Lines = v end), refreshText,
         Layout.Number)
     Only(lines, function() return (InWindow() and Style() ~= "classic") or (Subtitles() and Rolling()) end)
     Requires(lines, Narrator, L.REASON_NARRATOR)

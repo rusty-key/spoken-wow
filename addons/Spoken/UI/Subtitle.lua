@@ -850,7 +850,6 @@ end
 
 function Subtitle:Update()
     if not Addon.db then return end
-    Addon:NotePlayerOptions()
     -- A real line always takes the place of the sample.
     local speaking = self:Wanted() and true or false
     if speaking then self.sample = nil end

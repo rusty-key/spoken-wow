@@ -721,6 +721,7 @@ function Actions.WheelSize(delta, key)
     cfg[field] = value
     PlayerFrame:RefreshConfig()
     Transcript:RefreshConfig()
+    Addon:OptionsWritten()
     if Options and Options.UpdateRows then Options:UpdateRows() end
     if shift then return format("%s: %d", L.TRANSCRIPT_SIZE, value) end
     return format("%s: %d%%", key == "SubtitleScale" and L.OPT_SUBTITLE_SIZE or L.OPT_SCALE, math.floor(value * 100 + 0.5))

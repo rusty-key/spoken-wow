@@ -294,7 +294,6 @@ function PlayerFrame:ApplyArt()
 end
 
 function PlayerFrame:RefreshConfig()
-    Addon:NotePlayerOptions()
     -- Bronze Border tints every round button, whichever way lines are shown.
     Actions.RefreshRings()
     local skin = self:Skin()

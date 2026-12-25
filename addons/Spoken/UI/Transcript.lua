@@ -771,6 +771,7 @@ function Transcript:Reset()
     Addon:Layout().CaptionsExpanded = false
     self.manualScroll = false
     self:RefreshConfig()
+    Addon:OptionsWritten()
 end
 
 function Transcript:SetEnabled(enabled)
@@ -803,7 +804,6 @@ function Transcript:SetStyle(style)
 end
 
 function Transcript:RefreshConfig()
-    Addon:NotePlayerOptions()
     if not self.frame then return end
     local size = FontSize()
     local style = self.style or {}

@@ -395,6 +395,7 @@ function Addon:InitDB()
             Addon:ForgetVoiceOrder()
             Addon:RebindModules()
             Addon:ApplyProfile()
+            Addon:OptionsWritten()
         end
         self.db.RegisterCallback(self, "OnProfileChanged", Apply)
         self.db.RegisterCallback(self, "OnProfileCopied", Apply)
@@ -569,30 +570,33 @@ function Addon:IsPlayerPlaced(key)
     return type(saved) == "table" and saved.left ~= nil
 end
 
---- The player's display options as GetPlayerOptions gives them; PLAYER_OPTIONS_CHANGED fires
---- when one of them changes (NotePlayerOptions, run as the windows and captions are refreshed).
-local playerOptions, lastOptions = {}, {}
+--- The player's display options, in a new table, as GetPlayerOptions gives them.
 function Addon:PlayerOptions()
     local frame, transcript = self:Profile("Frame"), self:Profile("Transcript")
-    playerOptions.style = self:DisplayStyle()
-    playerOptions.scale = tonumber(frame.FrameScale) or Defaults.profile.Frame.FrameScale
-    playerOptions.locked = frame.LockFrame and true or false
-    playerOptions.hidePortrait = frame.HidePortrait and true or false
-    playerOptions.lines = transcript.Lines == 1 and 1 or 2
-    playerOptions.subtitleScale = tonumber(transcript.SubtitleScale) or Defaults.profile.Transcript.SubtitleScale
-    playerOptions.subtitleShadow = tonumber(transcript.SubtitleShadow) or Defaults.profile.Transcript.SubtitleShadow
-    return playerOptions
+    return {
+        style = self:DisplayStyle(),
+        scale = tonumber(frame.FrameScale) or Defaults.profile.Frame.FrameScale,
+        locked = frame.LockFrame and true or false,
+        hidePortrait = frame.HidePortrait and true or false,
+        lines = transcript.Lines == 1 and 1 or 2,
+        subtitleScale = tonumber(transcript.SubtitleScale) or Defaults.profile.Transcript.SubtitleScale,
+        subtitleShadow = tonumber(transcript.SubtitleShadow) or Defaults.profile.Transcript.SubtitleShadow,
+    }
 end
 
-function Addon:NotePlayerOptions()
+-- As other addons were last told of them; what the database holds, at login.
+local toldOptions
+
+--- One of GetPlayerOptions' options was just written: PLAYER_OPTIONS_CHANGED if its value is
+--- another. Called by whatever writes one, never as the windows and captions are drawn.
+function Addon:OptionsWritten()
     if not self.db then return end
     local now, changed = self:PlayerOptions(), false
-    for k, v in pairs(now) do
-        if lastOptions[k] ~= v then changed = true; lastOptions[k] = v end
+    for key, value in pairs(now) do
+        if toldOptions and toldOptions[key] ~= value then changed = true end
     end
-    -- The first look only records them: nothing has changed yet.
-    if changed and lastOptions.seen then Callbacks:Fire("PLAYER_OPTIONS_CHANGED") end
-    lastOptions.seen = true
+    toldOptions = now
+    if changed then Callbacks:Fire("PLAYER_OPTIONS_CHANGED") end
 end
 
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
@@ -694,6 +698,7 @@ end
 function Addon:SetPlayerStyle(style)
     self.db.profile.Frame.Style = style
     PlaybackControl:Update()
+    self:OptionsWritten()
 end
 
 --- What Spoken itself says for a report: its version, the queue, the window and the modules
@@ -803,6 +808,7 @@ local function RegisterSlashCommand()
             Redraw()
         elseif (verb == "rows" or verb == "transcript") and (rest == "1" or rest == "2") then
             Addon.db.profile.Transcript.Lines = tonumber(rest)
+            Addon:OptionsWritten()
             Transcript:RefreshConfig()
             Redraw()
         elseif command == "transcript reset" then
@@ -843,6 +849,7 @@ end
 function Addon:Enable()
     if self.enabled then return end
     self:InitDB()
+    self:OptionsWritten()
     self.enabled = true
     PlayerFrame:Initialize()
     Transcript:Initialize()

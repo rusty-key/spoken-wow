@@ -322,8 +322,7 @@ end
 --- Spoken's: style ("subtitle", "minimal", "classic", "dialogueui", "none" or a narrator's id, as
 --- shown now, a preview included), scale (Window Size), locked (Lock Windows), hidePortrait, lines
 --- (caption lines, 1 or 2), subtitleScale (Subtitle Size) and subtitleShadow (its shadow, 0 to 1).
---- The same table on every call: read it, never change it. PLAYER_OPTIONS_CHANGED fires when one
---- of them changes.
+--- A new table each call, yours to keep. PLAYER_OPTIONS_CHANGED fires when one of them changes.
 ---@return table options
 function Spoken:GetPlayerOptions()
     return Addon:PlayerOptions()
@@ -336,7 +335,8 @@ local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTE
 --- Public. Where a window ("minimal", "classic" or "dialogueui") rests while the player has not
 --- placed it: its `point` x, y from the same point of UIParent, in UIParent's units, whatever the
 --- window's size. The player's own place always comes first, and a drag still saves one. Nil for
---- point gives the window Spoken's default back. False for a window Spoken does not have.
+--- point gives the window Spoken's default back. One place per window, for every addon: the last
+--- call wins. False for a window Spoken does not have.
 ---@param window string
 ---@param point string?
 ---@param x number?
@@ -366,14 +366,6 @@ end
 function Spoken:IsPlayerPlaced(window)
     local key = PLACE_KEYS[window]
     return key ~= nil and Addon:IsPlayerPlaced(key)
-end
-
---- Public. Every window back where it rests by default, its saved place forgotten, as Reset
---- Positions does: an addon's default place if one gave it, else Spoken's. The subtitles too.
-function Spoken:ResetPlayerPlaces()
-    if not Addon.db then return end
-    PlayerFrame:Reset()
-    Subtitle:Reset()
 end
 
 --- Add a feature addon's rows to Spoken's page, after the narrator style's. build(layout) runs once,

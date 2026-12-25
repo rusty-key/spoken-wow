@@ -11,6 +11,8 @@ function Narrators:Register(id, info)
     self.byId[id] = info
     self:PlaceSettings(id)
     if Addon.enabled then Options:UpdateRows() end
+    -- A player who chose it sees it now, not the window that stood in for it.
+    Addon:OptionsWritten()
 end
 
 --- The title of the addon that registered the narrator `id`.
