@@ -13,7 +13,6 @@
 import { requireAdminSession } from "@/lib/generation/authz";
 import { contributionPlace, observationMeta, setContributionNpc } from "@/lib/contributions/store";
 import { knownLang } from "@/lib/languages/catalogue";
-import { recordNpcClients } from "@/lib/npc/clients";
 import { INT32_MAX, NPC_ROW_KINDS, type NpcRowKind } from "@/lib/npc/npc";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 import type { NpcResolution } from "@/lib/npc/store";
@@ -50,13 +49,6 @@ export async function POST(request: Request) {
       { error: "no such quest contribution, or its envelope already names its NPC" },
       { status: 409 },
     );
-  }
-
-  try {
-    await recordNpcClients(place.game, [observationMeta(recorded)]);
-  } catch (error) {
-    // The answer is already recorded, and must not read as refused.
-    console.error("recording the client of a named NPC failed", error);
   }
 
   // A failure here must not fail the answer, which is already recorded: the triage page resolves

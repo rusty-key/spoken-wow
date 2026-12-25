@@ -2,10 +2,9 @@
 -- one report's, and stops changing once an NPC is split by body: Lady Sylvanas (10181) read as
 -- TBC Anniversary's while Forever players sent her daily.
 --
--- `version` is the client's, '1.60.1', so the table of families stays in
--- lib/contributions/client.ts. No row means nobody has sent the NPC from that client, never that
--- the client lacks it. `seeded` marks what the Wowhead import stands for until a player sends the
--- NPC. Classic's only: Retail is one client.
+-- `version` is '1.60.1', not a family. No row means nobody has sent the NPC from that client, never
+-- that the client lacks it. `seeded` marks what the Wowhead import stands for until a player sends
+-- the NPC. Classic's only: Retail is one client.
 --
 -- Additive: a new table the previous release never reads.
 create table "npc_client" (

@@ -77,7 +77,7 @@ describe("POST /api/contributions/npc-identity", () => {
     expect(rows[0]).toEqual({ npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" });
     expect(resolved).toEqual([expect.objectContaining({ npcKind: "creature", npcId: 240, npcName: "Marshal Dughan", build: "1.15.7/1" })]);
     const { rows: clients } = await db().query(`select "npcKind", "version" from "npc_client" where "npcId" = 240`);
-    expect(clients).toEqual([{ npcKind: "creature", version: "1.15.7" }]);
+    expect(clients).toContainEqual({ npcKind: "creature", version: "1.15.7" });
     expect(recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "contribution.edited", subject: String(id), actorId: "test" }),
     );

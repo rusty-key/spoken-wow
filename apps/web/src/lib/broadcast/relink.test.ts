@@ -114,6 +114,22 @@ describe("relinkGossip", () => {
     expect(await relinkGossip("classic", { lineIds: LINES })).toEqual({ linked: 0, merges: [] });
   });
 
+  it("keeps who added a speaker by hand, or a merged one would read as the extract's", async () => {
+    await line(BROADCAST, "enUS", "Welcome.");
+    await line(HASH, "enUS", "Welcome.");
+    await line(HASH, "ptBR", "Olá.");
+    await db().query(`update "quest_line_speaker" set "addedBy" = 'tester' where "lineId" = $1`, [HASH]);
+    await speaks(BROADCAST, bt);
+    await speaks(HASH, bt);
+
+    await relinkGossip("classic", { lineIds: LINES });
+    const { rows } = await db().query(
+      `select "addedBy" from "quest_line_speaker" where "lineId" = $1 and "lang" = 'ptBR'`,
+      [BROADCAST],
+    );
+    expect(rows).toEqual([{ addedBy: "tester" }]);
+  });
+
   it("keeps every client either of two merged lines was sent from", async () => {
     await line(BROADCAST, "enUS", "Welcome.");
     await line(HASH, "enUS", "Welcome.");

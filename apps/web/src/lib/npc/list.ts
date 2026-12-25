@@ -14,7 +14,7 @@ import type { NpcBodyAnswer } from "./store";
 export const PAGE_SIZE = 100;
 
 export type NpcRow = NpcSummary & {
-  /** The clients it is in (npc/clients.ts); empty when nothing says. */
+  /** Empty when nothing says which clients it is in. */
   clients: readonly ClientFamily[];
   bodies: NpcBodyAnswer[];
   direction: string | null;

@@ -34,7 +34,7 @@ afterAll(async () => {
 });
 
 const seen = (build: string, meta: Record<string, string> = {}) =>
-  recordNpcClients("classic", [{ npc: `${npcId} Lady Sylvanas Windrunner`, kind: "creature", build, ...meta }]);
+  recordNpcClients("classic", [{ build, meta: { npc: `${npcId} Lady Sylvanas Windrunner`, kind: "creature", ...meta } }]);
 
 const clients = async (kind: NpcRowKind = "creature") =>
   (await listNpcClients("classic")).get(resolutionKey(kind, npcId));
@@ -114,7 +114,7 @@ describe("the clients an NPC is in", () => {
     await seen("1.15.9/61582", { kind: "gameobject" });
     await seen("?/?");
     await seen("9.x-made-up/1");
-    await recordNpcClients("retail", [{ npc: `${npcId} Tester`, kind: "creature", build: "12.0.7/65432" }]);
+    await recordNpcClients("retail", [{ build: "12.0.7/65432", meta: { npc: `${npcId} Tester`, kind: "creature" } }]);
     expect(await clients("gameobject")).toEqual(["era"]);
     expect(await clients()).toBeUndefined();
     expect(await listNpcClients("retail")).toEqual(new Map());

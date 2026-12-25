@@ -7,6 +7,7 @@
  *   * With neither, it is in the focus bin and in no single family.
  */
 import { CLIENT_FAMILIES, clientOf, EXTRACT_FAMILIES, reportedVersion, type ClientFamily } from "@/lib/contributions/client";
+import type { Submission } from "@/lib/contributions/contributions";
 import { db } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { tableOf } from "@/lib/tables";
@@ -17,18 +18,20 @@ import { resolutionKey, type NpcRowKind } from "./store";
 type NpcVersion = { npcKind: NpcRowKind; npcId: number; version: string };
 
 /**
- * Records the client each envelope's NPC was seen in; a meta carries its `build`, as observedFrom
- * reads it. Called at intake for every line, because one the corpus already has is dropped, and a
- * copy of a waiting contribution keeps its first sender's build.
+ * Called at intake for every line, because one the corpus already has is dropped, and a copy of a
+ * waiting contribution keeps its first sender's build.
  */
-export async function recordNpcClients(game: Game, metas: readonly Record<string, string>[]): Promise<void> {
+export async function recordNpcClients(
+  game: Game,
+  submissions: readonly Pick<Submission, "meta" | "build">[],
+): Promise<void> {
   // Retail is one client, with nothing to tell apart.
   if (game !== DEFAULT_GAME) return;
   const seen = new Map<string, NpcVersion>();
-  for (const meta of metas) {
+  for (const { meta, build } of submissions) {
     // The import says Forever whatever page it read.
     if (meta.from === "wowhead") continue;
-    const { npcKind, npcId, build } = observedFrom(meta);
+    const { npcKind, npcId } = observedFrom(meta);
     const version = reportedVersion(build);
     if (npcKind && npcId !== null && version) {
       seen.set(`${resolutionKey(npcKind, npcId)}|${version}`, { npcKind, npcId, version });
@@ -50,7 +53,7 @@ export async function recordNpcClients(game: Game, metas: readonly Record<string
   );
 }
 
-/** The clients of every NPC something is known of, by resolutionKey. */
+/** By resolutionKey; an NPC nothing is known of is absent. */
 export async function listNpcClients(game: Game): Promise<Map<string, ClientFamily[]>> {
   if (game !== DEFAULT_GAME) return new Map();
   // The extract is read off its own speakers. An 'extracted' entity_name is no proof, since accepting

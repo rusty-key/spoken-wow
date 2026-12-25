@@ -58,7 +58,7 @@ export async function intakeStates(game: Game, submissions: readonly Submission[
     console.error("recording the clients of sent lines failed", error);
   }
   try {
-    await recordNpcClients(game, submissions.map((submission) => ({ ...submission.meta, build: submission.build })));
+    await recordNpcClients(game, submissions);
   } catch (error) {
     console.error("recording the clients of seen NPCs failed", error);
   }

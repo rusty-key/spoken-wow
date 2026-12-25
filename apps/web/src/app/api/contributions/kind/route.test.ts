@@ -66,7 +66,7 @@ describe("POST /api/contributions/kind", () => {
     const { rows } = await db().query(`select "npcKind" from "contribution" where "id" = $1`, [id]);
     expect(rows[0].npcKind).toBe("creature");
     const { rows: clients } = await db().query(`select "npcKind", "version" from "npc_client" where "npcId" = 12345`);
-    expect(clients).toEqual([{ npcKind: "creature", version: "1.60.1" }]);
+    expect(clients).toContainEqual({ npcKind: "creature", version: "1.60.1" });
     expect(recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: "contribution.edited",

@@ -14,6 +14,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { db } from "@/lib/db";
 import { GAMES, type Game } from "@/lib/game";
 import { isLang } from "@/lib/lang";
+import { recordNpcClients } from "@/lib/npc/clients";
 import type { NpcKind, NpcRowKind } from "@/lib/npc/npc";
 import { tableOf } from "@/lib/tables";
 
@@ -79,6 +80,17 @@ export function observationMeta(
   return meta;
 }
 
+const observed = (row: Contribution) => ({ meta: observationMeta(row), build: row.build });
+
+/** Never throws: the NPC is on the contribution by now, and an error would read as a refusal. */
+async function recordNamedNpcs(game: Game, named: Pick<Submission, "meta" | "build">[]): Promise<void> {
+  try {
+    await recordNpcClients(game, named);
+  } catch (error) {
+    console.error("recording the clients of named NPCs failed", error);
+  }
+}
+
 /**
  * Record which NPC speaks a quest contribution whose envelope named none. A no-op, returning
  * null, for a row whose envelope already named one -- the client's own observation stands -- and
@@ -102,6 +114,7 @@ export async function setContributionNpc(
   );
   const row = rows[0];
   if (!row) return null;
+  await recordNamedNpcs(game, [observed(row)]);
   // The kind as stored, not as asked: the update keeps an envelope's own kind over the answer's.
   await recordActivity({
     kind: "contribution.edited",
@@ -151,9 +164,8 @@ export async function setContributionMatch(game: Game, id: number, answer: BookA
 }
 
 /**
- * Record which kind a kind-less contribution's NPC is. A no-op, returning null, for a row whose
+ * Record which kind a kind-less contribution's NPC is. A no-op, returning false, for a row whose
  * envelope already carried a kind: that is the client's own observation and is not overridden.
- * Returns the updated row.
  *
  * `by` is who answered, for the activity log, as for setContributionNpc.
  */
@@ -162,7 +174,7 @@ export async function setContributionNpcKind(
   id: number,
   npcKind: NpcKind,
   by: string | null,
-): Promise<Contribution | null> {
+): Promise<boolean> {
   const { rows } = await db().query<Contribution>(
     `update ${tableOf(game, "contribution")} set "npcKind" = $2, "updatedAt" = now()
      where "id" = $1 and coalesce("meta"->>'kind', '') = ''
@@ -170,7 +182,8 @@ export async function setContributionNpcKind(
     [id, npcKind],
   );
   const row = rows[0];
-  if (!row) return null;
+  if (!row) return false;
+  await recordNamedNpcs(game, [observed(row)]);
   await recordActivity({
     kind: "contribution.edited",
     lang: isLang(row.locale) ? row.locale : null,
@@ -179,7 +192,7 @@ export async function setContributionNpcKind(
     actorId: by,
     detail: { field: "npcKind", value: npcKind },
   });
-  return row;
+  return true;
 }
 
 /**
@@ -210,7 +223,7 @@ const FILL_NPC_SET = `"meta" = case when ${FILL_NPC_WHEN}
  */
 export async function fillContributionNpcs(
   game: Game,
-  inputs: Pick<Submission, "dedup" | "meta" | "raw">[],
+  inputs: Pick<Submission, "dedup" | "meta" | "raw" | "build">[],
 ): Promise<string[]> {
   if (inputs.length === 0) return [];
   const { rows } = await db().query<{ dedup: string }>(
@@ -225,7 +238,9 @@ export async function fillContributionNpcs(
       inputs.map((input) => input.raw),
     ],
   );
-  return rows.map((row) => row.dedup);
+  const changed = new Set(rows.map((row) => row.dedup));
+  await recordNamedNpcs(game, inputs.filter((input) => changed.has(input.dedup)));
+  return [...changed];
 }
 
 export async function createContribution(game: Game, input: Submission & Identity): Promise<void> {
