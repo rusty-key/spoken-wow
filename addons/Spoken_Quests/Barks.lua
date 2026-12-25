@@ -60,9 +60,9 @@ function Barks:IsAvailable()
     return MuteSoundFile ~= nil and self:Module() ~= nil
 end
 
---- The pack barks play from, or nil while they are off or no pack carries them.
+--- The pack barks play from, or nil while they or Gossip are off, or no pack carries them.
 function Barks:Active()
-    if MuteSoundFile and Addon.db and Addon.db.profile.Audio.Barks == true then
+    if MuteSoundFile and Addon.db and Addon.db.profile.Audio.Barks == true and Addon:IsPartOn("gossip") then
         return self:Module()
     end
 end
@@ -121,9 +121,10 @@ local function KnownPools(module, id)
 end
 
 --- Whether the unit is a creature the game greets the player with: not a player, a foe, a
---- corpse or the player's own summon.
+--- corpse or the player's own summon. A client that hides the answer in combat gets no greeting.
 local function Greets(unit)
-    return not (UnitIsPlayer(unit) or UnitCanAttack("player", unit) or UnitIsDead(unit) or UnitPlayerControlled(unit))
+    return NotSecret(UnitIsPlayer(unit)) == false and NotSecret(UnitCanAttack("player", unit)) == false
+        and NotSecret(UnitIsDead(unit)) == false and NotSecret(UnitPlayerControlled(unit)) == false
 end
 
 --- Whether a creature's barks depend on its model, which then has to be loaded before it greets.
@@ -423,6 +424,9 @@ function Barks:Setup()
     end)
     -- Packs load after login; the mutes follow them.
     Spoken:RegisterCallback("VOICE_PACKS_LOADED", function() Barks:Apply() end)
+    Spoken:RegisterCallback("PART_SWITCHED", function(part)
+        if part == "gossip" then Barks:Apply() end
+    end)
     -- A line that switches Dialog off cuts the bark; what waited on its length need not.
     Spoken:RegisterCallback("CLIP_STARTED", function()
         if GetTime() < busyUntil and SpokenEnv.SoundUtils:IsMutedByPlayer("Dialog") then

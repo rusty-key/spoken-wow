@@ -79,7 +79,9 @@ Expect("accepting mutes the game's clips at once", muted[557764] and muted[55777
 Expect("...and reads as on", offer.isOn and offer.isOn(), true)
 _G.SpokenEnv.Sources:SetTurnedOff("gossip", true)
 Expect("they are not offered while Gossip is turned off", offer.isAvailable and offer.isAvailable(), false)
+Expect("...and give the game's clips back with it", muted[557764] or VO.Barks:IsOn(), false)
 _G.SpokenEnv.Sources:SetTurnedOff("gossip", false)
+Expect("...until it is turned on again", muted[557764] and VO.Barks:IsOn(), true)
 VO.DataModules:GetModule("TestPack").METADATA.Language = "deDE"
 Expect("...nor from a pack not in the voice language", offer.isAvailable and offer.isAvailable(), false)
 VO.DataModules:GetModule("TestPack").METADATA.Language = nil
@@ -328,6 +330,15 @@ for _, case in ipairs({ { "npcDead", "a dead NPC" }, { "npcControlled", "the pla
     world[case[1]] = nil
     stub.Advance(15)
 end
+
+-- In combat Forever hides what kind of unit it is, and testing a hidden answer is an error.
+Reset()
+stub.Secrets(false)
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(0.1)
+Expect("an NPC whose kind the client hides does not greet", Bark("n"), false)
+stub.Secrets()
+stub.Advance(15)
 
 -- A model is loaded only for a creature that may greet, not every mob the cursor passes over.
 world.npcFriendly = false
