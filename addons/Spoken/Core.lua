@@ -533,6 +533,40 @@ function Addon:RestoreLayout(key, frame)
     return true
 end
 
+--- Where a window is on screen, in UIParent's units, or nil while it is hidden: for GetPlayerWindows.
+local function Place(frame)
+    if not (frame and frame:IsShown()) then return nil end
+    local left, bottom, width, height = frame:GetLeft(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
+    if not (left and bottom and width and height) then return nil end
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return { left = left * k, bottom = bottom * k, width = width * k, height = height * k }
+end
+
+--- The player's windows as GetPlayerWindows gives them: window (the one in use), subtitles, menu (the
+--- small window's queue menu). PLAYER_FRAMES_CHANGED fires when one of them is shown or hidden;
+--- WatchPlayerFrames hooks each as it is made.
+function Addon:PlayerWindows()
+    local skin = PlayerFrame:Skin()
+    local window
+    if skin then window = skin.frame else window = PlayerFrame.frame end
+    return { window = Place(window), subtitles = Place(Subtitle.frame), menu = Place(MinimalPlayer.menu) }
+end
+
+local watched = setmetatable({}, { __mode = "k" })
+local function Changed() Callbacks:Fire("PLAYER_FRAMES_CHANGED") end
+function Addon:WatchPlayerFrames()
+    local list = { PlayerFrame.frame, MinimalPlayer.frame, Subtitle.frame, MinimalPlayer.menu,
+        DialogueUIPlayer and DialogueUIPlayer.frame }
+    for i = 1, 5 do
+        local frame = list[i]
+        if frame and not watched[frame] and frame.HookScript then
+            watched[frame] = true
+            frame:HookScript("OnShow", Changed)
+            frame:HookScript("OnHide", Changed)
+        end
+    end
+end
+
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
 --- UIParent, so a place saved while hosted is the same place without the host.
 function Addon:IsFrameLocked()

@@ -318,6 +318,45 @@ function Spoken:SetPlayerHost(frame)
     Addon:SetPlayerHost(frame)
 end
 
+local function Is(kind, value) return value == nil or type(value) == kind end
+
+--- Public. A round button of yours at the start of the row of buttons of each of Spoken's windows and
+--- of the subtitles, before Spoken's own: { addon = your addon's folder, label = its name, icon =
+--- texture, iconCoords = { l, r, t, b }?, iconSize = n?, onClick = function(button, mouse), onEnter =
+--- function(button)?, setup = function(button)? }. `label` is its tooltip, unless onEnter shows one of
+--- yours, and the name of its checkbox on Spoken's page, under your addon's title, where the player may
+--- hide it. One button per row, made as the row is first laid out; setup runs once on each, to add
+--- what is yours (a count, a script). `id` again keeps the buttons already made; RemovePlayerButton
+--- takes it away. Raises for a wrong argument.
+---@param id string
+---@param spec table
+function Spoken:AddPlayerButton(id, spec)
+    Require(type(id) == "string" and id ~= "" and type(spec) == "table", "AddPlayerButton needs a string id and a table")
+    Require(type(spec.addon) == "string" and type(spec.label) == "string" and type(spec.onClick) == "function"
+        and (type(spec.icon) == "string" or type(spec.icon) == "number"),
+        "AddPlayerButton needs addon, label, icon and an onClick function")
+    Require(Is("table", spec.iconCoords) and Is("number", spec.iconSize) and Is("function", spec.onEnter)
+        and Is("function", spec.setup), "AddPlayerButton: iconCoords is a table, iconSize a number, onEnter and setup functions")
+    Actions:AddAddonButton(id, spec)
+end
+
+--- Public. Take away the button added as `id`, from every row and from the settings. False where
+--- there is none.
+---@param id string
+---@return boolean
+function Spoken:RemovePlayerButton(id)
+    return Actions:RemoveAddonButton(id)
+end
+
+--- Public. Where the player is on screen now: window (the window in use), subtitles and menu (the
+--- small window's queue menu), each { left, bottom, width, height } in UIParent's units from its
+--- bottom left, or nil while hidden. New tables each call, yours to keep. PLAYER_FRAMES_CHANGED
+--- fires when one of them is shown or hidden, not as the player drags it.
+---@return table windows
+function Spoken:GetPlayerWindows()
+    return Addon:PlayerWindows()
+end
+
 --- Add a feature addon's rows to Spoken's page, after the narrator style's. build(layout) runs once,
 --- when the page is built or at once if it is: it adds a section and rows to the SpokenLayout, and
 --- may return a function that resets them, which Spoken's Reset Spoken Settings runs. Never called without
@@ -460,7 +499,8 @@ function Spoken:CreateActions(parent)
             -- One anchored to a window's header stands in for a control a window has; here it has none.
             if button.action.anchor == "header" then button:Hide() else table.insert(shown, button) end
         end
-        Actions.LayOutRow(self, shown, Actions.ROUND_GAP)
+        -- In another addon's window: other addons' buttons stay in Spoken's.
+        Actions.LayOutRow(self, shown, Actions.ROUND_GAP, true)
     end
     return row
 end
@@ -496,13 +536,19 @@ end
 --- Public. Spoken's captions of the line shown, in `parent`: from its top left, `width` wide, with the
 --- player's Word Size, Rows at Once, Highlight Words and Type Words Out, scrolling as they are read.
 --- Returns the height they take, 0 where the line shows no words; call it again on each Update to
---- size your window to them.
+--- size your window to them. `style` draws them your way, over the player's own look: { color = { r,
+--- g, b }?, shadow = false?, font = path?, size = n?, lineGap = n?, lines = n? (the page's lines, which
+--- hides the expand button), highlight = "|cff..."? (the word being read) }. It holds while you show
+--- them, a settings change included; leave it out for Spoken's own look.
 ---@param parent table a frame
 ---@param width number
+---@param style table?
 ---@return number height
-function Spoken:ShowCaptions(parent, width)
+function Spoken:ShowCaptions(parent, width, style)
     Require(type(parent) == "table" and type(width) == "number", "ShowCaptions needs a parent frame and a width")
+    Require(style == nil or type(style) == "table", "ShowCaptions: the style is a table")
     if not Transcript.frame then return 0 end
+    Transcript:SetGuestStyle(style)
     local height = Transcript:HeightForClip(PlayerFrame:Current())
     Transcript:Dock(parent, parent, "TOPLEFT", 0, 0, width, height)
     return height
@@ -1741,6 +1787,7 @@ end
 --   SOURCE_REGISTERED  (source)
 --   CONTRIBUTE_SETTINGS_CHANGED ()          the hide-Contribute-buttons setting was toggled
 --   REPORT_SETTINGS_CHANGED     ()          the hide-Report-buttons setting was toggled
+--   PLAYER_FRAMES_CHANGED       ()          one of GetPlayerWindows' windows was shown or hidden
 --   VOICE_PACKS_LOADED          ()          Spoken_Quests: the quest and gossip voice packs found at login have loaded
 --   COMPENDIUM_FONT_CHANGED     ()          the Compendium's Text Size changed (Spoken:CompendiumFontSize)
 --   DEVELOPER_REGISTERED        ()          Spoken_Developer registered (Spoken:RegisterDeveloper)

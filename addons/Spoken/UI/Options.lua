@@ -847,6 +847,7 @@ local function Build()
     end
 
     Narrators:Place(layout)
+    Actions:PlaceButtons(layout)
 
     -- How the words of a line show, past whether they show at all and how big.
     layout:Section(L.OPT_TEXT_TITLE)

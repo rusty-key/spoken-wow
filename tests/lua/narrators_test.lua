@@ -191,6 +191,18 @@ do
     Expect("the captions go in the window, as tall as the player's rows", tostring(env.Transcript.frame:GetParent() == window)
         .. " " .. tostring(height > 0) .. " " .. env.Transcript.frame:GetWidth(), "true true 300")
     Expect("ShowCaptions needs a frame and a width", not pcall(Spoken.ShowCaptions, Spoken, window), true)
+    Expect("...and a style that is a table", not pcall(Spoken.ShowCaptions, Spoken, window, 300, "gold"), true)
+    local style = { color = { 1, 0.5, 0 }, lines = 3, highlight = "|cffffd100", shadow = false, junk = 1 }
+    Spoken:ShowCaptions(window, 300, style)
+    local function Look()
+        local st = env.Transcript.style
+        return st and st.color[2] .. " " .. st.lines .. " " .. st.highlight .. " " .. tostring(st.shadow) .. " " .. tostring(st.junk)
+    end
+    Expect("ShowCaptions draws them in the style given, only what it knows copied", Look(), "0.5 3 |cffffd100 false nil")
+    env.PlayerFrame:RefreshConfig(); env.Transcript:RefreshConfig()
+    Expect("...which a settings refresh keeps", Look(), "0.5 3 |cffffd100 false nil")
+    Spoken:ShowCaptions(window, 300)
+    Expect("...and Spoken's own look without one", env.Transcript.style, nil)
 
     local portrait = Spoken:CreatePortrait(window, 84)
     portrait:SetClip(H.Clip({ present = { bullet = "quest-accept", portrait = { kind = "none" } } }))

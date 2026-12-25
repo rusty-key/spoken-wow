@@ -293,11 +293,14 @@ function PlayerFrame:ApplyArt()
 end
 
 function PlayerFrame:RefreshConfig()
+    Addon:WatchPlayerFrames()
     -- Bronze Border tints every round button, whichever way lines are shown.
     Actions.RefreshRings()
     local skin = self:Skin()
     -- Each window dresses the captions its own way; the others' look must not stay on them.
-    if skin ~= DialogueUIPlayer and not self:IsShowing() then Transcript:SetStyle(nil) end
+    -- A narrator's own, given with ShowCaptions, stays while it is the one on screen.
+    if skin ~= Narrators then Transcript.guestStyle = nil end
+    if skin ~= DialogueUIPlayer and not self:IsShowing() then Transcript:SetStyle(Transcript.guestStyle) end
     for _, name in ipairs(SKINS) do
         local other = SpokenEnv[name]
         if other and other ~= skin then other:SetVisible(false, true) end

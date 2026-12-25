@@ -25,6 +25,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   says what to do about them. *([rusty-key](https://github.com/rusty-key))*
 - **A book's words wait for the voice to finish reading the title** before they light up or type out.
   *([rusty-key](https://github.com/rusty-key))*
+- **Other addons can add a button to Spoken's windows, which you can hide on Spoken's settings page,**
+  with `Spoken:AddPlayerButton`. They can also style the captions they show, and find where Spoken's
+  windows are. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.16.0 — 2026-12-23
 
