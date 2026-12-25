@@ -14,7 +14,9 @@ import type { PoolClient } from "pg";
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
-import { withTextTeam } from "@/lib/teams/store";
+import type { Game } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 import type { Lang } from "@/lib/lang";
 
 /** The line id, which is also the addon's clip key. The key is frozen, so this never moves. */
@@ -56,11 +58,11 @@ export class StoryMissing extends Error {}
  * The id of the live boss a line names, locked for the transaction so two first saves of one
  * language cannot both claim version 1. A retired boss is not listed, so it cannot be edited.
  */
-async function lockBoss(client: PoolClient, lineId: string): Promise<number> {
+async function lockBoss(game: Game, client: PoolClient, lineId: string): Promise<number> {
   const parsed = parseBossLineId(lineId);
   const { rows } = parsed
     ? await client.query<{ id: number }>(
-        `select "id" from "boss" where "map" = $1 and "key" = $2 and not "retired" for update`,
+        `select "id" from ${tableOf(game, "boss")} where "map" = $1 and "key" = $2 and not "retired" for update`,
         [parsed.map, parsed.key],
       )
     : { rows: [] };
@@ -68,11 +70,11 @@ async function lockBoss(client: PoolClient, lineId: string): Promise<number> {
   return rows[0].id;
 }
 
-export async function bossIdOf(lineId: string): Promise<number | null> {
+export async function bossIdOf(game: Game, lineId: string): Promise<number | null> {
   const parsed = parseBossLineId(lineId);
   if (!parsed) return null;
   const rows = await query<{ id: number }>(
-    `select "id" from "boss" where "map" = $1 and "key" = $2`,
+    `select "id" from ${tableOf(game, "boss")} where "map" = $1 and "key" = $2`,
     [parsed.map, parsed.key],
   );
   return rows[0]?.id ?? null;
@@ -80,10 +82,11 @@ export async function bossIdOf(lineId: string): Promise<number | null> {
 
 /** Every version of one boss's story in one language, newest first. */
 export async function storyHistory(lineId: string, lang: Lang): Promise<StoryVersion[]> {
-  const bossId = await bossIdOf(lineId);
+  const game = await gameOf(lang);
+  const bossId = await bossIdOf(game, lineId);
   if (bossId === null) return [];
   const rows = await query<Row>(
-    `select ${COLUMNS} from "boss_line" where "bossId" = $1 and "lang" = $2 order by "version" desc`,
+    `select ${COLUMNS} from ${tableOf(game, "boss_line")} where "bossId" = $1 and "lang" = $2 order by "version" desc`,
     [bossId, lang],
   );
   return rows.map((row) => toVersion(lineId, row));
@@ -106,11 +109,12 @@ export async function saveStory(args: {
   audit?: ApiAudit;
 }): Promise<StoryVersion & { wrote: boolean }> {
   const { lang, lineId } = args;
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
-    const bossId = await lockBoss(client, lineId);
+    const bossId = await lockBoss(game, client, lineId);
 
     const { rows: currentRows } = await client.query<Row>(
-      `select ${COLUMNS} from "boss_line" where "bossId" = $1 and "lang" = $2 and "isCurrent"`,
+      `select ${COLUMNS} from ${tableOf(game, "boss_line")} where "bossId" = $1 and "lang" = $2 and "isCurrent"`,
       [bossId, lang],
     );
     const current = currentRows[0];
@@ -134,18 +138,18 @@ export async function saveStory(args: {
 
     const { rows: maxRows } = await client.query<{ version: number }>(
       `select coalesce(max("version"), 0)::int as "version"
-         from "boss_line" where "bossId" = $1 and "lang" = $2`,
+         from ${tableOf(game, "boss_line")} where "bossId" = $1 and "lang" = $2`,
       [bossId, lang],
     );
     const version = maxRows[0].version + 1;
     const note = args.note?.trim() || null;
 
     await client.query(
-      `update "boss_line" set "isCurrent" = false where "bossId" = $1 and "lang" = $2 and "isCurrent"`,
+      `update ${tableOf(game, "boss_line")} set "isCurrent" = false where "bossId" = $1 and "lang" = $2 and "isCurrent"`,
       [bossId, lang],
     );
     const { rows: inserted } = await client.query<Row>(
-      `insert into "boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text", "source", "editedBy", "note")
+      `insert into ${tableOf(game, "boss_line")} ("bossId", "lang", "version", "isCurrent", "origin", "text", "source", "editedBy", "note")
        values ($1, $2, $3, true, 'edited', $4, $5, $6, $7)
        returning ${COLUMNS}`,
       [bossId, lang, version, text, current?.source ?? null, args.editedBy, note],
@@ -180,11 +184,12 @@ export async function restoreStory(
   lang: Lang,
   by: string | null,
 ): Promise<StoryVersion> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
-    const bossId = await lockBoss(client, lineId);
+    const bossId = await lockBoss(game, client, lineId);
 
     const { rows } = await client.query<Row>(
-      `select ${COLUMNS} from "boss_line" where "bossId" = $1 and "lang" = $2 and "version" = $3`,
+      `select ${COLUMNS} from ${tableOf(game, "boss_line")} where "bossId" = $1 and "lang" = $2 and "version" = $3`,
       [bossId, lang, version],
     );
     if (!rows[0]) throw new StoryMissing(`${lineId} has no version ${version}`);
@@ -192,13 +197,13 @@ export async function restoreStory(
     // Two statements: the partial unique index is checked per row, so one statement flipping
     // both would briefly hold two current rows and be refused.
     const { rows: was } = await client.query<{ version: number }>(
-      `update "boss_line" set "isCurrent" = false
+      `update ${tableOf(game, "boss_line")} set "isCurrent" = false
         where "bossId" = $1 and "lang" = $2 and "isCurrent"
         returning "version"`,
       [bossId, lang],
     );
     const { rows: restored } = await client.query<Row>(
-      `update "boss_line" set "isCurrent" = true
+      `update ${tableOf(game, "boss_line")} set "isCurrent" = true
         where "bossId" = $1 and "lang" = $2 and "version" = $3
         returning ${COLUMNS}`,
       [bossId, lang, version],
@@ -223,10 +228,11 @@ export async function restoreStory(
 
 /** Takes a first story back, so the boss reads as having none in the language. */
 export async function retireStory(lineId: string, version: number, lang: Lang, by: string | null): Promise<void> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
-    const bossId = await lockBoss(client, lineId);
+    const bossId = await lockBoss(game, client, lineId);
     const { rowCount } = await client.query(
-      `update "boss_line" set "isCurrent" = false
+      `update ${tableOf(game, "boss_line")} set "isCurrent" = false
         where "bossId" = $1 and "lang" = $2 and "version" = $3 and "isCurrent"`,
       [bossId, lang, version],
     );

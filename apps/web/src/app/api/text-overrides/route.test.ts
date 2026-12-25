@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 import { catalogue as bossCatalogue } from "@/lib/bosses/catalogue";
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import type { Grant } from "@/lib/permissions";
 import { catalogue as placeCatalogue } from "@/lib/places/catalogue";
@@ -66,7 +67,7 @@ async function rows(lineId: string): Promise<{ teamId: string; text: string }[]>
 }
 
 beforeEach(async () => {
-  fx = await createNarratedFixtures();
+  fx = await createNarratedFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   a = await newTeamIn(lang, true);
   b = await newTeamIn(lang, false);

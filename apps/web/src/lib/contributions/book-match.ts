@@ -16,6 +16,7 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { memoByLang } from "@/lib/memo";
 import { bookPageStamp, versionStamp } from "@/lib/stamp";
@@ -286,7 +287,7 @@ const corpusKey = Symbol.for("spoken.readables-corpus");
 export async function loadBookCorpus(client?: Pick<PoolClient, "query">): Promise<BookCorpus> {
   const q = client ?? db();
   const { rows } = await q.query<{ stamp: string }>(
-    `select ${versionStamp('"book_line"', "true")} || '|' || ${bookPageStamp()} || '|' ||
+    `select ${versionStamp('"book_line"', "true")} || '|' || ${bookPageStamp(DEFAULT_GAME)} || '|' ||
             ${versionStamp('"entity_name"', `"kind" in ('item', 'gameobject')`)} as "stamp"`,
   );
   return memoByLang(corpusKey, "", rows[0]?.stamp ?? "", () => readCorpus(q));

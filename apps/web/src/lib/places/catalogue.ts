@@ -13,6 +13,7 @@
 import "server-only";
 
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { LiveRecording } from "@/lib/recordings/live";
 import { memoByLang, memoByTeamLang, memoOn } from "@/lib/memo";
 import { nameStamp, versionStamp } from "@/lib/stamp";
@@ -22,7 +23,8 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { corpusRows, currentLore } from "./lore";
 import { madeByOf, type MadeBy } from "@/lib/takes/made-by";
 import { liveTakes } from "@/lib/takes/store";
-import { readAs, type TeamId } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, readAs, type TeamId } from "@/lib/teams/store";
 import { readTextOverrides, stampsWithOverrides, viewOf } from "@/lib/text-overrides/store";
 import type { OverrideView } from "@/lib/text-overrides/types";
 import {
@@ -195,20 +197,20 @@ const catalogueKey = Symbol.for("spoken.places-catalogue.by-lang");
 const byPathKey = Symbol.for("spoken.places-by-path");
 
 /** What one language's lore rows are, as one comparable value. See the note above. */
-async function stampOf(lang: Lang = BASE_LANG): Promise<string> {
-  const { sql, params } = stampSql(lang);
+async function stampOf(game: Game, lang: Lang = BASE_LANG): Promise<string> {
+  const { sql, params } = stampSql(game, lang);
   const rows = await query<{ stamp: string }>(`select ${sql} as "stamp"`, params);
   return rows[0]?.stamp ?? "";
 }
 
-function stampSql(lang: Lang): { sql: string; params: unknown[] } {
-  const english = versionStamp('"lore_line"', `"lang" = '${BASE_LANG}'`);
+function stampSql(game: Game, lang: Lang): { sql: string; params: unknown[] } {
+  const english = versionStamp(tableOf(game, "lore_line"), `"lang" = '${BASE_LANG}'`);
   // Another language is read over the English lines and names its places in entity_name, so
   // its memo moves with either of those as well as with its own prose: one statement.
   if (lang === BASE_LANG) return { sql: english, params: [] };
   return {
-    sql: `(${english} || '|' || ${versionStamp('"lore_line"', `"lang" = $1`)} || '|' ||
-           ${nameStamp(["zone", "subzone"])})`,
+    sql: `(${english} || '|' || ${versionStamp(tableOf(game, "lore_line"), `"lang" = $1`)} || '|' ||
+           ${nameStamp(game, ["zone", "subzone"])})`,
     params: [lang],
   };
 }
@@ -220,9 +222,9 @@ function stampSql(lang: Lang): { sql: string; params: unknown[] } {
  * tools/voice/generate.mjs derives it, so a line's id, audio path and hash are the same
  * whether the explorer or the CLI worked them out.
  */
-async function buildCorpus(lang: Lang): Promise<CorpusEntry[]> {
-  if (lang !== BASE_LANG) return buildTranslated(lang);
-  const [rows, rules] = await Promise.all([corpusRows(lang), loadPronunciation()]);
+async function buildCorpus(game: Game, lang: Lang): Promise<CorpusEntry[]> {
+  if (lang !== BASE_LANG) return buildTranslated(game, lang);
+  const [rows, rules] = await Promise.all([corpusRows(game, lang), loadPronunciation()]);
   if (rows.length === 0) throw new CorpusEmpty(lang);
 
   const files = assignFiles(rows);
@@ -260,12 +262,12 @@ async function buildCorpus(lang: Lang): Promise<CorpusEntry[]> {
  * `missing` says so -- a rendering, never written back, and never voiced.
  *
  */
-async function buildTranslated(lang: Lang): Promise<CorpusEntry[]> {
+async function buildTranslated(game: Game, lang: Lang): Promise<CorpusEntry[]> {
   const [english, own, names] = await Promise.all([
-    baseCatalogue(BASE_LANG),
-    currentLore(lang),
+    gameCatalogue(game, BASE_LANG),
+    currentLore(game, lang),
     query<{ entityId: string; name: string }>(
-      `select "entityId", "name" from "entity_name"
+      `select "entityId", "name" from ${tableOf(game, "entity_name")}
         where "lang" = $1 and "kind" in ('zone', 'subzone') and "isCurrent"`,
       [lang],
     ),
@@ -298,14 +300,22 @@ async function buildTranslated(lang: Lang): Promise<CorpusEntry[]> {
 
 /**
  * Every line as its original text says it, the same for every team of the language: built from
- * shared tables alone, so it is memoised per language and teams share the build.
+ * shared tables alone, so it is memoised per game and language and teams share the build.
  */
 export async function baseCatalogue(lang: Lang): Promise<CatalogueEntry[]> {
-  return baseAt(lang, await stampOf(lang));
+  return gameCatalogue(await gameOf(lang), lang);
 }
 
-function baseAt(lang: Lang, stamp: string): Promise<CatalogueEntry[]> {
-  return memoByLang(baseKey, lang, stamp, () => buildCorpus(lang));
+/**
+ * baseCatalogue in a game already known. English read beside another language takes that
+ * language's game: English's own readers may be in the other one.
+ */
+async function gameCatalogue(game: Game, lang: Lang): Promise<CatalogueEntry[]> {
+  return baseAt(game, lang, await stampOf(game, lang));
+}
+
+function baseAt(game: Game, lang: Lang, stamp: string): Promise<CatalogueEntry[]> {
+  return memoByLang(baseKey, `${game}:${lang}`, stamp, () => buildCorpus(game, lang));
 }
 
 /**
@@ -313,13 +323,14 @@ function baseAt(lang: Lang, stamp: string): Promise<CatalogueEntry[]> {
  * stale against, its override. A team with none gets the base itself.
  */
 export async function catalogue(lang: Lang = BASE_LANG): Promise<CatalogueEntry[]> {
-  const stamps = await stampsWithOverrides("places", lang, stampSql(lang));
-  return memoByTeamLang(catalogueKey, lang, `${stamps.stamp}|${stamps.overrides}`, () => overlay(lang, stamps));
+  const game = await gameOf(lang);
+  const stamps = await stampsWithOverrides("places", lang, stampSql(game, lang));
+  return memoByTeamLang(catalogueKey, lang, `${stamps.stamp}|${stamps.overrides}`, () => overlay(game, lang, stamps));
 }
 
-async function overlay(lang: Lang, stamps: { stamp: string; overrides: string }): Promise<CatalogueEntry[]> {
+async function overlay(game: Game, lang: Lang, stamps: { stamp: string; overrides: string }): Promise<CatalogueEntry[]> {
   const [base, overrides] = await Promise.all([
-    baseAt(lang, stamps.stamp),
+    baseAt(game, lang, stamps.stamp),
     readTextOverrides("places", lang, stamps.overrides),
   ]);
   if (overrides.size === 0) return base;
@@ -464,8 +475,8 @@ export async function sectionContext(
  * a typo and a row nothing will ever show or clean up. Every route that accepts a lineId
  * from outside calls it.
  */
-export async function isKnownLine(lineId: string): Promise<boolean> {
-  const entries = await baseCatalogue(BASE_LANG);
+export async function isKnownLine(game: Game, lineId: string): Promise<boolean> {
+  const entries = await gameCatalogue(game, BASE_LANG);
   return entries.some((entry) => entry.id === lineId);
 }
 
