@@ -7,7 +7,7 @@ import { compareVersions } from '../shared/version'
 import { latestFor } from './catalog'
 import { channelTag, isChannelRelease } from '../shared/channel'
 import { loadPackState } from './packs-state'
-import { allowedFolders, isLinked, linkedMessage } from './guard'
+import { allowedFolders, isLinked, isLinkedCheckout, linkedCheckoutMessage, linkedMessage } from './guard'
 import { getRecord, type StateFile } from './state'
 
 /** The `## Version:` line of a toc file's text. */
@@ -44,8 +44,7 @@ export async function computeStatuses(
   products: readonly Product[] = PRODUCTS
 ): Promise<ProductStatus[]> {
   const out: ProductStatus[] = []
-  // An AddOns (or Interface) folder that is itself a link counts for every product installed in it.
-  const addOnsLinked = (await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))
+  const inCheckout = await isLinkedCheckout(game.addOnsPath)
   for (const product of products) {
     const hasReleases = (catalog.releases[product.id]?.length ?? 0) > 0
 
@@ -64,7 +63,7 @@ export async function computeStatuses(
       installedVersion = (await tocVersion(game.addOnsPath, installedFolders[0]!)) ?? record?.version
     }
 
-    let linked = addOnsLinked && installedFolders.length > 0
+    let linked = inCheckout && installedFolders.length > 0
     for (const folder of installedFolders) {
       if (await isLinked(path.join(game.addOnsPath, folder))) {
         linked = true
@@ -89,7 +88,9 @@ export async function computeStatuses(
     }
 
     const blockedReason = linked
-      ? linkedMessage()
+      ? inCheckout
+        ? linkedCheckoutMessage()
+        : linkedMessage()
       : !game.writable
         ? 'The manager cannot write to this game folder. Check that it is not read-only and that your account may change it.'
         : undefined

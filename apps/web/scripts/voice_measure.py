@@ -4,8 +4,10 @@ Usage: python voice_measure.py <audio file>...
 Prints one JSON object, file path to its measures or to {"error": "..."}.
 
        python voice_measure.py --view <out.png> <reference> <live> <new> [<new label>]
+       python voice_measure.py --view-pair <out.png> <reference> <new> [<new label>]
 Draws the picture Claude reads for What's different: a mel spectrogram with the pitch track for
 each clip, then their long-term average spectra. Prints {"image": true} or {"error": "..."}.
+--view-pair leaves out the live take, for a version saying the reference clip's own words.
 
 Two independent parts, each used when its library is installed:
 - openSMILE eGeMAPS functionals over the whole file (pitch, roughness, brightness). Only the
@@ -154,7 +156,7 @@ def long_term_spectrum(path):
     return librosa.fft_frequencies(sr=sr, n_fft=2048), spectrum - spectrum.max()
 
 
-def view(out, clips):
+def view(out, clips, seconds=VIEW_SECONDS):
     import librosa
     import librosa.display
     import matplotlib
@@ -165,7 +167,7 @@ def view(out, clips):
 
     fig = plt.figure(figsize=(16, 13))
     for row, (label, path) in enumerate(clips, start=1):
-        y, sr = librosa.load(path, sr=22050, mono=True, duration=VIEW_SECONDS)
+        y, sr = librosa.load(path, sr=22050, mono=True, duration=seconds)
         ax = fig.add_subplot(len(clips) + 1, 1, row)
         mel = librosa.power_to_db(librosa.feature.melspectrogram(y=y, sr=sr, n_mels=128, fmax=8000), ref=np.max)
         librosa.display.specshow(mel, sr=sr, x_axis="time", y_axis="mel", fmax=8000, ax=ax, cmap="magma")
@@ -187,11 +189,14 @@ def view(out, clips):
     plt.close(fig)
 
 
-def main_view(args):
-    out, reference, live, new = args[:4]
-    label = args[4] if len(args) > 4 else "new"
+def main_view(args, pair=False):
+    count = 3 if pair else 4
+    out, *clips = args[:count]
+    label = args[count] if len(args) > count else "new"
+    names = ["reference (game)"] + ([] if pair else ["live take"]) + [label]
     try:
-        view(out, [("reference (game)", reference), ("live take", live), (label, new)])
+        # Clips saying the same words are drawn whole, so their phrases line up end to end.
+        view(out, list(zip(names, clips)), seconds=None if pair else VIEW_SECONDS)
         json.dump({"image": True}, sys.stdout)
     except Exception as error:
         json.dump({"error": str(error)[:300]}, sys.stdout)
@@ -224,5 +229,7 @@ def main(paths):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--view"]:
         main_view(sys.argv[2:])
+    elif sys.argv[1:2] == ["--view-pair"]:
+        main_view(sys.argv[2:], pair=True)
     else:
         main(sys.argv[1:])

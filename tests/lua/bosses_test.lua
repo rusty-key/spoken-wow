@@ -647,6 +647,14 @@ Bosses:EncounterEnded(edwin.id, 1)
 Expect("killing the boss shows its story", Showing(), EDWIN)
 Expect("...and the boss is met, as its page is no longer locked", SpokenBossesCharacter.found["36:edwin vancleef"], true)
 Expect("...as words alone, with no pack", Q:GetCurrentSound().textOnly, true)
+local missing = table.concat(stub.chat, "\n")
+Expect("...and chat says no Bosses voice pack is installed", missing:find("No Bosses voice pack is installed", 1, true) ~= nil, true)
+local opened
+local openPage = SpokenEnv.Options.OpenPage
+SpokenEnv.Options.OpenPage = function(_, order) opened = order end
+_G.SetItemRef(missing:match("|H(addon:Spoken:pack%-bosses)|h") or "", "[Bosses]", "LeftButton", _G.DEFAULT_CHAT_FRAME)
+SpokenEnv.Options.OpenPage = openPage
+Expect("...with a link to the Bosses page, which has the download", opened, storySource.order)
 Expect("...noted for the character", SpokenBossesCharacter.storiesRead["36:edwin vancleef"], true)
 Clear()
 SpokenBossesCharacter.found["36:edwin vancleef"] = nil
@@ -667,6 +675,8 @@ Expect("...once", Showing(), "nothing")
 Expect("Forget Stories Shown counts what it forgot", Bosses:ForgetStories(), 1)
 Bosses:EncounterEnded(edwin.id, 1)
 Expect("...and the story shows again", Showing(), EDWIN)
+local _, notices = table.concat(stub.chat, "\n"):gsub("No Bosses voice pack is installed", "")
+Expect("...the missing pack named once a session, not at every boss", notices, 1)
 Clear(); Bosses:ForgetStories()
 SpokenBossesCharacter.found["36:edwin vancleef"] = nil
 SpokenEnv.Addon.db.profile.Transcript.Enabled = false

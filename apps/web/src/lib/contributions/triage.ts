@@ -102,6 +102,8 @@ export type NpcSummary = {
   npcKind: NpcRowKind | null;
   npcId: number;
   npcName: string | null;
+  /** The language npcName is in, where the reader tells a page language's own name from another's. */
+  npcNameLang?: string | null;
   race: string | null;
   gender: string | null;
   flavor: string | null;

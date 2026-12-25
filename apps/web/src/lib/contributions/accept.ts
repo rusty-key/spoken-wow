@@ -32,6 +32,7 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 import { recordActivity } from "@/lib/activity/store";
 import { actAs, ALL_TEAMS, db, inTransaction, query } from "@/lib/db";
 import { observedFrom } from "@/lib/npc/resolve";
+import { suggestBody } from "@/lib/npc/suggestions";
 import {
   getResolution,
   getResolutions,
@@ -155,7 +156,8 @@ async function resolvedSpeaker(
   if (!resolution) return null;
   // English's speakers are every English team's, so they are named by its first roster.
   const roster = lang === BASE_LANG ? await loadBaseRoster() : await loadRoster(lang);
-  return speakerFromResolution(resolution, roster, observed.npcName);
+  const speaker = speakerFromResolution(resolution, roster, observed.npcName);
+  return speaker && { ...speaker, seenInEnglish: lang === BASE_LANG ? observed.npcName : null };
 }
 
 /**
@@ -561,8 +563,7 @@ async function ownRows(client: PoolClient, identity: LineIdentity, text: string,
  * The text of a moment the language already has is left alone: an import or a translator got
  * there first.
  * The id and file are the quest's and the event's in every language, in the shape ownRows
- * gives them. In another language the quest's and the NPC's names the client showed are
- * written too (namesSeenIn).
+ * gives them. The quest's and the NPC's names the client showed are written too (nameAsShown).
  */
 async function acceptQuestMoment(
   client: PoolClient,
@@ -603,11 +604,7 @@ async function acceptQuestMoment(
   if (speaker && spoken === "others") {
     await addToMoment(client, identity.lineId, speaker, { contributionId: contribution.id }, speakers);
   }
-  if (lang !== BASE_LANG) {
-    for (const name of namesSeenIn(contribution)) {
-      await nameIfUnnamed(client, { ...name, lang, userId, note: noteFor(contribution.id) });
-    }
-  }
+  await nameAsShown(client, contribution, userId);
   return null;
 }
 
@@ -687,7 +684,7 @@ function momentSpeaks(rows: SpeakerRow[], contribution: Contribution): "nobody" 
 const MAX_NAME = 200;
 
 /**
- * The names a translated quests contribution shows in its own language: the quest's title and
+ * The names a quests contribution shows in its own language: the quest's title and
  * the NPC's name, as the client displayed them. Without them the translated explorer shows a
  * line in the language under the English names of its quest and speaker -- the catalogue reads
  * names from entity_name alone, and only an import wrote them there, so an NPC newer than the
@@ -738,6 +735,18 @@ async function nameIfUnnamed(
     [args.kind, args.entityId, args.lang, args.name, args.userId, args.note],
   );
   return (rowCount ?? 0) > 0;
+}
+
+/**
+ * Writes the names a quests contribution shows, where its language has none. English too: its
+ * trigger needs an English speaker row, and accepting writes none when another language already
+ * wrote who speaks the line.
+ */
+async function nameAsShown(client: PoolClient, contribution: Contribution, userId: string): Promise<void> {
+  const lang = contribution.locale as Lang;
+  for (const name of namesSeenIn(contribution)) {
+    await nameIfUnnamed(client, { ...name, lang, userId, note: noteFor(contribution.id) });
+  }
 }
 
 /**
@@ -1108,6 +1117,8 @@ export async function resolveContribution(
       }
     }
 
+    if (status === "accepted") await suggestBody(client, contribution);
+
     const updated = await client.query<Contribution>(
       `update "contribution"
           set "status" = $2, "resolvedBy" = $3, "updatedAt" = now(), "rejectReason" = $4
@@ -1198,6 +1209,7 @@ async function acceptGossip(
       prepared.broadcastTextId ?? null,
     );
   }
+  await nameAsShown(client, contribution, userId);
   return null;
 }
 
@@ -1236,9 +1248,7 @@ async function acceptTranslatedGossip(
     if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(client, contribution.id, lineId, 0, speaker);
   }
   await recordBroadcast(client, lineId, plan.broadcastTextId);
-  for (const name of namesSeenIn(contribution)) {
-    await nameIfUnnamed(client, { ...name, lang, userId, note: noteFor(contribution.id) });
-  }
+  await nameAsShown(client, contribution, userId);
   return null;
 }
 

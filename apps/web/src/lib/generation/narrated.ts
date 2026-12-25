@@ -80,9 +80,6 @@ export async function regenerateNarrated(
   // Held across the request, not just the write: two requests for one line must not both
   // spend credits, and a restore must not interleave with the commit.
   const outcome = await withTakeLock(source, line.file, async (): Promise<RegenerateResult> => {
-    // No seed: a line is narrated once and re-rolled by hand if it comes out wrong, so
-    // there is nothing to reproduce bit for bit.
-    //
     // Caught because the settings and lexicon are read in here, and a database that will
     // not answer is one line's failure for the worker to weigh, not an exception.
     let speech: Spoken;
@@ -90,7 +87,6 @@ export async function regenerateNarrated(
       speech = await speaker.speak({
         turns: [{ text: line.spoken, voiceId }],
         lang,
-        seed: null,
         dialogue: false,
       });
     } catch (error) {
@@ -138,10 +134,6 @@ export async function regenerateNarrated(
         characters: line.spoken.length,
         credits,
         costUsd,
-        // No seed. The quests side derives one per NPC so a file shared by several of them
-        // regenerates the same way whichever row the button was pressed on; here every line
-        // has a file of its own and one narrator, so there is nothing to hold steady.
-        seed: null,
         voice: NARRATOR_VOICE,
         voiceId,
         dictionaryVersion: made.dictionaryVersion,

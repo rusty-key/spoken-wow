@@ -90,7 +90,7 @@ const VOICE_SHAPE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  * mistaken for the tail of a longer one. By shape rather than by the roster, so a voice an
  * admin adds needs no reload here and every caller stays synchronous.
  */
-export function overrideOf(overrides: Map<string, LineOverride>, file: string): LineOverride | undefined {
+export function overrideOf<T = LineOverride>(overrides: Map<string, T>, file: string): T | undefined {
   const own = overrides.get(file);
   if (own) return own;
   const stem = file.replace(/\.mp3$/, "");

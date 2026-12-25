@@ -1,7 +1,7 @@
 /**
  * What this process finishes before it exits on SIGINT or SIGTERM: the regeneration queue
- * (generation/boot.ts) and the release tick (releases/tick.ts), each registered by whichever
- * starts. One handler for them all, because each handler would end in process.exit and the
+ * (generation/boot.ts), the release tick (releases/tick.ts) and every held-open answer
+ * (held-open.ts), each registered by whichever starts. One handler for them all, because each handler would end in process.exit and the
  * first to finish would cut the others short. deploy/web/ecosystem.config.js sets
  * NEXT_MANUAL_SIG_HANDLE so Next installs none of its own, and kill_timeout so pm2 waits.
  *
@@ -24,9 +24,11 @@ function registry() {
   return holder[key];
 }
 
-/** Runs `stop` before the process exits on a signal, beside every other one registered. */
-export function onShutdown(stop: () => Promise<unknown>): void {
-  registry().stops.add(stop);
+/** Runs `stop` before the process exits on a signal, beside every other one registered. Returns its removal. */
+export function onShutdown(stop: () => Promise<unknown>): () => void {
+  const { stops } = registry();
+  stops.add(stop);
+  return () => void stops.delete(stop);
 }
 
 /** Every registered stop, at once; a second signal waits on the same. */

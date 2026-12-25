@@ -93,7 +93,7 @@ export const S_EN = {
     upToDate: (v: string) => `Spoken ${v} · up to date`,
     updateAvailable: (from: string, to: string) => `Update available: ${from} → ${to}`,
     notInstalled: 'Spoken not installed',
-    linked: 'Linked to a development folder',
+    linked: 'Linked to another folder',
     ahead: (v: string) => `Spoken ${v} · newer than the last release`,
     unknown: (v?: string) => (v ? `Spoken ${v} · installed by hand` : 'Spoken installed by hand')
   },

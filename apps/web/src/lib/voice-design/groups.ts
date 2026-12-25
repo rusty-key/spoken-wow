@@ -57,7 +57,7 @@ export function isPicked(design: { analysis: Record<string, unknown> | null }): 
 }
 
 /**
- * Whether Revise from review applies: needs work, or not reviewed yet (a sibling's notes may
+ * Whether Draft next version from review applies: needs work, or not reviewed yet (a sibling's notes may
  * already say what to change), and Gemini has a sample line to listen to.
  */
 export function isRevisable(design: { reviews: readonly { status: ReviewStatus }[]; samples: readonly unknown[] }): boolean {

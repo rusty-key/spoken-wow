@@ -21,7 +21,7 @@ import { isGenericCreatureType } from "./creature-types";
 import { voiceFromDisplays } from "./display-voices";
 import { raceForModel } from "./models";
 import { INT32_MAX } from "./npc";
-import { splitByBody } from "./split";
+import { answersAnotherBody } from "./split";
 import { getResolution, NPC_ROW_KINDS, upsertResolution, type NpcResolution, type NpcRowKind } from "./store";
 
 // The three integer columns npc and contribution both ultimately feed from an
@@ -107,8 +107,9 @@ export function observedFrom(meta: Record<string, string>): Observed {
 
 /**
  * `lang` is the language of the client that observed the NPC, and so of its name. An NPC seen
- * drawn as a body its voice is not is split by body instead: answered, a client's guess would be
- * retyped as the sex just seen, and its voice would flip with every report.
+ * drawn as a body its voice is not keeps its answer: a client's guess would be retyped as the sex
+ * just seen, and its voice would flip with every report. The body is suggested once the
+ * contribution is accepted (suggestions.ts).
  */
 export async function resolveNpc(observed: Observed, lang: Lang | null): Promise<NpcResolution | null> {
   const { npcKind, npcId } = observed;
@@ -122,7 +123,7 @@ export async function resolveNpc(observed: Observed, lang: Lang | null): Promise
   if (!npcKind || npcId === null) return null;
 
   const existing = await getResolution(npcKind, npcId);
-  if (await splitByBody(observed, existing)) return existing;
+  if (await answersAnotherBody(observed, existing)) return existing;
   // The store's upsert already ranks provenance and would refuse a lower-ranked write on its
   // own, so this is not what keeps a moderator's answer safe -- it is here so a moderator-owned
   // NPC skips the write entirely, rather than arriving back where it started.

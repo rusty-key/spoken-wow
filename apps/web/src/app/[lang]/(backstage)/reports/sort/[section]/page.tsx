@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import SortQueue from "@/components/reports/SortQueue";
 import { auth } from "@/lib/auth";
 import { viewerOf } from "@/lib/grants/store";
-import type { Lang } from "@/lib/lang";
+import { BASE_LANG, type Lang } from "@/lib/lang";
 import { can, isAdmin } from "@/lib/permissions";
 import { canHere, canOverride } from "@/lib/teams/kind";
 import { queuesOf } from "@/lib/reports/reports";
@@ -45,7 +45,9 @@ export default async function Page({ params }: { params: Promise<{ lang: string;
       source={section}
       groups={groups}
       canRegenerate={canRegenerate}
-      canEditText={section === "quests" ? await canOverride(viewer, lang) : can(viewer, "text", lang)}
+      // English quest originals have no versions to edit (lib/quests/text.ts).
+      canEditText={can(viewer, "text", lang) && !(section === "quests" && lang === BASE_LANG)}
+      canOverride={section === "quests" && (await canOverride(viewer, lang))}
       canContribute={can(viewer, "text", lang)}
       showNpcPage={isAdmin(session.user.role)}
       latestPacks={latestPacks}

@@ -168,8 +168,13 @@ function Addon:SetSkipsHeardQuestLines(on)
     if DialogPlayButton and DialogPlayButton.Refresh then DialogPlayButton:Refresh() end
 end
 
+--- Why a quest line does not read itself: "muted", "heard", or nil when it does.
 function Addon:SkipsQuestLine(event, questID)
-    return self:SkipsHeardQuestLines() and self:HasHeardQuestLine(event, questID)
+    if self:IsLineMuted({ event = event, questID = questID }) then
+        return "muted"
+    elseif self:SkipsHeardQuestLines() and self:HasHeardQuestLine(event, questID) then
+        return "heard"
+    end
 end
 
 function Addon:HasHeardQuestLine(event, questID)
@@ -311,7 +316,10 @@ local function ReleaseHeldReads(events, questID)
             end
             -- Its window has closed, so no later close may stop it as that window's line.
             held.soundData.addedCallback = nil
-            Player:Enqueue(held.soundData)
+            -- It can have been muted from Playback History while it waited.
+            if not Addon:IsLineMuted(held.soundData) then
+                Player:Enqueue(held.soundData)
+            end
             return
         end
     end
@@ -407,17 +415,23 @@ local function IsQuestDialogOpen(questID, ...)
     return not shownID or shownID == 0 or not ownID or ownID == 0 or shownID == ownID
 end
 
--- The Forever client's gamepad UI takes over every popup as it opens, inside the code that
--- opened it. Opened by an addon, that taints the gamepad's bindings: the next close is blocked,
--- and the "blocked from an action" dialog it raises hangs the client (#165). What this addon
--- would pop up unasked goes to chat there instead. A copy of Spoken's own (Core.lua), because
--- the player may be the addon that is missing.
+-- Under the Forever client's gamepad UI, a popup an addon opens taints the gamepad's bindings and
+-- can hang the client, so messages go to chat there. Checked here rather than through Spoken,
+-- which may be the addon that is missing.
 local function IsGamepadUI()
     return GetCVar("InputDeviceInterfaceStyle") == "1"
 end
 
 local function Say(text)
     DEFAULT_CHAT_FRAME:AddMessage("|cff66bbffSpoken Quests:|r " .. text)
+end
+
+function Addon:ShowError(text)
+    if IsGamepadUI() then
+        Say(text)
+        return
+    end
+    StaticPopup_Show("VOICEOVER_ERROR", text)
 end
 
 function Addon:ShowMissingDataModulePopup()
@@ -434,18 +448,7 @@ function Addon:ShowMissingDataModulePopup()
     end
     local details = next(loadDetails) and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
     local text = [[No usable voice packs were loaded.|n|nKeep a voice pack installed beside this addon - "Spoken Audio: Quests", or the older "AI_VoiceOverData_Vanilla". Run "/spq diagnostics" for details.]] .. details
-    if IsGamepadUI() then
-        Say(text)
-        return
-    end
-    StaticPopupDialogs["VOICEOVER_NO_REGISTERED_DATA_MODULES"] =
-    {
-        text = "Spoken Quests|n|n" .. text,
-        button1 = OKAY,
-        timeout = 0,
-        whileDead = 1,
-    }
-    StaticPopup_Show("VOICEOVER_NO_REGISTERED_DATA_MODULES")
+    self:ShowError(text)
 end
 
 --- Every read goes through here, automatic or not. `manual` is a player asking for this
@@ -537,14 +540,16 @@ function Addon:WhyHeld(event)
         return L.OPT_PROGRESS_OFF_TIP
     elseif event and self:PartOfPage(event) == "gossip" and self:IsNever() then
         return L.OPT_NEVER_TIP
-    elseif event and self:PartOfPage(event) == "gossip" and self:IsGossipNPCIgnored(Utils:GetNPCGUID()) then
+    elseif event and self:PartOfPage(event) == "gossip"
+        and (self:IsNPCMuted(Utils:GetNPCGUID()) or self:IsVisibleGreetingMuted(event)) then
         return L.OPT_MUTED_TIP
-    elseif event and QUEST_EVENTS[event] and self:SkipsHeardQuestLines() then
+    elseif event and QUEST_EVENTS[event] then
         local quest = QUEST_EVENTS[event]
         local questID = ResolveQuestID(quest.source, CurrentQuestID(), QuestTitle(),
             Utils:GetNPCName() or "", quest.text(), true)
-        if self:HasHeardQuestLine(quest.sound, questID) then
-            return L.OPT_HEARD_QUEST_LINE
+        local skipped = self:SkipsQuestLine(quest.sound, questID)
+        if skipped then
+            return skipped == "muted" and L.OPT_MUTED_TIP or L.OPT_HEARD_QUEST_LINE
         end
     end
 end
@@ -695,6 +700,7 @@ local defaults = {
     char = {
         hasSeenGossipForNPC = {},
         ignoredGossipNPCs = {},
+        mutedLines = {},
     }
 }
 
@@ -1341,18 +1347,23 @@ function Addon:OnInitialize()
     end
 
     if next(disabled) and not self.db.profile.SeenDuplicatePlayerDialog then
-        StaticPopupDialogs["VOICEOVER_REDUX_DUPLICATE_ADDON"] =
-        {
-            text = format([[Spoken Quests|n|n%s was also enabled. It has been disabled for the next login, and its event handler was stopped for this session.|n|nKeep your sound pack enabled - "Spoken Audio: Quests" or the older "AI_VoiceOverData_Vanilla", either works. You can delete or leave the old player disabled, then /reload.]],
-                table.concat(disabled, " and ")),
-            button1 = OKAY,
-            timeout = 0,
-            whileDead = 1,
-            OnAccept = function()
-                self.db.profile.SeenDuplicatePlayerDialog = true
-            end,
-        }
-        StaticPopup_Show("VOICEOVER_REDUX_DUPLICATE_ADDON")
+        local text = format([[%s was also enabled. It has been disabled for the next login, and its event handler was stopped for this session.|n|nKeep your sound pack enabled - "Spoken Audio: Quests" or the older "AI_VoiceOverData_Vanilla", either works. You can delete or leave the old player disabled, then /reload.]],
+            table.concat(disabled, " and "))
+        if IsGamepadUI() then
+            Say(text)
+        else
+            StaticPopupDialogs["VOICEOVER_REDUX_DUPLICATE_ADDON"] =
+            {
+                text = "Spoken Quests|n|n" .. text,
+                button1 = OKAY,
+                timeout = 0,
+                whileDead = 1,
+                OnAccept = function()
+                    self.db.profile.SeenDuplicatePlayerDialog = true
+                end,
+            }
+            StaticPopup_Show("VOICEOVER_REDUX_DUPLICATE_ADDON")
+        end
     end
 
     local function MakeAbandonQuestHook(field, getFieldData)
@@ -1556,9 +1567,10 @@ function ResolveQuestID(source, questID, questTitle, targetName, questText, quie
 end
 
 local function QueueRead(soundData, manual)
-    if not manual and Addon:SkipsQuestLine(soundData.event, soundData.questID) then
-        Debug:Record("quest-heard", format("Not reading quest %d again: its %s was heard on this account",
-            soundData.questID, QuestMoment(soundData.event)))
+    local skipped = not manual and Addon:SkipsQuestLine(soundData.event, soundData.questID)
+    if skipped then
+        Debug:Record("quest-heard", format("Not reading quest %d: its %s %s", soundData.questID,
+            QuestMoment(soundData.event), skipped == "muted" and "is muted" or "was heard on this account"))
         if Spoken and Spoken.EndMuteGameDialogueAhead then Spoken:EndMuteGameDialogueAhead() end
         return
     end
@@ -1758,9 +1770,96 @@ function Addon:MarkGreetingHeard(guid, text)
     HeardTexts(sessionGreetingsHeard, key)[textKey] = true
 end
 
+-- The saved names of the two mute lists: NPCs by SpeakerKey, lines by LineKey.
+local MUTED_NPCS, MUTED_LINES = "ignoredGossipNPCs", "mutedLines"
+
+function Addon:SharesMutes()
+    return self.db.global.ShareMutes == true
+end
+
+--- Moves this character's lists to where Mutes Apply To keeps them, so switching unmutes nothing here.
+--- Runs on every read because each character is behind the choice until it next logs in, and Forever
+--- can change db.char after OnInitialize.
+local function SettleMutes(db, shared)
+    local char, global = db.char, db.global
+    if (char.mutesShared == true) == shared then
+        return
+    end
+    for _, list in ipairs({ MUTED_NPCS, MUTED_LINES }) do
+        local from, to = global, char
+        if shared then from, to = char, global end
+        to[list] = to[list] or {}
+        for key, name in pairs(from[list] or {}) do
+            to[list][key] = to[list][key] or name
+        end
+        if shared then char[list] = {} end
+    end
+    char.mutesShared = shared or nil
+end
+
+local function Muted(self, list)
+    local shared = self:SharesMutes()
+    SettleMutes(self.db, shared)
+    local home = shared and self.db.global or self.db.char
+    home[list] = home[list] or {}
+    return home[list]
+end
+
+function Addon:SetSharesMutes(on)
+    -- Settled first: a character still behind an earlier choice would otherwise skip it.
+    Muted(self, MUTED_NPCS)
+    if on and not self:SharesMutes() then
+        -- Lists left from an earlier All Characters would mute again what was unmuted since.
+        self.db.global[MUTED_NPCS], self.db.global[MUTED_LINES] = nil, nil
+    end
+    self.db.global.ShareMutes = on and true or nil
+    self:MutesChanged()
+end
+
+function Addon:MutedNPCs() return Muted(self, MUTED_NPCS) end
+function Addon:MutedLines() return Muted(self, MUTED_LINES) end
+
 --- Keyed by creature ID, so one choice covers every spawn.
-function Addon:IsGossipNPCIgnored(guid)
-    return guid ~= nil and self.db.char.ignoredGossipNPCs[SpeakerKey(guid)] ~= nil
+function Addon:IsNPCMuted(guid)
+    return guid ~= nil and self:MutedNPCs()[SpeakerKey(guid)] ~= nil
+end
+
+-- The speaker is left out: several beggars share one line and one recording. Nil for a line that
+-- cannot be told again.
+local function LineKey(clip)
+    local event = clip.event
+    if event == Enums.SoundEvent.NPCChatter or event == Enums.SoundEvent.QuestFollowup then
+        return clip.lineID and "f" .. clip.lineID or nil
+    elseif Enums.SoundEvent:IsGossipEvent(event) then
+        return clip.text and "g" .. TextKey(clip.text) or nil
+    end
+    local quest = HeardQuestKey(event, clip.questID)
+    return quest and "q" .. quest
+end
+
+function Addon:IsLineMuted(clip)
+    local key = LineKey(clip)
+    return key ~= nil and self:MutedLines()[key] ~= nil
+end
+
+function Addon:IsVisibleGreetingMuted(event)
+    local speech = SPEECH_EVENTS[event]
+    return speech ~= nil and self:IsLineMuted({ event = speech.sound, text = speech.text() })
+end
+
+function Addon:IsChatterMuted(npcID, lineID)
+    return self:MutedNPCs()[npcID] ~= nil
+        or self:IsLineMuted({ event = Enums.SoundEvent.NPCChatter, lineID = lineID })
+end
+
+function Addon:CanMuteLine(clip)
+    return LineKey(clip) ~= nil
+end
+
+--- Not on a quest's line: muting an NPC leaves its quests read, so the button would seem to do nothing.
+function Addon:CanMuteSpeaker(clip)
+    return clip.unitGUID ~= nil
+        and (clip.event == Enums.SoundEvent.NPCChatter or Enums.SoundEvent:IsGossipEvent(clip.event))
 end
 
 --- Only an NPC a pack voices, so the toggle never sits on a window Spoken has nothing to read for.
@@ -1789,28 +1888,82 @@ function Addon:GossipSay(text)
     print("|cFF00CCFFSpoken Gossip:|r " .. text)
 end
 
---- Mute or restore by the list's key, which the settings page holds where no GUID is at hand.
---- The name is kept for that list; the key alone names no one.
-function Addon:SetGossipNPCMutedKey(key, name, muted)
-    self.db.char.ignoredGossipNPCs[key] = muted and (name or "NPC") or nil
-    if muted then
+--- Not under Gossip's name: a mute covers more than Gossip.
+function Addon:MuteSay(text)
+    print("|cFF00CCFFSpoken:|r " .. text)
+end
+
+function Addon:MutesChanged()
+    if DialogPlayButton then DialogPlayButton:Refresh() end
+    if Spoken and Spoken.RefreshHistory then Spoken:RefreshHistory() end
+end
+
+--- `name` nil unmutes. `covers` says which waiting clips the mute silences.
+local function SetMuted(self, list, key, name, covers)
+    Muted(self, list)[key] = name
+    if name then
         for _, clip in ipairs(Player:Queued()) do
-            if Enums.SoundEvent:IsGossipEvent(clip.event) and clip.unitGUID and SpeakerKey(clip.unitGUID) == key then
+            if covers(clip) then
                 Player:Remove(clip)
             end
         end
     end
-    -- Listen shows for a muted NPC and the toggle shows the mute, so an open window is redrawn.
-    if DialogPlayButton then DialogPlayButton:Refresh() end
+    self:MutesChanged()
 end
 
-function Addon:SetGossipNPCMuted(guid, name, muted)
-    self:SetGossipNPCMutedKey(SpeakerKey(guid), name, muted)
+--- Mute or restore by the list's key, which the settings page holds where no GUID is at hand.
+--- The name is kept for that list; the key alone names no one.
+function Addon:SetNPCMutedKey(key, name, muted)
+    SetMuted(self, MUTED_NPCS, key, muted and (name or "NPC") or nil,
+        function(clip) return self:CanMuteSpeaker(clip) and SpeakerKey(clip.unitGUID) == key end)
 end
 
-function Addon:ForgetMutedNPCs()
-    self.db.char.ignoredGossipNPCs = {}
-    if DialogPlayButton then DialogPlayButton:Refresh() end
+function Addon:SetLineMutedKey(key, words, muted)
+    SetMuted(self, MUTED_LINES, key, muted and words or nil,
+        function(clip) return LineKey(clip) == key end)
+end
+
+function Addon:ToggleNPCMuted(guid, name)
+    local muted = not self:IsNPCMuted(guid)
+    self:SetNPCMutedKey(SpeakerKey(guid), name, muted)
+    self:MuteSay(format(muted and L.MUTE_NPC_DONE or L.UNMUTE_NPC_DONE, name or "NPC"))
+end
+
+local EXCERPT_LENGTH = 80
+
+--- The start of `text` on one line: the list of mutes gives each a single row, and saves it.
+local function Excerpt(text)
+    text = string.gsub(text, "[ \t\r\n]+", " ")
+    local chars = {}
+    for char in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
+        if #chars == EXCERPT_LENGTH then
+            return table.concat(chars) .. "..."
+        end
+        table.insert(chars, char)
+    end
+    return text
+end
+
+function Addon:ToggleLineMuted(clip)
+    local muted = not self:IsLineMuted(clip)
+    local whose = clip.questID and clip.title or clip.name or "NPC"
+    self:SetLineMutedKey(LineKey(clip), format("%s: %s", whose, Excerpt(clip.text or "")), muted)
+    self:MuteSay(muted and L.MUTE_LINE_DONE or L.UNMUTE_LINE_DONE)
+end
+
+function Addon:ToggleTargetMuted()
+    local guid = UnitExists("target") and NotSecret(UnitGUID("target"))
+    if not (guid and Utils:GetCreatureIDFromGUID(guid)) then
+        self:MuteSay(L.MUTE_NO_TARGET)
+        return
+    end
+    self:ToggleNPCMuted(guid, NotSecret(UnitName("target")))
+end
+
+function Addon:ForgetMutes()
+    wipe(self:MutedNPCs())
+    wipe(self:MutedLines())
+    self:MutesChanged()
 end
 
 ---@param followsOption boolean? the page was reached by picking one of the NPC's options
@@ -1822,8 +1975,12 @@ function Addon:ShouldPlayGossip(guid, text, manual, followsOption)
         return true
     end
 
-    if self:IsGossipNPCIgnored(guid) then
+    if self:IsNPCMuted(guid) then
         Debug:Note("gossip", npcKey .. ":ignored", "line from %s not read: this NPC is muted", npcKey)
+        return
+    end
+    if self:IsLineMuted({ event = Enums.SoundEvent.Gossip, text = text }) then
+        Debug:Note("gossip", npcKey .. ":line-muted", "line from %s not read: this line is muted", npcKey)
         return
     end
 
@@ -1928,7 +2085,7 @@ function Addon:MuteGreetingOnClick(button)
     if not guid or NotSecret(UnitCanAttack("player", unit)) or NotSecret(UnitIsDead(unit)) then
         return
     end
-    if self:IsGossipNPCIgnored(guid) then
+    if self:IsNPCMuted(guid) then
         return
     end
     if self.db.profile.Audio.GossipFrequency ~= Enums.GossipFrequency.Always and self:HasHeardAnyGreeting(guid) then

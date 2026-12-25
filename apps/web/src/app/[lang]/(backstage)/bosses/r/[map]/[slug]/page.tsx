@@ -68,7 +68,7 @@ export default async function Page({ params }: { params: Promise<Params> }) {
           <h1 className="text-xl font-semibold">{entry.name}</h1>
           <p className="text-muted-foreground mt-1 text-sm">{fill(t.bosses.inInstance, { instance: entry.instanceName })}</p>
 
-          {take ? <ListenFirst className="mt-4" /> : null}
+          {take ? <ListenFirst className="mt-4" source="bosses" /> : null}
 
           {take ? (
             <audio

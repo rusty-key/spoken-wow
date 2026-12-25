@@ -29,7 +29,12 @@ export interface SyncInput {
   link?: (from: string, to: string) => Promise<void>
 }
 
-const PARALLEL = 12
+// Clips are small, so the round trips and not the line set the speed: too few at once caps a fast connection.
+const PARALLEL = 64
+// Large clips stop at fewer. On a slow line, more of them would share it so thinly that one could get nothing until
+// the download's stall limit cuts it off.
+const MIN_PARALLEL = 12
+const MAX_BYTES_AT_ONCE = 4 * 1024 * 1024
 const STAGE_PARALLEL = 16
 const MARGIN = 64 * 1024 * 1024
 
@@ -40,15 +45,16 @@ export function blobDir(game: GameInstall): string {
 const segments = (p: string): string[] => p.split('/')
 
 /**
- * Runs `fn` over `items`, `limit` at a time. The first failure calls `onFail` and stops new work; every
- * running worker is waited for before the first error is thrown, so nothing runs on after this returns.
+ * Runs `fn` over `items` in order, starting the next one while `hasRoom` allows it beside the `running` ones. The first
+ * failure calls `onFail` and stops new work; everything running is waited for before that error is thrown, so nothing
+ * runs on after this returns.
  */
-async function eachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>, onFail: () => void): Promise<void> {
-  let next = 0
-  let failure: { err: unknown } | null = null
-  const worker = async (): Promise<void> => {
-    while (!failure && next < items.length) {
-      const item = items[next++]!
+function eachWhile<T>(items: T[], hasRoom: (item: T, running: number) => boolean, fn: (item: T) => Promise<void>, onFail: () => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let next = 0
+    let running = 0
+    let failure: { err: unknown } | null = null
+    const run = async (item: T): Promise<void> => {
       try {
         await fn(item)
       } catch (err) {
@@ -57,11 +63,24 @@ async function eachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<
           onFail()
         }
       }
+      running--
+      pump()
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  if (failure) throw (failure as { err: unknown }).err
+    const pump = (): void => {
+      while (!failure && next < items.length && (running === 0 || hasRoom(items[next]!, running))) {
+        running++
+        void run(items[next++]!)
+      }
+      if (running > 0) return
+      if (failure) reject(failure.err)
+      else resolve()
+    }
+    pump()
+  })
 }
+
+const eachLimit = <T>(items: T[], limit: number, fn: (item: T) => Promise<void>, onFail: () => void): Promise<void> =>
+  eachWhile(items, (_, running) => running < limit, fn, onFail)
 
 export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobContext): Promise<JobResult> {
   const { product, manifests } = input
@@ -114,10 +133,12 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
   // The workers run under their own signal, so a failed blob stops the others before the job reports its error.
   const stop = new AbortController()
   const signal = ctx.signal ? AbortSignal.any([ctx.signal, stop.signal]) : stop.signal
-  await eachLimit(
+  let bytesAtOnce = 0
+  await eachWhile(
     missing,
-    PARALLEL,
+    ([, size], running) => running < MIN_PARALLEL || (running < PARALLEL && bytesAtOnce + size <= MAX_BYTES_AT_ONCE),
     async ([sha, size]) => {
+      bytesAtOnce += size
       // Progress comes per blob as bytes so far, which drops back when an attempt starts again.
       let mine = 0
       await downloadAsset({
@@ -147,6 +168,8 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
         received -= mine
         if (!isAbortError(err)) log(`Blob ${sha} failed:`, err)
         throw err
+      }).finally(() => {
+        bytesAtOnce -= size
       })
     },
     () => stop.abort()

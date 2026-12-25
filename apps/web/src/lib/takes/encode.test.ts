@@ -24,7 +24,7 @@ const { db, closeDb } = await import("@/lib/db");
 const { memoryBlobs, sha256Of, useArchiveForTests } = await import("@/lib/blobs/store");
 const encodeModule = await import("./encode");
 const { PROFILE, encodeArchivedForPack, encodeForPack, encodeMissingForPack, encodeOgg, oggDurationSec } = encodeModule;
-const { SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
+const { LEVEL, LEVEL_LUFS, SOFT, inputFormat, parseLoudness } = await import("../../../../../scripts/lib/encodings.mjs");
 const { commitTake } = await import("./commit");
 const { asSystem, dropLang, dropTeam, newTeamIn, plainTeam, uniqueLang } = await import("@/lib/teams/testing");
 const { recordedDirOf } = await import("./adapters");
@@ -41,12 +41,16 @@ function clip(name: string, data: Buffer): string {
   return file;
 }
 
-/** A take hotter than the soft profile lets through: a sine 1 dB under full scale. */
-function loud(): string {
-  const out = path.join(dir, "loud.mp3");
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", "aevalsrc=0.89*sin(2*PI*1000*t):d=2:s=44100", "-b:a", "128k", out]);
+function sine(name: string, amplitude: number): string {
+  const out = path.join(dir, `${name}.mp3`);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", `aevalsrc=${amplitude}*sin(2*PI*1000*t):d=2:s=44100`, "-b:a", "128k", out]);
   return out;
 }
+
+/** A take hotter than the soft profile lets through: 1 dB under full scale. */
+const loud = () => sine("loud", 0.89);
+/** A take the level profile lifts by about 10 dB. */
+const quiet = () => sine("quiet", 0.06);
 
 /** An Ogg's integrated loudness and its peak, in LUFS and dBFS. */
 function levels(ogg: Buffer): { loudness: number; peak: number } {
@@ -152,6 +156,28 @@ describe.skipIf(!tools)("encodeForPack", () => {
     } finally {
       restore();
       await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+    }
+  });
+
+  it("encodes several takes at once for a backfill, and reports each one", async () => {
+    const restore = useArchiveForTests(memoryBlobs(), "r2");
+    const masters = [0.1, 0.2, 0.3].map((amplitude, i) => fs.readFileSync(sine(`jobs-${i}`, amplitude)));
+    const shas = masters.map((master) => sha256Of(master));
+    const files = masters.map(() => `gossip/${Math.random().toString(16).slice(2)}encode-jobs.mp3`);
+    try {
+      for (const [i, master] of masters.entries()) await commitTake("quests", files[i], master, { lineId: `g:encode-jobs-${i}` });
+      await db().query(`delete from "take_encoding" where "sha256" = any($1)`, [shas]);
+
+      const reported: boolean[] = [];
+      const { encoded } = await encodeMissingForPack("quests", "enUS", await english(), 60_000, undefined, 3, (ok) => reported.push(ok));
+      expect(encoded).toBeGreaterThanOrEqual(3);
+      expect(reported.filter(Boolean).length).toBe(encoded);
+      const { rows } = await db().query(`select "sha256" from "take_encoding" where "source" = 'quests' and "sha256" = any($1)`, [shas]);
+      expect(rows).toHaveLength(3);
+    } finally {
+      restore();
+      await db().query(`delete from "take_encoding" where "sha256" = any($1)`, [shas]);
+      await asSystem.query(`delete from "take" where "file" = any($1)`, [files]);
     }
   });
 
@@ -311,6 +337,38 @@ describe.skipIf(!tools)("encodeForPack", () => {
       expect(Math.abs(quiet.loudness - plain.loudness)).toBeLessThan(0.5);
     } finally {
       restore();
+    }
+  });
+
+  it("encodes a team that ships the level profile with its quiet takes turned up", async () => {
+    const bucket = memoryBlobs();
+    const restore = useArchiveForTests(bucket, "r2");
+    const master = fs.readFileSync(quiet());
+    const sha = sha256Of(master);
+    const file = `gossip/${Math.random().toString(16).slice(2)}encode-level.mp3`;
+    const english = await plainTeam("enUS");
+    const team = await newTeamIn("enUS", false, "encode-level");
+    try {
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await asTeam("enUS", english, () => commitTake("quests", file, master, { lineId: "g:encode-level" }));
+      await asSystem.query(`update "take" set "teamId" = $2 where "file" = $1`, [file, team]);
+      await asSystem.query(`update "team" set "packProfile" = $2 where "id" = $1`, [team, LEVEL]);
+
+      await encodeMissingForPack("quests", "enUS", team);
+      const { rows } = await db().query<{ profile: string; encodedSha256: string }>(
+        `select "profile", "encodedSha256" from "take_encoding" where "source" = 'quests' and "sha256" = $1 order by "profile"`,
+        [sha],
+      );
+      expect(rows.map((row) => row.profile)).toEqual([PROFILE, LEVEL]);
+      const [plain, level] = rows.map((row) => levels(bucket.objects.get(`encodings/${row.encodedSha256}`)!.data));
+      expect(plain.loudness).toBeLessThan(LEVEL_LUFS - 6);
+      expect(Math.abs(level.loudness - LEVEL_LUFS)).toBeLessThan(0.5);
+    } finally {
+      restore();
+      await db().query(`delete from "take_encoding" where "sha256" = $1`, [sha]);
+      await asSystem.query(`delete from "activity" where "subject" = $1`, [file]);
+      await asSystem.query(`delete from "take" where "file" = $1`, [file]);
+      await dropTeam(team);
     }
   });
 

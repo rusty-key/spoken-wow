@@ -101,12 +101,24 @@ export async function requireAdmin(
   | { lang: Lang; session: NonNullable<Session>; denied: null }
   | { lang: null; session: null; denied: Response }
 > {
+  const admin = await requireAdminIn(request);
+  if (admin.denied) return admin;
+  // An NPC's answer picks the voices its lines are generated in.
+  if (!(await aiAllowedIn(admin.lang))) return { lang: null, session: null, denied: FORBIDDEN() };
+  return admin;
+}
+
+/** requireAdmin without its AI gate, for what holds in a recorded language too. */
+export async function requireAdminIn(
+  request: Request,
+): Promise<
+  | { lang: Lang; session: NonNullable<Session>; denied: null }
+  | { lang: null; session: null; denied: Response }
+> {
   const { lang, denied } = await langParam(request);
   if (denied) return { lang: null, session: null, denied };
   const guard = await requireAdminSession();
   if (guard.denied) return { lang: null, session: null, denied: guard.denied };
-  // An NPC's answer picks the voices its lines are generated in.
-  if (!(await aiAllowedIn(lang))) return { lang: null, session: null, denied: FORBIDDEN() };
   return { lang, session: guard.session, denied: null };
 }
 

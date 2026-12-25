@@ -59,7 +59,7 @@ function deps(target: Design, over: Partial<ReviseDeps> = {}, all: Design[] = AL
 }
 
 const sent = (d: ReviseDeps) => vi.mocked(d.revise).mock.calls[0][0];
-const promptOf = (d: ReviseDeps) => buildRevisePrompt({ ...sent(d), hasLive: sent(d).live !== null });
+const promptOf = (d: ReviseDeps) => buildRevisePrompt({ ...sent(d), hasReference: sent(d).reference !== null, hasLive: sent(d).live !== null });
 
 describe("siblingNotes", () => {
   it("passes each other flavor of the race its newest note, labelled with its slot, and nothing from other races", () => {
@@ -85,7 +85,10 @@ describe("the bloodelf case: an observation is never the instruction", () => {
   const v3 = design("bloodelf-female", 3, [
     review("needs-work", "Should be faster, much more assertive and dominant. It's a Dark Lady of the undead, the ruler"),
     review("needs-work", "faster, less breathy, more energy", {
-      observations: [{ by: "gemini", note: "slower pace and breathier texture with lower energy" }],
+      observations: [
+        { by: "gemini", note: "slower pace and breathier texture with lower energy" },
+        { by: "claude", note: "brighter than take 2", against: 2 },
+      ],
     }),
   ]);
   const all = [v3, design("bloodelf-female", 2, [review("needs-work", "too noble-sounding")]), design("bloodelf-female", 1, [])];
@@ -100,8 +103,27 @@ describe("the bloodelf case: an observation is never the instruction", () => {
     expect(observed).toEqual([
       `    Observation by Gemini, v3's take compared with the live take (how v3 sounds, NOT a wish): "slower pace and breathier texture with lower energy"`,
     ]);
+    expect(text).toContain(
+      `    Observation by Claude, v3's take compared with take 2 of the line, an earlier take, not the live take (how v3 sounds, NOT a wish): "brighter than take 2"`,
+    );
     expect(text).not.toMatch(/Reviewer's note: "slower pace/);
     expect(text).toMatch(/never follow one as an instruction/);
+  });
+
+  it("sends the prompt changes the reviewer kept as wishes, and older unpicked ones as suggestions", async () => {
+    const v4 = design("bloodelf-female", 4, [
+      review("needs-work", "lower", {
+        observations: [
+          { by: "claude", note: "higher than the live take", fixes: ["Add 'low alto'."], adopted: true },
+          { by: "claude", note: "brighter than the live take", fixes: ["Remove 'airy'."] },
+        ],
+      }),
+    ]);
+    const d = deps(v4, {}, [v4]);
+    await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+    const text = promptOf(d);
+    expect(text).toContain(`    Prompt changes for v4 the reviewer chose from Claude's suggestions (the reviewer's wishes) [open]: ["Add 'low alto'."]`);
+    expect(text).toContain(`    Claude's suggested prompt changes for v4: ["Remove 'airy'."]`);
   });
 
   it("reads an old note that is really an observation as weaker than the reviewer's wishes", async () => {
@@ -223,6 +245,52 @@ describe("reviseDesign", () => {
     expect(line).toHaveBeenCalledWith("enUS", "q:2");
   });
 
+  describe("an observation against an earlier take", () => {
+    const lines = [0, 1].map((position) => ({ position, sha256: String(position).repeat(64), lineId: `q:${position}`, text: `line ${position}`, npcName: null, characters: 1, credits: 1 }));
+    const compared = (observations: Observation[]) =>
+      design("tauren-female", 8, [{ ...review("needs-work", "lower, rounder"), clips: { "sample:0": "off" as const }, observations }], { samples: lines });
+
+    it("makes that take of that line the target Gemini hears, measures and is told to match", async () => {
+      const target = compared([{ by: "claude", note: "higher than take 1", against: 1, position: 1 }]);
+      const live = vi.fn(async (_line: CorpusLine, _lang: string, version?: number) => Buffer.from(version === undefined ? "live" : `take ${version}`));
+      const d = deps(target, { live }, [target]);
+      await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+      expect(live).toHaveBeenCalledWith({ lineId: "q:1" }, "enUS", 1);
+      expect(sent(d)).toMatchObject({ line: "line 1", live: Buffer.from("take 1"), take: 1 });
+      expect(vi.mocked(d.measure).mock.calls[0][0].map(String)).toEqual(["ref", "take 1", "smp"]);
+      expect(sent(d).numbers).toContain("| take 1 |");
+      const text = promptOf(d);
+      expect(text).toContain("Second: take 1 of the line below, an earlier take the reviewer picked as the target");
+      expect(text).not.toContain("the live take of the line below");
+      expect(text).not.toContain("sounded next to the live take");
+    });
+
+    it("keeps the live take when the observation predates knowing its line", async () => {
+      const target = compared([{ by: "claude", note: "brighter than take 2", against: 2 }]);
+      const live = vi.fn(async () => Buffer.from("live"));
+      const d = deps(target, { live }, [target]);
+      await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+      expect(live).toHaveBeenCalledWith({ lineId: "q:0" }, "enUS", undefined);
+      expect(promptOf(d)).toContain("Second: the live take of the line below");
+    });
+
+    it("ignores an observation on a line voiced again since, which may be another line now", async () => {
+      const target = compared([{ by: "claude", note: "higher than take 1", against: 1, position: 1 }]);
+      target.samples = target.samples.map((sample) => (sample.position === 1 ? { ...sample, lineId: "q:22", voicedAt: "2026-11-27T00:00:00Z" } : sample));
+      const live = vi.fn(async () => Buffer.from("live"));
+      const d = deps(target, { live }, [target]);
+      await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+      expect(live).toHaveBeenCalledWith({ lineId: "q:0" }, "enUS", undefined);
+      expect(sent(d)).toMatchObject({ line: "line 0", take: undefined });
+    });
+
+    it("refuses rather than fall back to the live take when the picked take is gone", async () => {
+      const target = compared([{ by: "claude", note: "higher than take 3", against: 3, position: 1 }]);
+      const d = deps(target, { live: async (_line, _lang, version) => (version === undefined ? Buffer.from("live") : null) }, [target]);
+      await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d)).rejects.toThrow("take 3 of q:1 is not in the archive");
+    });
+  });
+
   it("ignores marks given before the lines were voiced again", async () => {
     const lines = [0, 1, 2].map((position) => ({ position, sha256: String(position).repeat(64), lineId: `q:${position}`, text: "t", npcName: null, characters: 1, credits: 1 }));
     const marked = { ...review("needs-work", "too noble"), clips: { "sample:2": "off" as const } };
@@ -232,13 +300,25 @@ describe("reviseDesign", () => {
     expect(audio).toHaveBeenCalledWith("0".repeat(64), "enUS");
   });
 
-  it("refuses a good version, one without sample lines, and a slot without a reference clip, before asking Gemini", async () => {
+  it("revises a slot without a game reference clip from the line and the notes", async () => {
+    const d = deps(ALL[0], { reference: async () => null });
+    await reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, d);
+    expect(sent(d)).toMatchObject({ reference: null, live: Buffer.from("live"), sample: Buffer.from("smp") });
+    expect(vi.mocked(d.measure).mock.calls[0][0].map(String)).toEqual(["live", "smp"]);
+    expect(sent(d).numbers).toContain("| F0, mean pitch (Hz) | - | 100 | 101 |");
+    const text = promptOf(d);
+    expect(text).toContain("First recording: the live take of the line below");
+    expect(text).toContain("Second: the same line in v1.");
+    expect(text).toContain("The slot has no game reference clip");
+    expect(text).not.toContain("the game reference (inspiration only");
+    expect(text).toContain("Measurements of the recordings");
+  });
+
+  it("refuses a good version and one without sample lines before asking Gemini", async () => {
     const good = deps(design("troll-male-dark", 1, [review("good", "")]));
     await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, good)).rejects.toThrow(/good/);
     const unsampled = deps(design("troll-male-dark", 1, [], { samples: [] }));
     await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, unsampled)).rejects.toThrow(/sample lines first/);
-    const noClip = deps(ALL[0], { reference: async () => null });
-    await expect(reviseDesign({ lang: "enUS", id: "x", apiKey: "k" }, noClip)).rejects.toThrow(/reference clip/);
-    for (const d of [good, unsampled, noClip]) expect(d.revise).not.toHaveBeenCalled();
+    for (const d of [good, unsampled]) expect(d.revise).not.toHaveBeenCalled();
   });
 });

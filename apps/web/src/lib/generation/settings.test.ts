@@ -13,7 +13,6 @@ const VALID = {
     style: 0,
     use_speaker_boost: true,
   },
-  seedStrategy: "npc",
   raceTags: { dwarf: "[Scottish accent]" },
 };
 
@@ -123,10 +122,9 @@ describe("validateConfig", () => {
     }
   });
 
-  it("refuses a seed strategy nothing implements", () => {
-    expect(() => validateConfig({ ...VALID, seedStrategy: "per-line" })).toThrow(
-      /unknown seed strategy/,
-    );
+  // Saved preferences may carry a seedStrategy, which must not stop them reading.
+  it("ignores a seed strategy", () => {
+    expect(validateConfig({ ...VALID, seedStrategy: "npc" })).toEqual(VALID);
   });
 
   it("refuses an empty or missing model id", () => {
@@ -146,7 +144,7 @@ describe("validateConfig", () => {
   });
 
   it("refuses a body with no voiceSettings", () => {
-    expect(() => validateConfig({ modelId: "m", seedStrategy: "npc" })).toThrow(/voiceSettings/);
+    expect(() => validateConfig({ modelId: "m" })).toThrow(/voiceSettings/);
   });
 
   // Anything the form does not send is dropped rather than carried into the database, where
@@ -170,7 +168,8 @@ describe("validateConfig", () => {
  */
 const { closeDb } = await import("@/lib/db");
 const { readSettings, writeRaceTags } = await import("./settings");
-const { asSystem, ownTeam, unowned } = await import("@/lib/teams/testing");
+const { asSystem, dropTeam, newTeamIn, plainTeam, unowned } = await import("@/lib/teams/testing");
+const { asTeam } = await import("@/lib/teams/acting");
 
 /**
  * The settings row, put back after every case.
@@ -249,14 +248,13 @@ describe("writeRaceTags", () => {
   it("leaves the rest of an existing row alone", async () => {
     await writeRaceTags({}, null);
     await asSystem.query(
-      `update "generation_setting" set "modelId" = 'eleven_flash_v2_5', "seedStrategy" = 'none' where "teamId" = (select "id" from "team" where "slug" = 'english')`,
+      `update "generation_setting" set "modelId" = 'eleven_flash_v2_5' where "teamId" = (select "id" from "team" where "slug" = 'english')`,
     );
 
     await writeRaceTags({ orc: "[gruff]" }, null);
 
     const settings = await readSettings();
     expect(settings.config.modelId).toBe("eleven_flash_v2_5");
-    expect(settings.config.seedStrategy).toBe("none");
     expect(settings.config.raceTags).toEqual({ orc: "[gruff]" });
   });
 
@@ -271,26 +269,37 @@ describe("writeRaceTags", () => {
 describe("base settings across teams", () => {
   const ENGLISH_ROW = `"teamId" = (select "id" from "team" where "slug" = 'english')`;
 
-  it("are written to every team's base, so a language on a team of its own reads the edit", async () => {
-    const german = await ownTeam("deDE");
+  it("leave another English team's tags alone", async () => {
+    const other = await newTeamIn("enUS", false);
     try {
-      await noRow();
-      await writeRaceTags({ orc: "[gruff]" }, null);
-      await asSystem.query(`update "generation_setting" set "modelId" = 'eleven_flash_v2_5' where ${ENGLISH_ROW}`);
-      await writeRaceTags({ dwarf: "[Scottish accent]" }, null);
-
-      const { rows } = await asSystem.query(
-        `select "modelId", "raceTags" from "generation_setting" where "teamId" = $1`,
-        [german.team],
+      await asSystem.query(
+        `insert into "generation_setting" ("teamId", "modelId", "voiceSettings", "raceTags")
+         values ($1, 'eleven_v3', '{}', $2)`,
+        [other, JSON.stringify({ dwarf: "[their own]" })],
       );
-      // Created from the file with the first edit, then given the second edit's tags.
-      expect(rows[0].raceTags).toEqual({ dwarf: "[Scottish accent]" });
-      const settings = await readSettings("deDE");
-      expect(settings.source).toBe("english");
-      expect(settings.config.modelId).toBe(settings.defaults.modelId);
-      expect(settings.config.raceTags).toEqual({});
+      const english = await plainTeam("enUS");
+      await asTeam("enUS", english, () => writeRaceTags({ "narrator-male": "[narrator]" }, null));
+
+      const { rows } = await asSystem.query(`select "raceTags" from "generation_setting" where "teamId" = $1`, [other]);
+      expect(rows[0].raceTags).toEqual({ dwarf: "[their own]" });
+      expect((await asTeam("enUS", english, () => readSettings())).config.raceTags).toEqual({ "narrator-male": "[narrator]" });
     } finally {
-      await german.restore();
+      await dropTeam(other);
+    }
+  });
+
+  it("go to the plain English team for someone acting in no English team", async () => {
+    // A second English team leaves the caller in none of them.
+    const other = await newTeamIn("enUS", false);
+    try {
+      await writeRaceTags({ dwarf: "[gruff]" }, null);
+
+      const { rows } = await asSystem.query(`select "raceTags" from "generation_setting" where "teamId" = $1`, [
+        await plainTeam("enUS"),
+      ]);
+      expect(rows[0].raceTags).toEqual({ dwarf: "[gruff]" });
+    } finally {
+      await dropTeam(other);
     }
   });
 

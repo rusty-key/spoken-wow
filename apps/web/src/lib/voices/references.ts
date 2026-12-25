@@ -52,6 +52,9 @@ export type Reference = {
   updatedAt: string;
 };
 
+/** What the reference clip says, or null where nothing transcribed it. */
+export const referenceText = (reference: Reference | undefined): string | null => reference?.transcript.trim() || null;
+
 /**
  * Of the clip and the transcript together: a new transcript for the same audio is a
  * different reference, because fish.audio clones from both.

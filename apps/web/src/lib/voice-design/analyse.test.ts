@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { analyseGroup } = await import("./analyse");
-import type { AnalyseDeps } from "./analyse";
+const { analyseGroup, draftFromClip } = await import("./analyse");
+import type { AnalyseDeps, DraftDeps } from "./analyse";
 import type { GeminiResult } from "./types";
 
 const voice = { voice_design_prompt: "p", preview_text: "t".repeat(120) };
@@ -53,5 +53,38 @@ describe("analyseGroup", () => {
   it("works without measurements", async () => {
     const { analysis } = await analyseGroup({ lang: "enUS", group: "orc-male", userId: "u", apiKey: "k" }, deps({ measure: async () => null }));
     expect(analysis.measurements).toBeNull();
+  });
+});
+
+describe("draftFromClip", () => {
+  const draftDeps = (over: Partial<DraftDeps> = {}): DraftDeps => ({
+    ...deps(),
+    slotIn: async (_lang, slot) => (slot === "orc-male-peon" ? { name: slot, race: "orc", gender: "male", lineCount: 4, npcCount: 1 } : null),
+    gameClip: async () => Buffer.from("clip"),
+    npcsOf: async () => ["Cowardly Peon"],
+    ...over,
+  });
+
+  it("has Gemini hear the slot's clip alone and returns its draft", async () => {
+    const d = draftDeps();
+    expect(await draftFromClip({ lang: "enUS", slot: "orc-male-peon", apiKey: "k" }, d)).toEqual(voice);
+    const sent = vi.mocked(d.compare).mock.calls[0][0];
+    expect(sent.clips).toEqual([{ label: "A", audio: Buffer.from("clip") }]);
+    expect(sent.apiKey).toBe("k");
+    expect(sent.prompt).toContain("Cowardly Peon");
+    expect(sent.prompt).toContain("male orc");
+    expect(sent.prompt).not.toContain("rankings");
+  });
+
+  it("refuses a slot without a reference clip, before asking Gemini", async () => {
+    const d = draftDeps({ gameClip: async () => null });
+    await expect(draftFromClip({ lang: "enUS", slot: "orc-male-peon", apiKey: "k" }, d)).rejects.toThrow(/no reference clip/);
+    expect(d.compare).not.toHaveBeenCalled();
+  });
+
+  it("refuses a slot that is not on the roster", async () => {
+    const d = draftDeps();
+    await expect(draftFromClip({ lang: "enUS", slot: "../x", apiKey: "k" }, d)).rejects.toMatchObject({ status: 404 });
+    expect(d.compare).not.toHaveBeenCalled();
   });
 });

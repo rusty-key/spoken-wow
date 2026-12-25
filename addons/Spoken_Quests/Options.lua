@@ -207,6 +207,15 @@ local SlashCommands = {
             get = function() return "" end,
             set = function(info, value) Chatter:Simulate(value) end
         },
+        Mute = {
+            type = "execute",
+            order = 87,
+            name = L.OPT_CMD_MUTE,
+            desc = L.OPT_CMD_MUTE_DESC,
+            dropdownHidden = true,
+            guiHidden = true,
+            func = function() Addon:ToggleTargetMuted() end
+        },
         Diagnostics = {
             type = "execute",
             order = 90,
@@ -299,7 +308,7 @@ function Options:AddDataModule(module, order)
                 func = function()
                     local loaded, reason = DataModules:LoadModule(module)
                     if not loaded then
-                        StaticPopup_Show("VOICEOVER_ERROR", format([[Failed to load data module "%s". Reason: %s]], module.AddonName, reason and _G["ADDON_" .. reason] or "Unknown"))
+                        Addon:ShowError(format([[Failed to load data module "%s". Reason: %s]], module.AddonName, reason and _G["ADDON_" .. reason] or "Unknown"))
                     end
                 end,
             },

@@ -55,3 +55,10 @@ export function LiteCheckbox({ className, ...props }: Omit<ComponentProps<"input
 export const ROW_BUTTON = "h-7 gap-1 px-2 text-xs";
 /** A cell's content on one line as tall as a button, so a row's cells line up. */
 export const ROW_LINE = "flex min-h-7 items-center gap-1";
+
+/**
+ * Out of sight until its row (`group/row`) is hovered or holds focus: a button on each of a
+ * hundred rows reads as noise. Shown always where nothing can hover.
+ */
+export const ON_ROW_HOVER =
+  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";

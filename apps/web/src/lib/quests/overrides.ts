@@ -18,7 +18,7 @@ import { LAYOUTS } from "../generation/layout";
 import { currentConfig } from "../generation/settings";
 import { spokenHash } from "../generation/spoken-hash";
 import type { Lang } from "../lang";
-import { memoByTeamLang } from "../memo";
+import { forgetLang, memoByTeamLang } from "../memo";
 import { queryAs, readAs } from "../teams/store";
 import { overrideOf, type LineOverride } from "./override";
 
@@ -106,7 +106,7 @@ export async function writeOverride(
                (select "text" from "was") as "before"`,
     [file, lineId, text, userId, original ? spokenHash(original.text) : null, lang, said],
   );
-  forgetOverrides();
+  forgetOverrides(lang);
   const { before, ...row } = rows[0];
   // Saving the text the line already says is not a rewrite, and would only bury real ones.
   if (before !== text) {
@@ -176,7 +176,7 @@ export async function clearOverride(
     `delete from "line_override" where "file" = $1 and "lang" = $2 returning "lineId", "text"`,
     [file, lang],
   );
-  forgetOverrides();
+  forgetOverrides(lang);
   if (rows[0]) {
     await recordActivity({
       kind: "override.cleared",
@@ -197,9 +197,11 @@ export async function clearOverride(
  * The stamp would notice on the next read anyway, but not always in time: `updatedAt` is
  * `now()`, and a read landing in the same transaction timestamp would see an unchanged stamp
  * and serve the text that was just replaced - to the person who just replaced it.
+ *
+ * One language only: every other would hash its takes again to find the same ones outdated.
  */
-export function forgetOverrides(): void {
-  delete (globalThis as Record<symbol, unknown>)[cacheKey];
+export function forgetOverrides(lang: Lang): void {
+  forgetLang(cacheKey, lang);
 }
 
 /** The text that would actually be sent for a line, before pronunciation rules. */

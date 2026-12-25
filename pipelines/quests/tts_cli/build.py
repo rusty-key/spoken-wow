@@ -18,8 +18,8 @@ from tts_cli.ignores import ignored_files, wordless
 from tts_cli.length_table import write_sound_length_table_lua
 from tts_cli.lua import lua_global, lua_string, lua_value
 from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossip_hash_from_line_id,
-                            moment_of, quest_moment_stem, quest_stem_from_line_id,
-                            several_wordings, split_voice, subfolder_from_line_id,
+                            moment_of, quest_moment_stem, quest_stem_from_line_id, several_wordings,
+                            split_player_gender_prefix, split_voice, subfolder_from_line_id,
                             variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
 from tts_cli.bark_tables import bark_tables
@@ -242,6 +242,7 @@ def build_tables(corpus: dict, ignored=()) -> dict:
     """
     gossip_by_id = {"creature": {}, "gameobject": {}}
     gossip_by_name = {"creature": {}, "gameobject": {}}
+    gossip_voices = {"creature": {}, "gameobject": {}}
     questlog = {"creature": {}, "gameobject": {}, "item": {}}
     names = {"creature": {}, "gameobject": {}, "item": {}}
     quest_ids = {}
@@ -314,8 +315,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
             if kind not in gossip_by_id:
                 continue
             text = escape_lua_string(line["originalText"])
-            # The bare hash: the addon adds the gender prefix when resolving.
-            digest = gossip_hash_from_line_id(line["lineId"])
+            # From the file, not the id: a voice recorded under an alias has the alias's name.
+            _, digest = split_player_gender_prefix(line["fileName"])
             own = gossip_hash_from_line_id(base_id)
             if line.get("npcBody") and kind == "creature":
                 gossip_by_body.setdefault(line["npcId"], {}).setdefault(line["npcBody"], {})[own] = digest
@@ -328,6 +329,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
                 sex_of[line["npcId"]] = GENDER_SEX[npc["gender"]]
                 if npc.get("race"):
                     bodies_of[line["npcId"]] = {body_name(npc["race"], npc["gender"]): True}
+            if voice and not line.get("npcBody"):
+                gossip_voices[kind].setdefault(line["npcId"], {})[own] = digest
             gossip_by_id[kind].setdefault(line["npcId"], {})[text] = digest
             # Same-named NPCs of different voices share one entry here, so it names the line's
             # own file, never a voice's that only some of them speak.
@@ -372,6 +375,8 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         "item_name_lookups": ("ItemNameLookupByItemID", names["item"]),
         "followup_lookups": ("FollowupLookup", followup),
         "npc_quest_file_lookups": ("QuestFileLookupByNPCID", quest_files["creature"]),
+        "npc_gossip_voice_lookups": ("GossipFileLookupByNPCID", gossip_voices["creature"]),
+        "object_gossip_voice_lookups": ("GossipFileLookupByObjectID", gossip_voices["gameobject"]),
         "quest_wording_lookups": ("QuestWordingLookup", wordings),
         "object_quest_file_lookups": ("QuestFileLookupByObjectID", quest_files["gameobject"]),
         "npc_sex_gossip_file_lookups": ("GossipFileLookupByNPCSex", gossip_by_sex),
@@ -388,8 +393,9 @@ def build_tables(corpus: dict, ignored=()) -> dict:
 
 #: Every entry names gossip audio, directly or through GossipAliases, so only a pack holding
 #: gossip carries these. The body and sex tables stay in every pack: quest lines read them too.
-GOSSIP_TEXT_TABLES = ("npc_gossip_file_lookups", "object_gossip_file_lookups",
-                      "npc_name_gossip_file_lookups", "object_name_gossip_file_lookups")
+GOSSIP_LOOKUP_TABLES = ("npc_gossip_file_lookups", "object_gossip_file_lookups",
+                        "npc_name_gossip_file_lookups", "object_name_gossip_file_lookups",
+                        "npc_gossip_voice_lookups", "object_gossip_voice_lookups")
 
 
 def carries_gossip(include) -> bool:
@@ -409,11 +415,10 @@ LOCALE_TABLES = {
 def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
     """One client locale's gossip tables, as {output filename: (lua table name, data)}.
 
-    Keyed by the locale's text and pointing at the English line's hash, which names the
-    file in every pack. A row is joined to the corpus on its moment and originalText -- the
-    English text is what a translated row is anchored to, and the language's own text may
-    make one line of English's two or two of its one -- so it takes its speakers from the
-    corpus, and a row whose English has since changed is dropped.
+    The locale's text points at the selected recording's stem. A row joins the corpus
+    on its moment and English text. A translation can split or combine the English
+    player-gender variants, so it takes its speakers from the corpus and drops rows whose
+    English has changed.
     """
     texts = {}
     for row in rows:
@@ -428,7 +433,8 @@ def locale_tables(corpus: dict, rows: list, ignored=()) -> dict:
         if kind not in tables:
             continue
         # A split NPC's bodies find the line's own stem, and GossipFileLookupByNPCBody the rest.
-        stem = gossip_hash_from_line_id(base_id if line.get("npcBody") else line["lineId"])
+        stem = (gossip_hash_from_line_id(base_id) if line.get("npcBody")
+                else split_player_gender_prefix(line["fileName"])[1])
         for text in texts.get((moment_of(base_id), line["originalText"]), ()):
             tables[kind].setdefault(line["npcId"], {})[escape_lua_string(text)] = stem
     return {filename: (table_name, tables[kind])
@@ -532,9 +538,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
     `include` is a set of store-relative stems ('quests/5-accept', no extension) and makes
     this one pack of several: the store is staged once and built into a pack per side of the
     war. None means everything in the store. The lookup tables are not narrowed with it, except
-    GOSSIP_TEXT_TABLES - they map text to ids and hashes rather than to files, and
-    an entry whose audio is in a pack the player did not install simply finds no length and
-    stays quiet. See tts_cli/factions.py.
+    GOSSIP_LOOKUP_TABLES, which ship only with gossip audio: an entry whose audio is in a pack
+    the player did not install finds no length and stays quiet. See tts_cli/factions.py.
 
     `locale_text` is `language`'s rows from tts_cli.locale_text, and adds that language's
     gossip tables under generated/<language>/, loaded only on a client in it. Only the
@@ -587,7 +592,7 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
 
     tables = build_tables(corpus, ignored)
     if not carries_gossip(include):
-        for name in GOSSIP_TEXT_TABLES:
+        for name in GOSSIP_LOOKUP_TABLES:
             del tables[name]
     if barks is not None and carries_gossip(include):
         carried_stems = {os.path.splitext(rel)[0] for rel in audio}

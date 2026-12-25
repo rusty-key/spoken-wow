@@ -181,8 +181,9 @@ export default function UserMenu() {
         may("text") && { href: "/player-words", label: t.playerWords },
         may("edit") && { href: "/missing-audio", label: t.missingAudio },
         // Who every NPC is holds in every language, so it is the global admin's alone; whoever
-        // configures a language reads it there to set that language's NPC directions.
-        ai && (isAdmin(role) || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
+        // configures a language reads it there to set that language's NPC directions, and its
+        // text maintainers name the NPCs in it.
+        ai && (isAdmin(role) || may("text") || (lang !== BASE_LANG && may("configure"))) && { href: "/npcs", label: t.npcs },
         // Who did what in this language: for whoever answers for the grants in it.
         may("admin") && { href: "/activity", label: t.activity },
         // Not per language: a pack names its own.

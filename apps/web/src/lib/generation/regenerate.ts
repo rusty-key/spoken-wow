@@ -32,7 +32,6 @@ import { speakQuestTokens } from "@/lib/player-words";
 import { directedTurns, shapedText, takeHash } from "./files";
 import { layoutOf } from "./layout";
 import { PROVIDER_NAME } from "./providers";
-import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
 import { NARRATOR_VOICE } from "./narration";
 import { npcDirections } from "./npc-direction";
@@ -52,7 +51,6 @@ export type RegenerateSuccess = {
   credits: number | null;
   /** What this cost in dollars, for a fish.audio take. */
   costUsd: number | null;
-  seed: number | null;
   voice: string;
   voiceId: string;
   /** Text actually spoken, after the pronunciation rules. Shown when it differs. */
@@ -178,13 +176,9 @@ export async function regenerateLine(
         failure: failure("bad-request", `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound`),
       };
     }
-    // Lowest npcId in the group, so a file shared by many NPCs regenerates the same way
-    // whichever row the button was pressed on. See canonicalNpcId.
-    const seed = seedFor(canonicalNpcId(group), speaker.seedStrategy);
-
     // A capitalised <stage direction> is the game narrating, not the NPC talking, and a
     // _voice-marker_ hands a stretch to another slot, so the line may be spoken by several
-    // voices and the speaker makes one file of the turns. Everything below - seed, dictionary,
+    // voices and the speaker makes one file of the turns. Everything below - dictionary,
     // credit accounting - is identical either way.
     const parts = directedTurns(spokenText, line.voice, config.raceTags, npc);
     const narrated = parts.some((part) => part.speaker === "narrator");
@@ -214,7 +208,6 @@ export async function regenerateLine(
           }))
         : [{ text: spokenText, voiceId, instructions: parts[0]?.instructions }],
       lang,
-      seed,
       dialogue: multi,
     });
     if (!speech.ok) return { ok: false, failure: speech.failure };
@@ -232,7 +225,6 @@ export async function regenerateLine(
         narratorVoice: narrated ? NARRATOR_VOICE : null,
         voiceId,
         modelId: speech.made.modelId,
-        seed,
         characters: spokenText.length,
         credits: speech.credits,
         provider: speaker.provider,
@@ -266,7 +258,6 @@ export async function regenerateLine(
       characters: spokenText.length,
       credits: speech.credits,
       costUsd: speech.costUsd,
-      seed,
       voice: line.voice,
       voiceId,
       spokenText,

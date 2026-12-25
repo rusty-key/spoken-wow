@@ -20,6 +20,7 @@ const { clearOverride, writeOverride } = await import("./overrides");
 const { getResolution, setDirection, upsertResolution } = await import("@/lib/npc/store");
 const { SHAPE } = await import("@/lib/generation/speakers/shape");
 const { staleFiles } = await import("./staleness");
+const { recordVoiceChange } = await import("@/lib/voices/changes");
 
 /**
  * Deliberately not one of regenerate.test.ts's fixture lines. Test files run in parallel
@@ -276,5 +277,51 @@ describe("a race with an accent tag", () => {
     await dwarfTake(spokenHash(applyPronunciation(line.text, fileDefaults().rules)));
 
     expect(await staleFiles([dwarfFile])).toEqual(new Set([dwarfFile]));
+  });
+});
+
+describe("a slot given a new voice", () => {
+  const SLOT = "human-male-standard";
+
+  async function voicedTake(voiceId: string, createdAt: string, provider: "elevenlabs" | "fish" = "elevenlabs") {
+    await asSystem.query(
+      `insert into "take"
+         ("source", "file", "version", "isCurrent", "origin", "lineId", "voice", "bytes",
+          "spokenHash", "provider", "voiceId", "createdAt", "teamId")
+       values ('quests', $1, 9999, true, 'generated', $2, $3, 1, $4, $5, $6, $7, team_of_lang('enUS'))`,
+      [file, LINE, SLOT, await currentHash(provider), provider, voiceId, createdAt],
+    );
+  }
+
+  afterEach(async () => {
+    await asSystem.query(`delete from "voice_change" where "lang" = 'enUS' and "slot" = $1 and "voiceId" like 'test-voice-%'`, [SLOT]);
+  });
+
+  it("outdates a take voiced before the change in another voice", async () => {
+    await voicedTake("test-voice-old", "2020-01-01");
+    await recordVoiceChange({ lang: "enUS", slot: SLOT, voiceId: "test-voice-new", userId: null });
+
+    expect(await staleFiles([file])).toEqual(new Set([file]));
+  });
+
+  it("leaves a take in the voice the slot went back to", async () => {
+    await voicedTake("test-voice-new", "2020-01-01");
+    await recordVoiceChange({ lang: "enUS", slot: SLOT, voiceId: "test-voice-new", userId: null });
+
+    expect(await staleFiles([file])).toEqual(new Set());
+  });
+
+  it("leaves a take voiced after the change, whoever's voice made it", async () => {
+    await recordVoiceChange({ lang: "enUS", slot: SLOT, voiceId: "test-voice-new", userId: null });
+    await voicedTake("test-voice-members-own", new Date(Date.now() + 60_000).toISOString());
+
+    expect(await staleFiles([file])).toEqual(new Set());
+  });
+
+  it("leaves a fish.audio take, which has its own reference", async () => {
+    await voicedTake("test-voice-fish", "2020-01-01", "fish");
+    await recordVoiceChange({ lang: "enUS", slot: SLOT, voiceId: "test-voice-new", userId: null });
+
+    expect(await staleFiles([file])).toEqual(new Set());
   });
 });

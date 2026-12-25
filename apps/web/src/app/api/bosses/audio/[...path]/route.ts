@@ -3,7 +3,8 @@
  *
  * The guard is membership in the set of paths the catalogue addresses, which no amount of
  * "../" can produce a member of. A path no boss owns is a 404: there is nothing at it.
- * `?team=<slug>` plays another team's live take, and nothing of a file it has none of.
+ * `?team=<slug>` must name the team the request acts in; with none it plays the reader's live
+ * take.
  */
 import { langParam } from "@/lib/lang-server";
 import { isAddressable } from "@/lib/bosses/audio";

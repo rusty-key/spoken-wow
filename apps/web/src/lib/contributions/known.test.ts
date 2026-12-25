@@ -162,6 +162,26 @@ describe("lineStates", () => {
     }
   });
 
+  it("calls a greeting known where the site admin rejected its body", async () => {
+    const woman = { ...greeting(npc, "Well met, traveler."), meta: { ...greeting(npc, "").meta, sex: "3" } };
+    await db().query(
+      `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance")
+       values ('creature', $1, 'human', 'male', 'official', 'corpus')`,
+      [npc],
+    );
+    try {
+      expect((await lineStates([woman]))[0]).toEqual({ kind: "missing" });
+      await db().query(
+        `insert into "npc_body_suggestion" ("npcKind", "npcId", "race", "sex", "status")
+         values ('creature', $1, 'human', 3, 'rejected')`,
+        [npc],
+      );
+      expect((await lineStates([woman]))[0]).toMatchObject({ kind: "known" });
+    } finally {
+      await db().query(`delete from "npc" where "npcKind" = 'creature' and "npcId" = $1`, [npc]);
+    }
+  });
+
   it("does not take one npc_body row alone for a split", async () => {
     const woman = { ...greeting(npc, "Well met, traveler."), meta: { ...greeting(npc, "").meta, sex: "3" } };
     await db().query(

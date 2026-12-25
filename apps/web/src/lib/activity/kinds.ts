@@ -108,7 +108,7 @@ export type ActivityDetail = {
   // Voices.
   "voice.cloned": { voiceId?: string; sampleCount?: number | null };
   /** A voice already in the account, renamed into the slot; `from` is its name before. */
-  "voice.adopted": { voiceId?: string; from?: string };
+  "voice.adopted": { voiceId?: string; from?: string; silent?: boolean };
   "reference.set": { sample?: string; transcript?: string | null };
   "reference.edited": { transcript?: string | null };
   "reference.deleted": Record<string, never>;
@@ -128,6 +128,7 @@ export type ActivityDetail = {
     doubtful?: boolean;
   };
   "npc.split": { npcName?: string | null; race?: string; sex?: number };
+  "npc.body_rejected": { npcName?: string | null; race: string; sex: number };
   "npc.unsplit": { npcName?: string | null; race?: string; sex?: number };
   /** An NPC made one more speaker of a line by hand, or taken off it. Subject: the line. */
   "npc.speaker_added": { npcName?: string | null; npcType: string; npcId: number };

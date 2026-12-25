@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { filterArgs, parseLoudness, PLAIN, SOFT, SOFT_CEILING_LUFS, softChain } from "./encodings.mjs";
+import { filterArgs, LEVEL, LEVEL_LUFS, LEVEL_MAX_LIFT_DB, levelChain, parseLoudness, PLAIN, SOFT, SOFT_CEILING_LUFS, softChain } from "./encodings.mjs";
 
 test("reads the integrated loudness from ebur128's summary, not its running lines", () => {
   const stderr = [
@@ -23,6 +23,15 @@ test("turns a take louder than the ceiling down to it, and a quieter one not up"
   assert.match(softChain(SOFT_CEILING_LUFS + 3), /volume=-3\.00dB/);
   assert.match(softChain(-25), /volume=0\.00dB/);
   assert.match(softChain(null), /volume=0\.00dB/);
+});
+
+test("levels a loud take down and a quiet one up, within limits, and silence not at all", () => {
+  assert.match(levelChain(LEVEL_LUFS + 6), /volume=-6\.00dB/);
+  assert.match(levelChain(LEVEL_LUFS - 9), /volume=9\.00dB/);
+  assert.match(levelChain(LEVEL_LUFS - 40), new RegExp(`volume=${LEVEL_MAX_LIFT_DB}\\.00dB`));
+  // What ebur128 reports for a clip it found nothing to measure in.
+  assert.match(levelChain(-70), /volume=0\.00dB/);
+  assert.match(levelChain(null), /volume=0\.00dB/);
 });
 
 test("filters nothing for the plain profile and refuses one it does not know", async () => {
@@ -49,4 +58,21 @@ test("brings a loud stereo master to the ceiling once it is mono, as it ships", 
   execFileSync("ffmpeg", ["-loglevel", "error", "-i", master, "-af", chain, "-ac", "1", shipped]);
   const { stderr } = spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", shipped, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
   assert.ok(Math.abs(parseLoudness(stderr) - SOFT_CEILING_LUFS) < 0.5, `shipped at ${parseLoudness(stderr)} LUFS`);
+});
+
+test("ships a hot voice and a quiet one at one loudness, under full scale", { skip: !ffmpeg && "needs ffmpeg" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "encodings-"));
+  const shippedAt = async (name, amplitude) => {
+    const master = join(dir, `${name}.mp3`);
+    execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", `aevalsrc=${amplitude}*sin(2*PI*1000*t):d=3:s=44100`, master]);
+    const shipped = join(dir, `${name}.wav`);
+    execFileSync("ffmpeg", ["-loglevel", "error", "-i", master, ...(await filterArgs(LEVEL, ["-i", master])), "-ac", "1", shipped]);
+    const { stderr } = spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", shipped, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" });
+    return { loudness: parseLoudness(stderr), peak: Number(/Peak:\s+(-?[\d.]+) dBFS/.exec(stderr)[1]) };
+  };
+  for (const [name, amplitude] of [["hot", 0.89], ["quiet", 0.06]]) {
+    const { loudness, peak } = await shippedAt(name, amplitude);
+    assert.ok(Math.abs(loudness - LEVEL_LUFS) < 0.5, `${name} shipped at ${loudness} LUFS`);
+    assert.ok(peak < -2, `${name} peaks at ${peak} dBFS`);
+  }
 });
