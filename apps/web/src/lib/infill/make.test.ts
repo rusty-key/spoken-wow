@@ -58,7 +58,9 @@ describe("making a clip", () => {
     const made = await makeClip("quests/1-accept.mp3", take, { race: "orc", class: "mage" }, spans, "u", options);
     expect(made.ok).toBe(true);
     expect(sent.map((each) => each.transcript)).toEqual(["Bring a traveler, brave mage.", "Bring an orc, brave mage."]);
-    expect(sent[1].prefix_frames).toBe(Math.round((0.4 * RATE) / FRAME));
+    // From before "a" is heard, ahead of its time and not of the word before it.
+    expect(sent[1].prefix_frames).toBeLessThan(Math.round((0.4 * RATE) / FRAME));
+    expect(sent[1].prefix_frames).toBeGreaterThanOrEqual(Math.floor((0.2 * RATE) / FRAME));
     expect(addClip).toHaveBeenCalledWith(
       expect.objectContaining({ takeVersion: 4, race: "orc", class: "mage", transcript: "Bring an orc, brave mage." }),
     );
