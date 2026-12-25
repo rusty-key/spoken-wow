@@ -51,7 +51,7 @@ local selection          -- { quest = id } | { mapID = id } | { sort = id } | { 
                          -- | { chain = key, ids = { id... }, first = id, where = key } | nil
 local landed             -- the selection made for the player, where they stood; any other they chose
 local openZones = {}     -- [mapID] = true: a zone's or city's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = {}  -- [mapID] = true: a continent's banner, opened
 local groupOpen = {}
 local sectionOpen = {}
 
@@ -208,7 +208,7 @@ local function Allowed(quest)
 end
 
 local function OnThisClient(id)
-    return not VERSION or VERSION.Variant == "forever" or id < QUEST_LIMIT
+    return not VERSION or VERSION.Variant == "forever" or VERSION.Variant == "retail" or id < QUEST_LIMIT
 end
 
 -- What the game says this character has completed, read again on each refresh: the whole list
@@ -1816,6 +1816,7 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
+    continentOpen = C.OpenContinents()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,
         -- The first tab, before Zones (1) and Books (2).

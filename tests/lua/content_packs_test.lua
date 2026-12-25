@@ -1,6 +1,6 @@
--- Content packs: an addon of a client's dungeons, bosses, books and places,
+-- Content packs: an addon of a client's dungeons, bosses, quests, books and places,
 -- declared in its .toc, loaded with Spoken before its modules, and merged by id into the tables the
--- modules read. Run with `make test-player`.
+-- modules read. On Forever, where Spoken's own data stays; retail_modules_test has Retail. Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
 local stub = require("wow_client_stub")
@@ -31,7 +31,7 @@ local function Boot(addons)
     _G.SpokenSettings = nil
     loaded = { Spoken = true }
     _G.IsAddOnLoaded = function(name) return loaded[name] == true end
-    stub.SetClient("120105"); stub.ResetSound(); stub.ResetTimers(); stub.SetLocale("enUS")
+    stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.SetLocale("enUS")
     stub.SetAddOns(addons)
     stub.chat = {}
     loads = 0
@@ -83,7 +83,7 @@ Expect("a list is replaced, not merged item by item", #fresh[2805], 1)
 Expect("...by the later pack's", fresh[2805][1].key, "other")
 
 ---------------------------------------------------------------- what is refused
-Expect("an unknown section is refused", Spoken:RegisterContent("quests", { lines = {} }), false)
+Expect("an unknown section is refused", Spoken:RegisterContent("delves", { delves = {} }), false)
 Expect("...as is a section that is no table", Spoken:RegisterContent("bosses", "maps"), false)
 Expect("an unknown kind is skipped", Spoken:RegisterContent("bosses", { mobs = {} }), false)
 
@@ -98,7 +98,7 @@ Z:RegisterLoreData("enUS", "subzones", subzones)
 Expect("a pack's areas join a map's own, area by area", subzones[QUELTHALAS].silvermoon ~= nil, true)
 Expect("...keeping the map's", subzones[QUELTHALAS].sunwell ~= nil, true)
 Z.pictures = { [947] = { [""] = { "947-azeroth", 1 } } }
-Z:TakeContentPictures()
+Z:TakeContent()
 Z.Get = function() return true end
 local picture, mask = Z:Picture(EVERSONG, "")
 Expect("a pack's picture is drawn from its own folder", picture, [[Interface\AddOns\SpokenMidnight\Pictures\2395-eversong]])

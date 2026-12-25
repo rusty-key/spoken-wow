@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 120105, 120107
 ## Title: |cffb48cffSpoken|r |cff6cb8ffQuests|r
 ## Notes: Quest and gossip dialogue read aloud through Spoken. Restores quest and gossip voiceovers on supported clients.
 ## Notes-deDE: Quest- und Gesprächsdialoge, vorgelesen durch Spoken. Stellt die Quest- und Gesprächs-Vertonungen auf unterstützten Clients wieder her.

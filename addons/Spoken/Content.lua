@@ -1,7 +1,7 @@
 setfenv(1, SpokenEnv)
 
--- Content packs: a client's dungeons, bosses, books and places as addons of their own, so Retail's
--- expansions ship and update apart from the player. Their format is docs/contributors/CONTENT-PACKS.md.
+-- Content packs: a client's dungeons, bosses, quests, books and places as addons of their own, so
+-- Retail's expansions ship and update apart from the player. Their format is docs/contributors/CONTENT-PACKS.md.
 Content = {}
 
 local FORMAT = "1"
@@ -14,6 +14,7 @@ local SECTIONS = {
     bosses = { maps = true, creatures = true, stories = true, cameraGroups = true, cameraNudges = true },
     readables = { index = true, loose = true, pages = true, books = true, owners = true, places = true },
     places = { zones = true, subzones = true, pictures = true },
+    quests = { quests = true, sorts = true, text = true, faces = true },
 }
 
 -- [section][kind] = every pack's table, merged.
@@ -72,6 +73,25 @@ function Content:Apply(section, tables)
     end
 end
 
+--- Whether the data Spoken and its modules ship is this client's. It was made for the Classic
+--- clients, so Retail has only what content packs bring.
+function Content:HasBuiltin()
+    return Version.Variant ~= "retail"
+end
+
+--- Empty each table given, a module's own data, on a client that data is not for. In place, as a
+--- file may hold the table already. Call it before a pack's tables are applied, which it would
+--- empty too. Returns whether the data was dropped.
+function Content:DropBuiltin(...)
+    if self:HasBuiltin() then return false end
+    -- By count: a table a module lacks is a nil among the rest.
+    for i = 1, select("#", ...) do
+        local data = select(i, ...)
+        if type(data) == "table" then wipe(data) end
+    end
+    return true
+end
+
 --- Whether this Spoken has every feature in a pack's X-Spoken-Needs ("content-packs, captions").
 local function HasNeeds(needs)
     for feature in tostring(needs or ""):gmatch("[^,%s]+") do
@@ -91,6 +111,7 @@ end
 --- there as their files run. A pack whose format this Spoken cannot read, or which needs a feature
 --- it lacks, is not loaded: its tables would be misread, or read by code that is not there.
 function Content:Load()
+    if _G.SpokenDungeons then self:DropBuiltin(SpokenDungeons.dungeons, SpokenDungeons.worldBosses) end
     if not (GetNumAddOns and GetAddOnInfo) then return end
     for i = 1, GetNumAddOns() do
         if Metadata(i, "X-Spoken-Content") then

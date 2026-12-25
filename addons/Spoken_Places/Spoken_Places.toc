@@ -1,4 +1,4 @@
-## Interface: 11509, 20506, 16001
+## Interface: 11509, 20506, 16001, 120105, 120107
 ## Title: |cffb48cffSpoken|r |cff6cb8ffPlaces|r
 ## Notes: Zone and subzone lore on the world map, read aloud through Spoken.
 ## Notes-deDE: Geschichten zu Zonen und Gebieten auf der Weltkarte, vorgelesen durch Spoken.

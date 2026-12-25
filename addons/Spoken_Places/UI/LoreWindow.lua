@@ -28,8 +28,6 @@ local panel, list, page
 local openZones = {}
 -- The zones whose Dungeons and Raids line is open, by mapID.
 local dungeonsOpen = {}
--- The continents start open, so the zones show; each opens and closes on its own.
-local continentOpen = { [1414] = true, [1415] = true }
 -- Whether the banners after the continents are open: the zones on no continent, the battlegrounds.
 local groupOpen = { lands = false, battlegrounds = false }
 local selection = nil -- { mapID = , key = nil|string }, { group = "lands"|"battlegrounds" }, or
@@ -57,6 +55,8 @@ local C = SpokenCompendium
 local WORLD, CONTINENTS, CITY_IN = C.WORLD, C.CONTINENTS, C.CITY_IN
 local ContinentOf, IsContinent, IS_BATTLEGROUND = C.ContinentOf, C.IsContinent, C.IS_BATTLEGROUND
 SpokenPlaces.CityIn = CITY_IN
+-- The continents start open, so the zones show; each opens and closes on its own.
+local continentOpen = C.OpenContinents()
 
 -- A name as the lists order it: "The Barrens" files under B, as a reader looks for it. Only
 -- English's article: no other language's names start with "The ".

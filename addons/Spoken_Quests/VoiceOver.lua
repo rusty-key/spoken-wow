@@ -776,7 +776,18 @@ local function IsQuestTurnInSoundData(soundData)
         or soundData.event == Enums.SoundEvent.QuestComplete)
 end
 
+--- Lay the content packs' quests over the module's own data, which on Retail is dropped first.
+function Addon:TakeContent()
+    if not (Spoken and Spoken.ApplyContent) then return end
+    local compendium = _G.SpokenQuestsCompendium or {}
+    Spoken:DropBuiltinContent(compendium.quests, compendium.sorts, _G.SpokenQuestsText, _G.SpokenQuestFaces,
+        GossipText, GossipAliases, GiverNames, FollowupLines, ChatterLines)
+    Spoken:ApplyContent("quests", { quests = compendium.quests, sorts = compendium.sorts,
+        text = _G.SpokenQuestsText, faces = _G.SpokenQuestFaces })
+end
+
 function Addon:OnInitialize()
+    self:TakeContent()
     -- A character Spoken put on the profile chosen for new characters starts on it here too, so the
     -- two stay one profile. AceDB uses it only where these settings have not seen the character.
     local profile = Spoken and Spoken.NewCharacterStartProfile and Spoken:NewCharacterStartProfile()
@@ -817,7 +828,9 @@ function Addon:OnInitialize()
     Player:Setup()
     GreetingFirst:Setup()
     if Barks then Barks:Setup() end
-    WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    if WorldFrame then
+        WorldFrame:HookScript("OnMouseDown", function(_, button) self:MuteGreetingOnClick(button) end)
+    end
     -- The copy-link popup behind the Report button. Guarded because a failure to build a
     -- dialog must not stop playback initializing.
     local reportButtonReady, reportButtonError = pcall(ReportButton.Initialize, ReportButton)

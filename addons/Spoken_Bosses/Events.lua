@@ -17,8 +17,11 @@ frame:SetScript("OnEvent", function(self, event, arg1, _, _, _, arg5)
 		-- Every addon's load fires this; the saved variables are read when this one's does.
 		if arg1 == "Spoken_Bosses" then
 			if Spoken.ApplyContent then
+				local maps = _G.SpokenBosses and SpokenBosses.maps
+				Spoken:DropBuiltinContent(maps, _G.SpokenBossCreatures, _G.SpokenBossStories,
+					_G.SpokenBossCameraGroups, _G.SpokenBossCameraNudges)
 				Spoken:ApplyContent("bosses", {
-					maps = _G.SpokenBosses and SpokenBosses.maps, creatures = _G.SpokenBossCreatures,
+					maps = maps, creatures = _G.SpokenBossCreatures,
 					stories = _G.SpokenBossStories, cameraGroups = _G.SpokenBossCameraGroups,
 					cameraNudges = _G.SpokenBossCameraNudges,
 				})

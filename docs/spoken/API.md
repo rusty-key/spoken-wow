@@ -364,7 +364,7 @@ back with the addon.
 | `Spoken:RegisterText(code, section, data)` | `boolean`: whether the words were kept. A text pack's words of `section` (`"quests"`, `"readables"`, `"bosses"` or `"places"`) in the language `code`. Kept only where `code` is the player's Text Language; English is never kept. |
 | `Spoken:RegisterInterfaceStrings(code, module, strings)` | `boolean`: whether they were kept. An interface pack's strings for `module` (`"Spoken"`, `"Quests"`, `"Places"`, `"Readables"`, `"Bosses"` or `"Developer"`), keyed as that module's English. Kept only where `code` is the session's Interface Language. |
 
-| `Spoken:RegisterContent(section, data)` | `boolean`: whether any of it was taken. A content pack's tables of `section` (`"dungeons"`, `"bosses"`, `"readables"` or `"places"`), merged by id over Spoken's own and every other pack's. |
+| `Spoken:RegisterContent(section, data)` | `boolean`: whether any of it was taken. A content pack's tables of `section` (`"dungeons"`, `"bosses"`, `"readables"`, `"places"` or `"quests"`), merged by id over Spoken's own and every other pack's. |
 
 All three return false, and raise nothing, for a value of the wrong kind, so a pack never breaks a
 login. What the tables hold is in [TEXT-PACKS.md](../contributors/TEXT-PACKS.md),

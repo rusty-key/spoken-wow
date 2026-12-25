@@ -377,8 +377,10 @@ function Barks:Setup()
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
-    WorldFrame:HookScript("OnMouseDown", Pressed)
-    WorldFrame:HookScript("OnMouseUp", Released)
+    if WorldFrame then
+        WorldFrame:HookScript("OnMouseDown", Pressed)
+        WorldFrame:HookScript("OnMouseUp", Released)
+    end
     frame:SetScript("OnEvent", function(_, event)
         -- No event tells of a change of voice language; the next NPC brings the mutes in line.
         if Barks:Active() ~= applied then

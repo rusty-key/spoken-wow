@@ -169,6 +169,7 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 		if payload == ADDON_NAME then
 			local data, places = _G.SpokenReadablesData or {}, _G.SpokenReadablesPlaces or {}
 			if Spoken and Spoken.ApplyContent then
+				Spoken:DropBuiltinContent(data.index, data.loose, data.pages, data.books, data.owners, places.books)
 				Spoken:ApplyContent("readables", { index = data.index, loose = data.loose, pages = data.pages,
 					books = data.books, owners = data.owners, places = places.books })
 			end

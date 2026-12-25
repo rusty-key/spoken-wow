@@ -7,14 +7,15 @@ differs from Spoken". Remove an item when it lands.
 
 ## The add-on
 
-- **Modules on Retail.** The modules' .toc files leave Retail out, so a content pack reaches only
-  Spoken's dungeon list there. Decide whether the modules load on Retail as code, with Classic's
-  data still inside them, so a content pack fills their windows.
-- **Retail fixes the fork has, once the modules load there:**
-  - `IsDungeonOnClient` stops at map 533 and `IsRaid` knows only Classic's raids
-    (`Spoken/API.lua`); Midnight's instances read as absent.
-  - The Compendium's continents are Classic's map ids, 1414 and 1415, and open by those numbers
-    (`Spoken/UI/Compendium.lua`). Retail's are 13, 12 and Quel'Thalas 2537.
+- **Not tried in game.** The four modules load on Retail as code, with only what content packs
+  bring. Nobody has run them in a Retail client yet.
+- **The "No usable voice packs" dialog** opens at every Retail login with no pack, and names
+  Classic's packs, as do the download rows on the modules' settings pages.
+- **What a content pack cannot bring yet:** area names in other languages, so an area is matched
+  only on an English client; gossip text; and the lines NPCs say after a quest or in the world.
+- **Other continents.** Zones off Kalimdor, the Eastern Kingdoms and Quel'Thalas are listed under
+  Other Lands.
+- **Retail fixes the fork has:**
   - Boss portraits: Retail's model scene takes the horizontal field of view, so models draw 1.25
     times too large (`Spoken/UI/TextView.lua` `SetCameraFieldOfView`).
   - Pause while the game's own voice acting plays: talking heads, cutscenes and movies.
