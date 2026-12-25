@@ -28,6 +28,8 @@ export async function recordLineClients(
   if (game !== DEFAULT_GAME) return;
   const seen = new Map<string, { subject: string; version: string }>();
   for (const [index, submission] of submissions.entries()) {
+    // The import says Forever whatever page it read.
+    if (submission.meta.from === "wowhead") continue;
     const subject = subjectOf(submission, states[index]);
     const version = reportedVersion(submission.build);
     if (subject && version) seen.set(`${subject}|${version}`, { subject, version });
