@@ -32,13 +32,13 @@ describe("entryOf", () => {
 describe("barkCatalogue", () => {
   it("lists the current version with the sets that play it", async () => {
     await asSystem.query(
-      `insert into "npc_bark_set" values ($1, 'orc', 'female', 'standard', array[$2::int], '{}', '{}', 'test')`,
+      `insert into "npc_bark_set" values ($1, 'orc', 'female', 'standard', array[$2::int], '{}', '{}')`,
       [FILE, FILE + 1]);
     for (const [version, current, text] of [[1, false, "Old."], [2, true, "New."]] as const) {
       await asSystem.query(
         `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
-                                 "isCurrent", "origin", "text", "originalText")
-         values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', $2, $3, 'extracted', $4, $4)`,
+                                 "isCurrent", "origin", "text")
+         values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', $2, $3, 'extracted', $4)`,
         [FILE + 1, version, current, text]);
     }
     const mine = (await barkCatalogue("enUS")).filter((entry) => entry.gameFile === FILE + 1);
@@ -46,16 +46,16 @@ describe("barkCatalogue", () => {
   });
 });
 
-describe("planBarks", () => {
+describe("planCatalogue on barks", () => {
   it("queues a voiced bark at its file and drops an id nobody knows", async () => {
-    const { planBarks } = await import("@/lib/generation/batch-plan");
+    const { planCatalogue } = await import("@/lib/generation/batch-plan");
     await asSystem.query(
       `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
-                               "isCurrent", "origin", "text", "originalText")
-       values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', 1, true, 'extracted', 'Hi.', 'Hi.')`,
+                               "isCurrent", "origin", "text")
+       values ($1, 'orc', 'female', 'standard', 'greeting', 'enUS', 1, true, 'extracted', 'Hi.')`,
       [FILE + 2]);
     const id = `n:${FILE + 2}:orc-female-standard`;
-    const plan = await planBarks([id, "n:1:nobody-male"], "enUS");
+    const plan = await planCatalogue("quests", [id, "n:1:nobody-male"], "enUS");
     expect(plan.jobs.map((job) => job.lineId)).toEqual([id]);
     expect(plan.jobs[0].file).toMatch(new RegExp(`^barks/n${FILE + 2}-.+\\.mp3$`));
     expect(plan.unknown).toEqual(["n:1:nobody-male"]);
@@ -68,8 +68,8 @@ describe("barkLineIdSql", () => {
     for (const flavor of ["standard", null]) {
       await asSystem.query(
         `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
-                                 "isCurrent", "origin", "text", "originalText")
-         values ($1, 'orc', 'female', $2, 'greeting', 'enUS', 1, true, 'extracted', 'Hi.', 'Hi.')`,
+                                 "isCurrent", "origin", "text")
+         values ($1, 'orc', 'female', $2, 'greeting', 'enUS', 1, true, 'extracted', 'Hi.')`,
         [FILE + 3, flavor]);
       const { rows } = await asSystem.query(
         `select ${barkLineIdSql("b")} as id from "npc_bark" b where "gameFile" = $1`, [FILE + 3]);

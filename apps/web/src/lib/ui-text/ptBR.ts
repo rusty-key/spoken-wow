@@ -1993,7 +1993,6 @@ const ptBR: Dictionary = {
       name: "Tipo",
       text: "Texto",
       search: "Buscar falas e tipos de PNJ…",
-      ownLine: "linha do tipo",
     },
   },
   voices: {

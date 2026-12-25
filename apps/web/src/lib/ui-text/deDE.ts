@@ -1996,7 +1996,6 @@ const deDE: Dictionary = {
       name: "Art",
       text: "Text",
       search: "Ausrufe und NPC-Typen durchsuchen…",
-      ownLine: "Typzeile",
     },
   },
   voices: {

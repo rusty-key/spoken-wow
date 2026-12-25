@@ -47,8 +47,8 @@ function speaker(voices: Record<string, string>, said: string[] = []): Speaker {
 async function bark(flavor: string | null, text: string) {
   await asSystem.query(
     `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
-                             "isCurrent", "origin", "text", "originalText")
-     values ($1, 'orc', 'female', $2, 'greeting', 'enUS', 1, true, 'extracted', $3, $3)`,
+                             "isCurrent", "origin", "text")
+     values ($1, 'orc', 'female', $2, 'greeting', 'enUS', 1, true, 'extracted', $3)`,
     [FILE, flavor, text]);
 }
 
