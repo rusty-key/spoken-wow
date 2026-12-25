@@ -161,6 +161,7 @@ export const S_ZH: Dict = {
     nothingReleased: '还没有发布任何语音包。',
     noneForGame: (game: string) => `还没有适用于 ${game} 的语音包。`,
     noneForGameText: '已发布的语音包适用于其他版本的游戏。',
+    noneForGameIn: (game: string, lang: string) => `还没有适用于 ${game} 的${lang}语音包。`,
     whatsNew: '更新内容',
     lines: { added: (n: number) => `新增配音台词 ${n} 条`, updated: (n: number) => `重新配音台词 ${n} 条`, removed: (n: number) => `移除台词 ${n} 条` }, donate: '捐助'
   },

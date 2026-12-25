@@ -294,6 +294,8 @@ export class ManagerService {
           const key = `${folder}:${status.productId}`
           if (status.state !== 'update-available' || status.blockedReason || isCommunityProductId(status.productId)) continue
           if (sharing.some((g) => getRecord(state, g.game.id, status.productId)?.pinned)) continue
+          // Retail forks of Spoken carry its folder and an older version number: updating one would wipe it out.
+          if (game.flavor === 'retail' && status.productId === 'spoken' && !getRecord(state, game.id, 'spoken')) continue
           if (this.autoSkip.has(key) || queued.has(key)) continue
           // An older version the player is installing is pinned only once that job ends.
           if (this.jobs.busy(folder, status.productId)) continue

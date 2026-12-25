@@ -17,12 +17,13 @@ export interface PackClients {
 /**
  * The `clients` of an untrusted entry, or null when it is there but is no list of names: such a pack cannot be placed,
  * and reading it as DEFAULT_CLIENTS could offer a Retail pack to the other games. A name this Manager does not know is
- * left out, so a game added later does not hide the pack from the games it also names.
+ * left out, so a game added later does not hide the pack from the games it also names. An empty list is a pack for no
+ * game this Manager knows: that is what such a pack is saved as, and it must read back so it can still be removed.
  */
 export function readClients(entry: object): PackClients | null {
   const { clients } = entry as { clients?: unknown }
   if (clients === undefined) return {}
-  if (!Array.isArray(clients) || clients.length === 0 || !clients.every((c) => typeof c === 'string')) return null
+  if (!Array.isArray(clients) || !clients.every((c) => typeof c === 'string')) return null
   return { clients: CLIENTS.filter((c) => clients.includes(c)) }
 }
 

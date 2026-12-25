@@ -165,6 +165,7 @@ export const S_EN = {
     nothingReleased: 'No voice packs have been released yet.',
     noneForGame: (game: string) => `No voice packs for ${game} yet.`,
     noneForGameText: 'The released voice packs are made for other versions of the game.',
+    noneForGameIn: (game: string, lang: string) => `No voice packs in ${lang} for ${game} yet.`,
     whatsNew: "What's New",
     /** An update's voiced lines, against what is installed. */
     lines: {

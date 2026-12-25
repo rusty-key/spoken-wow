@@ -10,7 +10,8 @@ import {
   isAllowedPackUrl,
   isCommunityProductId,
   validatePack,
-  validateRegistry
+  validateRegistry,
+  loadCommunity
 } from '../src/main/community'
 import { PlainError } from '../src/main/errors'
 import { installProduct, uninstallProduct, type JobContext } from '../src/main/install'
@@ -100,7 +101,6 @@ describe('validatePack', () => {
     ['a bad date', { addedAt: '18/10/2026' }],
     ['no date', { addedAt: undefined }],
     ['games given as text', { clients: 'retail' }],
-    ['an empty list of games', { clients: [] }],
     ['games that are not all names', { clients: ['retail', 5] }],
     ['null games', { clients: null }]
   ]
@@ -118,6 +118,7 @@ describe('validatePack', () => {
     expect(clients({})).toBeUndefined()
     expect(clients({ clients: ['retail', 'forever', 'retail'] })).toEqual(['forever', 'retail'])
     expect(clients({ clients: ['retail', 'mists'] })).toEqual(['retail'])
+    expect(clients({ clients: ['mists'] })).toEqual([])
   })
 
   it('refuses things that are not objects', () => {
@@ -501,6 +502,16 @@ describe('community packs through the service', () => {
     expect(await done(env.sent, env.svc.install(retail.id, `community/${ID}`))).toMatchObject({ phase: 'error', message: expect.stringMatching(/not made for WoW: Retail/) })
     expect(await done(env.sent, env.svc.install(env.game.id, 'community/for-retail'))).toMatchObject({ phase: 'error', message: expect.stringMatching(/not made for WoW: Forever/) })
     expect(fs.readdirSync(retail.addOnsPath)).toEqual([])
+  })
+
+  it('keeps an installed pack that now names only games this Manager does not know, across a restart', async () => {
+    const env = await serviceEnv()
+    env.setRegistry({ packs: [await env.entry()] })
+    await env.svc.refreshCommunity(true)
+    expect((await done(env.sent, env.svc.install(env.game.id, `community/${ID}`))).phase).toBe('done')
+    env.setRegistry({ packs: [await env.entry({ clients: ['mists'] })] })
+    await env.svc.refreshCommunity(true)
+    expect(loadCommunity(env.svc.dataPath).packs.map((p) => p.id)).toEqual([ID])
   })
 
   it('reports a bad checksum as an error job and installs nothing', async () => {

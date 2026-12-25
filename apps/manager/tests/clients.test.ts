@@ -51,7 +51,7 @@ describe('the games a pack is made for', () => {
 
 describe('clients in index-v2.json', () => {
   it('reads the list, and drops an entry whose list is malformed without losing the others', () => {
-    const fx = channelFixture(keys, [packOf(OLD), retailPack(), packOf('SpokenBossesAudio', 'retail'), packOf('SpokenReadablesAudio', [])])
+    const fx = channelFixture(keys, [packOf(OLD), retailPack(), packOf('SpokenBossesAudio', 'retail'), packOf('SpokenReadablesAudio', ['retail', 5])])
     const reports: string[] = []
     const { packs } = parseIndexV2(JSON.stringify(fx.indexV2), (l) => reports.push(l))
     expect(Object.keys(packs)).toEqual([OLD, RETAIL])
@@ -165,6 +165,14 @@ describe('a Retail install', () => {
     const html = draw(VoicePacksPage, svc.snapshot(), retail)
     expect(html.split('pack-row').length - 1).toBe(1)
     expect(html).not.toContain('No voice packs for')
+  })
+
+  it('says so when only the chosen language has none, and keeps the languages to choose from', async () => {
+    const { svc, retail } = await setup([packOf(OLD), packOf('SpokenPlacesAudio_deDE', ['retail'])])
+    const html = draw(VoicePacksPage, svc.snapshot(), retail)
+    expect(html).toContain('No voice packs in English for WoW: Retail yet.')
+    expect(html).not.toContain('No voice packs have been released yet.')
+    expect(html).toContain('Deutsch')
   })
 
   it('says the same on the Community page', async () => {

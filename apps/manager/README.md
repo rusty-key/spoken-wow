@@ -71,8 +71,9 @@ A game is offered only the packs made for it, and the Manager refuses to install
 pack's entry in `index-v2.json`, and in the community registry, may name its games in `clients`: a list
 of `forever`, `classic_era`, `anniversary` and `retail`. An entry with no `clients` is made for Forever,
 Classic Era and Anniversary, so a Retail install is offered a pack only when its list names `retail`. A
-name the Manager does not know is ignored, and an entry whose `clients` is empty or is not a list of
-names is dropped. Managers from before `clients` ignore it, and `index.json` is read without it.
+name the Manager does not know is ignored, and an entry whose `clients` is not a list of names is
+dropped. A team's four quests packs must name the same games: installed whole they act as one pack, and
+one that drops a game takes Update away from the other three there. Managers from before `clients` ignore it, and `index.json` is read without it.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then
 each team, official teams first. The choice is kept per language. All packs sit in one list, each

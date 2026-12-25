@@ -185,6 +185,24 @@ describe('ManagerService', () => {
       expect(spokenJobs(sent)).toHaveLength(0)
     })
 
+    it('leaves a Spoken on Retail it did not install, until the player updates it', async () => {
+      const { svc, sent } = await setup()
+      const retail = (await svc.addGame(makeGameFolders(tmpDir(), { flavorFolder: '_retail_', product: 'wow' }))).game!
+      const folder = path.join(retail.addOnsPath, 'Spoken')
+      oldSpoken(folder)
+      svc.setSettings({ autoUpdateContent: true })
+      await svc.refreshCatalog(true)
+      await svc.autoUpdate()
+      expect(spokenJobs(sent)).toHaveLength(0)
+
+      expect((await waitFor(sent, svc.install(retail.id, 'spoken'))).phase).toBe('done')
+      const before = spokenJobs(sent).length
+      oldSpoken(folder)
+      await svc.autoUpdate()
+      expect(spokenJobs(sent).length).toBeGreaterThan(before)
+      await vi.waitFor(() => expect(svc.jobs.active()).toHaveLength(0))
+    })
+
     it('leaves a linked folder alone', async () => {
       const { svc, game, sent } = await setup()
       const checkout = path.join(tmpDir(), 'Spoken')

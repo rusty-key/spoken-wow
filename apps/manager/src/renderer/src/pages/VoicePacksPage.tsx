@@ -158,6 +158,8 @@ export function VoicePacksPage(): ReactNode {
               <h2>{S.voices.noneForGame(game.label)}</h2>
               <p className="muted">{S.voices.noneForGameText}</p>
             </div>
+          ) : shown.length === 0 && releasedAnywhere.some((p) => p.lang === chosen) ? (
+            <p className="card pad muted">{S.voices.noneForGameIn(game.label, lang)}</p>
           ) : shown.length === 0 ? (
             <p className="card pad muted">
               {S.common.notReleased}. {S.voices.nothingReleased}
