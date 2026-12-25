@@ -494,6 +494,17 @@ def write_lua_table(path: str, module_name: str, table_name: str, data,
         f.write("\n")
 
 
+def file_count_keys(module_dir: str) -> list:
+    """The same two keys scripts/lib/pack-files.mjs must write, which Spoken reads to find large
+    packs. Each sentence piece counts: the client's cost is per file."""
+    audio = sorted(os.path.relpath(os.path.join(folder, name), module_dir).replace(os.sep, "/")
+                   for folder, _, names in os.walk(module_dir)
+                   for name in names if name.lower().endswith((".ogg", ".mp3")))
+    if not audio:
+        return []
+    return [("X-Spoken-Files", str(len(audio))), ("X-Spoken-FirstFile", audio[0].replace("/", "\\"))]
+
+
 def module_toc(module_name: str, generated_files: list, version: str = "1.0.1",
                title: str = DEFAULT_TITLE, language: str = None, extra=(), author: str = None) -> str:
     """The TOC, listing exactly the files this build produced.
@@ -664,7 +675,8 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
             # The unguarded tables are built from the English corpus whatever the pack speaks.
             f.write(f'{lua_global(module_name)}.LookupLocale = "enUS"\n')
     with open(os.path.join(module_dir, module_name + ".toc"), "w", encoding="utf-8") as f:
-        f.write(module_toc(module_name, sorted(written), version, title, language, toc_extra, author))
+        f.write(module_toc(module_name, sorted(written), version, title, language,
+                           [*toc_extra, *file_count_keys(module_dir)], author))
 
     return {
         "moduleDir": module_dir,

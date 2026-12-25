@@ -162,6 +162,7 @@ rm -f "$staging/$folder/$folder.toc.bak"
 
 echo "copying $count clips..."
 rsync -a --exclude '.DS_Store' --exclude '*.part' --exclude '.from-takes' "$SOUNDS/" "$staging/$folder/Sounds/"
+node "$REPO/scripts/lib/pack-files.mjs" "$staging/$folder"
 
 echo "zipping $folder..."
 (cd "$staging" && zip -r -q -X "$zip_path" "$folder" \
