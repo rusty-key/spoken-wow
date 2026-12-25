@@ -55,18 +55,27 @@ async function filesToSay(): Promise<RunFile[]> {
   return live.map(({ file }) => ({ file, side: found.get(file)! }));
 }
 
-/** Starts measuring every line. False while a run is busy. */
+/**
+ * Starts measuring every line. False while a run is busy. Only a plan with a variant someone paid for
+ * is kept: any other may be blocked by a failure that has passed, or by a line corrected since.
+ */
 export async function prepareRun(userId: string): Promise<boolean> {
   const files = await filesToSay();
-  const { rowCount } = await queryAs(
-    BASE_LANG,
-    `insert into "infill_run" ("lang", "state", "files", "createdBy") values ($1, 'measuring', $2, $3)
-     on conflict ("teamId") do update set "state" = 'measuring', "files" = excluded."files", "problem" = null,
-        "creditAtStart" = null, "createdBy" = excluded."createdBy", "createdAt" = now()
-      where "infill_run"."state" = 'ready'`,
-    [BASE_LANG, JSON.stringify(files), userId],
-  );
-  return rowCount === 1;
+  return asTeamOf(BASE_LANG, async (client) => {
+    const { rowCount } = await client.query(
+      `insert into "infill_run" ("lang", "state", "files", "createdBy") values ($1, 'measuring', $2, $3)
+       on conflict ("teamId") do update set "state" = 'measuring', "files" = excluded."files", "problem" = null,
+          "creditAtStart" = null, "createdBy" = excluded."createdBy", "createdAt" = now()
+        where "infill_run"."state" = 'ready'`,
+      [BASE_LANG, JSON.stringify(files), userId],
+    );
+    if (rowCount !== 1) return false;
+    await client.query(
+      `delete from "infill_plan" p
+        where not exists (select 1 from "infill_variant" v where v."planId" = p."id" and v."state" <> 'failed')`,
+    );
+    return true;
+  });
 }
 
 type PlanRow = {
@@ -286,8 +295,14 @@ export async function saveMade(team: TeamId, id: string, made: Made): Promise<vo
   );
 }
 
+/** Puts one back in line, or drops it when its run was cancelled meanwhile: nothing would claim it. */
 export async function releaseVariant(team: TeamId, id: string, error: string | null): Promise<void> {
   await queryIn(team, `update "infill_variant" set "state" = 'waiting', "claimedAt" = null, "error" = $2 where "id" = $1 and "state" = 'making'`, [id, error]);
+  await queryIn(
+    team,
+    `delete from "infill_variant" where "id" = $1 and "state" = 'waiting' and not exists (select 1 from "infill_run" where "state" in ('making', 'paused'))`,
+    [id],
+  );
 }
 
 export async function failVariant(team: TeamId, id: string, error: string): Promise<void> {

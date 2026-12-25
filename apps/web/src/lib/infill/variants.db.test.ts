@@ -168,6 +168,49 @@ it("lets the owner's own fish.audio lines go first", async () => {
   expect(make).toHaveBeenCalledTimes(14);
 }, 20_000);
 
+it("measures again what was blocked, and keeps the plans of variants already made", async () => {
+  expect(await variants.prepareRun(user.id)).toBe(true);
+  const fails: Options["measure"] = async (take, sentences) => {
+    if (take.shown.includes("adventurer")) throw new Error("The bucket is down.");
+    return measure(take, sentences);
+  };
+  const worker = startInfillWorker(() => true, { measure: fails, make, budget, apiKeyFor: async () => "key", idleMs: 20 });
+  await vi.waitFor(async () => expect((await variants.runStatus())?.state).toBe("ready"), { timeout: 8000, interval: 50 });
+  await worker.stop();
+  expect((await variants.runStatus())!.blocked).toHaveLength(1);
+  await variants.startRun(user.id, false, null);
+  await until("ready");
+
+  await measured();
+  expect(await variants.runStatus()).toMatchObject({ measured: 2, blocked: [], total: 14, missing: 9, counts: { made: 5 } });
+}, 20_000);
+
+it("gives up on a variant whose line no longer names a class", async () => {
+  await measured();
+  const line = lines[1];
+  const before = line.originalText;
+  line.originalText = "Hail.";
+  try {
+    await variants.startRun(user.id, false, null);
+    await until("ready");
+  } finally {
+    line.originalText = before;
+  }
+  expect(await variants.runStatus()).toMatchObject({ counts: { made: 5, failed: 9 } });
+  expect(make).toHaveBeenCalledTimes(5);
+}, 20_000);
+
+it("drops a variant refused after its run was cancelled", async () => {
+  await measured();
+  make.mockImplementation(async () => {
+    await variants.cancelRun();
+    return { ok: false, failure: failure("rate-limit", "Slow down.") };
+  });
+  await variants.startRun(user.id, false, null);
+  await until("ready");
+  await vi.waitFor(async () => expect((await variants.runStatus())?.counts).toMatchObject({ waiting: 0, making: 0 }));
+}, 20_000);
+
 it("keeps a team's run to itself", async () => {
   await measured();
   const other = await asSystem.query<{ id: string }>(`insert into "team" ("slug", "name") values ($1, $1) returning "id"`, [`t-${id}`]);
