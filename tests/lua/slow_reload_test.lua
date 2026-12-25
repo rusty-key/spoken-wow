@@ -64,6 +64,12 @@ Expect("...a pack switched off too: its files are still walked", Says("Off Title
 Expect("...three at most", Says("Small Title"), false)
 Expect("...the biggest first", Says("Big Title: 22000 files\nOff Title: 17000 files\nMiddle Title: 5000 files"), true)
 Expect("...not a pack built before the count", Says("Old Title"), false)
+local justify
+local frame = { text = { SetJustifyH = function(_, value) justify = value end } }
+Shown().dialog.OnShow(frame)
+Expect("...its list left-aligned", justify, "LEFT")
+Shown().dialog.OnHide(frame)
+Expect("...and the shared popup centred again as it closes", justify, "CENTER")
 Reload(20)
 Expect("once a session, which a reload does not end", Shown(), nil)
 stub.Logout(); now = now + 20; Enter("login")
@@ -142,6 +148,24 @@ _G.InCombatLockdown = function() return false end
 stub.FireEvent("PLAYER_REGEN_ENABLED")
 Expect("...it opens once combat ends", Shown() ~= nil, true)
 _G.InCombatLockdown = nil
+
+---------------------------------------------------------------- the controller UI
+local function ChatLine()
+    for _, line in ipairs(stub.chat) do
+        if line:find("reloads", 1, true) then return line end
+    end
+end
+_G.InputUtil = { IsGamepadUIEnabled = function() return true end }
+Fresh()
+Reload(20); Reload(20)
+Expect("under the controller UI no window opens", Shown(), nil)
+Expect("...nor Spoken's own", _G.SpokenLayoutPrompt, nil)
+Expect("...chat names the packs", (ChatLine() or ""):find("Big Title: 22000 files", 1, true) ~= nil, true)
+_G.SetItemRef((ChatLine() or ""):match("|H(addon:Spoken:[^|]+)|h") or "", "", "LeftButton", _G.DEFAULT_CHAT_FRAME)
+stub.Logout(); now = now + 60; Enter("login")
+Reload(20); Reload(20)
+Expect("...and its Don't Show Again link holds in later sessions", ChatLine(), nil)
+_G.InputUtil = nil
 
 stub.ResetAddOns()
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end

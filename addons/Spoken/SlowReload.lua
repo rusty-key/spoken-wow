@@ -54,8 +54,13 @@ function SlowReload:Message(packs)
         lines[i] = format(L.SLOW_RELOAD_PACK_FMT, Addon:Title(packs[i].folder),
             BreakUpLargeNumbers and BreakUpLargeNumbers(files) or files)
     end
-    return format(L.SLOW_RELOAD_FMT, self.SLOW, table.concat(lines, "\n"))
+    return format(L.SLOW_RELOAD_FMT, table.concat(lines, "\n"))
 end
+
+local function Hide()
+    Saved().hide = true
+end
+Chat:OnLink("slow-reload-hide", Hide)
 
 function SlowReload:Warn()
     if InCombatLockdown and InCombatLockdown() then
@@ -67,7 +72,13 @@ function SlowReload:Warn()
     local packs, total = self:Packs()
     if total < self.FEWEST_FILES then return end
     Saved().told = true
-    SpokenLayout.Confirm(self:Message(packs), L.SLOW_RELOAD_HIDE, OKAY, function() Saved().hide = true end)
+    local message = self:Message(packs)
+    -- A window an addon opens by itself can hang the client under the controller UI.
+    if SpokenLayout.IsGamepadUI() then
+        DEFAULT_CHAT_FRAME:AddMessage(Chat:Line(message:gsub("\n+", "\n") .. " " .. Chat:Link("slow-reload-hide", L.SLOW_RELOAD_HIDE)))
+        return
+    end
+    SpokenLayout.Confirm(message, L.SLOW_RELOAD_HIDE, OKAY, Hide, true)
 end
 
 function SlowReload:Entered(isLogin, isReload)
