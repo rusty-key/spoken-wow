@@ -102,6 +102,43 @@ gets a line of its own under Other Lands. A continent's story opens once the pla
 its zones, so a pack that tells a continent tells a zone on it too. Quel'Thalas is a continent of its
 own here, and its zones do not count for the Eastern Kingdoms.
 
+## A voice pack's own content
+
+A voice pack can bring the items it voices that Spoken's data does not have yet, such as a book a
+player contributed in one language only. It carries them as content, in the sections and shapes
+above, through a global rather than `RegisterContent`, because a voice pack does not depend on
+Spoken and may load before it:
+
+```lua
+SpokenPackContent = SpokenPackContent or {}
+table.insert(SpokenPackContent, {
+    addon = "SpokenReadablesAudio_esMX", language = "esMX", section = "readables",
+    data = { books = { ... }, pages = { ... }, owners = { ... }, places = { ... } },
+})
+```
+
+It differs from a content pack's in three ways:
+
+- **Words only in the Text Language.** A kind holding words is taken only from an entry whose
+  `language` is the player's Text Language (`Spoken:TextLanguage()`). The bosses' `maps`,
+  `creatures` and cameras and the quests' `faces` hold none, so they are taken from a pack in any
+  language: the boss is listed and found, and told where it has a story in the Text Language or English.
+- **It only adds.** An entry Spoken has is kept whole: a voice pack adds a book, an item's owner or a
+  boss's story, but never retitles a book, or adds its words to a quest that has some. A dungeon's
+  boss list gains the bosses it lacks, by `key`. Words for items Spoken has come through each
+  module's own pack lookups, as before.
+- **It is taken whenever it arrives.** Spoken lays each entry over the module's tables when the
+  module applies them and as each addon loads, and calls the `onAdded` the module passed to
+  `Spoken:ApplyContent(section, tables, onAdded)` so it rebuilds what it built from them.
+  `Spoken:ContentOrigin(section, kind, id)` names the pack that added an id.
+
+Places takes no content from voice packs: a place's lore reaches Spoken only from Spoken's data,
+content packs and text packs.
+
+The pipelines write it from the same exporters as Spoken's own data; it is never written by hand. A
+readables or quests pack carries the items Spoken's own files lack. A bosses pack carries every live
+boss, as a player's Spoken may be older than the files it was built beside.
+
 ## Ids
 
 The ids are Spoken's frozen ones (`AGENTS.md`): uiMapIDs, instance map ids, encounter ids, page

@@ -57,6 +57,7 @@ A player with an older Spoken then sees your addon without the feature rather th
 | `"story:<kind>"` | A kind of story whose module is installed and has registered: `"story:instance"`, `"story:boss"`, `"story:quest"`. |
 | `"stories"`, `"captions"`, `"callbacks"`, `"log"`, `"narrators"`, `"text-packs"`, `"interface-packs"`, `"content-packs"` | The sections of this page. |
 | `"content-quests"` | Content packs may bring quests: the `quests` section of `RegisterContent`. |
+| `"pack-content"` | A voice pack may carry content of its own (`SpokenPackContent`, [CONTENT-PACKS.md](../contributors/CONTENT-PACKS.md)). |
 
 and false for anything else, a name it does not know included. `"log"` means the log calls
 exist; `HasLog()` says whether the log does, with Spoken Developer installed. A name, once listed, is never
