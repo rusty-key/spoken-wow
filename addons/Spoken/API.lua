@@ -1089,13 +1089,13 @@ function Spoken:ContentIn(section, kind)
     return Content:Get(section, kind)
 end
 
---- Whether the data Spoken's modules ship is this client's: not on Retail.
+--- False on Retail, where the modules' own data is Classic's.
 function Spoken:HasBuiltinContent()
     return Content:HasBuiltin()
 end
 
---- Empty a module's own data tables on Retail, once its data files have run and before
---- ApplyContent: Classic's content is never shown there. Returns whether it did.
+--- Empty a module's own data tables on Retail, and return whether it did. Call it once the data files
+--- have run and before ApplyContent.
 function Spoken:DropBuiltinContent(...)
     return Content:DropBuiltin(...)
 end

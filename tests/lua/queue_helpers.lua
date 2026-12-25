@@ -248,6 +248,16 @@ function M.CaptionStory()
     return story and (story.kind .. " " .. story.id) or "none"
 end
 
+--- The rows drawn in `frame`, at any depth, by label.
+function M.RowsIn(frame, rows)
+    rows = rows or {}
+    for _, child in ipairs(frame.children or {}) do
+        if child.shown ~= false and child.row then rows[child.row.label] = child end
+        M.RowsIn(child, rows)
+    end
+    return rows
+end
+
 --- Runs `run` with the addons' chat lines dropped.
 function M.Quiet(run)
     local before = _G.print

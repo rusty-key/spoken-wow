@@ -73,15 +73,13 @@ function Content:Apply(section, tables)
     end
 end
 
---- Whether the data Spoken and its modules ship is this client's. It was made for the Classic
---- clients, so Retail has only what content packs bring.
+--- Whether the data Spoken and its modules ship, made for the Classic clients, is this client's.
 function Content:HasBuiltin()
     return Version.Variant ~= "retail"
 end
 
---- Empty each table given, a module's own data, on a client that data is not for. In place, as a
---- file may hold the table already. Call it before a pack's tables are applied, which it would
---- empty too. Returns whether the data was dropped.
+--- Empty a module's own data tables on a client they are not for, and return whether it did. In
+--- place, as a file may hold the table already. Called after a pack's are applied, it empties those too.
 function Content:DropBuiltin(...)
     if self:HasBuiltin() then return false end
     -- By count: a table a module lacks is a nil among the rest.

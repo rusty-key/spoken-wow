@@ -192,5 +192,18 @@ Expect("...its page with the zone's round portrait left of the title, the zone b
 Shown()
 Expect("...the banner no longer the chosen row", RowFor(L.OTHER_LANDS).selected, false)
 
+-- As with a content pack that tells a zone and not its continent.
+Z.Zones[1414] = nil
+found["2521"] = true
+Z:Set("loreDiscoveredOnly", false)
+Z:ShowLoreFor(1411, nil)
+Shown()
+Expect("a zone whose continent has no story is under Other Lands, opened to show it", RowFor("Durotar").selected, true)
+showAll = false
+stub.OpenDropdown(window.filterMenu)[1].func()
+Shown()
+Expect("...hidden by Discovered Only, Other Lands is chosen in its place",
+    tostring((RowFor("Durotar"))) .. "|" .. page.title.text, "nil|" .. L.OTHER_LANDS)
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll places other lands and battlegrounds tests passed")

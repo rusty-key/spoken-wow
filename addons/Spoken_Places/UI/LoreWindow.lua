@@ -132,13 +132,18 @@ local function ZonesOf(continent)
 	return list
 end
 
+--- The continent whose banner holds a zone, or nil for one on none or on one with no story, which
+--- has no banner.
+local function ListedContinent(mapID)
+	local continent = ContinentOf(CITY_IN[mapID] or mapID)
+	return continent and SpokenPlaces.Zones[continent] and continent or nil
+end
+
 --- The zones on neither continent with a story, alphabetical (Forever's Zephras Isle).
 local function LooseZones()
-	local listed = {}
-	for _, continent in ipairs(Continents()) do listed[continent] = true end
 	local list = {}
 	for _, mapID in ipairs(ZoneIDs()) do
-		if not listed[ContinentOf(mapID) or 0] and not CITY_IN[mapID] and not IS_BATTLEGROUND[mapID] then
+		if not ListedContinent(mapID) and not CITY_IN[mapID] and not IS_BATTLEGROUND[mapID] then
 			table.insert(list, mapID)
 		end
 	end
@@ -179,12 +184,10 @@ local function Reveal(mapID)
 	if IsContinent(mapID) then
 		continentOpen[mapID] = true
 	elseif mapID ~= WORLD then
-		local continent = ContinentOf(CITY_IN[mapID] or mapID)
-		-- A continent with no story has no banner: its zones are under Other Lands.
-		if continent and not SpokenPlaces.Zones[continent] and not IS_BATTLEGROUND[mapID] then
-			groupOpen.lands = true
-		else
+		if IS_BATTLEGROUND[mapID] or ListedContinent(mapID) then
 			C.OpenAround(mapID, continentOpen, groupOpen)
+		else
+			groupOpen.lands = true
 		end
 	end
 end
@@ -801,7 +804,7 @@ local function Holder(chosen)
 	if not mapID or mapID == WORLD or IsContinent(mapID) then return nil end
 	if CITY_IN[mapID] then return { mapID = CITY_IN[mapID] } end
 	if IS_BATTLEGROUND[mapID] then return { group = "battlegrounds" } end
-	local continent = ContinentOf(mapID)
+	local continent = ListedContinent(mapID)
 	if continent then return { mapID = continent } end
 	return { group = "lands" }
 end

@@ -222,71 +222,7 @@ for _, tab in ipairs({ "quests", "places", "readables", "bosses" }) do
 end
 Expect("the Quests tab lists a quest past Classic's ids", _G.VoiceOver.QuestsTab:Lists(QUEST), true)
 
----------------------------------------------------------------- the rows a tab shows
-local function RowsIn(frame, rows)
-    for _, child in ipairs(frame.children or {}) do
-        if child.shown ~= false and child.row then rows[child.row.label] = child end
-        RowsIn(child, rows)
-    end
-    return rows
-end
-_G.C_Map.GetBestMapForUnit = function() return EVERSONG end
-loaded.Spoken_Places:Set("loreDiscoveredOnly", false)
-loaded.Spoken_Places:ToggleLoreWindow()
-Expect("a zone whose continent has no story is shown under Other Lands, opened",
-    RowsIn(loaded.Spoken_Places.window, {})["Eversong Woods"] ~= nil, true)
-
---- What the Quests tab calls the group `sort`, or nil when it has none of that name.
-local function HasGroup(client, name)
-    Boot(client, function(Spoken)
-        Spoken:RegisterContent("quests", { quests = { [QUEST] = { "A Quest", sort = 367 } }, sorts = { [367] = { "Renown" } } })
-    end)
-    stub.FireEvent("PLAYER_ENTERING_WORLD")
-    _G.VoiceOver.Addon.db.global.Compendium = { FoundOnly = false }
-    _G.VoiceOver.QuestsTab:Open(QUEST)
-    return RowsIn(_G.VoiceOver.QuestsTab.panel, {})[name] ~= nil
-end
-Expect("a pack's name for a quest group is the one shown", HasGroup("120105", "Renown"), true)
-Expect("...where Classic's quests are, the tab's own name is", HasGroup("16001", "Commendation Signets"), true)
-
----------------------------------------------------------------- who may take a quest
--- Each race's bit in a quest's mask: ChrRaces' PlayableRaceBit.
-local race = stub.world.playerRaceID
-for id, bit in pairs({ [1] = 0, [34] = 11, [35] = 12, [36] = 13, [37] = 14, [52] = 16, [70] = 15, [84] = 17,
-    [85] = 18, [86] = 20, [91] = 19 }) do
-    stub.world.playerRaceID = id
-    Boot("120105", function(Spoken)
-        Spoken:RegisterContent("quests", { quests = {
-            [QUEST] = { "Theirs", zones = { EVERSONG }, races = 2 ^ bit },
-            [QUEST + 1] = { "Everyone else's", zones = { EVERSONG }, races = 2 ^ 34 - 1 - 2 ^ bit } } })
-    end)
-    stub.FireEvent("PLAYER_ENTERING_WORLD")
-    local Tab = _G.VoiceOver.QuestsTab
-    Expect("race " .. id .. " has its own quests and no other race's",
-        tostring(Tab:Lists(QUEST)) .. tostring(Tab:Lists(QUEST + 1)), "truefalse")
-end
-stub.world.playerRaceID = race
-
----------------------------------------------------------------- no voice pack
-local function NoPacksDialog(client, voicePack)
-    Boot(client, nil, nil, voicePack)
-    stub.FireEvent("PLAYER_ENTERING_WORLD")
-    stub.Advance(5)
-    for _, popup in ipairs(stub.popups) do
-        if popup.key == "VOICEOVER_ERROR" then return popup.args[1] end
-    end
-end
-Expect("Retail with no voice pack is not told to install Classic's", NoPacksDialog("120105"), nil)
-Expect("...Forever still is", NoPacksDialog("16001") ~= nil, true)
-local broken = NoPacksDialog("120105", { folder = "BrokenPack", loadOnDemand = true,
-    onLoad = function() return false, "CORRUPT" end,
-    meta = { ["X-VoiceOver-DataModule-Version"] = "1", Version = "1.0.0", Title = "BrokenPack" } })
-Expect("...and Retail is told of a pack that did not load", broken and broken:find("BrokenPack", 1, true) ~= nil, true)
-
 ---------------------------------------------------------------- continents
-loaded = Boot("120105", Midnight)
-stub.FireEvent("PLAYER_ENTERING_WORLD")
-C = _G.SpokenCompendium
 Expect("Retail's continents", table.concat(C.CONTINENTS, ","), "12,13,2537")
 Expect("...all start open", Count(C.OpenContinents()), 3)
 Expect("a zone is on the nearest continent above it", C.ContinentOf(EVERSONG), QUELTHALAS)
@@ -295,8 +231,67 @@ Expect("...and one in the Eastern Kingdoms on that", C.ContinentOf(84), 13)
 Expect("Quel'Thalas is a continent, not a zone of the Eastern Kingdoms", C.ContinentOf(QUELTHALAS), nil)
 Expect("a zone on another continent is on none of these", C.ContinentOf(2274), nil)
 Expect("a Classic zone's id is on none", C.ContinentOf(1429), nil)
-_G.C_Map.GetBestMapForUnit = function() return QUELTHALAS end
+stub.world.playerMapID = QUELTHALAS
 Expect("the player on Quel'Thalas is on it", C.PlayerContinent(C.CONTINENTS), QUELTHALAS)
+
+---------------------------------------------------------------- the rows a tab shows
+stub.world.playerMapID = EVERSONG
+loaded.Spoken_Places:Set("loreDiscoveredOnly", false)
+loaded.Spoken_Places:ToggleLoreWindow()
+Expect("a zone whose continent has no story is shown under Other Lands, opened",
+    H.RowsIn(loaded.Spoken_Places.window)["Eversong Woods"] ~= nil, true)
+
+--- Whether the Quests tab on `client` names a pack's group 367 `name`.
+local function HasGroup(client, name)
+    Boot(client, function(Spoken)
+        Spoken:RegisterContent("quests", { quests = { [QUEST] = { "A Quest", sort = 367 } }, sorts = { [367] = { "Renown" } } })
+    end)
+    stub.FireEvent("PLAYER_ENTERING_WORLD")
+    _G.VoiceOver.Addon.db.global.Compendium = { FoundOnly = false }
+    _G.VoiceOver.QuestsTab:Open(QUEST)
+    return H.RowsIn(_G.VoiceOver.QuestsTab.panel)[name] ~= nil
+end
+Expect("a pack's name for a quest group is the one shown", HasGroup("120105", "Renown"), true)
+Expect("...where Classic's quests are, the tab's own name is", HasGroup("16001", "Commendation Signets"), true)
+
+---------------------------------------------------------------- who may take a quest
+-- Each race's bit in a quest's mask: ChrRaces' PlayableRaceBit.
+local race = stub.world.playerRaceID
+local BITS = { [1] = 0, [34] = 11, [35] = 12, [36] = 13, [37] = 14, [52] = 16, [70] = 15, [84] = 17, [85] = 18,
+    [86] = 20, [91] = 19 }
+Boot("120105", function(Spoken)
+    local quests = {}
+    for id, bit in pairs(BITS) do
+        quests[QUEST + 2 * id] = { "Theirs", zones = { EVERSONG }, races = 2 ^ bit }
+        quests[QUEST + 2 * id + 1] = { "Everyone else's", zones = { EVERSONG }, races = 2 ^ 34 - 1 - 2 ^ bit }
+    end
+    Spoken:RegisterContent("quests", { quests = quests })
+end)
+stub.FireEvent("PLAYER_ENTERING_WORLD")
+for id in pairs(BITS) do
+    stub.world.playerRaceID = id
+    -- The tab reads who may take a quest once, so each race loads it again.
+    assert(loadfile(ADDONS .. "Spoken_Quests/UI/QuestsTab.lua"))("Spoken_Quests", {})
+    local Tab = _G.VoiceOver.QuestsTab
+    Tab:Setup()
+    Expect("race " .. id .. " has its own quests and no other race's",
+        tostring(Tab:Lists(QUEST + 2 * id)) .. tostring(Tab:Lists(QUEST + 2 * id + 1)), "truefalse")
+end
+stub.world.playerRaceID = race
+
+---------------------------------------------------------------- no voice pack
+local function NoPacksDialog(client, voicePack)
+    Boot(client, nil, nil, voicePack)
+    stub.FireEvent("PLAYER_ENTERING_WORLD")
+    stub.Advance(5)
+    return stub.PopupText("VOICEOVER_ERROR")
+end
+Expect("Retail with no voice pack is not told to install Classic's", NoPacksDialog("120105"), nil)
+Expect("...Forever still is", NoPacksDialog("16001") ~= nil, true)
+local broken = NoPacksDialog("120105", { folder = "BrokenPack", loadOnDemand = true,
+    onLoad = function() return false, "CORRUPT" end,
+    meta = { ["X-VoiceOver-DataModule-Version"] = "1", Version = "1.0.0", Title = "BrokenPack" } })
+Expect("...and Retail is told of a pack that did not load", broken and broken:find("BrokenPack", 1, true) ~= nil, true)
 
 ---------------------------------------------------------------- frames a client lacks
 local function SetupFailures()

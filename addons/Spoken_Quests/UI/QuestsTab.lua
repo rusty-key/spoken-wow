@@ -181,7 +181,7 @@ end
 local function SortName(sort)
     local data = _G.SpokenQuestsCompendium
     local names = data and data.sorts and data.sorts[sort]
-    -- The tab's own names say what Classic files there; without Classic's quests a pack's name is right.
+    -- The tab's own names say what Classic files there, which is not what Retail does.
     if GROUP_NAMES[sort] and (not names or Spoken:HasBuiltinContent()) then return L[GROUP_NAMES[sort]] end
     if not names then return tostring(sort) end
     return names[Locale()] or names[1]

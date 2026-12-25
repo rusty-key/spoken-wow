@@ -471,11 +471,12 @@ function Addon:ShowMissingDataModulePopup()
             table.insert(loadDetails, format("%s: %s", module.AddonName, reason))
         end
     end
+    local failed = #loadDetails > 0
     -- The packs this names are Classic's, so Retail hears of it only for a pack that failed to load.
-    if not next(loadDetails) and Spoken and Spoken.HasBuiltinContent and not Spoken:HasBuiltinContent() then
+    if not failed and Spoken and Spoken.HasBuiltinContent and not Spoken:HasBuiltinContent() then
         return
     end
-    local details = next(loadDetails) and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
+    local details = failed and ("|n|nDetected but not loaded:|n" .. table.concat(loadDetails, "|n")) or ""
     local text = [[No usable voice packs were loaded.|n|nKeep a voice pack installed beside this addon - "Spoken Audio: Quests", or the older "AI_VoiceOverData_Vanilla". Run "/spq diagnostics" for details.]] .. details
     self:ShowError(text)
 end
