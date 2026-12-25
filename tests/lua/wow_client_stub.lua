@@ -495,6 +495,7 @@ function _G.UnitClass() return world.playerClass, world.playerClassFile, world.p
 function _G.UnitRace() return world.playerRace, world.playerRaceFile end
 function _G.GetRealmName() return "Realm" end
 function _G.UnitGUID(unit)
+    if unit == "mouseover" and world.mouseoverGUID then return world.mouseoverGUID end
     if (unit == "npc" or unit == "questnpc") and not world.npcPresent then return nil end
     return world.npcGUID
 end
