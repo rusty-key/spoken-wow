@@ -471,22 +471,26 @@ export async function corpusAround(lang: Lang, around: Around, named?: Game): Pr
 const marksClients = (game: Game) => game === DEFAULT_GAME;
 
 const CLIENTS_STAMP_MS = 60 * 60 * 1000;
-let clientsRead: { at: number; stamp: Promise<string> } | null = null;
+const clientsKey = Symbol.for("spoken.quests-clients-stamp");
 
 /**
  * line_client's part of the stamp, read at most once an hour. Players add rows all day, more so
- * when a client is patched, and each would otherwise rebuild every language's catalogue.
+ * when a client is patched, and each would otherwise rebuild every language's catalogue. On
+ * globalThis as the catalogue's memo is, or two copies of this module would each hold a count
+ * and rebuild it in turn.
  */
 function clientsStamp(): Promise<string> {
-  if (clientsRead && Date.now() - clientsRead.at < CLIENTS_STAMP_MS) return clientsRead.stamp;
+  const holder = globalThis as unknown as Record<symbol, { at: number; stamp: Promise<string> } | undefined>;
+  const last = holder[clientsKey];
+  if (last && Date.now() - last.at < CLIENTS_STAMP_MS) return last.stamp;
   const read = {
     at: Date.now(),
     stamp: query<{ stamp: string }>(`select count(*)::text as "stamp" from "line_client"`, []).then((rows) => rows[0].stamp),
   };
   read.stamp.catch(() => {
-    if (clientsRead === read) clientsRead = null;
+    if (holder[clientsKey] === read) holder[clientsKey] = undefined;
   });
-  clientsRead = read;
+  holder[clientsKey] = read;
   return read.stamp;
 }
 

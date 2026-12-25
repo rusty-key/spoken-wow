@@ -75,7 +75,7 @@ describe("missingAudioRanking", () => {
   });
 
   it("leaves out a TBC line, which is nothing to do until the site voices TBC", async () => {
-    // q:8326 is Sunstrider Isle: no Classic extract has it, so lib/quests/line-client.ts calls it TBC.
+    // q:8326 is Sunstrider Isle: no Classic extract has it, and only TBC players send it.
     const tbc = "q:8326:accept";
     await db().query(
       `insert into "quest_line"
@@ -90,6 +90,7 @@ describe("missingAudioRanking", () => {
        values ($1, 0, 'enUS', 1000000, 'creature', 15278, 'Magistrix Erona', 'bloodelf', 'female', 'bloodelf-female')`,
       [tbc],
     );
+    await db().query(`insert into "line_client" ("subject", "version") values ('q:8326', '2.5.6')`);
     try {
       await recordMissingAudio("classic", installs[0]!, [
         { lineId: tbc, packLang: lang, packVersion: "1.0.0" },
@@ -97,6 +98,7 @@ describe("missingAudioRanking", () => {
       ]);
       expect((await missingAudioRanking(lang)).map((row) => row.lineId)).toEqual([lineA]);
     } finally {
+      await db().query(`delete from "line_client" where "subject" = 'q:8326'`);
       await db().query(`delete from "quest_line_speaker" where "lineId" = $1`, [tbc]);
       await db().query(`delete from "quest_line" where "lineId" = $1`, [tbc]);
     }
