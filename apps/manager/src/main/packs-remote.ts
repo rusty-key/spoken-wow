@@ -160,6 +160,7 @@ function packEntry(id: string, entry: unknown): ChannelPack | null {
 interface RawIndex {
   generatedAt: string
   packs: Record<string, unknown>
+  retailPacks?: unknown
   addons?: unknown
   languages?: unknown
 }
@@ -217,26 +218,41 @@ function parseAuthors(v: unknown): string[] {
   return Array.isArray(v) ? v.filter(isName).slice(0, AUTHORS_MAX) : []
 }
 
+/** An index-v2.json entry; null when a field that decides what the pack is, or who may have it, fails its check. */
+function packEntryV2(id: string, entry: unknown): ChannelPackV2 | null {
+  const base = packEntry(id, entry)
+  const x = (entry ?? {}) as Partial<Record<keyof ChannelPackV2, unknown>>
+  const team = parseTeam(x.team)
+  const clients = readClients(x)
+  const section = typeof x.section === 'string' && (SECTIONS as readonly string[]).includes(x.section) ? (x.section as Section) : undefined
+  const side = x.pack === null ? null : typeof x.pack === 'string' && (QUESTS_SIDES as readonly string[]).includes(x.pack) ? (x.pack as QuestsSide) : undefined
+  // A quests pack is one side of the quests; no other section has sides.
+  if (!base || typeof x.lang !== 'string' || !LANG_CODE.test(x.lang) || section === undefined || side === undefined || (section === 'quests') !== (side !== null) || team === undefined || clients === null) return null
+  return { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon), ...parseDonation(x.donation), ...clients }
+}
+
+const isRetailOnly = (pack: ChannelPackV2): boolean => pack.clients?.length === 1 && pack.clients[0] === 'retail'
+
 /**
- * index-v2.json. Unlike index.json, an entry that fails a check is dropped and logged rather than refusing the whole
+ * index-v2.json. Retail's packs are in a list of their own, `retailPacks`, which a Manager from before `clients` never
+ * reads; an entry there that does not name Retail alone is dropped, or it would be offered to the other games. Unlike index.json, an entry that fails a check is dropped and logged rather than refusing the whole
  * index: one team's broken entry must not hide every other pack. The signature still covers the whole file.
  */
 export function parseIndexV2(signed: string, report: (line: string) => void = (line) => log(line)): ChannelIndexV2 {
   const raw = indexShape(signed)
   const packs: Record<string, ChannelPackV2> = {}
+  const leftOut = (id: string): void => report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
   for (const [id, entry] of Object.entries(raw.packs)) {
-    const base = packEntry(id, entry)
-    const x = (entry ?? {}) as Partial<Record<keyof ChannelPackV2, unknown>>
-    const team = parseTeam(x.team)
-    const clients = readClients(x)
-    const section = typeof x.section === 'string' && (SECTIONS as readonly string[]).includes(x.section) ? (x.section as Section) : undefined
-    const side = x.pack === null ? null : typeof x.pack === 'string' && (QUESTS_SIDES as readonly string[]).includes(x.pack) ? (x.pack as QuestsSide) : undefined
-    // A quests pack is one side of the quests; no other section has sides.
-    if (!base || typeof x.lang !== 'string' || !LANG_CODE.test(x.lang) || section === undefined || side === undefined || (section === 'quests') !== (side !== null) || team === undefined || clients === null) {
-      report(`Voice pack index: left out ${JSON.stringify(id).slice(0, 80)}, whose entry fails its checks.`)
-      continue
+    const pack = packEntryV2(id, entry)
+    if (pack) packs[id] = pack
+    else leftOut(id)
+  }
+  if (typeof raw.retailPacks === 'object' && raw.retailPacks !== null) {
+    for (const [id, entry] of Object.entries(raw.retailPacks)) {
+      const pack = packEntryV2(id, entry)
+      if (pack && isRetailOnly(pack) && !(id in packs)) packs[id] = pack
+      else leftOut(id)
     }
-    packs[id] = { ...base, lang: x.lang, section, pack: side, team, authors: parseAuthors(x.authors), ...parseNotes(x.notes), ...parseIcon(x.icon), ...parseDonation(x.donation), ...clients }
   }
   const languages: ChannelIndexV2['languages'] = {}
   if (typeof raw.languages === 'object' && raw.languages !== null) {

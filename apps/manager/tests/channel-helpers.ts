@@ -35,7 +35,7 @@ export interface ChannelFixture {
   /** Request path (`/index.json`, `/index-v2.json`, `/packs/<id>/<rev>.json`, `/blobs/<sha>`) to body. */
   objects: Map<string, Buffer>
   index: { generatedAt: string; packs: Record<string, V1Entry> }
-  indexV2: { generatedAt: string; packs: Record<string, V2Entry>; languages: Record<string, { code: string; name: string; native: string }> }
+  indexV2: { generatedAt: string; packs: Record<string, V2Entry>; retailPacks?: Record<string, V2Entry>; languages: Record<string, { code: string; name: string; native: string }> }
   manifestSigned: Record<string, string>
 }
 
@@ -73,8 +73,10 @@ export function channelFixture(keys: ChannelKeys, packs: PackSpec[], options: Fi
     objects.set(`/packs/${p.packId}/${p.rev}.json`, Buffer.from(sealed.text))
     fx.manifestSigned[p.packId] = sealed.signed
     const entry = { rev: p.rev, manifestSha256: sha256(sealed.signed), fileCount: files.length, totalSize, requires }
-    if (LEGACY_PACK_ID.test(p.packId)) fx.index.packs[p.packId] = entry
-    fx.indexV2.packs[p.packId] = { ...entry, ...describe(p.packId), team: p.team ?? null, ...(p.clients !== undefined ? { clients: p.clients } : {}) }
+    if (LEGACY_PACK_ID.test(p.packId) && p.clients === undefined) fx.index.packs[p.packId] = entry
+    const retail = Array.isArray(p.clients) && p.clients.join() === 'retail'
+    const list = retail ? (fx.indexV2.retailPacks ??= {}) : fx.indexV2.packs
+    list[p.packId] = { ...entry, ...describe(p.packId), team: p.team ?? null, ...(p.clients !== undefined ? { clients: p.clients } : {}) }
   }
   objects.set('/index.json', Buffer.from(seal(fx.index, keys).text))
   if (!options.v1Only) objects.set('/index-v2.json', Buffer.from(seal(fx.indexV2, keys).text))

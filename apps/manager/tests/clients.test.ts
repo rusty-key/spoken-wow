@@ -59,6 +59,22 @@ describe('clients in index-v2.json', () => {
     expect(reports).toHaveLength(2)
   })
 
+  it("reads Retail's own list, and drops an entry there that is not Retail's alone or takes another pack's id", () => {
+    const fx = channelFixture(keys, [packOf(OLD), retailPack()])
+    const entry = fx.indexV2.retailPacks![RETAIL]!
+    const { clients: _, ...unnamed } = entry
+    fx.indexV2.retailPacks = {
+      ...fx.indexV2.retailPacks, [OLD]: entry,
+      SpokenPlacesAudio_deDE_a1: unnamed, SpokenPlacesAudio_deDE_b1: { ...entry, clients: ['retail', 'forever'] }, SpokenPlacesAudio_deDE_c1: { ...entry, clients: 'retail' }
+    }
+    const reports: string[] = []
+    const { packs } = parseIndexV2(JSON.stringify(fx.indexV2), (l) => reports.push(l))
+    expect(Object.keys(packs)).toEqual([OLD, RETAIL])
+    expect(packs[OLD]).not.toHaveProperty('clients')
+    expect(reports).toHaveLength(4)
+    expect(Object.keys(parseIndexV2(JSON.stringify({ ...fx.indexV2, retailPacks: 'x' })).packs)).toEqual([OLD])
+  })
+
   it('makes a quests bundle for the games all its sides are made for', () => {
     const side = (pack: QuestsSide, clients?: ChannelListing['packs'][string]['clients']) => ({ lang: 'enUS', section: 'quests' as const, pack, team: null, authors: [], ...(clients ? { clients } : {}) })
     const products = productsFor({
