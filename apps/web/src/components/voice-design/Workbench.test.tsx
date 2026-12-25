@@ -79,6 +79,7 @@ const slot = (name: string, designs: Design[]): SlotView => ({
   previewLines: {},
   sampleChars: 300,
   designs,
+  offers: [],
   pointedVoiceId: null,
 });
 
@@ -822,5 +823,39 @@ test("fetches a slot the page sent in part the first time it opens", async () =>
   await userEvent.click(screen.getByRole("button", { name: "orc-male-guard" }));
   expect(String((fetchMock.mock.calls[0] as unknown as [string])[0])).toContain("/api/voices/design?slot=orc-male-guard");
   expect(await screen.findByText("The whole prompt")).toBeTruthy();
+  vi.unstubAllGlobals();
+});
+
+test("shows players' voices on their slot, filters by them, and drops one that is dismissed", async () => {
+  const fetched = vi.fn(async () => Response.json({ ok: true }));
+  vi.stubGlobal("fetch", fetched);
+  const offer = {
+    id: 7,
+    slot: "orc-male-standard",
+    sha256: "a".repeat(64),
+    link: "https://elevenlabs.io/x",
+    prompt: "A calm guard",
+    by: "Bea",
+    email: "bea@example.invalid",
+    createdAt: "2026-12-25T10:00:00.000Z",
+  };
+  const offered = groups.map((group) => ({ ...group, slots: group.slots.map((s) => (s.name === offer.slot ? { ...s, offers: [offer] } : s)) }));
+  render(
+    <LangProvider lang="enUS">
+      <Workbench groups={offered} live={{}} viewer={{ id: "u1", designs: true, admin: false, managesVoices: false }} keys={KEYS} own={OWN} sampleSettings={{}} />
+    </LangProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /^Player voices\s*1$/ }));
+  expect(slotsShown()).toEqual(["orc-male-standard"]);
+  expect(new URL(window.location.href).searchParams.get("offers")).toBe("1");
+  const list = within(screen.getByRole("list", { name: "Player voices" }));
+  expect(list.getByText("A calm guard")).toBeTruthy();
+  expect(list.getByRole("link", { name: "Open on ElevenLabs" }).getAttribute("href")).toBe("https://elevenlabs.io/x");
+
+  await userEvent.click(list.getByRole("button", { name: "Dismiss" }));
+  await userEvent.click(list.getByRole("button", { name: "Dismiss" }));
+  expect(fetched).toHaveBeenCalledWith("/api/voices/offers/7", expect.objectContaining({ method: "DELETE" }));
+  expect(screen.queryByRole("list", { name: "Player voices" })).toBeNull();
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });

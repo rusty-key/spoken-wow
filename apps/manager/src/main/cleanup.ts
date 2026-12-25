@@ -5,6 +5,7 @@ import type { GameInstall } from '../shared/types'
 import type { ClearDownloadsResult } from '../shared/api'
 import { isLinked } from './guard'
 import { workDir } from './install'
+import { linkedOutside, outsideWorkDir } from './outside'
 import { log } from './state'
 
 const STALE_PART_MS = 7 * 24 * 60 * 60 * 1000
@@ -20,8 +21,9 @@ export const CONTRIBUTOR_ZIPS = 'contributor-zips'
  * resumed for a week. A recent `.part` stays, because it is what makes a resume possible.
  */
 export async function cleanLeftovers(games: GameInstall[], downloadsPath: string, now = Date.now()): Promise<void> {
-  for (const game of games) {
-    const work = workDir(game)
+  const places: string[] = []
+  for (const game of games) places.push(workDir(game), ...((await linkedOutside(game)) ? [] : [outsideWorkDir(game)]))
+  for (const work of places) {
     const staging = path.join(work, 'staging')
     try {
       if ((await isLinked(work)) || (await isLinked(staging))) continue

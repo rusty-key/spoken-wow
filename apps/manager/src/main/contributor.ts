@@ -12,6 +12,7 @@ import { ContributorStore, parseAccount, type Account, type SecretBox, type Uplo
 import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVersions, uploadCurseForge, uploadGitHub, zipFolder, zipName, type UploadProgress } from './contributor-upload'
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
 import { folderKey, isLinked, isLinkedCheckout } from './guard'
+import { outsideRoot, packLinked } from './outside'
 import type { JobManager, JobSpec } from './jobs'
 import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
@@ -284,7 +285,7 @@ export class ContributorService {
           folder,
           ...(version && compareVersions(version, version) !== null ? { version } : {}),
           ...(title ? { title } : {}),
-          linked: inCheckout || (await isLinked(path.join(game.addOnsPath, folder))),
+          linked: inCheckout || (await packLinked(game, folder)),
           stale,
           ...(!stale && entry.notes ? { notes: entry.notes } : {})
         }
@@ -394,7 +395,7 @@ export class ContributorService {
       await fs.promises.mkdir(dir, { recursive: true })
       const dest = path.join(dir, zipName(folder, version))
       const part = `${dest}.part`
-      await zipFolder(game.addOnsPath, folder, part, new AbortController().signal)
+      await this.zipPack(game, folder, part, new AbortController().signal)
       await fs.promises.rename(part, dest)
       const bytes = (await fs.promises.stat(dest)).size
       log(`Zipped ${folder} ${version} for an upload by hand: ${bytes} bytes.`)
@@ -402,6 +403,11 @@ export class ContributorService {
     } finally {
       this.zipping.delete(folder)
     }
+  }
+
+  private async zipPack(game: GameInstall, folder: string, dest: string, signal: AbortSignal): Promise<void> {
+    const expected = Object.keys(loadPackState(game, folder)?.files ?? {})
+    await zipFolder(game.addOnsPath, folder, dest, signal, { outside: path.join(outsideRoot(game), folder), expected })
   }
 
   /** The installed pack, when it is one of the language's and a release would send it to `store`. */
@@ -473,7 +479,7 @@ export class ContributorService {
       const zip = path.join(tmp, `${randomUUID()}.zip`)
       try {
         say(t('contributor.stepZip'))
-        await zipFolder(game.addOnsPath, pack.folder, zip, ctx.signal)
+        await this.zipPack(game, pack.folder, zip, ctx.signal)
         say(t('contributor.stepUpload'))
         const started = Date.now()
         let lastSaid = 0

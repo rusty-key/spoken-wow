@@ -11,6 +11,7 @@
 import "server-only";
 
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { LiveRecording } from "@/lib/recordings/live";
 import { memoByLang, memoByTeamLang } from "@/lib/memo";
 import { bookPageStamp, nameStamp, versionStamp } from "@/lib/stamp";
@@ -33,7 +34,8 @@ import { layoutOf } from "@/lib/generation/layout";
 import type { TakeProvider } from "@/lib/generation/providers";
 import { madeByOf, type MadeBy } from "@/lib/takes/made-by";
 import { liveTakes } from "@/lib/takes/store";
-import { readAs } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, readAs } from "@/lib/teams/store";
 import { readTextOverrides, stampsWithOverrides, viewOf } from "@/lib/text-overrides/store";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
@@ -160,7 +162,7 @@ export function isCorpusEmpty(error: unknown): boolean {
   return error instanceof Error && error.name === "CorpusEmpty";
 }
 
-/** One memo per language (lib/memo.ts), so switching between two does not rebuild each time. */
+/** One memo per game and language (lib/memo.ts), so switching between two does not rebuild each time. */
 const baseKey = Symbol.for("spoken.readables-base.by-lang");
 const catalogueKey = Symbol.for("spoken.readables-catalogue.by-lang");
 
@@ -171,18 +173,18 @@ const catalogueKey = Symbol.for("spoken.readables-catalogue.by-lang");
  * reason: this app runs two pm2 workers, so a memo one worker drops after a save is a memo
  * the other keeps serving.
  */
-async function stampOf(lang: Lang): Promise<string> {
-  const { sql, params } = stampSql(lang);
+async function stampOf(game: Game, lang: Lang): Promise<string> {
+  const { sql, params } = stampSql(game, lang);
   const rows = await query<{ stamp: string }>(`select ${sql} as "stamp"`, params);
   return rows[0]?.stamp ?? "";
 }
 
-function stampSql(lang: Lang): { sql: string; params: unknown[] } {
+function stampSql(game: Game, lang: Lang): { sql: string; params: unknown[] } {
   return {
-    sql: `(${versionStamp("book_line", `"lang" = $1`)} || '|' ||
-           ${versionStamp("book_line", `"lang" = '${BASE_LANG}'`)} || '|' ||
-           ${bookPageStamp()} || '|' ||
-           ${nameStamp(["item", "gameobject"])} || '|' ||
+    sql: `(${versionStamp(tableOf(game, "book_line"), `"lang" = $1`)} || '|' ||
+           ${versionStamp(tableOf(game, "book_line"), `"lang" = '${BASE_LANG}'`)} || '|' ||
+           ${bookPageStamp(game)} || '|' ||
+           ${nameStamp(game, ["item", "gameobject"])} || '|' ||
            -- voiced() speaks a team's tokens in its row's words, so they are part of a page.
            coalesce((select "playerWords"::text from "language" where "code" = $1), ''))`,
     params: [lang],
@@ -249,25 +251,25 @@ type PageRow = {
  * A title is the owner's name in entity_name when the page has an owner, and otherwise the
  * page's own book_line title, as for a page a player's client showed.
  */
-async function build(lang: Lang): Promise<BookPage[]> {
+async function build(game: Game, lang: Lang): Promise<BookPage[]> {
   const [rows, names] = await Promise.all([
     query<PageRow>(
       `select p."lineId", p."pageTextId", p."bookId", p."pageNumber",
               count(*) over (partition by p."bookId")::int as "pageCount",
               p."ownerKind", p."ownerIds", p."material",
               l."text", l."title", e."text" as "englishText", e."title" as "englishTitle",
-              (select a."title" from "book_line" a
+              (select a."title" from ${tableOf(game, "book_line")} a
                 where a."lineId" = p."lineId" and a."isCurrent" and trim(a."title") <> ''
                 order by a."lang" limit 1) as "anyTitle"
-         from "book_page" p
-         left join "book_line" l on l."lineId" = p."lineId" and l."lang" = $1 and l."isCurrent"
-         left join "book_line" e on e."lineId" = p."lineId" and e."lang" = $2 and e."isCurrent"
+         from ${tableOf(game, "book_page")} p
+         left join ${tableOf(game, "book_line")} l on l."lineId" = p."lineId" and l."lang" = $1 and l."isCurrent"
+         left join ${tableOf(game, "book_line")} e on e."lineId" = p."lineId" and e."lang" = $2 and e."isCurrent"
         where p."aliasOf" is null
         order by p."bookId", p."pageNumber"`,
       [lang, BASE_LANG],
     ),
     query<{ kind: string; entityId: string; name: string }>(
-      `select "kind", "entityId", "name" from "entity_name"
+      `select "kind", "entityId", "name" from ${tableOf(game, "entity_name")}
         where "lang" = $1 and "kind" in ('item', 'gameobject') and "isCurrent"`,
       [lang],
     ),
@@ -335,14 +337,18 @@ async function build(lang: Lang): Promise<BookPage[]> {
 
 /**
  * Every page as its original text says it, the same for every team of the language: built from
- * shared tables alone, so it is memoised per language and teams share the build.
+ * shared tables alone, so it is memoised per game and language and teams share the build.
  */
 export async function baseCatalogue(lang: Lang = BASE_LANG): Promise<BookPage[]> {
-  return baseAt(lang, await stampOf(lang));
+  return gameCatalogue(await gameOf(lang), lang);
 }
 
-function baseAt(lang: Lang, stamp: string): Promise<BookPage[]> {
-  return memoByLang(baseKey, lang, stamp, () => build(lang));
+export async function gameCatalogue(game: Game, lang: Lang): Promise<BookPage[]> {
+  return baseAt(game, lang, await stampOf(game, lang));
+}
+
+function baseAt(game: Game, lang: Lang, stamp: string): Promise<BookPage[]> {
+  return memoByLang(baseKey, `${game}:${lang}`, stamp, () => build(game, lang));
 }
 
 /**
@@ -350,13 +356,14 @@ function baseAt(lang: Lang, stamp: string): Promise<BookPage[]> {
  * stale and voiceable against, its override. A team with none gets the base itself.
  */
 export async function catalogue(lang: Lang = BASE_LANG): Promise<BookPage[]> {
-  const stamps = await stampsWithOverrides("readables", lang, stampSql(lang));
-  return memoByTeamLang(catalogueKey, lang, `${stamps.stamp}|${stamps.overrides}`, () => overlay(lang, stamps));
+  const game = await gameOf(lang);
+  const stamps = await stampsWithOverrides("readables", lang, stampSql(game, lang));
+  return memoByTeamLang(catalogueKey, lang, `${stamps.stamp}|${stamps.overrides}`, () => overlay(game, lang, stamps));
 }
 
-async function overlay(lang: Lang, stamps: { stamp: string; overrides: string }): Promise<BookPage[]> {
+async function overlay(game: Game, lang: Lang, stamps: { stamp: string; overrides: string }): Promise<BookPage[]> {
   const [base, overrides] = await Promise.all([
-    baseAt(lang, stamps.stamp),
+    baseAt(game, lang, stamps.stamp),
     readTextOverrides("readables", lang, stamps.overrides),
   ]);
   if (overrides.size === 0) return base;
@@ -439,27 +446,31 @@ export async function loadContext(
  * `report` has no foreign key onto `book_line`, so this is what stands between a typo and a
  * row nothing will ever show or clean up. Every route accepting a lineId from outside calls it.
  */
-export async function isKnownLine(lineId: string, lang: Lang = BASE_LANG): Promise<boolean> {
-  return (await baseCatalogue(lang)).some((page) => page.id === lineId);
+export async function isKnownLine(game: Game, lineId: string): Promise<boolean> {
+  return (await gameCatalogue(game, BASE_LANG)).some((page) => page.id === lineId);
 }
 
 /** One page, by the key the addon and the landing URL know it as: '1381' or 'n{uuid}'. */
-export async function pageById(key: string, lang: Lang = BASE_LANG): Promise<BookPage | undefined> {
-  return pageIn(key, () => baseCatalogue(lang));
+export async function pageById(game: Game, key: string, lang: Lang = BASE_LANG): Promise<BookPage | undefined> {
+  return pageIn(game, key, () => gameCatalogue(game, lang));
 }
 
 /** pageById in the acting team's catalogue, for a page that shows what the team's take says. */
 export async function teamPageById(key: string, lang: Lang = BASE_LANG): Promise<BookPage | undefined> {
-  return pageIn(key, () => catalogue(lang));
+  return pageIn(await gameOf(lang), key, () => catalogue(lang));
 }
 
-async function pageIn(key: string, pages: () => Promise<BookPage[]>): Promise<BookPage | undefined> {
+async function pageIn(
+  game: Game,
+  key: string,
+  pages: () => Promise<BookPage[]>,
+): Promise<BookPage | undefined> {
   const keyed = lineIdOfKey(key);
   if (!keyed) return undefined;
   // A minted page folded into a real one is still addressed by its old key, from packs and
   // reports already out.
   const rows = await query<{ aliasOf: string | null }>(
-    `select "aliasOf" from "book_page" where "lineId" = $1`,
+    `select "aliasOf" from ${tableOf(game, "book_page")} where "lineId" = $1`,
     [keyed],
   );
   const lineId = rows[0]?.aliasOf ?? keyed;

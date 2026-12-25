@@ -174,6 +174,45 @@ test("a release's lookup lists its own team's live take of a page, and a build o
   }
 });
 
+test("a Retail team's lookup has Retail's words of a page both games have, a book Classic never gave out, and its own index", {
+  skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set",
+}, async () => {
+  const seed = seedDatabase();
+  try {
+    const { sql, lit } = seed;
+    // Only a language Spoken builds in has an index, and those are the real ones.
+    const lang = "enUS";
+    const teams = { public: seed.team(lang, { packName: "slug" }), retail: seed.team(lang, { packName: "slug", game: "retail" }) };
+    const page = 900_000_000 + randomInt(1e8);
+    const lineId = `b:${page}`;
+    const neverHad = 691;
+    for (const [schema, words] of [["public", "Classic page."], ["retail", "Retail page."]]) {
+      seed.onCleanup(`delete from "${schema}"."entity_name" where "name" = 'Xq ${page}'`);
+      seed.onCleanup(`delete from "${schema}"."book_line" where "lineId" = ${lit(lineId)}`);
+      seed.onCleanup(`delete from "${schema}"."book_page" where "lineId" = ${lit(lineId)}`);
+      sql(`insert into "${schema}"."book_page" ("lineId", "pageTextId", "bookId", "pageNumber") values (${lit(lineId)}, ${page}, '${neverHad}', ${page})`);
+      sql(`insert into "${schema}"."book_line" ("lineId", "lang", "version", "isCurrent", "origin", "title", "text")
+           values (${lit(lineId)}, ${lit(lang)}, 1, true, 'extracted', 'Xq ${page}', ${lit(words)})`);
+      seed.take({ team: teams[schema].id, source: "readables", lang, file: String(page), lineId, sha256: "a".repeat(64) });
+    }
+    const out = join(mkdtempSync(join(tmpdir(), "readables-lookup-")), "Sounds.lua");
+    const built = async (team) => {
+      process.env.SPOKEN_RELEASE_TEAM = team.id;
+      await buildLookup({ lang, out });
+      return readFileSync(out, "utf8");
+    };
+    const retail = await built(teams.retail);
+    assert.match(retail, new RegExp(`\\[${page}\\] = \\{ file = "${page}", len = 1\\.5, text = "Retail page\\." \\}`));
+    assert.doesNotMatch(retail, /Classic page/);
+    assert.ok(retail.includes(`[${pageChecksum("Retail page.")}] = ${page}`));
+    assert.match(retail, /\textraIndex = \{/);
+    assert.doesNotMatch(await built(teams.public), new RegExp(`file = "${page}"`));
+  } finally {
+    delete process.env.SPOKEN_RELEASE_TEAM;
+    seed?.cleanup();
+  }
+});
+
 test("a voice actor team's lookup lists its recording of a page, with the page's words today", {
   skip: process.env.DATABASE_URL ? false : "DATABASE_URL is not set",
 }, async () => {

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,6 +81,16 @@ test("a dry run names what it would send and sends nothing", () => {
   assert.doesNotMatch(r.stdout + r.stderr, /secret/);
 });
 
+test("a pack whose clips are kept outside AddOns is not sent", () => {
+  const s = setup();
+  rmSync(join(s.addons, "SpokenQuestsAudioAlliance_ptBR", "generated"), { recursive: true });
+  const r = run(s, [], { GH_TOKEN: "t", GH_REPO: "o/r" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Keep Voice Files Outside AddOns/);
+  assert.match(r.stdout, /failed: 1\n  SpokenQuestsAudioAlliance_ptBR: no voice files in it/);
+  assert.doesNotMatch(r.calls, /SpokenQuestsAudioAlliance_ptBR/);
+});
+
 test("it stops without a language, a folder or a store", () => {
   const s = setup();
   assert.match(run(s, [], { SPOKEN_LANG: "", CF_TOKEN: "t" }).stderr, /no language/);
@@ -143,7 +153,7 @@ test("with no zip, bsdtar makes the same zip", { skip: !bsdtar }, () => {
   const s = setup();
   const tools = join(s.dir, "tools");
   mkdirSync(tools);
-  for (const tool of ["basename", "cat", "cp", "cut", "dirname", "du", "grep", "head", "mkdir", "mktemp", "rm", "sed", "tar", "tr"]) {
+  for (const tool of ["basename", "cat", "cp", "cut", "dirname", "du", "find", "grep", "head", "mkdir", "mktemp", "rm", "sed", "tar", "tr"]) {
     const found = spawnSync("/bin/bash", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
     symlinkSync(found, join(tools, tool));
   }

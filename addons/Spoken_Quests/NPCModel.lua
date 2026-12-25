@@ -198,6 +198,11 @@ function NPCModel:Prime(guid, unit)
     end)
 end
 
+--- Whether a load has answered for this guid, with a model or with none.
+function NPCModel:HasAnswered(guid)
+    return guid ~= nil and modelCache[guid] ~= nil
+end
+
 --- What the model probe has cached for the NPC on screen, reading it directly as a last
 --- resort on a miss for the guid that is still loading.
 ---
@@ -277,7 +282,10 @@ end
 -- DataModules loads after this file, so it is reached at event time.
 local function PrimeUnit(unit)
     local guid = UnitGUID and UnitGUID(unit)
-    if IsHeld(heldGUID) or not (DataModules and DataModules:IsSplitGUID(guid)) then
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    -- A creature whose barks go by its model needs it too, as soon as the window opens.
+    if IsHeld(heldGUID) or not (id and DataModules
+        and (DataModules:IsSplit(id) or (Barks and Barks:NeedsModel(id, unit)))) then
         return
     end
     NPCModel:Prime(guid, unit)

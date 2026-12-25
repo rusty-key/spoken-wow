@@ -34,7 +34,7 @@ The corpus is **committed** — 17,507 lines, 2 MB gzipped — so building a pac
 
 - Python 3.10+ — the pipeline
 - Node 24 and pnpm — **only** to run the web explorer locally
-- Docker — the vmangos MySQL when refreshing the corpus, and the explorer's Postgres
+- OrbStack `ubuntu` — the vmangos MariaDB when refreshing the corpus, and the explorer's Postgres
 
 ## Installation
 
@@ -65,7 +65,7 @@ column it didn't previously capture.
 
 ```bash
 pip install -r requirements-extract.txt   # adds pandas, numpy, PyMySQL
-docker compose up -d mysql                # the vmangos world DB
+orb -m ubuntu sudo systemctl enable --now mariadb   # the vmangos world DB, in OrbStack
 python cli-main.py init-db                # download and import the vmangos dump
 DATABASE_URL=… python cli-main.py extract # into Postgres, as import-corpus would take it
 make quests-export-corpus                 # then the committed file, from the database
@@ -105,6 +105,63 @@ The whole set is listed on `/voices`, which is also the easiest way to build it 
 "Managing voices". The clips to build them from sit in
 `voice/seed-clips/<race-gender>/<flavor>/`, and a language other than English has its own
 set under `voice/seed-clips/<lang>/`, the layout `/<lang>/voices` seeds from. That directory is gitignored and local-only.
+
+### The game's own greetings
+
+As you open an NPC's window the game plays a short clip in the NPC's voice set (greeting), another
+as you close it (farewell), and a third when you click it again and again (pissed). A voice of ours
+that does not sound like the game's meets the game's in these clips, so a pack that voices them
+mutes the game's files with `MuteSoundFile` and plays its own at the same moments.
+`voice/npc-sounds.json` lists those files per NPCSounds row, from Forever's NPCSounds and
+SoundKitEntry tables; `make npc-sounds` rebuilds it. A shopkeeper has a row of its own, whose
+greeting holds the plain greetings and the shop lines together. A row's `voice` is the voice that
+reads it, where `apps/web/src/lib/npc/display-voices.json` names one; the rows without one are the
+named NPCs' own sets and the Skybourne ones. A file missing from the list plays the game's voice.
+
+Our text for those clips lives in two tables (migration 0160). `npc_bark_set` is the game's sets
+as `npc-sounds.json` lists them, each with the NPC type that reads it; a set with no type whose
+files all belong to one typed set takes that set's type, or muting the typed set would silence
+its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFile}:{type}`, read
+by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
+an NPC, so it has no speakers.
+
+An NPC's barks follow its type, as its quest lines do (migration 0172). `npc_bark_pair` lists the
+types each set wants: the one the set is read by (the game's, or else the type most of its
+creatures have, as for a named NPC's own set), and each type its creatures have besides. Changing
+an NPC's type anywhere, on `/npcs` or by an import, makes the database write barks of the new type
+for its set's clips (`npc_bark_fill`, from the transcripts in `npc_bark_clip`), ready to voice on
+`/barks`; a type no NPC of the set has any more keeps its rows but leaves the list. Until the new
+type's barks are voiced, the NPC plays its set's.
+
+```bash
+make quests-import-barks TRANSCRIPTS=~/.cache/npc-greetings/transcripts-enUS.json
+make quests-import-npc-types    # needs the vmangos MySQL
+```
+
+The transcript is each clip's text by file id, made locally from the game's audio; the audio
+never enters the repo or the database, the text goes into `npc_bark_clip`. `import-barks` reruns
+safely: unchanged text is skipped, a changed transcript becomes a new version of the barks read
+from it, and an edited bark is never replaced.
+`import-npc-types` gives every one-body creature of the world database that `npc` lacks its type
+from its displays, as provenance `display`, and never changes a row that exists: the vendors,
+guards and trainers with no lines greet the player too. It also writes `npc_bark_creature`, the
+voice set each creature's displays name in Forever's tables: a bark plays only for a creature
+whose own set is muted, since most named NPCs have a voice of their own that never is.
+
+The Gossip pack (and All) carries the barks. `make quests-export-barks` writes
+`corpus/barks.json` from the database: current barks with their voice, the game's sets, every
+creature's type and each race-gender's default flavor. `package-audio` exports it before an
+English build. The build turns it and the bark audio the pack carries into tables (`tts_cli/bark_tables.py`):
+each muted set's pools and each creature's set, which the addon plays by; each type's pools, each
+type-known creature and the default flavors, for a creature whose set is unknown; and the game's
+files to mute. A mute is global, silencing a file for every NPC whose set holds it, so a set is
+taken, its files muted and its NPCs given ours, only when each kind it plays has a bark with
+audio in the type it is read by, every other set holding one of its files is taken too, and its
+race-gender is whole: every set of it the game types is taken, because an NPC the pack does not
+know is matched by its body alone and plays its race-gender's default. A set its creatures name
+the type of is exempt from that last rule, since the game has no unknown NPC of it to guess. An
+NPC of a taken set whose own type differs plays its own type's barks once each kind has one with
+audio (`BarkSetByNPCID` then names `{setId}:{type}`), and the set's until then.
 
 ## Usage
 

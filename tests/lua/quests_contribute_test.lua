@@ -162,6 +162,27 @@ do
     local nameless = Gather:GetSeen("creature:12349")
     Expect("an NPC the client gives no name is still kept, without one", nameless and nameless:find("\nname=", 1, true), nil)
     Expect("...where it was met", seen("creature:12349"), "1413")
+
+    -- The window opens before the model is read, so the first sighting has no body.
+    local bodyOf, body = VoiceOver.Utils.GetBodyForGUID, nil
+    VoiceOver.Utils.GetBodyForGUID = function() return body end
+    local function bodyKept()
+        local kept = Gather:GetSeen("creature:12350")
+        return kept and kept:match("\nbody=([^\n]+)\n")
+    end
+    world.npcGUID = "Creature-0-0-0-0-12350-0"
+    VoiceOver.Contribute:SeeSpeaker()
+    Expect("an NPC whose model is not read yet is kept without a body", seen("creature:12350") .. tostring(bodyKept()), "1413nil")
+    body = "orc-female"
+    VoiceOver.Contribute:SeeSpeaker()
+    Expect("...and gets it once the model is", bodyKept(), "orc-female")
+    body = nil
+    world.playerMapID = 1411
+    VoiceOver.Contribute:SeeSpeaker()
+    Expect("met again with no model, it keeps the body it had", bodyKept(), "orc-female")
+    Expect("...in both zones", seen("creature:12350"), "1413,1411")
+    VoiceOver.Utils.GetBodyForGUID = bodyOf
+    world.playerMapID = 1413
     Gather:Clear()
     world.npcGUID = "Creature-0-0-0-0-12345-0"
     VoiceOver.Contribute:HasGap()

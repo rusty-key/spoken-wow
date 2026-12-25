@@ -872,6 +872,31 @@ function DataModules:GetQuestLogQuestGiverTypeAndID(questID)
     end
 end
 
+--- The accept line for a quest log or tracker button. It names the giver the packs list, since a
+--- quest may be recorded only in that giver's voice.
+---@param questID number
+---@return SoundData
+function DataModules:QuestLogLine(questID)
+    local type, id = self:GetQuestLogQuestGiverTypeAndID(questID)
+    return {
+        event = Enums.SoundEvent.QuestAccept,
+        questID = questID,
+        name = id and self:GetObjectName(type, id) or "Unknown Name",
+        unitGUID = id and Enums.GUID:CanHaveID(type) and Utils:MakeGUID(type, id) or nil,
+        -- A poster or an item has no face to draw: the line shows a notice, as the dialog's does.
+        unitIsObjectOrItem = id ~= nil and not Enums.GUID:IsCreature(type),
+    }
+end
+
+---@param questID number
+---@return boolean
+function DataModules:HasQuestLogLine(questID)
+    -- Runs for every quest on each redraw: the giver is looked up only where it can change the file.
+    local soundData = self:HasQuestVariants(questID, "accept") and self:QuestLogLine(questID)
+        or { event = Enums.SoundEvent.QuestAccept, questID = questID }
+    return (self:PrepareSound(soundData))
+end
+
 ---@param type GUID `Enums.GUID` type of the desired object
 ---@param id number ID of the desired object
 ---@return string|nil name

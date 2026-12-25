@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 
 import Link from "@/components/LocaleLink";
 import TeamRequestForm from "@/components/TeamRequestForm";
 import TeamRequestList from "@/components/TeamRequestList";
 import { Contained } from "@/components/Width";
-import { languageOptions, localeHref } from "@/lib/lang";
-import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
+import { languageOptions } from "@/lib/lang";
+import { pageLang, pagePlace, readingLang, redirectToSignIn } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
 import { listRequests } from "@/lib/teams/requests";
 import { uiText } from "@/lib/ui-text";
@@ -21,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ lang: string 
   const place = await pagePlace(lang);
   const words = await uiText(await readingLang(lang));
   const session = await currentSession();
-  if (!session) redirect(localeHref(place, "/login"));
+  if (!session) return redirectToSignIn(place);
 
   const requests = await listRequests({ userId: session.user.id });
   const languages = languageOptions();

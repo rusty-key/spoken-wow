@@ -4,10 +4,24 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Send us a voice you made:** the voice feedback message in chat now links to
+  spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
+- **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
+- **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
+  /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
+- **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
+  Place under Places, When to Read.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
 - **Quest givers that can be a man or a woman, like the Theramore Lieutenant, speak in the voice of the
   one you see.** Needs newly built voice packs. *([rusty-key](https://github.com/rusty-key))*
+- **More quests show Play in the quest log and the objective tracker,** such as "Terror of the Desert
+  Skies". *([rusty-key](https://github.com/rusty-key))*
+- **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
+  says what to do about them. *([rusty-key](https://github.com/rusty-key))*
+- **A book's words wait for the voice to finish reading the title** before they light up or type out.
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.16.0 — 2026-12-23
 

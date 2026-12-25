@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fileIndex } from "@/lib/audio";
 import { saveStory } from "@/lib/bosses/story";
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { saveLore } from "@/lib/places/lore";
@@ -86,7 +87,7 @@ async function contextOf(userId: string): Promise<TokenContext> {
 }
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   a = await newTeamIn(lang, true, "layer-a");
   b = await newTeamIn(lang, false, "layer-b");

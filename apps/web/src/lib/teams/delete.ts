@@ -22,6 +22,9 @@ import { isSettled, RELEASE_SECTIONS, UNSETTLED_STATES, type ReleaseSection, typ
 import { insertRun, type ReleaseRun } from "@/lib/releases/store";
 import { syncActive } from "@/lib/releases/sync";
 
+import { GAMES } from "@/lib/game";
+import { isGameTable, tableOf } from "@/lib/tables";
+
 import { TeamError } from "./admin";
 import { membersOf } from "./members";
 import { forgetTeams, TEAM_ORDER, type TeamId } from "./store";
@@ -42,7 +45,7 @@ export const DELETED = [
   "pronunciation_lexicon_locale", "pronunciation_lexicon", "team_lexicon_dictionary",
   // Its voice designs: the account voices stay with their holders, the audio in the bucket.
   "voice_feedback", "voice_design_showing", "voice_design_feedback_summary", "voice_design_review", "voice_design_clip", "voice_design",
-  "voice_design_analysis", "voice_design_setting", "voice_pointer", "voice_change",
+  "voice_design_analysis", "voice_design_setting", "voice_offer", "voice_pointer", "voice_change",
   "release_run", "developer_character", "pack_icon", "pack_donation",
   // Rows only: the objects stay in the bucket (AGENTS.md).
   "archive_object", "storage_move", "storage_backend",
@@ -50,6 +53,11 @@ export const DELETED = [
 ] as const;
 
 export type DeletedTable = (typeof DELETED)[number];
+
+/** DELETED as SQL names. A table each game has its own copy of is there once per game. */
+export const DELETED_FROM: readonly string[] = DELETED.flatMap((table) =>
+  isGameTable(table) ? GAMES.map((game) => tableOf(game, table)) : [`"${table}"`],
+);
 
 /** A pack of the team players can install: its newest release of the pack, not delisted since. */
 export type LivePack = { lang: Lang; section: ReleaseSection; version: string | null };
@@ -325,6 +333,7 @@ export async function finishDeletion(client: PoolClient, team: TeamId, actorId: 
     `with "moved" as (
        select r."id", (select tl."teamId" from "team_language" tl join "team" t on t."id" = tl."teamId"
                         where tl."lang" = r."lang" and tl."teamId" <> $1 and t."deletingAt" is null
+                          and t."game" = (select "game" from "team" where "id" = $1)
                         order by ${TEAM_ORDER} limit 1) as "to"
          from "report" r where r."teamId" = $1 and r."queue" = 'text')
      update "report" r set "teamId" = m."to" from "moved" m where r."id" = m."id"`,
@@ -338,7 +347,7 @@ export async function finishDeletion(client: PoolClient, team: TeamId, actorId: 
   );
   await client.query(`update "report" set "teamId" = null where "teamId" = $1 and "queue" = 'audio'`, [team]);
   await client.query(`update "release_run" set "promotes" = null where "teamId" = $1`, [team]);
-  for (const table of DELETED) await client.query(`delete from "${table}" where "teamId" = $1`, [team]);
+  for (const table of DELETED_FROM) await client.query(`delete from ${table} where "teamId" = $1`, [team]);
   // team_member, team_language and invite cascade; an approved request forgets the team.
   await client.query(`delete from "team" where "id" = $1`, [team]);
   const hidden: Lang[] = [];

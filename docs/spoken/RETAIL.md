@@ -58,7 +58,9 @@ differs from Spoken". Remove an item when it lands.
   SpeakStone's, then rely on contributions. Decide where Retail's own kinds go: delves, scenarios,
   PvP and housing quests.
 - A Retail build of the platform, so the fork has somewhere to gather feedback.
-- Spoken Manager: a Retail tab, `_retail_` installs, and content packs.
+- Spoken Manager: content packs. It installs Spoken on Retail and offers a Retail game only the voice
+  packs whose entry names `retail` in `clients` (`apps/manager/README.md`, "Voice packs"); the site does
+  not write `clients` yet.
 
 ## Policy
 

@@ -10,16 +10,18 @@
  * The language is asked for rather than guessed: nothing in the file says which it is, only
  * the folder it came from.
  */
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useFileDrop } from "@/components/useFileDrop";
+import { useSignInHref } from "@/components/useSignInHref";
 import type { RecordedTexts } from "@/lib/broadcast/store";
 import { parseBroadcastCache, type CachedBroadcastText } from "@/lib/broadcast/cache";
 import { sendFailureMessage } from "@/lib/contributions/send-failure";
 import { fill } from "@/lib/site-text/format";
 import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_GAME, GAME_LABELS, GAMES, type Game } from "@/lib/game";
 import { BASE_LANG, BUILTIN, isClientLang, type Lang } from "@/lib/lang";
 
 const CLIENT_LOCALES = BUILTIN.filter((locale) => locale.client);
@@ -46,7 +48,9 @@ function merge(caches: { build: number; texts: CachedBroadcastText[] }[]): Loade
 
 export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boolean; lang: Lang }) {
   const t = useUiText().contribute;
+  const loginHref = useSignInHref();
   const [locale, setLocale] = useState<Lang>(isClientLang(lang) ? lang : BASE_LANG);
+  const [game, setGame] = useState<Game>(DEFAULT_GAME);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +61,7 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
   if (!signedIn) {
     return (
       <p className="text-sm">
-        <Link href="/login" className="underline">
+        <Link href={loginHref} className="underline">
           Sign in
         </Link>{" "}
         to send a cache.
@@ -99,7 +103,7 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
       const response = await fetch("/api/broadcast-text", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lang: locale, build, texts }),
+        body: JSON.stringify({ lang: locale, game, build, texts }),
       }).catch(() => null);
       const body = await response?.json().catch(() => null);
       if (!response?.ok) {
@@ -118,6 +122,21 @@ export default function UploadBroadcastCache({ signedIn, lang }: { signedIn: boo
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
+      <label className="flex items-center gap-2 text-sm">
+        {t.game}
+        <select
+          value={game}
+          onChange={(event) => setGame(event.target.value as Game)}
+          className="bg-background rounded border px-2 py-1"
+        >
+          {GAMES.map((option) => (
+            <option key={option} value={option}>
+              {GAME_LABELS[option]}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label className="flex items-center gap-2 text-sm">
         {t.gameLanguage}
         <select

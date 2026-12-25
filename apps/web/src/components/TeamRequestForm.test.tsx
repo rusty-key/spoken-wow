@@ -33,7 +33,7 @@ test("a new language asks for its code and names, and posts them", async () => {
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   expect(fetchMock.mock.calls[0][0]).toBe("/api/team-requests");
-  expect(bodyOf()).toEqual({ lang: "xqAG", language: { name: "Testish", native: "Testisch" }, teamName: "Crew" });
+  expect(bodyOf()).toEqual({ lang: "xqAG", language: { name: "Testish", native: "Testisch" }, teamName: "Crew", game: "classic" });
 });
 
 test("a known language posts no names", async () => {
@@ -46,7 +46,7 @@ test("a known language posts no names", async () => {
   await user.click(screen.getByRole("button", { name: "Send request" }));
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-  expect(bodyOf()).toEqual({ lang: "deDE", teamName: "Crew" });
+  expect(bodyOf()).toEqual({ lang: "deDE", teamName: "Crew", game: "classic" });
 });
 
 test("a refusal's text is shown", async () => {
