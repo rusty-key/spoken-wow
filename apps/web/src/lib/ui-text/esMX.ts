@@ -1136,6 +1136,7 @@ const esMX: Dictionary = {
         place: "Lugar",
         quest: "Misión",
         seen: "Visto",
+        saidFor: "Dicho para",
       },
       contextSummary: "Se envía con este reporte, desde tu juego",
       filed: "Gracias, el reporte quedó registrado. No hay forma de volver a consultarlo, así que guarda la dirección si quieres revisarlo más adelante.",

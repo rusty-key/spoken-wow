@@ -16,6 +16,7 @@ import { audioRelPath } from "@/lib/audio";
 import { auth } from "@/lib/auth";
 import { clientIp } from "@/lib/reports/client-ip";
 import { validateSubmission } from "@/lib/reports/reports";
+import { heardVariants } from "@/lib/infill/variants";
 import { BASE_LANG } from "@/lib/lang";
 import { langParam } from "@/lib/lang-server";
 import { countRecent, createReport, reportGame } from "@/lib/reports/store";
@@ -135,6 +136,9 @@ export async function POST(request: Request) {
     ip,
   };
 
+  // The variants are looked up, not taken at their word: a link can name any id.
+  const heard = addressed.file ? await heardVariants(addressed.file, body.variants) : null;
+
   let filed = true;
   await createReport({
     source,
@@ -146,7 +150,7 @@ export async function POST(request: Request) {
     category: validated.value.category,
     body: validated.value.body,
     ...identity,
-    context,
+    context: heard ? { fields: {}, text: null, ...context, heard } : context,
   }).catch((error) => {
     // Retail in a language no Retail team voices yet: there is nobody to read the report, but the
     // text it may carry is still worth keeping.

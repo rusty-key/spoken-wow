@@ -285,6 +285,52 @@ describe("POST /api/reports", () => {
     expect(rows.map((row) => row.context)).toEqual([null]);
   });
 
+  it("says who the variants heard in the line were said for, and drops ids of any other line", async () => {
+    const line = { lineId: "q:1:accept", fileName: `test-heard-${randomUUID()}` };
+    const file = audioRelPath(line);
+    const variant = async (of: string, race: string) => {
+      const plan = await asSystem.query<{ id: string }>(
+        `insert into "infill_plan" ("teamId", "lang", "file", "takeVersion", "sha256", "shown")
+         values (team_of_lang('enUS'), 'enUS', $1, 1, 'x', 'Hail.')
+         on conflict ("teamId", "lang", "file", "sha256") do update set "shown" = excluded."shown" returning "id"`,
+        [of],
+      );
+      const { rows } = await asSystem.query<{ id: string }>(
+        `insert into "infill_variant" ("teamId", "planId", "phrase", "race", "class")
+         values (team_of_lang('enUS'), $1, 0, $2, 'warrior') returning "id"::text as "id"`,
+        [plan.rows[0].id, race],
+      );
+      return rows[0].id;
+    };
+    corpusLines.push(line);
+    try {
+      const [mine, others] = [await variant(file, "orc"), await variant(`${file}-other`, "troll")];
+      const report = { lineId: line.lineId, context: observed };
+      for (const variants of [`${mine},${others}`, others, "1; drop table report", undefined]) {
+        expect((await POST(post(valid({ ...report, variants })))).status).toBe(200);
+      }
+      // An addon's context can be missing, and the variants are still worth keeping.
+      expect((await POST(post(valid({ lineId: line.lineId, variants: mine })))).status).toBe(200);
+
+      const { rows } = await asSystem.query<{ variants: string | null; saidFor: string | null; addon: string | null }>(
+        `select "context"->'heard'->>'variants' as "variants", "context"->'heard'->>'saidFor' as "saidFor",
+                "context"->'fields'->>'addon' as "addon" from "report" where "ip" = $1 order by "id"`,
+        [ip],
+      );
+      const none = { variants: null, saidFor: null, addon: "SpokenQuests/2.0.4" };
+      expect(rows).toEqual([
+        { variants: mine, saidFor: "orc warrior", addon: "SpokenQuests/2.0.4" },
+        none,
+        none,
+        none,
+        { variants: mine, saidFor: "orc warrior", addon: null },
+      ]);
+    } finally {
+      corpusLines.length = 0;
+      await asSystem.query(`delete from "infill_plan" where "file" like $1`, [`${file}%`]);
+    }
+  });
+
   it("contributes the text of a missing line", async () => {
     await POST(post(valid({ category: "missing", body: "Nothing played.", context: observed })));
 

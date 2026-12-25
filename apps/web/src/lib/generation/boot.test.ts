@@ -21,6 +21,12 @@ vi.mock("./worker", () => ({
     return { stop: async () => void calls.push("worker.stop") };
   },
 }));
+vi.mock("@/lib/infill/worker", () => ({
+  startInfillWorker: (isLeader: () => boolean) => {
+    calls.push(isLeader === held ? "infill(leader.held)" : "infill");
+    return { stop: async () => void calls.push("infill.stop") };
+  },
+}));
 vi.mock("@/lib/storage/upkeep", () => ({
   startStorageUpkeep: (isLeader: () => boolean) => {
     calls.push(isLeader === held ? "upkeep(leader.held)" : "upkeep");
@@ -74,9 +80,9 @@ describe("starting the background work", () => {
   it("leads the regeneration queue only with its worker, both started on first use", async () => {
     ensureQueueRunning();
     ensureQueueRunning();
-    expect(calls).toEqual(["leader", "worker(leader.held)", "upkeep(leader.held)"]);
+    expect(calls).toEqual(["leader", "worker(leader.held)", "infill(leader.held)", "upkeep(leader.held)"]);
     expect(stops).toHaveLength(1);
     await stops[0]();
-    expect(calls.slice(3)).toEqual(["upkeep.stop", "worker.stop", "leader.stop"]);
+    expect(calls.slice(4)).toEqual(["upkeep.stop", "worker.stop", "infill.stop", "leader.stop"]);
   });
 });

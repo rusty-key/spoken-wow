@@ -395,3 +395,16 @@ def test_the_model_map_names_bodies():
     tables = build_tables(GUARD)
     assert tables["body_model_lookups"][1][119159] == "gnome-male"
     assert tables["body_model_lookups"][1][119563] == "human-female"
+
+
+def test_a_split_npc_that_only_gives_quests_lists_its_bodies():
+    corpus = {**REVELER, "lines": [line(15906, "dwarf-male-standard")]}
+    stems = stored_stems(["quests/109-accept.mp3", "quests/109-accept-gnome-male-standard.mp3"])
+    tables = build_tables(with_voice_files(corpus, stems))
+    assert set(tables["npc_bodies_lookups"][1][15906]) == {"dwarf-male", "gnome-male", "gnome-female"}
+
+
+def test_an_unsplit_npc_that_only_gives_quests_lists_no_bodies():
+    corpus = {**REVELER, "lines": [line(15906, "dwarf-male-standard")], "npcBodies": []}
+    tables = build_tables(with_voice_files(corpus, stored_stems(["quests/109-accept.mp3"])))
+    assert tables["npc_bodies_lookups"][1] == {}

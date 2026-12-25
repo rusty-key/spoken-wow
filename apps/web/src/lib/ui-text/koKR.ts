@@ -926,6 +926,7 @@ const koKR: Dictionary = {
         place: "장소",
         quest: "퀘스트",
         seen: "확인된 대상",
+        saidFor: "대상 종족·직업",
       },
       contextSummary: "게임에서 이 신고와 함께 보낸 정보",
       filed: "감사합니다. 신고가 접수되었습니다. 나중에 다시 조회할 방법은 없으니, 나중에 확인하려면 주소를 보관해 두세요.",

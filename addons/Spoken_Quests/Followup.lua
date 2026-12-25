@@ -339,6 +339,10 @@ function Followup:Play(entry, message, sender, guid, npcID, asked, event)
         timings = clip.timings,
         packText = clip.packText,
         pieces = clip.pieces,
+        joined = clip.joined,
+        takes = clip.takes,
+        base = clip.base,
+        variants = clip.variants,
         module = clip.module,
         language = clip.language,
     }

@@ -348,6 +348,9 @@ def build_tables(corpus: dict, ignored=()) -> dict:
         if line.get("npcBody") and kind == "creature":
             file_name = variant_file_name(stem, voice) if voice else stem
             quest_files_by_body.setdefault(stem, {}).setdefault(line["npcId"], {})[line["npcBody"]] = file_name
+            # The addon loads a model only for a creature listed here with several bodies, and one that
+            # only gives quests has no gossip line to list it.
+            bodies_of.setdefault(line["npcId"], {})[line["npcBody"]] = True
             if line.get("sexBody"):
                 quest_files_by_sex.setdefault(stem, {}).setdefault(line["npcId"], {})[line["npcSex"]] = file_name
         elif voice and kind in quest_files:
