@@ -4,7 +4,7 @@
 import type { AddGameResult, InstallOptions, ManagerApi, UpdaterState } from '@shared/api'
 import { LANGUAGES, productById, languageFolders, languagesFor, packFolder, productsFor, SPOKEN_FOLDERS, type ChannelListing } from '@shared/products'
 import type { Catalog, ChannelTeam, CommunityCatalog, CommunityPack, Section, ContributorView, GameInstall, JobProgress, Product, PublishResult, ProductStatus, ReleaseInfo, ReleaseRow, Settings, SharingStatus, Snapshot } from '@shared/types'
-import { DEFAULT_SETTINGS, FLAVOR_FOLDER_LIST, QUESTS_SIDES, communityFolder } from '@shared/types'
+import { DEFAULT_SETTINGS, FLAVOR_FOLDER_LIST, QUESTS_SIDES, VOICE_FILES, communityFolder } from '@shared/types'
 import { compareVersions } from '@shared/version'
 
 const MB = 1024 * 1024
@@ -347,6 +347,7 @@ export function createMockApi(): ManagerApi {
     return next
   }
   let cleared = false
+  const audioOutside = new Set<string>()
   let pick = 0
   const failedOnce = new Set<string>()
 
@@ -537,6 +538,19 @@ export function createMockApi(): ManagerApi {
     },
     async cancel(jobId) {
       running.get(jobId)?.cancel()
+    },
+    async audioOutside(gameId) {
+      return { on: audioOutside.has(gameId), offered: !!installs[gameId]?.spoken, left: [] }
+    },
+    async setAudioOutside(gameId, on) {
+      const job: JobProgress = { jobId: `job-${++seq}`, gameId, productId: VOICE_FILES, action: 'move', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0 }
+      emit(job)
+      window.setTimeout(() => {
+        if (on) audioOutside.add(gameId)
+        else audioOutside.delete(gameId)
+        emit({ ...job, phase: 'done' })
+      }, 1500)
+      return job.jobId
     },
     async setSettings(patch) {
       if (patch.downloadsPath && /[<>"|?*]/.test(patch.downloadsPath)) throw new Error('That folder name has characters Windows does not allow. Pick another folder.')

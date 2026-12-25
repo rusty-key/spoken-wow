@@ -285,6 +285,20 @@ export interface Settings {
   dismissedAnnouncement: string
 }
 
+export interface AudioOutside {
+  on: boolean
+  /** Whether the switch is shown: Spoken there must know the place, and the AddOns folder must be the game's own. */
+  offered: boolean
+  /** With it on, the pack folders whose sound files are still in AddOns: only packs the manager installed move. */
+  left: string[]
+}
+
+/** The product id of the job that moves voice files. */
+export const VOICE_FILES = 'voice-files'
+
+/** The first Spoken that looks for a pack's clips outside AddOns. */
+export const AUDIO_OUTSIDE_SPOKEN = '3.17.0'
+
 export const SHARING_CHOICES = ['unset', 'on', 'off'] as const
 export const CONTRIBUTION_NAME_MAX_LENGTH = 200
 
@@ -379,7 +393,7 @@ export interface JobProgress {
   gameId: string
   productId: string
   /** A repair is an install of the version already there. */
-  action: 'install' | 'repair' | 'uninstall' | 'publish'
+  action: 'install' | 'repair' | 'uninstall' | 'publish' | 'move'
   phase: JobPhase
   /** Bytes of the download or upload so far and its total. */
   received: number
