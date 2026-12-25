@@ -16,18 +16,15 @@
  */
 import { createHash } from "node:crypto";
 
+import { newVoiceName } from "@/lib/voices/roster";
+
 export type QuestEvent = "accept" | "progress" | "complete";
 
 export const QUEST_EVENTS: readonly QuestEvent[] = ["accept", "progress", "complete"];
 
-/** An NPC type as one word, 'orc-female-standard', or 'bloodelf-female' with no flavor. */
-export function barkType(race: string, gender: string, flavor: string | null): string {
-  return [race, gender, flavor].filter(Boolean).join("-");
-}
-
 /** E.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
 export function barkLineId(gameFile: number, race: string, gender: string, flavor: string | null): string {
-  return `n:${gameFile}:${barkType(race, gender, flavor)}`;
+  return `n:${gameFile}:${newVoiceName(race, gender, flavor)}`;
 }
 
 /** Whether a line id is a bark's, whose takes are quests takes with no quest_line row. */
@@ -43,9 +40,14 @@ export function parseBarkLineId(lineId: string): BarkKey | null {
   return match ? { gameFile: Number(match[1]), race: match[2], gender: match[3], flavor: match[4] ?? null } : null;
 }
 
+/** newVoiceName in SQL, of a row that has a race. */
+export function barkTypeSql(alias: string): string {
+  return `concat_ws('-', ${alias}."race", ${alias}."gender", ${alias}."flavor")`;
+}
+
 /** barkLineId in SQL; `alias` is an npc_bark row. The two formats must match. */
 export function barkLineIdSql(alias: string): string {
-  return `'n:' || ${alias}."gameFile" || ':' || concat_ws('-', ${alias}."race", ${alias}."gender", ${alias}."flavor")`;
+  return `'n:' || ${alias}."gameFile" || ':' || ${barkTypeSql(alias)}`;
 }
 
 /** Named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */

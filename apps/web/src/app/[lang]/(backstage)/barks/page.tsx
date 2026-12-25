@@ -3,7 +3,8 @@ import { Suspense } from "react";
 
 import { BarksExplorer } from "@/components/barks/BarksExplorer";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
-import { barkCatalogue, barkTypes } from "@/lib/barks/catalogue";
+import { barkCatalogue } from "@/lib/barks/catalogue";
+import { barkTypes } from "@/lib/barks/types";
 import { requireBackstage, requireFeature } from "@/lib/backstage";
 import { pageLang, pageTeam } from "@/lib/lang-server";
 import { aiAllowedIn } from "@/lib/teams/kind";

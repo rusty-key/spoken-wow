@@ -2,7 +2,7 @@
 
 import * as places from "@/lib/places/filters";
 
-export { REPORTS, SHORT_LINE, STATES, type Reports, type State } from "@/lib/places/filters";
+export { SHORT_LINE, type State } from "@/lib/places/filters";
 
 export const FIELDS = ["any", "type", "text"] as const;
 

@@ -5,6 +5,7 @@ import "server-only";
 import { durationOf } from "@/lib/places/tools";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { failure } from "@/lib/generation/errors";
+import { layoutOf } from "@/lib/generation/layout";
 import { regenerateNarrated } from "@/lib/generation/narrated";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
 import { currentConfig } from "@/lib/generation/settings";
@@ -43,7 +44,7 @@ export async function regenerateBark(
   if (voices.error && voices.ids.size === 0) return { ok: false, failure: failure("auth", voices.error) };
 
   const { raceTags } = await currentConfig(lang);
-  const spoken = spokenFor(entry, lang, speaker.provider, raceTags);
+  const spoken = spokenFor(entry, lang, layoutOf(speaker.provider, speaker.modelId), raceTags);
   return regenerateNarrated(
     "quests",
     { lineId, file, voice, spoken, shown: entry.text, hash: spokenHash(spoken) },
