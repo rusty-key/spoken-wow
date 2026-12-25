@@ -1,10 +1,9 @@
 """Which of the game's NPC voice sets each creature greets in, from Forever's own display table.
 
-The addon plays a creature's bark only when that creature's own set is muted. Guessing the set
-from the NPC's race, gender and flavor fails for an NPC with a voice of its own (most named
-NPCs): its set is never muted, and both voices would play. A creature drawn with displays of
-two sets has no one answer, and is left to the guess. One the game gives no voice has set 0, which
-no pack voices: guessed, it would greet where the game is silent.
+Guessing the set from an NPC's race, gender and flavor plays both voices for one with a voice of
+its own (most named NPCs), whose set is never muted. A creature drawn with displays of two sets has
+no one answer, and is left to the guess. One the game gives no voice has set 0: guessed, it would
+greet where the game is silent.
 """
 from __future__ import annotations
 
@@ -22,5 +21,5 @@ def creature_sets(display_rows, sound_of_display: dict) -> dict:
 
 
 def forever_display_sounds() -> dict:
-    """{display id: NPCSoundID} from Forever's CreatureDisplayInfo."""
+    """{display id: NPCSoundID}."""
     return {int(row["ID"]): int(row["NPCSoundID"] or 0) for row in table("CreatureDisplayInfo")}

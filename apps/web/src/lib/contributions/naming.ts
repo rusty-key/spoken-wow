@@ -25,7 +25,7 @@ export function barkType(race: string, gender: string, flavor: string | null): s
   return [race, gender, flavor].filter(Boolean).join("-");
 }
 
-/** A bark's id, e.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
+/** E.g. 'n:557779:orc-female-standard': the game clip and the NPC type reading it. */
 export function barkLineId(gameFile: number, race: string, gender: string, flavor: string | null): string {
   return `n:${gameFile}:${barkType(race, gender, flavor)}`;
 }
@@ -51,7 +51,7 @@ export function barkLineIdSql(alias: string): string {
   return `'n:' || ${alias}."gameFile" || ':' || concat_ws('-', ${alias}."race", ${alias}."gender", ${alias}."flavor")`;
 }
 
-/** A bark's file, named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
+/** Named after the voice rather than the type; the `n` keeps it apart from a follow-up's. */
 export function barkFileName(gameFile: number, voice: string): string {
   return `n${gameFile}-${voice}`;
 }

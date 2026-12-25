@@ -84,12 +84,12 @@ def parse_bark_type(name: str) -> tuple:
 
 
 def bark_line_id(game_file, race: str, gender: str, flavor: str | None) -> str:
-    """A bark's id, e.g. 'n:557779:orc-female-standard'."""
+    """E.g. 'n:557779:orc-female-standard'."""
     return f"n:{int(game_file)}:{bark_type(race, gender, flavor)}"
 
 
 def bark_file_name(game_file, voice: str) -> str:
-    """A bark's file, e.g. 'n557779-orc-female-standard'."""
+    """E.g. 'n557779-orc-female-standard'."""
     return f"n{int(game_file)}-{voice}"
 
 
