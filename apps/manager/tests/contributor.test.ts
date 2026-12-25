@@ -1324,6 +1324,8 @@ describe('zip for an upload by hand', () => {
     const file = { sha256: 'x', size: 4, mtimeMs: 0 }
     savePackState(h.game, { packId: PLACES, rev: 'r1', files: { 'sounds/a.ogg': file, 'sounds/b.ogg': file } })
     await expect(h.svc.contributor.zipForUpload(h.game.id, 'deDE', PLACES)).rejects.toThrow(/missing from .*\(1\)/)
+    fs.rmSync(path.join(h.game.addOnsPath, PLACES, 'sounds'), { recursive: true })
+    write(path.join(outsideRoot(h.game), PLACES, 'sounds', 'a.ogg'), 'clip')
     write(path.join(outsideRoot(h.game), PLACES, 'sounds', 'b.ogg'), 'clip')
     await h.svc.contributor.zipForUpload(h.game.id, 'deDE', PLACES)
   })

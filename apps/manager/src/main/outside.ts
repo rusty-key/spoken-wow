@@ -93,14 +93,15 @@ export function placesOf(game: GameInstall, packId: string, outside: boolean): (
 }
 
 /**
- * A clip in both places is taken from AddOns: the manager leaves none there, so
- * another addon manager has put a newer pack over this one.
+ * A pack with any clip in AddOns is read from there alone: the manager leaves none, so another addon manager has
+ * replaced the pack, and the clips outside belong to the old one.
  */
 export async function packFiles(game: GameInstall, packId: string): Promise<Map<string, LocalFile & { file: string }>> {
   const out = new Map<string, LocalFile & { file: string }>()
   const outside = placesOf(game, packId, true)
   const inside = placesOf(game, packId, false)
-  for (const [p, l] of await listLocal(path.join(outsideRoot(game), packId))) if (isAudio(p)) out.set(p, { ...l, file: outside(p) })
   for (const [p, l] of await listLocal(path.join(game.addOnsPath, packId))) out.set(p, { ...l, file: inside(p) })
+  if ([...out.keys()].some(isAudio)) return out
+  for (const [p, l] of await listLocal(path.join(outsideRoot(game), packId))) if (isAudio(p)) out.set(p, { ...l, file: outside(p) })
   return out
 }

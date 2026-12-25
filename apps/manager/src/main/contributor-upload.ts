@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import yazl from 'yazl'
 import { CancelledError, errorCode, isAbortError, PlainError, withTimeout } from './errors'
 import { t } from './i18n'
+import { isAudio } from './outside'
 
 const CF_API = 'https://wow.curseforge.com/api'
 export const GH_API = 'https://api.github.com'
@@ -84,12 +85,9 @@ export async function zipFolder(addOns: string, folder: string, dest: string, si
   const root = path.join(addOns, folder)
   try {
     await filesUnder(root, root, folder, files)
-    if (outside && (await fs.promises.stat(outside).catch(() => null))) {
-      const inside = new Set(files.map(([, inZip]) => inZip))
-      const clips: typeof files = []
-      await filesUnder(outside, outside, folder, clips)
-      files.push(...clips.filter(([, inZip]) => !inside.has(inZip)))
-    }
+    // With clips in AddOns, those outside belong to an older copy of the pack.
+    const moved = outside && !files.some(([, inZip]) => isAudio(inZip))
+    if (moved && (await fs.promises.stat(outside).catch(() => null))) await filesUnder(outside, outside, folder, files)
     const found = new Set(files.map(([, inZip]) => inZip))
     const missing = expected.filter((p) => !found.has(`${folder}/${p}`)).length
     if (missing > 0) throw new PlainError(t('upload.missingFiles', { folder, count: missing }))

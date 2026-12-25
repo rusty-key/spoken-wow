@@ -191,6 +191,18 @@ describe('moving installed packs', () => {
     expect(blobRequests(server)).toBe(0)
   })
 
+  it("keeps only another addon manager's copy, moving in or out", async () => {
+    for (const on of [false, true]) {
+      const { game, data } = await installed()
+      write(path.join(game.addOnsPath, PACK, 'Sounds', '1', '01.ogg'), 'theirs')
+      await move(game, data, on)
+      const clips = { 'Sounds/1/01.ogg': 'theirs' }
+      expect(inside(game)).toEqual(on ? LUA : { ...LUA, ...clips })
+      expect(outside(game)).toEqual(on ? clips : {})
+      expect(fs.existsSync(outsideRoot(game))).toBe(on)
+    }
+  })
+
   it('copies on a drive without hard links', async () => {
     const { game, data } = await installed(false)
     await move(game, data, true, {}, async () => Promise.reject(new Error('no links')))
@@ -263,6 +275,14 @@ describe('what else touches a pack', () => {
       })
     )
     expect(names).toEqual(Object.keys(v1.files).map((f) => `${PACK}/${f}`).sort())
+  })
+
+  it("a contributor zip takes nothing from outside once AddOns has clips of its own", async () => {
+    const { game } = await installed()
+    write(path.join(game.addOnsPath, PACK, 'Sounds', '1', '01.ogg'), 'theirs')
+    const dest = path.join(tmpDir(), 'p.zip')
+    const options = { outside: path.join(outsideRoot(game), PACK), expected: Object.keys(v1.files) }
+    await expect(zipFolder(game.addOnsPath, PACK, dest, new AbortController().signal, options)).rejects.toThrow('(1)')
   })
 
   it('a leftover backup of an earlier swap does not stop the next', async () => {

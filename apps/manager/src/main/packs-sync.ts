@@ -317,7 +317,8 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
   await checkWritable(game)
   await refuseUnresolved(game, ops)
   if (input.outside) await checkOutside(game, input.folders)
-  else await outsideFolders(game, input.folders)
+  // An old copy left there by a pack another addon manager has replaced goes too, so none is left with the switch off.
+  const leftovers = input.outside ? [] : await outsideFolders(game, input.folders)
 
   const packs: { folder: string; files: { path: string; from: string }[] }[] = []
   let bytes = 0
@@ -326,7 +327,7 @@ export async function moveVoiceFiles(game: GameInstall, input: { folders: string
     if (await isLinked(path.join(game.addOnsPath, folder))) continue
     const local = [...(await packFiles(game, folder))]
     const placeOf = placesOf(game, folder, input.outside)
-    if (local.every(([p, l]) => l.file === placeOf(p))) continue
+    if (local.length === 0 || (!leftovers.includes(folder) && local.every(([p, l]) => l.file === placeOf(p)))) continue
     packs.push({ folder, files: local.map(([p, l]) => ({ path: p, from: l.file })) })
     bytes += local.reduce((n, [, l]) => n + l.size, 0)
   }
