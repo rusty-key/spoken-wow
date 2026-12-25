@@ -1,7 +1,7 @@
 // The one file the main process and the window both import: what the app talks about.
 
-/** The game versions Spoken runs on, by their folder: `_forever_` (Forever), `_classic_era_`, `_anniversary_`. */
-export type Flavor = 'forever' | 'classic_era' | 'anniversary'
+/** The game versions Spoken runs on, by their folder: `_forever_` (Forever), `_classic_era_`, `_anniversary_`, `_retail_`. */
+export type Flavor = 'forever' | 'classic_era' | 'anniversary' | 'retail'
 
 /** One World of Warcraft install: a flavor folder such as `...\World of Warcraft\_forever_`. */
 export interface GameInstall {
@@ -16,7 +16,7 @@ export interface GameInstall {
   flavor: Flavor
   /** The Blizzard product code from `.build.info` / `.flavor.info`, e.g. `wow_forever`. */
   product: string
-  /** What the player calls it: "WoW: Forever", "WoW: Classic Era", "WoW: Anniversary". */
+  /** What the player calls it: "WoW: Forever", "WoW: Classic Era", "WoW: Anniversary", "WoW: Retail". */
   label: string
   /** `1.60.1.70450`, when `.build.info` says. */
   gameVersion?: string
@@ -28,11 +28,12 @@ export interface GameInstall {
 
 /**
  * The game versions Spoken runs on, as publishers/spoken/spoken.md says: made and tested on
- * Forever (`_forever_`), and installs on Classic Era and Anniversary. The scan lists no other.
+ * Forever (`_forever_`), and installs on Classic Era, Anniversary and Retail. The scan lists no other. Which voice
+ * packs a game gets is a matter of each pack (shared/clients.ts).
  */
-export const SUPPORTED_FLAVORS: Flavor[] = ['forever', 'classic_era', 'anniversary']
+export const SUPPORTED_FLAVORS: Flavor[] = ['forever', 'classic_era', 'anniversary', 'retail']
 
-/** `_forever_, _classic_era_ or _anniversary_`, for the texts that tell the player which folder to pick. */
+/** `_forever_, _classic_era_, _anniversary_ or _retail_`, for the texts that tell the player which folder to pick. */
 export const FLAVOR_FOLDER_LIST = SUPPORTED_FLAVORS.map((f) => `_${f}_`).join(', ').replace(/, ([^,]*)$/, ' or $1')
 
 export function isSupportedFlavor(flavor: Flavor): boolean {
@@ -100,6 +101,8 @@ export interface Product {
   icon?: string
   /** The donation page of the team that released a voice pack, as the channel names it. */
   donation?: string
+  /** The games a voice pack is made for; read it through supportsGame, which knows what a missing list means. */
+  clients?: readonly Flavor[]
 }
 
 /**
@@ -154,6 +157,8 @@ export interface CommunityPack {
   license?: string
   /** `2026-10-18`. */
   addedAt: string
+  /** The games it is made for; read it through supportsGame, which knows what a missing list means. */
+  clients?: readonly Flavor[]
 }
 
 /** The folder a community pack installs as. */

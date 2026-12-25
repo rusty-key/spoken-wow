@@ -21,7 +21,8 @@ const EN = {
   'games.notWow':
     'This does not look like a World of Warcraft folder. Choose the game folder (the one that holds {flavors}), one of those folders, or its {addOns} folder.',
   'games.betaEnded': '{folder} is the WoW: Forever beta, which has ended. Spoken runs on the released game in _forever_.',
-  'games.notSupported': 'Spoken runs on WoW: Forever, Classic Era and Anniversary. {folder} is not one of them.',
+  'games.notSupported': 'Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. {folder} is not one of them.',
+  'games.packNotForGame': '{product}: this pack is not made for {game}.',
   'games.addFailed': 'That folder could not be added.',
 
   'guard.linked': 'This folder is a link to another folder. The manager will not change it.',
@@ -152,7 +153,8 @@ const ZH_CN: Record<MessageKey, string> = {
   'games.notWow':
     '这看起来不是《魔兽世界》的文件夹。请选择游戏主目录（也就是包含 {flavors} 的那个），或其中某个文件夹，或它的 {addOns} 文件夹。',
   'games.betaEnded': '{folder} 是已结束的《魔兽世界》Forever 测试版。Spoken 运行在正式版的 _forever_ 中。',
-  'games.notSupported': 'Spoken 可运行于《魔兽世界》正式服（Forever）、经典旧世和周年纪念版。{folder} 不在其中。',
+  'games.notSupported': 'Spoken 可运行于《魔兽世界》Forever、经典旧世、周年纪念版和正式服（Retail）。{folder} 不在其中。',
+  'games.packNotForGame': '{product}：此语音包不适用于 {game}。',
   'games.addFailed': '无法添加该文件夹。',
 
   'guard.linked': '此文件夹是指向其他文件夹的链接，管理器不会改动它。',
@@ -274,7 +276,8 @@ const DE: Record<MessageKey, string> = {
   'games.notThere': 'Dieser Ordner existiert nicht.',
   'games.notWow': 'Das sieht nicht nach einem World-of-Warcraft-Ordner aus. Wähle den Spielordner (der {flavors} enthält), einen dieser Ordner oder den zugehörigen {addOns}-Ordner.',
   'games.betaEnded': '{folder} ist die beendete WoW: Forever-Beta. Spoken läuft auf dem veröffentlichten Spiel in _forever_.',
-  'games.notSupported': 'Spoken läuft auf WoW: Forever, Classic Era und Anniversary. {folder} ist keines davon.',
+  'games.notSupported': 'Spoken läuft auf WoW: Forever, Classic Era, Anniversary und Retail. {folder} ist keines davon.',
+  'games.packNotForGame': '{product}: Dieses Paket ist nicht für {game} gemacht.',
   'games.addFailed': 'Der Ordner konnte nicht hinzugefügt werden.',
 
   'guard.linked': 'Dieser Ordner ist eine Verknüpfung zu einem anderen Ordner. Der Manager ändert ihn nicht.',
@@ -393,7 +396,8 @@ const ES: Record<MessageKey, string> = {
   'games.notThere': 'Esa carpeta no existe.',
   'games.notWow': 'Esto no parece una carpeta de World of Warcraft. Elige la carpeta del juego (la que contiene {flavors}), una de esas carpetas o su carpeta {addOns}.',
   'games.betaEnded': '{folder} es la beta de WoW: Forever, que ya terminó. Spoken funciona en el juego publicado dentro de _forever_.',
-  'games.notSupported': 'Spoken funciona en WoW: Forever, Classic Era y Anniversary. {folder} no es ninguna de ellas.',
+  'games.notSupported': 'Spoken funciona en WoW: Forever, Classic Era, Anniversary y Retail. {folder} no es ninguna de ellas.',
+  'games.packNotForGame': '{product}: este paquete no está hecho para {game}.',
   'games.addFailed': 'No se pudo añadir esa carpeta.',
 
   'guard.linked': 'Esta carpeta es un enlace a otra carpeta. El administrador no la modificará.',
@@ -512,7 +516,8 @@ const FR: Record<MessageKey, string> = {
   'games.notThere': 'Ce dossier n’existe pas.',
   'games.notWow': 'Ceci ne ressemble pas à un dossier de World of Warcraft. Choisis le dossier du jeu (celui qui contient {flavors}), l’un de ces dossiers ou son dossier {addOns}.',
   'games.betaEnded': '{folder} est la bêta de WoW: Forever, qui est terminée. Spoken fonctionne dans le jeu publié sous _forever_.',
-  'games.notSupported': 'Spoken fonctionne avec WoW: Forever, Classic Era et Anniversary. {folder} n’en fait pas partie.',
+  'games.notSupported': 'Spoken fonctionne avec WoW: Forever, Classic Era, Anniversary et Retail. {folder} n’en fait pas partie.',
+  'games.packNotForGame': '{product} : ce pack n’est pas fait pour {game}.',
   'games.addFailed': 'Impossible d’ajouter ce dossier.',
 
   'guard.linked': 'Ce dossier est un lien vers un autre dossier. Le Manager ne le modifiera pas.',
@@ -631,7 +636,8 @@ const KO: Record<MessageKey, string> = {
   'games.notThere': '폴더가 존재하지 않습니다.',
   'games.notWow': 'World of Warcraft 폴더가 아닌 것 같습니다. 게임 폴더({flavors}가 들어 있는 폴더), 그 안의 폴더 또는 해당 {addOns} 폴더를 선택하세요.',
   'games.betaEnded': '{folder}은(는) 종료된 WoW: Forever 베타입니다. Spoken은 정식 출시된 _forever_ 게임에서 실행됩니다.',
-  'games.notSupported': 'Spoken은 WoW: Forever, Classic Era 및 Anniversary에서 실행됩니다. {folder}은(는) 그중 하나가 아닙니다.',
+  'games.notSupported': 'Spoken은 WoW: Forever, Classic Era, Anniversary 및 Retail에서 실행됩니다. {folder}은(는) 그중 하나가 아닙니다.',
+  'games.packNotForGame': '{product}: 이 팩은 {game}용이 아닙니다.',
   'games.addFailed': '폴더를 추가할 수 없습니다.',
 
   'guard.linked': '이 폴더는 다른 폴더로 연결된 링크입니다. Manager가 변경하지 않습니다.',
@@ -750,7 +756,8 @@ const PT: Record<MessageKey, string> = {
   'games.notThere': 'Essa pasta não existe.',
   'games.notWow': 'Isso não parece ser uma pasta do World of Warcraft. Escolha a pasta do jogo (a que contém {flavors}), uma dessas pastas ou a pasta {addOns}.',
   'games.betaEnded': '{folder} é a versão beta do WoW: Forever, que terminou. O Spoken funciona no jogo lançado em _forever_.',
-  'games.notSupported': 'O Spoken funciona no WoW: Forever, Classic Era e Anniversary. {folder} não é nenhuma delas.',
+  'games.notSupported': 'O Spoken funciona no WoW: Forever, Classic Era, Anniversary e Retail. {folder} não é nenhuma delas.',
+  'games.packNotForGame': '{product}: este pacote não é feito para {game}.',
   'games.addFailed': 'Não foi possível adicionar essa pasta.',
 
   'guard.linked': 'Esta pasta é um link para outra pasta. O Manager não vai alterá-la.',
@@ -869,7 +876,8 @@ const RU: Record<MessageKey, string> = {
   'games.notThere': 'Этой папки не существует.',
   'games.notWow': 'Это не похоже на папку World of Warcraft. Выберите папку игры (ту, в которой находится {flavors}), одну из этих папок или её папку {addOns}.',
   'games.betaEnded': '{folder} — это завершившаяся бета WoW: Forever. Spoken работает в выпущенной игре в _forever_.',
-  'games.notSupported': 'Spoken работает в WoW: Forever, Classic Era и Anniversary. {folder} не относится ни к одной из них.',
+  'games.notSupported': 'Spoken работает в WoW: Forever, Classic Era, Anniversary и Retail. {folder} не относится ни к одной из них.',
+  'games.packNotForGame': '{product}: этот пакет не предназначен для {game}.',
   'games.addFailed': 'Не удалось добавить папку.',
 
   'guard.linked': 'Эта папка — ссылка на другую папку. Менеджер не будет её изменять.',
@@ -988,7 +996,8 @@ const ZH_TW: Record<MessageKey, string> = {
   'games.notThere': '這個資料夾不存在。',
   'games.notWow': '這看起來不是《魔獸世界》的資料夾。請選擇遊戲資料夾（包含 {flavors} 的資料夾）、其中一個資料夾，或它的 {addOns} 資料夾。',
   'games.betaEnded': '{folder} 是已結束的《魔獸世界》Forever 測試版。Spoken 會在已發佈的 _forever_ 遊戲中執行。',
-  'games.notSupported': 'Spoken 可在《魔獸世界》Forever、Classic Era 和 Anniversary 中執行。{folder} 不屬於這些遊戲。',
+  'games.notSupported': 'Spoken 可在《魔獸世界》Forever、Classic Era、Anniversary 和 Retail 中執行。{folder} 不屬於這些遊戲。',
+  'games.packNotForGame': '{product}：此語音包不適用於 {game}。',
   'games.addFailed': '無法加入這個資料夾。',
 
   'guard.linked': '這個資料夾是指向其他資料夾的連結。管理器不會修改它。',

@@ -4,6 +4,8 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
+- **Install and update Spoken on Retail.** The Manager finds your Retail game by itself and offers only
+  voice packs made for Retail; there are none yet. *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs download faster** on fast connections.
   *([rusty-key](https://github.com/rusty-key))*
 

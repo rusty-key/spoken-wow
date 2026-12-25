@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { CHANNELS, type AddGameResult, type ClearDownloadsResult, type InstallOptions } from '../shared/api'
 import { isSupportedFlavor, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
+import { supportsGame } from '../shared/clients'
 import { installedVoiceProduct, languagesFor, productById, productsFor } from '../shared/products'
 import { compareVersions } from '../shared/version'
 import { buildCatalog, latestFor, loadCatalog, saveCatalog } from './catalog'
@@ -609,7 +610,11 @@ export class ManagerService {
     const game = this.requireGame(gameId)
     const product = this.findProduct(productId)
     if (!product) throw new Error('Unknown product')
-    const refused = isSupportedFlavor(game.flavor) ? null : notSupportedMessage(game.flavorFolder)
+    const refused = !isSupportedFlavor(game.flavor)
+      ? notSupportedMessage(game.flavorFolder)
+      : supportsGame(product, game.flavor)
+        ? null
+        : t('games.packNotForGame', { product: product.title, game: game.label })
     const repair = options?.repair === true
     const wanted = repair ? undefined : options?.version
     const release = repair ? undefined : this.pickRelease(productId, wanted)

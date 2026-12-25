@@ -1,7 +1,7 @@
 # Spoken Manager
 
 A small app for Windows, macOS and Linux that installs and updates the Spoken addon and its voice
-packs for World of Warcraft: Forever, Classic Era and Anniversary. It finds your game, shows what
+packs for World of Warcraft: Forever, Classic Era, Anniversary and Retail. It finds your game, shows what
 is installed and what is new, and installs, updates or removes it with one button. It has no
 account and no login. The network traffic is GitHub (the release list, older versions of Spoken,
 a retry when packs.spoken.quest fails, and the manager's own updates) and packs.spoken.quest
@@ -51,8 +51,8 @@ Linux: the game runs under Wine, so it looks inside Wine prefixes: `$WINEPREFIX`
 `~/Games/*`, and the prefixes of Lutris, Bottles, Steam (Proton) and Heroic.
 
 If your game is somewhere else, press "Add Game Folder" and choose it. You can choose the game
-folder, one of its `_forever_`, `_classic_era_` or `_anniversary_` folders, or the
-`Interface/AddOns` folder.
+folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the
+`Interface/AddOns` folder. PTR and beta folders are not supported.
 
 ## Voice packs
 
@@ -66,6 +66,13 @@ which the index names by hash and the Manager fetches from the channel's `blobs/
 team named a donation page shows Donate, which opens it in the browser; the Manager opens only the
 page the signed index lists for that pack. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
+
+A game is offered only the packs made for it, and the Manager refuses to install any other there. A
+pack's entry in `index-v2.json`, and in the community registry, may name its games in `clients`: a list
+of `forever`, `classic_era`, `anniversary` and `retail`. An entry with no `clients` is made for Forever,
+Classic Era and Anniversary, so a Retail install is offered a pack only when its list names `retail`. A
+name the Manager does not know is ignored, and an entry whose `clients` is empty or is not a list of
+names is dropped. Managers from before `clients` ignore it, and `index.json` is read without it.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then
 each team, official teams first. The choice is kept per language. All packs sit in one list, each

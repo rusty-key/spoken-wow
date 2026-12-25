@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SECTIONS, type Product, type ProductStatus } from '@shared/types'
+import { supportsGame } from '@shared/clients'
 import { isChannelRelease } from '@shared/channel'
 import { BASE_LANGUAGE, LANGUAGES } from '@shared/products'
 import { api } from '../api'
@@ -31,7 +32,9 @@ export function VoicePacksPage(): ReactNode {
   const pre = state.settings.includePrereleases
 
   const voices = useMemo(() => state.products.filter((p) => p.kind === 'voices'), [state.products])
-  const releasedVoices = useMemo(() => voices.filter((p) => releasesFor(state.catalog, p.id, pre).length > 0), [voices, state.catalog, pre])
+  const releasedAnywhere = useMemo(() => voices.filter((p) => releasesFor(state.catalog, p.id, pre).length > 0), [voices, state.catalog, pre])
+  const flavor = game?.flavor
+  const releasedVoices = useMemo(() => releasedAnywhere.filter((p) => !!flavor && supportsGame(p, flavor)), [releasedAnywhere, flavor])
   const withRelease = useMemo(() => new Set(releasedVoices.map((p) => p.lang)), [releasedVoices])
   const gameStatuses = game ? state.statuses[game.id] : undefined
   // Installed packs with no release, a delisted team's among them: shown so they can be removed.
@@ -49,7 +52,9 @@ export function VoicePacksPage(): ReactNode {
 
   if (!game) return <NoGame />
 
-  const inLang = voices.filter((p) => p.lang === chosen)
+  // Nothing to choose a language for: every released pack is made for other games.
+  const noneForGame = releasedAnywhere.length > 0 && releasedVoices.length === 0 && shelved.length === 0
+  const inLang = voices.filter((p) => p.lang === chosen && supportsGame(p, game.flavor))
   const releasedInLang = releasedVoices.filter((p) => p.lang === chosen)
   const shown = [...releasedInLang, ...shelved.filter((p) => p.lang === chosen)]
   const authors = authorsOf(releasedInLang)
@@ -107,27 +112,29 @@ export function VoicePacksPage(): ReactNode {
       <section className="center scroll">
         <div className="center-inner">
           <h1 className="page-title">{S.voices.title}</h1>
-          <div className="filter-group">
-            <span className="field-label" id="voice-lang">
-              {S.voices.languages}
-            </span>
-            <div className="pills" role="group" aria-labelledby="voice-lang">
-              {chips.map((l) => (
-                <button
-                  key={l.code}
-                  type="button"
-                  className="pill"
-                  aria-pressed={chosen === l.code}
-                  onClick={() => {
-                    setConfirmAll(false)
-                    void actions.setSettings({ voiceLanguage: l.code })
-                  }}
-                >
-                  {l.name}
-                </button>
-              ))}
+          {!noneForGame && (
+            <div className="filter-group">
+              <span className="field-label" id="voice-lang">
+                {S.voices.languages}
+              </span>
+              <div className="pills" role="group" aria-labelledby="voice-lang">
+                {chips.map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    className="pill"
+                    aria-pressed={chosen === l.code}
+                    onClick={() => {
+                      setConfirmAll(false)
+                      void actions.setSettings({ voiceLanguage: l.code })
+                    }}
+                  >
+                    {l.name}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
           {authors.list.length > 1 && (
             <div className="filter-group">
               <span className="field-label" id="voice-author">
@@ -146,7 +153,12 @@ export function VoicePacksPage(): ReactNode {
             </div>
           )}
 
-          {shown.length === 0 ? (
+          {noneForGame ? (
+            <div className="card pad state-box">
+              <h2>{S.voices.noneForGame(game.label)}</h2>
+              <p className="muted">{S.voices.noneForGameText}</p>
+            </div>
+          ) : shown.length === 0 ? (
             <p className="card pad muted">
               {S.common.notReleased}. {S.voices.nothingReleased}
             </p>

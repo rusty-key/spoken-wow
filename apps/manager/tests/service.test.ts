@@ -396,29 +396,42 @@ describe('ManagerService', () => {
   it('never lists or adds a game Spoken does not run on; the install guard still refuses one that slipped in', async () => {
     const { svc, game, sent } = await setup()
     await svc.refreshCatalog(true)
-    const retail = makeGameFolders(tmpDir(), { flavorFolder: '_retail_', product: 'wow' })
-    const added = await svc.addGame(retail)
+    const ptr = makeGameFolders(tmpDir(), { flavorFolder: '_ptr_', product: 'wowt' })
+    const added = await svc.addGame(ptr)
     expect(added.game).toBeUndefined()
-    expect(added.error).toBe('Spoken runs on WoW: Forever, Classic Era and Anniversary. _retail_ is not one of them.')
+    expect(added.error).toBe('Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. _ptr_ is not one of them.')
     expect(svc.games.map((g) => g.id)).toEqual([game.id])
 
     // A second line of defence: a game of another flavor placed in the list is refused by install and uninstall.
-    const odd = { ...game, id: 'oddgame00001', flavor: 'retail' as never, flavorFolder: '_retail_' }
+    const odd = { ...game, id: 'oddgame00001', flavor: 'ptr' as never, flavorFolder: '_ptr_' }
     svc.games.push(odd)
-    const refused = 'Spoken runs on WoW: Forever, Classic Era and Anniversary. _retail_ is not one of them.'
+    const refused = 'Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. _ptr_ is not one of them.'
     expect(await waitFor(sent, svc.install(odd.id, 'spoken'))).toMatchObject({ phase: 'error', message: refused })
     expect(await waitFor(sent, svc.uninstall(odd.id, 'spoken'))).toMatchObject({ phase: 'error', message: refused })
   })
 
-  it('treats Forever, Classic Era and Anniversary as supported', async () => {
+  it('treats Forever, Classic Era, Anniversary and Retail as supported', async () => {
     const { svc } = await setup()
     await svc.refreshCatalog(true)
-    for (const [folder, product] of [['_classic_era_', 'wow_classic_era'], ['_anniversary_', 'wow_anniversary']] as const) {
+    for (const [folder, product] of [['_classic_era_', 'wow_classic_era'], ['_anniversary_', 'wow_anniversary'], ['_retail_', 'wow']] as const) {
       const g = await makeGame(tmpDir(), { flavorFolder: folder, product })
       const res = await svc.addGame(g.root)
       const spoken = (await svc.statuses(res.game!.id)).find((s) => s.productId === 'spoken')!
       expect(spoken.blockedReason).toBeUndefined()
       expect(spoken.state).toBe('not-installed')
     }
+  })
+
+  it('installs, updates and removes Spoken on Retail', async () => {
+    const { svc, sent } = await setup()
+    await svc.refreshCatalog(true)
+    const retail = (await svc.addGame(makeGameFolders(tmpDir(), { flavorFolder: '_retail_', product: 'wow', version: '12.1.7.71586' }))).game!
+    const spoken = async () => (await svc.statuses(retail.id)).find((s) => s.productId === 'spoken')!
+    write(path.join(retail.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.4.0'))
+    expect((await spoken()).state).toBe('update-available')
+    expect((await waitFor(sent, svc.install(retail.id, 'spoken'))).phase).toBe('done')
+    expect(await spoken()).toMatchObject({ state: 'up-to-date', installedVersion: '3.5.0' })
+    expect((await waitFor(sent, svc.uninstall(retail.id, 'spoken'))).phase).toBe('done')
+    expect((await spoken()).state).toBe('not-installed')
   })
 })

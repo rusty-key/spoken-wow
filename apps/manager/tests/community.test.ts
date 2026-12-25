@@ -16,7 +16,7 @@ import { PlainError } from '../src/main/errors'
 import { installProduct, uninstallProduct, type JobContext } from '../src/main/install'
 import { ManagerService } from '../src/main/service'
 import { loadState } from '../src/main/state'
-import { collect, makeGame, rawZip, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer, type ZipEntry } from './helpers'
+import { collect, makeGame, makeGameFolders, rawZip, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer, type ZipEntry } from './helpers'
 
 const URL_OK = 'https://github.com/someone/their-pack/releases/download/v1.0.0/Pack.zip'
 
@@ -98,13 +98,27 @@ describe('validatePack', () => {
     ['a homepage that is not a url', { homepage: 'my page' }],
     ['an empty license', { license: '' }],
     ['a bad date', { addedAt: '18/10/2026' }],
-    ['no date', { addedAt: undefined }]
+    ['no date', { addedAt: undefined }],
+    ['games given as text', { clients: 'retail' }],
+    ['an empty list of games', { clients: [] }],
+    ['games that are not all names', { clients: ['retail', 5] }],
+    ['null games', { clients: null }]
   ]
   for (const [name, patch] of bad) {
     it(`refuses ${name}`, () => {
       expect('reason' in validatePack(pack(patch))).toBe(true)
     })
   }
+
+  it('reads the games a pack is made for, leaving out names it does not know, and adds no list where there is none', () => {
+    const clients = (patch: Record<string, unknown>) => {
+      const res = validatePack(pack(patch))
+      return 'pack' in res ? res.pack.clients : res.reason
+    }
+    expect(clients({})).toBeUndefined()
+    expect(clients({ clients: ['retail', 'forever', 'retail'] })).toEqual(['forever', 'retail'])
+    expect(clients({ clients: ['retail', 'mists'] })).toEqual(['retail'])
+  })
 
   it('refuses things that are not objects', () => {
     for (const v of [null, 5, 'x', [], undefined]) expect('reason' in validatePack(v)).toBe(true)
@@ -473,6 +487,20 @@ describe('community packs through the service', () => {
     expect(status).toMatchObject({ state: 'unknown', installedFolders: [FOLDER] })
     expect((await done(env.sent, env.svc.uninstall(env.game.id, id))).phase).toBe('done')
     expect((await env.svc.statuses(env.game.id)).find((s) => s.productId === id)).toBeUndefined()
+  })
+
+  it('offers a Retail install only the packs that name Retail, and refuses to install the others there', async () => {
+    const env = await serviceEnv()
+    env.setRegistry({ packs: [await env.entry(), await env.entry({ id: 'for-retail', clients: ['retail'] })] })
+    await env.svc.refreshCommunity(true)
+    const retail = (await env.svc.addGame(makeGameFolders(tmpDir(), { flavorFolder: '_retail_', product: 'wow' }))).game!
+    const listed = async (gameId: string) => (await env.svc.statuses(gameId)).map((s) => s.productId).filter((id) => id.startsWith('community/'))
+    expect(await listed(retail.id)).toEqual(['community/for-retail'])
+    expect(await listed(env.game.id)).toEqual([`community/${ID}`])
+
+    expect(await done(env.sent, env.svc.install(retail.id, `community/${ID}`))).toMatchObject({ phase: 'error', message: expect.stringMatching(/not made for WoW: Retail/) })
+    expect(await done(env.sent, env.svc.install(env.game.id, 'community/for-retail'))).toMatchObject({ phase: 'error', message: expect.stringMatching(/not made for WoW: Forever/) })
+    expect(fs.readdirSync(retail.addOnsPath)).toEqual([])
   })
 
   it('reports a bad checksum as an error job and installs nothing', async () => {

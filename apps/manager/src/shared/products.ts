@@ -1,6 +1,7 @@
 // What the manager can install, as a table. The names follow scripts/lib/packs.mjs in the repo:
 // a release tag is `<product id>/v<version>`, English's folders are the plain names and a
 // language's are those plus `_<lang>`. Which of these have a release is the catalog's business.
+import { sharedClients, type PackClients } from './clients'
 import { LANG_CODE, PAGE_AUTHOR, QUESTS_SIDES, SECTIONS, TEAM_SLUG, type ChannelTeam, type PackAuthor, type Product, type QuestsPack, type QuestsSide, type Section, type VoiceLanguage } from './types'
 
 export const BASE_LANGUAGE = 'enUS'
@@ -207,7 +208,7 @@ export function installedVoiceProduct(id: string): Product | null {
 
 /** What products and languages are read from in the channel's index-v2.json. */
 export interface ChannelListing {
-  packs: Record<string, { lang: string; section: Section; pack: QuestsSide | null; team: ChannelTeam | null; authors: readonly string[]; icon?: string; donation?: string }>
+  packs: Record<string, { lang: string; section: Section; pack: QuestsSide | null; team: ChannelTeam | null; authors: readonly string[]; icon?: string; donation?: string } & PackClients>
   languages: Record<string, { name: string; native: string }>
 }
 
@@ -216,11 +217,14 @@ function channelProduct(section: Section, lang: string, slug: string | null, pac
   return { ...voiceProduct(section, lang, pack, folders, slug), team, authors, ...listed }
 }
 
-/** What a pack's entry adds to its product beyond its team: its icon and its team's donation page, where named. */
-type Listed = Pick<Product, 'icon' | 'donation'>
+/** What a pack's entries add to its product beyond its team: its icon, its team's donation page and its games, where named. */
+type Listed = Pick<Product, 'icon' | 'donation' | 'clients'>
 
-function listedOf(entry: { icon?: string; donation?: string } | undefined): Listed {
-  return { ...(entry?.icon ? { icon: entry.icon } : {}), ...(entry?.donation ? { donation: entry.donation } : {}) }
+/** The sides of a quests bundle share their icon and link, so it wears its first folder's; its games are those every folder names. */
+function listedOf(index: ChannelListing, folders: readonly string[]): Listed {
+  const entries = folders.map((f) => index.packs[f])
+  const first = entries[0]
+  return { ...(first?.icon ? { icon: first.icon } : {}), ...(first?.donation ? { donation: first.donation } : {}), ...sharedClients(entries) }
 }
 
 /** The team slug a folder carries after its language; null for a language's plain folder. */
@@ -239,10 +243,9 @@ export function productsFor(index: ChannelListing | null): Product[] {
   const named = new Set(PRODUCTS.flatMap((p) => [...(p.folders ?? []), ...(p.legacy?.folders ?? [])]))
   const out = PRODUCTS.map((p) => {
     const entry = p.kind === 'voices' ? index.packs[p.folders![0]!] : undefined
-    return entry ? { ...p, team: entry.team, authors: entry.authors, ...listedOf(entry) } : p
+    return entry ? { ...p, team: entry.team, authors: entry.authors, ...listedOf(index, p.folders!) } : p
   })
   const groups = new Map<string, { section: Section; lang: string; slug: string | null; team: ChannelTeam | null; authors: readonly string[]; folders: Map<QuestsSide | null, string> }>()
-  const listed = (folder: string | undefined): Listed => listedOf(folder ? index.packs[folder] : undefined)
   for (const [folder, entry] of Object.entries(index.packs)) {
     if (named.has(folder)) continue
     const slug = folderSlug(folder, entry.lang)
@@ -260,13 +263,13 @@ export function productsFor(index: ChannelListing | null): Product[] {
   for (const g of groups.values()) {
     if (g.section !== 'quests') {
       const folders = [...g.folders.values()]
-      add(channelProduct(g.section, g.lang, g.slug, 'all', folders, g.team, g.authors, listed(folders[0])))
+      add(channelProduct(g.section, g.lang, g.slug, 'all', folders, g.team, g.authors, listedOf(index, folders)))
       continue
     }
     const present = QUESTS_SIDES.filter((s) => g.folders.has(s))
-    // The sides share their section's icon and link, so the bundle wears its first side's.
-    if (present.length === QUESTS_SIDES.length) add(channelProduct('quests', g.lang, g.slug, 'all', present.map((s) => g.folders.get(s)!), g.team, g.authors, listed(g.folders.get(present[0]!))))
-    for (const side of present) add(channelProduct('quests', g.lang, g.slug, side, [g.folders.get(side)!], g.team, g.authors, listed(g.folders.get(side))))
+    const sides = present.map((s) => g.folders.get(s)!)
+    if (present.length === QUESTS_SIDES.length) add(channelProduct('quests', g.lang, g.slug, 'all', sides, g.team, g.authors, listedOf(index, sides)))
+    present.forEach((side, i) => add(channelProduct('quests', g.lang, g.slug, side, [sides[i]!], g.team, g.authors, listedOf(index, [sides[i]!]))))
   }
   return out
 }

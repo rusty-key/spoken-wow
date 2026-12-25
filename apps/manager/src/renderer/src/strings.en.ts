@@ -61,7 +61,7 @@ export const S_EN = {
   empty: {
     title: 'No Game for Spoken Found',
     text: (platform: Platform) =>
-      `Spoken runs on WoW: Forever, Classic Era and Anniversary. Add the folder your game is installed in: ${gameFolderExample(platform)}, a ${FLAVOR_FOLDER_LIST} folder, or an AddOns folder.`,
+      `Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. Add the folder your game is installed in: ${gameFolderExample(platform)}, a ${FLAVOR_FOLDER_LIST} folder, or an AddOns folder.`,
     add: 'Add Game Folder',
     scan: 'Scan Again',
     scanning: 'Looking'
@@ -163,6 +163,8 @@ export const S_EN = {
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
     nothingReleased: 'No voice packs have been released yet.',
+    noneForGame: (game: string) => `No voice packs for ${game} yet.`,
+    noneForGameText: 'The released voice packs are made for other versions of the game.',
     whatsNew: "What's New",
     /** An update's voiced lines, against what is installed. */
     lines: {
@@ -193,6 +195,7 @@ export const S_EN = {
     noMatch: 'No pack matches these filters.',
     clear: 'Clear Filters',
     emptyTitle: 'No community packs yet.',
+    noneForGame: (game: string) => `No community packs for ${game} yet.`,
     emptyText: 'Be the first.',
     offline: "Can't reach spoken.quest. Showing the last list we had.",
     errorTitle: "Can't load the list of community packs.",
