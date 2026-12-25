@@ -1,4 +1,5 @@
-// A TrinityCore world DB + the client's map tables + the quests corpus -> addons/Spoken_Readables/Data/Places.lua.
+// book_page + a TrinityCore world DB + the client's map tables + the quests corpus ->
+// addons/Spoken_Readables/Data/Places.lua and pipelines/readables/placements.json.
 //
 // Where each readable is, for Azeroth's Compendium: those standing in the world (a plaque, a
 // book on a shelf) in the zones their objects are spawned in, and those carried (a letter, a
@@ -21,6 +22,11 @@
 // under the dungeon's card as the Quests tab files that dungeon's quests, by the same maps
 // (Spoken's Data/Dungeons.lua names them).
 //
+// The books are the corpus's, from Postgres, in any language: a minted book or one with no English
+// page is placed from the item or object a player read it from. Places.lua holds the books
+// Books.lua has, those with an English page; placements.json holds every book's place, for the
+// voice pack of a book with none.
+//
 // Committed, as Books.lua is: the addon builds on a clone with no database.
 
 import { execFileSync } from "node:child_process";
@@ -30,17 +36,22 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 import mysql from "mysql2/promise";
+import pg from "pg";
 
 import { instanceZones, loadDungeons } from "../../lib/dungeons.mjs";
 import { loadEnv } from "../../lib/env.mjs";
 import { FOREVER_BUILD, wagoTable } from "../../lib/wago.mjs";
 import { areaReader } from "./lib/area.mjs";
-import { compareIds, luaId, luaTableId, readableLua } from "./lib/lua.mjs";
-import { cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, typeOf } from "./lib/places.mjs";
+import { corpusSql } from "./lib/corpus.mjs";
+import { booksOf, compareIds, luaId, luaTableId } from "./lib/lua.mjs";
+import {
+  bookOwners, cannotBeHad, foreverQuests, isTemplateCopy, placeBook, placeLua, typeOf, unplacedPlace,
+} from "./lib/places.mjs";
+import { PLACEMENTS, placementsJson } from "./lib/placements.mjs";
+import { spokenText } from "./lib/text.mjs";
 
 await loadEnv("readables");
 
-const BOOKS = fileURLToPath(new URL("../../../addons/Spoken_Readables/Data/Books.lua", import.meta.url));
 const OUT = fileURLToPath(new URL("../../../addons/Spoken_Readables/Data/Places.lua", import.meta.url));
 const CORPUS = fileURLToPath(new URL("../../quests/corpus/corpus.json.gz", import.meta.url));
 // Forever's client, not Era's: Era's 1.15.9 also carries Season of Discovery and anniversary
@@ -57,9 +68,6 @@ const INSTANCE_ZONE = instanceZones();
 // A map under `instances` too (the Excavation Site) is its zone's, as the quests' exporter files it.
 const { dungeons: ALL_DUNGEONS, instances: NOT_DUNGEONS } = loadDungeons();
 const DUNGEONS = Object.fromEntries(Object.entries(ALL_DUNGEONS).filter(([map]) => !NOT_DUNGEONS[map]));
-// A spawn inside a dungeon is placed at -map until the file is written, so a readable's zones
-// still say which of them it is had in only from inside one.
-const placeOf = (z) => (z < 0 ? INSTANCE_ZONE[-z] : z);
 // Text objects the server has and never spawns, placed by hand: the nameplates in Blackrock
 // Depths' Dark Keeper vault.
 const UNSPAWNED = { "Dark Keeper Nameplate": 230 };
@@ -132,8 +140,22 @@ function table(name) {
 
 // ---------------------------------------------------------------- the readables
 
-const booksLua = await readFile(BOOKS, "utf8");
-const { books, pageBook, pageText, itemBook: ownerBook } = readableLua(booksLua);
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set -- the readables corpus lives in Postgres");
+const corpus = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+let rows;
+try {
+  ({ rows } = await corpus.query(corpusSql(undefined, { anyLanguage: true })));
+} finally {
+  await corpus.end();
+}
+// Typed by the words as Books.lua writes them, so a picture's markup is no words.
+const books = booksOf(rows.map((row) => ({ ...row, pageId: luaTableId(row.pageId), bookId: luaTableId(row.bookId),
+  text: spokenText(row.text ?? "") })));
+const textsOf = (book) => book.rows.map((row) => row.text);
+// A page in an item's PageID or a text object's data: only an extracted page has a number there.
+const pageBook = new Map();
+for (const [id, book] of books) for (const { pageId } of book.rows) if (typeof pageId === "number") pageBook.set(pageId, id);
+const minted = [...books].filter(([id]) => typeof id === "string").map(([id, book]) => [id, bookOwners(book.rows)]);
 
 // ---------------------------------------------------------------- where on the map
 
@@ -239,18 +261,23 @@ async function spawnZones(spawnTable, ids) {
 try {
   // Standing in the world: text objects, and goobers that open a page when used, whose page is a
   // readable's.
+  const stand = (book, zones) => {
+    kind.set(book, "world");
+    if (!where.has(book)) where.set(book, new Set());
+    for (const z of zones) where.get(book).add(z);
+  };
   const texts = (await q("SELECT entry, name, IF(type = 9, Data0, Data7) AS page FROM gameobject_template WHERE type = 9 OR (type = 10 AND Data7 > 0)"))
     .filter((r) => pageBook.has(Number(r.page)) && !NOT_PLACING.has(Number(r.entry)));
   const textZones = await spawnZones("gameobject", texts.map((r) => Number(r.entry)));
   for (const r of texts) {
-    const book = pageBook.get(Number(r.page));
     let zones = textZones.get(Number(r.entry));
     if (!zones && UNSPAWNED[r.name]) zones = new Set([-UNSPAWNED[r.name]]);
-    if (!zones) continue;
-    kind.set(book, "world");
-    if (!where.has(book)) where.set(book, new Set());
-    for (const z of zones) where.get(book).add(z);
+    if (zones) stand(pageBook.get(Number(r.page)), zones);
   }
+  // A minted book read from an object stands where that object does.
+  const mintedObjects = minted.flatMap(([id, owners]) => [...owners.objects].map((entry) => [entry, id]));
+  const mintedZones = await spawnZones("gameobject", mintedObjects.map(([entry]) => entry));
+  for (const [entry, book] of mintedObjects) if (mintedZones.has(entry)) stand(book, mintedZones.get(entry));
 
   // Carried: the items whose first page is a readable's.
   const itemBook = new Map();
@@ -264,7 +291,7 @@ try {
     if (pageBook.has(page)) carry(Number(r.ID), pageBook.get(page));
   }
   // A minted book's pages are in no PageID: the corpus records the item a player read it from.
-  for (const [item, book] of ownerBook) if (typeof book === "string" && !itemBook.has(item)) carry(item, book);
+  for (const [id, owners] of minted) for (const item of owners.items) if (!itemBook.has(item)) carry(item, id);
   for (const book of new Set(itemBook.values())) if (!kind.has(book)) kind.set(book, "carried");
   const items = [...itemBook.keys()];
 
@@ -402,36 +429,36 @@ try {
 
 // ---------------------------------------------------------------- the file
 
-const gone = (id, book) => cannotBeHad(book.title, book.pages.map((page) => pageText.get(page) ?? ""), id);
-
 const lines = [];
-const counts = { world: 0, carried: 0, wide: 0, event: 0, nowhere: 0, gone: 0, types: {}, inDungeon: 0, dungeons: new Map() };
+const placements = new Map();
+const counts = { world: 0, carried: 0, wide: 0, event: 0, unplaced: 0, nowhere: 0, gone: 0, types: {}, inDungeon: 0, dungeons: new Map() };
 for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
-  if (gone(id, book)) { counts.gone++; continue; }
+  if (cannotBeHad(book.title, textsOf(book), id)) { counts.gone++; continue; }
   const k = kind.get(id);
-  if (!k) { counts.nowhere++; continue; }
-  const spots = new Set(k === "world" ? where.get(id) : sources.get(id));
-  if (!spots.size) for (const zone of ZONES_BY_HAND[id] ?? []) spots.add(zone);
-  const zones = new Set([...spots].map(placeOf));
-  const dungeons = dungeonsOf(spots, INSTANCE_ZONE);
-  const wide = zones.size > WIDE;
-  counts[k]++;
-  if (wide) counts.wide++;
-  const type = TYPE_BY_HAND[id] ?? typeOf({ title: book.title, world: k === "world", texts: book.pages.map((page) => pageText.get(page) ?? ""),
-    icons: (bookItems.get(id) ?? []).map((item) => itemIcon.get(item) ?? "") });
-  counts.types[type] = (counts.types[type] ?? 0) + 1;
-  const parts = [`kind = "${k}"`, `type = "${type}"`];
-  if (EVENTS.has(id)) { parts.push(`event = "${EVENTS.get(id)}"`); counts.event++; }
-  if (wide) parts.push("wide = true");
-  else if (zones.size) {
-    parts.push(`zones = { ${[...zones].sort((a, b) => a - b).join(", ")} }`);
-    if (dungeons.length) {
-      parts.push(`dungeons = { ${dungeons.join(", ")} }`);
-      counts.inDungeon++;
-      for (const d of dungeons) counts.dungeons.set(d, (counts.dungeons.get(d) ?? 0) + 1);
-    }
+  let place;
+  if (k) {
+    const spots = new Set(k === "world" ? where.get(id) : sources.get(id));
+    if (!spots.size) for (const zone of ZONES_BY_HAND[id] ?? []) spots.add(zone);
+    const type = TYPE_BY_HAND[id] ?? typeOf({ title: book.title, world: k === "world", texts: textsOf(book),
+      icons: (bookItems.get(id) ?? []).map((item) => itemIcon.get(item) ?? "") });
+    place = placeBook({ kind: k, type, event: EVENTS.get(id), spots }, INSTANCE_ZONE, WIDE);
+    counts[k]++;
+  } else if (typeof id === "string") {
+    place = unplacedPlace({ title: book.title, texts: textsOf(book) });
+    counts.unplaced++;
+  } else {
+    counts.nowhere++;
+    continue;
   }
-  lines.push(`\t\t[${luaId(id)}] = { ${parts.join(", ")} },`);
+  counts.types[place.type] = (counts.types[place.type] ?? 0) + 1;
+  if (place.event) counts.event++;
+  if (place.wide) counts.wide++;
+  if (place.dungeons) {
+    counts.inDungeon++;
+    for (const d of place.dungeons) counts.dungeons.set(d, (counts.dungeons.get(d) ?? 0) + 1);
+  }
+  placements.set(id, place);
+  if (book.rows.some((row) => row.lang === "enUS")) lines.push(`\t\t[${luaId(id)}] = ${placeLua(place)},`);
 }
 
 const out = `-- AUTO-GENERATED by pipelines/readables/tools/places.mjs. Do not edit by hand.
@@ -444,7 +471,8 @@ const out = `-- AUTO-GENERATED by pipelines/readables/tools/places.mjs. Do not e
 -- for each event, rather than its zones. Zones are uiMapIDs.
 -- \`dungeons\` are the instance maps of the dungeons and raids a readable is had in from inside
 -- alone, in a zone it is had nowhere else in; Spoken's Data/Dungeons.lua names each, with the zone
--- its entrance is in. Regenerate with:  make readables-places
+-- its entrance is in. A readable a player has read whose origin nothing gives has no \`kind\` and no
+-- zones. Regenerate with:  make readables-places
 --
 -- A global rather than a private namespace, as Books.lua is: a data file cannot reach into the
 -- addon's environment.
@@ -459,10 +487,11 @@ ${lines.join("\n")}
 `;
 await mkdir(dirname(OUT), { recursive: true });
 await writeFile(OUT, out);
+await writeFile(PLACEMENTS, placementsJson(placements));
 console.log(`${counts.world} in the world, ${counts.carried} carried (${counts.wide} across Azeroth, ${counts.event} at events), ` +
-  `${counts.nowhere} with no place, ${counts.gone} that cannot be had`);
+  `${counts.unplaced} read by players from nowhere known, ${counts.nowhere} with no place, ${counts.gone} that cannot be had`);
 console.log(`${counts.inDungeon} in dungeons: ` + [...counts.dungeons].sort((a, b) => a[0] - b[0])
   .map(([d, n]) => `${n} in ${DUNGEONS[d].name}`).join(", "));
 console.log(Object.entries(counts.types).map(([t, n]) => `${n} ${t}`).join(", "));
 console.log(`${notForever.size} quests left out as not Forever's: ${[...notForever].sort((a, b) => a - b).join(", ")}`);
-console.log(`wrote ${OUT}`);
+console.log(`wrote ${OUT} and ${PLACEMENTS}`);

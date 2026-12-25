@@ -1,6 +1,8 @@
 // The rules places.mjs applies to what it reads, kept apart from the database so they can be
 // tested.
 
+import { namesOneBook } from "./owners.mjs";
+
 // A creature template that copies another for a difficulty or a test, as Alterac Valley's
 // "Alliance Sentinel (1)" and "Commander Dardosh <old> (1)" do. Named as a source, it showed on a
 // page as "Dropped by Alliance Sentinel (1)".
@@ -89,4 +91,50 @@ export function dungeonsOf(spots, entrance) {
 // shows live, Stormwind Library (579) and the Fishing Flier's (8228, 8229) among them.
 export function foreverQuests(corpusLines, questV2) {
   return new Set([...corpusLines.map((line) => Number(line.questId)), ...questV2.map((row) => Number(row.ID))].filter(Boolean));
+}
+
+// A book's owners, its way into the world database where its pages are in no item's PageID, as a
+// minted book's are: its items and objects, the letter copy left out, as Books.lua's owners leave it.
+export function bookOwners(rows) {
+  const owners = { items: new Set(), objects: new Set() };
+  for (const row of rows) {
+    const into = row.ownerKind === "object" ? owners.objects : row.ownerKind === "item" ? owners.items : null;
+    for (const id of row.ownerIds ?? []) if (into && namesOneBook(row.ownerKind, id)) into.add(id);
+  }
+  return owners;
+}
+
+// A readable's place, in Places.lua's shape, from where it stands or is had: `spots` are uiMapIDs,
+// and -map for a spawn inside a dungeon, which `entrance` gives the zone of. Had in more than
+// `wide` zones, it is "found across Azeroth" rather than listed under each.
+export function placeBook({ kind, type, event, spots }, entrance, wide) {
+  const zones = new Set([...spots].map((spot) => (spot < 0 ? entrance[-spot] : spot)));
+  const place = { kind, type };
+  if (event) place.event = event;
+  if (zones.size > wide) {
+    place.wide = true;
+  } else if (zones.size) {
+    place.zones = [...zones].sort((a, b) => a - b);
+    const dungeons = dungeonsOf(spots, entrance);
+    if (dungeons.length) place.dungeons = dungeons;
+  }
+  return place;
+}
+
+// A readable a player has read whose origin nothing in the world database gives, as most minted
+// ones are: it is had somewhere, so the Compendium lists it where the origin is not known rather
+// than leaving it out as it leaves out one nobody can have.
+export function unplacedPlace({ title, texts }) {
+  return { type: typeOf({ title, texts }) };
+}
+
+export function placeLua(place) {
+  const parts = [];
+  if (place.kind) parts.push(`kind = "${place.kind}"`);
+  parts.push(`type = "${place.type}"`);
+  if (place.event) parts.push(`event = "${place.event}"`);
+  if (place.wide) parts.push("wide = true");
+  if (place.zones) parts.push(`zones = { ${place.zones.join(", ")} }`);
+  if (place.dungeons) parts.push(`dungeons = { ${place.dungeons.join(", ")} }`);
+  return `{ ${parts.join(", ")} }`;
 }

@@ -11,7 +11,7 @@ import { DEFAULT_GAME } from "../../../lib/games.mjs";
 import { quote } from "../../../lib/lua-text.mjs";
 import { pageChecksum } from "./naming.mjs";
 import { namesOneBook } from "./owners.mjs";
-import { cannotBeHad } from "./places.mjs";
+import { cannotBeHad, placeLua, unplacedPlace } from "./places.mjs";
 import { spokenText } from "./text.mjs";
 
 export { quote };
@@ -39,33 +39,9 @@ export function luaTableId(id) {
   return /^\d+$/.test(value) ? Number(value) : value;
 }
 
-const LUA_STRING = String.raw`"((?:[^"\\]|\\.)*)"`;
-const LUA_ID = String.raw`(?:\d+|"(?:[^"\\]|\\.)*")`;
-const parseLuaId = (id) => id.startsWith('"') ? id.slice(1, -1) : Number(id);
-const parseLuaIds = (text) => [...text.matchAll(new RegExp(LUA_ID, "g"))].map(([id]) => parseLuaId(id));
-
-/** Parse the Books.lua sections consumed by the Places generator: books, pages and item owners. */
-export function readableLua(source) {
-  const bookPart = source.slice(source.indexOf("\tbooks = {"));
-  const books = new Map();
-  for (const m of bookPart.matchAll(new RegExp(`\\[(${LUA_ID})\\] = \\{ title = ${LUA_STRING}, pages = \\{ ([^}]*) \\}`, "g"))) {
-    books.set(parseLuaId(m[1]), { title: m[2], pages: parseLuaIds(m[3]) });
-  }
-  if (books.size === 0) throw new Error("no books found");
-  const pageBook = new Map();
-  for (const [id, book] of books) for (const page of book.pages) pageBook.set(page, id);
-  const pageText = new Map();
-  const pagePart = source.slice(source.indexOf("\tpages = {"), source.indexOf("\tbooks = {"));
-  for (const m of pagePart.matchAll(new RegExp(`\\[(${LUA_ID})\\] = \\{ book = ${LUA_ID}, number = \\d+, text = ${LUA_STRING}`, "g"))) {
-    pageText.set(parseLuaId(m[1]), m[2]);
-  }
-  const itemBook = new Map();
-  const itemPart = source.slice(source.indexOf("\towners = {"));
-  const items = itemPart.slice(itemPart.indexOf("\t\titem = {"), itemPart.indexOf("\t\t},"));
-  for (const m of items.matchAll(new RegExp(`\\[(\\d+)\\] = (${LUA_ID}),`, "g"))) {
-    itemBook.set(Number(m[1]), parseLuaId(m[2]));
-  }
-  return { books, pageBook, pageText, itemBook };
+export function bookIdsIn(source) {
+  const books = source.slice(source.indexOf("\tbooks = {"));
+  return new Set([...books.matchAll(/^\t\t\[(\d+|"[^"]*")\] = \{ title = /gm)].map(([, id]) => luaTableId(id.replace(/^"|"$/g, ""))));
 }
 
 export function compareIds(a, b) {
@@ -163,8 +139,9 @@ export function canBeHad(entries, game = DEFAULT_GAME) {
  * book is left out, as `loose` leaves out a shared checksum, and so is the letter copy.
  *
  * @param entries corpus rows with ownerKind ("item", "object" or null) and ownerIds
+ * @param tab the indent the table is written at
  */
-export function ownersLua(entries) {
+export function ownersLua(entries, tab = "\t") {
   const owners = { item: new Map(), object: new Map() };
   for (const entry of entries) {
     const byId = owners[entry.ownerKind];
@@ -174,15 +151,51 @@ export function ownersLua(entries) {
       byId.set(id, byId.has(id) && byId.get(id) !== entry.bookId ? null : entry.bookId);
     }
   }
-  const lines = ["\towners = {"];
+  const lines = [`${tab}owners = {`];
   for (const kind of ["item", "object"]) {
-    lines.push(`\t\t${kind} = {`);
+    lines.push(`${tab}\t${kind} = {`);
     for (const [id, bookId] of [...owners[kind].entries()].sort(([a], [b]) => compareIds(a, b))) {
-      if (bookId !== null) lines.push(`\t\t\t[${id}] = ${luaId(bookId)},`);
+      if (bookId !== null) lines.push(`${tab}\t\t[${id}] = ${luaId(bookId)},`);
     }
-    lines.push("\t\t},");
+    lines.push(`${tab}\t},`);
   }
-  lines.push("\t},");
+  lines.push(`${tab}},`);
+  return lines;
+}
+
+/**
+ * The rows of the books someone can have, by book and page number: sorted throughout, so
+ * re-exporting an unchanged corpus produces an identical file and a diff shows only what moved.
+ */
+function sortedRows(entries, game) {
+  return canBeHad(entries, game).sort((a, b) => compareIds(a.bookId, b.bookId) || a.pageNumber - b.pageNumber);
+}
+
+/**
+ * Corpus rows by book, in their order. A book's title is its first row's: the owner's name for a
+ * minted book, else its first page's.
+ */
+export function booksOf(rows) {
+  const books = new Map();
+  for (const row of rows) {
+    if (!books.has(row.bookId)) books.set(row.bookId, { title: row.bookTitle ?? row.title ?? "", rows: [] });
+    books.get(row.bookId).rows.push(row);
+  }
+  return books;
+}
+
+/** `pages`, `books` and `owners`, at `tab`, as Books.lua writes them. */
+function corpusTablesLua(sorted, books, tab) {
+  const lines = [`${tab}pages = {`];
+  for (const entry of [...sorted].sort((a, b) => compareIds(a.pageId, b.pageId))) {
+    lines.push(`${tab}\t[${luaId(entry.pageId)}] = { book = ${luaId(entry.bookId)}, number = ${entry.pageNumber}, text = ${quote(spokenText(entry.text))} },`);
+  }
+  lines.push(`${tab}},`, "", `${tab}books = {`);
+  for (const bookId of [...books.keys()].sort(compareIds)) {
+    const book = books.get(bookId);
+    lines.push(`${tab}\t[${luaId(bookId)}] = { title = ${quote(book.title)}, pages = { ${book.rows.map((row) => luaId(row.pageId)).join(", ")} } },`);
+  }
+  lines.push(`${tab}},`, "", ...ownersLua(sorted, tab));
   return lines;
 }
 
@@ -191,29 +204,40 @@ export function ownersLua(entries) {
  *   optionally bookTitle, ownerKind and ownerIds
  */
 export function booksLua(entries) {
-  // Sorted throughout, so re-exporting an unchanged corpus produces an identical file and a
-  // diff shows only what actually moved.
-  const sorted = canBeHad(entries).sort((a, b) => compareIds(a.bookId, b.bookId) || a.pageNumber - b.pageNumber);
+  const sorted = sortedRows(entries);
+  return [HEADER, "SpokenReadablesData = {", "\tversion = 1,", "", ...indexLua(pageIndex(sorted)), "",
+    ...corpusTablesLua(sorted, booksOf(sorted), "\t"), "}", ""].join("\n");
+}
 
-  const books = new Map();
-  for (const entry of sorted) {
-    if (!books.has(entry.bookId)) books.set(entry.bookId, { title: entry.bookTitle ?? entry.title, pages: [] });
-    books.get(entry.bookId).pages.push(entry.pageId);
-  }
-
-  const lines = [HEADER, "SpokenReadablesData = {", "\tversion = 1,", "", ...indexLua(pageIndex(sorted))];
-
-  lines.push("", "\tpages = {");
-  for (const entry of [...sorted].sort((a, b) => compareIds(a.pageId, b.pageId))) {
-    lines.push(`\t\t[${luaId(entry.pageId)}] = { book = ${luaId(entry.bookId)}, number = ${entry.pageNumber}, text = ${quote(spokenText(entry.text))} },`);
-  }
-
-  lines.push("\t},", "", "\tbooks = {");
+/**
+ * A voice pack's content (docs/contributors/CONTENT-PACKS.md): the books of `entries`, in the
+ * shapes Books.lua and Places.lua give them, which Spoken adds where the pack's language is the
+ * Text Language. Empty where none of them can be had.
+ *
+ * @param lang the pack's language
+ * @param entries corpus rows as booksLua takes them, in that language
+ * @param placements book id -> its place as places.mjs wrote it; a book it has not placed yet is
+ *   listed where its origin is not known
+ * @param game the pack's game, as canBeHad takes it
+ */
+export function packContentLua(lang, entries, placements, game = DEFAULT_GAME) {
+  const sorted = sortedRows(entries, game);
+  if (sorted.length === 0) return [];
+  const books = booksOf(sorted);
+  const lines = [
+    "SpokenPackContent = SpokenPackContent or {}",
+    "table.insert(SpokenPackContent, {",
+    `\taddon = ADDON_NAME, language = ${quote(lang)}, section = "readables",`,
+    "\tdata = {",
+    ...corpusTablesLua(sorted, books, "\t\t"),
+    "",
+    "\t\tplaces = {",
+  ];
   for (const bookId of [...books.keys()].sort(compareIds)) {
     const book = books.get(bookId);
-    lines.push(`\t\t[${luaId(bookId)}] = { title = ${quote(book.title)}, pages = { ${book.pages.map(luaId).join(", ")} } },`);
+    const place = placements.get(bookId) ?? unplacedPlace({ title: book.title, texts: book.rows.map((row) => spokenText(row.text ?? "")) });
+    lines.push(`\t\t\t[${luaId(bookId)}] = ${placeLua(place)},`);
   }
-
-  lines.push("\t},", "", ...ownersLua(sorted), "}", "");
-  return lines.join("\n");
+  lines.push("\t\t},", "\t},", "})");
+  return lines;
 }

@@ -325,6 +325,12 @@ function SpokenReadables:Data()
 	return _G.SpokenReadablesData
 end
 
+--- A voice pack added to the data: what was built from it is built again.
+function SpokenReadables:OnContentAdded()
+	self.tokenPages, self.itemForBook = nil, nil
+	if self.ForgetCompendiumIndex then self:ForgetCompendiumIndex() end
+end
+
 --- The id of the book titled `title` (case and outer spaces aside) in the corpus or a pack of the
 --- client's language, for another addon's library (Spoken:FindBook). Where several share the
 --- title, the one whose first page is `firstPage`; else the lowest id, numbers before minted ids.
