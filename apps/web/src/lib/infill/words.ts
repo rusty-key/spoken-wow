@@ -24,6 +24,8 @@ export type Placeholder = {
   kind: Kind;
   /** As the line writes it, token and punctuation: "$c,". */
   written: string;
+  /** The first word replaced, where that is not `word`. */
+  from?: number;
 };
 
 /** Words `from` up to `to` of the take become `words`. */
@@ -72,25 +74,36 @@ function placedIn(line: string, shown: string, playerGender: "m" | "f" | null): 
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
+/**
+ * The placeholders of a phrase said for a class and no race. A race right before the class goes with
+ * it, "Greetings, warrior."; any other stays the word the take says.
+ */
+export function classAlone(placeholders: readonly Placeholder[]): Placeholder[] {
+  const races = new Set(placeholders.filter(({ kind }) => kind === "race").map(({ word }) => word));
+  return placeholders
+    .filter(({ kind }) => kind === "class")
+    .map((placeholder) => (races.has(placeholder.word - 1) ? { ...placeholder, from: placeholder.word - 1 } : placeholder));
+}
+
 /** The take's words replaced for `reader`, in order. Null when a placeholder has no value. */
 export function editsFor(shown: string, placeholders: readonly Placeholder[], reader: Reader): Edit[] | null {
   const said = wordsOf(shown);
   const edits: Edit[] = [];
-  for (const { word, kind, written } of placeholders) {
+  for (const { word, kind, written, from = word } of placeholders) {
     const value = reader[kind];
     if (!value) return null;
     const words = written
       .replace(TOKEN, (token) => (token === token.toUpperCase() ? value.split(" ").map(capital).join(" ") : value))
       .split(" ");
     // "a adventurer" is how some takes were sent, and "an orc" needs the article said again.
-    const before = word > 0 ? said[word - 1] : "";
+    const before = from > 0 ? said[from - 1] : "";
     const article = /^(\W*)(an?)$/i.exec(before);
     const wanted = /^[aeiou]/i.test(value) ? "an" : "a";
     if (article && article[2].toLowerCase() !== wanted) {
       const corrected = /^A/.test(article[2]) ? capital(wanted) : wanted;
-      edits.push({ from: word - 1, to: word + 1, words: [article[1] + corrected, ...words] });
+      edits.push({ from: from - 1, to: word + 1, words: [article[1] + corrected, ...words] });
     } else {
-      edits.push({ from: word, to: word + 1, words });
+      edits.push({ from, to: word + 1, words });
     }
   }
   return edits;

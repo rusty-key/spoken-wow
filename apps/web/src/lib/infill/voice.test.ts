@@ -112,6 +112,19 @@ it("says a race and class that follow each other in one request", async () => {
   expect(answer).toMatchObject({ ok: true, made: { flag: null, spans: [{ from: 4, to: 6, words: "orc warrior," }] } });
 });
 
+it("cuts the race out with the class where only the class is said", async () => {
+  const both = {
+    ...take,
+    line: { ...take.line, originalText: "Go now. Bring me $r $c, and hurry to the mill." },
+    shown: "Go now. Bring me traveler adventurer, and hurry to the mill.",
+  } as InfillTake;
+  const answer = await makeVariant(both, await phraseOf(both), { race: null, class: "warrior" }, options);
+  expect(sent.map(({ transcript }) => transcript)).toEqual(["Bring me warrior, and hurry to the mill."]);
+  expect(answer).toMatchObject({ ok: true, made: { flag: null, spans: [{ from: 4, to: 6, words: "warrior," }] } });
+  const { start } = (answer as Extract<typeof answer, { ok: true }>).made.spans[0];
+  expect(start).toBeLessThan(both.wordTimes![4]);
+});
+
 it("flags a word that is missing, too long, or could not be checked", async () => {
   const phrase = await phraseOf(take);
   const flagOf = async () => {

@@ -1151,8 +1151,8 @@ take than the live one is shown as outdated.
 **The run** at the top of the page makes them in bulk, for the packs. Nothing reads its variants yet.
 
 1. *Measure* cuts every line around its words, at the nearest pauses, so only that phrase is stored
-   once per race and class. It spends nothing, and shows what the variants would cost and how much
-   the packs would grow. Growth past 20% is flagged.
+   once per race or class. A phrase with both is said for the class alone. It spends nothing, and
+   shows what the variants would cost and how much the packs would grow. Growth past 20% is flagged.
 2. *Make a trial* says 20 lines, spread over the voices. *Generate all* says the rest. Both spend the
    fish.audio credit of the admin who presses them, and their other fish.audio lines go first.
 3. A variant whose length is off, or whose transcript lacks the race or class, is flagged. *Approve

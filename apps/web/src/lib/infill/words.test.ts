@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { editsFor, joinAdjacent, kindsIn, placeholdersOf, spanOf, transcriptWith, type Reader } from "./words";
+import { classAlone, editsFor, joinAdjacent, kindsIn, placeholdersOf, spanOf, transcriptWith, type Reader } from "./words";
 
 const reader = { race: "orc", class: "mage" };
 
@@ -60,6 +60,16 @@ describe("the new words", () => {
     const edits = editsFor(shown, placeholdersOf("A $r, a $c.", shown, null)!, { race: "troll", class: "hunter" })!;
     expect(transcriptWith(shown, edits, 1)).toBe("A traveler, a hunter.");
     expect(transcriptWith(shown, edits)).toBe("A troll, a hunter.");
+  });
+
+  it("says the class alone, in place of a race right before it", () => {
+    const alone = (original: string, shown: string) => {
+      const placeholders = classAlone(placeholdersOf(original, shown, null)!);
+      return transcriptWith(shown, editsFor(shown, placeholders, { race: null, class: "warrior" })!);
+    };
+    expect(alone("Greetings, $r $c.", "Greetings, traveler adventurer.")).toBe("Greetings, warrior.");
+    expect(alone("You, an $r $c?", "You, an traveler adventurer?")).toBe("You, a warrior?");
+    expect(alone("A $c sought you, young $r.", "A adventurer sought you, young traveler.")).toBe("A warrior sought you, young traveler.");
   });
 
   it("needs a value for every placeholder", () => {
