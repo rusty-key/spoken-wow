@@ -104,8 +104,24 @@ export function buildFilterOf(value: unknown): string | undefined {
   return typeof value === "string" && /^\d{1,10}$/.test(value) ? value : undefined;
 }
 
-export function matchesBuild(client: ClientSummary, build: string | undefined): boolean {
-  return build === undefined || client.buildNumber === build;
+/** The first sender's client first. */
+export function clientsOf(row: { build: string; otherBuilds: readonly string[] }): ClientSummary[] {
+  return [row.build, ...row.otherBuilds].map(clientOf);
+}
+
+export function sentFrom(clients: readonly ClientSummary[], filter: ClientFilter): boolean {
+  return matchesClients(clients.map((client) => client.family), filter);
+}
+
+export function matchesBuild(clients: readonly ClientSummary[], build: string | undefined): boolean {
+  return build === undefined || clients.some((client) => client.buildNumber === build);
+}
+
+/** With the build only for a single client: beside several, it would not say whose it is. */
+export function clientsLabel(clients: readonly ClientSummary[], locale: string): string {
+  const labels = [...new Set(clients.map((client) => client.label))];
+  const build = labels.length === 1 ? clients[0].buildNumber : null;
+  return [labels.join(", "), locale, build].filter(Boolean).join(" · ");
 }
 
 /** The builds these rows came from, newest first: the latest build is the one safe to trust. */

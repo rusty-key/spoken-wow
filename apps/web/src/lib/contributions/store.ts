@@ -25,7 +25,7 @@ import { pageNotes } from "./notes";
 import { DEFAULT_SORT, type ContributionSort, type SortColumn } from "./query";
 
 /** Exported for accept.ts, whose row lock reads the same shape inside its own transaction. */
-export const CONTRIBUTION_COLUMNS = `"id", "source", "key", "locale", "build", "text", "meta", "raw", "count",
+export const CONTRIBUTION_COLUMNS = `"id", "source", "key", "locale", "build", "otherBuilds", "text", "meta", "raw", "count",
                  "status", "body", "name", "email", "userId", "createdAt"::text,
                  "updatedAt"::text, "resolvedBy", "npcKind", "npcId", "npcName", "pageId",
                  "matchLineId", "matchBookId", "matchPageNumber", "matchNewBook", "rejectReason"`;
@@ -36,7 +36,10 @@ export type Contribution = {
   source: EnvelopeSource;
   key: string;
   locale: string;
+  /** The first sender's. */
   build: string;
+  /** Later senders', where they differ (migration 0182). */
+  otherBuilds: string[];
   text: string | null;
   meta: Record<string, string>;
   raw: string;
@@ -80,7 +83,8 @@ export function observationMeta(
   return meta;
 }
 
-const observed = (row: Contribution) => ({ meta: observationMeta(row), build: row.build });
+const observed = (row: Contribution) =>
+  [row.build, ...row.otherBuilds].map((build) => ({ meta: observationMeta(row), build }));
 
 /** Never throws: the NPC is on the contribution by now, and an error would read as a refusal. */
 async function recordNamedNpcs(game: Game, named: Pick<Submission, "meta" | "build">[]): Promise<void> {
@@ -114,7 +118,7 @@ export async function setContributionNpc(
   );
   const row = rows[0];
   if (!row) return null;
-  await recordNamedNpcs(game, [observed(row)]);
+  await recordNamedNpcs(game, observed(row));
   // The kind as stored, not as asked: the update keeps an envelope's own kind over the answer's.
   await recordActivity({
     kind: "contribution.edited",
@@ -183,7 +187,7 @@ export async function setContributionNpcKind(
   );
   const row = rows[0];
   if (!row) return false;
-  await recordNamedNpcs(game, [observed(row)]);
+  await recordNamedNpcs(game, observed(row));
   await recordActivity({
     kind: "contribution.edited",
     lang: isLang(row.locale) ? row.locale : null,
@@ -263,6 +267,14 @@ function roundsByDedup(submissions: readonly Submission[]): Submission[][] {
   return rounds.map((round) => round.sort((a, b) => (a.dedup < b.dedup ? -1 : 1)));
 }
 
+/** The resend's build, once each. Intake is public, so only one shaped like a client's is kept. */
+const ADD_BUILD = `case when excluded."build" ~ '^\\d{1,2}(\\.\\d{1,3}){2}/(\\d{1,10}|\\?)$'
+                               -- The import says Forever whatever page it read.
+                               and coalesce(excluded."meta"->>'from', '') <> 'wowhead'
+                               and excluded."build" <> all("contribution"."otherBuilds" || "contribution"."build")
+                              then "contribution"."otherBuilds" || excluded."build"
+                              else "contribution"."otherBuilds" end`;
+
 /** A commit per line is most of what a full file costs on the droplet's disk. */
 export async function createContributions(game: Game, submissions: readonly Submission[], sender: Identity): Promise<void> {
   for (const round of roundsByDedup(submissions)) {
@@ -278,6 +290,7 @@ export async function createContributions(game: Game, submissions: readonly Subm
                 as i ("source", "key", "locale", "build", "text", "meta", "raw", "dedup")
          on conflict ("dedup") do update
            set "count" = "contribution"."count" + 1,
+               "otherBuilds" = ${ADD_BUILD},
                ${FILL_NPC_SET},
                "updatedAt" = now()
          returning "id"

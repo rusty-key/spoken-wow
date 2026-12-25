@@ -1304,7 +1304,8 @@ the dump is older than the client that showed it.
 
 The same text pasted again — by the same player or a different one — bumps a count on the
 existing row rather than filing a second one; different text under the same key stays its own
-row. That count is the triage priority at `/contributions`, the contribution queue's own
+row. The row keeps the first sender's build and every later one (`otherBuilds`, migration 0182), so
+the client filter shows it under each client that sent it. That count is the triage priority at `/contributions`, the contribution queue's own
 `/reports`: a collaborator accepts or rejects, and **accepting never starts generation** — a
 contribution becomes corpus text and a regeneration job the same deliberate way a report
 becomes a fix, by a person reading it first.

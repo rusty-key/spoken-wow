@@ -49,7 +49,7 @@ import {
   type ContributionStatus,
   type ResolveManyResult,
 } from "@/lib/contributions/contributions";
-import type { ClientSummary } from "@/lib/contributions/client";
+import { clientsLabel, type ClientSummary } from "@/lib/contributions/client";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { Roster, type RosterData } from "@/lib/voices/roster";
 import {
@@ -83,8 +83,7 @@ export type ContributionRow = Pick<
   Contribution,
   "id" | "source" | "key" | "locale" | "count" | "text" | "status" | "createdAt" | "body"
 > & {
-  /** The game client the text came from, classified from the envelope's `build`. */
-  client: ClientSummary;
+  clients: ClientSummary[];
   /** The voice packs' language when it is not the client's (triage.ts packHeard), else null. */
   pack: string | null;
   /** Null when the envelope never named an NPC at all -- places and readables, or a quest keyed on quest+event. */
@@ -1122,8 +1121,7 @@ const ReviewRow = memo(function ReviewRow({
 
       <div className="bs-meta">
         <span>
-          {row.client.label} · {row.locale}
-          {row.client.buildNumber ? ` · ${row.client.buildNumber}` : null}
+          {clientsLabel(row.clients, row.locale)}
         </span>
         {row.pack ? <span title={t.contributions.heardInHint}>{fill(t.contributions.heardIn, { pack: row.pack })}</span> : null}
         <span className="inline-flex items-center gap-1">
