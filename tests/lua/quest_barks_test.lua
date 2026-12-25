@@ -65,7 +65,10 @@ local function CloseAll(event)
     stub.Advance(0.8)
 end
 
-Expect("the game's clips are muted at login", muted[557764] and muted[557771], true)
+Expect("barks are off until the player turns them on", muted[557764] or VO.Barks:IsOn(), false)
+VO.Addon.db.profile.Audio.Barks = true
+VO.Barks:Apply()
+Expect("turned on, the game's clips are muted", muted[557764] and muted[557771], true)
 
 -- With NPC Voice Before Reading off, as by default, Spoken cuts the NPC's greeting to read its
 -- line at once, and ours with it.

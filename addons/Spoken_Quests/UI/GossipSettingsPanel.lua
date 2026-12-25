@@ -70,7 +70,7 @@ function GossipSettingsPanel:Setup()
     layout:ShowWhen(originalThrall, function() return EasterEggs:IsAvailable() end)
     -- Offered only with a pack that carries barks, on a client that can mute the game's own.
     local barks = layout:Checkbox(L.OPT_BARKS, nil,
-        function() return audio().Barks ~= false end,
+        function() return audio().Barks == true end,
         function(value)
             audio().Barks = value
             Barks:Apply()

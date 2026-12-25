@@ -1,6 +1,6 @@
 setfenv(1, VoiceOver)
 
--- NPC barks (Audio.Barks, on with a pack that carries them): the game's own greeting, farewell
+-- NPC barks (Audio.Barks, with a pack that carries them): the game's own greeting, farewell
 -- and pissed clips are muted, and an NPC says ours at the same moments, so one voice runs from
 -- the click to the goodbye. As in the game, one bark plays at a time: one that would start while
 -- another plays is dropped, so a window shut at once says only its greeting. Ours follows
@@ -62,7 +62,7 @@ end
 
 --- The pack barks play from, or nil while they are off or no pack carries them.
 function Barks:Active()
-    if MuteSoundFile and Addon.db and Addon.db.profile.Audio.Barks ~= false then
+    if MuteSoundFile and Addon.db and Addon.db.profile.Audio.Barks == true then
         return self:Module()
     end
 end
