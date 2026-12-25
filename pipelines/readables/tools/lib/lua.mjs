@@ -7,6 +7,7 @@
 // different words. The checksum alone is enough only when it is unique corpus-wide, which is
 // what `loose` records -- a fallback for a client whose object name does not match ours.
 
+import { DEFAULT_GAME } from "../../../lib/games.mjs";
 import { quote } from "../../../lib/lua-text.mjs";
 import { pageChecksum } from "./naming.mjs";
 import { namesOneBook } from "./owners.mjs";
@@ -146,13 +147,15 @@ export function indexLua({ index, loose }, prefix = "") {
  * The corpus rows of the books someone can have (places.mjs cannotBeHad): a retired, test or
  * never-given book is no page the reader can be shown.
  */
-export function canBeHad(entries) {
+export function canBeHad(entries, game = DEFAULT_GAME) {
   const texts = new Map();
   for (const entry of entries) {
     if (!texts.has(entry.bookId)) texts.set(entry.bookId, []);
     texts.get(entry.bookId).push(entry.text);
   }
-  return entries.filter((entry) => !cannotBeHad(entry.title, texts.get(entry.bookId), entry.bookId));
+  // The ids nobody was given are Classic's: Retail may hand the same book out.
+  const listedId = (entry) => (game === DEFAULT_GAME ? entry.bookId : null);
+  return entries.filter((entry) => !cannotBeHad(entry.title, texts.get(entry.bookId), listedId(entry)));
 }
 
 /**
