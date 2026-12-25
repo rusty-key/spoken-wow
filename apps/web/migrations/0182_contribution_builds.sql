@@ -20,6 +20,8 @@ update "contribution" c
            and not l."seeded" and l."version" <> split_part(r."build", '/', 1)
            and not exists (select 1 from "contribution" o
                             where o."source" = 'quests' and o."key" = r."key" and o."locale" = r."locale"
-                              and split_part(o."build", '/', 1) = l."version")
+                              and split_part(o."build", '/', 1) = l."version"
+                              -- The import says Forever, but no player read its words.
+                              and coalesce(o."meta"->>'from', '') <> 'wowhead')
          group by r."id") s
  where s."id" = c."id";
