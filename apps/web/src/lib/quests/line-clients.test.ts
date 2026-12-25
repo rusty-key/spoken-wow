@@ -22,8 +22,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   await db().query(`delete from "line_client" where "subject" = any($1)`, [[`q:${questId}`, lineId]]);
-  await db().query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [[`q:${questId}:accept`, lineId]]);
-  await db().query(`delete from "quest_line" where "lineId" = any($1)`, [[`q:${questId}:accept`, lineId]]);
+  await db().query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [[`q:${questId}:accept`, `${lineId}:f`]]);
+  await db().query(`delete from "quest_line" where "lineId" = any($1)`, [[`q:${questId}:accept`, `${lineId}:f`]]);
 });
 
 afterAll(async () => {
@@ -70,13 +70,13 @@ describe("the clients a line was sent from", () => {
     expect(await clientsOf(`q:${questId}`)).toEqual([{ version: "1.60.1", seeded: false }]);
   });
 
-  it("files a greeting under the line the corpus knows it as", async () => {
-    await line(lineId, "gossip", null);
+  it("files a greeting under the line the corpus knows it as, whichever player gender heard it", async () => {
+    await line(`${lineId}:f`, "gossip", null);
     await db().query(
       `insert into "quest_line_speaker" ("lineId", "lang", "ord", "npcType", "npcId", "npcName", "race", "gender", "voice")
        select $1, 'enUS', coalesce(max("ord"), 0) + 1, 'creature', $2, 'Tester', 'human', 'male', 'human-male-standard'
          from "quest_line_speaker" where "lang" = 'enUS'`,
-      [lineId, npcId],
+      [`${lineId}:f`, npcId],
     );
     await intakeStates("classic", [sent("1.60.1/70938", { npc: `${npcId} Tester`, kind: "creature" })]);
     expect(await clientsOf(lineId)).toEqual([{ version: "1.60.1", seeded: false }]);

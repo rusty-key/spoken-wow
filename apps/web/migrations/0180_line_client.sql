@@ -3,10 +3,11 @@
 -- sender's build, and a line the corpus already has is not kept as one at all, so a Forever player
 -- sending what a TBC player sent first left no trace.
 --
--- `subject` is `q:{questId}`, or a greeting's lineId. `version` is the client's, '1.60.1', rather
--- than its family, so the table of families stays in lib/contributions/client.ts. No row means
--- nobody has sent it from that client, never that the client lacks it. `seeded` marks what the
--- Wowhead import stands for until a player sends the quest. Classic's only: Retail is one client.
+-- `subject` is `q:{questId}`, or a greeting's lineId without its `:m`/`:f`. `version` is the
+-- client's, '1.60.1', rather than its family, so the table of families stays in
+-- lib/contributions/client.ts. No row means nobody has sent it from that client, never that the
+-- client lacks it. `seeded` marks what the Wowhead import stands for until a player sends the
+-- quest. Classic's only: Retail is one client.
 --
 -- Additive: a new table the previous release never reads.
 create table "line_client" (

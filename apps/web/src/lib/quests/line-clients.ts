@@ -6,6 +6,7 @@
 import { clientOf } from "@/lib/contributions/client";
 import type { Submission } from "@/lib/contributions/contributions";
 import { questIdOf, type LineState } from "@/lib/contributions/known";
+import { momentOf } from "@/lib/contributions/naming";
 import { db } from "@/lib/db";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 
@@ -20,7 +21,8 @@ function subjectOf(submission: Submission, state: LineState | undefined): string
   if (submission.source !== "quests") return null;
   const questId = questIdOf(submission);
   if (questId !== null) return `q:${questId}`;
-  return state?.kind === "known" ? state.lineId : null;
+  // Its player-gender forms are one greeting, and a reader only ever sees one of them.
+  return state?.kind === "known" ? momentOf(state.lineId) : null;
 }
 
 /** Records the client each submission came from; `states` is lineStates' answer for each. */
