@@ -42,9 +42,8 @@ export type SectionWords = {
 };
 
 export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends ExplorerFilters = ExplorerFilters> = {
-  /** Whose takes the lines are: barks are quests takes with no corpus line. */
+  /** Whose takes the lines are; barks are quests takes. */
   source: "places" | "bosses" | "quests";
-  /** "/api/places" | "/api/bosses" | "/api/barks". */
   api: string;
   /**
    * The API a line is voiced through and its audio served by, as `{api}/audio/{path}`: by default

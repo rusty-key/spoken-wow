@@ -1,8 +1,4 @@
-// The barks filter vocabulary, and its translation to and from a query string. Client-safe: the
-// catalogue is server-only, and the explorer's client components need these values.
-//
-// The explorer's facet filter is named `mapID` everywhere it is read (SearchBar, Explorer), so a
-// bark's NPC type rides in it as its 1-based place in the catalogue's type list.
+// Client-safe: the catalogue is server-only, and the explorer's client components need these values.
 
 import * as places from "@/lib/places/filters";
 
@@ -12,7 +8,7 @@ export const FIELDS = ["any", "type", "text"] as const;
 
 export type Field = (typeof FIELDS)[number];
 
-/** `mapID` is the NPC type, as its 1-based place in barkTypes. */
+/** `mapID`, the explorer's facet, is the NPC type as its 1-based place in barkTypes. */
 export type LineFilters = Omit<places.LineFilters, "field" | "kind" | "recorded"> & { field?: Field };
 
 export function filterParams({ field, mapID, ...shared }: LineFilters): URLSearchParams {

@@ -43,10 +43,7 @@ export function parseBarkLineId(lineId: string): BarkKey | null {
   return match ? { gameFile: Number(match[1]), race: match[2], gender: match[3], flavor: match[4] ?? null } : null;
 }
 
-/**
- * barkLineId in SQL, for a query that has to name a bark by its npc_bark row (`alias`). The
- * same format, held to it by lib/barks/catalogue.test.ts.
- */
+/** barkLineId in SQL; `alias` is an npc_bark row. The two formats must match. */
 export function barkLineIdSql(alias: string): string {
   return `'n:' || ${alias}."gameFile" || ':' || concat_ws('-', ${alias}."race", ${alias}."gender", ${alias}."flavor")`;
 }

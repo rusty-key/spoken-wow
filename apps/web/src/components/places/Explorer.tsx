@@ -856,7 +856,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
       />
 
       <ReportDialog
-        // A section with nothing narrated is never reported, so the line is a zone's or a boss's.
+        // Barks are never reported, so the line is a zone's or a boss's.
         subject={reportFor && narrated && { source: narrated, line: reportFor as SourceLine }}
         onClose={() => setReportFor(null)}
       />
