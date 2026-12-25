@@ -133,7 +133,7 @@ caption = {
     totalWeight  = 12.4,    -- the words' span; the clip's length when `timed`
     progress     = 0.35,    -- share of the recording played, 0 to 1; nil for a clip with no length
     speaking     = true,
-    activeWord   = 4,       -- index into words, only while speaking
+    activeWord   = 4,       -- index into words, only while speaking; nil until the voice reaches the first word
     timed        = false,   -- the words' times are the recording's own, not an estimate
     highlight    = true,    -- as GetCaptionOptions
     typewriter   = false,
@@ -150,6 +150,10 @@ word = {
     joined = false,         -- cut from the same run of text as the word before, with no space (Chinese)
 }
 ```
+
+`activeWord` can be nil while `speaking` is true: a book's first page often reads the title, which
+is not among `words`, before the page's text. Light nothing then, and with `typewriter` on show
+none of the words yet.
 
 To mark the same words in your own copy of the line, split it with `SplitCaption` and match by
 `first`/`last`. Spoken Quests does this inside DialogueUI

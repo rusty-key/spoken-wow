@@ -241,11 +241,13 @@ function Transcript:IsSpeaking(progress)
 end
 
 --- The word being read at progress, as ActiveSegment finds it but without the layout, so it
---- answers while the captions are hidden and not laid out.
+--- answers while the captions are hidden and not laid out. Nil before the first word starts: a
+--- recording can read a book's title first, which the captions do not show.
 function Transcript:WordAt(progress)
     local words = self.words
     if not progress or not words or #words == 0 then return nil end
     local target, low, high = progress * self.totalWeight, 1, #words
+    if target < words[1].start then return nil end
     while low < high do
         local mid = math.floor((low + high) / 2)
         if words[mid].finish <= target then low = mid + 1 else high = mid end
@@ -561,9 +563,11 @@ function Transcript:CanGlide()
     return self.frame ~= nil and self.frame.SetClipsChildren ~= nil
 end
 
+--- The piece of a word being read at progress, nil before the first word starts.
 function Transcript:ActiveSegment(progress)
     if not progress or not self.segments or #self.segments == 0 then return nil end
     local target = progress * self.totalWeight
+    if target < self.segments[1].start then return nil end
     local low, high = 1, #self.segments
     while low < high do
         local mid = math.floor((low + high) / 2)
@@ -614,7 +618,8 @@ function Transcript:Render()
     -- Only with a length to time it by: a clip with none shows its whole line, as before.
     if cfg.Typewriter and progress then
         if inSpeech then
-            typedTo = self.activeWord
+            -- 0, not nil, before the first word starts: nil shows the whole line.
+            typedTo = self.activeWord or 0
             -- By letter, the piece being read is typed only as far as the voice has got.
             if cfg.TypewriterBy ~= "word" and segment then
                 typedPiece = segment.index
