@@ -1254,8 +1254,8 @@ def _reword_bark(cur, game_file, race, gender, flavor, kind, text) -> None:
 
 def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
     """The game's voice sets into npc_bark_set and every clip's transcript into npc_bark_clip.
-    npc_bark_fill, run by their triggers, then writes a bark per clip for each type that wants it
-    (migration 0172). Rerunnable: an unchanged transcript writes nothing, a changed one becomes a
+    npc_bark_fill, run by their triggers, then writes a bark per clip for each type that wants it.
+    Rerunnable: an unchanged transcript writes nothing, a changed one becomes a
     new version of its barks, and an edited bark is never replaced."""
     import psycopg2.extras
 
@@ -1284,8 +1284,8 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                           "farewell" = excluded."farewell", "pissed" = excluded."pissed" """,
                 [(row["setId"], row["race"], row["gender"], row["flavor"], row["greeting"],
                   row["farewell"], row["pissed"]) for row in sets], page_size=max(1, len(sets)))
-            # A transcript that changed retires the extracted barks read from it; the fill below
-            # (the clip trigger) leaves a bark alone once one exists, so the new text is written here.
+            # The clip trigger leaves a bark alone once one exists, so a changed transcript's new text
+            # is written here.
             cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind", c."text"
                              from "npc_bark" b join "npc_bark_clip" c using ("gameFile", "lang")
                             where b."lang" = %s and b."isCurrent" and b."origin" = 'extracted'""", (LANG,))

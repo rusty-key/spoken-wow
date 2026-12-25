@@ -1,7 +1,4 @@
-/**
- * Against a real Postgres: the barks each voice set wants follow its NPCs' types (migration 0172),
- * written by the database whatever changes a type. Negative ids, removed after.
- */
+/** Against a real Postgres, with negative ids, removed after. */
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

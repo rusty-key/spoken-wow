@@ -3,9 +3,8 @@
 -- that set's clips, and plays them once they are voiced; until then it plays the set's. A set the
 -- game names no type for (a named NPC's own) is read by the type most of its creatures have.
 
--- What each of the game's clips says, transcribed from its audio, every clip whether a type reads
--- it yet or not. Game data, written by make quests-import-barks, never edited: a bark's own text
--- is edited in npc_bark.
+-- What each of the game's clips says, whether a type reads it yet or not. Game data, written by make
+-- quests-import-barks, never edited: a bark's own text is edited in npc_bark.
 create table "npc_bark_clip" (
   "gameFile" integer not null,
   "lang"     text    not null default 'enUS',
@@ -68,9 +67,8 @@ begin
   return written;
 end $$;
 
--- Whatever changes an NPC's type, its set or the clips, the barks it needs are there after: an
--- NPC's type is written from many places (/npcs, imports, contributions), and none should have
--- to remember this.
+-- A trigger, because an NPC's type is written from many places (/npcs, imports, contributions), and
+-- none should have to remember to fill its barks.
 create function "npc_bark_fill_trigger"() returns trigger
 language plpgsql as $$
 begin
