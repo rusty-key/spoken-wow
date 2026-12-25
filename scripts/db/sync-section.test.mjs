@@ -77,7 +77,6 @@ test("a synced row goes to the local team of its slug, else the one with plain p
             from "line_ignore" i left join "team" t on t."id" = i."teamId" order by 1`),
     ["everywhere - -", "language xqAA -", "team-gone xqAA lokal", "team-stimmen xqAA stimmen"],
   );
-  // A variant names no language, so it follows the plan it was made from.
   assert.deepEqual(
     rows(`select t."slug" || ' ' || e."encodedSha256" from "infill_encoding" e
             join "infill_variant" v on v."id" = e."variantId" join "team" t on t."id" = v."teamId"

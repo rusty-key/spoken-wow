@@ -188,7 +188,6 @@ export async function inFullLine(take: InfillTake, phrase: Phrase, master: Buffe
   return encodeMp3(withPhrase(whole, phrase, patched));
 }
 
-/** The take with `phrase`'s window replaced by `patched`. */
 export function withPhrase(whole: Int16Array, { window }: Phrase, patched: Int16Array): Int16Array {
   const before = whole.subarray(0, Math.round(window.start * RATE));
   const after = whole.subarray(Math.round(window.end * RATE));
