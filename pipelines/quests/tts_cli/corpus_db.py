@@ -1393,30 +1393,43 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
     return counts
 
 
-def import_npc_types(display_rows, creature_sets, verbose=True) -> int:
-    """A `display` npc row for every one-body world-database creature the table lacks. An existing
-    row is never changed, whatever its provenance. `creature_sets` ({npcId: setId}) replaces
-    npc_bark_creature, which is game data. Returns the npc rows added."""
+def _add_npc_types(cur, display_rows) -> int:
     import psycopg2.extras
 
     from tts_cli.npc_types import npc_types
 
+    cur.execute("""select "npcId", "race", "gender", "flavor", "provenance" from "npc"
+                    where "npcKind" = 'creature'""")
+    npcs = cur.fetchall()
+    defaults = fallback_flavors([(body_name(race, gender), flavor)
+                                 for _, race, gender, flavor, _ in npcs if race and gender])
+    # A player's sighting leaves a client row with no race.
+    answered = {npc_id for npc_id, race, _, _, provenance in npcs if race or provenance != "client"}
+    rows = npc_types(display_rows, answered, defaults)
+    # rowcount would count the last page only, or the select above when nothing is new.
+    return len(psycopg2.extras.execute_values(
+        cur, """insert into "npc" as n ("npcKind", "npcId", "race", "gender", "flavor",
+                  "provenance", "sex") values %s
+                on conflict ("npcKind", "npcId") do update
+                  set "race" = excluded."race", "gender" = excluded."gender",
+                      "flavor" = excluded."flavor", "provenance" = excluded."provenance",
+                      "sex" = excluded."sex", "updatedAt" = now()
+                  where n."race" is null and n."provenance" = 'client'
+                returning 1""",
+        [("creature", row["npcId"], row["race"], row["gender"], row["flavor"], "display",
+          row["sex"]) for row in rows], fetch=True)) if rows else 0
+
+
+def import_npc_types(display_rows, creature_sets, verbose=True) -> int:
+    """A `display` npc row for every one-body world-database creature with no answer yet. An
+    existing answer is never changed, whatever its provenance. `creature_sets` ({npcId: setId})
+    replaces npc_bark_creature, which is game data. Returns the npc rows written."""
+    import psycopg2.extras
+
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
-            cur.execute("""select "npcId", "race", "gender", "flavor" from "npc"
-                            where "npcKind" = 'creature'""")
-            npcs = cur.fetchall()
-            defaults = fallback_flavors([(body_name(race, gender), flavor)
-                                         for _, race, gender, flavor in npcs if race and gender])
-            rows = npc_types(display_rows, {npc_id for npc_id, *_ in npcs}, defaults)
-            # rowcount would count the last page only, or the select above when nothing is new.
-            added = len(psycopg2.extras.execute_values(
-                cur, """insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor",
-                          "provenance", "sex") values %s
-                        on conflict ("npcKind", "npcId") do nothing returning 1""",
-                [("creature", row["npcId"], row["race"], row["gender"], row["flavor"], "display",
-                  row["sex"]) for row in rows], fetch=True)) if rows else 0
+            added = _add_npc_types(cur, display_rows)
             cur.execute('delete from "npc_bark_creature"')
             psycopg2.extras.execute_values(
                 cur, 'insert into "npc_bark_creature" ("npcId", "setId") values %s',
@@ -1455,9 +1468,10 @@ def read_barks(cur) -> dict:
     defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
     cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
     creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
-    # A creature whose own set is known plays from it, so its type is never read.
-    creatures = {str(npc_id): bark_type(race, gender, flavor) for npc_id, race, gender, flavor in npcs
-                 if str(npc_id) not in creature_sets}
+    # A creature whose own set is known plays from it, so its type is never read. A player's client
+    # answers race and gender only; such an NPC barks in its race-gender's default.
+    creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(body_name(race, gender)))
+                 for npc_id, race, gender, flavor in npcs if str(npc_id) not in creature_sets}
     return {"barks": barks, "sets": sets, "creatures": creatures,
             "defaults": dict(sorted(defaults.items())), "creatureSets": creature_sets}
 

@@ -4,6 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
   /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
 - **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each

@@ -12,6 +12,7 @@ import "server-only";
 import type { Sighting } from "@/lib/contributions/sighting";
 import { query } from "@/lib/db";
 import type { Game } from "@/lib/game";
+import { sexOf } from "@/lib/npc/npc";
 import { zoneSeed } from "@/lib/places/tools";
 import { tableOf } from "@/lib/tables";
 
@@ -57,6 +58,29 @@ export async function recordSightings(
       ids.push(sighting.npcId);
       zones.push(zone);
     }
+  }
+  // The envelope is unauthenticated, so a body for an NPC with no type is suggested to the site
+  // admin, not answered: the next pack would voice the NPC by that answer.
+  const bodied = sightings.filter((s) => s.npcType === "creature" && s.body);
+  if (bodied.length > 0) {
+    await query(
+      `with "seen" as (
+         select distinct i, r, x
+           from unnest($1::int[], $2::text[], $3::text[], $4::int[]) as s (i, r, g, x)
+           join "gender" t on t."race" = r and t."gender" = g
+           left join ${tableOf(game, "npc")} n on n."npcKind" = 'creature' and n."npcId" = i
+          where x is not null and n."race" is null and n."provenance" is distinct from 'none'
+       ), "added" as (
+         insert into ${tableOf(game, "npc")} ("npcKind", "npcId", "provenance")
+         select distinct 'creature', i, 'client' from "seen"
+         on conflict do nothing
+       )
+       insert into ${tableOf(game, "npc_body_suggestion")} ("npcKind", "npcId", "race", "sex")
+       select 'creature', i, r, x from "seen"
+       on conflict do nothing`,
+      [bodied.map((s) => s.npcId), bodied.map((s) => s.body!.race), bodied.map((s) => s.body!.gender),
+        bodied.map((s) => sexOf(s.body!.gender))],
+    );
   }
   if (zones.length === 0) return 0;
   const rows = await query<{ npcId: number }>(

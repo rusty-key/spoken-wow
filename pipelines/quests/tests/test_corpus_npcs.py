@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from tts_cli.corpus_db import _import_npcs, _import_types, answered_models, with_answered_voices
+from tts_cli.corpus_db import _add_npc_types, _import_npcs, _import_types, answered_models, with_answered_voices
 
 NPC_ID = 987_654_321
 
@@ -184,3 +184,18 @@ def test_a_model_row_whose_npc_is_only_a_type_stays_a_model_slot(cur):
     seed(cur, NPC_ID, None, "client", race="creature", gender=None)
     rows = [dump_row(NPC_ID)]
     assert with_answered_voices(rows, answered_models(cur, rows)) == rows
+
+
+ORC_DISPLAY = [(NPC_ID, 1, 0, 2, 1, "OrcFemaleStandardNPCGreetings")]
+
+
+def test_a_creature_only_seen_gets_the_type_of_its_display(cur):
+    seed(cur, NPC_ID, None, "client", race=None, gender=None)
+    assert _add_npc_types(cur, ORC_DISPLAY) == 1
+    assert answer(cur, NPC_ID) == ("orc", "female", "standard", "display", False)
+
+
+def test_a_creature_with_an_answer_keeps_it_over_its_display(cur):
+    seed(cur, NPC_ID, "official", "client")
+    assert _add_npc_types(cur, ORC_DISPLAY) == 0
+    assert answer(cur, NPC_ID) == ("human", "male", "official", "client", False)

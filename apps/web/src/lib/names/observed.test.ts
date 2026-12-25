@@ -32,6 +32,7 @@ const seen = (name: string | null, locale: string | null = "esMX", npcId = alba)
   zones: [1411],
   locale,
   name,
+  body: null,
 });
 
 async function nameVersion(lang: string, version: number, origin: string, name: string, current: boolean) {

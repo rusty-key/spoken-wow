@@ -12,6 +12,13 @@ setfenv(1, VoiceOver)
 -- below them is shared.
 Player = { source = nil, gossipSource = nil, chatterSource = nil }
 
+--- Starts what the player's lines were held for: they are otherwise retried once a second.
+function Player:Retry()
+    if self.source and self.source.Retry then
+        self.source:Retry()
+    end
+end
+
 local TEXTURES = format([[Interface\AddOns\%s\Textures\]], AddonFolder)
 local BOOK = TEXTURES .. "Book"
 
