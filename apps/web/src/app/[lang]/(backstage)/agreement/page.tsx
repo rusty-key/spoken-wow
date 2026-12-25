@@ -5,6 +5,7 @@ import AgreementText from "@/components/AgreementText";
 import Link from "@/components/LocaleLink";
 import { Contained } from "@/components/Width";
 import { agreementOf, creator, offerSha256 } from "@/lib/agreement/store";
+import { signInHref } from "@/lib/auth-return";
 import { pageLang } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
 
@@ -46,7 +47,7 @@ export default async function Page({
   } else if (!session) {
     action = (
       <p className="text-sm">
-        <Link href="/login" className="underline underline-offset-4">
+        <Link href={signInHref("/agreement")} className="underline underline-offset-4">
           Sign in
         </Link>{" "}
         to accept the agreement.
