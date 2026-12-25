@@ -54,6 +54,15 @@ describe("planning a take's phrases", () => {
     expect(planPhrases(late).phrases[0].end).toBe(3);
   });
 
+  it("leaves no scrap between two phrases", () => {
+    const close = {
+      ...line,
+      replaced: [word(4, 2, 2.7, "race"), word(6, 3.2, 3.45)],
+      silences: [[0.8, 1.15], [2.7, 2.95], [3.05, 3.15], [4.2, 4.95]] as [number, number][],
+    };
+    expect(planPhrases(close)).toMatchObject({ cuts: [0.975, 4.6], phrases: [{ kinds: ["race", "class"], placeholders: [0, 1] }] });
+  });
+
   it("sends the sentence before too when the word opens its own", () => {
     const opening = { ...line, replaced: [word(8, 5, 5.25)] };
     expect(planPhrases(opening).phrases[0].window).toEqual({ start: 0, end: 7, from: 0, to: 11 });

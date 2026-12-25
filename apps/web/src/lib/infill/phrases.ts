@@ -84,7 +84,8 @@ export function planPhrases(measured: Measured): Plan {
     const start = pauses.filter(({ at, word }) => word <= from && at - opens >= MIN_PIECE).at(-1)?.at ?? opens;
     const end = pauses.find(({ at, word }) => word >= to && at - start >= MIN_PIECE && closes - at >= MIN_PIECE)?.at ?? closes;
     const last = found.at(-1);
-    if (last && start < last.end) {
+    // Phrases that meet can be cut apart; a scrap between them cannot be a file.
+    if (last && start !== last.end && start - last.end < MIN_PIECE) {
       last.end = Math.max(last.end, end);
       last.own.push(i);
     } else {
