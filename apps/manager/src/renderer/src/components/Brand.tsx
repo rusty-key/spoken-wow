@@ -5,12 +5,15 @@ import { S } from '../strings'
 import artAnniversary from '../assets/games/art-anniversary.jpg'
 import artEra from '../assets/games/art-era.jpg'
 import artForever from '../assets/games/art-forever.jpg'
+import artRetail from '../assets/games/art-retail.jpg'
 import iconAnniversary from '../assets/games/icon-anniversary.png'
 import iconEra from '../assets/games/icon-era.png'
 import iconForever from '../assets/games/icon-forever.png'
+import iconRetail from '../assets/games/icon-retail.png'
 import logoAnniversary from '../assets/games/logo-anniversary.png'
 import logoEra from '../assets/games/logo-era.png'
 import logoForever from '../assets/games/logo-forever.png'
+import logoRetail from '../assets/games/logo-retail.png'
 
 // The games' own logos, key art and icons, from warcraft.wiki.gg (see apps/manager/CREDITS.md).
 // `pos` is where the art is anchored in its box, `filter` how far it is darkened.
@@ -25,7 +28,8 @@ interface GameImages {
 const IMAGES: Record<Flavor, GameImages> = {
   forever: { logo: logoForever, art: artForever, icon: iconForever, pos: '34% 30%', filter: 'brightness(0.55) saturate(0.8)' },
   classic_era: { logo: logoEra, art: artEra, icon: iconEra, pos: '12% 22%', filter: 'brightness(0.85)' },
-  anniversary: { logo: logoAnniversary, art: artAnniversary, icon: iconAnniversary, pos: '26% 40%', filter: 'brightness(0.8)' }
+  anniversary: { logo: logoAnniversary, art: artAnniversary, icon: iconAnniversary, pos: '26% 40%', filter: 'brightness(0.8)' },
+  retail: { logo: logoRetail, art: artRetail, icon: iconRetail, pos: '20% 30%', filter: 'brightness(0.65)' }
 }
 
 function look(flavor: Flavor): CSSProperties {

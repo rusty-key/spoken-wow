@@ -225,6 +225,11 @@ function NPCModel:Prime(guid, unit)
     C_Timer.After(2, Poll)
 end
 
+--- Whether a load has answered for this guid, with a model or with none.
+function NPCModel:HasAnswered(guid)
+    return guid ~= nil and modelCache[guid] ~= nil
+end
+
 --- What the model probe has cached for the NPC on screen, reading it directly as a last
 --- resort on a miss for the guid that is still loading.
 ---
@@ -273,7 +278,8 @@ end
 local function PrimeUnit(unit)
     local guid = UnitGUID and UnitGUID(unit)
     local id = guid and Utils:GetCreatureIDFromGUID(guid)
-    if not (id and DataModules and DataModules:IsSplit(id)) then
+    -- A creature whose barks go by its model needs it too, as soon as the window opens.
+    if not (id and DataModules and (DataModules:IsSplit(id) or (Barks and Barks:NeedsModel(id, unit)))) then
         return
     end
     NPCModel:Prime(guid, unit)

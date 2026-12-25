@@ -34,6 +34,7 @@ describe("a sighting", () => {
       zones: [1411],
       locale: "enUS",
       name: "Deathguard Linnea",
+      body: null,
     });
   });
 
@@ -44,7 +45,13 @@ describe("a sighting", () => {
       zones: [1411],
       locale: null,
       name: null,
+      body: null,
     });
+  });
+
+  it("reads the body the NPC is drawn as, and drops one no model names", () => {
+    expect(read(seen("npc=creature:5\nzones=1411\nbody=orc-female\n"))?.body).toEqual({ race: "orc", gender: "female" });
+    expect(read(seen("npc=creature:5\nzones=1411\nbody=orc-dragon\n"))?.body).toBeNull();
   });
 
   it("drops a name no game shows, and keeps where the NPC was met", () => {

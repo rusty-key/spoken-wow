@@ -6,11 +6,14 @@
  *
  * The types are every team's; each team keeps its own roster over them. Every edit runs as
  * ALL_TEAMS and writes a row per team, so no team is left with a type it cannot voice and an
- * edit on /enUS/voices still reaches every language.
+ * edit on /enUS/voices still reaches every language. It reaches the NPCs of every game too: the
+ * types are shared, and npc has no foreign key to them that would refuse an NPC left behind.
  */
 import type { PoolClient } from "pg";
 
 import { ALL_TEAMS, withTeam } from "@/lib/db";
+import { type Game, GAMES } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
 
 import { newVoiceName, type Gender } from "./roster";
 import { GENDERS } from "./voices";
@@ -39,21 +42,52 @@ function existing(value: unknown): Existing | null {
   return value === "map" || value === "discard" ? value : null;
 }
 
-/** NPCs of a type, gender and flavor (null meaning none), and the lines they speak. */
+/**
+ * The games this database has the tables of. Asked of the schema rather than of the teams, since
+ * a game's NPCs can be imported before it has a team.
+ */
+async function gamesHere(client: PoolClient): Promise<Game[]> {
+  const { rows } = await client.query<{ game: Game }>(
+    `select g."game" from unnest($1::text[], $2::text[]) as g ("game", "npc") where to_regclass(g."npc") is not null`,
+    [GAMES, GAMES.map((game) => tableOf(game, "npc"))],
+  );
+  return rows.map((row) => row.game);
+}
+
+/** Whether an NPC of any game matches `where`. */
+async function anyNpc(client: PoolClient, where: string, params: unknown[]): Promise<boolean> {
+  for (const game of await gamesHere(client)) {
+    if (await exists(client, `select 1 from ${tableOf(game, "npc")} where ${where} limit 1`, params)) return true;
+  }
+  return false;
+}
+
+async function updateNpcs(client: PoolClient, setAndWhere: string, params: unknown[]): Promise<void> {
+  for (const game of await gamesHere(client)) {
+    await client.query(`update ${tableOf(game, "npc")} ${setAndWhere}`, params);
+  }
+}
+
+/** NPCs of a type, gender and flavor (null meaning none), and the lines they speak, over every game. */
 async function inUse(
   client: PoolClient,
   race: string,
   g: Gender | null,
   flavorIsNull: boolean,
 ): Promise<{ npcs: number; lines: number }> {
-  const { rows } = await client.query<{ npcs: number; lines: number }>(
-    `select count(distinct (n."npcKind", n."npcId"))::int as "npcs", count(distinct s."lineId")::int as "lines"
-       from "npc" n
-       left join "quest_line_speaker" s on s."npcType" = n."npcKind" and s."npcId" = n."npcId"
-      where n."race" = $1 and n."gender" is not distinct from $2 and ($3 = false or n."flavor" is null)`,
-    [race, g, flavorIsNull],
-  );
-  return rows[0];
+  const use = { npcs: 0, lines: 0 };
+  for (const game of await gamesHere(client)) {
+    const { rows } = await client.query<{ npcs: number; lines: number }>(
+      `select count(distinct (n."npcKind", n."npcId"))::int as "npcs", count(distinct s."lineId")::int as "lines"
+         from ${tableOf(game, "npc")} n
+         left join ${tableOf(game, "quest_line_speaker")} s on s."npcType" = n."npcKind" and s."npcId" = n."npcId"
+        where n."race" = $1 and n."gender" is not distinct from $2 and ($3 = false or n."flavor" is null)`,
+      [race, g, flavorIsNull],
+    );
+    use.npcs += rows[0].npcs;
+    use.lines += rows[0].lines;
+  }
+  return use;
 }
 
 /** The voices the combination is read by, one per team or fewer where teams agree. */
@@ -154,7 +188,7 @@ export async function deleteType(rawKey: unknown): Promise<void> {
   const race = key(rawKey);
   await asEveryRoster(async (client) => {
     await requireType(client, race);
-    if (await exists(client, `select 1 from "npc" where "race" = $1 limit 1`, [race])) {
+    if (await anyNpc(client, `"race" = $1`, [race])) {
       throw new TypesError(`NPCs are ${race}: give them another type first`);
     }
     await client.query(`delete from "voice_assignment" where "race" = $1`, [race]);
@@ -192,7 +226,7 @@ export async function addGender(rawRace: unknown, rawGender: unknown, rawExistin
       // The voice, its flavors and its NPCs become the gender's: their files keep their names.
       await client.query(`update "voice_assignment" set "gender" = $2 where "race" = $1 and "gender" is null`, [race, g]);
       await client.query(`update "flavor" set "gender" = $2 where "race" = $1 and "gender" is null`, [race, g]);
-      await client.query(`update "npc" set "gender" = $2, "updatedAt" = now() where "race" = $1 and "gender" is null`, [race, g]);
+      await updateNpcs(client, `set "gender" = $2, "updatedAt" = now() where "race" = $1 and "gender" is null`, [race, g]);
       return;
     }
     // Unused from here: the voice and its takes stay on file, nothing reads with them.
@@ -235,8 +269,9 @@ export async function addFlavor(
           where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null`,
         [race, g, flavor],
       );
-      await client.query(
-        `update "npc" set "flavor" = $3, "updatedAt" = now()
+      await updateNpcs(
+        client,
+        `set "flavor" = $3, "updatedAt" = now()
           where "race" = $1 and "gender" is not distinct from $2 and "flavor" is null`,
         [race, g, flavor],
       );
@@ -260,7 +295,7 @@ export async function deleteFlavor(rawRace: unknown, rawGender: unknown, rawFlav
   const g = optional(rawGender, gender);
   const flavor = key(rawFlavor);
   await asEveryRoster(async (client) => {
-    if (await exists(client, `select 1 from "npc" where "race" = $1 and "gender" is not distinct from $2 and "flavor" = $3 limit 1`, [race, g, flavor])) {
+    if (await anyNpc(client, `"race" = $1 and "gender" is not distinct from $2 and "flavor" = $3`, [race, g, flavor])) {
       throw new TypesError(`NPCs speak ${flavor}: give them another flavor first`);
     }
     await client.query(

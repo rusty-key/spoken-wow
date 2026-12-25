@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { catalogue as bossCatalogue } from "@/lib/bosses/catalogue";
 import { retireStory, saveStory, StoryConflict } from "@/lib/bosses/story";
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { nameHistory, NameConflict, retireName, saveName } from "@/lib/names/store";
 import { catalogue as placeCatalogue } from "@/lib/places/catalogue";
 import { LoreConflict, retireLore, saveLore } from "@/lib/places/lore";
@@ -25,7 +26,7 @@ let f: Fixtures;
 const AUDIT = { tokenId: "token-1", batchId: "batch-1" };
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
 });
 
 keepLanguage(LANG);

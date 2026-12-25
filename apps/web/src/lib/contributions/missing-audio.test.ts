@@ -57,14 +57,14 @@ describe("missingAudioRanking", () => {
        values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, $1, 'Kill six.', 'Kill six.')`,
       [lineA, quest],
     );
-    await recordMissingAudio(installs[0]!, [
+    await recordMissingAudio("classic", installs[0]!, [
       { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
       { lineId: lineB, packLang: lang, packVersion: "1.0.0" },
       // The same line twice in one upload is one row.
       { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
     ]);
-    await recordMissingAudio(installs[1]!, [{ lineId: lineA, packLang: lang, packVersion: "none" }]);
-    await recordMissingAudio(installs[2]!, [{ lineId: lineA, packLang: "deDE", packVersion: null }]);
+    await recordMissingAudio("classic", installs[1]!, [{ lineId: lineA, packLang: lang, packVersion: "none" }]);
+    await recordMissingAudio("classic", installs[2]!, [{ lineId: lineA, packLang: "deDE", packVersion: null }]);
 
     const rows = await missingAudioRanking(lang);
     expect(rows.map(({ lineId, installs, text, voiced }) => ({ lineId, installs, text, voiced }))).toEqual([
@@ -91,7 +91,7 @@ describe("missingAudioRanking", () => {
       [tbc],
     );
     try {
-      await recordMissingAudio(installs[0]!, [
+      await recordMissingAudio("classic", installs[0]!, [
         { lineId: tbc, packLang: lang, packVersion: "1.0.0" },
         { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
       ]);
@@ -110,12 +110,12 @@ describe("missingAudioRanking", () => {
        values ($1, 0, 'enUS', 1, true, 'extracted', 'accept', $2, $1, 'Kill six.', 'Kill six.')`,
       [lineA, quest],
     );
-    await recordMissingAudio(installs[0]!, [
+    await recordMissingAudio("classic", installs[0]!, [
       { lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" },
       { lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" },
       { lineId: lineA, packLang: lang, packVersion: "1.0.0" },
     ]);
-    await recordMissingAudio(installs[1]!, [{ lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" }]);
+    await recordMissingAudio("classic", installs[1]!, [{ lineId: "q:179:progress", packLang: lang, packVersion: "1.0.0" }]);
     expect((await missingAudioRanking(lang)).map((row) => row.lineId)).toEqual(["q:179:progress", lineA]);
   });
 });

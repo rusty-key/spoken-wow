@@ -61,7 +61,7 @@ We don't support them, so questions about them go to their maintainers.
 
 ## The Spoken Manager does not find my game
 
-Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_` or `_anniversary_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
+Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the `Interface/AddOns` folder. On Linux the Manager looks inside Wine prefixes (`$WINEPREFIX`, `~/.wine`, `~/Games/*`, Lutris, Bottles, Steam/Proton and Heroic); anywhere else, add the folder yourself.
 
 ## The Spoken Manager will not start or my system blocks it
 
@@ -147,7 +147,7 @@ Type `/sp mute` (or `/sp mute on` and `/sp mute off`), or press the **Mute Spoke
 
 ## Places are only read once
 
-Places reads each zone and area once per character by default. Turn on **Read Every Visit** under When to Read on the **Places** page and choose how long to wait before the same place is read again. **Forget Visited Places** (`/spp forget`) clears this character's list.
+Places reads each zone and area once per character by default. To hear them again, set **Read Each Place** under When to Read on the **Places** page to **Once a Day**, **Once a Week** or **Once a Month**. **Forget Visited Places** (`/spp forget`) clears this character's list.
 
 ## What are the slash commands?
 
