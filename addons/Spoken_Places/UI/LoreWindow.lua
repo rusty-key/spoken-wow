@@ -631,14 +631,17 @@ local function PlayerContinent()
 end
 
 -- Choose where the player stands: the area they are in where it has a story of its own, else its
--- zone, opened; their continent where neither resolves, else Other Lands. Nothing is chosen only
--- where there is no place to choose.
+-- zone, opened; their continent where neither resolves, else Other Lands. Nothing without any place.
 local function LandOnPlayer()
 	local current = CurrentZoneID()
 	if not current or current == WORLD or IsContinent(current) then
 		local continent = current and IsContinent(current) and current or PlayerContinent()
-		if continent then Reveal(continent) end
-		selection = continent and { mapID = continent, key = nil } or #LooseZones() > 0 and { group = "lands" } or nil
+		if continent then
+			Reveal(continent)
+			selection = { mapID = continent }
+		elseif #LooseZones() > 0 then
+			selection = { group = "lands" }
+		end
 		landed = selection
 		return
 	end
