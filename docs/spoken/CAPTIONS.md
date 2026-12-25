@@ -85,7 +85,7 @@ of Spoken's page, and takes effect after a reload. Auto is the client's language
 a page: on a German client a readable's German words, on an English client its English ones; on
 Auto a voice no client runs in is captioned in its own words where
 its pack has them, as its players are on a client in another language. Places reads Auto as the
-client's language once its stories are finished in it, English until then. A language with no
+client's language once it has stories in it, English until then. A language with no
 client, such as Polish, comes as a text pack (`docs/contributors/TEXT-PACKS.md`): its words, and no
 voice, read wherever it is the Text Language. A recording in the Text Language captions its own
 words, timed by the recording; any other words are timed by estimate. The recording's
