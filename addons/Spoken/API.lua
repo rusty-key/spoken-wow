@@ -318,6 +318,56 @@ function Spoken:SetPlayerHost(frame)
     Addon:SetPlayerHost(frame)
 end
 
+--- Public. The player's display options, for an addon that dresses or places its own windows as
+--- Spoken's: style ("subtitle", "minimal", "classic", "dialogueui", "none" or a narrator's id, as
+--- shown now, a preview included), scale (Window Size), locked (Lock Windows), hidePortrait, lines
+--- (caption lines, 1 or 2), subtitleScale (Subtitle Size) and subtitleShadow (its shadow, 0 to 1).
+--- A new table each call, yours to keep. PLAYER_OPTIONS_CHANGED fires when one of them changes.
+---@return table options
+function Spoken:GetPlayerOptions()
+    return Addon:PlayerOptions()
+end
+
+local PLACE_KEYS = { minimal = "Minimal", classic = "Player", dialogueui = "DialogueUI" }
+local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
+    BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+
+--- Public. Where a window ("minimal", "classic" or "dialogueui") rests while the player has not
+--- placed it: its `point` x, y from the same point of UIParent, in UIParent's units, whatever the
+--- window's size. The player's own place always comes first, and a drag still saves one. Nil for
+--- point gives the window Spoken's default back. One place per window, for every addon: the last
+--- call wins. False for a window Spoken does not have.
+---@param window string
+---@param point string?
+---@param x number?
+---@param y number?
+---@return boolean
+function Spoken:SetPlayerDefaultPlace(window, point, x, y)
+    local key = PLACE_KEYS[window]
+    if not key then return false end
+    if point == nil then
+        Addon.addonPlaces[key] = nil
+    else
+        if not POINTS[point] or type(x) ~= "number" or type(y) ~= "number" then return false end
+        Addon.addonPlaces[key] = { point = point, x = x, y = y }
+    end
+    -- Also when `point` is nil: the window goes back to Spoken's default at once.
+    if not Addon:IsPlayerPlaced(key) and Addon.enabled then
+        if key == "Minimal" then MinimalPlayer:Reset()
+        elseif key == "DialogueUI" then if DialogueUIPlayer and DialogueUIPlayer.Reset then DialogueUIPlayer:Reset() end
+        elseif PlayerFrame.frame then PlayerFrame.frame:Reset() end
+    end
+    return true
+end
+
+--- Public. Whether the player placed a window ("minimal", "classic" or "dialogueui") themselves.
+---@param window string
+---@return boolean
+function Spoken:IsPlayerPlaced(window)
+    local key = PLACE_KEYS[window]
+    return key ~= nil and Addon:IsPlayerPlaced(key)
+end
+
 --- Add a feature addon's rows to Spoken's page, after the narrator style's. build(layout) runs once,
 --- when the page is built or at once if it is: it adds a section and rows to the SpokenLayout, and
 --- may return a function that resets them, which Spoken's Reset Spoken Settings runs. Never called without
@@ -1741,6 +1791,7 @@ end
 --   SOURCE_REGISTERED  (source)
 --   CONTRIBUTE_SETTINGS_CHANGED ()          the hide-Contribute-buttons setting was toggled
 --   REPORT_SETTINGS_CHANGED     ()          the hide-Report-buttons setting was toggled
+--   PLAYER_OPTIONS_CHANGED      ()          one of GetPlayerOptions' options changed
 --   VOICE_PACKS_LOADED          ()          Spoken_Quests: the quest and gossip voice packs found at login have loaded
 --   COMPENDIUM_FONT_CHANGED     ()          the Compendium's Text Size changed (Spoken:CompendiumFontSize)
 --   DEVELOPER_REGISTERED        ()          Spoken_Developer registered (Spoken:RegisterDeveloper)

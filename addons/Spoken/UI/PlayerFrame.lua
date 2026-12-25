@@ -103,6 +103,7 @@ end
 function PlayerFrame:InitDisplay()
     self.frame = CreateFrame("Frame", "SpokenPlayerFrame", UIParent, "BackdropTemplate")
     function self.frame:Reset()
+        if Addon:PlaceAtAddonDefault("Player", self) then return end
         self:ClearAllPoints()
         self:SetPoint("BOTTOM", 0, 200)
     end
@@ -342,6 +343,7 @@ function PlayerFrame:RefreshConfig()
 
     self.frame.mover:SetShown(not Addon:IsFrameLocked())
     self.frame:SetScale(cfg.FrameScale)
+    Addon:PlaceAtAddonDefault("Player", self.frame)
     self.frame:SetFrameStrata(cfg.FrameStrata)
     Addon:ApplyHost(self.frame)
     self:Update()

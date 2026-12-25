@@ -357,5 +357,110 @@ Expect("...stopped, Stop says Replay", Try(function() return M.menuPlay.text:Get
 M:ToggleMenu()
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
+---------------------------------------------------------------- another addon reads the options and places the window
+local Spoken = _G.Spoken
+local opts = Spoken:GetPlayerOptions()
+Expect("GetPlayerOptions: the style shown and Window Size", opts.style .. " " .. opts.scale, "minimal 0.7")
+Expect("...the caption lines, the portrait, the lock", opts.lines .. " " .. tostring(opts.hidePortrait) .. " " .. tostring(opts.locked), "2 false false")
+opts.lines = 99
+Expect("...a new table on every call, ours to change", Spoken:GetPlayerOptions().lines, 2)
+local told = 0
+local optHandle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function() told = told + 1 end)
+env.Addon:OptionsWritten()
+Expect("PLAYER_OPTIONS_CHANGED: not fired when a write changes nothing", told, 0)
+env.Addon.db.profile.Frame.HidePortrait = true
+env.Subtitle:Update(); env.PlayerFrame:RefreshConfig(); env.Transcript:RefreshConfig(); env.Transcript:Update()
+Expect("...nor looked for as the windows and captions are drawn", told, 0)
+env.Addon:OptionsWritten()
+Expect("...fired once where the option is written", told .. " " .. tostring(Spoken:GetPlayerOptions().hidePortrait), "1 true")
+env.Addon.db.profile.Frame.HidePortrait = false
+env.Addon:OptionsWritten()
+local ctrl = _G.IsControlKeyDown
+_G.IsControlKeyDown = function() return true end
+env.Actions.WheelSize(1, "FrameScale")
+Expect("...Ctrl and the wheel, Window Size", told .. " " .. Spoken:GetPlayerOptions().scale, "3 0.75")
+env.Actions.WheelSize(-1, "FrameScale")
+_G.IsControlKeyDown = ctrl
+local shownThen, linesThen
+local appliedHandle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function()
+    shownThen, linesThen = Spoken:GetPlayerFrame(), M.frame:GetHeight()
+end)
+SlashCmdList.SPOKEN("style large")
+Expect("...another narrator style", told .. " " .. Spoken:GetPlayerOptions().style, "5 classic")
+Expect("...once its window is the player's", shownThen, env.PlayerFrame.frame)
+SlashCmdList.SPOKEN("style small")
+quests:Enqueue(Line("Rows"))
+SlashCmdList.SPOKEN("rows 1")
+Expect("...and once the window has its new lines", linesThen, M.frame:GetHeight())
+SlashCmdList.SPOKEN("rows 2")
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Spoken:UnregisterCallback(appliedHandle)
+Spoken:UnregisterCallback(optHandle)
+
+Expect("SetPlayerDefaultPlace refuses a window Spoken does not have", Spoken:SetPlayerDefaultPlace("map", "TOP", 0, 0), false)
+Expect("...and a point that is none", Spoken:SetPlayerDefaultPlace("minimal", "MIDDLE", 0, 0), false)
+env.Addon:Layout().Minimal = nil
+Expect("IsPlayerPlaced: not placed", Spoken:IsPlayerPlaced("minimal"), false)
+Expect("SetPlayerDefaultPlace takes the small window", Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 140), true)
+local function At(frame) local p, to, rp, x, y = frame:GetPoint(1); return string.format("%s %s %s %.0f", p, rp, tostring(to == UIParent), y) end
+-- In UIParent's units: at Window Size 0.7, 140 is 200 in the window's own.
+Expect("...rests there now, in UIParent's units at its Window Size", At(M.frame), "BOTTOM BOTTOM true 200")
+env.Addon.db.profile.Frame.FrameScale = 1
+env.PlayerFrame:RefreshConfig()
+Expect("...and stays there at another Window Size", At(M.frame), "BOTTOM BOTTOM true 140")
+env.Addon.db.profile.Frame.FrameScale = 0.7
+env.PlayerFrame:RefreshConfig()
+env.Addon:Layout().Minimal = { left = 300, top = 500, width = 320 }
+env.Addon:RestoreLayout("Minimal", M.frame)
+env.PlayerFrame:RefreshConfig()
+Expect("a window the player placed keeps its place", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
+Expect("IsPlayerPlaced: placed", Spoken:IsPlayerPlaced("minimal"), true)
+Spoken:SetPlayerDefaultPlace("minimal", "TOP", 0, -100)
+Expect("...even when an addon gives another default", At(M.frame), "TOPLEFT BOTTOMLEFT true 500")
+env.PlayerFrame:Reset()
+Expect("the player's Reset Positions forgets it: the addon's default", tostring(Spoken:IsPlayerPlaced("minimal")) .. " " .. At(M.frame), "false TOP TOP true -143")
+M.clip = nil
+M:Layout()
+Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 140)
+local before = M.frame:GetHeight()
+quests:Enqueue(Line("Tall"))
+Expect("a line with words makes it taller", M.frame:GetHeight() > before, true)
+Expect("...still at the addon's place", At(M.frame), "BOTTOM BOTTOM true 200")
+env.PlayerFrame:RefreshConfig()
+Expect("...a setting changed moves nothing", At(M.frame), "BOTTOM BOTTOM true 200")
+M.frame:ClearAllPoints()
+M.frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 5, 5)
+M:Layout()
+Expect("...nor does a layout pull it from under the player dragging it", select(1, M.frame:GetPoint(1)), "TOPLEFT")
+env.SoundQueue:RemoveAllSoundsFromQueue()
+Spoken:SetPlayerDefaultPlace("minimal", "BOTTOM", 0, 150)
+_G.IsControlKeyDown = function() return true end
+M:Wheel(1)
+Expect("Ctrl and the wheel leave it at the addon's default, at its new size", At(M.frame), "BOTTOM BOTTOM true 200")
+M:Wheel(-1)
+Spoken:SetPlayerDefaultPlace("minimal", nil)
+Expect("...nil gives Spoken's default back", At(M.frame), "BOTTOM BOTTOM true 200")
+M:Wheel(1)
+Expect("...where the wheel keeps its top left corner put", select(1, M.frame:GetPoint(1)), "TOPLEFT")
+M:Wheel(-1)
+_G.IsControlKeyDown = ctrl
+M:Reset()
+
+local host = CreateFrame("Frame")
+host:SetScale(0.5)
+env.Addon:SetPlayerStyle("classic")
+env.Addon:SetPlayerHost(host)
+Spoken:SetPlayerDefaultPlace("classic", "BOTTOM", 0, 140)
+Expect("the large window given a default while on a host of another scale", At(env.PlayerFrame.frame), "BOTTOM BOTTOM true 200")
+env.Addon:SetPlayerHost(nil)
+Spoken:SetPlayerDefaultPlace("classic", nil)
+
+stub.ResetFrames()
+env = stub.LoadSpoken(SPOKEN)
+env.Addon.db.profile.Frame.Style = "minimal"
+_G.Spoken:SetPlayerDefaultPlace("classic", "TOP", 0, -100)
+env.Addon:Enable()
+Expect("a default for the large window leaves the small one at its own", At(env.MinimalPlayer.frame), "BOTTOM BOTTOM true 200")
+
 if Failures() > 0 then stub.print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 stub.print("\nAll small window tests passed")

@@ -48,6 +48,7 @@ local PUBLIC = {
     "GetSentences", "HoldAfter", "PlayFromSentence",
     "Remove", "Recheck",
     "GetBookPage", "ReadBookFrom", "StopBook", "SetBookButtonsHidden", "FindBook", "IsReadingBook",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
 }
 do
     local marked, pending = {}, false
@@ -91,6 +92,7 @@ local METHODS = {
     -- frame, settings
     "GetPlayerFrame", "GetSettingsCategory", "OpenSettings", "RefreshPlayer",
     "GetPlayerStyle", "SetPlayerHost", "AddDialogueUISettings",
+    "GetPlayerOptions", "SetPlayerDefaultPlace", "IsPlayerPlaced",
     -- Azeroth's Compendium's Text Size, which Places, Readables and Quests draw their words at
     "CompendiumFontSize", "SetCompendiumFontSize",
     -- the profile a feature addon's own AceDB settings start a new character on

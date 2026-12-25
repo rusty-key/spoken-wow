@@ -25,6 +25,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   says what to do about them. *([rusty-key](https://github.com/rusty-key))*
 - **A book's words wait for the voice to finish reading the title** before they light up or type out.
   *([rusty-key](https://github.com/rusty-key))*
+- **Other addons can read how the player set Spoken's windows, and give a window its default place,**
+  with `Spoken:GetPlayerOptions` and `Spoken:SetPlayerDefaultPlace`.
+  *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.16.0 — 2026-12-23
 

@@ -239,6 +239,26 @@ checks it as well as `IsPartOn("quests")`, and redraws on `PLAY_BUTTONS_SWITCHED
 player never switched off is shown, Spoken Quests installed or not. Anything but a string
 answers false.
 
+## The player's windows
+
+For an addon that dresses or places its own windows as Spoken's are, or keeps Spoken's window
+beside them.
+
+| Call | Returns |
+|---|---|
+| `Spoken:GetPlayerOptions()` | A table: `style` (as shown now, a preview included: `"subtitle"`, `"minimal"`, `"classic"`, `"dialogueui"`, `"none"` or a narrator's id), `scale` (Window Size), `locked` (Lock Windows), `hidePortrait`, `lines` (caption lines, 1 or 2), `subtitleScale` (Subtitle Size), `subtitleShadow` (0 to 1). A new table each call, yours to keep. |
+| `Spoken:SetPlayerDefaultPlace(window, point, x, y)` | Where `window` (`"minimal"`, `"classic"` or `"dialogueui"`) rests while the player has not placed it: its `point` `x`, `y` from the same point of `UIParent`, in `UIParent`'s units, at any Window Size. `nil` for `point` gives Spoken's default back. `false` for an unknown window or point. |
+| `Spoken:IsPlayerPlaced(window)` | Whether the player placed that window themselves. |
+
+The names `"minimal"`, `"classic"` and `"dialogueui"` are part of the contract, like a function's.
+Each window has one default place, shared by every addon: where two addons call
+`SetPlayerDefaultPlace` for the same window, the last call wins.
+
+The player's own place always comes first: a window they dragged stays there, and a drag after
+`SetPlayerDefaultPlace` saves a place as usual. To send a window back to its default, point the
+player at Reset Positions in Spoken's settings. `PLAYER_OPTIONS_CHANGED` (no payload) fires when one
+of `GetPlayerOptions`' options changes, so a window dressed from them can follow at once.
+
 ## Books
 
 For an addon with its own book window or library, over the game's book window or apart from it.
@@ -277,6 +297,7 @@ not a handle.
 | `PART_SWITCHED` | `key, on` | The player switched a part on or off in Spoken's settings. |
 | `PLAY_BUTTONS_SWITCHED` | `place, shown` | Play buttons in `place` were switched on or off, by the setting or a profile change (`ShowsPlayButtons`). |
 | `SPEAKER_CHANGED` | `clip` | Spoken knows more of who speaks a queued line (`GetSpeaker`). |
+| `PLAYER_OPTIONS_CHANGED` | none | One of `GetPlayerOptions`' options changed. |
 
 Spoken fires other events for its modules (`SOURCE_REGISTERED`, `CONTRIBUTE_SETTINGS_CHANGED`,
 `REPORT_SETTINGS_CHANGED`, `VOICE_PACKS_LOADED`, `COMPENDIUM_FONT_CHANGED`,

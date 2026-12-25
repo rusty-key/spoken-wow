@@ -395,6 +395,7 @@ function Addon:InitDB()
             Addon:ForgetVoiceOrder()
             Addon:RebindModules()
             Addon:ApplyProfile()
+            Addon:OptionsWritten()
         end
         self.db.RegisterCallback(self, "OnProfileChanged", Apply)
         self.db.RegisterCallback(self, "OnProfileCopied", Apply)
@@ -533,6 +534,74 @@ function Addon:RestoreLayout(key, frame)
     return true
 end
 
+--- Where an addon would have a window rest while the player has not placed it (SetPlayerDefaultPlace),
+--- by layout key ("Minimal", "Player", "DialogueUI"): { point, x, y } in UIParent's units.
+Addon.addonPlaces = {}
+
+--- A window's own scale: on a host, its GetScale makes up for the host's.
+local function BaseScale(frame)
+    return frame.spokenBaseScale or Addon:Profile("Frame").FrameScale
+end
+
+--- False when the player placed the window or no addon gave it a place, so the caller places it.
+function Addon:PlaceAtAddonDefault(key, frame)
+    local place = frame and self.addonPlaces[key]
+    if not place or self:IsPlayerPlaced(key) then return false end
+    local k = BaseScale(frame)
+    frame:ClearAllPoints()
+    frame:SetPoint(place.point, UIParent, place.point, place.x / k, place.y / k)
+    return true
+end
+
+--- The top left, in UIParent's units, of the window under `key` at the place an addon gave it, or nil.
+--- Worked out rather than read off the frame, which has no place while a host hides UIParent.
+--- `height`: the one the window settles at, where its own may still be changing.
+function Addon:AddonDefaultTopLeft(key, frame, height)
+    local place = frame and self.addonPlaces[key]
+    if not place then return nil end
+    local k = BaseScale(frame)
+    local w, h = (frame:GetWidth() or 0) * k, (height or frame:GetHeight() or 0) * k
+    local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+    local point = place.point
+    local left = point:find("LEFT") and place.x or point:find("RIGHT") and (W + place.x - w) or (W / 2 + place.x - w / 2)
+    local top = point:find("TOP") and (H + place.y) or point:find("BOTTOM") and (place.y + h) or (H / 2 + place.y + h / 2)
+    return left, top
+end
+
+--- Whether the player placed the window under `key` (a drag, or a width they set).
+function Addon:IsPlayerPlaced(key)
+    local saved = self:Layout()[key]
+    return type(saved) == "table" and saved.left ~= nil
+end
+
+function Addon:PlayerOptions()
+    local frame, transcript = self:Profile("Frame"), self:Profile("Transcript")
+    return {
+        style = self:DisplayStyle(),
+        scale = tonumber(frame.FrameScale) or Defaults.profile.Frame.FrameScale,
+        locked = frame.LockFrame and true or false,
+        hidePortrait = frame.HidePortrait and true or false,
+        lines = transcript.Lines == 1 and 1 or 2,
+        subtitleScale = tonumber(transcript.SubtitleScale) or Defaults.profile.Transcript.SubtitleScale,
+        subtitleShadow = tonumber(transcript.SubtitleShadow) or Defaults.profile.Transcript.SubtitleShadow,
+    }
+end
+
+-- The options as other addons last heard of them.
+local toldOptions
+
+--- Call after writing one of GetPlayerOptions' options and refreshing the windows, which other
+--- addons measure when told. Never while drawing: the captions redraw 20 times a second.
+function Addon:OptionsWritten()
+    if not self.db then return end
+    local now, changed = self:PlayerOptions(), false
+    for key, value in pairs(now) do
+        if toldOptions and toldOptions[key] ~= value then changed = true end
+    end
+    toldOptions = now
+    if changed then Callbacks:Fire("PLAYER_OPTIONS_CHANGED") end
+end
+
 --- Hosted windows still move: ApplyHost keeps their effective scale and their anchor on
 --- UIParent, so a place saved while hosted is the same place without the host.
 function Addon:IsFrameLocked()
@@ -574,7 +643,7 @@ function Addon:ApplyHost(frame)
         return
     end
     local host, cfg = self.playerHost, self:Profile("Frame")
-    local base = frame.spokenBaseScale or cfg.FrameScale
+    local base = BaseScale(frame)
     if host then
         frame:SetParent(host)
         frame:SetScale(base * UIParent:GetEffectiveScale() / host:GetEffectiveScale())
@@ -674,6 +743,7 @@ local function RegisterSlashCommand()
             Addon:SetPlayerStyle(style)
             PlayerFrame:RefreshConfig()
             Transcript:RefreshConfig()
+            Addon:OptionsWritten()
             Redraw()
         end
         return true
@@ -742,6 +812,7 @@ local function RegisterSlashCommand()
         elseif (verb == "rows" or verb == "transcript") and (rest == "1" or rest == "2") then
             Addon.db.profile.Transcript.Lines = tonumber(rest)
             Transcript:RefreshConfig()
+            Addon:OptionsWritten()
             Redraw()
         elseif command == "transcript reset" then
             Transcript:Reset()
@@ -781,6 +852,7 @@ end
 function Addon:Enable()
     if self.enabled then return end
     self:InitDB()
+    self:OptionsWritten()
     self.enabled = true
     PlayerFrame:Initialize()
     Transcript:Initialize()
