@@ -12,7 +12,7 @@ export const GAME_TABLES = [
   "book_line", "book_page",
   "boss", "boss_instance", "boss_line",
   "broadcast_text", "broadcast_text_upload", "gossip_broadcast", "gossip_merge",
-  "contribution", "contribution_hit", "contribution_sender",
+  "contribution", "contribution_sender",
   "name_contribution", "name_contribution_uploader",
   "entity_name", "lore_line", "missing_audio_hit",
   "npc", "npc_body", "npc_body_suggestion", "npc_body_suggestion_contribution",
