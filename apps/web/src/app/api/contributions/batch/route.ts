@@ -55,7 +55,7 @@ import { submissionFrom } from "@/lib/contributions/submission";
 import { recordSightings, uploaderOf } from "@/lib/quests/sightings";
 import { recordObservedNames } from "@/lib/names/observed";
 import type { Submission } from "@/lib/contributions/contributions";
-import { DEFAULT_GAME } from "@/lib/game";
+import { GAMES, gameOfBuild, type Game } from "@/lib/game";
 
 export const dynamic = "force-dynamic";
 
@@ -95,8 +95,9 @@ export async function POST(request: Request) {
     ip,
   };
 
-  const sent: Submission[] = [];
-  const sightings: Sighting[] = [];
+  // By the game whose client wrote each envelope: a player's file may hold more than one's.
+  const sent: Record<Game, Submission[]> = { classic: [], retail: [] };
+  const sightings: Record<Game, Sighting[]> = { classic: [], retail: [] };
   const refused: Record<string, number> = {};
   const refuse = (reason: string) => {
     refused[reason] = (refused[reason] ?? 0) + 1;
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
     }
     if (parsed.value.source === "seen") {
       const sighting = sightingFrom(parsed.value as Envelope<"seen">);
-      if (sighting) sightings.push(sighting);
+      if (sighting) sightings[gameOfBuild(parsed.value.fields.build)].push(sighting);
       else refuse("incomplete");
       continue;
     }
@@ -129,47 +130,53 @@ export async function POST(request: Request) {
       refuse("incomplete");
       continue;
     }
-    sent.push(submission);
+    sent[gameOfBuild(submission.build)].push(submission);
   }
-  const submissions = await keepClassWords(DEFAULT_GAME, sent);
 
-  // Lines the corpus already has are counted as accepted -- the player sent nothing wrong --
-  // and not stored as contributions: intakeStates, asked once for the file. With an install id
-  // each is a line that player heard in silence, and is counted as one.
-  const states = await intakeStates(DEFAULT_GAME, submissions);
-  const hits: MissingAudioHit[] = [];
-  const unknown: Submission[] = [];
-  let known = 0;
-  for (const [index, submission] of submissions.entries()) {
-    const state = states[index];
-    if (state?.kind !== "known") {
-      unknown.push(submission);
-      continue;
+  const uploader = uploaderOf({ userId: identity.userId, installId });
+  const speakers: { game: Game; speakers: ReturnType<typeof speakersOf> }[] = [];
+  const counts = { accepted: 0, known: 0, counted: 0, seen: 0 };
+  for (const game of GAMES) {
+    const submissions = await keepClassWords(game, sent[game]);
+    // Lines the corpus already has are counted as accepted -- the player sent nothing wrong --
+    // and not stored as contributions: intakeStates, asked once for the file. With an install id
+    // each is a line that player heard in silence, and is counted as one.
+    const states = await intakeStates(game, submissions);
+    const hits: MissingAudioHit[] = [];
+    const unknown: Submission[] = [];
+    for (const [index, submission] of submissions.entries()) {
+      const state = states[index];
+      if (state?.kind !== "known") {
+        unknown.push(submission);
+        continue;
+      }
+      counts.known++;
+      const hit = installId ? await hitFrom(submission, state.lineId) : null;
+      if (hit) hits.push(hit);
     }
-    known++;
-    const hit = installId ? await hitFrom(submission, state.lineId) : null;
-    if (hit) hits.push(hit);
-  }
-  await createContributions(DEFAULT_GAME, unknown, identity);
-  if (installId) await recordMissingAudio(DEFAULT_GAME, installId, hits);
-  if (sightings.length > 0) {
-    const uploader = uploaderOf({ userId: identity.userId, installId });
-    await Promise.all([recordSightings(DEFAULT_GAME, sightings, uploader), recordObservedNames(DEFAULT_GAME, sightings, uploader)]);
+    await createContributions(game, unknown, identity);
+    if (installId) await recordMissingAudio(game, installId, hits);
+    const met = sightings[game];
+    if (met.length > 0) {
+      await Promise.all([recordSightings(game, met, uploader), recordObservedNames(game, met, uploader)]);
+    }
+    counts.accepted += submissions.length;
+    counts.counted += hits.length;
+    counts.seen += met.length;
+    speakers.push({ game, speakers: speakersOf(unknown) });
   }
 
   await recordContributionHit(ip, installId);
 
   // After the response: Cloudflare gives up on an origin at 100 seconds, and the lines are stored
   // by now. Worked out first so the file's text is not held in memory for the whole run.
-  const speakers = speakersOf(unknown);
-  after(() => resolveSpeakers(DEFAULT_GAME, speakers));
+  after(async () => {
+    for (const each of speakers) await resolveSpeakers(each.game, each.speakers);
+  });
 
   return Response.json({
     ok: true,
-    accepted: submissions.length,
-    known,
-    seen: sightings.length,
-    counted: hits.length,
+    ...counts,
     refused,
   });
 }

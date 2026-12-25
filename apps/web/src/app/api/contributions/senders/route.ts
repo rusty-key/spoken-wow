@@ -4,8 +4,8 @@
  * exist.
  */
 import { requireCapability } from "@/lib/generation/authz";
-import { contributionLocale, contributionSenders } from "@/lib/contributions/store";
-import { DEFAULT_GAME } from "@/lib/game";
+import { contributionSenders } from "@/lib/contributions/store";
+import { actingContribution } from "@/lib/contributions/acting";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 
@@ -17,11 +17,11 @@ export async function GET(request: Request) {
     return Response.json({ error: "unknown contribution" }, { status: 404 });
   }
 
-  const locale = await contributionLocale(DEFAULT_GAME, id);
-  const { denied } = await requireCapability("text", (await knownLang(locale)) ?? BASE_LANG);
+  const place = await actingContribution(id);
+  const { denied } = await requireCapability("text", (await knownLang(place?.locale)) ?? BASE_LANG);
   if (denied) return denied;
 
-  const senders = locale === null ? null : await contributionSenders(DEFAULT_GAME, id);
+  const senders = place && (await contributionSenders(place.game, id));
   if (!senders) return Response.json({ error: "unknown contribution" }, { status: 404 });
   return Response.json(senders);
 }

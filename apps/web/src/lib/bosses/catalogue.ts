@@ -254,9 +254,9 @@ export async function overrideSpokenHashes(lang: Lang, lineId: string, text: str
 export { stampOf as catalogueStamp };
 
 /** A boss by the path its audio file uses, '36/edwin-vancleef'. What /bosses/r/{map}/{slug} resolves. */
-export async function lineByPath(map: number, slug: string, lang: Lang = BASE_LANG): Promise<BossEntry | undefined> {
+export async function lineByPath(game: Game, map: number, slug: string, lang: Lang = BASE_LANG): Promise<BossEntry | undefined> {
   if (!Number.isInteger(map)) return undefined;
-  const entries = await baseCatalogue(lang);
+  const entries = await gameCatalogue(game, lang);
   const byPath = memoOn(byPathKey, entries, () => new Map(entries.map((e) => [e.file, e])));
   return byPath.get(`${map}/${slug}`);
 }

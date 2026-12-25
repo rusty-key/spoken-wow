@@ -145,7 +145,7 @@ describe("the readables catalogue overlay", () => {
     const page = await asActor(u.id, () => teamPageById(key, lang));
     expect(page?.override?.text).toBe("Written here.");
     expect(page?.hash).toBe(await storedHash(fx.page.lineId));
-    expect((await asActor(u.id, () => pageById(key, lang)))?.override).toBeUndefined();
+    expect((await asActor(u.id, () => pageById("classic", key, lang)))?.override).toBeUndefined();
   });
 
   it("speaks the override alone on a later page", async () => {

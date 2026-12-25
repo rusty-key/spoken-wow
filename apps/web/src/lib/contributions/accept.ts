@@ -43,10 +43,10 @@ import {
 } from "@/lib/npc/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import type { CorpusLine } from "@/lib/corpus";
-import type { Game } from "@/lib/game";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { isGeneratable, mintBookId, mintPageId } from "@/lib/readables/tools";
 import { branchesOnPlayerGender, speakPlayerTokens } from "@/lib/player-words";
-import { corpus } from "@/lib/quests/catalogue";
+import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { forgetIgnores, writeIgnore } from "@/lib/quests/ignores";
 import {
   addToMoment,
@@ -213,6 +213,16 @@ function indexOf(lines: readonly CorpusLine[], roster: Roster): CorpusIndex {
   return index;
 }
 
+/** The game's English lines; none for a game whose first text is still to be accepted. */
+async function englishLines(game: Game): Promise<CorpusLine[]> {
+  try {
+    return (await corpus(BASE_LANG, game)).lines;
+  } catch (error) {
+    if (isCorpusEmpty(error)) return [];
+    throw error;
+  }
+}
+
 async function speakerFor(
   game: Game,
   contribution: Contribution,
@@ -267,7 +277,7 @@ async function prepareLine(
     return { ok: false, reason: "malformed", message: "contribution has no text to voice" };
   }
 
-  const lines = corpusLines ?? (await corpus()).lines;
+  const lines = corpusLines ?? await englishLines(game);
 
   // By id, or by text: 1,644 of the corpus's gossip lines carry trailing whitespace in
   // `originalText` that normaliseText (already applied to contribution.text at intake,
@@ -431,7 +441,7 @@ async function questsInExplorer(game: Game, candidates: readonly Contribution[])
   const [moments, resolutions, lines] = await Promise.all([
     momentsInExplorer(game, unwritten),
     gossip.length ? resolutionsFor(game, gossip) : undefined,
-    gossip.length ? corpus().then((c) => c.lines) : [],
+    gossip.length ? englishLines(game) : [],
   ]);
   for (const id of moments) found.add(id);
   for (const contribution of unwritten) {
@@ -763,7 +773,8 @@ async function nameAsShown(game: Game, client: PoolClient, contribution: Contrib
  * Ignore every line a quests contribution wrote, in its language, or in every language for an
  * English row. A line it only added a speaker to is ignored whole, whoever else speaks it.
  * The ignores are the language's, which every team of it honours, whichever team the rejecter
- * works in; their activity is filed under `owner`. The client acts as `acting` again after.
+ * works in; their activity is filed under `owner`. In Retail they are `owner`'s, English row or
+ * not, since only Classic has ignores no team owns (lib/quests/ignores.ts). The client acts as `acting` again after.
  */
 async function ignoreWrittenLines(
   game: Game,
@@ -779,12 +790,14 @@ async function ignoreWrittenLines(
      select "lineId" from ${tableOf(game, "quest_line")} where "origin" = 'contributed' and "note" = $2`,
     [contribution.id, noteFor(contribution.id)],
   );
-  const lang = contribution.locale === BASE_LANG || !isLang(contribution.locale) ? null : contribution.locale;
+  const spoken = isLang(contribution.locale) ? contribution.locale : BASE_LANG;
+  const wholeLanguage = game === DEFAULT_GAME;
+  const lang = wholeLanguage && spoken === BASE_LANG ? null : spoken;
   // Only ALL_TEAMS writes a row with no team.
   await actAs(client, ALL_TEAMS);
   await asTeam(lang, owner, async () => {
     for (const { lineId } of rows) {
-      await writeIgnore(lineId, `Rejected ${noteFor(contribution.id)}`, userId, { lang, client, wholeLanguage: true });
+      await writeIgnore(lineId, `Rejected ${noteFor(contribution.id)}`, userId, { lang, client, wholeLanguage });
     }
   });
   await actAs(client, acting);
@@ -1297,7 +1310,7 @@ export async function resolveContributions(
   reason?: string | null,
   // A keep or drop for many rows lands only on rows still waiting; reopening many takes any row.
 ): Promise<Map<number, ResolveOutcome | Error>> {
-  const corpusLines = status === "accepted" ? (await corpus()).lines : undefined;
+  const corpusLines = status === "accepted" ? await englishLines(game) : undefined;
   const outcomes = new Map<number, ResolveOutcome | Error>();
   let next = 0;
   const worker = async () => {

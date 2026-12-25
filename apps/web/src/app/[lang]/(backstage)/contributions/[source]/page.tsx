@@ -27,7 +27,7 @@ import {
   type BookCorpusPage,
   type BookMatchResult,
 } from "@/lib/contributions/book-match";
-import { buildFilterOf, buildOptions, clientFilterOf, clientOf, matchesBuild, matchesClient } from "@/lib/contributions/client";
+import { buildFilterOf, buildOptions, clientOf, gameClientFilter, matchesBuild, matchesClient } from "@/lib/contributions/client";
 import { corpusLookup } from "@/lib/contributions/existing";
 import { tabOf } from "@/lib/contributions/known";
 import { isStatus, type ContributionStatus } from "@/lib/contributions/contributions";
@@ -91,12 +91,13 @@ export const dynamic = "force-dynamic";
  * missing, so the table can tell "not checked" apart from "checked and the corpus has nothing".
  */
 async function existingTextFor(
+  game: Game,
   contributions: Contribution[],
   bookMatches: Map<number, BookMatchResult>,
 ): Promise<Record<number, string>> {
   const found: Record<number, string> = {};
   // One catalogue read for every places row, not one per row.
-  const places = contributions.some((row) => row.source === "places") ? await linesByPath() : null;
+  const places = contributions.some((row) => row.source === "places") ? await linesByPath(game) : null;
 
   await Promise.all(
     contributions.map(async (row) => {
@@ -341,7 +342,8 @@ export default async function Page({
 
   // Which game the text came from, read off `build` (lib/contributions/client.ts). Defaults to
   // Era and Forever: every other client is the low-effort bin, shown only on request.
-  const client: ClientFilter = clientFilterOf(rawClient);
+  const game = await gameOf(lang);
+  const client: ClientFilter = gameClientFilter(game, rawClient);
 
   // Which quest panel the text was read off -- accept, progress or complete -- or gossip.
   const stage: StageFilter = source === "quests" ? stagesOf(rawStage) : [];
@@ -357,7 +359,6 @@ export default async function Page({
 
   // Lines the corpus already has are not this queue's: a different text is a correction, on
   // its own group, and the same text is nothing to triage at all (known.ts's tabOf).
-  const game = await gameOf(lang);
   const [{ listed, states, pending }, roster, names] = await Promise.all([
     listedWithPending(status, lang, sort, source),
     loadRoster(lang),
@@ -378,7 +379,7 @@ export default async function Page({
   const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
   // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
   const npcs = await npcFor(
-    await gameOf(lang),
+    game,
     [...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))],
     roster,
   );
@@ -410,7 +411,7 @@ export default async function Page({
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
     const [questEnglish, placeEnglish, copies] = await Promise.all([
       englishFor(game, rows),
-      places ?? (source === "places" ? existingTextFor(rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
+      places ?? (source === "places" ? existingTextFor(game, rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
       readerCopiesOf(game, rows),
     ]);
     const englishOf = (row: Contribution): string | null =>
@@ -454,7 +455,7 @@ export default async function Page({
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const page = Math.min(pageOf(rawPage), pages);
   const shown = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const [existing, linedIds] = await Promise.all([existingTextFor(shown, bookMatches), linesInExplorer(game, shown)]);
+  const [existing, linedIds] = await Promise.all([existingTextFor(game, shown, bookMatches), linesInExplorer(game, shown)]);
   if (!reviewing) checks = await checksFor(shown, source === "places" ? existing : undefined);
   // Every language's books, for placing a row in one -- only when this page shows a readables row.
   const books = shown.some((row) => row.source === "readables")
@@ -510,6 +511,7 @@ export default async function Page({
         <ContributionsTabs lang={lang} section={source} pending={pending} names={names} />
       </div>
         <ContributionTable
+          game={game}
           // Showing only corrections leaves the lines out; their count stays on the switch.
           initial={show === "corrections" ? [] : rows}
           // Every row the filters match, on any page, as just its id, status and whether a bulk

@@ -11,8 +11,7 @@
  * NPC it picks decides the line's voice in every language.
  */
 import { requireAdminSession } from "@/lib/generation/authz";
-import { setContributionNpcKind } from "@/lib/contributions/store";
-import { DEFAULT_GAME } from "@/lib/game";
+import { contributionPlace, setContributionNpcKind } from "@/lib/contributions/store";
 import { NPC_KINDS, type NpcKind } from "@/lib/npc/npc";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +31,8 @@ export async function POST(request: Request) {
   const { session, denied } = await requireAdminSession();
   if (denied) return denied;
 
-  const recorded = await setContributionNpcKind(DEFAULT_GAME, id, body.npcKind as NpcKind, session.user.id);
+  const place = await contributionPlace(id);
+  const recorded = place && (await setContributionNpcKind(place.game, id, body.npcKind as NpcKind, session.user.id));
   if (!recorded) {
     return Response.json({ error: "no such contribution, or its envelope already names the kind" }, { status: 409 });
   }

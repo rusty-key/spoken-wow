@@ -343,7 +343,7 @@ export async function baseCatalogue(lang: Lang = BASE_LANG): Promise<BookPage[]>
   return gameCatalogue(await gameOf(lang), lang);
 }
 
-async function gameCatalogue(game: Game, lang: Lang): Promise<BookPage[]> {
+export async function gameCatalogue(game: Game, lang: Lang): Promise<BookPage[]> {
   return baseAt(game, lang, await stampOf(game, lang));
 }
 
@@ -451,23 +451,22 @@ export async function isKnownLine(game: Game, lineId: string): Promise<boolean> 
 }
 
 /** One page, by the key the addon and the landing URL know it as: '1381' or 'n{uuid}'. */
-export async function pageById(key: string, lang: Lang = BASE_LANG): Promise<BookPage | undefined> {
-  return pageIn(key, lang, baseCatalogue);
+export async function pageById(game: Game, key: string, lang: Lang = BASE_LANG): Promise<BookPage | undefined> {
+  return pageIn(game, key, () => gameCatalogue(game, lang));
 }
 
 /** pageById in the acting team's catalogue, for a page that shows what the team's take says. */
 export async function teamPageById(key: string, lang: Lang = BASE_LANG): Promise<BookPage | undefined> {
-  return pageIn(key, lang, catalogue);
+  return pageIn(await gameOf(lang), key, () => catalogue(lang));
 }
 
 async function pageIn(
+  game: Game,
   key: string,
-  lang: Lang,
-  pages: (lang: Lang) => Promise<BookPage[]>,
+  pages: () => Promise<BookPage[]>,
 ): Promise<BookPage | undefined> {
   const keyed = lineIdOfKey(key);
   if (!keyed) return undefined;
-  const game = await gameOf(lang);
   // A minted page folded into a real one is still addressed by its old key, from packs and
   // reports already out.
   const rows = await query<{ aliasOf: string | null }>(
@@ -475,7 +474,7 @@ async function pageIn(
     [keyed],
   );
   const lineId = rows[0]?.aliasOf ?? keyed;
-  return (await pages(lang)).find((page) => page.id === lineId);
+  return (await pages()).find((page) => page.id === lineId);
 }
 
 /** The book dropdown's options, derived from the corpus rather than hardcoded. */

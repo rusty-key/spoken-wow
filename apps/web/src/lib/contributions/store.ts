@@ -12,7 +12,7 @@
  */
 import { recordActivity } from "@/lib/activity/store";
 import { db } from "@/lib/db";
-import type { Game } from "@/lib/game";
+import { GAMES, type Game } from "@/lib/game";
 import { isLang } from "@/lib/lang";
 import type { NpcKind, NpcRowKind } from "@/lib/npc/npc";
 import { tableOf } from "@/lib/tables";
@@ -456,21 +456,20 @@ export async function contributionByDedup(game: Game, dedup: string): Promise<{ 
   return rows[0] ?? null;
 }
 
-export async function contributionLocale(game: Game, id: number): Promise<string | null> {
-  const { rows } = await db().query<{ locale: string }>(
-    `select "locale" from ${tableOf(game, "contribution")} where "id" = $1`,
-    [id],
-  );
-  return rows[0]?.locale ?? null;
-}
+export type ContributionPlace = { game: Game; locale: string };
 
-/** contributionLocale for many ids in one query. An id that is not there is left out. */
-export async function contributionLocales(game: Game, ids: readonly number[]): Promise<Map<number, string>> {
-  const { rows } = await db().query<{ id: number; locale: string }>(
-    `select "id", "locale" from ${tableOf(game, "contribution")} where "id" = any($1::int[])`,
+/** Each of `ids`' game and locale. An id is in one game only, and one that is in none is left out. */
+export async function contributionPlaces(ids: readonly number[]): Promise<Map<number, ContributionPlace>> {
+  const { rows } = await db().query<ContributionPlace & { id: number }>(
+    GAMES.map((game) => `select '${game}' as "game", "id", "locale" from ${tableOf(game, "contribution")} where "id" = any($1::int[])`)
+      .join(" union all "),
     [ids],
   );
-  return new Map(rows.map((row) => [row.id, row.locale]));
+  return new Map(rows.map(({ id, ...place }) => [id, place]));
+}
+
+export async function contributionPlace(id: number): Promise<ContributionPlace | null> {
+  return (await contributionPlaces([id])).get(id) ?? null;
 }
 
 /** The longest reason a reject may carry (migration 0117's check). */

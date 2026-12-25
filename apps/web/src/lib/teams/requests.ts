@@ -12,6 +12,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { db, inTransaction, query } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { isOtherTeam } from "@/lib/grants/store";
+import { DEFAULT_GAME, GAME_LABELS, type Game } from "@/lib/game";
 import { langName, localeHref, type Lang } from "@/lib/lang";
 import { adminEmails, SITE } from "@/lib/site";
 import { isUuid } from "@/lib/uuid";
@@ -31,6 +32,7 @@ export type TeamRequest = {
   langName: string | null;
   langNative: string | null;
   teamName: string;
+  game: Game;
   note: string | null;
   state: RequestState;
   reason: string | null;
@@ -45,10 +47,12 @@ export type NewRequest = {
   lang: string;
   language: { name: string; native: string } | null;
   teamName: string;
+  /** Classic when absent. */
+  game?: Game;
   note: string | null;
 };
 
-const COLUMNS = `r."id", r."userId", u."email", r."lang", r."langName", r."langNative", r."teamName", r."note",
+const COLUMNS = `r."id", r."userId", u."email", r."lang", r."langName", r."langNative", r."teamName", r."game", r."note",
                  r."state", r."reason", r."approvedTeamId", r."createdAt", r."decidedAt"`;
 const FROM = `"team_request" r join "user" u on u."id" = r."userId"`;
 
@@ -75,9 +79,9 @@ export async function createRequest(userId: string, input: NewRequest): Promise<
   let id: string;
   try {
     const rows = await query<{ id: string }>(
-      `insert into "team_request" ("userId", "lang", "langName", "langNative", "teamName", "note")
-       values ($1, $2, $3, $4, $5, $6) returning "id"`,
-      [userId, input.lang, input.language?.name ?? null, input.language?.native ?? null, input.teamName, input.note],
+      `insert into "team_request" ("userId", "lang", "langName", "langNative", "teamName", "note", "game")
+       values ($1, $2, $3, $4, $5, $6, $7) returning "id"`,
+      [userId, input.lang, input.language?.name ?? null, input.language?.native ?? null, input.teamName, input.note, input.game ?? DEFAULT_GAME],
     );
     id = rows[0].id;
   } catch (error) {
@@ -96,7 +100,7 @@ export async function createRequest(userId: string, input: NewRequest): Promise<
   });
   const language = nameOf(request);
   const text = [
-    `${request.email} asked for a team called ${request.teamName} in ${language} (${request.lang}).`,
+    `${request.email} asked for a ${GAME_LABELS[request.game]} team called ${request.teamName} in ${language} (${request.lang}).`,
     ...(request.note ? ["", `Their note: ${request.note}`] : []),
     "",
     `Review it here: ${SITE}/back/teams`,
@@ -187,6 +191,7 @@ export async function approveRequest(
         source: options.source,
         // Its releases wait for a site owner's review.
         official: false,
+        game: row.game,
       },
       actorId,
     );

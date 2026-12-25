@@ -1,7 +1,6 @@
 # Games
 
-Design, 2026-12-25. Steps 1 to 3 are built on the site; the pipelines' part of step 2 and the rest
-are planned.
+Design, 2026-12-25. Steps 1 to 4 are built on the site; the rest is planned.
 
 ## Why
 
@@ -18,9 +17,14 @@ text in tables of its own.
 ## The rules
 
 - **A team belongs to one game** (`team.game`, migration 0173). It can change only while the team
-  has no takes, recordings or text overrides. People working on both games have two teams.
+  has no takes, recordings, text overrides or plain packs. One person still works in one team per
+  language, so somebody voicing German for Classic cannot also join a Retail team for German.
 - **Classic is the default.** An address that names no team is Classic's, and a Retail team is never
   a language's core team, even where it alone voices the language.
+- **A Retail team joins a language that already has a Classic team.** The language's own pages are
+  Classic's, so without one they would have nothing to show.
+- **Each game's text has its own maintainers.** Retail's are in `retail.language_grant`, and the
+  admins of its teams appoint them.
 - **TBC is Classic.** It adds to Classic's content, so it needs no tables of its own.
 - **A query says its game.** `lib/tables.ts` names a game's table (`tableOf(game, "quest_line")`).
   Nothing switches the connection's `search_path`: a query that forgot to say would read Classic
@@ -50,9 +54,21 @@ contribution. A migration that changes one game's table changes the other's too,
 | --- | --- |
 | `/{team}/{lang}/...` | the team's |
 | an address with no team | Classic |
-| an upload at `/contribute` | the client build in it (`gameOfClient`) |
+| an upload at `/contribute` | the client build in it (`gameOfBuild`), so one file can hold both games' lines |
+| a game text cache at `/contribute` | the one its sender picks, since a cache holds no version |
 | a report link from the addon | the pack's team, else `?game=retail`, which only Spoken on Retail sends |
+| an action on a contribution or a report | the game of the acting team; a row of the other game answers 404 |
 | the API | the game of the team its token acts as |
+
+A report link with `?game=retail` shows the language's first Retail team's text and takes to anyone,
+as an address with no team shows the core team's.
+
+English read beside another language is read in that language's game: English's own readers may be in
+the other one (`corpus(lang, game)`, `gameCatalogue(game, lang)`).
+
+In the tables both games share, a row's game is its team's, and a row with no team is Classic's
+(`teamGameSql`). So only Classic has ignores for every language or for a whole one; a Retail team's
+ignores are its own.
 
 There is no `/retail` prefix: a team's slug is unique, so it would repeat what the slug says and
 could contradict it.

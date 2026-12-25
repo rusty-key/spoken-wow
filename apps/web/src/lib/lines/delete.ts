@@ -17,9 +17,11 @@ import { forgetIgnores } from "@/lib/quests/ignores";
 import { forgetOverrides } from "@/lib/quests/overrides";
 import { lockLine } from "@/lib/quests/speakers";
 import type { Source } from "@/lib/sections";
-import { tableOf } from "@/lib/tables";
+import { tableOf, teamGameSql } from "@/lib/tables";
 import { gameOf } from "@/lib/teams/store";
 import { forgetTextOverrides } from "@/lib/text-overrides/store";
+
+const OF_GAME = teamGameSql(`"teamId"`);
 
 export type DeletedLine = { lineId: string; versions: number };
 
@@ -33,21 +35,23 @@ export async function deleteLine(args: {
   // A voice's row of a quest line names the line by its own id; the text is the line's.
   const lineId = args.source === "quests" ? baseLineId(args.lineId) : args.lineId;
   const game = await gameOf(args.lang);
-  // Every team's ignores, overrides and queued jobs of the line go with it.
+  // Every team's ignores, overrides and queued jobs of the line go with it, in its game alone: the
+  // other game's line of the same id stays.
   const deleted = await withTeam(ALL_TEAMS, async (client) => {
     const versions = await DELETERS[args.source](game, client, lineId, args.lang);
     if (versions === 0) return null;
     if (args.source !== "quests") {
-      await client.query(`delete from "text_override" where "source" = $1 and "lineId" = $2 and "lang" = $3`, [
+      await client.query(`delete from "text_override" where "source" = $1 and "lineId" = $2 and "lang" = $3 and ${OF_GAME} = $4`, [
         args.source,
         lineId,
         args.lang,
+        game,
       ]);
     }
     await client.query(
       `update "regeneration_job" set "state" = 'cancelled', "finishedAt" = now()
-        where "source" = $1 and "lang" = $2 and split_part("lineId", '~', 1) = $3 and "state" = 'pending'`,
-      [args.source, args.lang, lineId],
+        where "source" = $1 and "lang" = $2 and split_part("lineId", '~', 1) = $3 and "state" = 'pending' and ${OF_GAME} = $4`,
+      [args.source, args.lang, lineId, game],
     );
     await recordActivity(
       {
@@ -92,11 +96,11 @@ const DELETERS: Record<Source, Deleter> = {
       `delete from ${tableOf(game, "quest_line_speaker")} where "lineId" = $1 and ("lang" = $2 and $2 <> $3 or $4)`,
       [lineId, lang, BASE_LANG, lastLanguage],
     );
-    await client.query(`delete from "line_ignore" where "lineId" = $1 and "lang" = $2`, [lineId, lang]);
+    await client.query(`delete from "line_ignore" where "lineId" = $1 and "lang" = $2 and ${OF_GAME} = $3`, [lineId, lang, game]);
     // An override made on a voice's row is stored under that row's id.
     await client.query(
-      `delete from "line_override" where split_part("lineId", '~', 1) = $1 and "lang" = $2`,
-      [lineId, lang],
+      `delete from "line_override" where split_part("lineId", '~', 1) = $1 and "lang" = $2 and ${OF_GAME} = $3`,
+      [lineId, lang, game],
     );
     // Gossip's broadcast links and merges hold in every language, so they go with its last one.
     if (lastLanguage) {

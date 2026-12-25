@@ -14,8 +14,8 @@
  */
 import { acceptAsWording, acceptCorrection, editCorrectionText } from "@/lib/contributions/correction";
 import { isReaderGender } from "@/lib/contributions/gender";
-import { contributionLocale, rewriteWaitingTexts } from "@/lib/contributions/store";
-import { DEFAULT_GAME } from "@/lib/game";
+import { rewriteWaitingTexts } from "@/lib/contributions/store";
+import { actingContribution } from "@/lib/contributions/acting";
 import { requireCapability } from "@/lib/generation/authz";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
@@ -40,16 +40,16 @@ export async function POST(request: Request) {
 
   // The permission before the existence check, as resolve does, so a member learns nothing
   // about which ids exist.
-  const locale = await contributionLocale(DEFAULT_GAME, id);
-  const { session, denied } = await requireCapability("text", (await knownLang(locale)) ?? BASE_LANG);
+  const place = await actingContribution(id);
+  const { session, denied } = await requireCapability("text", (await knownLang(place?.locale)) ?? BASE_LANG);
   if (denied) return denied;
-  if (locale === null) {
+  if (!place) {
     return Response.json({ error: "unknown contribution" }, { status: 404 });
   }
 
   let previous: string | null = null;
   if (typeof body.text === "string") {
-    const edited = await editCorrectionText(DEFAULT_GAME, id, body.text, session.user.id);
+    const edited = await editCorrectionText(place.game, id, body.text, session.user.id);
     if (!edited.ok) return Response.json({ error: edited.message, kind: edited.reason }, { status: 400 });
     previous = edited.previous;
   }
@@ -62,11 +62,11 @@ export async function POST(request: Request) {
   const drops = Array.isArray(body.drops) ? body.drops.filter((token) => typeof token === "string") : [];
   const outcome =
     body.as === "wording"
-      ? await acceptAsWording(DEFAULT_GAME, id, session.user.id)
-      : await acceptCorrection(DEFAULT_GAME, id, session.user.id, pick, undefined, split, drops);
+      ? await acceptAsWording(place.game, id, session.user.id)
+      : await acceptCorrection(place.game, id, session.user.id, pick, undefined, split, drops);
   if (!outcome.ok) {
     // A refused accept leaves the row as it was, the edit with it.
-    if (previous !== null) await rewriteWaitingTexts(DEFAULT_GAME, [{ id, text: previous }]);
+    if (previous !== null) await rewriteWaitingTexts(place.game, [{ id, text: previous }]);
     if (outcome.reason === "not-found") {
       return Response.json({ error: "unknown contribution" }, { status: 404 });
     }
