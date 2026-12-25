@@ -158,6 +158,8 @@ export function registerIpc(service: ManagerService, page: AppPage, updater: () 
   )
   handle(CHANNELS.uninstall, (_e, gameId, pid) => service.uninstall(id(gameId, 'game id'), productId(pid)))
   handle(CHANNELS.cancel, (_e, jobId) => service.cancel(id(jobId, 'job id')))
+  handle(CHANNELS.audioOutside, (_e, gameId) => service.audioOutside(id(gameId, 'game id')))
+  handle(CHANNELS.setAudioOutside, (_e, gameId, on) => service.setAudioOutside(id(gameId, 'game id'), on === true))
   handle(CHANNELS.setSettings, (_e, patch) => service.setSettings(settingsPatch(patch)))
 
   // Sign-in and the store form carry secrets: handle() logs the thrown error and never the arguments.

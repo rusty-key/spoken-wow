@@ -1,5 +1,6 @@
 // Small readers over the snapshot: releases, statuses, flavors, languages.
 import type { Catalog, Flavor, JobProgress, ProductStatus, ReleaseInfo } from '@shared/types'
+import { supportsGame } from '@shared/clients'
 import { compareVersions } from '@shared/version'
 import { languageName } from '@shared/products'
 import type { State } from './store'
@@ -14,8 +15,15 @@ export function statusOf(state: State, gameId: string, productId: string): Produ
   return state.statuses[gameId]?.find((s) => s.productId === productId)
 }
 
-/** The newest release for a product on a game: the status's, else the catalog's. */
+export function installedIds(statuses: readonly ProductStatus[] | undefined): Set<string> {
+  return new Set((statuses ?? []).filter((s) => s.state !== 'not-installed').map((s) => s.productId))
+}
+
+/** The newest release for a product on a game: the status's, else the catalog's. None for a pack not made for the game. */
 export function latestOf(state: State, gameId: string, productId: string): ReleaseInfo | undefined {
+  const game = state.games.find((g) => g.id === gameId)
+  const product = state.products.find((p) => p.id === productId)
+  if (game && product && !supportsGame(product, game.flavor)) return undefined
   return statusOf(state, gameId, productId)?.latest ?? releasesFor(state.catalog, productId, state.settings.includePrereleases)[0]
 }
 
@@ -33,7 +41,8 @@ export interface FlavorLook {
 const LOOKS: Record<Flavor, FlavorLook> = {
   forever: { name: 'Forever', label: 'WoW: Forever', from: '#1d6f8f', to: '#0b2a3a', glow: '#f0c25a' },
   classic_era: { name: 'Classic Era', label: 'WoW: Classic Era', from: '#9a5a1c', to: '#33200f', glow: '#f2b04a' },
-  anniversary: { name: 'Anniversary', label: 'WoW: Anniversary', from: '#a23a58', to: '#2e1020', glow: '#f4bb78' }
+  anniversary: { name: 'Anniversary', label: 'WoW: Anniversary', from: '#a23a58', to: '#2e1020', glow: '#f4bb78' },
+  retail: { name: 'Retail', label: 'WoW: Retail', from: '#4a3fa8', to: '#150f38', glow: '#b9a2ff' }
 }
 
 export const flavorLook = (flavor: Flavor): FlavorLook => LOOKS[flavor]

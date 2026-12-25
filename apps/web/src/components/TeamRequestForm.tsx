@@ -7,6 +7,7 @@ import NewLanguageFields, { type NewLanguage } from "@/components/NewLanguageFie
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUiText } from "@/components/UiTextProvider";
+import { DEFAULT_GAME, GAME_LABELS, GAMES, type Game } from "@/lib/game";
 import { send } from "@/lib/send";
 
 const NEW = "__new__";
@@ -20,6 +21,7 @@ export default function TeamRequestForm({ languages }: Props) {
   const [fresh, setFresh] = useState<NewLanguage>({ code: "", name: "", native: "" });
   const [teamName, setTeamName] = useState("");
   const [note, setNote] = useState("");
+  const [game, setGame] = useState<Game>(DEFAULT_GAME);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -33,6 +35,7 @@ export default function TeamRequestForm({ languages }: Props) {
       lang: isNew ? fresh.code.trim() : choice,
       ...(isNew ? { language: { name: fresh.name.trim(), native: fresh.native.trim() } } : {}),
       teamName: teamName.trim(),
+      game: isNew ? DEFAULT_GAME : game,
       ...(note.trim() ? { note: note.trim() } : {}),
     });
     setBusy(false);
@@ -41,6 +44,7 @@ export default function TeamRequestForm({ languages }: Props) {
     setFresh({ code: "", name: "", native: "" });
     setTeamName("");
     setNote("");
+    setGame(DEFAULT_GAME);
     router.refresh();
   }
 
@@ -61,6 +65,20 @@ export default function TeamRequestForm({ languages }: Props) {
         ))}
         <option value={NEW}>{t.newLanguageOption}</option>
       </select>
+      {choice !== NEW && (
+        <select
+          aria-label={t.game}
+          className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+          value={game}
+          onChange={(event) => setGame(event.target.value as Game)}
+        >
+          {GAMES.map((game) => (
+            <option key={game} value={game}>
+              {GAME_LABELS[game]}
+            </option>
+          ))}
+        </select>
+      )}
       {choice === NEW && <NewLanguageFields value={fresh} onChange={setFresh} />}
       <Input
         aria-label={t.teamName}

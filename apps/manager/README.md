@@ -1,7 +1,7 @@
 # Spoken Manager
 
 A small app for Windows, macOS and Linux that installs and updates the Spoken addon and its voice
-packs for World of Warcraft: Forever, Classic Era and Anniversary. It finds your game, shows what
+packs for World of Warcraft: Forever, Classic Era, Anniversary and Retail. It finds your game, shows what
 is installed and what is new, and installs, updates or removes it with one button. It has no
 account and no login. The network traffic is GitHub (the release list, older versions of Spoken,
 a retry when packs.spoken.quest fails, and the manager's own updates) and packs.spoken.quest
@@ -51,8 +51,8 @@ Linux: the game runs under Wine, so it looks inside Wine prefixes: `$WINEPREFIX`
 `~/Games/*`, and the prefixes of Lutris, Bottles, Steam (Proton) and Heroic.
 
 If your game is somewhere else, press "Add Game Folder" and choose it. You can choose the game
-folder, one of its `_forever_`, `_classic_era_` or `_anniversary_` folders, or the
-`Interface/AddOns` folder.
+folder, one of its `_forever_`, `_classic_era_`, `_anniversary_` or `_retail_` folders, or the
+`Interface/AddOns` folder. PTR and beta folders are not supported.
 
 ## Voice packs
 
@@ -66,6 +66,14 @@ which the index names by hash and the Manager fetches from the channel's `blobs/
 team named a donation page shows Donate, which opens it in the browser; the Manager opens only the
 page the signed index lists for that pack. A manager
 whose channel has no `index-v2.json` reads `index.json`, as it did before team packs.
+
+A game is offered only the packs made for it, and the Manager refuses to install any other there. A
+pack's entry in `index-v2.json`, and in the community registry, may name its games in `clients`: a list
+of `forever`, `classic_era`, `anniversary` and `retail`. An entry with no `clients` is made for Forever,
+Classic Era and Anniversary, so a Retail install is offered a pack only when its list names `retail`. A
+name the Manager does not know is ignored, and an entry whose `clients` is not a list of names is
+dropped. A team's four quests packs must name the same games: installed whole they act as one pack, and
+one that drops a game takes Update away from the other three there. Managers from before `clients` ignore it, and `index.json` is read without it.
 
 A language with packs from more than one team shows an Author row under Voice Language: All, then
 each team, official teams first. The choice is kept per language. All packs sit in one list, each
@@ -88,6 +96,28 @@ team's quests sides are installed already, it installs the sides missing instead
 
 A team's pack needs a Spoken that knows team packs (`requires.Spoken` in the index); installing one
 updates Spoken first when the installed one is older.
+
+## Voice files outside AddOns
+
+The game looks through every file in `AddOns` on each `/reload`, so a few voice packs, with a file per
+sentence, freeze it for seconds. Settings > Game Folders > Keep Voice Files Outside AddOns moves the
+packs' sound files to `Sound/Spoken/<pack>/` in that game's folder, which the game does not look
+through. The rest of each pack stays in `AddOns`. It is off until you turn it on, for each game.
+
+- Nothing is downloaded again: the installed packs move, and later installs and updates go there.
+  Turning it off moves them back. The game must be closed for both.
+- The game finds new files in `Sound` only when it starts, so restart it after a pack update.
+  `/reload` is not enough.
+- The switch shows once the installed Spoken is 3.17.0 or newer, the first that plays from there. It
+  does not show when `AddOns` or `Interface` is a link, or when two games share one `AddOns` folder.
+- Only packs the Manager installed from the Voice Packs page's channel move. Community packs, packs
+  another addon manager installed, and an older version installed from its zip stay in `AddOns`. The
+  switch names those of the channel's packs that stayed; Install or Repair moves them.
+- Use the Manager to update and remove these packs. Another addon manager does not know about
+  `Sound/Spoken`: a pack it updates plays from `AddOns` again, and one it removes leaves its clips in
+  `Sound/Spoken`.
+- Do not link a second game to this `AddOns` folder while the switch is on: that game finds no clips
+  in its own `Sound` folder and stays silent. Turn the switch off first.
 
 ## Run it from source
 
@@ -124,7 +154,8 @@ The data folder holds the settings, the record of what was installed, the downlo
 
 The log is `logs/manager.log` in that folder, and the last older log is `manager.log.1`. The
 manager also keeps a hidden `.spoken-manager` folder inside each game's `Interface/AddOns` folder
-for working files and for the backup of what an update replaced. It never writes to `WTF` or to any
+for working files and for the backup of what an update replaced, and one in `Sound/Spoken` while it
+works on voice files kept there. It never writes to `WTF` or to any
 addon it did not install. With Sharing on it reads one file there, below. `share.json` in the data
 folder is Sharing's: the manager's random id and a fingerprint of each line already sent.
 

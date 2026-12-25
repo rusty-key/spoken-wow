@@ -19,7 +19,7 @@ import { recordActivity } from "@/lib/activity/store";
 import { inTransaction } from "@/lib/db";
 import { isAdmin } from "@/lib/permissions";
 import { memberTeams } from "@/lib/teams/acting";
-import { forgetTeams, sharedLangs, teamKinds, teamsOf } from "@/lib/teams/store";
+import { defaultTeamOf, forgetTeams, sharedLangs, teamKinds, teamsOf } from "@/lib/teams/store";
 
 export const dynamic = "force-dynamic";
 
@@ -37,13 +37,14 @@ export async function GET() {
   const languages = await Promise.all(
     shown.map(async (state) => {
       if (!shared.has(state.code)) return { code: state.code, name: langName(state.code), enabled: state.enabled };
-      const teams = (await teamsOf(state.code)).map((team, index) => ({ slug: team.slug, name: team.name, core: index === 0, id: team.id }));
+      const first = await defaultTeamOf(state.code);
+      const teams = (await teamsOf(state.code)).map(({ slug, name, id, game }) => ({ slug, name, game, core: id === first?.id, id }));
       const offered = admin ? teams : teams.filter((team) => team.id === member.get(state.code));
       return {
         code: state.code,
         name: langName(state.code),
         enabled: state.enabled,
-        teams: offered.map(({ slug, name, core, id }) => ({ slug, name, core, kind: kinds.get(id) ?? "ai" })),
+        teams: offered.map(({ slug, name, game, core, id }) => ({ slug, name, game, core, kind: kinds.get(id) ?? "ai" })),
       };
     }),
   );

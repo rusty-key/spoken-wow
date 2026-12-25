@@ -53,15 +53,15 @@ function resolution(overrides: Record<string, unknown> = {}) {
 
 describe("upsertResolution", () => {
   it("stores one and reads it back", async () => {
-    await upsertResolution(resolution());
-    const row = await getResolution("creature", npcId);
+    await upsertResolution("classic", resolution());
+    const row = await getResolution("classic", "creature", npcId);
     expect(row?.race).toBe("tauren");
     expect(row?.provenance).toBe("client");
     expect(row?.confirmed).toBe(false);
   });
 
   it("names the npc in the language it was named in, not in English", async () => {
-    await upsertResolution({ ...resolution({ npcName: "Eberton Schattentotem" }), nameLang: "deDE" });
+    await upsertResolution("classic", { ...resolution({ npcName: "Eberton Schattentotem" }), nameLang: "deDE" });
     const { rows } = await db().query<{ lang: string; name: string }>(
       `select "lang", "name" from "entity_name" where "kind" = 'creature' and "entityId" = $1`,
       [String(npcId)],
@@ -70,72 +70,72 @@ describe("upsertResolution", () => {
   });
 
   it("replaces an earlier answer for the same npc", async () => {
-    await upsertResolution(resolution());
-    await upsertResolution(
+    await upsertResolution("classic", resolution());
+    await upsertResolution("classic", 
       resolution({ race: "highmountaintauren", provenance: "moderator", confirmed: true }),
     );
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row?.race).toBe("highmountaintauren");
     expect(row?.confirmed).toBe(true);
   });
 
   // The reason the key is a pair: the same number in the other space is a different thing.
   it("keeps a gameobject with the same id as its own row", async () => {
-    await upsertResolution(resolution());
-    await upsertResolution(resolution({ npcKind: "gameobject", race: null, npcName: "A Sign" }));
-    expect((await getResolution("creature", npcId))?.race).toBe("tauren");
-    expect((await getResolution("gameobject", npcId))?.race).toBe(null);
+    await upsertResolution("classic", resolution());
+    await upsertResolution("classic", resolution({ npcKind: "gameobject", race: null, npcName: "A Sign" }));
+    expect((await getResolution("classic", "creature", npcId))?.race).toBe("tauren");
+    expect((await getResolution("classic", "gameobject", npcId))?.race).toBe(null);
     await db().query(`delete from "npc" where "npcId" = $1`, [npcId]);
     await db().query(`delete from "entity_name" where "entityId" = $1`, [String(npcId)]);
   });
 
   it("answers null for an npc nobody has resolved", async () => {
-    expect(await getResolution("creature", npcId)).toBe(null);
+    expect(await getResolution("classic", "creature", npcId)).toBe(null);
   });
 });
 
 describe("upsertResolution provenance precedence", () => {
   it("lets a client write over a client row update", async () => {
-    await upsertResolution(resolution({ race: "tauren" }));
-    const result = await upsertResolution(resolution({ race: "orc" }));
+    await upsertResolution("classic", resolution({ race: "tauren" }));
+    const result = await upsertResolution("classic", resolution({ race: "orc" }));
     expect(result.race).toBe("orc");
-    expect((await getResolution("creature", npcId))?.race).toBe("orc");
+    expect((await getResolution("classic", "creature", npcId))?.race).toBe("orc");
   });
 
   it("leaves a moderator row untouched by a later client write, and returns the moderator row", async () => {
-    await upsertResolution(
+    await upsertResolution("classic", 
       resolution({ race: "highmountaintauren", provenance: "moderator", confirmed: true }),
     );
-    const result = await upsertResolution(resolution({ race: "orc", provenance: "client" }));
+    const result = await upsertResolution("classic", resolution({ race: "orc", provenance: "client" }));
     expect(result.race).toBe("highmountaintauren");
     expect(result.provenance).toBe("moderator");
     expect(result.confirmed).toBe(true);
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row?.race).toBe("highmountaintauren");
     expect(row?.provenance).toBe("moderator");
   });
 
   it("lets a moderator write over a moderator row update", async () => {
-    await upsertResolution(
+    await upsertResolution("classic", 
       resolution({ race: "highmountaintauren", provenance: "moderator", confirmed: true }),
     );
-    const result = await upsertResolution(
+    const result = await upsertResolution("classic", 
       resolution({ race: "tauren", provenance: "moderator", confirmed: true }),
     );
     expect(result.race).toBe("tauren");
-    expect((await getResolution("creature", npcId))?.race).toBe("tauren");
+    expect((await getResolution("classic", "creature", npcId))?.race).toBe("tauren");
   });
 
   // The concrete failure the rank was built for: an older addon that sends no model at all
   // resolves to "none", and must not wipe out the race a mapped model id already gave us.
   it("does not let a bare 'none' write wipe a client row's race", async () => {
-    await upsertResolution(resolution({ race: "tauren", provenance: "client" }));
-    const result = await upsertResolution(
+    await upsertResolution("classic", resolution({ race: "tauren", provenance: "client" }));
+    const result = await upsertResolution("classic", 
       resolution({ race: null, gender: null, flavor: null, provenance: "none" }),
     );
     expect(result.race).toBe("tauren");
     expect(result.provenance).toBe("client");
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row?.race).toBe("tauren");
     expect(row?.provenance).toBe("client");
   });
@@ -143,35 +143,35 @@ describe("upsertResolution provenance precedence", () => {
   // The other shape of the same bug: a model-id guess is not license to overwrite the corpus's
   // exact answer, which carries a flavor nothing else can supply.
   it("does not let a client write overwrite a corpus row", async () => {
-    await upsertResolution(
+    await upsertResolution("classic", 
       resolution({ race: "tauren", flavor: "grizzled", provenance: "corpus" }),
     );
-    const result = await upsertResolution(
+    const result = await upsertResolution("classic", 
       resolution({ race: "orc", flavor: "standard", provenance: "client" }),
     );
     expect(result.race).toBe("tauren");
     expect(result.flavor).toBe("grizzled");
     expect(result.provenance).toBe("corpus");
-    const row = await getResolution("creature", npcId);
+    const row = await getResolution("classic", "creature", npcId);
     expect(row?.race).toBe("tauren");
     expect(row?.provenance).toBe("corpus");
   });
 
   it("lets a corpus write over a client row update", async () => {
-    await upsertResolution(resolution({ race: "orc", provenance: "client" }));
-    const result = await upsertResolution(
+    await upsertResolution("classic", resolution({ race: "orc", provenance: "client" }));
+    const result = await upsertResolution("classic", 
       resolution({ race: "tauren", flavor: "grizzled", provenance: "corpus" }),
     );
     expect(result.race).toBe("tauren");
-    expect((await getResolution("creature", npcId))?.provenance).toBe("corpus");
+    expect((await getResolution("classic", "creature", npcId))?.provenance).toBe("corpus");
   });
 
   // Equal rank still updates; a name is the extract's to change, so a second one is not written.
   it("lets a corpus write over a corpus row update, keeping the name it first had", async () => {
-    await upsertResolution(
+    await upsertResolution("classic", 
       resolution({ npcName: "Boarton Shadetotem", provenance: "corpus", flavor: "elder" }),
     );
-    const result = await upsertResolution(
+    const result = await upsertResolution("classic", 
       resolution({ npcName: "Boarton the Elder", provenance: "corpus", flavor: "shaman" }),
     );
     expect(result).toMatchObject({ flavor: "shaman", npcName: "Boarton Shadetotem" });
@@ -180,22 +180,22 @@ describe("upsertResolution provenance precedence", () => {
   // `display` is the game's own voice set for the appearance a player saw: exact, like the
   // corpus, but the corpus is the older authority for the NPCs it carries, so it stays above.
   it("lets a display answer replace a client guess", async () => {
-    await upsertResolution(resolution({ flavor: "standard", provenance: "client" }));
-    const result = await upsertResolution(
+    await upsertResolution("classic", resolution({ flavor: "standard", provenance: "client" }));
+    const result = await upsertResolution("classic", 
       resolution({ flavor: "warrior", provenance: "display", confirmed: true }),
     );
     expect(result).toMatchObject({ flavor: "warrior", provenance: "display", confirmed: true });
   });
 
   it("does not let a client guess from an older addon overwrite a display answer", async () => {
-    await upsertResolution(resolution({ flavor: "warrior", provenance: "display", confirmed: true }));
-    const result = await upsertResolution(resolution({ flavor: "standard", provenance: "client" }));
+    await upsertResolution("classic", resolution({ flavor: "warrior", provenance: "display", confirmed: true }));
+    const result = await upsertResolution("classic", resolution({ flavor: "standard", provenance: "client" }));
     expect(result).toMatchObject({ flavor: "warrior", provenance: "display" });
   });
 
   it("does not let a display answer overwrite the corpus", async () => {
-    await upsertResolution(resolution({ flavor: "grim", provenance: "corpus", confirmed: true }));
-    const result = await upsertResolution(
+    await upsertResolution("classic", resolution({ flavor: "grim", provenance: "corpus", confirmed: true }));
+    const result = await upsertResolution("classic", 
       resolution({ flavor: "warrior", provenance: "display", confirmed: true }),
     );
     expect(result).toMatchObject({ flavor: "grim", provenance: "corpus" });
@@ -208,28 +208,28 @@ describe("upsertResolution provenance precedence", () => {
 // broke instead of relying on a reviewer to notice a missing `case` line in a different file.
 describe("upsertResolution ranks every real provenance above 'none'", () => {
   it.each(PROVENANCES.filter((p) => p !== "none"))("%s beats a 'none' row", async (provenance) => {
-    await upsertResolution(
+    await upsertResolution("classic", 
       resolution({ race: null, gender: null, flavor: null, provenance: "none" }),
     );
-    const result = await upsertResolution(resolution({ race: "tauren", provenance }));
+    const result = await upsertResolution("classic", resolution({ race: "tauren", provenance }));
     expect(result.provenance).toBe(provenance);
     expect(result.race).toBe("tauren");
-    expect((await getResolution("creature", npcId))?.provenance).toBe(provenance);
+    expect((await getResolution("classic", "creature", npcId))?.provenance).toBe(provenance);
   });
 });
 
 describe("getResolutionsById", () => {
   it("returns the one row an id resolves to", async () => {
-    await upsertResolution(resolution());
-    const grouped = await getResolutionsById([npcId]);
+    await upsertResolution("classic", resolution());
+    const grouped = await getResolutionsById("classic", [npcId]);
     expect(grouped.get(npcId)?.length).toBe(1);
     expect(grouped.get(npcId)?.[0].race).toBe("tauren");
   });
 
   it("returns both rows when the id is ambiguous between kinds", async () => {
-    await upsertResolution(resolution());
-    await upsertResolution(resolution({ npcKind: "gameobject", race: null, npcName: "A Sign" }));
-    const grouped = await getResolutionsById([npcId]);
+    await upsertResolution("classic", resolution());
+    await upsertResolution("classic", resolution({ npcKind: "gameobject", race: null, npcName: "A Sign" }));
+    const grouped = await getResolutionsById("classic", [npcId]);
     expect(grouped.get(npcId)?.length).toBe(2);
     expect(grouped.get(npcId)?.map((r) => r.npcKind).sort()).toEqual(["creature", "gameobject"]);
     await db().query(`delete from "npc" where "npcId" = $1`, [npcId]);
@@ -237,18 +237,18 @@ describe("getResolutionsById", () => {
   });
 
   it("answers nothing for an id nobody has resolved", async () => {
-    const grouped = await getResolutionsById([npcId]);
+    const grouped = await getResolutionsById("classic", [npcId]);
     expect(grouped.get(npcId)).toBeUndefined();
   });
 });
 
 describe("listResolutions", () => {
   it("lists every kind of an id, whatever its provenance", async () => {
-    await upsertResolution(resolution());
-    await upsertResolution(resolution({ npcKind: "gameobject", provenance: "moderator", confirmed: true }));
+    await upsertResolution("classic", resolution());
+    await upsertResolution("classic", resolution({ npcKind: "gameobject", provenance: "moderator", confirmed: true }));
     // An item has a type of its own now, and an admin answers it like any NPC.
-    await upsertResolution(resolution({ npcKind: "item", provenance: "moderator", confirmed: true }));
-    const ours = (await listResolutions()).filter((row) => row.npcId === npcId);
+    await upsertResolution("classic", resolution({ npcKind: "item", provenance: "moderator", confirmed: true }));
+    const ours = (await listResolutions("classic")).filter((row) => row.npcId === npcId);
     expect(ours.map((row) => [row.npcKind, row.provenance])).toEqual([
       ["creature", "client"],
       ["gameobject", "moderator"],
@@ -257,15 +257,15 @@ describe("listResolutions", () => {
   });
 
   it("names each NPC in the language asked for, and in English where that has no name", async () => {
-    await upsertResolution(resolution());
-    await upsertResolution(resolution({ npcKind: "gameobject" }));
+    await upsertResolution("classic", resolution());
+    await upsertResolution("classic", resolution({ npcKind: "gameobject" }));
     await db().query(
       `insert into "entity_name" ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name")
        values ('creature', $1, 'deDE', 1, true, 'edited', 'Eberton Schattentotem')`,
       [String(npcId)],
     );
     const names = async (lang?: "deDE") =>
-      (await listResolutions(lang)).filter((row) => row.npcId === npcId).map((row) => [row.npcName, row.npcNameLang]);
+      (await listResolutions("classic", lang)).filter((row) => row.npcId === npcId).map((row) => [row.npcName, row.npcNameLang]);
     expect(await names("deDE")).toEqual([["Eberton Schattentotem", "deDE"], ["Boarton Shadetotem", "enUS"]]);
     expect(await names()).toEqual([["Boarton Shadetotem", "enUS"], ["Boarton Shadetotem", "enUS"]]);
   });
@@ -274,7 +274,7 @@ describe("listResolutions", () => {
 describe("npc invariants", () => {
   it("rejects a doubtful row that is not a moderator's", async () => {
     await expect(
-      upsertResolution(resolution({ provenance: "client", confirmed: false, doubtful: true })),
+      upsertResolution("classic", resolution({ provenance: "client", confirmed: false, doubtful: true })),
     ).rejects.toThrow(/npc_doubtful_provenance_check/);
   });
 
@@ -320,53 +320,53 @@ describe("upsertBody", () => {
   }
 
   it("answers a body of an NPC, gendered by the sex", async () => {
-    await upsertResolution(resolution({ race: "dwarf", gender: "male" }));
-    const stored = await upsertBody(body());
+    await upsertResolution("classic", resolution({ race: "dwarf", gender: "male" }));
+    const stored = await upsertBody("classic", body());
     expect(stored).toMatchObject({ race: "gnome", sex: 3, gender: "female" });
-    expect((await listBodies()).get(`creature:${npcId}`)?.map((row) => [row.race, row.sex])).toEqual([["gnome", 3]]);
+    expect((await listBodies("classic")).get(`creature:${npcId}`)?.map((row) => [row.race, row.sex])).toEqual([["gnome", 3]]);
   });
 
   it("keeps two races of one sex apart", async () => {
-    await upsertResolution(resolution({ race: "dwarf", gender: "male" }));
-    await upsertBody(body({ race: "dwarf", sex: 2, weight: 25 }));
-    await upsertBody(body({ race: "gnome", sex: 2, weight: 25 }));
-    expect((await getBodies("creature", npcId)).map((row) => row.race)).toEqual(["dwarf", "gnome"]);
+    await upsertResolution("classic", resolution({ race: "dwarf", gender: "male" }));
+    await upsertBody("classic", body({ race: "dwarf", sex: 2, weight: 25 }));
+    await upsertBody("classic", body({ race: "gnome", sex: 2, weight: 25 }));
+    expect((await getBodies("classic", "creature", npcId)).map((row) => row.race)).toEqual(["dwarf", "gnome"]);
   });
 
   it("orders a sex's bodies by weight, the unweighted last", async () => {
-    await upsertResolution(resolution({ race: "dwarf", gender: "male" }));
-    await upsertBody(body({ race: "gnome", sex: 2, weight: null }));
-    await upsertBody(body({ race: "dwarf", sex: 2, weight: 10 }));
-    expect((await getBodies("creature", npcId)).map((row) => row.race)).toEqual(["dwarf", "gnome"]);
+    await upsertResolution("classic", resolution({ race: "dwarf", gender: "male" }));
+    await upsertBody("classic", body({ race: "gnome", sex: 2, weight: null }));
+    await upsertBody("classic", body({ race: "dwarf", sex: 2, weight: 10 }));
+    expect((await getBodies("classic", "creature", npcId)).map((row) => row.race)).toEqual(["dwarf", "gnome"]);
   });
 
   it("refuses a body of an NPC nobody answered for", async () => {
-    await expect(upsertBody(body())).rejects.toThrow();
+    await expect(upsertBody("classic", body())).rejects.toThrow();
   });
 
   it("keeps a moderator's body over a client's guess", async () => {
-    await upsertResolution(resolution({ race: "dwarf", gender: "male" }));
-    await upsertBody(body({ provenance: "moderator", flavor: "warrior" }));
-    const stored = await upsertBody(body({ provenance: "client", confirmed: false, flavor: "standard" }));
+    await upsertResolution("classic", resolution({ race: "dwarf", gender: "male" }));
+    await upsertBody("classic", body({ provenance: "moderator", flavor: "warrior" }));
+    const stored = await upsertBody("classic", body({ provenance: "client", confirmed: false, flavor: "standard" }));
     expect(stored).toMatchObject({ provenance: "moderator", flavor: "warrior" });
   });
 
   it("deleting the second-last body unsplits the NPC", async () => {
-    await upsertResolution(resolution({ race: "dwarf", gender: "male" }));
-    await upsertBody(body({ race: "dwarf", sex: 2 }));
-    await upsertBody(body({ race: "gnome", sex: 2 }));
-    await upsertBody(body({ race: "gnome", sex: 3 }));
-    await deleteBody("creature", npcId, "gnome", 3);
-    expect((await getBodies("creature", npcId)).length).toBe(2);
-    await deleteBody("creature", npcId, "gnome", 2);
-    expect(await getBodies("creature", npcId)).toEqual([]);
+    await upsertResolution("classic", resolution({ race: "dwarf", gender: "male" }));
+    await upsertBody("classic", body({ race: "dwarf", sex: 2 }));
+    await upsertBody("classic", body({ race: "gnome", sex: 2 }));
+    await upsertBody("classic", body({ race: "gnome", sex: 3 }));
+    await deleteBody("classic", "creature", npcId, "gnome", 3);
+    expect((await getBodies("classic", "creature", npcId)).length).toBe(2);
+    await deleteBody("classic", "creature", npcId, "gnome", 2);
+    expect(await getBodies("classic", "creature", npcId)).toEqual([]);
   });
 
   it("goes with the NPC, and unsplit takes every body away", async () => {
-    await upsertResolution(resolution({ race: "dwarf", gender: "male" }));
-    await upsertBody(body({ race: "dwarf", sex: 2 }));
-    await upsertBody(body());
-    await unsplit("creature", npcId);
-    expect(await getBodies("creature", npcId)).toEqual([]);
+    await upsertResolution("classic", resolution({ race: "dwarf", gender: "male" }));
+    await upsertBody("classic", body({ race: "dwarf", sex: 2 }));
+    await upsertBody("classic", body());
+    await unsplit("classic", "creature", npcId);
+    expect(await getBodies("classic", "creature", npcId)).toEqual([]);
   });
 });

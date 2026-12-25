@@ -7,6 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Plan } from "@/lib/generation/batch-plan";
 import type { Grant } from "@/lib/permissions";
 import { cancelPending } from "@/lib/generation/queue";
@@ -66,7 +67,7 @@ let generateToken: string;
 let readToken: string;
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   await asSystem.query(
     `insert into "boss_line" ("bossId", "lang", "version", "isCurrent", "origin", "text", "source")
      values ($1, 'enUS', 1, true, 'rewritten', 'The boss speaks at some length.', 'test')`,

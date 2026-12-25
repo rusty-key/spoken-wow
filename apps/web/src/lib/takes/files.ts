@@ -17,6 +17,7 @@ import { addressableFiles as placesFiles } from "@/lib/places/audio";
 import { addressableFiles as bossesFiles } from "@/lib/bosses/audio";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import type { Source } from "@/lib/sections";
+import { gameOf } from "@/lib/teams/store";
 
 /**
  * Places, readables and bosses name a file without its extension; their addressable sets carry one. A
@@ -27,10 +28,11 @@ export async function isAddressableFile(source: Source, file: string, lang: Lang
   if (source === "quests" && file.startsWith("barks/")) {
     return isBarkFile(lang, file);
   }
+  const game = await gameOf(lang);
   if (source === "quests") {
-    return (await fileIndex()).has(file) || (lang !== BASE_LANG && (await fileIndex(lang)).has(file));
+    return (await fileIndex(BASE_LANG, game)).has(file) || (lang !== BASE_LANG && (await fileIndex(lang)).has(file));
   }
   const files =
-    source === "places" ? await placesFiles() : source === "bosses" ? await bossesFiles() : await readablesFiles();
+    source === "places" ? await placesFiles(game) : source === "bosses" ? await bossesFiles(game) : await readablesFiles(game);
   return files.has(`${file}.mp3`);
 }

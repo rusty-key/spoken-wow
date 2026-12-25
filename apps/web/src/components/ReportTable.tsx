@@ -237,10 +237,10 @@ export default function ReportTable({
     );
   }
 
-  const resolve = (ids: number[], status: Status) => act(ids, (id) => resolveReport(id, status));
+  const resolve = (ids: number[], status: Status) => act(ids, (id) => resolveReport(place, id, status));
 
   // Refreshed because the row may no longer belong on this viewer's list.
-  const pass = (id: number, to: Queue) => act([id], (each) => passReport(each, to)).then(refresh);
+  const pass = (id: number, to: Queue) => act([id], (each) => passReport(place, each, to)).then(refresh);
 
   /** Move one filter and keep the rest, through the URL so a narrowed queue can be shared. */
   const hrefFor = (next: Partial<ReportFilters>, toPage = 1) => localeHref(place, reportsHref(filters, next, toPage));

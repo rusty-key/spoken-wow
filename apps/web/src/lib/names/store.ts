@@ -11,8 +11,10 @@ import type { PoolClient } from "pg";
 import { auditDetail, type ApiAudit } from "@/lib/activity/kinds";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
-import { withTextTeam } from "@/lib/teams/store";
+import type { Game } from "@/lib/game";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 
 /** A boss is named by its id as text; instances have no rename control, so no kind here. */
 export const NAME_KINDS = ["quest", "creature", "gameobject", "item", "zone", "subzone", "boss"] as const;
@@ -38,9 +40,10 @@ export class NameConflict extends Error {}
 export class NameMissing extends Error {}
 
 export async function nameHistory(kind: NameKind, entityId: string, lang: Lang): Promise<NameVersion[]> {
+  const game = await gameOf(lang);
   const rows = await query<Row>(
     `select "version", "isCurrent", "origin", "name", "editedBy", "note", "createdAt"
-       from "entity_name" where "kind" = $1 and "entityId" = $2 and "lang" = $3
+       from ${tableOf(game, "entity_name")} where "kind" = $1 and "entityId" = $2 and "lang" = $3
       order by "version" desc`,
     [kind, entityId, lang],
   );
@@ -69,17 +72,18 @@ export async function saveName(args: {
   const name = args.name.trim();
   if (!name) throw new Error("the name cannot be empty");
 
+  const game = await gameOf(args.lang);
   return withTextTeam(args.lang, async (client, team) => {
     if (!args.anyLanguage) {
       const { rows: english } = await client.query(
-        `select 1 from "entity_name"
+        `select 1 from ${tableOf(game, "entity_name")}
           where "kind" = $1 and "entityId" = $2 and "lang" = $3 and "isCurrent"`,
         [args.kind, args.entityId, BASE_LANG],
       );
       if (!english[0]) throw new NameMissing(`${args.kind} ${args.entityId} has no English name`);
     }
 
-    const { version, previous, wrote } = await writeName(client, { ...args, name, origin: "edited" });
+    const { version, previous, wrote } = await writeName(game, client, { ...args, name, origin: "edited" });
     if (!wrote) return { ...version, wrote: false };
     await recordActivity(
       {
@@ -106,6 +110,7 @@ export async function saveName(args: {
  * writer of a new version goes through here, so two at once take turns on the same lock.
  */
 export async function writeName(
+  game: Game,
   client: PoolClient,
   args: {
     kind: NameKind;
@@ -125,7 +130,7 @@ export async function writeName(
   ]);
   const { rows: currentRows } = await client.query<Row>(
     `select "version", "isCurrent", "origin", "name", "editedBy", "note", "createdAt"
-       from "entity_name"
+       from ${tableOf(game, "entity_name")}
       where "kind" = $1 and "entityId" = $2 and "lang" = $3 and "isCurrent" for update`,
     [args.kind, args.entityId, args.lang],
   );
@@ -142,15 +147,15 @@ export async function writeName(
   if (previous && previous.name === args.name) return { version: previous, previous, wrote: false };
 
   await client.query(
-    `update "entity_name" set "isCurrent" = false
+    `update ${tableOf(game, "entity_name")} set "isCurrent" = false
       where "kind" = $1 and "entityId" = $2 and "lang" = $3 and "isCurrent"`,
     [args.kind, args.entityId, args.lang],
   );
   const { rows } = await client.query<Row>(
-    `insert into "entity_name"
+    `insert into ${tableOf(game, "entity_name")}
        ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name", "editedBy", "note")
      select $1, $2, $3, coalesce(max("version"), 0) + 1, true, $4, $5, $6, $7
-       from "entity_name" where "kind" = $1 and "entityId" = $2 and "lang" = $3
+       from ${tableOf(game, "entity_name")} where "kind" = $1 and "entityId" = $2 and "lang" = $3
      returning "version", "isCurrent", "origin", "name", "editedBy", "note", "createdAt"`,
     [args.kind, args.entityId, args.lang, args.origin, args.name, args.editedBy, args.note?.trim() || null],
   );
@@ -162,6 +167,7 @@ function refuseEnglish(lang: Lang): void {
 }
 
 async function leaveCurrent(
+  game: Game,
   client: PoolClient,
   kind: NameKind,
   entityId: string,
@@ -169,7 +175,7 @@ async function leaveCurrent(
   version: number,
 ): Promise<void> {
   const { rowCount } = await client.query(
-    `update "entity_name" set "isCurrent" = false
+    `update ${tableOf(game, "entity_name")} set "isCurrent" = false
       where "kind" = $1 and "entityId" = $2 and "lang" = $3 and "version" = $4 and "isCurrent"`,
     [kind, entityId, lang, version],
   );
@@ -186,12 +192,13 @@ export async function restoreName(
   by: string | null,
 ): Promise<void> {
   refuseEnglish(lang);
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     // Two statements: the partial unique index is checked per row, so one statement flipping
     // both would briefly hold two current rows and be refused.
-    await leaveCurrent(client, kind, entityId, lang, from);
+    await leaveCurrent(game, client, kind, entityId, lang, from);
     const { rowCount: back } = await client.query(
-      `update "entity_name" set "isCurrent" = true
+      `update ${tableOf(game, "entity_name")} set "isCurrent" = true
         where "kind" = $1 and "entityId" = $2 and "lang" = $3 and "version" = $4`,
       [kind, entityId, lang, version],
     );
@@ -212,8 +219,9 @@ export async function retireName(
   by: string | null,
 ): Promise<void> {
   refuseEnglish(lang);
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
-    await leaveCurrent(client, kind, entityId, lang, version);
+    await leaveCurrent(game, client, kind, entityId, lang, version);
     await recordActivity(
       { team, kind: "name.retired", lang, actorId: by, subject: `${kind}:${entityId}`, detail: { version } },
       client,

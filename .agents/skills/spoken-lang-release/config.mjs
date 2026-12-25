@@ -13,6 +13,14 @@ export const RELEASE_SH = `${REPO}/scripts/maintainers/spoken-release.sh`;
 // "~" is the home folder; any other relative path is relative to `base` (the config's folder).
 const home = (p, base = homedir()) => (p.startsWith("~") ? join(homedir(), p.slice(1)) : resolve(base, p)).replace(/\\/g, "/");
 
+export const isClip = (p) => /\.(ogg|mp3|wav)$/i.test(p);
+
+/** Why a pack cannot be released, or null. Spoken Manager can keep the clips in the game's Sound folder, and a zip of the rest is a silent pack. */
+export function noClips(addonsDir, folder) {
+  if (readdirSync(join(addonsDir, folder), { recursive: true }).some(isClip)) return null;
+  return `${folder} has no voice files in ${addonsDir}: turn off Keep Voice Files Outside AddOns in Spoken Manager`;
+}
+
 export function loadConfig(lang) {
   const langs = [...new Set(publisherFiles().map((f) => frontmatter(f).lang).filter((l) => l && l !== "enUS"))].sort();
   if (!langs.includes(lang)) throw new Error(`--lang wants one of ${langs.join(", ")} (from publishers/), not ${lang}`);
