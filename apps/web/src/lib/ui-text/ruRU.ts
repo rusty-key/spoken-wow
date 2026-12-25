@@ -1994,7 +1994,6 @@ const ruRU: Dictionary = {
       name: "Вид",
       text: "Текст",
       search: "Искать реплики и типы NPC…",
-      ownLine: "строка типа",
     },
   },
   voices: {

@@ -1,7 +1,8 @@
 /**
- * Narrating one line in a section read by the single narrator: places, readables and bosses.
+ * Voicing one line read whole by one voice: places, readables and bosses by the narrator, and a
+ * bark by its type's own.
  *
- * Both sections voice every line with the one narrator, the generating collaborator's own
+ * They voice each line with one voice, the generating collaborator's own
  * settings and the pronunciation lexicon, give every line a file of its own, and record a duration --
  * so everything from resolving that narrator to committing the take is the same, and was
  * written twice until a new take field (the lead-in) had to be added to both copies. What
@@ -35,6 +36,7 @@ import type { RegenerateResult } from "./regenerate";
 import type { Speaker, Spoken } from "./speakers/speaker";
 import { timesFor } from "./word-times";
 import type { Lang } from "@/lib/lang";
+import type { Source } from "@/lib/sections";
 
 /** What a section hands over once it has found a line and decided it can be voiced. */
 export type NarratedLine = {
@@ -47,6 +49,8 @@ export type NarratedLine = {
   shown: string;
   /** The section's hash of `spoken`, which staleness compares against. */
   hash: string;
+  /** Who reads it, recorded on the take; the narrator, unrecorded, by default. */
+  voice?: string;
 };
 
 /** Anything thrown on the way to a take is reported as a failure, never let out. */
@@ -55,23 +59,29 @@ function asFailure(error: unknown) {
 }
 
 export async function regenerateNarrated(
-  source: "places" | "readables" | "bosses",
+  source: Source,
   line: NarratedLine,
   createdBy: string,
-  options: { speaker: Speaker; lang?: Lang; batchId?: string },
+  options: {
+    speaker: Speaker;
+    lang?: Lang;
+    batchId?: string;
+    measure?: (clip: string) => Promise<number | null>;
+  },
 ): Promise<RegenerateResult> {
   const lang = options.lang ?? BASE_LANG;
   const { speaker } = options;
+  const voice = line.voice ?? NARRATOR_VOICE;
 
   // Each language has its own narrator, like every other voice.
   const voices = await speaker.voices(lang);
-  const voiceId = voices.ids.get(NARRATOR_VOICE);
+  const voiceId = voices.ids.get(voice);
   if (!voiceId) {
     return {
       ok: false,
       failure: failure(
         "voice-missing",
-        `${speaker.missing(NARRATOR_VOICE)} on this account. ` +
+        `${speaker.missing(voice)} on this account. ` +
           `Create it on /voices before generating ${source} lines.`,
       ),
     };
@@ -103,6 +113,7 @@ export async function regenerateNarrated(
         audio,
         {
           lineId: line.lineId,
+          voice: line.voice,
           voiceId,
           modelId: made.modelId,
           outputFormat: made.outputFormat,
@@ -122,7 +133,7 @@ export async function regenerateNarrated(
           wordTimes: timesFor(line.shown, speech.words),
           shownText: line.shown,
         },
-        { lang, measure: durationOf, batchId: options.batchId },
+        { lang, measure: options.measure ?? durationOf, batchId: options.batchId },
       );
 
       return {
@@ -134,7 +145,7 @@ export async function regenerateNarrated(
         characters: line.spoken.length,
         credits,
         costUsd,
-        voice: NARRATOR_VOICE,
+        voice,
         voiceId,
         dictionaryVersion: made.dictionaryVersion,
         spokenText: line.spoken,

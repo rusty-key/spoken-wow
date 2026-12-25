@@ -63,6 +63,6 @@ def decide_bark(current: dict | None, text: str) -> str:
     an import that could overwrite a correction is one nobody dares run."""
     if current is None:
         return "insert"
-    if current["origin"] == "edited" or current["originalText"] == text:
+    if current["origin"] == "edited" or current["text"] == text:
         return "skip"
     return "version"

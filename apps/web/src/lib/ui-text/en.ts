@@ -831,7 +831,6 @@ export const EN = {
       name: "Kind",
       text: "Text",
       search: "Search barks and NPC types…",
-      ownLine: "type line",
     },
   },
   /**

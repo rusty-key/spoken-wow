@@ -38,24 +38,19 @@ export type SectionWords = {
   name: string;
   text: string;
   search: string;
-  ownLine: string;
+  ownLine?: string;
 };
 
 export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends ExplorerFilters = ExplorerFilters> = {
   /** Whose takes the lines are: barks are quests takes with no corpus line. */
   source: "places" | "bosses" | "quests";
-  /**
-   * The section a team may rewrite text in and a listener may report a line to, or null where
-   * neither is offered: a bark's report or rewrite would address a quest line.
-   */
-  narrated: "places" | "bosses" | null;
   /** "/api/places" | "/api/bosses" | "/api/barks". */
   api: string;
   /**
-   * Where a line's audio is served, as `{route}/audio/{path}`: by default `api` and the file
-   * plus ".mp3". Barks are quests takes, whose files already carry the extension.
+   * The API a line is voiced through and its audio served by, as `{api}/audio/{path}`: by default
+   * `api` and the file plus ".mp3". Barks are quests takes, whose files already carry the extension.
    */
-  audio?: { route: string; path(line: L): string };
+  takes?: { api: string; path(line: L): string };
   /** The edit route's name under `api`. */
   textApi: "lore" | "story" | "text";
   /** "Zone" | "Instance": the first column and the dropdown that narrows to one. */
@@ -76,7 +71,7 @@ export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends Exp
    */
   ownLine?(line: L): boolean;
   /** What that line is called in the name column: "zone line", "instance line". */
-  ownLineText: string;
+  ownLineText?: string;
   /**
    * The entity_name row the line's name is written to in the page's language, as /api/names
    * addresses it; absent where it cannot be.
