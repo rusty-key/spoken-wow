@@ -204,6 +204,7 @@ export const S_EN = {
         : `${shown} of ${all} ${pluralForm(all, { one: 'Pack', other: 'Packs' })}`
   },
   jobs: {
+    moving: 'Moving voice files',
     queued: 'Waiting',
     downloading: (pct: number) => `Downloading ${pct}%`,
     downloadingUnknown: 'Downloading',
@@ -229,6 +230,8 @@ export const S_EN = {
     expandAll: 'Expand All',
     folders: 'Game Folders',
     foldersText: 'The manager installs into the AddOns folder of each game listed here.',
+    audioOutside: 'Keep Voice Files Outside AddOns',
+    audioOutsideText: 'Moves the sound files of voice packs to the game\'s Sound folder, so /reload stops freezing with many packs. Close the game to change this. After a pack update, restart the game: /reload is not enough.',
     auto: 'Auto',
     manual: 'Manual',
     noFolders: 'No game folders yet.',

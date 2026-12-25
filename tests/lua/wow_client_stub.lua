@@ -41,6 +41,7 @@ local world = {
     stopped = {},      -- handles StopSound was asked to stop, in order
     kitSounds = {},    -- every PlaySound, as {kit, channel}: UI clicks and the item cue
     missing = {},      -- paths PlaySoundFile refuses, as a set
+    outside = {},      -- paths under Sound\ that exist, as a set: the client refuses the rest
     cvars = {},        -- overrides; anything unset reads as "1"
     cvarLog = {},      -- every SetCVar, as {key, value}, so a toggle can be asserted
 
@@ -527,7 +528,7 @@ function _G.Sound_ToggleSound()
     _G.SetCVar("Sound_EnableDialog", on)
 end
 function _G.PlaySoundFile(path, channel)
-    if world.missing[path] then return false end
+    if world.missing[path] or (path:find("^Sound\\") and not world.outside[path]) then return false end
     table.insert(world.played, path)
     world.playedChannels[#world.played] = channel
     return true, #world.played
@@ -1572,7 +1573,7 @@ end
 
 --- Reset every piece of sound state a test can observe.
 function M.ResetSound()
-    for _, key in ipairs({ "played", "playedChannels", "stopped", "kitSounds", "missing", "cvars", "cvarLog" }) do
+    for _, key in ipairs({ "played", "playedChannels", "stopped", "kitSounds", "missing", "outside", "cvars", "cvarLog" }) do
         world[key] = {}
     end
 end

@@ -23,9 +23,10 @@ import {
   isLinkedCheckout,
   volumeOf
 } from './guard'
+import { WORK_DIR, checkOutside, outsideFolders, outsideRoot, outsideWorkDir, tidyOutside } from './outside'
 import { getRecord, loadState, log, removeRecord, setRecord, updateState } from './state'
 
-export const WORK_DIR = '.spoken-manager'
+export { WORK_DIR }
 
 export interface FsOps {
   rename(from: string, to: string): Promise<void>
@@ -138,19 +139,23 @@ function reporter(game: GameInstall, product: Product, ctx: JobContext, action: 
   }
 }
 
-export function doneMessage(running: boolean, createdNew: boolean, removed: boolean): string {
+export function doneMessage(running: boolean, createdNew: boolean, removed: boolean, outside = false): string {
   const base = 'Reload the game (/reload) or restart it to use it.'
   if (removed) return running ? 'The game is running. Reload the game (/reload) or restart it to apply this.' : 'Removed. Reload the game (/reload) or restart it if it is open.'
-  if (running && createdNew) return 'The game is running. Restart it to load the new files.'
+  // The game finds new files in AddOns on /reload, and those in Sound only when it starts.
+  if (outside && !running) return 'If the game is open, restart it to use it.'
+  if (running && (createdNew || outside)) return 'The game is running. Restart it to load the new files.'
   return running ? `The game is running. ${base}` : base
 }
 
 // ---------------------------------------------------------------- swapping folders in and out
 
-interface Change {
+export interface Change {
   folder: string
   /** The extracted folder to move in; none means only remove the current one. */
   staged?: string
+  /** The pack's audio outside AddOns, not its AddOns folder. */
+  outside?: boolean
 }
 
 type Phase = 'start' | 'backingUp' | 'backedUp' | 'placing' | 'placed' | 'restored'
@@ -158,11 +163,25 @@ interface JournalEntry {
   folder: string
   hadOld: boolean
   phase: Phase
+  outside?: boolean
 }
 /** Written to `.spoken-manager\staging\journal.json` before every step of a swap, so a crash can be undone at the next start. */
 interface JournalFile {
   productId: string
   entries: JournalEntry[]
+}
+
+function targetOf(game: GameInstall, entry: { folder: string; outside?: boolean }): string {
+  return path.join(entry.outside ? outsideRoot(game) : game.addOnsPath, entry.folder)
+}
+
+function savedOf(game: GameInstall, productId: string, entry: { folder: string; outside?: boolean }): string {
+  const dir = entry.outside ? path.join(outsideWorkDir(game), 'backup', productId) : backupDirFor(game, productId)
+  return path.join(dir, entry.folder)
+}
+
+function nameOf(game: GameInstall, entry: JournalEntry): string {
+  return entry.outside ? path.relative(game.root, targetOf(game, entry)) : entry.folder
 }
 
 function journalPath(game: GameInstall): string {
@@ -202,11 +221,11 @@ export async function applyChanges(
   ops: FsOps,
   signal?: AbortSignal
 ): Promise<{ created: string[] }> {
-  const addOns = game.addOnsPath
   const backupDir = backupDirFor(game, productId)
   // The previous backup of this product is replaced (an earlier failed rollback was dealt with before this runs).
   try {
     await ops.rm(backupDir)
+    if (changes.some((c) => c.outside)) await ops.rm(path.join(outsideWorkDir(game), 'backup', productId))
   } catch (err) {
     throw nothingChanged(err)
   }
@@ -220,17 +239,20 @@ export async function applyChanges(
   try {
     for (const change of changes) {
       throwIfAborted(signal)
-      const target = path.join(addOns, change.folder)
-      const entry: JournalEntry = { folder: change.folder, hadOld: await exists(target), phase: 'start' }
+      const target = targetOf(game, change)
+      const saved = savedOf(game, productId, change)
+      const entry: JournalEntry = { folder: change.folder, hadOld: await exists(target), phase: 'start', ...(change.outside ? { outside: true } : {}) }
       journal.entries.push(entry)
       saveJournal(game, journal)
       if (entry.hadOld) {
         step(entry, 'backingUp')
-        await moveDir(target, path.join(backupDir, change.folder), ops)
+        await fs.promises.mkdir(path.dirname(saved), { recursive: true })
+        await moveDir(target, saved, ops)
         step(entry, 'backedUp')
       }
       if (change.staged) {
         step(entry, 'placing')
+        await fs.promises.mkdir(path.dirname(target), { recursive: true })
         await moveDir(change.staged, target, ops)
         step(entry, 'placed')
       }
@@ -239,6 +261,7 @@ export async function applyChanges(
     const failed = await rollback(game, journal, ops)
     if (failed.length > 0) {
       log('Rollback failed for:', failed.join(', '), err)
+      if (hasOutsideLeft(journal)) throw new PlainError(t('install.outsideUndoFailed', { failed: failed.join(', ') }))
       throw new PlainError(
         isAbortError(err)
           ? t('install.rollbackCancelled', { failed: failed.join(', '), backupDir })
@@ -251,18 +274,21 @@ export async function applyChanges(
     throw nothingChanged(err)
   }
   dropJournal(game)
-  return { created: journal.entries.filter((j) => !j.hadOld).map((j) => j.folder) }
+  return { created: journal.entries.filter((j) => !j.hadOld && !j.outside).map((j) => j.folder) }
+}
+
+/** Copying the backup into AddOns, as the other messages say, would not put audio kept outside it back. */
+function hasOutsideLeft(journal: JournalFile): boolean {
+  return journal.entries.some((e) => e.outside && e.phase !== 'restored')
 }
 
 /** Puts folders back as the journal says; returns the ones that could not be. Safe to run again: a restored entry is skipped. */
 async function rollback(game: GameInstall, journal: JournalFile, ops: FsOps): Promise<string[]> {
-  const addOns = game.addOnsPath
-  const backupDir = backupDirFor(game, journal.productId)
   const failed: string[] = []
   for (const entry of [...journal.entries].reverse()) {
     if (entry.phase === 'restored') continue
-    const target = path.join(addOns, entry.folder)
-    const saved = path.join(backupDir, entry.folder)
+    const target = targetOf(game, entry)
+    const saved = savedOf(game, journal.productId, entry)
     try {
       if (!entry.hadOld) {
         if (entry.phase === 'placing' || entry.phase === 'placed') await ops.rm(target)
@@ -277,8 +303,8 @@ async function rollback(game: GameInstall, journal: JournalFile, ops: FsOps): Pr
       entry.phase = 'restored'
       saveJournal(game, journal)
     } catch (err) {
-      log(`Rollback of ${entry.folder} failed:`, err)
-      failed.push(entry.folder)
+      log(`Rollback of ${nameOf(game, entry)} failed:`, err)
+      failed.push(nameOf(game, entry))
     }
   }
   return failed
@@ -309,7 +335,8 @@ export async function recoverInterrupted(game: GameInstall, ops: FsOps = default
   }
   // Only names a swap could have written; anything else in the file is ignored.
   journal.entries = journal.entries.filter(
-    (e) => e && typeof e.folder === 'string' && SAFE_FOLDER.test(e.folder) && !/^(wtf|interface|addons)$/i.test(e.folder) && typeof e.hadOld === 'boolean' && typeof e.phase === 'string'
+    (e) => e && typeof e.folder === 'string' && SAFE_FOLDER.test(e.folder) && !/^(wtf|interface|addons)$/i.test(e.folder) && typeof e.hadOld === 'boolean' && typeof e.phase === 'string' &&
+      (e.outside === undefined || (e.outside === true && /^Spoken[A-Za-z]+Audio/.test(e.folder)))
   )
   log(`Undoing an interrupted change to ${journal.productId} on ${game.label}.`)
   const failed = await rollback(game, journal, ops)
@@ -321,12 +348,15 @@ export async function refuseUnresolved(game: GameInstall, ops: FsOps): Promise<v
   const failed = await recoverInterrupted(game, ops)
   if (failed.length > 0) {
     let where = backupDirFor(game, 'the product')
+    let outside = false
     try {
       const j = JSON.parse(fs.readFileSync(journalPath(game), 'utf8')) as JournalFile
       where = backupDirFor(game, j.productId)
+      outside = hasOutsideLeft(j)
     } catch {
       /* keep the generic path */
     }
+    if (outside) throw new PlainError(t('install.outsideUndoFailed', { failed: failed.join(', ') }))
     throw new PlainError(t('install.undoFailed', { failed: failed.join(', '), where }))
   }
 }
@@ -555,12 +585,28 @@ export async function staleFolders(game: GameInstall, product: Product, dataPath
   return out
 }
 
+/** After a successful job no clip is kept as a backup outside AddOns: the pack can be downloaded again. */
+async function dropOutsideBackups(game: GameInstall): Promise<void> {
+  const work = outsideWorkDir(game)
+  try {
+    if (!(await exists(work))) return
+    // Linked, the folders lead somewhere the manager may not delete.
+    await checkOutside(game, [])
+    if (await isLinked(path.join(work, 'backup'))) return
+    await fs.promises.rm(path.join(work, 'backup'), { recursive: true, force: true, maxRetries: 3, retryDelay: 150 })
+    await tidyOutside(game)
+  } catch (err) {
+    log('Could not remove old audio backups:', err)
+  }
+}
+
 /**
  * After a successful job: the backups of every other product on this game are deleted, so the
  * backup that stays is the one of the job just done (kept until the next successful job). An
  * uninstalled 1.4 GB pack does not sit in the backup folder forever.
  */
 export async function pruneBackups(game: GameInstall, keepProductId: string): Promise<void> {
+  await dropOutsideBackups(game)
   const backups = path.join(workDir(game), 'backup')
   try {
     if (await isLinked(backups)) return
@@ -694,13 +740,15 @@ export async function installProduct(
     }
 
     const stale = await staleFolders(game, product, ctx.dataPath, folders)
+    // The zip's own clips go into AddOns; older ones left outside it would play in their place.
+    const outside = product.kind === 'voices' ? await outsideFolders(game, [...folders, ...stale]) : []
 
     rep.set(release.assetSize, release.assetSize, 0)
     rep.send('installing')
     const { created } = await applyChanges(
       game,
       product.id,
-      [...folders.map((folder) => ({ folder, staged: path.join(stagingJob, folder) })), ...stale.map((folder) => ({ folder }))],
+      [...folders.map((folder) => ({ folder, staged: path.join(stagingJob, folder) })), ...stale.map((folder) => ({ folder })), ...outside.map((folder) => ({ folder, outside: true }))],
       ops,
       ctx.signal
     )
@@ -753,19 +801,20 @@ export async function uninstallProduct(game: GameInstall, product: Product, ctx:
     if (!(await fs.promises.stat(target)).isDirectory()) continue
     present.push(folder)
   }
+  const outside = product.kind === 'voices' ? await outsideFolders(game, wanted) : []
 
   rep.send('installing', 'Removing')
-  if (present.length > 0) {
+  if (present.length + outside.length > 0) {
     await applyChanges(
       game,
       product.id,
-      present.map((folder) => ({ folder })),
+      [...present.map((folder) => ({ folder })), ...outside.map((folder) => ({ folder, outside: true }))],
       ops,
       ctx.signal
     )
   }
   updateState(ctx.dataPath, (s) => removeRecord(s, game.id, product.id))
-  if (present.length > 0) await pruneBackups(game, product.id)
+  if (present.length + outside.length > 0) await pruneBackups(game, product.id)
   log(`Removed ${product.id} from ${game.label} (${present.join(', ') || 'nothing on disk'}).`)
 
   const running = await (ctx.isRunning ?? (() => isGameRunning(game.flavor)))()

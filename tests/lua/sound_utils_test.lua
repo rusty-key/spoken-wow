@@ -72,6 +72,44 @@ Expect("...without leaving a handle behind", probe.handle, nil)
 world.missing["gone.ogg"] = true
 Expect("TestSound says no for a missing file", SU:TestSound({ path = "gone.ogg" }, "Master"), false)
 
+---------------------------------------------------------------- a pack's audio outside AddOns
+stub.ResetSound()
+local INSIDE = [[Interface\AddOns\SpokenQuestsAudioShared_zhTW\generated\sounds\quests\2878-complete\01.ogg]]
+local OUTSIDE = [[Sound\Spoken\SpokenQuestsAudioShared_zhTW\generated\sounds\quests\2878-complete\01.ogg]]
+
+world.missing[INSIDE] = true
+Expect("a file in neither place is refused", SU:PlaySound({ path = INSIDE }, "Master"), false)
+Expect("...and TestSound says so", SU:TestSound({ path = INSIDE }, "Master"), false)
+
+world.outside[OUTSIDE] = true
+local moved = { path = INSIDE }
+Expect("a pack's file outside AddOns plays", SU:PlaySound(moved, "Dialog"), true)
+Expect("...from there", world.played[1], OUTSIDE)
+Expect("...on the channel it was given", world.playedChannels[1], "Dialog")
+Expect("...with its handle on the clip", moved.handle, 1)
+Expect("...and the clip keeps its own path", moved.path, INSIDE)
+Expect("TestSound finds it there too", SU:TestSound({ path = INSIDE }, "Master"), true)
+Expect("...and stops it at once", world.stopped[1], 2)
+
+world.missing[INSIDE] = nil
+SU:PlaySound({ path = INSIDE }, "Master")
+Expect("in both places, the one outside plays", world.played[#world.played], OUTSIDE)
+
+world.outside[OUTSIDE] = nil
+SU:PlaySound({ path = INSIDE }, "Master")
+Expect("a pack kept in AddOns still plays from there", world.played[#world.played], INSIDE)
+
+local function PlaysOutside(folder)
+    stub.ResetSound()
+    world.outside["Sound\\Spoken\\" .. folder .. "\\Sounds\\1.ogg"] = true
+    SU:PlaySound({ path = "Interface\\AddOns\\" .. folder .. "\\Sounds\\1.ogg" }, "Master")
+    return world.played[1]:find("^Sound") ~= nil
+end
+Expect("an English pack", PlaysOutside("SpokenPlacesAudio"), true)
+Expect("a team's pack", PlaysOutside("SpokenBossesAudio_enUS_astro-ogvo"), true)
+Expect("Spoken's own modules are no pack", PlaysOutside("Spoken_Quests"), false)
+Expect("nor is another addon", PlaysOutside("BigWigs"), false)
+
 if failures > 0 then
     print(string.format("\n%d failure(s)", failures))
     os.exit(1)

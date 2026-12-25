@@ -89,6 +89,24 @@ team's quests sides are installed already, it installs the sides missing instead
 A team's pack needs a Spoken that knows team packs (`requires.Spoken` in the index); installing one
 updates Spoken first when the installed one is older.
 
+## Voice files outside AddOns
+
+The game looks through every file in `AddOns` on each `/reload`, so a few voice packs, with a file per
+sentence, freeze it for seconds. Settings > Game Folders > Keep Voice Files Outside AddOns moves the
+packs' sound files to `Sound/Spoken/<pack>/` in that game's folder, which the game does not look
+through. The rest of each pack stays in `AddOns`. It is off until you turn it on, for each game.
+
+- Nothing is downloaded again: the installed packs move, and later installs and updates go there.
+  Turning it off moves them back. The game must be closed for both.
+- The game finds new files in `Sound` only when it starts, so restart it after a pack update.
+  `/reload` is not enough.
+- The switch shows once the installed Spoken is 3.17.0 or newer, the first that plays from there. It
+  does not show when `AddOns` or `Interface` is a link, or when two games share one `AddOns` folder.
+- Only packs from the Voice Packs page's channel move. Community packs, and an older version
+  installed from its zip, stay in `AddOns`.
+- Use the Manager to update and remove these packs. Another addon manager does not know about
+  `Sound/Spoken`, and the clips there play before any it puts in `AddOns`.
+
 ## Run it from source
 
 You need Node 22 and npm. Work in this folder (`apps/manager/`):
@@ -124,7 +142,8 @@ The data folder holds the settings, the record of what was installed, the downlo
 
 The log is `logs/manager.log` in that folder, and the last older log is `manager.log.1`. The
 manager also keeps a hidden `.spoken-manager` folder inside each game's `Interface/AddOns` folder
-for working files and for the backup of what an update replaced. It never writes to `WTF` or to any
+for working files and for the backup of what an update replaced, and one in `Sound/Spoken` while it
+works on voice files kept there. It never writes to `WTF` or to any
 addon it did not install. With Sharing on it reads one file there, below. `share.json` in the data
 folder is Sharing's: the manager's random id and a fingerprint of each line already sent.
 

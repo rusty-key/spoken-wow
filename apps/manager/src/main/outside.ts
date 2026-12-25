@@ -1,0 +1,69 @@
+// A pack's audio outside AddOns: `<game>/Sound/Spoken/<pack>/`, the place addons/Spoken/SoundUtils.lua plays from.
+// The game looks through every file in AddOns on each /reload, and freezes for seconds with a few packs there.
+import fs from 'node:fs'
+import path from 'node:path'
+import type { GameInstall } from '../shared/types'
+import { PlainError } from './errors'
+import { canWrite, findEntrySync, isLinked, linkedMessage } from './guard'
+import { t } from './i18n'
+import { listLocal, type LocalFile } from './packs-plan'
+
+export const WORK_DIR = '.spoken-manager'
+
+const isAudio = (p: string): boolean => /\.(mp3|ogg)$/i.test(p)
+
+function soundDir(game: GameInstall): string {
+  return path.join(game.root, findEntrySync(game.root, 'Sound') ?? 'Sound')
+}
+
+export function outsideRoot(game: GameInstall): string {
+  const sound = soundDir(game)
+  return path.join(sound, findEntrySync(sound, 'Spoken') ?? 'Spoken')
+}
+
+/** Clips are staged and backed up here and not in AddOns, where a leftover would bring the freeze back. */
+export function outsideWorkDir(game: GameInstall): string {
+  return path.join(outsideRoot(game), WORK_DIR)
+}
+
+/** Refuses a link anywhere on the way to the packs' audio, and a folder that cannot be written. */
+export async function checkOutside(game: GameInstall, folders: string[]): Promise<void> {
+  const root = outsideRoot(game)
+  for (const p of [soundDir(game), root, outsideWorkDir(game), ...folders.map((f) => path.join(root, f))]) {
+    if (await isLinked(p)) throw new PlainError(`${path.relative(game.root, p)}: ${linkedMessage()}`)
+  }
+  if (!(await canWrite(root))) throw new PlainError(t('install.notWritable', { path: root }))
+}
+
+/** Those of `folders` that have audio outside AddOns; checked as `checkOutside` does when there are any. */
+export async function outsideFolders(game: GameInstall, folders: string[]): Promise<string[]> {
+  const root = outsideRoot(game)
+  const there = folders.filter((f) => fs.lstatSync(path.join(root, f), { throwIfNoEntry: false }))
+  if (there.length > 0) await checkOutside(game, there)
+  return there
+}
+
+/** Removes the working folders outside AddOns once they are empty, which is all rmdir takes. */
+export async function tidyOutside(game: GameInstall): Promise<void> {
+  const work = outsideWorkDir(game)
+  for (const dir of [path.join(work, 'staging'), path.join(work, 'blobs'), work, outsideRoot(game)]) {
+    await fs.promises.rmdir(dir).catch(() => undefined)
+  }
+}
+
+export function placeOf(game: GameInstall, packId: string, relPath: string, outside: boolean): string {
+  return path.join(outside && isAudio(relPath) ? outsideRoot(game) : game.addOnsPath, packId, ...relPath.split('/'))
+}
+
+/**
+ * A pack's files, wherever each is. A clip in both places is taken from AddOns: the manager leaves none there, so
+ * another addon manager has put a newer pack over this one.
+ */
+export async function packFiles(game: GameInstall, packId: string): Promise<Map<string, LocalFile & { file: string }>> {
+  const out = new Map<string, LocalFile & { file: string }>()
+  for (const [p, l] of await listLocal(path.join(outsideRoot(game), packId))) {
+    if (isAudio(p)) out.set(p, { ...l, file: placeOf(game, packId, p, true) })
+  }
+  for (const [p, l] of await listLocal(path.join(game.addOnsPath, packId))) out.set(p, { ...l, file: placeOf(game, packId, p, false) })
+  return out
+}

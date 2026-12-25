@@ -70,13 +70,19 @@ async function filesUnder(root: string, dir: string, prefix: string, out: Array<
   }
 }
 
-/** The zip's root is `<folder>/`. The clips are Ogg already, so nothing is compressed. */
-export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal): Promise<void> {
+/** The zip's root is `<folder>/`; `outside` is the pack's folder of clips kept outside AddOns. The clips are Ogg already, so nothing is compressed. */
+export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal, outside?: string): Promise<void> {
   if (signal.aborted) throw new CancelledError()
   const files: Array<[string, string]> = []
   const root = path.join(addOns, folder)
   try {
     await filesUnder(root, root, folder, files)
+    if (outside && (await fs.promises.stat(outside).catch(() => null))) {
+      const inside = new Set(files.map(([, inZip]) => inZip))
+      const clips: typeof files = []
+      await filesUnder(outside, outside, folder, clips)
+      files.push(...clips.filter(([, inZip]) => !inside.has(inZip)))
+    }
   } catch (err) {
     if (err instanceof PlainError) throw err
     if (errorCode(err) === 'ENOENT') throw new PlainError(t('upload.notInstalled', { folder }))

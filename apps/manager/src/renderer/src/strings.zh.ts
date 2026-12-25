@@ -190,6 +190,7 @@ export const S_ZH: Dict = {
     count: (shown: number, all: number) => (shown === all ? `共 ${all} 个包` : `${shown} / ${all} 个包`)
   },
   jobs: {
+    moving: '正在移动语音文件',
     queued: '等待中',
     downloading: (pct: number) => `下载中 ${pct}%`,
     downloadingUnknown: '下载中',
@@ -215,6 +216,8 @@ export const S_ZH: Dict = {
     expandAll: '全部展开',
     folders: '游戏目录',
     foldersText: '管理器会把内容安装到此处每个游戏的 AddOns 文件夹。',
+    audioOutside: '将语音文件放在 AddOns 之外',
+    audioOutsideText: '把语音包的声音文件移到游戏的 Sound 文件夹，这样装有很多语音包时 /reload 也不会卡住。更改前请关闭游戏。语音包更新后请重启游戏：只用 /reload 不够。',
     auto: '自动',
     manual: '手动',
     noFolders: '还没有游戏目录。',
