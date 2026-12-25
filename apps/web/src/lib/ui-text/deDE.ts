@@ -1140,6 +1140,7 @@ const deDE: Dictionary = {
         place: "Ort",
         quest: "Quest",
         seen: "Gesehen",
+        saidFor: "Gesprochen für",
       },
       contextSummary: "Wird mit dieser Meldung aus deinem Spiel geschickt",
       filed: "Danke, die Meldung ist eingegangen. Du kannst sie nicht noch einmal nachschlagen, also behalte die Adresse, wenn du später nachsehen willst.",

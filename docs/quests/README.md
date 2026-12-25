@@ -301,6 +301,14 @@ packs ship pieces the same way, their lengths in each entry's `pieces` (`docs/pl
 Spoken 3.15.0 and later finds a cut line, so every section's `MIN_SPOKEN` is 3.15.0. `SPOKEN_PIECES=0`
 ships every line whole. A zip build ships no pieces.
 
+A pack may also hold phrases said for each race and class, for lines written with `$r` or `$c`. Such a
+phrase is a piece of its own, cut at the pauses around the word, and its recordings sit beside it as
+`5-accept/03-r5.ogg` (race 5), `03-c1.ogg` (class 1) or `03-r5c1.ogg`, by the client's own ids. A line
+of one file has them as `5-accept/01-r5.ogg`. `SoundVariantsByFileName` lists them, in the form
+`addons/Spoken_Quests/Variants.lua` describes: it picks this player's and moves the captions to match.
+Pause and Stop still go back to a sentence, never into the middle of one. No
+released pack has the table yet.
+
 Each clip's words reach the build the same way, as `audio/take-text.json`: the take's `shownText`,
 else the current `quest_line` text of the line that names the file, its tokens as the voice says
 them. `build` writes `text_table.lua` (`TextByFileName`) for the clips the pack carries, and the addon
@@ -1135,10 +1143,26 @@ replaces the word a live take says in the token's place ("traveler", "adventurer
 or class, through fish.audio's Drama 3 infill, on the admin's own key. The span comes from the take's
 word times and can be adjusted; a changed "a" or "an" is said again with it.
 
-Each attempt is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
+Each attempt made by hand is a row of `infill_clip`, never a take: no pack, lookup table or addon reads it. It
 keeps two clips under the archive's `designs/`: the take with only the new words cut in, and
 fish.audio's whole answer, whose kept parts have been through its codec. A clip made from an older
 take than the live one is shown as outdated.
+
+**The run** at the top of the page makes them in bulk, for the packs. Nothing reads its variants yet.
+
+1. *Measure* cuts every line around its words, at the nearest pauses, so only that phrase is stored
+   once per race and class. It spends nothing, and shows what the variants would cost and how much
+   the packs would grow. Growth past 20% is flagged.
+2. *Make a trial* says 20 lines, spread over the voices. *Generate all* says the rest. Both spend the
+   fish.audio credit of the admin who presses them, and their other fish.audio lines go first.
+3. A variant whose length is off, or whose transcript lacks the race or class, is flagged. *Approve
+   all* leaves the flagged ones for a person to hear.
+
+A line only one side's pack carries is said for that side's races; the sides are read from the same
+files the pack build splits by. A variant belongs to the take it was made from: a new take needs its
+own. Rejecting one keeps the take as it is, and only *Make again* buys another. The run is worked by
+the process that leads the generation queue (`infill/worker.ts`), and its tables are `infill_run`,
+`infill_plan` and `infill_variant`.
 
 A take voiced from an override is placed on the override's words, and refused where they are not the
 line's. The take only records a hash of what it said, so once that override is edited or deleted the
@@ -1564,9 +1588,10 @@ name the file each body hears, a body being written `{race}-{sex}`, as in `gnome
 body keeps the line's own file until its voice's has audio in the store, as any NPC does. A
 follow-up is said in chat: `FollowupLookupByNPCBody[npcId][broadcastId][body]` names each
 body's file, which plays when the speaker is a unit the player has up (the dialog's NPC, the
-target, the mouseover). `NPCBodiesByNPCID` lists the bodies every speaking creature is voiced
-as, and `BodyByModelFileID` turns a model's file id into the body it draws, built from
-`character-models.json`. `GossipFileLookupByNPCSex`, `QuestFileLookupByNPCSex`,
+target, the mouseover). `NPCBodiesByNPCID` lists the bodies each creature is voiced as: every
+one that greets, and every split one that only gives quests. `BodyByModelFileID` turns a model's
+file id into the body it draws, built from `character-models.json`.
+`GossipFileLookupByNPCSex`, `QuestFileLookupByNPCSex`,
 `FollowupLookupByNPCSex`, `NPCSexByNPCID` and `FollowupLookup` still ship, derived by the sex
 rule, for an addon that predates the split, which reads only them and plays the line's own
 file where they are silent. The addon's gossip text (`gossip_text.py`) gives a
@@ -1574,13 +1599,18 @@ split NPC both forms of a BroadcastText row.
 
 The addon reads the body from the creature's model (`NPCModel.lua`) and looks a line up by body,
 then by sex, then in its own file. A model that has not loaded yet reads as no body, so a cold
-model plays the sex's file. Priming a model costs a `SetUnit`, so it is done only where the
-answer is used: on target and mouseover for creatures a pack splits (the gossip tables only),
-and on dialog open for creatures in `NPCBodiesByNPCID` only when the contribute buttons are
+model plays the sex's file. `UnitSex` can call a woman a man, so an automatic quest read of a
+split giver waits for its model, up to 1.2 seconds from the quest's event
+(`NPCModel:Hold` and `Await`). That is under the 1.5 seconds the giver's own greeting stays muted.
+A quest accepted or closed meanwhile waits the same way, and the cursor cannot take the probe from
+the giver. A greeting does not wait. Priming a model costs a `SetUnit`, so it is done only where
+the answer is used: on target and mouseover for creatures a pack splits (several bodies in
+`NPCBodiesByNPCID`, or an entry in the gossip body or sex tables), and on dialog open for creatures in `NPCBodiesByNPCID` only when the contribute buttons are
 shown or gathering is on, or when the creature is split. Every load is settled within about
 two seconds by `C_Timer` polls. A load left before its model is in (the cursor swept on, the
 target changed, two seconds passed) is not taken for a miss: the creature is loaded again when
-next asked, two loads at most, and only the second coming back empty is remembered. `DataModules:IsOtherBody` tells the addon a creature
+next asked, two loads at most, and only the second coming back empty is remembered. A split
+giver's quest page allows one load more, since cursor sweeps may have spent both. `DataModules:IsOtherBody` tells the addon a creature
 is drawn as a body its voice is not: the line still plays in the voice it has, and the
 Contribute button offers it, so the site hears that the NPC comes in more than one body.
 

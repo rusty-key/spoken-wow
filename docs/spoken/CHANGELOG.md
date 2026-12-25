@@ -4,9 +4,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
-- **Other addons can add a button to Spoken's windows, which you can hide on Spoken's settings page,**
-  with `Spoken:AddPlayerButton`. They can also style the captions they show, and find where Spoken's
-  windows are. *([Nearyn](https://github.com/Nearyn))*
+- **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
+  include them.
+  *([rusty-key](https://github.com/rusty-key))*
 - **Send us a voice you made:** the voice feedback message in chat now links to
   spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
 - **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
@@ -17,12 +17,17 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
+- **Quest givers that can be a man or a woman, like the Theramore Lieutenant, speak in the voice of the
+  one you see.** Needs newly built voice packs. *([rusty-key](https://github.com/rusty-key))*
 - **More quests show Play in the quest log and the objective tracker,** such as "Terror of the Desert
   Skies". *([rusty-key](https://github.com/rusty-key))*
 - **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
   says what to do about them. *([rusty-key](https://github.com/rusty-key))*
 - **A book's words wait for the voice to finish reading the title** before they light up or type out.
   *([rusty-key](https://github.com/rusty-key))*
+- **Other addons can add a button to Spoken's windows, which you can hide on Spoken's settings page,**
+  with `Spoken:AddPlayerButton`. They can also style the captions they show, and find where Spoken's
+  windows are. *([Nearyn](https://github.com/Nearyn))*
 
 ## 3.16.0 — 2026-12-23
 

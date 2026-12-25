@@ -14,6 +14,8 @@ export const RACES = [
 
 export type Kind = "race" | "class";
 export type Reader = { race: string | null; class: string | null };
+/** "orc warrior", or the one of the two there is. */
+export const readerName = ({ race, class: own }: Reader) => [race, own].filter(Boolean).join(" ");
 export type Span = { start: number; end: number };
 
 /** A word of the take, counted as wordTimes counts them, that is read in place of a token. */

@@ -28,6 +28,7 @@
     <Include file="UI\DialogueUIBridge.lua"/>
     <Include file="UI\ImmersionBridge.lua"/>
     <Include file="EasterEggs.lua"/>
+    <Include file="Variants.lua"/>
     <Include file="DataModules.lua"/>
     <Include file="Player.lua"/>
     <Include file="GreetingFirst.lua"/>
