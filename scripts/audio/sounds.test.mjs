@@ -308,8 +308,8 @@ test("a bark ships whole though its take was cut, as the addon plays its one fil
   const [[race, gender, flavor, voice]] = sql(`select "race", "gender", "flavor", "voice_for"("race", "gender", "flavor") from "flavor"
        where "voice_for"("race", "gender", "flavor") is not null limit 1`);
   const stem = `barks/n${gameFile}-${voice}`;
-  sql(`insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version", "isCurrent", "origin", "text", "originalText")
-       values (${gameFile}, ${lit(race)}, ${lit(gender)}, ${lit(flavor)}, 'greeting', ${lit(lang)}, 1, true, 'extracted', 'Hi. You.', 'Hi. You.')`);
+  sql(`insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version", "isCurrent", "origin", "text")
+       values (${gameFile}, ${lit(race)}, ${lit(gender)}, ${lit(flavor)}, 'greeting', ${lit(lang)}, 1, true, 'extracted', 'Hi. You.')`);
   seed.take({ team: b.id, source: "quests", lang, file: `${stem}.mp3`, lineId: `n:${gameFile}:${race}-${gender}-${flavor}`, sha256: sha });
   sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
        values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', ${lit(OGG_SHA)}, 7, 1.4), ('quests', ${lit(sha)}, 'ogg-q0-44k', ${lit(whole)}, 9, 2)`);
