@@ -1,4 +1,4 @@
-/** The bulk run, from measuring to a decision. Needs DATABASE_URL and migrations through 0171 applied. */
+/** The bulk run, from measuring to a decision. Needs DATABASE_URL and migrations through 0179 applied. */
 import { randomBytes } from "node:crypto";
 
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";

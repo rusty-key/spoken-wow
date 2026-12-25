@@ -16,7 +16,7 @@ const request = (over: Partial<TeamRequest> = {}): TeamRequest => ({
   lang: "deDE",
   langName: null,
   langNative: null,
-  teamName: "Crew",
+  teamName: "Crew", game: "classic",
   note: "Hello",
   state: "pending",
   reason: null,

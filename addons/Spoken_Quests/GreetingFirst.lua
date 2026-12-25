@@ -36,13 +36,6 @@ function GreetingFirst:IsWaiting()
     return watch ~= nil or GetTime() < holdUntil
 end
 
-local function Retry()
-    -- Held lines are otherwise retried once a second.
-    if Player.source and Player.source.Retry then
-        Player.source:Retry()
-    end
-end
-
 local function Number(cvar)
     return tonumber(GetCVar(cvar))
 end
@@ -118,7 +111,7 @@ end
 local function Wait(seconds)
     watch = nil
     holdUntil = math.max(holdUntil, GetTime() + seconds)
-    Addon:ScheduleTimer(Retry, seconds)
+    Addon:ScheduleTimer(function() Player:Retry() end, seconds)
 end
 
 local function Fallback(state, now)
@@ -127,7 +120,7 @@ end
 
 local function Done()
     watch = nil
-    Retry()
+    Player:Retry()
 end
 
 local function Speaking(handle)
@@ -231,11 +224,8 @@ function GreetingFirst:Closed()
         if opened ~= before then
             return
         end
-        for _, name in ipairs(WINDOWS) do
-            local frame = _G[name]
-            if frame and frame.IsVisible and frame:IsVisible() then
-                return
-            end
+        if Utils:AnyShown(WINDOWS) then
+            return
         end
         visit = nil
     end, 0.1)

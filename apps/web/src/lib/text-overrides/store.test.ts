@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { asActor } from "@/lib/teams/acting";
 import { forgetTeams } from "@/lib/teams/store";
 import { addMember, asSystem, dropLang, dropTeam, newTeamIn, testUser, uniqueLang } from "@/lib/teams/testing";
@@ -26,7 +27,7 @@ let v: { id: string; cleanup: () => Promise<void> };
 
 beforeEach(async () => {
   // A write hashes its text through the catalogue, which a database with no places cannot build.
-  fx = await createNarratedFixtures();
+  fx = await createNarratedFixtures(DEFAULT_GAME);
   lang = await uniqueLang();
   a = await newTeamIn(lang, true);
   b = await newTeamIn(lang, false);

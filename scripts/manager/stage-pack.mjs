@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { BASE_LOCALE } from "../../pipelines/lib/locales.mjs";
+import { stampPackFiles } from "../lib/pack-files.mjs";
 import { DEVELOPER_LIST, englishFolder, PACK_DEVELOPER_LIST } from "../lib/packs.mjs";
 
 // Whatever a section does differently: its English folder, its languages' badged icons, and the
@@ -44,7 +45,7 @@ export function tocExtra(toc = {}) {
   });
 }
 
-// English readables are their folder as committed, .toc and README: nothing is rewritten.
+// English readables are their folder as committed, .toc and README: only the file count is added.
 export const keepsCommittedFolder = (section, folder) => section === "readables" && folder === englishFolder(section);
 
 export function rewriteToc(text, { folder, title, version, lang, tocPrefix, languageKey = null, extra = [], author = null }) {
@@ -119,6 +120,7 @@ export async function stagePack(section, lang, { root, plan, readme = null }) {
       languageKey: shape.languageKey ?? null, extra: tocExtra(plan.toc), author: plan.toc.author ?? null,
     }));
   }
+  await stampPackFiles(target);
   return { folder, version };
 }
 

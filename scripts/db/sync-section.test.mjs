@@ -84,3 +84,29 @@ test("a synced row goes to the local team of its slug, else the one with plain p
     ["stimmen e"],
   );
 });
+
+test("the synced barks are production's alone, though this machine types their NPC otherwise", { skip }, () => {
+  const [up, down] = [urlOf(names.up), urlOf(names.down)];
+  const types = `insert into "race" ("key") values ('orc'), ('troll');
+    insert into "gender" ("race", "gender") values ('orc', 'female'), ('troll', 'male');`;
+  const npc = (race, gender) => `insert into "npc" ("npcKind", "npcId", "race", "gender", "provenance")
+    values ('creature', 7, '${race}', '${gender}', 'display');`;
+  psql(up, `${types} ${npc("orc", "female")}
+    insert into "npc_bark_clip" ("gameFile", "text") values (5, 'Hail.');
+    insert into "npc_bark_set" ("setId", "greeting", "farewell", "pissed") values (1, '{5}', '{}', '{}');
+    insert into "npc_bark_creature" ("npcId", "setId") values (7, 1);`);
+  psql(down, `${types} ${npc("troll", "male")}`);
+  const sync = () => execFileSync("bash", [SCRIPT, "quests", "npc_bark_set", "npc_bark", "npc_bark_creature", "npc_bark_clip"], {
+    input: "y\n",
+    env: { ...process.env, SOURCE_DB: up, LOCAL_DB: down },
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+  sync();
+  const barks = `select "id" || ' ' || "gameFile" || ' ' || "race" || ' ' || "text" from "npc_bark" order by "id"`;
+  assert.equal(psql(down, barks), psql(up, barks));
+  // And an NPC typed here afterwards still gets its barks.
+  psql(down, `update "npc" set "race" = 'troll', "flavor" = 'x' where "npcId" = 7`);
+  psql(down, `insert into "npc_bark_clip" ("gameFile", "text") values (6, 'Bye.');
+    update "npc_bark_set" set "farewell" = '{6}' where "setId" = 1;`);
+  assert.match(psql(down, barks), / 6 troll Bye\./);
+});

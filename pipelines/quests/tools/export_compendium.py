@@ -53,7 +53,6 @@ of the side corpus/factions.json gives it (to everyone where it gives none). A l
 the database files them as the quest log does.
 """
 import argparse
-import csv
 import gzip
 import json
 import math
@@ -77,14 +76,9 @@ IGNORED = os.path.join(QUESTS, "corpus", "ignored.json")
 OVERRIDES = os.path.join(QUESTS, "corpus", "compendium_overrides.json")
 OUT =os.path.join(ROOT, "addons", "Spoken_Quests", "Data", "Compendium.lua")
 CACHE = os.path.join(HERE, "cache")
-# The client's tables, in the cache pipelines/lib/wago.mjs keeps for every pipeline, under its
-# file names.
-WAGO_CACHE = os.path.join(ROOT, "pipelines", "lib", "cache", "wago")
-# Forever's client (wago.tools' wowf), and Classic Era's: the builds wago.mjs pins
-# (tests/test_compendium_tables.py holds them equal). With Era's alone, Forever's own zones and
-# sorts resolve to nothing, even where the DB names them.
-BUILD = "1.60.1.70959"
-ERA_BUILD = "1.15.9.69109"
+# Forever's tables first: with Era's alone, Forever's own zones and sorts resolve to nothing, even
+# where the DB names them.
+from tts_cli.wago import BUILD, ERA_BUILD, WAGO_CACHE, table  # noqa: E402,F401
 # Efficient Games' Forever data: what players' Forever clients recorded, per client build (EG Link,
 # CC BY 4.0, credited in THIRD_PARTY.md), at one commit of their repository: it grows every day,
 # and an export run twice must give the same file. Move it on purpose, and review the diff.
@@ -130,18 +124,6 @@ PLAYABLE_RACES = SIDE_RACES["alliance"] | SIDE_RACES["horde"]
 # Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock, Druid.
 SORT_CLASS = {81: 1 << 0, 141: 1 << 1, 261: 1 << 2, 162: 1 << 3, 262: 1 << 4, 82: 1 << 6, 161: 1 << 7,
               61: 1 << 8, 263: 1 << 10}
-
-
-def table(name, locale="enUS", build=BUILD):
-    os.makedirs(WAGO_CACHE, exist_ok=True)
-    path = os.path.join(WAGO_CACHE, f"{name}-{locale}-{build}.csv")
-    if not os.path.exists(path):
-        url = f"https://wago.tools/db2/{name}/csv?build={build}&locale={locale}"
-        request = urllib.request.Request(url, headers={"User-Agent": "curl/8.0"})
-        with urllib.request.urlopen(request) as response, open(path, "wb") as out:
-            out.write(response.read())
-    with open(path, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
 
 
 def zone_assignments(uimap_rows, assign_rows):

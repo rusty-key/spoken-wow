@@ -37,9 +37,20 @@ after(async () => {
 test("a team with plain packs builds them", { skip }, async () => {
   const team = await releaseTeam(db, lang, first.slug);
   assert.deepEqual(team, {
-    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", kind: "ai", donation: null, authors: [],
+    id: first.id, slug: first.slug, name: first.name, official: true, packName: "plain", kind: "ai", game: "classic", donation: null, authors: [],
     language: { code: lang, name: "Xq German", native: "Xq Deutsch", client: false },
   });
+});
+
+test("a Retail team is never a language's default, and builds when it is named", { skip }, async () => {
+  const both = seed.language();
+  const classic = seed.team(both);
+  const retail = seed.team(both, { packName: "slug", game: "retail" });
+  assert.equal((await releaseTeam(db, both, null)).id, classic.id);
+  assert.equal((await releaseTeam(db, both, retail.slug)).game, "retail");
+  const alone = seed.language();
+  seed.team(alone, { packName: "slug", game: "retail" });
+  await assert.rejects(releaseTeam(db, alone, null), { message: `${alone} has no team` });
 });
 
 test("a team's packs are credited to its members in the language, admins first, then by who joined first, leaving out voice actors and test accounts", { skip }, async () => {

@@ -27,6 +27,7 @@ export const S_EN = {
   },
   banners: {
     listen: 'Share feedback on new voices:',
+    offer: '. Made a better one? Send it to us:',
     offline: "Can't reach GitHub. Showing the last list.",
     updateReady: (v: string) => `Update ready: restart to use ${v}`,
     updating: (pct: number) => `Downloading a manager update: ${pct}%`,
@@ -61,7 +62,7 @@ export const S_EN = {
   empty: {
     title: 'No Game for Spoken Found',
     text: (platform: Platform) =>
-      `Spoken runs on WoW: Forever, Classic Era and Anniversary. Add the folder your game is installed in: ${gameFolderExample(platform)}, a ${FLAVOR_FOLDER_LIST} folder, or an AddOns folder.`,
+      `Spoken runs on WoW: Forever, Classic Era, Anniversary and Retail. Add the folder your game is installed in: ${gameFolderExample(platform)}, a ${FLAVOR_FOLDER_LIST} folder, or an AddOns folder.`,
     add: 'Add Game Folder',
     scan: 'Scan Again',
     scanning: 'Looking'
@@ -163,6 +164,9 @@ export const S_EN = {
       `Install ${n} ${pluralForm(n, { one: 'pack', other: 'packs' })} in ${lang}? About ${size} to download.`,
     confirmInstall: 'Install',
     nothingReleased: 'No voice packs have been released yet.',
+    noneForGame: (game: string) => `No voice packs for ${game} yet.`,
+    noneForGameText: 'The released voice packs are made for other versions of the game.',
+    noneForGameIn: (game: string, lang: string) => `No voice packs in ${lang} for ${game} yet.`,
     whatsNew: "What's New",
     /** An update's voiced lines, against what is installed. */
     lines: {
@@ -193,6 +197,7 @@ export const S_EN = {
     noMatch: 'No pack matches these filters.',
     clear: 'Clear Filters',
     emptyTitle: 'No community packs yet.',
+    noneForGame: (game: string) => `No community packs for ${game} yet.`,
     emptyText: 'Be the first.',
     offline: "Can't reach spoken.quest. Showing the last list we had.",
     errorTitle: "Can't load the list of community packs.",
@@ -204,6 +209,7 @@ export const S_EN = {
         : `${shown} of ${all} ${pluralForm(all, { one: 'Pack', other: 'Packs' })}`
   },
   jobs: {
+    moving: 'Moving voice files',
     queued: 'Waiting',
     downloading: (pct: number) => `Downloading ${pct}%`,
     downloadingUnknown: 'Downloading',
@@ -229,6 +235,9 @@ export const S_EN = {
     expandAll: 'Expand All',
     folders: 'Game Folders',
     foldersText: 'The manager installs into the AddOns folder of each game listed here.',
+    audioOutside: 'Keep Voice Files Outside AddOns',
+    audioOutsideText: 'Moves the sound files of voice packs to the game\'s Sound folder, so /reload stops freezing with many packs. Close the game to change this. After a pack update, restart the game: /reload is not enough.',
+    audioOutsideLeft: (folders: string) => `Still in AddOns, because the Manager did not install them: ${folders}. Install or repair them under Voice Packs to move them.`,
     auto: 'Auto',
     manual: 'Manual',
     noFolders: 'No game folders yet.',

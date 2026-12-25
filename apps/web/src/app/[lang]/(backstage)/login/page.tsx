@@ -8,13 +8,13 @@ export const metadata: Metadata = { title: "Sign in · Spoken" };
 
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
-  const found = await currentInvite();
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const [found, { next }] = await Promise.all([currentInvite(), searchParams]);
   const invite = found?.state === "pending" ? { email: found.email } : undefined;
   return (
     <main className="pt-6 pb-36">
       <Contained>
-        <AuthForm mode="login" invite={invite} />
+        <AuthForm mode="login" invite={invite} next={next} />
       </Contained>
     </main>
   );

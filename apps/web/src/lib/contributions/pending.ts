@@ -6,7 +6,11 @@
  */
 import "server-only";
 
-import { clientFilterOf, clientOf, matchesClient } from "./client";
+import type { Lang } from "@/lib/lang";
+import type { Game } from "@/lib/game";
+import { gameOf } from "@/lib/teams/store";
+
+import { gameClientFilter, clientOf, matchesClient } from "./client";
 import type { ContributionStatus } from "./contributions";
 import { lineStates, tabOf, type LineState } from "./known";
 import type { ContributionSort, Section } from "./query";
@@ -20,10 +24,10 @@ export type PendingCounts = {
 
 type ViewCounts = { contributions: number; corrections: number };
 
-type StatedRows = { rows: Contribution[]; states: LineState[] };
+type NewRows = { game: Game; rows: Contribution[]; states: LineState[] };
 
-function countsOf({ rows, states }: StatedRows): PendingCounts {
-  const client = clientFilterOf(undefined);
+function countsOf({ game, rows, states }: NewRows): PendingCounts {
+  const client = gameClientFilter(game, undefined);
   const counts: PendingCounts = {
     sections: { quests: 0, readables: 0, places: 0 },
     quests: { contributions: 0, corrections: 0 },
@@ -42,9 +46,10 @@ function countsOf({ rows, states }: StatedRows): PendingCounts {
   return counts;
 }
 
-async function newRows(lang: string, sort?: ContributionSort): Promise<StatedRows> {
-  const rows = await listContributions("new", lang, sort);
-  return { rows, states: await lineStates(rows) };
+async function newRows(lang: string, sort?: ContributionSort): Promise<NewRows> {
+  const game = await gameOf(lang as Lang);
+  const rows = await listContributions(game, "new", lang, sort);
+  return { game, rows, states: await lineStates(game, rows) };
 }
 
 export async function pendingCounts(lang: string): Promise<PendingCounts> {
@@ -72,6 +77,7 @@ export async function listedWithPending(
       pending: countsOf(all),
     };
   }
-  const [listed, pending] = await Promise.all([listContributions(status, lang, sort, source), pendingCounts(lang)]);
-  return { listed, states: await lineStates(listed), pending };
+  const game = await gameOf(lang as Lang);
+  const [listed, pending] = await Promise.all([listContributions(game, status, lang, sort, source), pendingCounts(lang)]);
+  return { listed, states: await lineStates(game, listed), pending };
 }

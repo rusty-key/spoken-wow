@@ -55,6 +55,7 @@ import { fileURLToPath } from "node:url";
 
 import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mjs";
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
+import { DEFAULT_GAME, tableOf } from "../../pipelines/lib/games.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
@@ -63,9 +64,9 @@ import { DECIDED_VARIANTS_SQL, packVariants, variantFile } from "../lib/infill.m
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
-import { packProfile, releaseClipsSql, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
+import { packProfile, releaseClipsSql, releaseGame, releaseTeamSql } from "../../pipelines/lib/release-team.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
-import { CURRENT_TEXT_SQL, NAMED_QUESTS_SQL, currentLines, currentTextFor, namedBy } from "./relevant.mjs";
+import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -119,6 +120,9 @@ function psql(sql) {
     .filter(Boolean);
 }
 
+// Whose text decides what ships.
+const game = await releaseGame(async (sql) => ({ rows: psql(sql).map((name) => ({ game: name })) }));
+
 // Whether a team's own bucket holds the clip (docs/platform/STORAGE.md): a database from before
 // migration 0114 has no such table, and every clip is in ours.
 const teamBuckets = psql(`select to_regclass('archive_object') is not null`)[0] === "t";
@@ -166,8 +170,9 @@ const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
     pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
-  // Two or more: a take recorded "whole" has none, and ships as one file.
-  const split = pieceShas ? JSON.parse(pieceShas) : [];
+  // Two or more: a take recorded "whole" has none, and ships as one file. So does a bark: the addon
+  // plays it by its one path, and a folder there would be silence.
+  const split = pieceShas && !stem.startsWith("barks/") ? JSON.parse(pieceShas) : [];
   const [splitBytes, splitLengths] = split.length >= 2 ? [JSON.parse(pieceBytes), JSON.parse(pieceLengths)] : [];
   const archived = recorded === "t"
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
@@ -188,6 +193,13 @@ const takes = listing.map((row) => {
 // committed lore has words for: a take stays live after its place leaves the lore, and the lookup
 // (build-lookup.mjs) does not list it.
 async function placesShipped() {
+  // The committed lore is Classic's alone.
+  if (game !== DEFAULT_GAME) {
+    const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
+                                  join ${tableOf(game, "lore_line")} l on l."lineId" = t."lineId"
+                                 where l."lang" = '${BASE_LANG}' and l."isCurrent" and l."full" <> ''`));
+    return (stem) => files.has(stem);
+  }
   const entries = await readLines();
   const lore = shipped(entries);
   const files = new Set([...assignFiles(entries)].filter(([id]) => lore.has(id)).map(([, file]) => file));
@@ -197,7 +209,7 @@ async function placesShipped() {
 // boss keeps its take, and shipping it would be a clip no entry points at.
 function bossesShipped() {
   const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
-                                join "boss" b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
+                                join ${tableOf(game, "boss")} b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
@@ -236,7 +248,7 @@ for (const take of takes) {
 }
 
 const relevant =
-  section === "quests" ? namedBy(psql(NAMED_QUESTS_SQL))
+  section === "quests" ? namedBy(psql(namedQuestsSql(game)))
     : section === "places" ? await placesShipped()
     : section === "bosses" ? bossesShipped()
     : () => true;
@@ -281,7 +293,7 @@ async function writeWordTimes() {
 async function writeTakeText() {
   // A team's language keeps its words in the database, and the site spoke the take's text with them.
   registerPlayerWordRows(psql(PLAYER_WORDS_SQL).map((row) => row.split("\t")));
-  const rows = psql(CURRENT_TEXT_SQL).map((row) => {
+  const rows = psql(currentTextSql(game)).map((row) => {
     const [stem, text, playerGender] = row.split("\t");
     return { stem, text: JSON.parse(text), playerGender };
   });
@@ -311,7 +323,7 @@ async function writeLineText(rows) {
 async function writeQuestTitles() {
   if (lang === BASE_LANG) return;
   const titles = Object.fromEntries(
-    psql(`select "entityId", to_json("name")::text from "entity_name"
+    psql(`select "entityId", to_json("name")::text from ${tableOf(game, "entity_name")}
            where "kind" = 'quest' and "lang" = :'lang' and "isCurrent" and "name" <> ''
            order by "entityId"`).map((row) => {
       const [id, name] = row.split("\t");

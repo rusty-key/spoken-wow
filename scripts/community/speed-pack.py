@@ -390,7 +390,8 @@ def inspect(source: Source) -> Plan:
         team = None
     audio = sorted(rel for rel in source.files if rel.lower().endswith(AUDIO))
     if not audio:
-        raise Refusal(f"{source.origin}: no .ogg or .mp3 clips in it")
+        raise Refusal(f"{source.origin}: no .ogg or .mp3 clips in it. If Keep Voice Files Outside AddOns is on in Spoken "
+                      "Manager, turn it off, build, then turn it on again")
     return Plan(source=source, section=section, language=language,
                 version=toc_value(toc, "Version") or "1.0.0",
                 title=plain_title(toc_value(toc, "Title") or source.folder),
