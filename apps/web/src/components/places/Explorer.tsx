@@ -90,7 +90,7 @@ export function Explorer<L extends ExplorerLine, F extends ExplorerFilters>({
   const may = useCan();
   const canRegenerate = ai && may("regenerate");
   // A voice actor team has no regenerate; its members override text under record.
-  const canOverride = may(ai ? "regenerate" : "record");
+  const canOverride = narrated !== null && may(ai ? "regenerate" : "record");
   const canEdit = may("text");
   const canTriage = triages(may);
   // A line's name in this language, written as its own version in entity_name, and the line

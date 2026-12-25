@@ -734,7 +734,7 @@ def test_a_pack_named_by_an_identifier_keeps_its_bare_global(tmp_path):
     build_module(CORPUS, _store(tmp_path, "gossip/abc123.ogg"), str(tmp_path / "dist"), "Mod",
                  language="esMX", locale_text=MX_TEXT)
     module = _module_lua(tmp_path)
-    assert "\nMod = {}\n\nfunction Mod:GetSoundPath(fileName, event)\n" in module
+    assert "\nMod = {}\n\nfunction Mod:GetSoundPath(fileName, event, level)\n" in module
     assert 'VoiceOver.DataModules:Register("Mod", Mod)\nMod.LookupLocale = "enUS"\n' in module
     assert "\nMod.SoundLengthLookupByFileName = {\n" in _sound_length_table(tmp_path)
     assert "\nMod.ClientLocaleLookups = Mod.ClientLocaleLookups or {}\n" in \
@@ -761,7 +761,7 @@ def test_a_gossip_pack_carries_its_barks_and_says_where_they_are(tmp_path):
     build_module(CORPUS, store, str(tmp_path / "dist"), "Mod",
                  include={"gossip/abc123", "barks/n1-orc-female-v1"}, barks=BARKS)
 
-    assert "barks\\%s.ogg" in _module_lua(tmp_path)
+    assert "barks%s\\%s.ogg" in _module_lua(tmp_path)
     assert '["n1-orc-female-v1"]' in _sound_length_table(tmp_path)
     assert "Mod.BarkMuteFiles" in _bark_file(tmp_path, "bark_mutefiles.lua")
     assert '"n1-orc-female-v1"' in _bark_file(tmp_path, "bark_poolsbytype.lua")

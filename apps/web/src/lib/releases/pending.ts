@@ -13,7 +13,7 @@
  * A voice actor team's packs ship its recordings instead, the newest of each file not deleted, so
  * its counts read those: deleting the newest puts the one before it back.
  */
-import { barkLineIdSql } from "@/lib/contributions/naming";
+import { barkLineIdSql, barkTypeSql } from "@/lib/contributions/naming";
 import "server-only";
 
 import type { Lang } from "@/lib/lang";
@@ -37,7 +37,7 @@ const TEXT: Record<ReleaseSection, string> = {
               from "quest_line" l
              where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" order by l."variant" limit 1)
             union all
-            (select concat_ws('-', b."race", b."gender", b."flavor") || ' ' || b."kind", b."text"
+            (select ${barkTypeSql("b")} || ' ' || b."kind", b."text"
                from "npc_bark" b
               where c."lineId" like 'n:%' and b."lang" = $2 and b."isCurrent"
                 and c."lineId" = ${barkLineIdSql("b")})
