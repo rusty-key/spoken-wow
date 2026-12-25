@@ -57,6 +57,8 @@ local function LoadModule(folder, client)
     return ns
 end
 
+_G.UISpecialFrames = _G.UISpecialFrames or {}
+
 local GLOBALS = { "Spoken", "SpokenEnv", "SpokenSettings", "SpokenCompendium", "SpokenDungeons", "VoiceOver",
     "SpokenQuestsCompendium", "SpokenQuestsText", "SpokenQuestFaces", "SpokenReadablesData", "SpokenReadablesPlaces",
     "SpokenBosses", "SpokenBossCreatures", "SpokenBossStories", "SpokenBossCameraGroups", "SpokenBossCameraNudges" }
@@ -70,8 +72,9 @@ _G.CreateFrame = function(...)
     return frame
 end
 
---- Spoken and its modules on `client`, up to each one's own ADDON_LOADED.
-local function Boot(client, pack, locale)
+--- Spoken and its modules on `client`, up to each one's own ADDON_LOADED. `voicePack` is an installed
+--- quest voice pack, as SetAddOns takes it.
+local function Boot(client, pack, locale, voicePack)
     for _, name in ipairs(GLOBALS) do _G[name] = nil end
     for i = #made, 1, -1 do made[i].events, made[i] = {}, nil end
     stub.SetClient(client); stub.ResetSound(); stub.ResetTimers(); stub.ResetFrames(); stub.ResetUIActions()
@@ -81,9 +84,13 @@ local function Boot(client, pack, locale)
         local map = MAPS[id]
         return { mapType = 3, name = map and map[1] or ("Map " .. id), parentMapID = map and map[2] or nil }
     end
-    stub.SetAddOns(pack and { { folder = "SpokenMidnight", title = "Midnight", loadOnDemand = true,
-        meta = { ["X-Spoken-Content"] = "midnight", ["X-Spoken-ContentFormat"] = "1" },
-        onLoad = function() pack(_G.Spoken) return true end } } or {})
+    local addons = { voicePack }
+    if pack then
+        table.insert(addons, { folder = "SpokenMidnight", title = "Midnight", loadOnDemand = true,
+            meta = { ["X-Spoken-Content"] = "midnight", ["X-Spoken-ContentFormat"] = "1" },
+            onLoad = function() pack(_G.Spoken) return true end })
+    end
+    stub.SetAddOns(addons)
     stub.LoadSpoken(SPOKEN).Addon:Enable()
     local loaded = {}
     for _, folder in ipairs(MODULES) do loaded[folder] = LoadModule(folder, client) end
@@ -215,7 +222,71 @@ for _, tab in ipairs({ "quests", "places", "readables", "bosses" }) do
 end
 Expect("the Quests tab lists a quest past Classic's ids", _G.VoiceOver.QuestsTab:Lists(QUEST), true)
 
+---------------------------------------------------------------- the rows a tab shows
+local function RowsIn(frame, rows)
+    for _, child in ipairs(frame.children or {}) do
+        if child.shown ~= false and child.row then rows[child.row.label] = child end
+        RowsIn(child, rows)
+    end
+    return rows
+end
+_G.C_Map.GetBestMapForUnit = function() return EVERSONG end
+loaded.Spoken_Places:Set("loreDiscoveredOnly", false)
+loaded.Spoken_Places:ToggleLoreWindow()
+Expect("a zone whose continent has no story is shown under Other Lands, opened",
+    RowsIn(loaded.Spoken_Places.window, {})["Eversong Woods"] ~= nil, true)
+
+--- What the Quests tab calls the group `sort`, or nil when it has none of that name.
+local function HasGroup(client, name)
+    Boot(client, function(Spoken)
+        Spoken:RegisterContent("quests", { quests = { [QUEST] = { "A Quest", sort = 367 } }, sorts = { [367] = { "Renown" } } })
+    end)
+    stub.FireEvent("PLAYER_ENTERING_WORLD")
+    _G.VoiceOver.Addon.db.global.Compendium = { FoundOnly = false }
+    _G.VoiceOver.QuestsTab:Open(QUEST)
+    return RowsIn(_G.VoiceOver.QuestsTab.panel, {})[name] ~= nil
+end
+Expect("a pack's name for a quest group is the one shown", HasGroup("120105", "Renown"), true)
+Expect("...where Classic's quests are, the tab's own name is", HasGroup("16001", "Commendation Signets"), true)
+
+---------------------------------------------------------------- who may take a quest
+-- Each race's bit in a quest's mask: ChrRaces' PlayableRaceBit.
+local race = stub.world.playerRaceID
+for id, bit in pairs({ [1] = 0, [34] = 11, [35] = 12, [36] = 13, [37] = 14, [52] = 16, [70] = 15, [84] = 17,
+    [85] = 18, [86] = 20, [91] = 19 }) do
+    stub.world.playerRaceID = id
+    Boot("120105", function(Spoken)
+        Spoken:RegisterContent("quests", { quests = {
+            [QUEST] = { "Theirs", zones = { EVERSONG }, races = 2 ^ bit },
+            [QUEST + 1] = { "Everyone else's", zones = { EVERSONG }, races = 2 ^ 34 - 1 - 2 ^ bit } } })
+    end)
+    stub.FireEvent("PLAYER_ENTERING_WORLD")
+    local Tab = _G.VoiceOver.QuestsTab
+    Expect("race " .. id .. " has its own quests and no other race's",
+        tostring(Tab:Lists(QUEST)) .. tostring(Tab:Lists(QUEST + 1)), "truefalse")
+end
+stub.world.playerRaceID = race
+
+---------------------------------------------------------------- no voice pack
+local function NoPacksDialog(client, voicePack)
+    Boot(client, nil, nil, voicePack)
+    stub.FireEvent("PLAYER_ENTERING_WORLD")
+    stub.Advance(5)
+    for _, popup in ipairs(stub.popups) do
+        if popup.key == "VOICEOVER_ERROR" then return popup.args[1] end
+    end
+end
+Expect("Retail with no voice pack is not told to install Classic's", NoPacksDialog("120105"), nil)
+Expect("...Forever still is", NoPacksDialog("16001") ~= nil, true)
+local broken = NoPacksDialog("120105", { folder = "BrokenPack", loadOnDemand = true,
+    onLoad = function() return false, "CORRUPT" end,
+    meta = { ["X-VoiceOver-DataModule-Version"] = "1", Version = "1.0.0", Title = "BrokenPack" } })
+Expect("...and Retail is told of a pack that did not load", broken and broken:find("BrokenPack", 1, true) ~= nil, true)
+
 ---------------------------------------------------------------- continents
+loaded = Boot("120105", Midnight)
+stub.FireEvent("PLAYER_ENTERING_WORLD")
+C = _G.SpokenCompendium
 Expect("Retail's continents", table.concat(C.CONTINENTS, ","), "12,13,2537")
 Expect("...all start open", Count(C.OpenContinents()), 3)
 Expect("a zone is on the nearest continent above it", C.ContinentOf(EVERSONG), QUELTHALAS)

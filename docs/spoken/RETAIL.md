@@ -9,8 +9,8 @@ differs from Spoken". Remove an item when it lands.
 
 - **Not tried in game.** The four modules load on Retail as code, with only what content packs
   bring. Nobody has run them in a Retail client yet.
-- **The "No usable voice packs" dialog** opens at every Retail login with no pack, and names
-  Classic's packs, as do the download rows on the modules' settings pages.
+- **The download rows on the modules' settings pages** name Classic's packs, as does the "No usable
+  voice packs" dialog, which opens on Retail only when an installed pack fails to load.
 - **What a content pack cannot bring yet:** area names in other languages, so an area is matched
   only on an English client; gossip text; and the lines NPCs say after a quest or in the world.
 - **Other continents.** Zones off Kalimdor, the Eastern Kingdoms and Quel'Thalas are listed under

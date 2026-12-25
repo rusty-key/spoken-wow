@@ -92,7 +92,8 @@ assigns its tables afresh (`Spoken:ApplyContent`). A module not installed takes 
 
 Places' lore is taken only in a language Places already has lore in, built in or from a text pack: a
 pack's zones in a language of its own are not read. On Retail a client's own language is read where
-a pack has places in it, else English. A text pack's translation of a place wins over a content
+a pack has places in it, else English. One place in that language is enough, and it hides every
+place the packs have only in English, so translate all of a pack's places or none. A text pack's translation of a place wins over a content
 pack's.
 
 ## Ids

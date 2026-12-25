@@ -179,7 +179,13 @@ local function Reveal(mapID)
 	if IsContinent(mapID) then
 		continentOpen[mapID] = true
 	elseif mapID ~= WORLD then
-		C.OpenAround(mapID, continentOpen, groupOpen)
+		local continent = ContinentOf(CITY_IN[mapID] or mapID)
+		-- A continent with no story has no banner: its zones are under Other Lands.
+		if continent and not SpokenPlaces.Zones[continent] and not IS_BATTLEGROUND[mapID] then
+			groupOpen.lands = true
+		else
+			C.OpenAround(mapID, continentOpen, groupOpen)
+		end
 	end
 end
 
