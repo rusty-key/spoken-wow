@@ -1237,10 +1237,25 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
         print(f"wrote Aliases.lua: {len(aliases)} stems with aliases")
 
 
+def _reword_bark(cur, game_file, race, gender, flavor, kind, text) -> None:
+    """`text` as the bark's current version, extracted."""
+    key = (game_file, race, gender, flavor, LANG)
+    same = """"gameFile" = %s and "race" = %s and "gender" = %s
+              and "flavor" is not distinct from %s and "lang" = %s"""
+    # Not the current version plus one: a version restored on the site has later ones above it.
+    cur.execute(f'select max("version") + 1 from "npc_bark" where {same}', key)
+    version = cur.fetchone()[0]
+    cur.execute(f'update "npc_bark" set "isCurrent" = false where {same} and "isCurrent"', key)
+    cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "lang", "kind",
+                     "version", "isCurrent", "origin", "text", "originalText")
+                   values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s, %s)""",
+                (*key, kind, version, text, text))
+
+
 def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
     """The game's voice sets into npc_bark_set and every clip's transcript into npc_bark_clip.
     npc_bark_fill, run by their triggers, then writes a bark per clip for each type that wants it
-    (migration 0162). Rerunnable: an unchanged transcript writes nothing, a changed one becomes a
+    (migration 0172). Rerunnable: an unchanged transcript writes nothing, a changed one becomes a
     new version of its barks, and an edited bark is never replaced."""
     import psycopg2.extras
 
@@ -1271,7 +1286,7 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                   row["farewell"], row["pissed"], sounds["build"]) for row in sets])
             # A transcript that changed retires the extracted barks read from it; the fill below
             # (the clip trigger) leaves a bark alone once one exists, so the new text is written here.
-            cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind", b."version"
+            cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind"
                              from "npc_bark" b
                             where b."lang" = %s and b."isCurrent" and b."origin" = 'extracted'""", (LANG,))
             changed = [(row, transcripts[str(row[0])]) for row in cur.fetchall()
@@ -1283,15 +1298,8 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                 cur, """insert into "npc_bark_clip" ("gameFile", "lang", "text") values %s
                         on conflict ("gameFile", "lang") do update set "text" = excluded."text" """,
                 [(int(game_file), LANG, text) for game_file, text in sorted(transcripts.items())])
-            for (game_file, race, gender, flavor, kind, version), text in changed:
-                cur.execute("""update "npc_bark" set "isCurrent" = false
-                                where "gameFile" = %s and "race" = %s and "gender" = %s
-                                  and "flavor" is not distinct from %s and "lang" = %s and "isCurrent" """,
-                            (game_file, race, gender, flavor, LANG))
-                cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind",
-                                 "lang", "version", "isCurrent", "origin", "text", "originalText")
-                               values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s, %s)""",
-                            (game_file, race, gender, flavor, kind, LANG, version + 1, text, text))
+            for bark, text in changed:
+                _reword_bark(cur, *bark, text)
             cur.execute('select count(*) from "npc_bark" where "lang" = %s', (LANG,))
             counts["barks added"] = cur.fetchone()[0] - before - len(changed)
             counts["versioned"] = len(changed)
