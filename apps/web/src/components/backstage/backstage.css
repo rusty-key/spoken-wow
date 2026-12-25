@@ -360,12 +360,15 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   opacity: 0.5;
   cursor: default;
 }
-.bs-btn-primary {
+/* The second selector outranks the landing's `.bn a`, which would turn a link's text white on gold. */
+.bs-btn-primary,
+.bn .bs-btn-primary {
   background: var(--primary);
   color: var(--primary-foreground);
   font-weight: 600;
 }
-.bs-btn-primary:hover {
+.bs-btn-primary:hover,
+.bn .bs-btn-primary:hover {
   background: #f7d27a;
 }
 .bs-btn-danger {
