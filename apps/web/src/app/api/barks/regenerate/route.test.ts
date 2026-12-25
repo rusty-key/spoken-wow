@@ -22,7 +22,6 @@ vi.mock("@/lib/generation/authz", async (importOriginal) => ({
     speaker: {
       provider: "elevenlabs",
       modelId: "test-model",
-      seedStrategy: "none",
       voices: async () => {
         throw new Error("the route test must not reach a provider");
       },

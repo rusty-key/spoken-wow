@@ -1,5 +1,4 @@
-// Voicing one bark on the shared queue. A bark has no NPC, so no NPC direction, and its seed is its
-// game file, which is as stable as an NPC id.
+// Voicing one bark on the shared queue. A bark has no NPC, so no NPC direction.
 
 import "server-only";
 
@@ -8,7 +7,6 @@ import { BASE_LANG, type Lang } from "@/lib/lang";
 import { failure, busy } from "@/lib/generation/errors";
 import { BUSY, withTakeLock } from "@/lib/generation/lock";
 import type { RegenerateResult } from "@/lib/generation/regenerate";
-import { seedFor } from "@/lib/generation/seed";
 import { currentConfig } from "@/lib/generation/settings";
 import { spokenHash } from "@/lib/generation/spoken-hash";
 import type { Speaker } from "@/lib/generation/speakers/speaker";
@@ -56,8 +54,7 @@ export async function regenerateBark(
   const outcome = await withTakeLock("quests", file, async (): Promise<RegenerateResult> => {
     const config = await currentConfig(lang);
     const spokenText = spokenFor(entry, lang, speaker.provider, config.raceTags);
-    const seed = seedFor(entry.gameFile, speaker.seedStrategy);
-    const speech = await speaker.speak({ turns: [{ text: spokenText, voiceId }], lang, seed, dialogue: false });
+    const speech = await speaker.speak({ turns: [{ text: spokenText, voiceId }], lang, dialogue: false });
     if (!speech.ok) return { ok: false, failure: speech.failure };
 
     const committed = await commitTake(
@@ -70,7 +67,6 @@ export async function regenerateBark(
         narratorVoice: null,
         voiceId,
         modelId: speech.made.modelId,
-        seed,
         characters: spokenText.length,
         credits: speech.credits,
         provider: speaker.provider,
@@ -96,7 +92,6 @@ export async function regenerateBark(
       characters: spokenText.length,
       credits: speech.credits,
       costUsd: speech.costUsd,
-      seed,
       voice,
       voiceId,
       spokenText,
