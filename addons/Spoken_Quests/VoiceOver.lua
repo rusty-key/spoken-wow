@@ -107,6 +107,18 @@ local QUEST_EVENTS = {
         text = function() return GetRewardText and NotSecret(GetRewardText()) or "" end },
 }
 
+--- The model picks a split creature's voice, as UnitSex can call a woman a man.
+local function AwaitsBody(guid, unit)
+    return DataModules:IsSplitGUID(guid) and NPCModel:Await(guid, unit)
+end
+
+local function HoldForBody()
+    local guid = Utils:GetNPCGUID()
+    if DataModules:IsSplitGUID(guid) then
+        NPCModel:Hold(guid, "npc")
+    end
+end
+
 --- The quest the open dialog shows, 0 when none.
 local function CurrentQuestID()
     return NotSecret(GetQuestID()) or 0
@@ -212,7 +224,7 @@ local function CaptureQuestSnapshot(event)
     if questID == 0 and questTitle == "" then
         return
     end
-    local text, targetName = quest.text(), Utils:GetNPCName()
+    local text, targetName, guid = quest.text(), Utils:GetNPCName(), Utils:GetNPCGUID()
     -- Resolved now, the way the handler would: QUEST_ACCEPTED and QUEST_TURNED_IN find a page by
     -- its quest ID, and the brief 0 a Classic client reports would match neither.
     if questID == 0 then
@@ -224,7 +236,8 @@ local function CaptureQuestSnapshot(event)
         questID = questID,
         title = questTitle,
         text = text,
-        guid = Utils:GetNPCGUID(),
+        guid = guid,
+        npcSex = Utils:GetSexForGUID(guid),
         targetName = targetName,
         isObjectOrItem = Utils:IsNPCObjectOrItem(),
     }
@@ -267,6 +280,18 @@ local function MarkQuestSnapshotRead(event, questID)
                     questSnapshots[j].dispatched = true
                 end
             end
+            return
+        end
+    end
+end
+
+--- The page would be playing by now, and waits only for its giver's model: a window closed on it
+--- ends its line as it would have ended the playing one.
+local function MarkQuestSnapshotAwaited(event, questID)
+    for i = #questSnapshots, 1, -1 do
+        local snapshot = questSnapshots[i]
+        if snapshot.event == event and snapshot.questID == questID then
+            snapshot.awaited = true
             return
         end
     end
@@ -956,9 +981,16 @@ function Addon:OnInitialize()
             return
         end
         MarkHandled(state, key)
-        Debug:Record("auto-watcher-snapshot", format("Reading %s quest %s from its event snapshot: %s",
-            snapshot.event, tostring(snapshot.questID), source))
-        self:InvokeQuestHandler(snapshot.event, "event snapshot", false, snapshot)
+        local function Read()
+            if AwaitsBody(snapshot.guid) then
+                self:ScheduleTimer(Read, AUTO_POLL_INTERVAL)
+                return
+            end
+            Debug:Record("auto-watcher-snapshot", format("Reading %s quest %s from its event snapshot: %s",
+                snapshot.event, tostring(snapshot.questID), source))
+            self:InvokeQuestHandler(snapshot.event, "event snapshot", false, snapshot)
+        end
+        Read()
     end
 
     -- Index of the newest unread page of each event, refilled on every close-time replay.
@@ -971,10 +1003,18 @@ function Addon:OnInitialize()
         if #questSnapshots == 0 then
             return
         end
+        local audio = self.db.profile.Audio
+        local function EndedByClose(snapshot)
+            return snapshot.awaited and audio.StopAudioOnDisengage
+        end
         if questID then
             for _, snapshot in ipairs(questSnapshots) do
                 if not snapshot.dispatched and events[snapshot.event] and snapshot.questID == questID then
-                    ReplaySnapshot(snapshot, source, inOpenWindow)
+                    if not inOpenWindow and audio.StopOnAccept and EndedByClose(snapshot) then
+                        snapshot.dispatched = true
+                    else
+                        ReplaySnapshot(snapshot, source, inOpenWindow)
+                    end
                 end
             end
             return
@@ -988,7 +1028,7 @@ function Addon:OnInitialize()
         for i, snapshot in ipairs(questSnapshots) do
             if not snapshot.dispatched and not snapshot.passed then
                 -- Passed over, not spent: its own QUEST_ACCEPTED or QUEST_TURNED_IN still reads it.
-                if newest[snapshot.event] ~= i or IsStaleOffer(i) then
+                if newest[snapshot.event] ~= i or IsStaleOffer(i) or EndedByClose(snapshot) then
                     snapshot.passed = true
                 else
                     ReplaySnapshot(snapshot, source)
@@ -1083,6 +1123,10 @@ function Addon:OnInitialize()
         end
 
         if key ~= state.completedKey and state.candidateAge >= 0.4 and state.retryDelay <= 0 then
+            if AwaitsBody(Utils:GetNPCGUID(), "npc") then
+                MarkQuestSnapshotAwaited(event, questID)
+                return
+            end
             state.retryDelay = 0.5
             Debug:Record("auto-watcher-dispatch", format("Automatically reading %s quest %s", event,
                 tostring(questID)))
@@ -1209,6 +1253,7 @@ function Addon:OnInitialize()
             -- of these globals must not stop the event from being recorded.
             pcall(CaptureQuestSnapshot, event)
             pcall(self.MuteGreetingAhead, self, event)
+            pcall(HoldForBody)
         end
     end)
 
@@ -1574,6 +1619,11 @@ local function QueueRead(soundData, manual)
         if Spoken and Spoken.EndMuteGameDialogueAhead then Spoken:EndMuteGameDialogueAhead() end
         return
     end
+    -- Read now: the giver may be out of sight by the time a line that waits is looked up.
+    -- A shared quest is read as its giver's, not as the player's whose window it was.
+    local page = questSnapshotInUse
+    soundData.npcSex = page and page.guid == soundData.unitGUID and page.npcSex
+        or Utils:GetSexForGUID(soundData.unitGUID)
     -- A read from the snapshot of a window that has already closed has nothing left to wait for.
     -- A quest-log page has no NPC window behind it and is never accepted, so it is not held.
     if not manual and Addon.db.profile.Audio.ReadAfterAccept and not questSnapshotInUse

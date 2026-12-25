@@ -1105,7 +1105,19 @@ end
 ---@param id number
 ---@return boolean
 function DataModules:IsSplit(id)
+    local bodies = FirstIn("NPCBodiesByNPCID", id)
+    if bodies and next(bodies, next(bodies)) ~= nil then
+        return true
+    end
     return (FirstIn("GossipFileLookupByNPCBody", id) or FirstIn("GossipFileLookupByNPCSex", id)) ~= nil
+end
+
+--- Whether a GUID is a split creature's: its model picks the voice it speaks in.
+---@param guid string?
+---@return boolean
+function DataModules:IsSplitGUID(guid)
+    local id = guid and Utils:GetCreatureIDFromGUID(guid)
+    return id ~= nil and self:IsSplit(id)
 end
 
 local SEX_NAMES = { [2] = "male", [3] = "female" }

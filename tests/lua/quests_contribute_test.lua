@@ -647,7 +647,7 @@ Expect("...and does call SetUnit once, for the new guid",
 ---------------------------------------------------------- reading at click time on a miss
 -- The gossip case that made this whole design wrong the first time around: a gossip
 -- interaction fires exactly one refresh (GOSSIP_SHOW) before the player reads the text and
--- clicks Contribute. There is never a second refresh for PollLoadingGUID to run on, so
+-- clicks Contribute. There is never a second refresh to read the probe on, so
 -- without this, the model would be omitted on almost every gossip contribution -- the poll
 -- and its bound never get the chance they assume. SetUnit ran once when the panel opened,
 -- seconds before this click; live-client evidence says that is enough time to have loaded.
@@ -765,7 +765,7 @@ local polled = VoiceOver.Contribute:Capture()
 Expect("the model the poll resolved is what Capture reports",
     polled:match("\nmodel=987654\n") ~= nil, true)
 
--- A guid whose model never loads at all: polling gives up after a couple of refreshes rather
+-- A guid whose model never loads at all: it is given up on after two seconds rather
 -- than leaving the probe shown (and loading) forever.
 world.npcGUID = "Creature-0-0-0-0-90004-0"
 world.npcName = "Never Loads"
@@ -775,7 +775,9 @@ Expect("priming this NPC is a gap too", VoiceOver.Contribute:HasGap(), true)
 Expect("the probe is shown while its load is pending",
     stub.playerModel and stub.playerModel.shown, true)
 Expect("one refresh in, still trying", VoiceOver.Contribute:HasGap(), true)
-Expect("a second refresh gives up on this guid", VoiceOver.Contribute:HasGap(), true)
+VoiceOver.Contribute:HasGap()
+Expect("however often it refreshes, still trying", stub.playerModel and stub.playerModel.shown, true)
+stub.Advance(2.1)
 Expect("...and the probe is put away rather than left shown",
     stub.playerModel and stub.playerModel.shown, false)
 Expect("...having called SetUnit only the original once",
@@ -787,7 +789,7 @@ Expect("a guid that gave up is omitted, not sent as 0", gaveUp:match("\nmodel=")
 Expect("the next refresh is still a gap", VoiceOver.Contribute:HasGap(), true)
 Expect("...and loads it a second time",
     (stub.SetUnitCount and stub.SetUnitCount() or 0), giveUpSetUnitBefore + 2)
-VoiceOver.Contribute:HasGap()
+stub.Advance(2.1)
 VoiceOver.Contribute:HasGap()
 Expect("given up twice, the probe is put away",
     stub.playerModel and stub.playerModel.shown, false)

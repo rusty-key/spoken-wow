@@ -14,6 +14,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([rusty-key](https://github.com/rusty-key))*
 - **Chat tells you when a boss's story is silent because its voice pack is not installed,** with a link
   to the page that has the download. *([rusty-key](https://github.com/rusty-key))*
+- **Quest givers that can be a man or a woman, like the Theramore Lieutenant, speak in the voice of the
+  one you see.** Needs newly built voice packs. *([rusty-key](https://github.com/rusty-key))*
 - **More quests show Play in the quest log and the objective tracker,** such as "Terror of the Desert
   Skies". *([rusty-key](https://github.com/rusty-key))*
 - **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
