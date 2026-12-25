@@ -3363,7 +3363,7 @@ export const EN = {
     followed: "Your email is confirmed. We'll let you know when voices change.",
     followFailed: "That confirmation link is not valid any more. Ask for a new one below.",
     offer: {
-      title: "Offer your own voice",
+      title: "Send a voice you made",
       lede: "Designed a voice that fits a character better than ours? Send us a sample. The maintainers of this language listen to every one.",
       start: "Send a voice",
       signIn: "Sign in to send a voice",

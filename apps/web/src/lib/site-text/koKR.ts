@@ -307,7 +307,7 @@ const ko: Dictionary = {
   listenBar: {
     text: "새 음성 디자인을 도와주세요",
     cta: "듣고 투표하기",
-    offer: "직접 만든 음성 제안하기",
+    offer: "직접 만든 음성 보내기",
     close: "닫기",
   },
   footer: {

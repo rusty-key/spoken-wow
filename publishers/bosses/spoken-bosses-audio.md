@@ -17,7 +17,7 @@ manager: true
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
-## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
 
 Narrated boss stories for **[Spoken](https://www.curseforge.com/wow/addons/spoken)**'s Bosses module. This addon is data only: it does nothing on its own.
 

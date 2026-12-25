@@ -3407,7 +3407,7 @@ label.vd-theme:hover {
   resize: none;
 }
 
-/* Offer your own voice: the panel on /listen, and the form it leads to */
+/* Send a voice you made: the panel on /listen, and the form it leads to */
 .ls-offer {
   display: flex;
   flex-wrap: wrap;

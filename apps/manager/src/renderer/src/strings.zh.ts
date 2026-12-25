@@ -25,7 +25,7 @@ export const S_ZH: Dict = {
   },
   banners: {
     listen: '对新语音提出反馈：',
-    offer: '或提供你自己的语音：',
+    offer: '。你做出了更好的语音？发给我们：',
     offline: '连不上 GitHub，显示上次的列表。',
     updateReady: (v: string) => `更新已就绪：重启后即可使用 ${v}`,
     updating: (pct: number) => `正在下载管理器更新：${pct}%`,

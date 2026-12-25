@@ -18,7 +18,7 @@ license: MIT
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
-## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
 
 Voiced NPC gossip — the chatter you get when you talk to someone without a quest to hand in.
 

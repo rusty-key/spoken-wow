@@ -3276,7 +3276,7 @@ const frFR: Dictionary = {
     followed: "Votre e-mail est confirmé. Nous vous préviendrons quand des voix changeront.",
     followFailed: "Ce lien de confirmation n'est plus valide. Demandez-en un nouveau ci-dessous.",
     offer: {
-      title: "Proposer votre propre voix",
+      title: "Envoyez une voix que vous avez créée",
       lede: "Vous avez créé une voix qui convient mieux à un personnage que la nôtre ? Envoyez-nous un extrait. Les responsables de cette langue les écoutent tous.",
       start: "Envoyer une voix",
       signIn: "Connectez-vous pour envoyer une voix",

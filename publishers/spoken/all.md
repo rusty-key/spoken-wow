@@ -12,7 +12,7 @@ license: MIT
 
 ## Share feedback on new voices: [https://spoken.quest/listen](https://spoken.quest/listen)
 
-## Offer your own voice: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
+## Made a better voice? Send it to us: [https://spoken.quest/listen/offer](https://spoken.quest/listen/offer)
 
 ⚠️ NOT for manual download, install only via CurseForge app ⚠️
 

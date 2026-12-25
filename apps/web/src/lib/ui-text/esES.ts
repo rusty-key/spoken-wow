@@ -3275,7 +3275,7 @@ const esES: Dictionary = {
     followed: "Tu correo está confirmado. Te avisaremos cuando cambien las voces.",
     followFailed: "Ese enlace de confirmación ya no es válido. Pide uno nuevo abajo.",
     offer: {
-      title: "Propón tu propia voz",
+      title: "Envía una voz que hayas creado",
       lede: "¿Has diseñado una voz que encaja mejor con un personaje que la nuestra? Envíanos una muestra. Los responsables de este idioma las escuchan todas.",
       start: "Enviar una voz",
       signIn: "Inicia sesión para enviar una voz",

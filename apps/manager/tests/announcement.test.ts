@@ -56,7 +56,7 @@ describe('the feedback announcement', () => {
     const html = renderToStaticMarkup(createElement(AnnouncementBanner, { onOpen: () => undefined, onClose: () => undefined }))
     expect(html).toContain('Share feedback on new voices:')
     expect(html).toContain('>spoken.quest/listen<')
-    expect(html).toContain('Or offer your own:')
+    expect(html).toContain('Made a better one? Send it to us:')
     expect(html).toContain('>spoken.quest/listen/offer<')
     expect(html).toContain('aria-label="Dismiss"')
   })

@@ -311,7 +311,7 @@ const fr: Dictionary = {
   listenBar: {
     text: "Aidez-nous à créer de nouvelles voix",
     cta: "Écoutez et votez",
-    offer: "Proposez votre propre voix",
+    offer: "Envoyez une voix que vous avez créée",
     close: "Fermer",
   },
   footer: {

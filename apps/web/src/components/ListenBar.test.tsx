@@ -21,7 +21,7 @@ afterEach(() => {
 
 const shown = () => !(screen.getByText("Help us design new voices").closest(".listen-bar") as HTMLElement).hidden;
 
-const bar = () => <ListenBar text="Help us design new voices" cta="Listen and vote" offer="Offer your own voice" close="Close" />;
+const bar = () => <ListenBar text="Help us design new voices" cta="Listen and vote" offer="Send a voice you made" close="Close" />;
 
 test("closes, and stays closed on the next page", async () => {
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -41,9 +41,9 @@ test("shows to a visitor who never closed it", () => {
   expect(shown()).toBe(true);
 });
 
-test("links to voting and to offering a voice", () => {
+test("links to voting and to sending a voice", () => {
   render(bar());
   const target = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
   expect(target(/Listen and vote/)).toBe("/listen");
-  expect(target(/Offer your own voice/)).toBe("/listen/offer");
+  expect(target(/Send a voice you made/)).toBe("/listen/offer");
 });

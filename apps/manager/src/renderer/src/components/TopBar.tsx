@@ -166,7 +166,7 @@ export function AnnouncementBanner({ onOpen, onClose }: { onOpen: (url: string) 
         {S.banners.listen}{' '}
         <button type="button" className="link" onClick={() => onOpen(LISTEN_URL)}>
           {LISTEN_URL.replace('https://', '')}
-        </button>{' '}
+        </button>
         {S.banners.offer}{' '}
         <button type="button" className="link" onClick={() => onOpen(OFFER_URL)}>
           {OFFER_URL.replace('https://', '')}

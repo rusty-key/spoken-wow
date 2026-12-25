@@ -308,7 +308,7 @@ const de: Dictionary = {
   listenBar: {
     text: "Hilf uns, neue Stimmen zu gestalten",
     cta: "Anhören und abstimmen",
-    offer: "Eigene Stimme vorschlagen",
+    offer: "Eigene Stimme einsenden",
     close: "Schließen",
   },
   footer: {

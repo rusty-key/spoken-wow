@@ -4,7 +4,7 @@ Spoken Launcher until 0.1.2, when it became Spoken Manager.
 
 ## Unreleased
 
-- **Offer a voice you designed yourself:** the voice feedback banner now links to
+- **Send us a voice you made:** the voice feedback banner now links to
   spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
 - **Install and update Spoken on Retail.** The Manager finds your Retail game by itself and offers only
   voice packs made for Retail; there are none yet. *([rusty-key](https://github.com/rusty-key))*

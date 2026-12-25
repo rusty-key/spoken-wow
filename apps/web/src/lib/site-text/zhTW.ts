@@ -298,7 +298,7 @@ const zhTW: Dictionary = {
   listenBar: {
     text: "幫我們設計新聲音",
     cta: "試聽並投票",
-    offer: "提供你自己的聲音",
+    offer: "傳送你製作的聲音",
     close: "關閉",
   },
   footer: {
