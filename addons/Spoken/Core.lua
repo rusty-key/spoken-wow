@@ -88,7 +88,7 @@ Defaults = {
             -- One switch for every feature addon's Contribute button, since they all hand
             -- the player the same box and a player who does not want one wants none.
             HideButtons = false,
-            -- The chat line inviting English-voice players to rate upcoming voices (Feedback.lua).
+            -- The chat line inviting English-voice players to rate new voices (Feedback.lua).
             HideFeedback = false,
             -- The chat line naming a voice pack that a guild, party or raid member has newer.
             HidePackUpdates = false,

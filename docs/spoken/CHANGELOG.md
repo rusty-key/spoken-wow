@@ -8,7 +8,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   include them.
   *([rusty-key](https://github.com/rusty-key))*
 - **Send us a voice you made:** the voice feedback message in chat now links to
-  spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
+  spoken.quest/listen/offer too, and asks about new voices rather than upcoming ones. *([rusty-key](https://github.com/rusty-key))*
 - **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
 - **Voice packs play from outside the AddOns folder,** where Spoken Manager can now keep them so
   /reload does not freeze. *([rusty-key](https://github.com/rusty-key))*
