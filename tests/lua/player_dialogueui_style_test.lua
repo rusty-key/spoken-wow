@@ -624,8 +624,20 @@ do
     local scale = Skin.frame.spokenBaseScale
     Expect("...an addon's place at the bottom worked out from the height it settles at",
         string.format("%.2f", top), string.format("%.2f", (100 + Skin.settledHeight * scale) * UIParent:GetEffectiveScale()))
+    local settled = Skin.settledHeight
+    Skin.settling = { time = 0, from = scale, to = scale, left = 0, toLeft = 0, top = 0, height = 100 }
+    Skin.settledHeight = settled + 40
+    Skin:SettleStep(0.5199)
+    Expect("...and flown to at the height a line taking more room mid-flight gives it",
+        string.format("%.2f", Skin.frame.anchor.y * Skin.frame:GetScale() * UIParent:GetEffectiveScale()), string.format("%.2f", top + 40 * scale * UIParent:GetEffectiveScale()))
+    Skin.settling, Skin.settledHeight = nil, settled
+    Skin.frame:SetScale(scale)
     addon.addonPlaces.DialogueUI = nil
     addon:Layout().DialogueUI = savedPlace
+    Skin:PlaceHome()
+    Skin:Layout()
+    height = Skin.frame:GetHeight()
+    Skin.heightWant = height + 60
     Skin:Tick(1)
     Expect("...and reached", tostring(Skin.frame:GetHeight()) .. " " .. tostring(Skin.heightWant), (height + 60) .. " nil")
     Skin:Layout()

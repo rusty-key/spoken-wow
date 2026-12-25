@@ -977,7 +977,10 @@ end
 -- Each row that writes one of GetPlayerOptions' options tells the addons following them, once.
 do
     local Spoken, told = _G.Spoken, 0
-    local handle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function() told = told + 1 end)
+    local frame, scaleThen = Spoken:GetPlayerFrame(), nil
+    local handle = Spoken:RegisterCallback("PLAYER_OPTIONS_CHANGED", function()
+        told, scaleThen = told + 1, frame:GetScale()
+    end)
     local page = _G.SpokenOptionsPanel.layout
     local rows = { [L.OPT_SCALE] = "scale", [L.OPT_SUBTITLE_SIZE] = "subtitleScale", [L.TRANSCRIPT_SHADOW] = "subtitleShadow",
         [L.TRANSCRIPT_LINES] = "lines", [L.OPT_LOCK_FRAME] = "locked", [L.OPT_HIDE_PORTRAIT] = "hidePortrait" }
@@ -1000,6 +1003,9 @@ do
             if range then Set(before == range[2] and range[1] or range[2]) else Set(not before) end
             Expect(entry.label .. ": other addons are told once",
                 told .. " " .. tostring(Spoken:GetPlayerOptions()[option] ~= before), "1 true")
+            if option == "scale" then
+                Expect("...once the window has its new size", scaleThen, Spoken:GetPlayerOptions().scale)
+            end
             Set(before)
             tried = tried + 1
         end

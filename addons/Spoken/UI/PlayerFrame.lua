@@ -343,7 +343,7 @@ function PlayerFrame:RefreshConfig()
 
     self.frame.mover:SetShown(not Addon:IsFrameLocked())
     self.frame:SetScale(cfg.FrameScale)
-    if not Addon:IsPlayerPlaced("Player") then Addon:PlaceAtAddonDefault("Player", self.frame) end
+    Addon:PlaceAtAddonDefault("Player", self.frame)
     self.frame:SetFrameStrata(cfg.FrameStrata)
     Addon:ApplyHost(self.frame)
     self:Update()

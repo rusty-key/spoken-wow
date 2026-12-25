@@ -322,7 +322,7 @@ function MinimalPlayer:Wheel(delta)
     local left, top, before = frame:GetLeft(), frame:GetTop(), frame:GetEffectiveScale()
     local text = Actions.WheelSize(delta, "FrameScale")
     if not text then return false end
-    if left and top and (Addon:IsPlayerPlaced("Minimal") or not Addon.addonPlaces.Minimal) then
+    if left and top and not Addon:PlaceAtAddonDefault("Minimal", frame) then
         local after = frame:GetEffectiveScale()
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * before / after, top * before / after)
@@ -435,7 +435,8 @@ function MinimalPlayer:Layout()
     local bottom = words > 0 and WORDS_TOP + words or NAME_HEIGHT + TITLE_HEIGHT
     local barTop = bottom + PROGRESS_GAP
     if progress then bottom = barTop + self.progress.height end
-    Transcript:ResizePlayer(self.frame, math.max(HEIGHT, INSET + bottom + FOOT), MinWidth(), 1000)
+    Transcript:ResizePlayer(self.frame, math.max(HEIGHT, INSET + bottom + FOOT), MinWidth(), 1000,
+        Addon.addonPlaces.Minimal ~= nil and not Addon:IsPlayerPlaced("Minimal"))
     Transcript:Dock(self.frame, self.content, "TOPLEFT", 0, -WORDS_TOP, width, words)
     self.progress.track:SetShown(progress)
     self.progress.track:ClearAllPoints()
@@ -479,7 +480,7 @@ function MinimalPlayer:RefreshConfig(original)
     local cfg, frame = Config(), self.frame
     frame:SetScale(cfg.FrameScale)
     -- An addon's default place follows Window Size; the player's own place is the frame's.
-    if not Addon:IsPlayerPlaced("Minimal") then Addon:PlaceAtAddonDefault("Minimal", frame) end
+    Addon:PlaceAtAddonDefault("Minimal", frame)
     frame:SetFrameStrata(cfg.FrameStrata)
     frame:SetResizeBounds(MinWidth(), frame:GetHeight(), 1000, frame:GetHeight())
     local saved = Addon:Layout().Minimal

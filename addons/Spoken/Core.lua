@@ -543,10 +543,10 @@ local function BaseScale(frame)
     return frame.spokenBaseScale or Addon:Profile("Frame").FrameScale
 end
 
---- False when no addon gave the window a place, so the caller places it its own way.
+--- False when the player placed the window or no addon gave it a place, so the caller places it.
 function Addon:PlaceAtAddonDefault(key, frame)
     local place = frame and self.addonPlaces[key]
-    if not place then return false end
+    if not place or self:IsPlayerPlaced(key) then return false end
     local k = BaseScale(frame)
     frame:ClearAllPoints()
     frame:SetPoint(place.point, UIParent, place.point, place.x / k, place.y / k)
@@ -590,8 +590,8 @@ end
 -- The options as other addons last heard of them.
 local toldOptions
 
---- Call after writing one of GetPlayerOptions' options, never while drawing: the captions redraw
---- 20 times a second.
+--- Call after writing one of GetPlayerOptions' options and refreshing the windows, which other
+--- addons measure when told. Never while drawing: the captions redraw 20 times a second.
 function Addon:OptionsWritten()
     if not self.db then return end
     local now, changed = self:PlayerOptions(), false
@@ -701,7 +701,6 @@ end
 function Addon:SetPlayerStyle(style)
     self.db.profile.Frame.Style = style
     PlaybackControl:Update()
-    self:OptionsWritten()
 end
 
 --- What Spoken itself says for a report: its version, the queue, the window and the modules
@@ -744,6 +743,7 @@ local function RegisterSlashCommand()
             Addon:SetPlayerStyle(style)
             PlayerFrame:RefreshConfig()
             Transcript:RefreshConfig()
+            Addon:OptionsWritten()
             Redraw()
         end
         return true
@@ -811,8 +811,8 @@ local function RegisterSlashCommand()
             Redraw()
         elseif (verb == "rows" or verb == "transcript") and (rest == "1" or rest == "2") then
             Addon.db.profile.Transcript.Lines = tonumber(rest)
-            Addon:OptionsWritten()
             Transcript:RefreshConfig()
+            Addon:OptionsWritten()
             Redraw()
         elseif command == "transcript reset" then
             Transcript:Reset()

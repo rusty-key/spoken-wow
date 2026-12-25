@@ -716,7 +716,8 @@ function Transcript:HeightForClip(clip)
     return LineCount() * ((Config().FontSize or 16) + GAP)
 end
 
-function Transcript:ResizePlayer(frame, height, minWidth, maxWidth)
+--- `keepAnchor`: for a window at an addon's place, which growing downwards would take it off.
+function Transcript:ResizePlayer(frame, height, minWidth, maxWidth, keepAnchor)
     local oldHeight = frame:GetHeight()
     local point, relative, relativePoint, x, y = frame:GetPoint(1)
     if frame.SetResizeBounds then
@@ -727,7 +728,7 @@ function Transcript:ResizePlayer(frame, height, minWidth, maxWidth)
     end
     if oldHeight == height then return end
     frame:SetHeight(height)
-    if point then
+    if point and not keepAnchor then
         -- Keep the portrait in place and grow downwards. The saved anchor may
         -- be TOPLEFT after a drag, BOTTOM by default, or CENTER after UI restore.
         local shift = point:find("TOP") and 0 or point:find("BOTTOM") and 1 or .5
