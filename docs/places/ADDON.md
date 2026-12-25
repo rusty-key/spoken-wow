@@ -36,11 +36,9 @@ One page, Game Menu, Options, AddOns, Spoken, Places:
 | Section | Setting | Saved as | Default |
 | --- | --- | --- | --- |
 | When to Read | Read Automatically | `autoplay` | on |
+| | Read Each Place | `autoplayExplored`, `autoplayEveryVisit`, `autoplayEveryVisitGap` | Once |
 | | Include Smaller Areas | `autoplaySubzones` | on |
-| | Include Places Found Before | `autoplayExplored` | on |
 | | Stop When Combat Starts | `autoplayStopInCombat` | off |
-| | Read Every Visit | `autoplayEveryVisit` | off |
-| | Read Again After (shown with Read Every Visit on) | `autoplayEveryVisitGap` | 1 day |
 | Stories | Show Story Beside Map | `showMapPanel` | on |
 | | Story Panel Width | `panelWidth` | 360 |
 | | Show Pictures | `showPictures` | on |
@@ -223,20 +221,23 @@ The game announces a discovery once per character, and Places reads that message
   two seconds after login a greeting reads it instead, up to eight tries, only for a level 1
   character standing in one of the six starting areas (`STARTING_AREAS`). `greeted` in
   `SpokenPlacesCharacter` makes it happen once, and `/spp forget` clears it.
-- Read Every Visit reads the zone, and the area with Include Smaller Areas on, on every zone change
+- Read Each Place is one dropdown over three saved settings. Only When Discovered is
+  `autoplayExplored` and `autoplayEveryVisit` both off, Once is `autoplayExplored` on, and Once a
+  Day, Week or Month is `autoplayEveryVisit` on with that `autoplayEveryVisitGap`.
+- Once a Day, Week or Month reads the zone, and the area with Include Smaller Areas on, on every zone change
   and on entering a dungeon, unless that place started reading within the chosen wait: 1 day,
   1 week or 1 month of 30 days (`EVERY_VISIT_GAPS` in `Autoplay.lua`). Without the wait,
   riding along a zone border reads both zones over and over, and nothing shorter than a day
   is offered for the same reason. `readAt` keeps when each place last
   started reading, from any route, by the wall clock (`time()`): `GetTime()` starts from zero at
   every restart, and a month outlasts one. A time ahead of the clock counts as long ago. With it on,
-  a discovery of a place read within the wait reads nothing, and Include Places Found Before makes
-  no difference, so the panel greys it out. Forget Visited Places clears `readAt` too.
+  a discovery of a place read within the wait reads nothing, and `autoplayExplored` makes
+  no difference. Forget Visited Places clears `readAt` too.
 - Share Across Characters (off by default) joins each character's visited
-  places and heard stories on login and shares new ones as they occur. Read Every Visit still
-  repeats stories when enabled. Forget Visited Places clears the shared heard record and
+  places and heard stories on login and shares new ones as they occur. Once a Day, Week or
+  Month still repeats stories. Forget Visited Places clears the shared heard record and
   replay times, not the list of visited places, while sharing is on.
-- Include Places Found Before also reads on zone change, once per place, for a character that
+- Once (`autoplayExplored`) also reads on zone change, once per place, for a character that
   explored before installing. `heard` records places when a clip starts, not when it is queued.
   It was off by default, and every profile stored that off; loading a profile turns it on once
   (`autoplayExploredTurnedOn` marks that it was), so a player who turns it off later keeps it off.

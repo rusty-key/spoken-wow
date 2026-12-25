@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import yazl from 'yazl'
 import { CancelledError, errorCode, isAbortError, PlainError, withTimeout } from './errors'
 import { t } from './i18n'
+import { isAudio } from './outside'
 
 const CF_API = 'https://wow.curseforge.com/api'
 export const GH_API = 'https://api.github.com'
@@ -70,13 +71,26 @@ async function filesUnder(root: string, dir: string, prefix: string, out: Array<
   }
 }
 
+export interface ZipOptions {
+  /** The pack's folder of clips kept outside AddOns. */
+  outside?: string
+  /** The files the pack must hold: its rev reads as current even when its clips are gone, and a silent pack would reach every player. */
+  expected?: string[]
+}
+
 /** The zip's root is `<folder>/`. The clips are Ogg already, so nothing is compressed. */
-export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal): Promise<void> {
+export async function zipFolder(addOns: string, folder: string, dest: string, signal: AbortSignal, { outside, expected = [] }: ZipOptions = {}): Promise<void> {
   if (signal.aborted) throw new CancelledError()
   const files: Array<[string, string]> = []
   const root = path.join(addOns, folder)
   try {
     await filesUnder(root, root, folder, files)
+    // With clips in AddOns, those outside belong to an older copy of the pack.
+    const moved = outside && !files.some(([, inZip]) => isAudio(inZip))
+    if (moved && (await fs.promises.stat(outside).catch(() => null))) await filesUnder(outside, outside, folder, files)
+    const found = new Set(files.map(([, inZip]) => inZip))
+    const missing = expected.filter((p) => !found.has(`${folder}/${p}`)).length
+    if (missing > 0) throw new PlainError(t('upload.missingFiles', { folder, count: missing }))
   } catch (err) {
     if (err instanceof PlainError) throw err
     if (errorCode(err) === 'ENOENT') throw new PlainError(t('upload.notInstalled', { folder }))

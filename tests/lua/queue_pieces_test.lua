@@ -792,5 +792,18 @@ Expect("a line queued while paused names /sp resume, not Replay",
 
 stub.SetLocale("enUS")
 
+---------------------------------------------------------------- pieces kept outside AddOns
+Fresh()
+line = H.Clip({ pieces = "2 3", path = [[Interface\AddOns\SpokenQuestsAudioShared\generated\sounds\quests\5-accept.ogg]] })
+local OUTSIDE = [[Sound\Spoken\SpokenQuestsAudioShared\generated\sounds\quests\5-accept]]
+for i = 1, 2 do
+    world.missing[Piece(line, i)] = true
+    world.outside[OUTSIDE .. string.format("\\%02d.ogg", i)] = true
+end
+quests:Enqueue(line)
+Expect("a line's pieces play from outside AddOns", world.played[1], OUTSIDE .. "\\01.ogg")
+stub.Advance(2.05)
+Expect("...each of them", world.played[2], OUTSIDE .. "\\02.ogg")
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll queue pieces tests passed")

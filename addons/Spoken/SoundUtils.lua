@@ -116,6 +116,22 @@ function SoundUtils:WhyInaudible(channel)
     return nil
 end
 
+-- Spoken Manager can keep a voice pack's audio in Sound\Spoken\<pack>\ instead of the pack's own
+-- folder: the client looks through every file in AddOns on each /reload, which freezes the game
+-- for seconds once a few packs are installed. It does not look through Sound\.
+local PACK_FILE = "^Interface\\AddOns\\(Spoken%a-Audio[^\\]*\\.+)$"
+
+--- AddOns is tried first: a clip in both places
+--- means another addon manager has put a newer pack there, and the one outside is the old recording.
+local function PlayFile(path, channel)
+    local willPlay, handle = PlaySoundFile(path, channel)
+    local packFile = not willPlay and path:match(PACK_FILE)
+    if packFile then
+        return PlaySoundFile("Sound\\Spoken\\" .. packFile, channel)
+    end
+    return willPlay, handle
+end
+
 --- Plays the file and stops it at once, to learn whether it exists. Also false when the
 --- channel is muted; ask WhyInaudible first to tell the two apart. The probe has to go
 --- out on the channel the clip will play on: without one the client uses SFX, and a
@@ -124,7 +140,7 @@ end
 ---@param channel string
 ---@return boolean exists
 function SoundUtils:TestSound(clip, channel)
-    local willPlay, handle = PlaySoundFile(clip.path, channel)
+    local willPlay, handle = PlayFile(clip.path, channel)
     if willPlay then
         StopSound(handle)
     end
@@ -138,7 +154,7 @@ end
 ---@return boolean willPlay
 ---@return number|nil handle
 function SoundUtils:PlaySound(clip, channel)
-    local willPlay, handle = PlaySoundFile(clip.path, channel)
+    local willPlay, handle = PlayFile(clip.path, channel)
     clip.handle = handle
     return willPlay, handle
 end

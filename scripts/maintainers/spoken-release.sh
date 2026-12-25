@@ -250,6 +250,12 @@ for folder in "${packs[@]}"; do
     skipped+=("$folder: not installed")
     continue
   fi
+  # Spoken Manager can keep a pack's clips in the game's Sound folder, and the zip would be a silent pack.
+  if [ -z "$(find "$addons/$folder" -type f \( -iname '*.ogg' -o -iname '*.mp3' \) -print -quit)" ]; then
+    echo "    no voice files in it: turn off Keep Voice Files Outside AddOns in Spoken Manager, then run this again" >&2
+    failed+=("$folder: no voice files in it")
+    continue
+  fi
   version="$(toc_version "$folder")"
   if [ -z "$version" ]; then
     echo "    its .toc has no version" >&2
