@@ -33,7 +33,6 @@ function speaker(voices: Record<string, string>, said: string[] = []): Speaker {
   return {
     provider: "elevenlabs",
     modelId: "test-model",
-    seedStrategy: "npc",
     voices: async () => ({ ids: new Map(Object.entries(voices)), error: null }),
     missing: (voice) => `no voice ${voice}`,
     speak: async (request) => {
