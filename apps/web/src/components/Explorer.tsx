@@ -596,8 +596,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       if (pinned ? pinned.noApiKey : status.noApiKey) {
         return `${pinned ? `${line.voice} is pinned to fish.audio: n` : "N"}o ${provider} ${target === "voicestudio" ? "connection" : "key"} on your account — set one in your profile`;
       }
-      // The slots that read a word, as the server checks them: a line the narrator or a marked
-      // slot reads whole needs no voice for the NPC it belongs to.
+      // The line's own voice is needed only if it reads part of the line.
       const absent = slotsOf(line.override ?? line.text, line.voice).find((slot) => !voices.includes(slot));
       if (!absent) return null;
       if (absent === line.voice) return missing(absent);

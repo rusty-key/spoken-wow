@@ -33,7 +33,7 @@ import { layoutOf } from "./layout";
 import { PROVIDER_NAME } from "./providers";
 import { canonicalNpcId, seedFor } from "./seed";
 import { currentConfig } from "./settings";
-import { NARRATOR_VOICE } from "./narration";
+import { NARRATOR_VOICE, slotsOf } from "./narration";
 import { npcDirections } from "./npc-direction";
 import type { Speaker } from "./speakers/speaker";
 import { BUSY, withTakeLock } from "./lock";
@@ -157,11 +157,16 @@ export async function regenerateLine(
     const npc = npcDirectionOf(line);
     const layout = layoutOf(speaker.provider, speaker.modelId);
     const spokenText = shapedText(source, lang, line, layout, config.raceTags, npc);
-    // VoiceStudio is sent no sounds, so a line that is only one has nothing left to say.
-    if (spokenText.trim() === "") {
+    // Empty for a rewrite that is only a voice marker, whose name would otherwise be read aloud,
+    // and for a line that is only a sound on VoiceStudio, which is sent none.
+    const slots = slotsOf(spokenText, line.voice);
+    if (slots.length === 0) {
       return {
         ok: false,
-        failure: failure("bad-request", `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound`),
+        failure: failure(
+          "bad-request",
+          `nothing for ${PROVIDER_NAME[speaker.provider]} to say: the line is only a sound or a voice marker`,
+        ),
       };
     }
     // Lowest npcId in the group, so a file shared by many NPCs regenerates the same way
@@ -176,9 +181,7 @@ export async function regenerateLine(
     const narrated = parts.some((part) => part.speaker === "narrator");
     const multi = narrated || parts.some((part) => part.voice);
 
-    // Only the slots that read a word: a line the narrator or a marked slot reads whole needs
-    // no voice for the NPC it belongs to.
-    for (const slot of new Set(parts.map((part) => part.slot))) {
+    for (const slot of slots) {
       if (voices.ids.has(slot)) continue;
       const why =
         slot === line.voice
@@ -195,7 +198,7 @@ export async function regenerateLine(
       };
     }
 
-    const voiceId = voices.ids.get(line.voice) ?? voices.ids.get(parts[0].slot)!;
+    const voiceId = voices.ids.get(line.voice) ?? voices.ids.get(slots[0])!;
 
     const speech = await speaker.speak({
       turns: multi
@@ -204,7 +207,7 @@ export async function regenerateLine(
             voiceId: voices.ids.get(part.slot)!,
             instructions: part.instructions,
           }))
-        : [{ text: spokenText, voiceId, instructions: parts[0]?.instructions }],
+        : [{ text: spokenText, voiceId, instructions: parts[0].instructions }],
       lang,
       seed,
       dialogue: multi,
