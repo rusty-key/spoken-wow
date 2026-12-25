@@ -6,6 +6,7 @@ import LandingHeader from "@/components/landing/LandingHeader";
 import { SiteTextProvider } from "@/components/landing/SiteTextProvider";
 import FollowBox from "@/components/listen/FollowBox";
 import Listen from "@/components/listen/Listen";
+import OfferVoice from "@/components/listen/OfferVoice";
 import { langName } from "@/lib/lang";
 import { pageLang, readingLang } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
@@ -17,6 +18,7 @@ import { uiText } from "@/lib/ui-text";
 import { followState } from "@/lib/voice-feedback/follow";
 import { publicVoices, votesOf } from "@/lib/voice-feedback/public";
 import { currentVoter } from "@/lib/voice-feedback/voter";
+import { offerVoices } from "@/lib/voice-offers/store";
 import "@/components/landing/landing.css";
 
 /**
@@ -42,18 +44,19 @@ export default async function Page({
   const lang = await pageLang(params);
   const { followed } = await searchParams;
   // The voices are the same for everyone, so they load while the visitor is worked out.
-  const [ui, site, voices, visitor] = await Promise.all([
+  const [ui, site, voices, offerable, visitor] = await Promise.all([
     readingLang(lang).then(uiText),
     siteText(lang),
     publicVoices(lang),
+    offerVoices(lang),
     currentSession().then(async (session) => {
       const voter = await currentVoter(session?.user.id ?? null);
       const account = session ? { email: session.user.email } : null;
-      return Promise.all([voter ? votesOf(lang, voter) : {}, followState(voter, account)]);
+      return Promise.all([voter ? votesOf(lang, voter) : {}, followState(voter, account), session !== null]);
     }),
   ]);
   const t = ui.listen;
-  const [votes, follow] = visitor;
+  const [votes, follow, signedIn] = visitor;
   return (
     <SiteTextProvider text={site}>
       <UiTextProvider text={ui}>
@@ -67,6 +70,7 @@ export default async function Page({
             ) : null}
             <FollowBox lang={lang} initial={follow} />
             <Listen lang={lang} voices={voices} dealt={shuffle(voices)} votes={votes} />
+            {offerable.length > 0 ? <OfferVoice lang={lang} voices={offerable} signedIn={signedIn} /> : null}
           </BackstagePage>
         </div>
       </UiTextProvider>

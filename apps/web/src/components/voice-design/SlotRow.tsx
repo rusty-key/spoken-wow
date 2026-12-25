@@ -10,6 +10,7 @@ import { nextStep, onPage, STEPS, stepNumber, type Doneness, type NextStep } fro
 
 import DesignForm from "./DesignForm";
 import ErrorText from "./ErrorText";
+import Offers from "./Offers";
 import PickVoice from "./PickVoice";
 import { ReferenceClip } from "./PlayButton";
 import StatusBadge from "./StatusBadge";
@@ -112,6 +113,8 @@ export default function SlotRow({
           ) : step !== "design" ? (
             <span className="vd-next">{fill(t.stepOf, { n: stepNumber(step), total: STEPS.length, step: stepLabel[step] })}</span>
           ) : null}
+          {/* Folded or not: an offer on a finished slot would otherwise go unseen. */}
+          {slot.offers.length > 0 ? <span className="vd-tag">{fill(t.offerCount, { n: slot.offers.length })}</span> : null}
         </div>
         <div className="vd-slot-actions">
           {/* A version's card plays the clip beside its previews. */}
@@ -149,6 +152,7 @@ export default function SlotRow({
       </header>
       {draftError ? <ErrorText message={draftError} /> : null}
 
+      {shown && slot.offers.length > 0 ? <Offers offers={slot.offers} /> : null}
       {shown && newest ? <VersionCard key={newest.id} design={newest} slot={slot} newest /> : null}
       {/* Folded so the version being worked on is the one in view; the older one is a click away. */}
       {shown && heard ? <VersionCard key={heard.id} design={heard} slot={slot} newest={false} folded /> : null}

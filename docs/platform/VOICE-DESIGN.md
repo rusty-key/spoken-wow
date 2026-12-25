@@ -242,6 +242,26 @@ Players' opinions help you judge a voice. You make the final call.
   first. Every email has a one-click unsubscribe. The emails go out from the droplet. **Send now**
   on the site admin's Users page sends everything waiting at once.
 
+## Players' own voices
+
+Players who design voices themselves can send them from the foot of the **Listen** page, under
+**Offer your own voice**. It takes an account.
+
+- One voice: choose it and upload an MP3. Several: a zip with one MP3 per voice, named after it
+  (`orc-male-shady.mp3`); **Copy voice names** gives the list. At most 10 MB and 3 minutes each, and
+  200 a day per account.
+- With each comes an ElevenLabs share link and the prompt, both optional. A sample alone cannot voice
+  lines, and a voice ID works only in its owner's account, so the link is what makes a voice usable.
+- The sender confirms the voice is their own design and copies no real person or game audio.
+- Offers wait on `/voices/design`: **Player voices** filters to the slots that have some, and an open
+  slot lists each with its sample, sender, link and prompt. Players never hear them.
+- To use one, open its link, add the voice to your ElevenLabs account, then press **Use an ElevenLabs
+  voice** on the slot. It becomes the next version: voice its lines and show it to players as any other.
+- **Dismiss** takes an offer off the page and keeps its row (`voice_offer`). Sending a voice again
+  replaces the sender's earlier one.
+- Offers go to the language's first team, as Listen's votes do. Where that is a voice actor team,
+  the form is not shown.
+
 ## 6. Make it the slot's voice
 
 The workbench never changes a slot's live voice. Once a version is good, rename its voice into the

@@ -3404,6 +3404,163 @@ label.vd-theme:hover {
   resize: none;
 }
 
+/* Offer your own voice, under the voices on /listen */
+.ls-offer {
+  margin-top: 32px;
+  border-radius: 10px;
+  background: var(--bs-panel);
+  box-shadow: inset 0 0 0 1px var(--bs-line);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.ls-offer-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+.ls-offer-title::-webkit-details-marker {
+  display: none;
+}
+.ls-offer-title h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ls-offer[open] > .ls-offer-title .vd-chevron {
+  transform: rotate(90deg);
+}
+.ls-offer-body {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 0 18px 18px;
+}
+.ls-offer-body p {
+  margin: 0;
+  max-width: 72ch;
+}
+.ls-offer-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 340px);
+  align-items: center;
+  gap: 10px 14px;
+}
+.ls-offer-fields input[type="file"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.ls-offer-fields input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.ls-offer-fields input[type="file"]:disabled {
+  opacity: 0.5;
+}
+.ls-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 16px;
+}
+.ls-offer-names summary {
+  padding: 4px 0;
+  color: var(--bs-text-2);
+  cursor: pointer;
+}
+.ls-offer-names pre {
+  max-height: 240px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font-size: 12.5px;
+  user-select: all;
+}
+.ls-offer-refused {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--bs-red-text);
+}
+.ls-offer-refused li {
+  display: flex;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ls-offer-refused svg {
+  flex: none;
+  margin-top: 4px;
+}
+.ls-offer-rows {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ls-offer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 16px;
+  padding: 12px 0;
+  box-shadow: inset 0 -1px 0 var(--bs-line);
+  overflow-wrap: anywhere;
+}
+.ls-offer-details {
+  display: grid;
+  gap: 8px;
+}
+.ls-offer-sent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bs-green-text);
+}
+@media (max-width: 640px) {
+  .ls-offer-row,
+  .ls-offer-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Players' offered voices, on a voice's row on /voices/design */
+.vd-offers {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vd-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+  padding: 10px 0;
+  box-shadow: inset 0 1px 0 var(--bs-line);
+  font-size: 13px;
+  line-height: 20px;
+}
+.vd-offer-about {
+  flex: 1 1 280px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vd-offer-about p {
+  margin: 0;
+}
+.vd-offer-prompt {
+  color: var(--bs-text-2);
+  white-space: pre-wrap;
+}
+
 /* Folds and spinners stay, without the motion. */
 @media (prefers-reduced-motion: reduce) {
   .vd-chevron {
