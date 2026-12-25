@@ -12,6 +12,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "barks-regen-"));
 process.env.SPOKEN_QUESTS_AUDIO_HISTORY = path.join(root, "audio-history");
 
 const { asSystem } = await import("@/lib/teams/testing");
+const { spokenFor } = await import("./catalogue");
 const { regenerateLine } = await import("@/lib/generation/regenerate");
 import type { Speaker } from "@/lib/generation/speakers/speaker";
 
@@ -87,5 +88,18 @@ describe("regenerateLine on a bark", () => {
     const { rows } = await asSystem.query(
       `select "source", "file" from "take" where "lineId" = $1`, [`n:${FILE}:orc-female-standard`]);
     expect(rows).toEqual([{ source: "quests", file: `barks/n${FILE}-${voice}.mp3` }]);
+  });
+
+  it("sends a fish.audio S3 model the line laid out for S3, not S2", async () => {
+    const text = "Go away.\n\n<sobs> Leave me.";
+    await bark("standard", text);
+    const voice = (await voiceOf("standard"))!;
+    const said: string[] = [];
+    const result = await regenerateLine(`n:${FILE}:orc-female-standard`, USER,
+      { speaker: { ...speaker({ [voice]: "vid" }, said), provider: "fish", modelId: "s3-pro" } });
+    expect(result.ok).toBe(true);
+    const laidOut = (layout: "fish" | "fish-s3") => spokenFor({ text, voice }, "enUS", layout, {});
+    expect(laidOut("fish-s3")).not.toBe(laidOut("fish"));
+    expect(said).toEqual([laidOut("fish-s3")]);
   });
 });
