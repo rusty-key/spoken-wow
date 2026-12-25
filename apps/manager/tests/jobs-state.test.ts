@@ -52,6 +52,32 @@ describe('JobManager', () => {
     expect(events.filter((e) => e.phase === 'done')).toHaveLength(3)
   })
 
+  it('runs one job at a time on a lane that games share, and a waiting one can be cancelled', async () => {
+    const jm = new JobManager(() => undefined)
+    const order: string[] = []
+    let go!: () => void
+    const gate = new Promise<void>((r) => (go = r))
+    const spec = (gameId: string, wait?: Promise<void>) => ({
+      gameId,
+      lane: 'shared',
+      productId: 'p',
+      action: 'install' as const,
+      run: async () => {
+        order.push(gameId)
+        await wait
+      }
+    })
+    jm.enqueue(spec('g1', gate))
+    const second = jm.enqueue(spec('g2'))
+    jm.enqueue(spec('g3'))
+    await tick()
+    expect(order).toEqual(['g1'])
+    jm.cancel(second)
+    go()
+    await tick()
+    expect(order).toEqual(['g1', 'g3'])
+  })
+
   it('returns the same id for the same product while it waits or runs', async () => {
     const jm = new JobManager(() => undefined)
     let go!: () => void

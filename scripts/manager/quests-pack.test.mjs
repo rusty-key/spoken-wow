@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { packsFor } from "../lib/packs.mjs";
-import { buildArgs, englishVersion } from "./quests-pack.mjs";
+import { buildArgs, englishVersion, questsSteps } from "./quests-pack.mjs";
 import { releasePlan } from "./release-pack.mjs";
 
 test("English's version is the newest audio section of the changelog", () => {
@@ -80,4 +81,15 @@ test("a second team's derived pack keeps its language's badge and gossip text", 
     "--toc-extra", "X-Spoken-TeamName=Stimmen",
     "--locale-text", "text.json.gz",
   ]);
+});
+
+test("a language's release exports that language's ignore list before it builds", async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  for (const lang of ["enUS", "koKR"]) {
+    const calls = [];
+    const run = (_tool, args) => calls.push(args);
+    const steps = await questsSteps(lang, { root, plan: pagePlan(lang), run });
+    await steps.find(([name]) => name === "export the ignore list")[1]();
+    assert.deepEqual(calls, [["cli-main.py", "export-ignores", "--lang", lang]]);
+  }
 });

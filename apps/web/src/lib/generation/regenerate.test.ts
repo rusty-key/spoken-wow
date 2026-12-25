@@ -372,13 +372,9 @@ describe("a line whose audio already exists", () => {
   });
 });
 
-/**
- * The reason canonicalNpcId exists. Six NPCs speak q:109:accept and share one mp3, so the
- * seed must not depend on which of them the button was pressed for - Python's seeds from
- * whichever row it happened to process.
- */
+/** Six NPCs speak q:109:accept and share one mp3. */
 describe("a line several NPCs share", () => {
-  it("seeds from the lowest npcId, and says how many others are affected", async () => {
+  it("sends no seed, and says how many others are affected", async () => {
     const { options, calls } = stub();
 
     const result = await regenerate(SHARED, options);
@@ -389,12 +385,8 @@ describe("a line several NPCs share", () => {
     const speakers = (await corpus()).lines.filter((line) => line.lineId === SHARED).length;
     expect(result.sharedWith).toBe(speakers - 1);
 
-    // zlib.crc32("233"), the lowest of them.
-    const { default: zlib } = await import("node:zlib");
-    expect(result.seed).toBe(zlib.crc32("233"));
-    expect((calls.find((c) => c.url.includes("text-to-speech"))!.body as { seed: number }).seed).toBe(
-      result.seed,
-    );
+    // With a seed, every regeneration repeats the same take, flaws included.
+    expect(calls.find((c) => c.url.includes("text-to-speech"))!.body).not.toHaveProperty("seed");
   });
 });
 

@@ -1831,6 +1831,8 @@ function Layout:Custom(frame, height, fit)
     self:AddRow(height, frame, { frame }, function(top, x)
         local reach = frame.layoutReach or 0
         if fit then fit(self:Width() + reach * 2) end
+        -- A frame with no height has no rect, and the client draws nothing anchored inside it.
+        frame:SetHeight(frame.layoutRow.height)
         Put(frame, parent, x - reach, top)
     end)
     return frame

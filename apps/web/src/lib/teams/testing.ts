@@ -71,8 +71,8 @@ const COPIED = [
    select $1, "name", "race", "gender" from "voice" where "teamId" = $2`,
   `insert into "voice_assignment" ("teamId", "race", "gender", "flavor", "voice")
    select $1, "race", "gender", "flavor", "voice" from "voice_assignment" where "teamId" = $2`,
-  `insert into "generation_setting" ("teamId", "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedBy")
-   select $1, "modelId", "voiceSettings", "seedStrategy", "raceTags", "updatedBy"
+  `insert into "generation_setting" ("teamId", "modelId", "voiceSettings", "raceTags", "updatedBy")
+   select $1, "modelId", "voiceSettings", "raceTags", "updatedBy"
      from "generation_setting" where "teamId" = $2`,
   `insert into "queue_dismissal" ("teamId", "throughJobId", "dismissedBy")
    select $1, "throughJobId", "dismissedBy" from "queue_dismissal" where "teamId" = $2`,

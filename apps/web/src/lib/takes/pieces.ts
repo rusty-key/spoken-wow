@@ -109,12 +109,18 @@ export async function cutPieces(
     const duration = wavDurationSec(await fs.readFile(wav));
     let method: Method = "times";
     let cuts = words.shownText && words.wordTimes ? chooseTimedCuts(words.shownText, words.wordTimes, duration) : null;
+    let pauses: [number, number][] | undefined;
     if (cuts?.length) {
       // Word times can be a little off, so each cut is checked against the audio itself.
-      cuts = snapToPauses(cuts, await measurePauses(wav, tools, SNAP_PAUSE), duration);
-    } else if (cuts === null) {
+      pauses = await measurePauses(wav, tools, SNAP_PAUSE);
+      cuts = snapToPauses(cuts, pauses, duration);
+      // Times too far off for any cut to snap would leave the take whole for good: its row is final.
+      if (cuts.length === 0) cuts = null;
+    }
+    if (cuts === null) {
       method = "pauses";
-      cuts = chooseCuts(await measurePauses(wav, tools, Math.min(CUTS.minPause, CUTS.fallbackPause || CUTS.minPause)), duration);
+      pauses ??= await measurePauses(wav, tools, Math.min(CUTS.minPause, CUTS.fallbackPause || CUTS.minPause));
+      cuts = chooseCuts(pauses, duration);
     }
     if (cuts.length === 0) return { method: "whole", oggs: [] };
     const bounds = [0, ...cuts, duration];
@@ -265,6 +271,8 @@ export async function cutMissingForPack(
   budgetMs: number,
   failed: Set<string> = new Set(),
   profile?: string,
+  jobs = 1,
+  onTake?: (cut: boolean) => void,
 ): Promise<{ cut: number; tried: number }> {
   const until = Date.now() + budgetMs;
   profile ??= await profileOf(team);
@@ -294,12 +302,19 @@ export async function cutMissingForPack(
     for (const take of missing) take.shownText ??= texts.get(take.file) ?? null;
   }
   const counts = { cut: 0, tried: 0 };
-  for (const { sha256, ...take } of missing) {
-    if (Date.now() >= until) break;
-    counts.tried++;
-    // As the team: where the language has several, nobody else finds where its take is kept.
-    if (await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }))) counts.cut++;
-    else failed.add(sha256);
-  }
+  const queue = [...missing];
+  // Each take mostly waits on the bucket, the database and the encoder, so `jobs` of them overlap.
+  const worker = async () => {
+    for (let next = queue.shift(); next && Date.now() < until; next = queue.shift()) {
+      const { sha256, ...take } = next;
+      counts.tried++;
+      // As the team: where the language has several, nobody else finds where its take is kept.
+      const cut = await asTeam(lang, team, () => cutFromArchive(source, sha256, profile, { lang, ...take }));
+      if (cut) counts.cut++;
+      else failed.add(sha256);
+      onTake?.(cut);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, jobs) }, worker));
   return counts;
 }

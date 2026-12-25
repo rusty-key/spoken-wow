@@ -28,7 +28,7 @@ export async function priced<T extends SampleSettings>(all: readonly T[]): Promi
 export function parseSampleSettings(input: unknown): SampleSettings {
   const raw = objectOf(input) ?? {};
   try {
-    const { modelId, voiceSettings } = validateElevenLabs({ modelId: raw.modelId, voiceSettings: raw.voiceSettings, seedStrategy: "none" });
+    const { modelId, voiceSettings } = validateElevenLabs({ modelId: raw.modelId, voiceSettings: raw.voiceSettings });
     return { modelId, voiceSettings };
   } catch (error) {
     if (error instanceof PreferenceError) throw new DesignError(error.message, 400);

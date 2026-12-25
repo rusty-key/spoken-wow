@@ -125,7 +125,7 @@ describe('computeStatuses', () => {
     expect(s).toMatchObject({
       state: 'linked',
       installedFolders: ['Spoken'],
-      blockedReason: 'This folder is linked to a development checkout. The manager will not change it.'
+      blockedReason: 'This folder is a link to another folder. The manager will not change it.'
     })
   })
 

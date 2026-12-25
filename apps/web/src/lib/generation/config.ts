@@ -12,9 +12,6 @@
  * graph fails the production build with an UnhandledSchemeError that neither `pnpm test` nor
  * `pnpm typecheck` will show you.
  */
-export const SEED_STRATEGIES = ["none", "npc"] as const;
-export type SeedStrategy = (typeof SEED_STRATEGIES)[number];
-
 /** Settings sent to ElevenLabs as `voice_settings`. */
 export type VoiceSettings = {
   stability: number;
@@ -31,6 +28,11 @@ const ALL_SETTINGS: readonly VoiceSettingKey[] = ["stability", "similarity_boost
 export const V4_MODELS = ["eleven_v4", "eleven_v4_turbo"] as const;
 
 const isV4 = (modelId: string) => (V4_MODELS as readonly string[]).includes(modelId);
+
+/** Models that perform a bracketed audio tag rather than reading it aloud. */
+export const AUDIO_TAG_MODELS = ["eleven_v3", ...V4_MODELS] as const;
+
+export const performsAudioTags = (modelId: string): boolean => (AUDIO_TAG_MODELS as readonly string[]).includes(modelId);
 
 /**
  * The voice settings a model takes. ElevenLabs on v4: "Both variants use two voice settings:
@@ -49,7 +51,6 @@ export function sentVoiceSettings(modelId: string, settings: VoiceSettings): Par
 export type GenerationConfig = {
   modelId: string;
   voiceSettings: VoiceSettings;
-  seedStrategy: SeedStrategy;
   /**
    * An accent direction per race, e.g. `{ dwarf: "[Scottish accent]" }`.
    *
@@ -83,7 +84,6 @@ export const FALLBACK: GenerationConfig = {
     style: 0,
     use_speaker_boost: true,
   },
-  seedStrategy: "npc",
   raceTags: { dwarf: "[Scottish accent]" },
 };
 
@@ -91,13 +91,8 @@ export const FALLBACK: GenerationConfig = {
 export type GenerationFile = {
   model_id?: unknown;
   voice_settings?: Record<string, unknown>;
-  seed_strategy?: unknown;
   race_tags?: unknown;
 };
-
-export function isSeedStrategy(value: unknown): value is SeedStrategy {
-  return typeof value === "string" && (SEED_STRATEGIES as readonly string[]).includes(value);
-}
 
 /**
  * Parse the on-disk shape into ours, filling anything absent from FALLBACK.
@@ -124,7 +119,6 @@ export function fromFileShape(raw: GenerationFile): GenerationConfig {
           ? settings.use_speaker_boost
           : FALLBACK.voiceSettings.use_speaker_boost,
     },
-    seedStrategy: isSeedStrategy(raw.seed_strategy) ? raw.seed_strategy : FALLBACK.seedStrategy,
     raceTags: raw.race_tags === undefined ? FALLBACK.raceTags : raceTags(raw.race_tags),
   };
 }

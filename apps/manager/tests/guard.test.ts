@@ -13,6 +13,7 @@ import {
   foldsCase,
   isGameRunning,
   isInside,
+  folderKey,
   isLinked,
   isWowProcess,
   isWowPsLine,
@@ -120,6 +121,18 @@ describe('letter case by platform', () => {
     expect(findEntrySync(dir, 'wtf')).toBe('wtf')
     expect(findEntrySync(dir, 'Interface')).toBeNull()
     expect(findEntrySync(path.join(dir, 'missing'), 'WTF')).toBeNull()
+  })
+})
+
+describe('folderKey', () => {
+  it('is one key for a folder and a link to it, before and after the folder exists', () => {
+    const dir = tmpDir()
+    fs.mkdirSync(path.join(dir, 'real'))
+    fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'link'), 'junction')
+    const before = folderKey(path.join(dir, 'link', 'AddOns'))
+    expect(before).toBe(folderKey(path.join(dir, 'real', 'AddOns')))
+    fs.mkdirSync(path.join(dir, 'real', 'AddOns'))
+    expect(folderKey(path.join(dir, 'link', 'AddOns'))).toBe(before)
   })
 })
 

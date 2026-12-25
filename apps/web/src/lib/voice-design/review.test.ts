@@ -25,6 +25,21 @@ describe("parseReview", () => {
     expect(review.players).toEqual([{ verdict: "off", note: "too soft" }]);
   });
 
+  const summarised = {
+    ...(design as object),
+    feedbackSummary: { createdAt: "2026-12-19T10:00:00Z", categories: [{ name: "too raspy", summary: "31 players want less rasp." }, { name: "too raspy", summary: "2 like the rasp." }] },
+  } as never;
+
+  it("keeps the summary's themes picked for the next version, each once", () => {
+    const review = parseReview({ status: "needs-work", note: "less rasp", themes: { summary: "2026-12-19T10:00:00Z", indexes: [0, 0, 7, "1"] } }, summarised, "u1");
+    expect(review.players).toEqual([{ theme: "too raspy", note: "31 players want less rasp." }]);
+  });
+
+  it("drops themes picked on a summary made again since, and keeps the verdict", () => {
+    const review = parseReview({ status: "needs-work", note: "less rasp", themes: { summary: "2026-12-18T10:00:00Z", indexes: [0] } }, summarised, "u1");
+    expect(review.players).toEqual([]);
+  });
+
   it("keeps What's different's findings apart from the reviewer's own note", () => {
     const review = parseReview(
       {
@@ -33,6 +48,13 @@ describe("parseReview", () => {
         observations: [
           { by: "gemini", note: " slower pace and breathier texture with lower energy " },
           { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'.", "", 3] },
+          { by: "claude", note: "brighter", fixes: ["Add 'dark'."], adopted: true },
+          { by: "claude", note: "thinner", fixes: [], adopted: true },
+          { by: "gemini", note: "lower than take 2", against: 2, position: 1 },
+          { by: "gemini", note: "x", against: "2" },
+          { by: "gemini", note: "y", position: 2 },
+          { by: "gemini", note: "z", position: "0" },
+          { by: "claude", note: "slower than the game reference", against: "reference" },
         ],
       },
       design,
@@ -42,6 +64,13 @@ describe("parseReview", () => {
     expect(review.observations).toEqual([
       { by: "gemini", note: "slower pace and breathier texture with lower energy" },
       { by: "claude", note: "higher and thinner than the live take", fixes: ["Remove 'airy'."] },
+      { by: "claude", note: "brighter", fixes: ["Add 'dark'."], adopted: true },
+      { by: "claude", note: "thinner" },
+      { by: "gemini", note: "lower than take 2", against: 2, position: 1 },
+      { by: "gemini", note: "x" },
+      { by: "gemini", note: "y" },
+      { by: "gemini", note: "z" },
+      { by: "claude", note: "slower than the game reference", against: "reference" },
     ]);
   });
 

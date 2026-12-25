@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
   if (!recordings) filters = { ...filters, recorded: undefined };
   const index = fileIndexOf(lines);
   // Staleness for the whole corpus on every search, not only under an outdated filter: the
-  // Outdated button counts it. One query and a hash per take.
+  // Outdated button counts it. Kept between searches (lib/quests/live-takes.ts).
   const { voiced, context: base } = await searchContext(true, needsDirty(filters), lang, seesMadeBy, needsLevels(filters), index);
   const context = { ...base, recordings, broadcast: broadcastStatus };
 

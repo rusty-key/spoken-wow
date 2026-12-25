@@ -55,7 +55,7 @@ describe("a slot's sample settings", () => {
 
 describe("parseSampleSettings", () => {
   it("keeps the model and voice settings, and nothing else", () => {
-    expect(settings.parseSampleSettings({ modelId: "eleven_v3", voiceSettings: VOICE, seedStrategy: "npc", raceTags: {} })).toEqual({
+    expect(settings.parseSampleSettings({ modelId: "eleven_v3", voiceSettings: VOICE, raceTags: {} })).toEqual({
       modelId: "eleven_v3",
       voiceSettings: VOICE,
     });
@@ -71,10 +71,10 @@ describe("parseSampleSettings", () => {
 });
 
 describe("withOverride", () => {
-  const own = { modelId: "eleven_v4", voiceSettings: { ...VOICE, stability: 0.4 }, seedStrategy: "npc" as const };
+  const own = { modelId: "eleven_v4", voiceSettings: { ...VOICE, stability: 0.4 } };
 
   it("puts the slot's model and voice settings over the voicer's, keeping the rest", () => {
-    expect(settings.withOverride(own, { modelId: "eleven_v3", voiceSettings: VOICE })).toEqual({ modelId: "eleven_v3", voiceSettings: VOICE, seedStrategy: "npc" });
+    expect(settings.withOverride(own, { modelId: "eleven_v3", voiceSettings: VOICE })).toEqual({ modelId: "eleven_v3", voiceSettings: VOICE });
     expect(settings.withOverride(own, null)).toBe(own);
   });
 });

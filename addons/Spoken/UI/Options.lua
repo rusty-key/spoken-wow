@@ -920,6 +920,12 @@ local function Build()
             function(v) audio().KeepTalkingInBackground = v end,
             function() BackgroundSound:Sync() end)
     end
+    layout:Checkbox(L.OPT_MUTE_WITH_GAME_SOUND, L.OPT_MUTE_WITH_GAME_SOUND_TIP,
+        function() return audio().MuteWithToggleSound end,
+        function(v)
+            audio().MuteWithToggleSound = v
+            SoundQueue:FollowGameSound()
+        end)
 
     -- Each sound's level under Turn Other Sounds Down. A section of its own rather than indented
     -- under its switch: an indented slider starts its bar out of line with every other control.

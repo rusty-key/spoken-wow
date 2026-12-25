@@ -58,7 +58,7 @@ export async function questsSteps(lang, { root, plan, run }) {
   const python = (args) => run(existsSync(venv) ? venv : "python3", ["cli-main.py", ...args], { cwd: quests, env, label: `cli-main.py ${args[0]}` });
   return [
     ["export the corpus", () => python(["export-corpus"])],
-    ["export the ignore list", () => python(["export-ignores"])],
+    ["export the ignore list", () => python(["export-ignores", "--lang", lang])],
     ...(localeText
       ? [["export the gossip text", async () => {
           await mkdir(dirname(localeText), { recursive: true });

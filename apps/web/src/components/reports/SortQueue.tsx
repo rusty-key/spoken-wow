@@ -8,7 +8,7 @@
  * Walks the list the server sorted without navigating, so answering a card costs one
  * request and no page load, and the next card's line is fetched while this one is read.
  */
-import { ArrowLeft, Pause, Pencil, Play, RefreshCw, Undo2 } from "lucide-react";
+import { ArrowLeft, Pause, Pencil, Play, RefreshCw, Speech, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useLang, usePlace } from "@/components/LangProvider";
@@ -16,6 +16,7 @@ import { useUiText } from "@/components/UiTextProvider";
 import { ACCEPT_TONE, LiteButton, REJECT_TONE } from "@/components/LiteControls";
 import Link from "@/components/LocaleLink";
 import OverrideDialog from "@/components/OverrideDialog";
+import QuestTextDialog from "@/components/QuestTextDialog";
 import OutdatedNote from "@/components/OutdatedNote";
 import LineHeading from "@/components/reports/LineHeading";
 import QuestsPlayer from "@/components/Player";
@@ -52,6 +53,8 @@ const LONG_TEXT = 280;
 
 type Answer = Exclude<Status, "open"> | "skip";
 type Busy = Answer | "regenerate" | null;
+/** Which text is open for editing: the original every team voices, or what this team says instead. */
+type Editing = "original" | "override";
 
 /** The completion row, left to right, with each answer's key. */
 const ANSWERS: { answer: Answer; word: keyof ReturnType<typeof useUiText>["reports"]["answers"]; key: string; tone?: string }[] = [
@@ -83,6 +86,7 @@ export default function SortQueue({
   groups: initial,
   canRegenerate,
   canEditText,
+  canOverride,
   canContribute,
   showNpcPage,
   latestPacks,
@@ -94,7 +98,10 @@ export default function SortQueue({
   /** By group key, every line the address of a group with no line picked means. */
   addressLines: Record<string, string[]>;
   canRegenerate: boolean;
+  /** Whether the viewer may rewrite the original text here. */
   canEditText: boolean;
+  /** Whether the viewer may write their team's override of a quest line. False in the other sections. */
+  canOverride: boolean;
   /** Whether a report's text from the game can be accepted as the line's (ReportContribution). */
   canContribute: boolean;
   /** Whether the speaker's name opens the NPC page. See LineHeading. */
@@ -123,7 +130,7 @@ export default function SortQueue({
   const [notice, setNotice] = useState<{ lineId: string | null; text: string } | null>(null);
   /** The line a regeneration was asked for, which another card may be picked away from. */
   const [regenerating, setRegenerating] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<Editing | null>(null);
   /** Everything on the card unclamped: the line's whole text and every report in full. */
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -138,7 +145,7 @@ export default function SortQueue({
   /** Which of the card's lines the keys, the player and the editor act on. */
   const [picked, setPicked] = useState(0);
   const lineId = ids[picked] ?? null;
-  const { line, version, detail, canEdit, canRegenerateLine } = viewOf(lineId);
+  const { line, version, detail, hasText, canRegenerateLine } = viewOf(lineId);
   /** The picked line as of the latest render, for a regeneration finishing after a pick. */
   const pickedId = useRef(lineId);
   useEffect(() => {
@@ -158,8 +165,8 @@ export default function SortQueue({
       line,
       version,
       detail,
-      // A quest line with no text in the language has nothing to override.
-      canEdit: canEditText && line !== null && !(source === "quests" && (line as QuestLine).missing?.text),
+      // A quest line's first text in the language comes from a contribution.
+      hasText: line !== null && !(source === "quests" && (line as QuestLine).missing?.text),
       // An unwritten boss has nothing to voice, and the server would refuse it.
       canRegenerateLine: canRegenerate && line !== null && detail?.text !== null,
     };
@@ -196,7 +203,7 @@ export default function SortQueue({
     setPicked(0);
     setError(null);
     setNotice(null);
-    setEditing(false);
+    setEditing(null);
     setExpanded(false);
     setPlaying(false);
   }
@@ -263,13 +270,18 @@ export default function SortQueue({
     else element.pause();
   }
 
+  function edit(what: Editing) {
+    if (hasText && !busy && (what === "original" ? canEditText : canOverride)) setEditing(what);
+  }
+
   function previous() {
     if (index > 0 && !busy) goTo(index - 1);
   }
 
   const keys: Record<string, () => void> = {
     " ": togglePlay,
-    e: () => canEdit && !busy && setEditing(true),
+    e: () => edit(canEditText ? "original" : "override"),
+    o: () => edit("override"),
     r: () => canRegenerateLine && void regenerate(lineId!),
     x: () => setExpanded((current) => !current),
     p: previous,
@@ -399,9 +411,11 @@ export default function SortQueue({
             showNpcPage={showNpcPage}
             canRegenerate={canRegenerate}
             onPlay={() => playLine(at)}
-            onEdit={() => {
+            canEditText={canEditText}
+            canOverride={canOverride}
+            onEdit={(what) => {
               setPicked(at);
-              setEditing(true);
+              setEditing(what);
             }}
             onRegenerate={() => {
               setPicked(at);
@@ -482,7 +496,8 @@ export default function SortQueue({
         <EditDialog
           source={source}
           line={line}
-          onClose={() => setEditing(false)}
+          what={editing}
+          onClose={() => setEditing(null)}
           onSaved={() => void load(lineId)}
         />
       ) : null}
@@ -518,11 +533,13 @@ function SourcePlayer({
 function EditDialog({
   source,
   line,
+  what,
   onClose,
   onSaved,
 }: {
   source: Source;
   line: SourceLine;
+  what: Editing;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -552,6 +569,7 @@ function EditDialog({
     onClose();
     onSaved();
   };
+  if (what === "original") return <QuestTextDialog line={line as QuestLine} onSaved={done} onCancel={onClose} />;
   return (
     <OverrideDialog
       line={line as QuestLine}
@@ -566,7 +584,7 @@ function EditDialog({
 function LineCard({
   source,
   lineId,
-  view: { looked, line, version, detail, canEdit, canRegenerateLine },
+  view: { looked, line, version, detail, hasText, canRegenerateLine },
   picked,
   ringed,
   playing,
@@ -577,6 +595,8 @@ function LineCard({
   onExpand,
   showNpcPage,
   canRegenerate,
+  canEditText,
+  canOverride,
   onPlay,
   onEdit,
   onRegenerate,
@@ -598,8 +618,10 @@ function LineCard({
   onExpand: () => void;
   showNpcPage: boolean;
   canRegenerate: boolean;
+  canEditText: boolean;
+  canOverride: boolean;
   onPlay: () => void;
-  onEdit: () => void;
+  onEdit: (what: Editing) => void;
   onRegenerate: () => void;
   onRetry: () => void;
   onRestored: (version: number) => void;
@@ -607,6 +629,8 @@ function LineCard({
   const t = useUiText();
   const text = detail?.text ?? "";
   const unwritten = detail !== null && detail.text === null;
+  // Somebody who may do neither still sees Edit, disabled, as they see Regenerate.
+  const showEdit = canEditText || !canOverride;
 
   return (
     <section className={cn("bg-card flex flex-col gap-2 rounded-xl border p-4", ringed && "ring-foreground/40 ring-2")}>
@@ -661,17 +685,37 @@ function LineCard({
         </>
       )}
 
-      <div className="mt-1 grid grid-cols-3 gap-2">
+      <div className={cn("mt-1 grid gap-2", showEdit && canOverride ? "grid-cols-2" : "grid-cols-3")}>
         <Button variant="outline" className="h-11" disabled={!detail?.audioSrc} onClick={onPlay}>
           {picked && playing ? <Pause /> : <Play />}
           {picked && playing ? t.reports.pause : t.reports.play}
           <Hint>[Space]</Hint>
         </Button>
-        <Button variant="outline" className="h-11" disabled={!canEdit || busy !== null} onClick={onEdit}>
-          <Pencil />
-          {t.reports.editLineButton}
-          <Hint>[E]</Hint>
-        </Button>
+        {showEdit ? (
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={!canEditText || !hasText || busy !== null}
+            onClick={() => onEdit("original")}
+          >
+            <Pencil />
+            {t.reports.editLineButton}
+            <Hint>[E]</Hint>
+          </Button>
+        ) : null}
+        {canOverride ? (
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={!hasText || busy !== null}
+            title={t.catalogue.row.overrideTitle}
+            onClick={() => onEdit("override")}
+          >
+            <Speech />
+            {t.catalogue.row.override}
+            <Hint>[O]</Hint>
+          </Button>
+        ) : null}
         <Button
           variant="outline"
           className="h-11"
@@ -701,7 +745,8 @@ type View = {
   line: SourceLine | null;
   version: number | undefined;
   detail: ReturnType<typeof detailOf> | null;
-  canEdit: boolean;
+  /** Whether the line has text in the language to edit or override. */
+  hasText: boolean;
   canRegenerateLine: boolean;
 };
 

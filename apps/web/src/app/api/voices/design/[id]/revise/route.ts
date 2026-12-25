@@ -1,5 +1,6 @@
 /** Draft the next version from a version's review, on the caller's Gemini key. Spends nothing at ElevenLabs. */
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { reviseDesign } from "@/lib/voice-design/revise";
 
@@ -14,9 +15,5 @@ export async function POST(request: Request, context: Context) {
   if (denied) return denied;
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  try {
-    return Response.json({ revision: await reviseDesign({ lang, id, apiKey: key }) });
-  } catch (error) {
-    return failed(error);
-  }
+  return heldOpen(async () => ({ revision: await reviseDesign({ lang, id, apiKey: key }) }), failed);
 }

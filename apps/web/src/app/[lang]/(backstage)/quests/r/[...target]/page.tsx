@@ -13,7 +13,6 @@
  */
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { withLang } from "@/lib/lang";
-import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import type { Metadata } from "next";
 import Link from "@/components/LocaleLink";
 
@@ -21,7 +20,7 @@ import ReportForm from "@/components/ReportForm";
 import { packReleases } from "@/lib/releases/store";
 import ListenFirst from "@/components/reports/ListenFirst";
 import { audioRelPath } from "@/lib/audio";
-import { formatTarget, parseTarget, pickLine, resolveTarget } from "@/lib/reports/target";
+import { addressCorpus, formatTarget, parseTarget, pickLine, resolveTarget } from "@/lib/reports/target";
 import { liveTake } from "@/lib/takes/store";
 import { Contained } from "@/components/Width";
 import { uiText } from "@/lib/ui-text";
@@ -61,17 +60,9 @@ export default async function ReportPage({
     );
   }
 
-  // Started before the corpus, which it does not wait on.
+  // Started before the lines, which it does not wait on.
   const releasing = packReleases("quests", lang);
-  // A language with no lines yet resolves nothing, the same as an address naming nothing:
-  // the reporter still gets the form.
-  const lines = await corpus(lang).then(
-    (lines) => resolveTarget(target, lines),
-    (error) => {
-      if (isCorpusEmpty(error)) return [];
-      throw error;
-    },
-  );
+  const lines = await resolveTarget(target, await addressCorpus(target, lang));
   // One per lineId, which is what the reporter chooses between and what the report stores. A
   // follow-up line said after several of the speaker's quests is a corpus row per quest with
   // one id and one file, and listing each would offer the same words twice (and give React

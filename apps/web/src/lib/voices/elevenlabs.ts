@@ -419,6 +419,8 @@ export async function deleteVoice(
   if (!response.ok) throw await failure(response, `deleting voice ${voiceId}`);
 }
 
+const VOICE_DESIGN_MODEL = "eleven_ttv_v4";
+
 export type DesignedPreview = { generatedVoiceId: string; audio: Buffer };
 
 /**
@@ -433,7 +435,7 @@ export async function designPreviews(
   const response = await fetchImpl(`${baseUrl}/v1/text-to-voice/design`, {
     method: "POST",
     headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ voice_description: input.prompt, text: input.text, model_id: "eleven_ttv_v3" }),
+    body: JSON.stringify({ voice_description: input.prompt, text: input.text, model_id: VOICE_DESIGN_MODEL }),
   });
   return previewsOf(response, "designing a voice");
 }
@@ -465,7 +467,7 @@ export async function remixPreviews(
   options: ElevenLabsOptions = {},
 ): Promise<DesignedPreview[]> {
   const { apiKey, baseUrl, fetchImpl } = config(options);
-  const body: Record<string, unknown> = { voice_description: input.changes, text: input.text };
+  const body: Record<string, unknown> = { voice_description: input.changes, text: input.text, model_id: VOICE_DESIGN_MODEL };
   if (input.promptStrength != null) body.prompt_strength = input.promptStrength;
   if (input.guidanceScale != null) body.guidance_scale = input.guidanceScale;
   if (input.loudness != null) body.loudness = input.loudness;

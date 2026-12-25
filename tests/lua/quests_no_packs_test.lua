@@ -24,7 +24,7 @@ end
 
 local function NoPacks()
     for _, popup in ipairs(stub.popups) do
-        if popup.key == "VOICEOVER_NO_REGISTERED_DATA_MODULES" then return popup.dialog end
+        if popup.key == "VOICEOVER_ERROR" then return popup.args[1] end
     end
 end
 local SPOKEN = here .. "/../../addons/Spoken/"
@@ -32,7 +32,7 @@ Login({})
 local VO = stub.LoadQuests(QUESTS, SPOKEN)
 VO.Addon:OnInitialize()
 VO.Addon:ShowMissingDataModulePopup()
-Expect("with no voice pack, a dialog says so", NoPacks() and string.find(NoPacks().text, "No usable voice packs", 1, true) ~= nil, true)
+Expect("with no voice pack, a dialog says so", NoPacks() and string.find(NoPacks(), "No usable voice packs", 1, true) ~= nil, true)
 Login({})
 SetCVar("InputDeviceInterfaceStyle", "1")
 VO = stub.LoadQuests(QUESTS, SPOKEN)
