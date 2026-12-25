@@ -1,7 +1,6 @@
 # Games
 
-Design, 2026-12-25. Steps 1 to 3 are built on the site; the pipelines' part of step 2 and the rest
-are planned.
+Design, 2026-12-25. Steps 1 to 4 are built on the site; the rest is planned.
 
 ## Why
 
@@ -55,9 +54,21 @@ contribution. A migration that changes one game's table changes the other's too,
 | --- | --- |
 | `/{team}/{lang}/...` | the team's |
 | an address with no team | Classic |
-| an upload at `/contribute` | the client build in it (`gameOfClient`) |
+| an upload at `/contribute` | the client build in it (`gameOfBuild`), so one file can hold both games' lines |
+| a game text cache at `/contribute` | the one its sender picks, since a cache holds no version |
 | a report link from the addon | the pack's team, else `?game=retail`, which only Spoken on Retail sends |
+| an action on a contribution or a report | the game of the acting team; a row of the other game answers 404 |
 | the API | the game of the team its token acts as |
+
+A report link with `?game=retail` shows the language's first Retail team's text and takes to anyone,
+as an address with no team shows the core team's.
+
+English read beside another language is read in that language's game: English's own readers may be in
+the other one (`corpus(lang, game)`, `gameCatalogue(game, lang)`).
+
+In the tables both games share, a row's game is its team's, and a row with no team is Classic's
+(`teamGameSql`). So only Classic has ignores for every language or for a whole one; a Retail team's
+ignores are its own.
 
 There is no `/retail` prefix: a team's slug is unique, so it would repeat what the slug says and
 could contradict it.
