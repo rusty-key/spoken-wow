@@ -52,6 +52,7 @@ import {
 import { keepClassWords } from "@/lib/contributions/class-words";
 import { sightingFrom, type Sighting } from "@/lib/contributions/sighting";
 import { submissionFrom } from "@/lib/contributions/submission";
+import { DEFAULT_GAME } from "@/lib/game";
 import { recordSightings, uploaderOf } from "@/lib/quests/sightings";
 import { recordObservedNames } from "@/lib/names/observed";
 import type { Submission } from "@/lib/contributions/contributions";
@@ -153,7 +154,7 @@ export async function POST(request: Request) {
   if (installId) await recordMissingAudio(installId, hits);
   if (sightings.length > 0) {
     const uploader = uploaderOf({ userId: identity.userId, installId });
-    await Promise.all([recordSightings(sightings, uploader), recordObservedNames(sightings, uploader)]);
+    await Promise.all([recordSightings(DEFAULT_GAME, sightings, uploader), recordObservedNames(sightings, uploader)]);
   }
 
   await recordContributionHit(ip, installId);

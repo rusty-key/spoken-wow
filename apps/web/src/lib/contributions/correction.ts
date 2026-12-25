@@ -38,6 +38,7 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 import { recordActivity } from "@/lib/activity/store";
 import { BookConflict, BookMissing, saveBookText } from "@/lib/readables/text";
 import { db } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { withTextTeam } from "@/lib/teams/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender, playerTokenCounts } from "@/lib/player-words";
@@ -275,7 +276,7 @@ async function markAccepted(
 ): Promise<CorrectionOutcome> {
   const { id } = contribution;
   return withTextTeam(lang, async (client, team) => {
-    await suggestBody(client, contribution);
+    await suggestBody(DEFAULT_GAME, client, contribution);
     const updated = await client.query<Contribution>(
       `update "contribution"
           set "status" = 'accepted', "resolvedBy" = $2, "updatedAt" = now()
@@ -365,7 +366,7 @@ async function correctEnglish(
       message: "This line has a side for each player gender, and the correction is one player's words. Edit it in the explorer.",
     };
   }
-  await writeEnglishOriginal(rows, variant, text, userId, {
+  await writeEnglishOriginal(DEFAULT_GAME, rows, variant, text, userId, {
     originalText: template,
     contributionId,
     note: correctionNote(contributionId),

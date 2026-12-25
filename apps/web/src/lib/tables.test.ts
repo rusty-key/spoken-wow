@@ -14,7 +14,6 @@ const SRC = path.resolve(__dirname, "..");
  * once its queries take a game; none may join.
  */
 const UNSCOPED = [
-  "app/api/quests/lines/ignore/route.ts",
   "lib/bosses/catalogue.ts",
   "lib/bosses/story.ts",
   "lib/broadcast/relink.ts",
@@ -29,25 +28,16 @@ const UNSCOPED = [
   "lib/contributions/missing-audio.ts",
   "lib/contributions/readers.ts",
   "lib/contributions/store.ts",
-  "lib/lines/delete.ts",
   "lib/names/observed.ts",
   "lib/names/speakers.ts",
   "lib/names/store.ts",
-  "lib/npc/store.ts",
-  "lib/npc/suggestions.ts",
   "lib/places/catalogue.ts",
   "lib/places/lore.ts",
-  "lib/quests/levels.ts",
-  "lib/quests/moment-rewrite.ts",
-  "lib/quests/sightings.ts",
-  "lib/quests/speakers.ts",
-  "lib/quests/text.ts",
   "lib/readables/catalogue.ts",
   "lib/readables/text.ts",
   "lib/releases/pending.ts",
   "lib/reports/contribute.ts",
   "lib/stamp.ts",
-  "lib/takes/pieces.ts",
   "lib/text-api/batches.ts",
   "lib/text-api/bosses.ts",
   "lib/text-api/catalogue-page.ts",
@@ -55,7 +45,6 @@ const UNSCOPED = [
   "lib/text-api/quests.ts",
   "lib/text-api/readables.ts",
   "lib/text-api/testing.ts",
-  "lib/voices/types-store.ts",
 ];
 
 const NAMED = new RegExp(`\\b(?:from|join|into|update)\\s+"(?:${GAME_TABLES.join("|")})"`, "i");

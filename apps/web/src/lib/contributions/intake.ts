@@ -9,6 +9,7 @@ import { lineStates, type LineState } from "@/lib/contributions/known";
 import { recordReaders } from "@/lib/contributions/readers";
 import { createContribution } from "@/lib/contributions/store";
 import type { Submission } from "@/lib/contributions/contributions";
+import { DEFAULT_GAME } from "@/lib/game";
 import { isLang, type Lang } from "@/lib/lang";
 import { type Observed, observedFrom, resolveNpc } from "@/lib/npc/resolve";
 
@@ -72,7 +73,7 @@ export function speakersOf(submissions: readonly Submission[]) {
 export async function resolveSpeakers(speakers: ReturnType<typeof speakersOf>): Promise<void> {
   for (const { observed, lang } of speakers) {
     try {
-      await resolveNpc(observed, lang);
+      await resolveNpc(DEFAULT_GAME, observed, lang);
     } catch (error) {
       // The text is what is worth keeping, and an unresolved NPC is a row a moderator can fix.
       console.error("contribution stored but npc resolution failed", error);

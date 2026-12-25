@@ -45,7 +45,7 @@ beforeAll(async () => {
      on conflict ("id") do nothing`,
     [ACCEPTER, `${ACCEPTER}@example.invalid`],
   );
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature",
     npcId,
     npcName: "Test Speaker",

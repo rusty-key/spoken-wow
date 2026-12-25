@@ -24,6 +24,7 @@ import { envelopesFromSavedVariables } from "@/lib/contributions/saved-variables
 import type { Submission } from "@/lib/contributions/contributions";
 import { fillContributionNpcs } from "@/lib/contributions/store";
 import { submissionFrom } from "@/lib/contributions/submission";
+import { DEFAULT_GAME } from "@/lib/game";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 
 if (!process.env.DATABASE_URL) {
@@ -120,7 +121,7 @@ if (!dryRun) {
   let done = 0;
   for (const observed of observations.values()) {
     try {
-      await resolveNpc(observed);
+      await resolveNpc(DEFAULT_GAME, observed, null);
       tally.resolved += 1;
     } catch (error) {
       tally.resolveFailed += 1;

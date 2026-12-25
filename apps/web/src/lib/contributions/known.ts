@@ -28,6 +28,7 @@
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { raceOfModel } from "@/lib/npc/models";
 import { bodyName, isSex, SEX_GENDER } from "@/lib/npc/npc";
@@ -197,18 +198,18 @@ async function voicedBodies(npcIds: number[]): Promise<Map<number, VoicedBodies>
   const { rows } = await db().query<{ npcId: number; race: string; gender: "male" | "female"; sex: number }>(
     `select x."npcId", x."race", x."gender", x."sex"::int as "sex"
        from "npc_body" x
-      where x."npcKind" = 'creature' and x."npcId" = any($1::int[]) and ${splitBody("x")}
+      where x."npcKind" = 'creature' and x."npcId" = any($1::int[]) and ${splitBody(DEFAULT_GAME, "x")}
      union all
      select n."npcId", n."race", n."gender", case n."gender" when 'male' then 2 else 3 end
        from "npc" n
       where n."npcKind" = 'creature' and n."npcId" = any($1::int[]) and n."gender" in ('male', 'female')
         and n."race" is not null and n."provenance" <> 'none'
         and not exists (select 1 from "npc_body" x
-                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody("x")})
+                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody(DEFAULT_GAME, "x")})
      union all
      select s."npcId", s."race", case s."sex" when 2 then 'male' else 'female' end, s."sex"::int
        from "npc_body_suggestion" s
-      where s."npcKind" = 'creature' and s."npcId" = any($1::int[]) and ${suggestionStands("s")}`,
+      where s."npcKind" = 'creature' and s."npcId" = any($1::int[]) and ${suggestionStands(DEFAULT_GAME, "s")}`,
     [npcIds],
   );
   const voiced = new Map<number, VoicedBodies>();

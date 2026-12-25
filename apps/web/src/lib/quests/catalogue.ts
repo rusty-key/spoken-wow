@@ -151,7 +151,7 @@ function speakersBy(game: Game, key: string, where = ""): string {
     left join ${tableOf(game, "npc")} n
       on n."npcKind" = r."npcType" and n."npcId" = r."npcId"
     left join ${tableOf(game, "npc_body")} x
-      on x."npcKind" = r."npcType" and x."npcId" = r."npcId" and ${splitBody("x", tableOf(game, "npc_body"))}
+      on x."npcKind" = r."npcType" and x."npcId" = r."npcId" and ${splitBody(game, "x")}
    where case when r."hasEnglish" then r."lang" = '${BASE_LANG}' and r."lineId" = r."firstLine" else r."nth" = 1 end
 )`;
 }

@@ -41,6 +41,7 @@ import {
   type NpcRowKind,
   type NpcResolution,
 } from "@/lib/npc/store";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import type { CorpusLine } from "@/lib/corpus";
 import { isGeneratable, mintBookId, mintPageId } from "@/lib/readables/tools";
@@ -126,7 +127,7 @@ async function resolutionsFor(contributions: readonly Contribution[]): Promise<R
     if (observed.npcKind) keys.push({ npcKind: observed.npcKind, npcId: observed.npcId });
     else ids.push(observed.npcId);
   }
-  const [byKey, byId] = await Promise.all([getResolutions(keys), getResolutionsById([...new Set(ids)])]);
+  const [byKey, byId] = await Promise.all([getResolutions(DEFAULT_GAME, keys), getResolutionsById(DEFAULT_GAME, [...new Set(ids)])]);
   return { byKey, byId };
 }
 
@@ -143,11 +144,11 @@ async function resolvedSpeaker(
   if (observed.npcKind) {
     resolution = resolutions
       ? resolutions.byKey.get(resolutionKey(observed.npcKind, observed.npcId))
-      : await getResolution(observed.npcKind, observed.npcId);
+      : await getResolution(DEFAULT_GAME, observed.npcKind, observed.npcId);
   } else {
     const rows = resolutions
       ? resolutions.byId.get(observed.npcId)
-      : (await getResolutionsById([observed.npcId])).get(observed.npcId);
+      : (await getResolutionsById(DEFAULT_GAME, [observed.npcId])).get(observed.npcId);
     const lookup = idOnlyResolution(rows);
     if (lookup.conflict.length) return "conflict";
     resolution = lookup.resolution;
@@ -474,7 +475,7 @@ async function addSpeakerOnce(
     `select 1 from "quest_line_speaker" where "lineId" = $1 and "npcType" = $2 and "npcId" = $3`,
     [lineId, speaker.npcType, speaker.npcId],
   );
-  if (!rowCount) await insertSpeaker(client, { lineId, variant, lang, speaker, contributionId });
+  if (!rowCount) await insertSpeaker(DEFAULT_GAME, client, { lineId, variant, lang, speaker, contributionId });
 }
 
 /** The structure a language's row for a moment takes: the id, file and player gender. */
@@ -582,7 +583,7 @@ async function acceptQuestMoment(
   // moment, and only one of them may find it missing.
   await lockLine(client, identity.lineId);
   const taken = await momentTaken(client, lang, identity.lineId);
-  const speakers = await momentSpeakers(client, identity.lineId);
+  const speakers = await momentSpeakers(DEFAULT_GAME, client, identity.lineId);
   const spoken = momentSpeaks(speakers, contribution);
   if (taken && spoken !== "others") return null;
 
@@ -597,12 +598,12 @@ async function acceptQuestMoment(
     for (const row of await ownRows(client, identity, text, lang)) {
       await insertLine(client, contribution.id, userId, row, text, lang);
       if (speaker && spoken === "nobody") {
-        await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
+        await insertSpeaker(DEFAULT_GAME, client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
     }
   }
   if (speaker && spoken === "others") {
-    await addToMoment(client, identity.lineId, speaker, { contributionId: contribution.id }, speakers);
+    await addToMoment(DEFAULT_GAME, client, identity.lineId, speaker, { contributionId: contribution.id }, speakers);
   }
   await nameAsShown(client, contribution, userId);
   return null;
@@ -652,7 +653,7 @@ export async function writeWording(
     };
     for (const row of await ownRows(client, wording, text, lang)) {
       await insertLine(client, contribution.id, userId, row, text, lang);
-      await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker: found.speaker, contributionId: contribution.id });
+      await insertSpeaker(DEFAULT_GAME, client, { lineId: row.lineId, variant: 0, lang, speaker: found.speaker, contributionId: contribution.id });
     }
     return { ok: true as const, lineId: wording.lineId };
   });
@@ -1117,7 +1118,7 @@ export async function resolveContribution(
       }
     }
 
-    if (status === "accepted") await suggestBody(client, contribution);
+    if (status === "accepted") await suggestBody(DEFAULT_GAME, client, contribution);
 
     const updated = await client.query<Contribution>(
       `update "contribution"
@@ -1194,7 +1195,7 @@ async function acceptGossip(
         { ...prepared.identity, playerGender: null, originalText: prepared.text },
         prepared.text, BASE_LANG,
       );
-      await insertSpeaker(client, {
+      await insertSpeaker(DEFAULT_GAME, client, {
         lineId: prepared.identity.lineId, variant: 0, lang: BASE_LANG, speaker: prepared.speaker, contributionId: contribution.id,
       });
     }
@@ -1242,7 +1243,7 @@ async function acceptTranslatedGossip(
     if (!(await momentTaken(client, lang, identity.lineId))) {
       for (const row of await ownRows(client, identity, text, lang)) {
         await insertLine(client, contribution.id, userId, row, text, lang);
-        if (plan.kind === "line") await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
+        if (plan.kind === "line") await insertSpeaker(DEFAULT_GAME, client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
     }
     if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(client, contribution.id, lineId, 0, speaker);
