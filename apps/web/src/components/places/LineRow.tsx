@@ -199,7 +199,7 @@ export function LineRow<L extends ExplorerLine>({
                   {line.override.text}
                 </span>
               )}
-              {line.override?.drifted && canOverride && (
+              {line.override?.drifted && canOverride && section.source !== "quests" && (
                 <TextOverrideDrift
                   source={section.source}
                   lineId={line.id}

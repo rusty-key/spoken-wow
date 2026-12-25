@@ -13,6 +13,7 @@
  * A voice actor team's packs ship its recordings instead, the newest of each file not deleted, so
  * its counts read those: deleting the newest puts the one before it back.
  */
+import { barkLineIdSql, barkTypeSql } from "@/lib/contributions/naming";
 import "server-only";
 
 import type { Game } from "@/lib/game";
@@ -33,9 +34,16 @@ const LISTED = 200;
  * text row yet yields nulls and shows by its id. Gossip has no quest, so it is titled as gossip.
  */
 const textSql = (game: Game): Record<ReleaseSection, string> => ({
-  quests: `select coalesce(l."questTitle", case when l."lineId" like 'g:%' then 'Gossip' end) as "title", l."text"
-             from ${tableOf(game, "quest_line")} l
-            where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" order by l."variant" limit 1`,
+  // A bark (n:{gameFile}:{type}) has no quest_line row; it is titled by its type and kind.
+  quests: `(select coalesce(l."questTitle", case when l."lineId" like 'g:%' then 'Gossip' end) as "title", l."text"
+              from ${tableOf(game, "quest_line")} l
+             where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" order by l."variant" limit 1)
+            union all
+            (select ${barkTypeSql("b")} || ' ' || b."kind", b."text"
+               from "npc_bark" b
+              where c."lineId" like 'n:%' and b."lang" = $2 and b."isCurrent"
+                and c."lineId" = ${barkLineIdSql("b")})
+            limit 1`,
   places: `select l."name" as "title", coalesce(l."full", l."short") as "text" from ${tableOf(game, "lore_line")} l
             where l."lineId" = c."lineId" and l."lang" = $2 and l."isCurrent" limit 1`,
   readables: `select l."title", l."text" from ${tableOf(game, "book_line")} l

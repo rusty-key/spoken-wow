@@ -84,7 +84,7 @@ export function filterParams(filters: LineFilters): URLSearchParams {
 // Every closed set is validated against its constant rather than trusted, so a
 // hand-edited URL produces "no filter" instead of a filter nothing can match -- which
 // would look like an empty result set and read as missing data.
-function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
+export function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
 }
 

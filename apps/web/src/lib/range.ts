@@ -7,7 +7,7 @@
  */
 
 /** A quests file as the addon names it: {quests,gossip,followup}/<name>.mp3, nothing else. */
-const SAFE_PATH = /^(quests|gossip|followup)\/[^/\\]+\.mp3$/;
+const SAFE_PATH = /^(quests|gossip|followup|barks)\/[^/\\]+\.mp3$/;
 
 export function isSafeAudioPath(rel: string): boolean {
   return SAFE_PATH.test(rel) && !rel.includes("..");

@@ -10,6 +10,7 @@
 import "server-only";
 
 import { fileIndex } from "@/lib/audio";
+import { isBarkFile } from "@/lib/barks/catalogue";
 import { addressableFiles as readablesFiles } from "@/lib/readables/audio";
 
 import { addressableFiles as placesFiles } from "@/lib/places/audio";
@@ -24,6 +25,9 @@ import { gameOf } from "@/lib/teams/store";
  * one, and its catalogue is the cheaper of the two to keep current.
  */
 export async function isAddressableFile(source: Source, file: string, lang: Lang = BASE_LANG): Promise<boolean> {
+  if (source === "quests" && file.startsWith("barks/")) {
+    return isBarkFile(lang, file);
+  }
   const game = await gameOf(lang);
   if (source === "quests") {
     return (await fileIndex(BASE_LANG, game)).has(file) || (lang !== BASE_LANG && (await fileIndex(lang)).has(file));
