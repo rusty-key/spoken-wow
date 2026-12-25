@@ -6,6 +6,9 @@ RETAIL = "retail"
 
 SCHEMAS = {"classic": "public", "retail": "retail"}
 
+#: The `## Interface:` line of each game's packs.
+INTERFACES = {"classic": "11509, 20506, 16001", "retail": "120105, 120107"}
+
 
 class Tables:
     """One game's tables, quoted for SQL: `Tables("retail").quest_line` is `"retail"."quest_line"`.

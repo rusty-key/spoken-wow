@@ -65,6 +65,12 @@ test("rewriteToc sets the pack's lines and leaves the rest", () => {
   assert.match(out, /^## X-SpokenPlaces-Language: frFR$/m);
 });
 
+test("a Retail pack names Retail's clients in place of Classic's", () => {
+  const out = rewriteToc(TOC, { folder: "F", title: "T", version: "2.0.0", lang: "frFR", tocPrefix: null, game: "retail" });
+  assert.match(out, /^## Interface: 120105, 120107$/m);
+  assert.doesNotMatch(out, /11509/);
+});
+
 test("rewriteToc refuses a .toc missing a line it must set", () => {
   assert.throws(() => rewriteToc("## Title: x\n", { folder: "F", title: "T", version: "1", lang: "frFR", tocPrefix: null }), /IconTexture/);
 });
