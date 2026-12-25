@@ -6,6 +6,7 @@
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { closeDb, db } from "@/lib/db";
+import { listBodySuggestions } from "@/lib/npc/suggestions";
 
 import { confirmedSightings, offeredZones, recordSightings, uploaderOf, VOUCHERS } from "./sightings";
 
@@ -57,12 +58,31 @@ describe("sightings", () => {
 });
 
 describe("an NPC met with its body", () => {
-  it("becomes a client npc row, and never over one that exists", async () => {
+  const suggested = async () =>
+    (await db().query(`select "race", "sex"::int as "sex", "status" from "npc_body_suggestion" where "npcId" = $1 order by "id"`, [thork])).rows;
+  const answer = async () =>
+    (await db().query(`select "race", "gender", "provenance" from "npc" where "npcId" = $1`, [thork])).rows;
+
+  it("has the body suggested, and no answer until someone decides", async () => {
     await recordSightings([sighting(thork, [1411], { race: "orc", gender: "female" })], "a");
-    await db().query(`update "npc" set "provenance" = 'moderator', "flavor" = 'shaman' where "npcId" = $1`, [thork]);
+    await recordSightings([sighting(thork, [1411], { race: "orc", gender: "female" })], "b");
+    expect(await answer()).toEqual([{ race: null, gender: null, provenance: "client" }]);
+    expect(await suggested()).toEqual([{ race: "orc", sex: 3, status: "new" }]);
+    expect((await listBodySuggestions()).filter((row) => row.npcId === thork)).toMatchObject([
+      { race: "orc", gender: "female", current: { race: null, gender: null, flavor: null }, evidence: [] },
+    ]);
+  });
+
+  it("suggests nothing for an NPC that has a body, nor a body Spoken has no type for", async () => {
+    await recordSightings([sighting(thork, [1411], { race: "notarace", gender: "male" })], "a");
+    expect(await answer()).toEqual([]);
+    await db().query(
+      `insert into "npc" ("npcKind", "npcId", "race", "gender", "provenance") values ('creature', $1, 'orc', 'female', 'moderator')`,
+      [thork],
+    );
     await recordSightings([sighting(thork, [1411], { race: "troll", gender: "male" })], "b");
-    const { rows } = await db().query(`select "race", "gender", "flavor", "provenance" from "npc" where "npcId" = $1`, [thork]);
-    expect(rows).toEqual([{ race: "orc", gender: "female", flavor: "shaman", provenance: "moderator" }]);
+    expect(await answer()).toEqual([{ race: "orc", gender: "female", provenance: "moderator" }]);
+    expect(await suggested()).toEqual([]);
   });
 });
 

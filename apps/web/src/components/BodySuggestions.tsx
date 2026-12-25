@@ -113,9 +113,11 @@ function Row({
                 onChange={setFlavor}
               />
             ) : null}
-            <button type="button" className="bs-btn" disabled={busy} title={t.addTitle} onClick={() => void decide("add")}>
-              {t.add}
-            </button>
+            {row.current.race ? (
+              <button type="button" className="bs-btn" disabled={busy} title={t.addTitle} onClick={() => void decide("add")}>
+                {t.add}
+              </button>
+            ) : null}
             {row.bodies.length === 0 ? (
               <button type="button" className="bs-btn" disabled={busy} title={t.replaceTitle} onClick={() => void decide("replace")}>
                 {t.replace}
