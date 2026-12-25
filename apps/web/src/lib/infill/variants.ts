@@ -412,10 +412,7 @@ export async function madeVariant(id: string): Promise<{ file: string; takeVersi
 
 const HEARD = /^\d{1,15}(,\d{1,15}){0,9}$/;
 
-/**
- * What a report keeps of the variants its player heard in `file`: their ids, and who they are said
- * for ("orc warrior"). Null when `ids` names none of that file's. Any team's, as any team's pack played.
- */
+/** Null when `ids` names none of `file`'s variants. Any team's, as any team's pack may have played. */
 export async function heardVariants(file: string, ids: unknown): Promise<HeardVariants | null> {
   if (typeof ids !== "string" || !HEARD.test(ids)) return null;
   const rows = await queryIn<Reader & { id: string }>(
