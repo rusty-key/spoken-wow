@@ -391,6 +391,28 @@ Spoken:StopAll()
 CloseAll()
 stub.Advance(15)
 
+-- The game greets each time the selected NPC is clicked, not only as it is selected.
+local function ClickWorld(button)
+    for _, hook in ipairs(WorldFrame.hooks.OnMouseDown or {}) do hook(WorldFrame, button) end
+end
+world.npcFriendly = true
+_G.CheckInteractDistance = function() return true end
+stub.FireEvent("PLAYER_TARGET_CHANGED")
+stub.Advance(2)
+Reset()
+ClickWorld("LeftButton")
+stub.Advance(0.1)
+Expect("clicking the NPC already selected greets again", Bark("n1-orc-v1"), true)
+stub.Advance(2)
+Reset()
+world.mouseoverGUID = "Creature-0-0-0-0-9999-0"
+ClickWorld("LeftButton")
+stub.Advance(0.1)
+Expect("...and a click on another NPC greets only once it is selected", Bark("n"), false)
+world.mouseoverGUID = nil
+world.npcFriendly = false
+stub.Advance(15)
+
 local pack = VO.DataModules:GetModule("TestPack")
 -- A change of voice language gives the old pack's clips back by the next NPC.
 pack.METADATA.Language = "deDE"

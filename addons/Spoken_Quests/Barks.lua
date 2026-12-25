@@ -318,6 +318,23 @@ local function Selected()
     Approach(guid, false, "target")
 end
 
+--- A click in the world. Clicking the NPC already selected changes no target, and the game greets
+--- on it all the same.
+local function Clicked()
+    local guid = NotSecret(UnitGUID("mouseover"))
+    if not guid or guid ~= NotSecret(UnitGUID("target")) then
+        return
+    end
+    -- After Spoken's own handler for the click, which may silence the greeting ahead of a window
+    -- it will read: the window then counts the visit, as an unheard greeting.
+    Addon:ScheduleTimer(function()
+        if not GreetingFirst:IsOn() and Spoken.IsMutingGameDialogueAhead and Spoken:IsMutingGameDialogueAhead() then
+            return
+        end
+        Selected()
+    end, 0)
+end
+
 local function AnyWindowShown()
     for _, name in ipairs(WINDOWS) do
         local frame = _G[name]
@@ -376,6 +393,7 @@ function Barks:Setup()
     for _, event in ipairs(OPEN_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     for _, event in ipairs(CLOSE_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
     pcall(frame.RegisterEvent, frame, "PLAYER_TARGET_CHANGED")
+    WorldFrame:HookScript("OnMouseDown", Clicked)
     frame:SetScript("OnEvent", function(_, event)
         -- No event tells of a change of voice language; the next NPC brings the mutes in line.
         if Barks:Active() ~= applied then
