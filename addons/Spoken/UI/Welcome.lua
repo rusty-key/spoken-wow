@@ -110,9 +110,9 @@ local function MarkAsked(id)
     Addon.db.global.SuggestedOptions[id] = true
 end
 
--- The window's shell, in `owner`: the frame named `name`, closing on Escape and running `onHide` as it
--- closes, and the settings-page layout scrolling inside it. A window is put on screen with Resize.
-local function Shell(owner, name, onHide)
+-- A window in the settings' frame, named `name`: dragged, closing on Escape and running `onHide`
+-- as it closes.
+local function Dialog(owner, name, width, onHide)
     local frame = Window(name)
     owner.frame = frame
     Ellesmere:When(function(skin)
@@ -120,7 +120,7 @@ local function Shell(owner, name, onHide)
         local close = frame.ClosePanelButton or frame.CloseButton
         if type(close) == "table" then skin.CloseButton(close) end
     end)
-    frame:SetWidth(WIDTH)
+    frame:SetWidth(width)
     frame:SetPoint("CENTER", 0, 40)
     frame:SetFrameStrata("DIALOG")
     frame:SetClampedToScreen(true)
@@ -139,6 +139,13 @@ local function Shell(owner, name, onHide)
     for _, each in ipairs(UISpecialFrames) do listed = listed or each == name end
     if not listed then table.insert(UISpecialFrames, name) end
     frame:Hide()
+    return frame
+end
+
+-- The window's shell, in `owner`: the frame named `name`, closing on Escape and running `onHide` as it
+-- closes, and the settings-page layout scrolling inside it. A window is put on screen with Resize.
+local function Shell(owner, name, onHide)
+    local frame = Dialog(owner, name, WIDTH, onHide)
 
     -- The footer's widgets sit on `page`, a few levels above the window: a section's box is drawn a
     -- level under what it is laid out on, so drawn straight on the window it would land behind the
@@ -407,32 +414,50 @@ function OptionOffer:AskPending()
     end
 end
 
+-- One question and its two answers, sized to them: the welcome window's page would be mostly empty.
+local ASK_WIDTH, ASK_PAD, ASK_TOP, ASK_GAP, ASK_ABOVE_BUTTONS, ASK_BOTTOM = 420, 28, 26, 12, 22, 22
+
+local function AskText(frame, font, text, fallback)
+    local line = frame:CreateFontString(nil, "OVERLAY", font)
+    line:SetWidth(ASK_WIDTH - ASK_PAD * 2)
+    line:SetJustifyH("CENTER")
+    line:SetText(text)
+    return line, math.max(line.GetStringHeight and line:GetStringHeight() or 0, fallback)
+end
+
 function OptionOffer:Show(id)
     local offer = self.byId[id]
     MarkAsked(id)
     -- Built afresh for each offer; Escape finds the newest by the name they share.
-    local frame, page, layout = Shell(self, "SpokenOptionOffer", function() self:Gather(OPTION_RETRY) end)
-    layout:Intro([[Interface\AddOns\Spoken\icon.tga]], offer.title, offer.text)
-    local accept = Footer(self, 0)
-    accept:SetText(offer.accept)
-    accept:SetScript("OnClick", function()
+    local frame = Dialog(self, "SpokenOptionOffer", ASK_WIDTH, function() self:Gather(OPTION_RETRY) end)
+
+    local title, titleHeight = AskText(frame, "GameFontNormalLarge", offer.title, 18)
+    title:SetPoint("TOP", frame, "TOP", 0, -(BAR + ASK_TOP))
+    local text, textHeight = AskText(frame, "GameFontHighlight", offer.text, 42)
+    text:SetPoint("TOP", title, "BOTTOM", 0, -ASK_GAP)
+    if text.SetSpacing then text:SetSpacing(3) end
+
+    local accept = Button(frame, offer.accept, function()
         offer.set(true)
         Options:UpdateRows()
         frame:Hide()
     end)
-    local decline = Button(page, offer.decline, function() frame:Hide() end)
-    decline:SetPoint("RIGHT", accept, "LEFT", -10, 0)
+    local decline = Button(frame, offer.decline, function() frame:Hide() end)
+    -- Both as wide as the longer label needs, so neither answer looks like the afterthought.
+    local width = BUTTON_WIDTH
     for _, button in ipairs({ accept, decline }) do
         Layout.FitButton(button)
-        button:SetWidth(math.max(BUTTON_WIDTH, button:GetWidth()))
+        width = math.max(width, button:GetWidth())
     end
+    accept:SetWidth(width)
+    decline:SetWidth(width)
+    accept:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 4, ASK_BOTTOM)
+    decline:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -4, ASK_BOTTOM)
     self.accept, self.decline = accept, decline
-    self:Resize()
-    layout:Refresh()
+
+    frame:SetHeight(BAR + ASK_TOP + titleHeight + ASK_GAP + textHeight + ASK_ABOVE_BUTTONS + BUTTON_HEIGHT + ASK_BOTTOM)
     frame:Show()
 end
-
-function OptionOffer:Resize() Resize(self) end
 
 -- What an offer is about can arrive with the packs, after the addon that offers it.
 Callbacks:Register("VOICE_PACKS_LOADED", function()

@@ -46,6 +46,9 @@ PacksLoaded()
 Expect("once available, it is offered", Shown(), true)
 Expect("...and marked asked", Asked(), true)
 Expect("a long label widens its button", Offer.accept:GetWidth() >= Offer.accept:GetTextWidth() + 20, true)
+-- A yes-or-no question, not a page: no wider or taller than what it holds.
+Expect("the window is sized to a question, not to the welcome window",
+    Offer.frame:GetWidth() <= 480 and Offer.frame:GetHeight() <= 220, true)
 Click(Offer.accept)
 Expect("accepting turns it on", on, true)
 Expect("...and closes the window", Shown(), false)
