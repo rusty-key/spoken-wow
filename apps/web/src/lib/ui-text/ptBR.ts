@@ -3275,7 +3275,7 @@ const ptBR: Dictionary = {
     followed: "Seu e-mail está confirmado. Avisaremos quando as vozes mudarem.",
     followFailed: "Esse link de confirmação não é mais válido. Peça um novo abaixo.",
     offer: {
-      title: "Ofereça sua própria voz",
+      title: "Envie uma voz que você criou",
       lede: "Criou uma voz que combina mais com um personagem do que a nossa? Envie uma amostra. Os responsáveis por este idioma ouvem todas.",
       start: "Enviar uma voz",
       signIn: "Entre para enviar uma voz",

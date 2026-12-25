@@ -27,6 +27,7 @@ export const S_EN = {
   },
   banners: {
     listen: 'Share feedback on new voices:',
+    offer: '. Made a better one? Send it to us:',
     offline: "Can't reach GitHub. Showing the last list.",
     updateReady: (v: string) => `Update ready: restart to use ${v}`,
     updating: (pct: number) => `Downloading a manager update: ${pct}%`,

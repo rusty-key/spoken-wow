@@ -3278,7 +3278,7 @@ const deDE: Dictionary = {
     followed: "Deine E-Mail-Adresse ist bestätigt. Wir melden uns, wenn sich Stimmen ändern.",
     followFailed: "Dieser Bestätigungslink ist nicht mehr gültig. Fordere unten einen neuen an.",
     offer: {
-      title: "Eigene Stimme vorschlagen",
+      title: "Eigene Stimme einsenden",
       lede: "Hast du eine Stimme gestaltet, die besser zu einem Charakter passt als unsere? Schick uns eine Hörprobe. Die Betreuer dieser Sprache hören sich jede an.",
       start: "Stimme senden",
       signIn: "Melde dich an, um eine Stimme zu senden",
