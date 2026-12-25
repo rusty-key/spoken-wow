@@ -1110,10 +1110,10 @@ function Spoken:NewCharacterStartProfile()
     return Addon.newCharacterProfile
 end
 
---- AceDB-3.0's New for a feature addon's settings, keeping the character under its realm where the
---- client had none yet as AceDB loaded. Same arguments, same database.
+--- AceDB-3.0's New for a feature addon's settings, keeping the character under its full name
+--- where the client did not know it yet as AceDB loaded. Same arguments, same database.
 function Spoken:NewSettingsDB(name, defaults, defaultProfile)
-    return Addon:NewSettingsDB(name, defaults, defaultProfile)
+    return (Addon:NewSettingsDB(name, defaults, defaultProfile))
 end
 
 --- Whether Spoken's page and minimap menu open Azeroth's Compendium and hold its Unlock switches,

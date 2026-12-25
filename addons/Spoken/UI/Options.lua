@@ -1560,7 +1560,8 @@ function Options:AddProfiles(layout)
             layout:Refresh()
         end, nil, Pick)
     local function NewProfile(name)
-        if name and name ~= "" then
+        -- AceDB raises an error on a name that is blank or over 50 characters.
+        if name and name:find("%S") then
             Options:SetProfile(name)
             if Options.profileLayout then Options.profileLayout:Refresh() end
         end
@@ -1568,7 +1569,7 @@ function Options:AddProfiles(layout)
     if StaticPopupDialogs and StaticPopup_Show then
         StaticPopupDialogs.SPOKEN_NEW_PROFILE = StaticPopupDialogs.SPOKEN_NEW_PROFILE or {
             text = L.OPT_PROFILE_NEW_PROMPT, button1 = _G.ACCEPT or "Accept", button2 = L.CANCEL,
-            hasEditBox = true, timeout = 0, whileDead = true, hideOnEscape = true,
+            hasEditBox = true, maxLetters = 50, timeout = 0, whileDead = true, hideOnEscape = true,
             OnAccept = function(popup)
                 local box = popup and (popup.editBox or popup.EditBox)
                 if not box and StaticPopup_Visible then

@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **On WoW Forever, each character keeps its own settings,** whichever other addons are on and whoever
+  shares its first name. *([rusty-key](https://github.com/rusty-key))*
 - **Choose how often Places reads each place,** from only when discovered to once a day, with Read Each
   Place under Places, When to Read.
   *([rusty-key](https://github.com/rusty-key))*
