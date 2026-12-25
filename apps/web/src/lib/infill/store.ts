@@ -14,6 +14,7 @@ import { queryAs, readAs } from "@/lib/teams/store";
 import { fishCost } from "@/lib/voices/fish";
 
 import type { InfillClip, InfillFilter, InfillLine, InfillPage } from "./types";
+import { filesWith, variantsOf } from "./variants";
 import { kindsIn, placeholdersOf, wordsOf, type Reader, type Span } from "./words";
 
 const PAGE_SIZE = 25;
@@ -59,30 +60,41 @@ type ClipRow = InfillClip & { file: string };
 
 const toClip = ({ file: _file, ...clip }: ClipRow): InfillClip => clip;
 
+/** The files a filter is about, or null for no filter. "untried" is every file not among them. */
+async function filesIn(state: InfillFilter["state"]): Promise<Set<string> | null> {
+  if (state === "any") return null;
+  if (state !== "tried" && state !== "untried") return filesWith(state);
+  const [clips, variants] = await Promise.all([
+    readAs<{ file: string }>(BASE_LANG, `select distinct "file" from "infill_clip" where "lang" = $1`, [BASE_LANG]),
+    filesWith(null),
+  ]);
+  return variants.union(new Set(clips.map((row) => row.file)));
+}
+
 export async function infillPage({ kind, state, q, page }: InfillFilter): Promise<InfillPage> {
   const [index, tried] = await Promise.all([
     fileIndex(BASE_LANG),
-    state === "any" ? [] : readAs<{ file: string }>(BASE_LANG, `select distinct "file" from "infill_clip" where "lang" = $1`, [BASE_LANG]),
+    filesIn(state),
   ]);
-  const withClips = new Set(tried.map((row) => row.file));
   const wanted = q.trim().toLowerCase();
   const found = [...index.values()].filter((line) => {
     const kinds = line.generatable ? kindsIn(line.originalText) : [];
     if (kind === "any" ? kinds.length === 0 : !kinds.includes(kind)) return false;
-    if (state !== "any" && withClips.has(audioRelPath(line)) !== (state === "tried")) return false;
+    if (tried && tried.has(audioRelPath(line)) !== (state !== "untried")) return false;
     return !wanted || [line.text, line.npcName, line.voice, line.questTitle, line.lineId].some((field) => field?.toLowerCase().includes(wanted));
   });
   const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
   const at = Math.min(Math.max(1, page), pages);
   const lines = found.slice((at - 1) * PAGE_SIZE, at * PAGE_SIZE);
   const files = lines.map(audioRelPath);
-  const [live, clips] = await Promise.all([
+  const [live, clips, variants] = await Promise.all([
     liveTakes(files),
     readAs<ClipRow>(
       BASE_LANG,
       `select ${CLIP_COLUMNS} from "infill_clip" where "lang" = $1 and "file" = any($2) order by "infill_clip"."id" desc`,
       [BASE_LANG, files],
     ),
+    variantsOf(files),
   ]);
   const takes = new Map(live.map((row) => [row.file, row]));
   return {
@@ -103,6 +115,7 @@ export async function infillPage({ kind, state, q, page }: InfillFilter): Promis
         take: take ? { version: take.version, timed: timesOf(text, take) !== null } : null,
         costUsd: fishCost(INFILL_MODEL, Buffer.byteLength(text) * (placeholders?.length ?? 1)),
         clips: clips.filter((clip) => clip.file === file).map(toClip),
+        variants: variants.get(file) ?? [],
       };
     }),
     total: found.length,

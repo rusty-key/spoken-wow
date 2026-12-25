@@ -7,7 +7,7 @@ import { storageRefusalResponse } from "@/lib/blobs/keep";
 import { requireInfill } from "@/lib/infill/guard";
 import { InfillError, makeClip } from "@/lib/infill/make";
 import { infillPage, infillTake } from "@/lib/infill/store";
-import type { InfillFilter } from "@/lib/infill/types";
+import { INFILL_STATES, type InfillFilter } from "@/lib/infill/types";
 import { CLASSES, kindsIn, RACES, type Span } from "@/lib/infill/words";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const filter: InfillFilter = {
     kind: oneOf(params.get("kind"), ["race", "class"] as const) ?? "any",
-    state: oneOf(params.get("state"), ["untried", "tried"] as const) ?? "any",
+    state: oneOf(params.get("state"), INFILL_STATES) ?? "any",
     q: (params.get("q") ?? "").slice(0, 200),
     page: Math.trunc(Number(params.get("page"))) || 1,
   };
