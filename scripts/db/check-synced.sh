@@ -45,7 +45,12 @@ fi
 echo "the local $section data and production's disagree:"
 echo "  local:      ${here:-(unreadable)}"
 echo "  production: $there"
-echo "Run 'make $section-sync' first, or continue and ship what is here."
+if [ "${here%% / npc *}" = "${there%% / npc *}" ]; then
+  # $section-sync leaves npc alone, so running it would bring this same message back.
+  echo "Only the creatures differ. Build from a fresh 'make web-db-pull' copy, or continue and ship what is here."
+else
+  echo "Run 'make $section-sync' first, or continue and ship what is here."
+fi
 [ "${SYNC_CHECK:-}" = warn ] && exit 0
 printf 'Continue anyway? [y/N] '
 read -r answer || answer=
