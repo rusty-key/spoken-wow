@@ -641,6 +641,13 @@ Discovery starts at 78000, Forever's own quests at 80000), which catches the Wow
 their Forever build. Gossip has no quest id, so gossip scraped from Wowhead's TBC pages still
 reads as Forever.
 
+**Every client a line is sent from is recorded** in `line_client` (migration 0180), under
+`q:{questId}` or a greeting's line id, whether or not the corpus already has the line
+(`lib/quests/record-line-clients.ts`). One quest can be in several clients, and no range of ids says which.
+No row means nobody has sent it from that client, not that the client lacks it. The Wowhead import
+counts as Era and Forever (`seeded`) until a player sends the quest from that client's version. The explorer's
+filter does not read this table yet.
+
 **Gossip is a source, not an explorer of its own.** The source filter takes several values,
 written `?source=accept,gossip`, so one view holds an NPC's greetings beside their quest text.
 A gossip row has no quest, and its Quest / broadcast cell shows the BroadcastText ids it speaks

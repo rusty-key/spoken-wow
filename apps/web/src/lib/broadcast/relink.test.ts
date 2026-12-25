@@ -19,6 +19,7 @@ const LINES = [HASH, BROADCAST, LOCALIZED];
 afterEach(async () => {
   await db().query(`delete from "gossip_merge" where "lineId" = any($1) or "mergedInto" = any($1)`, [LINES]);
   await db().query(`delete from "gossip_broadcast" where "lineId" = any($1)`, [LINES]);
+  await db().query(`delete from "line_client" where "subject" = any($1)`, [LINES]);
   await db().query(`delete from "broadcast_text" where "broadcastTextId" = $1`, [bt]);
   await db().query(`delete from "quest_line_speaker" where "lineId" = any($1)`, [LINES]);
   await db().query(`delete from "quest_line" where "lineId" = any($1)`, [LINES]);
@@ -111,6 +112,29 @@ describe("relinkGossip", () => {
     expect(merged).toEqual([{ mergedInto: BROADCAST }]);
 
     expect(await relinkGossip("classic", { lineIds: LINES })).toEqual({ linked: 0, merges: [] });
+  });
+
+  it("keeps every client either of two merged lines was sent from", async () => {
+    await line(BROADCAST, "enUS", "Welcome.");
+    await line(HASH, "enUS", "Welcome.");
+    await speaks(BROADCAST, bt);
+    await speaks(HASH, bt);
+    await db().query(
+      `insert into "line_client" ("subject", "version", "seeded")
+       values ($1, '2.5.6', false), ($1, '1.15.9', true), ($2, '1.60.1', false), ($2, '1.15.9', false)`,
+      [BROADCAST, HASH],
+    );
+
+    expect(await relinkGossip("classic", { lineIds: LINES })).toMatchObject({ merges: [[HASH, BROADCAST]] });
+    const { rows } = await db().query(
+      `select "version", "seeded" from "line_client" where "subject" = $1 order by "version"`,
+      [BROADCAST],
+    );
+    expect(rows).toEqual([
+      { version: "1.15.9", seeded: false },
+      { version: "1.60.1", seeded: false },
+      { version: "2.5.6", seeded: false },
+    ]);
   });
 
   it("leaves lines of one moment that read differently", async () => {

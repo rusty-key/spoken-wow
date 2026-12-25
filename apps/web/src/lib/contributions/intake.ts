@@ -12,6 +12,7 @@ import type { Submission } from "@/lib/contributions/contributions";
 import type { Game } from "@/lib/game";
 import { isLang, type Lang } from "@/lib/lang";
 import { type Observed, observedFrom, resolveNpc } from "@/lib/npc/resolve";
+import { recordLineClients } from "@/lib/quests/record-line-clients";
 
 /**
  * One allowance for both routes, counted in the same hits table: a batch is one deliberate
@@ -37,7 +38,8 @@ export function stringOrNull(value: unknown, max: number): string | null {
 
 /**
  * What the corpus holds for each submission (known.ts), in the order given, with the reader's
- * gender recorded on each line a copy says the same as (readers.ts). The addon gathers every line
+ * gender recorded on each line a copy says the same as (readers.ts), and the client each came
+ * from (quests/record-line-clients.ts). The addon gathers every line
  * a player sees, so most of a gathered file is known: dropped rather than stored, and a row for
  * each would bury the lines that are missing.
  */
@@ -48,6 +50,11 @@ export async function intakeStates(game: Game, submissions: readonly Submission[
   } catch (error) {
     // What the player sent is what matters; a confirmation is only evidence for later.
     console.error("recording the readers of known lines failed", error);
+  }
+  try {
+    await recordLineClients(game, submissions, states);
+  } catch (error) {
+    console.error("recording the clients of sent lines failed", error);
   }
   return states;
 }

@@ -17,10 +17,10 @@
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
-import type { Game } from "@/lib/game";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { FEMALE_FORM, MALE_FORM } from "@/lib/contributions/gossip";
-import { gossipStemRank } from "@/lib/contributions/naming";
+import { gossipStemRank, momentOf } from "@/lib/contributions/naming";
 import { tableOf } from "@/lib/tables";
 
 /** The text a client in the row's language shows: English's own, another language's localeText. */
@@ -221,6 +221,16 @@ async function merge(game: Game, client: PoolClient, survivor: string, loser: st
      on conflict do nothing`,
     [survivor, loser],
   );
+  if (game === DEFAULT_GAME) {
+    // Or a greeting Forever sent under the merged id would read as only its survivor's client's.
+    await client.query(
+      `insert into "line_client" as c ("subject", "version", "seeded", "firstSeenAt")
+       select $1, "version", "seeded", "firstSeenAt" from "line_client" where "subject" = $2
+       on conflict ("subject", "version") do update
+         set "seeded" = c."seeded" and excluded."seeded", "firstSeenAt" = least(c."firstSeenAt", excluded."firstSeenAt")`,
+      [momentOf(survivor), momentOf(loser)],
+    );
+  }
   await client.query(
     `insert into ${tableOf(game, "gossip_merge")} ("lineId", "mergedInto") values ($1, $2)
      on conflict ("lineId") do update set "mergedInto" = excluded."mergedInto", "mergedAt" = now()`,
