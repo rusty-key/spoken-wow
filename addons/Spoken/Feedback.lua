@@ -1,7 +1,7 @@
 setfenv(1, SpokenEnv)
 
--- A chat line inviting English-voice players to rate upcoming voices on the site, at every load
--- until Hide Voice Feedback Invitation is on, and again on /sp feedback.
+-- Invites English-voice players to rate upcoming voices or send their own, at every load until
+-- the setting hides it.
 
 Feedback = {
     -- Seconds after entering the world: the login burst of addon messages would bury it.
@@ -10,10 +10,14 @@ Feedback = {
 Spoken.Feedback = Feedback
 
 local URL = Spoken.SITE_URL .. "/listen"
+local OFFER_URL = URL .. "/offer"
+
+local function SiteLink(id, url)
+    return Chat:Link(id, (url:gsub("^https?://", "")))
+end
 
 function Feedback:Message()
-    local shown = URL:gsub("^https?://", "")
-    return Chat:Line(format(L.FEEDBACK_INVITE_FMT, Chat:Link("feedback", shown)))
+    return Chat:Line(format(L.FEEDBACK_INVITE_FMT, SiteLink("feedback", URL), SiteLink("offer", OFFER_URL)))
 end
 
 function Feedback:Print()
@@ -30,4 +34,5 @@ function Feedback:Announce()
 end
 
 Chat:OnLink("feedback", function() Spoken:ShowContribution(URL, nil, true) end)
+Chat:OnLink("offer", function() Spoken:ShowContribution(OFFER_URL, nil, true) end)
 Chat:AfterLogin(Feedback.DELAY, function() Feedback:Announce() end)

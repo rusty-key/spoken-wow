@@ -3,6 +3,7 @@
 // (and logged), never repaired. A valid entry becomes a Product and a ReleaseInfo, so the ordinary
 // download, install, status and uninstall code handles it.
 import path from 'node:path'
+import { readClients } from '../shared/clients'
 import {
   communityFolder,
   LANG_CODE,
@@ -98,6 +99,8 @@ export function validatePack(raw: unknown): { pack: CommunityPack } | { reason: 
     if (!l) return { reason: 'bad license' }
     license = l
   }
+  const clients = readClients(r)
+  if (!clients) return { reason: 'bad clients' }
   return {
     pack: {
       id,
@@ -112,7 +115,8 @@ export function validatePack(raw: unknown): { pack: CommunityPack } | { reason: 
       url: r.url as string,
       ...(homepage ? { homepage } : {}),
       ...(license ? { license } : {}),
-      addedAt
+      addedAt,
+      ...clients
     }
   }
 }
@@ -157,6 +161,7 @@ export function communityProduct(pack: Pick<CommunityPack, 'id'> & Partial<Commu
     description: pack.description ?? '',
     ...(pack.section ? { section: pack.section } : {}),
     ...(pack.lang ? { lang: pack.lang } : {}),
+    ...(pack.clients ? { clients: pack.clients } : {}),
     tagPrefix: `${COMMUNITY_PREFIX}${pack.id}`,
     folders: [communityFolder(pack.id)],
     assetPattern: '^.+\\.zip$'

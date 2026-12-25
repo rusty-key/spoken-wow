@@ -13,8 +13,8 @@ const CLOSED_KEY = "spoken.listenBar.closed";
  */
 const HIDE_IF_CLOSED = `try{if(localStorage.getItem(${JSON.stringify(CLOSED_KEY)}))document.currentScript.previousElementSibling.hidden=true}catch(e){}`;
 
-/** The call to vote on designed voices, above every page's bar but the Listen page's own. */
-export default function ListenBar({ text, cta, close }: { text: string; cta: string; close: string }) {
+/** Sits above every page's bar but the Listen page's own. */
+export default function ListenBar({ text, cta, offer, close }: { text: string; cta: string; offer: string; close: string }) {
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
@@ -39,6 +39,7 @@ export default function ListenBar({ text, cta, close }: { text: string; cta: str
       <div className="listen-bar" hidden={closed} suppressHydrationWarning>
         <span>{text}</span>
         <Link href="/listen">{cta} →</Link>
+        <Link href="/listen/offer">{offer} →</Link>
         <button type="button" className="listen-bar-close" aria-label={close} title={close} onClick={dismiss}>
           <X size={16} aria-hidden="true" />
         </button>

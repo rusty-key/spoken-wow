@@ -105,9 +105,9 @@ describe("createContributions", () => {
     const rows = Array.from({ length: 500 }, (_, i) => submission({ dedup: `${dedup}-${i}` }));
     const sender = { body: null, name: null, email: null, userId: null, ip };
     for (let attempt = 0; attempt < 5; attempt++) {
-      await Promise.all([createContributions(rows, sender), createContributions([...rows].reverse(), sender)]);
+      await Promise.all([createContributions("classic", rows, sender), createContributions("classic", [...rows].reverse(), sender)]);
     }
-    const counts = ours(await listContributions("new")).map((row) => row.count);
+    const counts = ours(await listContributions("classic", "new")).map((row) => row.count);
     expect(counts).toHaveLength(500);
     expect(new Set(counts)).toEqual(new Set([10]));
   });
@@ -115,43 +115,43 @@ describe("createContributions", () => {
 
 describe("createContribution", () => {
   it("stores one", async () => {
-    await createContribution(submission());
-    const [row] = ours(await listContributions("new"));
+    await createContribution("classic", submission());
+    const [row] = ours(await listContributions("classic", "new"));
     expect(row.key).toBe(key);
     expect(row.meta.npc).toBe("12345 X");
     expect(row.count).toBe(1);
   });
 
   it("bumps the count when the same text arrives again", async () => {
-    await createContribution(submission());
-    await createContribution(submission());
-    const rows = ours(await listContributions("new"));
+    await createContribution("classic", submission());
+    await createContribution("classic", submission());
+    const rows = ours(await listContributions("classic", "new"));
     expect(rows).toHaveLength(1);
     expect(rows[0].count).toBe(2);
   });
 
   it("lists most sent first by default, and in a column's order when asked", async () => {
     // The older row is sent twice, so the two orders disagree about which comes first.
-    await createContribution(submission());
-    await createContribution(submission());
+    await createContribution("classic", submission());
+    await createContribution("classic", submission());
     await asSystem.query(`update "contribution" set "createdAt" = now() - interval '1 day' where "ip" = $1`, [ip]);
-    await createContribution(submission({ text: "Kill six.", dedup: `${dedup}-two` }));
+    await createContribution("classic", submission({ text: "Kill six.", dedup: `${dedup}-two` }));
 
-    expect(ours(await listContributions("new")).map((row) => row.text)).toEqual(["Убей шестерых.", "Kill six."]);
+    expect(ours(await listContributions("classic", "new")).map((row) => row.text)).toEqual(["Убей шестерых.", "Kill six."]);
     const filed = (direction: "asc" | "desc") =>
-      listContributions("new", undefined, { column: "filed", direction }).then((rows) => ours(rows).map((row) => row.text));
+      listContributions("classic", "new", undefined, { column: "filed", direction }).then((rows) => ours(rows).map((row) => row.text));
     expect(await filed("desc")).toEqual(["Kill six.", "Убей шестерых."]);
     expect(await filed("asc")).toEqual(["Убей шестерых.", "Kill six."]);
   });
 
   it("names each copy's sender, counting the unnamed ones as anonymous", async () => {
-    await createContribution(submission({ userId: RESOLVER }));
-    await createContribution(submission({ userId: RESOLVER }));
-    await createContribution(submission({ name: "Thrall" }));
-    await createContribution(submission());
-    const [row] = ours(await listContributions("new"));
+    await createContribution("classic", submission({ userId: RESOLVER }));
+    await createContribution("classic", submission({ userId: RESOLVER }));
+    await createContribution("classic", submission({ name: "Thrall" }));
+    await createContribution("classic", submission());
+    const [row] = ours(await listContributions("classic", "new"));
     expect(row.count).toBe(4);
-    expect(await contributionSenders(row.id)).toEqual({
+    expect(await contributionSenders("classic", row.id)).toEqual({
       senders: [
         { name: "Test Resolver", count: 2 },
         { name: "Thrall", count: 1 },
@@ -161,39 +161,40 @@ describe("createContribution", () => {
   });
 
   it("has no senders for a contribution that does not exist", async () => {
-    expect(await contributionSenders(-1)).toBeNull();
+    expect(await contributionSenders("classic", -1)).toBeNull();
   });
 
   it("lists one section's rows when asked for one", async () => {
-    await createContribution(submission());
-    await createContribution(submission({ source: "readables", dedup: `${dedup}-two` }));
+    await createContribution("classic", submission());
+    await createContribution("classic", submission({ source: "readables", dedup: `${dedup}-two` }));
     const sources = async (source?: "quests" | "readables") =>
-      ours(await listContributions("new", undefined, undefined, source)).map((row) => row.source);
+      ours(await listContributions("classic", "new", undefined, undefined, source)).map((row) => row.source);
     expect((await sources()).sort()).toEqual(["quests", "readables"]);
     expect(await sources("readables")).toEqual(["readables"]);
   });
 
   it("keeps different text for the same key as its own row", async () => {
-    await createContribution(submission());
-    await createContribution(submission({ text: "Kill six.", dedup: `${dedup}-two` }));
-    expect(ours(await listContributions("new"))).toHaveLength(2);
+    await createContribution("classic", submission());
+    await createContribution("classic", submission({ text: "Kill six.", dedup: `${dedup}-two` }));
+    expect(ours(await listContributions("classic", "new"))).toHaveLength(2);
   });
 
   it("fills in the NPC a first copy lacked when the same line comes back naming one", async () => {
-    await createContribution(submission({ meta: { event: "accept" }, raw: "first" }));
+    await createContribution("classic", submission({ meta: { event: "accept" }, raw: "first" }));
     await createContribution(
+      "classic",
       submission({ meta: { npc: "12345 X", kind: "creature", model: "968705" }, raw: "second" }),
     );
-    const [row] = ours(await listContributions("new"));
+    const [row] = ours(await listContributions("classic", "new"));
     expect(row.count).toBe(2);
     expect(row.meta).toEqual({ event: "accept", npc: "12345 X", kind: "creature", model: "968705" });
     expect(row.raw).toBe("second");
   });
 
   it("keeps the NPC a first copy named over a resend naming another", async () => {
-    await createContribution(submission({ raw: "first" }));
-    await createContribution(submission({ meta: { npc: "999 Y" }, raw: "second" }));
-    const [row] = ours(await listContributions("new"));
+    await createContribution("classic", submission({ raw: "first" }));
+    await createContribution("classic", submission({ meta: { npc: "999 Y" }, raw: "second" }));
+    const [row] = ours(await listContributions("classic", "new"));
     expect(row.meta.npc).toBe("12345 X");
     expect(row.raw).toBe("first");
   });
@@ -201,33 +202,33 @@ describe("createContribution", () => {
 
 describe("fillContributionNpcs", () => {
   it("fills a row with no NPC without counting the resend", async () => {
-    await createContribution(submission({ meta: {}, raw: "first" }));
-    const filled = await fillContributionNpcs([
+    await createContribution("classic", submission({ meta: {}, raw: "first" }));
+    const filled = await fillContributionNpcs("classic", [
       { dedup: `${dedup}-one`, meta: { npc: "12345 X", kind: "creature" }, raw: "second" },
     ]);
     expect(filled).toEqual([`${dedup}-one`]);
-    const [row] = ours(await listContributions("new"));
+    const [row] = ours(await listContributions("classic", "new"));
     expect(row.count).toBe(1);
     expect(row.meta).toEqual({ npc: "12345 X", kind: "creature" });
     expect(row.raw).toBe("second");
   });
 
   it("returns only the rows it changed", async () => {
-    await createContribution(submission());
-    await createContribution(submission({ meta: {}, text: "Kill six.", dedup: `${dedup}-two` }));
-    const filled = await fillContributionNpcs([
+    await createContribution("classic", submission());
+    await createContribution("classic", submission({ meta: {}, text: "Kill six.", dedup: `${dedup}-two` }));
+    const filled = await fillContributionNpcs("classic", [
       { dedup: `${dedup}-one`, meta: { npc: "999 Y" }, raw: "x" },
       { dedup: `${dedup}-two`, meta: { npc: "999 Y" }, raw: "x" },
       { dedup: `${dedup}-none`, meta: { npc: "1 Z" }, raw: "x" },
     ]);
     expect(filled).toEqual([`${dedup}-two`]);
-    const rows = ours(await listContributions("new"));
+    const rows = ours(await listContributions("classic", "new"));
     expect(rows.find((row) => row.text === "Kill six.")?.meta.npc).toBe("999 Y");
     expect(rows.find((row) => row.text !== "Kill six.")?.meta.npc).toBe("12345 X");
   });
 
   it("does nothing for an empty list", async () => {
-    expect(await fillContributionNpcs([])).toEqual([]);
+    expect(await fillContributionNpcs("classic", [])).toEqual([]);
   });
 });
 
@@ -245,64 +246,64 @@ describe("countRecentContributions", () => {
   // The reason this table exists: ten identical pastes are one row and ten hits.
   it("counts a repeat paste that the dedup upsert collapsed into one row", async () => {
     for (let i = 0; i < 3; i++) {
-      await createContribution(submission());
+      await createContribution("classic", submission());
       await recordContributionHit(ip);
     }
-    expect(ours(await listContributions("new"))).toHaveLength(1);
+    expect(ours(await listContributions("classic", "new"))).toHaveLength(1);
     expect(await countRecentContributions(ip, 60_000)).toBe(3);
   });
 });
 
 describe("setContributionStatus", () => {
   it("accepts a row and lists it for export", async () => {
-    await createContribution(submission());
-    const [row] = ours(await listContributions("new"));
-    const updated = await setContributionStatus(row.id, "accepted", RESOLVER);
+    await createContribution("classic", submission());
+    const [row] = ours(await listContributions("classic", "new"));
+    const updated = await setContributionStatus("classic", row.id, "accepted", RESOLVER);
     expect(updated?.status).toBe("accepted");
-    expect((await acceptedContributions()).map((r) => r.id)).toContain(row.id);
+    expect((await acceptedContributions("classic")).map((r) => r.id)).toContain(row.id);
   });
 
   it("answers null for an id that is not there", async () => {
-    expect(await setContributionStatus(999_999_999, "accepted", RESOLVER)).toBe(null);
+    expect(await setContributionStatus("classic", 999_999_999, "accepted", RESOLVER)).toBe(null);
   });
 });
 
 describe("setContributionNpcKind", () => {
   it("records a kind for a kind-less envelope", async () => {
-    await createContribution(submission());
-    const [row] = ours(await listContributions("new"));
-    expect(await setContributionNpcKind(row.id, "gameobject", RESOLVER)).toBe(true);
-    const [after] = ours(await listContributions("new"));
+    await createContribution("classic", submission());
+    const [row] = ours(await listContributions("classic", "new"));
+    expect(await setContributionNpcKind("classic", row.id, "gameobject", RESOLVER)).toBe(true);
+    const [after] = ours(await listContributions("classic", "new"));
     expect(after.npcKind).toBe("gameobject");
     expect(observationMeta(after).kind).toBe("gameobject");
   });
 
   it("refuses to override the kind the client's own envelope carried", async () => {
-    await createContribution(submission({ meta: { npc: "12345 X", kind: "creature" } }));
-    const [row] = ours(await listContributions("new"));
-    expect(await setContributionNpcKind(row.id, "gameobject", RESOLVER)).toBe(false);
+    await createContribution("classic", submission({ meta: { npc: "12345 X", kind: "creature" } }));
+    const [row] = ours(await listContributions("classic", "new"));
+    expect(await setContributionNpcKind("classic", row.id, "gameobject", RESOLVER)).toBe(false);
     expect(observationMeta(row).kind).toBe("creature");
   });
 });
 
 describe("setContributionNpc", () => {
   it("names the NPC of an envelope that named none", async () => {
-    await createContribution(submission({ meta: {} }));
-    const [row] = ours(await listContributions("new"));
-    expect(await setContributionNpc(row.id, { npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" }, RESOLVER)).toMatchObject({
+    await createContribution("classic", submission({ meta: {} }));
+    const [row] = ours(await listContributions("classic", "new"));
+    expect(await setContributionNpc("classic", row.id, { npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" }, RESOLVER)).toMatchObject({
       npcId: 240,
       npcName: "Marshal Dughan",
     });
-    const [after] = ours(await listContributions("new"));
+    const [after] = ours(await listContributions("classic", "new"));
     expect(after.meta).toEqual({});
     expect(observationMeta(after)).toMatchObject({ npc: "240 Marshal Dughan", kind: "creature" });
   });
 
   it("refuses to override the NPC the client's own envelope named", async () => {
-    await createContribution(submission());
-    const [row] = ours(await listContributions("new"));
-    expect(await setContributionNpc(row.id, { npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" }, RESOLVER)).toBe(null);
-    expect(observationMeta(ours(await listContributions("new"))[0]).npc).toBe("12345 X");
+    await createContribution("classic", submission());
+    const [row] = ours(await listContributions("classic", "new"));
+    expect(await setContributionNpc("classic", row.id, { npcKind: "creature", npcId: 240, npcName: "Marshal Dughan" }, RESOLVER)).toBe(null);
+    expect(observationMeta(ours(await listContributions("classic", "new"))[0]).npc).toBe("12345 X");
   });
 });
 
@@ -326,6 +327,7 @@ describe("readerCopiesOf", () => {
   it("finds the other rows of a row's key and language, whatever their status", async () => {
     const sender = { body: null, name: null, email: null, userId: null, ip };
     await createContributions(
+      "classic",
       [
         submission({ text: "Встань, $R.", raw: "mine", dedup: `${dedup}-mine` }),
         submission({ text: "Встань, орк.", raw: "accepted", dedup: `${dedup}-accepted` }),
@@ -334,11 +336,11 @@ describe("readerCopiesOf", () => {
       ],
       sender,
     );
-    const rows = ours(await listContributions("new"));
+    const rows = ours(await listContributions("classic", "new"));
     const mine = rows.find((row) => row.raw === "mine")!;
-    await setContributionStatus(rows.find((row) => row.raw === "accepted")!.id, "accepted", RESOLVER);
+    await setContributionStatus("classic", rows.find((row) => row.raw === "accepted")!.id, "accepted", RESOLVER);
 
-    const copies = await readerCopiesOf([mine, rows.find((row) => row.raw === "other language")!]);
+    const copies = await readerCopiesOf("classic", [mine, rows.find((row) => row.raw === "other language")!]);
     expect(copies.get(mine.id)?.map((copy) => copy.raw)).toEqual(["accepted"]);
     // A row with no class or race token is not looked up.
     expect(copies.size).toBe(1);
@@ -347,15 +349,16 @@ describe("readerCopiesOf", () => {
   it("reads only the newest copies of a line", async () => {
     const sender = { body: null, name: null, email: null, userId: null, ip };
     await createContributions(
+      "classic",
       Array.from({ length: COPIES_PER_LINE + 1 }, (_, index) =>
         submission({ text: `Встань, $R ${index}.`, raw: `copy ${index}`, dedup: `${dedup}-copy-${index}` }),
       ),
       sender,
     );
-    const rows = ours(await listContributions("new"));
+    const rows = ours(await listContributions("classic", "new"));
     const oldest = rows.find((row) => row.raw === "copy 0")!;
 
-    const copies = (await readerCopiesOf([oldest])).get(oldest.id)!;
+    const copies = (await readerCopiesOf("classic", [oldest])).get(oldest.id)!;
     expect(copies).toHaveLength(COPIES_PER_LINE);
     expect(copies.map((copy) => copy.raw)).not.toContain("copy 0");
   });

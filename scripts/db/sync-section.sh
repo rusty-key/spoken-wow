@@ -212,9 +212,15 @@ end
 \$\$;
 SQL
   done
+  # The barks arrive whole. Their triggers would write more, by this machine's own NPC types, under
+  # ids production uses.
+  barks=()
+  for table in "${tables[@]}"; do [[ $table != npc_bark* ]] || barks+=("$table"); done
+  for table in ${barks[@]+"${barks[@]}"}; do echo "alter table public.\"$table\" disable trigger user;"; done
   for table in "${tables[@]}" "${shared[@]}"; do
     echo "insert into public.\"$table\" select * from $staging.\"$table\";"
   done
+  for table in ${barks[@]+"${barks[@]}"}; do echo "alter table public.\"$table\" enable trigger user;"; done
   # Under fresh local ids: the id is one sequence across every kind of name, nothing references
   # it, and keeping production's would collide with local names of other kinds, which no sync
   # brings back.

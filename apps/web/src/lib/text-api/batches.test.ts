@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { fileIndex } from "@/lib/audio";
 import { saveStory, StoryConflict } from "@/lib/bosses/story";
 import { closeDb, query } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { viewerOf } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
 import { saveLore } from "@/lib/places/lore";
@@ -34,7 +35,7 @@ let f: Fixtures;
 let context: TokenContext;
 
 beforeEach(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   const { row } = await createToken({
     userId: f.user,
     lang: LANG,
@@ -308,7 +309,7 @@ describe("restoreBatch on overrides", () => {
     ).rows;
 
   beforeAll(async () => {
-    g = await createFixtures();
+    g = await createFixtures(DEFAULT_GAME);
     lang = await uniqueLang();
     a = await newTeamIn(lang, true, "undo-a");
     b = await newTeamIn(lang, false, "undo-b");

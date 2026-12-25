@@ -309,6 +309,7 @@ const es: Dictionary = {
   listenBar: {
     text: "Ayúdanos a diseñar voces nuevas",
     cta: "Escucha y vota",
+    offer: "Envía una voz que hayas creado",
     close: "Cerrar",
   },
   footer: {

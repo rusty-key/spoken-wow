@@ -42,7 +42,7 @@ local PUBLIC = {
     "RegisterCallback", "UnregisterCallback",
     "RegisterText", "RegisterInterfaceStrings", "RegisterContent",
     "HasLog", "Log", "IsLogOn", "AddLogSource", "AddDiagnostics",
-    "RegisterNarrator", "SuggestNarrator", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
+    "RegisterNarrator", "SuggestNarrator", "SuggestOption", "Previous", "CanPrevious", "GetWaitingCount", "GetHeldReason",
     "CreateControl", "ShowCaptions", "CreatePortrait", "CreateActions", "GetSpeaker",
     "GetQueue", "AddGate", "WordMarks",
     "GetSentences", "HoldAfter", "PlayFromSentence",

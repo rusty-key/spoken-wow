@@ -37,8 +37,8 @@ local function Invitations()
 end
 
 -- The link as the chat frame hands it to SetItemRef on a click: what sits between |H and |h.
-local function Click(line)
-    local link, text = line:match("|H(.-)|h(.-)|h")
+local function Click(line, id)
+    local link, text = line:match("|H(addon:Spoken:" .. (id or "feedback") .. ")|h(.-)|h")
     _G.SetItemRef(link, text, "LeftButton", _G.DEFAULT_CHAT_FRAME)
 end
 
@@ -58,6 +58,12 @@ Expect("a click on the link opens the copy box", box and box.frame:IsShown(), tr
 Expect("...holding the full address", box and box.editBox:GetText(), URL)
 Expect("...selected for copying", box and box.editBox.highlighted, true)
 Expect("...and the item tooltip is not asked to show it", #stub.itemRefShown, 0)
+
+box.frame:Hide()
+Expect("the invitation also links the page for offering a voice", said[1]:find("|Haddon:Spoken:offer|h[spoken.quest/listen/offer]|h", 1, true) ~= nil, true)
+Click(said[1], "offer")
+Expect("...and a click on it opens the copy box", box.frame:IsShown(), true)
+Expect("...holding its address", box.editBox:GetText(), URL .. "/offer")
 
 box.frame:Hide()
 _G.SetItemRef("addon:OtherAddon:feedback", "[x]", "LeftButton", _G.DEFAULT_CHAT_FRAME)

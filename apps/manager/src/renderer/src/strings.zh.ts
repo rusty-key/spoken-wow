@@ -25,6 +25,7 @@ export const S_ZH: Dict = {
   },
   banners: {
     listen: '对新语音提出反馈：',
+    offer: '。你做出了更好的语音？发给我们：',
     offline: '连不上 GitHub，显示上次的列表。',
     updateReady: (v: string) => `更新已就绪：重启后即可使用 ${v}`,
     updating: (pct: number) => `正在下载管理器更新：${pct}%`,
@@ -59,7 +60,7 @@ export const S_ZH: Dict = {
   empty: {
     title: '没有找到 Spoken 可用的游戏',
     text: (platform: Platform) =>
-      `Spoken 可在《魔兽世界》正式服（Forever）、经典旧世和周年纪念版上运行。请添加游戏的安装目录：${gameFolderExample(platform)}、${FLAVOR_FOLDER_LIST} 文件夹，或 AddOns 文件夹。`,
+      `Spoken 可在《魔兽世界》Forever、经典旧世、周年纪念版和正式服（Retail）上运行。请添加游戏的安装目录：${gameFolderExample(platform)}、${FLAVOR_FOLDER_LIST} 文件夹，或 AddOns 文件夹。`,
     add: '添加游戏目录',
     scan: '重新扫描',
     scanning: '正在查找'
@@ -159,6 +160,9 @@ export const S_ZH: Dict = {
     confirmAll: (n: number, size: string, lang: string) => `要安装 ${lang} 的 ${n} 个语音包吗？大约需要下载 ${size}。`,
     confirmInstall: '安装',
     nothingReleased: '还没有发布任何语音包。',
+    noneForGame: (game: string) => `还没有适用于 ${game} 的语音包。`,
+    noneForGameText: '已发布的语音包适用于其他版本的游戏。',
+    noneForGameIn: (game: string, lang: string) => `还没有适用于 ${game} 的${lang}语音包。`,
     whatsNew: '更新内容',
     lines: { added: (n: number) => `新增配音台词 ${n} 条`, updated: (n: number) => `重新配音台词 ${n} 条`, removed: (n: number) => `移除台词 ${n} 条` }, donate: '捐助'
   },
@@ -182,6 +186,7 @@ export const S_ZH: Dict = {
     noMatch: '没有符合筛选条件的语音包。',
     clear: '清除筛选',
     emptyTitle: '还没有社区语音包。',
+    noneForGame: (game: string) => `还没有适用于 ${game} 的社区语音包。`,
     emptyText: '来做第一个吧。',
     offline: '连不上 spoken.quest，显示上次的列表。',
     errorTitle: '无法加载社区语音包列表。',
@@ -190,6 +195,7 @@ export const S_ZH: Dict = {
     count: (shown: number, all: number) => (shown === all ? `共 ${all} 个包` : `${shown} / ${all} 个包`)
   },
   jobs: {
+    moving: '正在移动语音文件',
     queued: '等待中',
     downloading: (pct: number) => `下载中 ${pct}%`,
     downloadingUnknown: '下载中',
@@ -215,6 +221,9 @@ export const S_ZH: Dict = {
     expandAll: '全部展开',
     folders: '游戏目录',
     foldersText: '管理器会把内容安装到此处每个游戏的 AddOns 文件夹。',
+    audioOutside: '将语音文件放在 AddOns 之外',
+    audioOutsideText: '把语音包的声音文件移到游戏的 Sound 文件夹，这样装有很多语音包时 /reload 也不会卡住。更改前请关闭游戏。语音包更新后请重启游戏：只用 /reload 不够。',
+    audioOutsideLeft: (folders: string) => `仍在 AddOns 中，因为不是由管理器安装的：${folders}。请在“语音包”中安装或修复，即可移动。`,
     auto: '自动',
     manual: '手动',
     noFolders: '还没有游戏目录。',

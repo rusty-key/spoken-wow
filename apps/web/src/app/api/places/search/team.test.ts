@@ -6,6 +6,7 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 
 vi.mock("@/lib/session", () => ({ currentSession: async () => null }));
@@ -49,7 +50,7 @@ async function override(team: string, line: { id: string }, text: string, spoken
 }
 
 beforeEach(async () => {
-  fx = await createFixtures();
+  fx = await createFixtures(DEFAULT_GAME);
   // A third line under the fixtures' map, which their cleanup removes with the rest.
   await asSystem.query(
     `insert into "lore_line"

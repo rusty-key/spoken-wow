@@ -12,7 +12,9 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { isSex } from "@/lib/npc/npc";
+import { tableOf } from "@/lib/tables";
 
 import type { Submission } from "./contributions";
 import type { ReaderGender } from "./gender";
@@ -29,6 +31,7 @@ export function readerGenderOf(meta: Record<string, string>): ReaderGender | nul
  * and rows that say no gender are left out.
  */
 export async function recordReaders(
+  game: Game,
   submissions: readonly Pick<Submission, "source" | "locale" | "meta">[],
   states: readonly LineState[],
 ): Promise<void> {
@@ -41,7 +44,7 @@ export async function recordReaders(
   });
   if (seen.length === 0) return;
   await db().query(
-    `update "quest_line" l
+    `update ${tableOf(game, "quest_line")} l
         set "readerGenders" = array(select distinct g from unnest(l."readerGenders" || c."genders") g order by g)
        from (select "lineId", "variant", "lang", array_agg(distinct "gender") as "genders"
                from unnest($1::text[], $2::int[], $3::text[], $4::text[]) as s ("lineId", "variant", "lang", "gender")
@@ -55,7 +58,10 @@ export async function recordReaders(
 type ReadersOf = (lang: string, lineId: string, variant: number) => ReaderGender[];
 
 /** The genders each of `lines` has been shown to, for the corrections tab: none for a line not found. */
-export async function readersOf(lines: readonly { lineId: string; variant: number; lang: string }[]): Promise<ReadersOf> {
+export async function readersOf(
+  game: Game,
+  lines: readonly { lineId: string; variant: number; lang: string }[],
+): Promise<ReadersOf> {
   const found = new Map<string, ReaderGender[]>();
   const key = (lang: string, lineId: string, variant: number) => `${lang}|${lineId}|${variant}`;
   const lookup: ReadersOf = (lang, lineId, variant) => found.get(key(lang, lineId, variant)) ?? [];
@@ -63,7 +69,7 @@ export async function readersOf(lines: readonly { lineId: string; variant: numbe
   const { rows } = await db().query<{ lineId: string; variant: number; lang: string; readerGenders: ReaderGender[] }>(
     `select l."lineId", l."variant", l."lang", l."readerGenders"
        from unnest($1::text[], $2::int[], $3::text[]) as w ("lineId", "variant", "lang")
-       join "quest_line" l on l."lineId" = w."lineId" and l."variant" = w."variant" and l."lang" = w."lang" and l."isCurrent"`,
+       join ${tableOf(game, "quest_line")} l on l."lineId" = w."lineId" and l."variant" = w."variant" and l."lang" = w."lang" and l."isCurrent"`,
     [lines.map((l) => l.lineId), lines.map((l) => l.variant), lines.map((l) => l.lang)],
   );
   for (const row of rows) found.set(key(row.lang, row.lineId, row.variant), row.readerGenders);
