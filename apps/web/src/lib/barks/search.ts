@@ -1,5 +1,5 @@
-// A take is current when its hash is the bark's text as either provider shapes it: a take does
-// not say which provider cut it, and the two shape a sound like <grunts> differently.
+// A take is current when its hash is the bark's text as any generator is sent it: a take does
+// not say which one cut it, and they shape a sound like <grunts> differently.
 
 import { byState, type StateCounts } from "@/lib/audio-state";
 import { isDirty } from "@/lib/generation/dirty";
@@ -95,12 +95,11 @@ function matchesQuery(line: ResultLine, needle: string, field: string): boolean 
   return type || text;
 }
 
-export function matching(lines: ResultLine[], filters: LineFilters = {}): ResultLine[] {
+function matching(lines: ResultLine[], filters: LineFilters = {}): ResultLine[] {
   let out = lines;
   const needle = filters.q?.trim();
   if (needle) out = out.filter((l) => matchesQuery(l, needle, filters.field ?? "any"));
   if (filters.mapID !== undefined) out = out.filter((l) => l.mapID === filters.mapID);
-  if (filters.state) out = out.filter((l) => l.state === filters.state);
   if (filters.dirty) out = out.filter((l) => l.dirty);
   if (filters.short) out = out.filter((l) => l.short);
   if (filters.reports === "open") out = out.filter((l) => l.reportsOpen > 0);
@@ -129,7 +128,7 @@ export function search(
   const { counts, matched } = byState(
     matching(
       entries.map((entry) => decorate(entry, places.get(entry.type)!, context)),
-      { ...filters, state: undefined },
+      filters,
     ),
     filters.state,
   );

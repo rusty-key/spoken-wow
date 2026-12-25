@@ -57,7 +57,7 @@ MODULE_LUA = """if not VoiceOver or not VoiceOver.DataModules then return end
 
 {define}
 
-function {module}:GetSoundPath(fileName, event)
+function {module}:GetSoundPath(fileName, event, level)
     setfenv(1, VoiceOver)
     if Enums.SoundEvent:IsQuestEvent(event) then
         return format([[generated\\sounds\\quests\\%s{extension}]], fileName)
@@ -66,7 +66,7 @@ function {module}:GetSoundPath(fileName, event)
     elseif Enums.SoundEvent.QuestFollowup and event == Enums.SoundEvent.QuestFollowup then
         return format([[generated\\sounds\\followup\\%s{extension}]], fileName)
     elseif Enums.SoundEvent.NPCBark and event == Enums.SoundEvent.NPCBark then
-        return format([[generated\\sounds\\barks\\%s{extension}]], fileName)
+        return format([[generated\\sounds\\barks%s\\%s{extension}]], level and "-" .. level or "", fileName)
     end
 end
 

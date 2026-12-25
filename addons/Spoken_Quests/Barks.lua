@@ -161,16 +161,6 @@ local function PoolsOf(module, guid)
     return flavor and module.BarkPoolsByType[body .. "-" .. flavor] or nil
 end
 
-local function Sources()
-    return { Player.source, Player.gossipSource, Player.chatterSource }
-end
-
-local function Retry()
-    for _, source in ipairs(Sources()) do
-        if source and source.Retry then source:Retry() end
-    end
-end
-
 local function Within(unit, check)
     local ok, inside = pcall(CheckInteractDistance or error, unit, check)
     return not ok or inside
@@ -216,11 +206,7 @@ local function Say(guid, kinds, unit)
         return nil
     end
     local path = format([[Interface\AddOns\%s\%s]], module.METADATA and module.METADATA.AddonName or "",
-        module:GetSoundPath(file, Enums.SoundEvent.NPCBark))
-    local level = LevelOf(module, unit)
-    if level then
-        path = path:gsub("([\\/])barks([\\/])", "%1barks-" .. level .. "%2", 1)
-    end
+        module:GetSoundPath(file, Enums.SoundEvent.NPCBark, LevelOf(module, unit)))
     -- On Dialog, as the game's own: Spoken switches that channel off while it reads, so a bark
     -- is cut or never starts there, just as the clip it replaces would be.
     if not PlaySoundFile(path, "Dialog") then
@@ -237,7 +223,7 @@ local function Greet(guid, kinds, unit)
         NPCModel:Prime(guid, unit or "npc")
     elseif length and kinds[1] ~= "pissed" then
         greetingUntil = GetTime() + length
-        Addon:ScheduleTimer(Retry, length)
+        Addon:ScheduleTimer(function() Player:Retry() end, length)
     end
 end
 
@@ -330,16 +316,6 @@ local function Released()
     end, 0)
 end
 
-local function AnyWindowShown()
-    for _, name in ipairs(WINDOWS) do
-        local frame = _G[name]
-        if frame and frame.IsVisible and frame:IsVisible() then
-            return true
-        end
-    end
-    return false
-end
-
 local function Closed()
     local token, started = {}, GetTime()
     closing = token
@@ -347,11 +323,11 @@ local function Closed()
         if closing ~= token then
             return
         end
-        if AnyWindowShown() and GetTime() - started < POLL_LIMIT then
+        if Utils:AnyShown(WINDOWS) and GetTime() - started < POLL_LIMIT then
             return Addon:ScheduleTimer(Settle, POLL)
         end
         Addon:ScheduleTimer(function()
-            if closing ~= token or AnyWindowShown() then
+            if closing ~= token or Utils:AnyShown(WINDOWS) then
                 return
             end
             closing, pending = nil, nil
@@ -383,7 +359,7 @@ function Barks:Setup()
             end,
         })
     end
-    for _, source in ipairs(Sources()) do
+    for _, source in ipairs({ Player.source, Player.gossipSource, Player.chatterSource }) do
         source:AddGate(function()
             if GreetingFirst:IsOn() and Barks:IsWaiting() then
                 return L.QUEUE_HELD_GREETING
@@ -425,7 +401,7 @@ function Barks:Setup()
     Spoken:RegisterCallback("CLIP_STARTED", function()
         if GetTime() < busyUntil and SpokenEnv.SoundUtils:IsMutedByPlayer("Dialog") then
             busyUntil, greetingUntil = 0, 0
-            Retry()
+            Player:Retry()
         end
     end)
     self:Apply()

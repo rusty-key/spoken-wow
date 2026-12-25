@@ -48,8 +48,8 @@ VO.DataModules:Register("TestPack", {
     BarkTypeByNPCID = {},
     BarkDefaultFlavor = { ["orc-female"] = "standard" },
     BodyByModelFileID = { [9001] = "orc-female" },
-    GetSoundPath = function(_, fileName, event)
-        return (event == VO.Enums.SoundEvent.NPCBark and "barks/" or "") .. fileName .. ".ogg"
+    GetSoundPath = function(_, fileName, event, level)
+        return (event == VO.Enums.SoundEvent.NPCBark and "barks" .. (level and "-" .. level or "") .. "/" or "") .. fileName .. ".ogg"
     end,
 })
 _G.SpokenEnv.Callbacks:Fire("VOICE_PACKS_LOADED")

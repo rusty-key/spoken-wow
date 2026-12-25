@@ -1336,7 +1336,7 @@ def _add_npc_types(cur, display_rows) -> int:
           row["sex"]) for row in rows], fetch=True, page_size=len(rows))) if rows else 0
 
 
-def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
+def import_npc_types(display_rows, creature_sets, verbose=True) -> int:
     """A `display` npc row for every one-body world-database creature with no answer yet. An
     existing answer is never changed, whatever its provenance. `creature_sets` ({npcId: setId})
     replaces npc_bark_creature, which is game data. Returns the npc rows written."""
@@ -1346,17 +1346,15 @@ def import_npc_types(display_rows, creature_sets=None, verbose=True) -> int:
     try:
         with conn, conn.cursor() as cur:
             added = _add_npc_types(cur, display_rows)
-            if creature_sets is not None:
-                cur.execute('delete from "npc_bark_creature"')
-                psycopg2.extras.execute_values(
-                    cur, 'insert into "npc_bark_creature" ("npcId", "setId") values %s',
-                    sorted(creature_sets.items()), page_size=max(1, len(creature_sets)))
+            cur.execute('delete from "npc_bark_creature"')
+            psycopg2.extras.execute_values(
+                cur, 'insert into "npc_bark_creature" ("npcId", "setId") values %s',
+                sorted(creature_sets.items()), page_size=max(1, len(creature_sets)))
     finally:
         conn.close()
     if verbose:
         print(f"{added} creatures given a type from their displays")
-        if creature_sets is not None:
-            print(f"{len(creature_sets)} creatures' voice sets")
+        print(f"{len(creature_sets)} creatures' voice sets")
     return added
 
 

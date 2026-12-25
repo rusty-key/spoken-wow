@@ -4,21 +4,19 @@
 
 import "server-only";
 
-import { barkFileName, barkLineId, barkType, parseBarkLineId } from "@/lib/contributions/naming";
+import { barkFileName, barkLineId, parseBarkLineId } from "@/lib/contributions/naming";
 import { shapedText } from "@/lib/generation/files";
-import { PROVIDERS } from "@/lib/generation/providers";
+import { LAYOUTS, type Layout } from "@/lib/generation/layout";
 import { currentConfig } from "@/lib/generation/settings";
 import { spokenHash } from "@/lib/generation/spoken-hash";
 import type { Lang } from "@/lib/lang";
 import { sectionContext, type SearchContext } from "@/lib/places/catalogue";
 import { readAs } from "@/lib/teams/store";
+import { newVoiceName } from "@/lib/voices/roster";
 
 import type { VoicedBark } from "./search";
 
-export { barkTypes } from "./types";
-
-export const KINDS = ["greeting", "farewell", "pissed"] as const;
-export type BarkKind = (typeof KINDS)[number];
+export type BarkKind = "greeting" | "farewell" | "pissed";
 
 export type BarkEntry = {
   id: string;
@@ -45,7 +43,7 @@ export function entryOf(row: BarkRow): BarkEntry {
   return {
     ...row,
     id: barkLineId(row.gameFile, row.race, row.gender, row.flavor),
-    type: barkType(row.race, row.gender, row.flavor),
+    type: newVoiceName(row.race, row.gender, row.flavor),
     file: row.voice ? `barks/${barkFileName(row.gameFile, row.voice)}.mp3` : null,
   };
 }
@@ -75,19 +73,19 @@ export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<Bark
 }
 
 
-/** What a bark sends to its voice under `provider`: the quest lines' shaping, with no NPC. */
-export function spokenFor(entry: Pick<BarkEntry, "text" | "voice">, lang: Lang, provider: (typeof PROVIDERS)[number],
+/** What a bark sends to its voice in `layout`: the quest lines' shaping, with no NPC. */
+export function spokenFor(entry: Pick<BarkEntry, "text" | "voice">, lang: Lang, layout: Layout,
   raceTags: Record<string, string>): string {
-  return shapedText(entry.text, lang, { voice: entry.voice ?? "", playerGender: null }, provider, raceTags, undefined);
+  return shapedText(entry.text, lang, { voice: entry.voice ?? "", playerGender: null }, layout, raceTags, undefined);
 }
 
-/** The catalogue with the hash a current take of each bark may carry under either provider. */
+/** The catalogue with the hash a current take of each bark may carry, in any layout. */
 export async function voicedCatalogue(lang: Lang): Promise<VoicedBark[]> {
   const [entries, config] = await Promise.all([barkCatalogue(lang), currentConfig(lang)]);
   return entries.map((entry) => ({
     ...entry,
     hashes: entry.voice
-      ? PROVIDERS.map((provider) => spokenHash(spokenFor(entry, lang, provider, config.raceTags)))
+      ? LAYOUTS.map((layout) => spokenHash(spokenFor(entry, lang, layout, config.raceTags)))
       : [],
   }));
 }
