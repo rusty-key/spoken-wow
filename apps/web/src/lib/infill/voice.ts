@@ -21,7 +21,6 @@ export type Measure = { durationSec: number } & ({ blocked: string } | ({ blocke
 export type Said = Span & { from: number; to: number; words: string; seconds: number };
 
 export type Made = {
-  /** The phrase as it is said. */
   said: string;
   masterSha256: string;
   lengthSec: number;
