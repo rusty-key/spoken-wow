@@ -48,7 +48,7 @@ afterAll(async () => {
 });
 
 async function acceptedRow(key: string, meta: Record<string, string>) {
-  await createContribution({
+  await createContribution("classic", {
     source: "quests",
     key,
     locale: "enUS",
@@ -67,7 +67,7 @@ async function acceptedRow(key: string, meta: Record<string, string>) {
     `select "id" from "contribution" where "dedup" = $1`,
     [`dedup:${key}:${ip}`],
   );
-  await setContributionStatus(rows[0].id, "accepted", RESOLVER);
+  await setContributionStatus("classic", rows[0].id, "accepted", RESOLVER);
   return rows[0].id;
 }
 
@@ -157,7 +157,7 @@ describe("GET /api/contributions/export", () => {
     await answer("creature", "tauren", "moderator");
     await answer("gameobject", "human", "corpus");
     const id = await acceptedRow(`chosen:${npcId}`, { npc: `${npcId} Some Guard` });
-    expect(await setContributionNpcKind(id, "gameobject", RESOLVER)).toBe(true);
+    expect(await setContributionNpcKind("classic", id, "gameobject", RESOLVER)).toBe(true);
 
     const row = (await exported()).find((r) => r.key === `chosen:${npcId}`);
     expect(row).toMatchObject({ race: "human", npcKind: "gameobject", npcConflict: false });

@@ -73,7 +73,7 @@ describe("relinkGossip", () => {
     );
     await db().query(`update "quest_line" set "localeText" = 'Olá, viajante.' where "lineId" = $1`, [LOCALIZED]);
 
-    expect(await relinkGossip({ lineIds: LINES })).toMatchObject({ linked: 1 });
+    expect(await relinkGossip("classic", { lineIds: LINES })).toMatchObject({ linked: 1 });
     const { rows } = await db().query(`select "broadcastTextId" from "gossip_broadcast" where "lineId" = $1`, [LOCALIZED]);
     expect(rows).toEqual([{ broadcastTextId: bt }]);
   });
@@ -85,7 +85,7 @@ describe("relinkGossip", () => {
       [bt, "Olá, $uviajante:viajanta;."],
     );
 
-    expect(await relinkGossip({ lineIds: LINES })).toMatchObject({ linked: 1 });
+    expect(await relinkGossip("classic", { lineIds: LINES })).toMatchObject({ linked: 1 });
   });
 
   it("merges a moment minted twice into the line named by its id, renaming nothing", async () => {
@@ -96,7 +96,7 @@ describe("relinkGossip", () => {
     await speaks(BROADCAST, bt);
     await speaks(HASH, bt);
 
-    expect(await relinkGossip({ lineIds: LINES })).toEqual({ linked: 0, merges: [[HASH, BROADCAST]] });
+    expect(await relinkGossip("classic", { lineIds: LINES })).toEqual({ linked: 0, merges: [[HASH, BROADCAST]] });
     expect(await current(BROADCAST)).toEqual([
       { lang: "enUS", text: "Welcome.", fileName: BROADCAST.slice(2) },
       { lang: "ptBR", text: "Bem-vindo.", fileName: BROADCAST.slice(2) },
@@ -110,7 +110,7 @@ describe("relinkGossip", () => {
     const { rows: merged } = await db().query(`select "mergedInto" from "gossip_merge" where "lineId" = $1`, [HASH]);
     expect(merged).toEqual([{ mergedInto: BROADCAST }]);
 
-    expect(await relinkGossip({ lineIds: LINES })).toEqual({ linked: 0, merges: [] });
+    expect(await relinkGossip("classic", { lineIds: LINES })).toEqual({ linked: 0, merges: [] });
   });
 
   it("leaves lines of one moment that read differently", async () => {
@@ -118,7 +118,7 @@ describe("relinkGossip", () => {
     await line(HASH, "ptBR", "Bem-vindo de novo.");
     await speaks(BROADCAST, bt);
     await speaks(HASH, bt);
-    expect((await relinkGossip({ lineIds: LINES })).merges).toEqual([]);
+    expect((await relinkGossip("classic", { lineIds: LINES })).merges).toEqual([]);
   });
 
   it("leaves lines of one moment that other NPCs speak", async () => {
@@ -126,6 +126,6 @@ describe("relinkGossip", () => {
     await line(HASH, "ptBR", "Bem-vindo.", { speaker: npc + 1 });
     await speaks(BROADCAST, bt);
     await speaks(HASH, bt);
-    expect((await relinkGossip({ lineIds: LINES })).merges).toEqual([]);
+    expect((await relinkGossip("classic", { lineIds: LINES })).merges).toEqual([]);
   });
 });

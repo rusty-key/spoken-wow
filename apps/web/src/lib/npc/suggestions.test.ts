@@ -60,6 +60,7 @@ afterAll(async () => {
 async function upload({ event = "accept", text = "Bring me six wolf pelts.", sex = "3", model = WOMAN } = {}): Promise<number> {
   const dedup = `suggestions-${Math.random().toString(36).slice(2)}`;
   await storeSubmission(
+    "classic",
     {
       source: "quests", key: `${questId}:${event}`, locale: "enUS", build: "1.15.7/61582", text,
       meta: { quest: String(questId), event, title: "A Test Quest", kind: "creature", npc: `${npcId} Test Guard`, sex, model },
@@ -72,7 +73,7 @@ async function upload({ event = "accept", text = "Bring me six wolf pelts.", sex
 }
 
 async function accept(id: number) {
-  expect(await resolveContribution(id, "accepted", ADMIN)).toMatchObject({ ok: true });
+  expect(await resolveContribution("classic", id, "accepted", ADMIN)).toMatchObject({ ok: true });
 }
 
 const mine = async () => (await listBodySuggestions()).filter((row) => row.npcId === npcId);
@@ -105,7 +106,7 @@ describe("a body seen in a contribution", () => {
   it("is suggested by an accepted correction too", async () => {
     await accept(await upload({ sex: "2", model: "" }));
     expect(await mine()).toEqual([]);
-    expect(await acceptCorrection(await upload({ text: "Bring me seven wolf pelts." }), ADMIN)).toMatchObject({ ok: true });
+    expect(await acceptCorrection("classic", await upload({ text: "Bring me seven wolf pelts." }), ADMIN)).toMatchObject({ ok: true });
     expect(await mine()).toMatchObject([{ race: "human", sex: 3 }]);
   });
 
@@ -137,12 +138,12 @@ describe("a contribution taken back", () => {
        values ($1, 0, 'enUS', $2, 'creature', $2, 'Test Guard', 'human', 'male', 'human-male')`,
       [`g:test-suggestions-${npcId}`, npcId],
     );
-    expect(await lineStates([greeting])).toMatchObject([{ kind: "known" }]);
+    expect(await lineStates("classic", [greeting])).toMatchObject([{ kind: "known" }]);
 
-    expect(await resolveContribution(id, "rejected", ADMIN, undefined, true)).toMatchObject({ ok: true });
+    expect(await resolveContribution("classic", id, "rejected", ADMIN, undefined, true)).toMatchObject({ ok: true });
     await asSystem.query(`delete from "line_ignore" where "reason" = $1`, [`Rejected contribution #${id}`]);
     expect(await mine()).toEqual([]);
-    expect(await lineStates([greeting])).toEqual([{ kind: "missing" }]);
+    expect(await lineStates("classic", [greeting])).toEqual([{ kind: "missing" }]);
     expect(await decide({ id: suggestion, action: "add", flavor: "warrior" })).toBe(404);
   });
 });

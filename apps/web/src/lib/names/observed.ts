@@ -8,8 +8,10 @@ import type { Sighting } from "@/lib/contributions/sighting";
 import { recordActivity } from "@/lib/activity/store";
 import { query } from "@/lib/db";
 import type { ContributionStatus } from "@/lib/contributions/contributions";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, clientLang, type Lang } from "@/lib/lang";
-import { withTextTeam } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, withTextTeam } from "@/lib/teams/store";
 
 import { writeName } from "./store";
 
@@ -22,10 +24,10 @@ export { hasObservedNames } from "./has-observed";
  * A client shows SHOWN: an import stores nothing where the dump leaves a name untranslated, and
  * there the client shows the English.
  */
-function namesJoinSql(alias: string, english: "join" | "left join" = "left join"): string {
-  return `${english} "entity_name" en on en."kind" = ${alias}."kind" and en."entityId" = ${alias}."entityId"
+function namesJoinSql(game: Game, alias: string, english: "join" | "left join" = "left join"): string {
+  return `${english} ${tableOf(game, "entity_name")} en on en."kind" = ${alias}."kind" and en."entityId" = ${alias}."entityId"
             and en."lang" = '${BASE_LANG}' and en."isCurrent"
-          left join "entity_name" cur on cur."kind" = ${alias}."kind" and cur."entityId" = ${alias}."entityId"
+          left join ${tableOf(game, "entity_name")} cur on cur."kind" = ${alias}."kind" and cur."entityId" = ${alias}."entityId"
             and cur."lang" = ${alias}."lang" and cur."isCurrent"`;
 }
 
@@ -36,7 +38,11 @@ const SHOWN = `coalesce(cur."name", en."name")`;
  * English is left out: its names are the corpus's. So is an NPC with no English name, which
  * nothing on the site lists. Returns how many names this uploader newly vouched for.
  */
-export async function recordObservedNames(sightings: readonly Sighting[], uploader: string): Promise<number> {
+export async function recordObservedNames(
+  game: Game,
+  sightings: readonly Sighting[],
+  uploader: string,
+): Promise<number> {
   const seen = new Map<string, { kind: ObservedKind; entityId: string; lang: Lang; name: string }>();
   for (const sighting of sightings) {
     const lang = sighting.locale ? clientLang(sighting.locale) : null;
@@ -51,15 +57,15 @@ export async function recordObservedNames(sightings: readonly Sighting[], upload
        select * from unnest($1::text[], $2::text[], $3::text[], $4::text[]) as s ("kind", "entityId", "lang", "name")
      ), offered as (
        select s.* from sent s
-         ${namesJoinSql("s", "join")}
+         ${namesJoinSql(game, "s", "join")}
         where ${SHOWN} is distinct from s."name"
      ), saved as (
-       insert into "name_contribution" ("kind", "entityId", "lang", "name")
+       insert into ${tableOf(game, "name_contribution")} ("kind", "entityId", "lang", "name")
        select "kind", "entityId", "lang", "name" from offered
        on conflict ("kind", "entityId", "lang", "name") do update set "updatedAt" = now()
        returning "id"
      )
-     insert into "name_contribution_uploader" ("contributionId", "uploader")
+     insert into ${tableOf(game, "name_contribution_uploader")} ("contributionId", "uploader")
      select "id", $5 from saved
      on conflict do nothing
      returning "contributionId"`,
@@ -89,12 +95,13 @@ type Row = Omit<NameContribution, "updatedAt"> & { updatedAt: Date };
  * matches, because an edit, an import or another kept name caught up, are left out.
  */
 export async function listObservedNames(lang: Lang, status: ContributionStatus): Promise<NameContribution[]> {
+  const game = await gameOf(lang);
   const rows = await query<Row>(
     `select c."id", c."kind", c."entityId", c."name", c."status", c."updatedAt",
-            (select count(*) from "name_contribution_uploader" u where u."contributionId" = c."id")::int as "uploaders",
+            (select count(*) from ${tableOf(game, "name_contribution_uploader")} u where u."contributionId" = c."id")::int as "uploaders",
             en."name" as "english", cur."name" as "currentName"
-       from "name_contribution" c
-       ${namesJoinSql("c")}
+       from ${tableOf(game, "name_contribution")} c
+       ${namesJoinSql(game, "c")}
       where c."lang" = $1 and c."status" = $2
         and (c."status" <> 'new' or ${SHOWN} is distinct from c."name")
       order by "uploaders" desc, c."updatedAt" desc`,
@@ -104,9 +111,10 @@ export async function listObservedNames(lang: Lang, status: ContributionStatus):
 }
 
 export async function countObservedNames(lang: Lang): Promise<number> {
+  const game = await gameOf(lang);
   const rows = await query<{ count: number }>(
-    `select count(*)::int as "count" from "name_contribution" c
-       ${namesJoinSql("c")}
+    `select count(*)::int as "count" from ${tableOf(game, "name_contribution")} c
+       ${namesJoinSql(game, "c")}
       where c."lang" = $1 and c."status" = 'new' and ${SHOWN} is distinct from c."name"`,
     [lang],
   );
@@ -114,8 +122,8 @@ export async function countObservedNames(lang: Lang): Promise<number> {
 }
 
 /** Read before anything else, so the permission is checked before a missing id is reported. */
-export async function observedNameLang(id: number): Promise<string | null> {
-  const rows = await query<{ lang: string }>(`select "lang" from "name_contribution" where "id" = $1`, [id]);
+export async function observedNameLang(game: Game, id: number): Promise<string | null> {
+  const rows = await query<{ lang: string }>(`select "lang" from ${tableOf(game, "name_contribution")} where "id" = $1`, [id]);
   return rows[0]?.lang ?? null;
 }
 
@@ -123,15 +131,16 @@ export type ResolveOutcome = { ok: true } | { ok: false; reason: "not-found" };
 
 /** Kept, the name becomes the language's current one. */
 export async function acceptObservedName(id: number, lang: Lang, userId: string): Promise<ResolveOutcome> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows } = await client.query<{ kind: ObservedKind; entityId: string; name: string }>(
-      `select "kind", "entityId", "name" from "name_contribution"
+      `select "kind", "entityId", "name" from ${tableOf(game, "name_contribution")}
         where "id" = $1 and "lang" = $2 and "status" = 'new' for update`,
       [id, lang],
     );
     const found = rows[0];
     if (!found) return { ok: false, reason: "not-found" };
-    const { version, wrote } = await writeName(client, {
+    const { version, wrote } = await writeName(game, client, {
       kind: found.kind,
       entityId: found.entityId,
       lang,
@@ -141,7 +150,7 @@ export async function acceptObservedName(id: number, lang: Lang, userId: string)
       note: `name contribution #${id}`,
     });
     await client.query(
-      `update "name_contribution" set "status" = 'accepted', "resolvedBy" = $2, "updatedAt" = now() where "id" = $1`,
+      `update ${tableOf(game, "name_contribution")} set "status" = 'accepted', "resolvedBy" = $2, "updatedAt" = now() where "id" = $1`,
       [id, userId],
     );
     if (wrote) {
@@ -163,9 +172,10 @@ export async function acceptObservedName(id: number, lang: Lang, userId: string)
 
 /** The same name sent again only counts another uploader, so a dropped name stays dropped. */
 export async function rejectObservedName(id: number, lang: Lang, userId: string): Promise<ResolveOutcome> {
+  const game = await gameOf(lang);
   return withTextTeam(lang, async (client, team) => {
     const { rows } = await client.query<{ kind: ObservedKind; entityId: string; name: string }>(
-      `update "name_contribution" set "status" = 'rejected', "resolvedBy" = $3, "updatedAt" = now()
+      `update ${tableOf(game, "name_contribution")} set "status" = 'rejected', "resolvedBy" = $3, "updatedAt" = now()
         where "id" = $1 and "lang" = $2 and "status" = 'new'
        returning "kind", "entityId", "name"`,
       [id, lang, userId],
@@ -189,8 +199,9 @@ export async function rejectObservedName(id: number, lang: Lang, userId: string)
 
 /** Only a dropped name reopens: a kept one is already written to entity_name. */
 export async function reopenObservedName(id: number, lang: Lang): Promise<ResolveOutcome> {
+  const game = await gameOf(lang);
   const rows = await query<{ id: number }>(
-    `update "name_contribution" set "status" = 'new', "resolvedBy" = null, "updatedAt" = now()
+    `update ${tableOf(game, "name_contribution")} set "status" = 'new', "resolvedBy" = null, "updatedAt" = now()
       where "id" = $1 and "lang" = $2 and "status" = 'rejected'
      returning "id"`,
     [id, lang],

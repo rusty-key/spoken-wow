@@ -13,11 +13,14 @@
 import "server-only";
 
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { memoByLang, memoByTeamLang, memoOn } from "@/lib/memo";
 import { versionStamp } from "@/lib/stamp";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { EMPTY_CONTEXT, sectionContext, type SearchContext, type Take } from "@/lib/places/catalogue";
 import { assignFiles, lineIdFor, loadPronunciation, textHash, toSpokenText } from "@/lib/places/tools";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 import { readTextOverrides, stampsWithOverrides, viewOf } from "@/lib/text-overrides/store";
 import type { OverrideView } from "@/lib/text-overrides/types";
 
@@ -73,11 +76,11 @@ type StructureRow = {
  * it reaches first, so this order is what keeps a file where it is from one build to the next.
  * Retired bosses take part so a neighbour retiring never moves a file the pack already ships.
  */
-async function structure(): Promise<StructureRow[]> {
+async function structure(game: Game): Promise<StructureRow[]> {
   return query<StructureRow>(
     `select b."id" as "bossId", b."map", b."key", b."retired", i."kind",
             coalesce(b."zone", i."zone") as "zone", b."encounterIds", b."creatureId"
-       from "boss" b join "boss_instance" i on i."map" = b."map"
+       from ${tableOf(game, "boss")} b join ${tableOf(game, "boss_instance")} i on i."map" = b."map"
       order by i."position", i."map", b."position", b."id"`,
   );
 }
@@ -91,27 +94,27 @@ async function structure(): Promise<StructureRow[]> {
  * row count. The structure terms hash every column the catalogue reads, since an intake can
  * rename nothing and still move a position or retire a boss.
  */
-async function stampOf(lang: Lang): Promise<string> {
-  const { sql, params } = stampSql(lang);
+async function stampOf(game: Game, lang: Lang): Promise<string> {
+  const { sql, params } = stampSql(game, lang);
   const rows = await query<{ stamp: string }>(`select ${sql} as "stamp"`, params);
   return rows[0]?.stamp ?? "";
 }
 
-function stampSql(lang: Lang): { sql: string; params: unknown[] } {
+function stampSql(game: Game, lang: Lang): { sql: string; params: unknown[] } {
   return {
     sql: `(
        (select count(*) || ':' || coalesce(sum(hashtext(
                  "map" || '|' || "kind" || '|' || "zone" || '|' || "position")), 0)
-          from "boss_instance") || '|' ||
+          from ${tableOf(game, "boss_instance")}) || '|' ||
        (select count(*) || ':' || coalesce(sum(hashtext(
                  "id" || '|' || "map" || '|' || "key" || '|' || "position" || '|' || "retired" || '|' ||
                  coalesce("zone"::text, '') || '|' || coalesce("creatureId"::text, '') || '|' ||
                  "encounterIds"::text)), 0)
-          from "boss") || '|' ||
+          from ${tableOf(game, "boss")}) || '|' ||
        (select count(*) || ':' || coalesce(sum(hashtext("bossId" || ':' || "version"))
                                      filter (where "isCurrent"), 0)
-          from "boss_line" where "lang" = $1) || '|' ||
-       ${versionStamp('"entity_name"', `"kind" in ('boss', 'instance') and "lang" in ($1, '${BASE_LANG}')`)}
+          from ${tableOf(game, "boss_line")} where "lang" = $1) || '|' ||
+       ${versionStamp(tableOf(game, "entity_name"), `"kind" in ('boss', 'instance') and "lang" in ($1, '${BASE_LANG}')`)}
        )`,
     params: [lang],
   };
@@ -120,9 +123,9 @@ function stampSql(lang: Lang): { sql: string; params: unknown[] } {
 type Names = (kind: "boss" | "instance", id: string) => { own?: string; english?: string };
 
 /** Current names of bosses and instances in the language, and in English. */
-async function namesOf(lang: Lang): Promise<Names> {
+async function namesOf(game: Game, lang: Lang): Promise<Names> {
   const rows = await query<{ kind: "boss" | "instance"; entityId: string; lang: string; name: string }>(
-    `select "kind", "entityId", "lang", "name" from "entity_name"
+    `select "kind", "entityId", "lang", "name" from ${tableOf(game, "entity_name")}
       where "kind" in ('boss', 'instance') and "lang" in ($1, $2) and "isCurrent"`,
     [lang, BASE_LANG],
   );
@@ -134,12 +137,12 @@ async function namesOf(lang: Lang): Promise<Names> {
   return (kind, id) => ({ own: own.get(`${kind}:${id}`), english: english.get(`${kind}:${id}`) });
 }
 
-async function build(lang: Lang): Promise<BossEntry[]> {
+async function build(game: Game, lang: Lang): Promise<BossEntry[]> {
   const [bosses, names, stories, rules] = await Promise.all([
-    structure(),
-    namesOf(lang),
+    structure(game),
+    namesOf(game, lang),
     query<{ bossId: number; text: string; source: string | null }>(
-      `select "bossId", "text", "source" from "boss_line" where "lang" = $1 and "isCurrent"`,
+      `select "bossId", "text", "source" from ${tableOf(game, "boss_line")} where "lang" = $1 and "isCurrent"`,
       [lang],
     ),
     // The committed rules are English spellings of English words; another language is spoken
@@ -184,14 +187,22 @@ const byPathKey = Symbol.for("spoken.bosses-by-path");
 
 /**
  * Every live boss as its original story says it, the same for every team of the language: built
- * from shared tables alone, so it is memoised per language and teams share the build.
+ * from shared tables alone, so it is memoised per game and language and teams share the build.
  */
 export async function baseCatalogue(lang: Lang): Promise<BossEntry[]> {
-  return baseAt(lang, await stampOf(lang));
+  return gameCatalogue(await gameOf(lang), lang);
 }
 
-function baseAt(lang: Lang, stamp: string): Promise<BossEntry[]> {
-  return memoByLang(baseKey, lang, stamp, () => build(lang));
+/**
+ * baseCatalogue in a game already known. English read beside another language takes that
+ * language's game: English's own readers may be in the other one.
+ */
+export async function gameCatalogue(game: Game, lang: Lang): Promise<BossEntry[]> {
+  return baseAt(game, lang, await stampOf(game, lang));
+}
+
+function baseAt(game: Game, lang: Lang, stamp: string): Promise<BossEntry[]> {
+  return memoByLang(baseKey, `${game}:${lang}`, stamp, () => build(game, lang));
 }
 
 /**
@@ -199,13 +210,14 @@ function baseAt(lang: Lang, stamp: string): Promise<BossEntry[]> {
  * overrides laid on the base. A team with none gets the base itself.
  */
 export async function catalogue(lang: Lang = BASE_LANG): Promise<BossEntry[]> {
-  const stamps = await stampsWithOverrides("bosses", lang, stampSql(lang));
-  return memoByTeamLang(catalogueKey, lang, `${stamps.stamp}|${stamps.overrides}`, () => overlay(lang, stamps));
+  const game = await gameOf(lang);
+  const stamps = await stampsWithOverrides("bosses", lang, stampSql(game, lang));
+  return memoByTeamLang(catalogueKey, lang, `${stamps.stamp}|${stamps.overrides}`, () => overlay(game, lang, stamps));
 }
 
-async function overlay(lang: Lang, stamps: { stamp: string; overrides: string }): Promise<BossEntry[]> {
+async function overlay(game: Game, lang: Lang, stamps: { stamp: string; overrides: string }): Promise<BossEntry[]> {
   const [base, overrides] = await Promise.all([
-    baseAt(lang, stamps.stamp),
+    baseAt(game, lang, stamps.stamp),
     readTextOverrides("bosses", lang, stamps.overrides),
   ]);
   if (overrides.size === 0) return base;
@@ -261,8 +273,8 @@ export async function teamLineByPath(map: number, slug: string, lang: Lang = BAS
  * since `report` has no foreign key onto boss. Every boss is in every language's catalogue,
  * so English answers for all of them.
  */
-export async function isKnownLine(lineId: string): Promise<boolean> {
-  return (await baseCatalogue(BASE_LANG)).some((entry) => entry.id === lineId);
+export async function isKnownLine(game: Game, lineId: string): Promise<boolean> {
+  return (await gameCatalogue(game, BASE_LANG)).some((entry) => entry.id === lineId);
 }
 
 /** `seesMadeBy`: whether the viewer works in the language. See SearchContext.madeBy. */

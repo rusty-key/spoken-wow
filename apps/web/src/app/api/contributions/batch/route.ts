@@ -55,6 +55,7 @@ import { submissionFrom } from "@/lib/contributions/submission";
 import { recordSightings, uploaderOf } from "@/lib/quests/sightings";
 import { recordObservedNames } from "@/lib/names/observed";
 import type { Submission } from "@/lib/contributions/contributions";
+import { DEFAULT_GAME } from "@/lib/game";
 
 export const dynamic = "force-dynamic";
 
@@ -78,8 +79,8 @@ export async function POST(request: Request) {
   const installId = installIdFrom(body.installId);
   // One hit per upload against the single route's allowance -- see intake.ts.
   const [recent, installRecent, session] = await Promise.all([
-    countRecentContributions(ip, CONTRIBUTION_WINDOW_MS),
-    installId ? countRecentInstallUploads(installId, CONTRIBUTION_WINDOW_MS) : 0,
+    countRecentContributions(DEFAULT_GAME, ip, CONTRIBUTION_WINDOW_MS),
+    installId ? countRecentInstallUploads(DEFAULT_GAME, installId, CONTRIBUTION_WINDOW_MS) : 0,
     auth.api.getSession({ headers: await headers() }),
   ]);
   if (recent >= CONTRIBUTIONS_PER_HOUR || installRecent >= INSTALL_UPLOADS_PER_HOUR) {
@@ -130,12 +131,12 @@ export async function POST(request: Request) {
     }
     sent.push(submission);
   }
-  const submissions = await keepClassWords(sent);
+  const submissions = await keepClassWords(DEFAULT_GAME, sent);
 
   // Lines the corpus already has are counted as accepted -- the player sent nothing wrong --
   // and not stored as contributions: intakeStates, asked once for the file. With an install id
   // each is a line that player heard in silence, and is counted as one.
-  const states = await intakeStates(submissions);
+  const states = await intakeStates(DEFAULT_GAME, submissions);
   const hits: MissingAudioHit[] = [];
   const unknown: Submission[] = [];
   let known = 0;
@@ -149,14 +150,14 @@ export async function POST(request: Request) {
     const hit = installId ? await hitFrom(submission, state.lineId) : null;
     if (hit) hits.push(hit);
   }
-  await createContributions(unknown, identity);
-  if (installId) await recordMissingAudio(installId, hits);
+  await createContributions(DEFAULT_GAME, unknown, identity);
+  if (installId) await recordMissingAudio(DEFAULT_GAME, installId, hits);
   if (sightings.length > 0) {
     const uploader = uploaderOf({ userId: identity.userId, installId });
-    await Promise.all([recordSightings(sightings, uploader), recordObservedNames(sightings, uploader)]);
+    await Promise.all([recordSightings(sightings, uploader), recordObservedNames(DEFAULT_GAME, sightings, uploader)]);
   }
 
-  await recordContributionHit(ip, installId);
+  await recordContributionHit(DEFAULT_GAME, ip, installId);
 
   // After the response: Cloudflare gives up on an origin at 100 seconds, and the lines are stored
   // by now. Worked out first so the file's text is not held in memory for the whole run.

@@ -19,7 +19,9 @@
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
 
 import {
   broadcastGossipStem,
@@ -71,6 +73,7 @@ export const FEMALE_FORM = `coalesce(nullif(b."text1", ''), b."text")`;
  * this sex shows. One text can sit under several ids, and they read alike.
  */
 export async function broadcastIdFor(
+  game: Game,
   q: Queryable,
   lang: Lang,
   text: string,
@@ -79,7 +82,7 @@ export async function broadcastIdFor(
   const form = gender === "female" ? FEMALE_FORM : MALE_FORM;
   const { rows } = await q.query<{ id: number }>(
     `select b."broadcastTextId" as "id"
-       from "broadcast_text" b
+       from ${tableOf(game, "broadcast_text")} b
       where gossip_lang_readings(b."lang", b."text", b."text1") @> array[gossip_lang_key($1, $2)]
         and gossip_norm($2) = any(gossip_readings(${form}))
       order by 1
@@ -104,6 +107,7 @@ function sameVoice(lineId: string, voice: string): boolean {
  * say, preferred first: broadcast, English, localized.
  */
 async function momentLines(
+  game: Game,
   q: Queryable,
   candidates: string,
   params: unknown[],
@@ -114,14 +118,14 @@ async function momentLines(
   const { rows } = await q.query<MomentLine & { langs: Lang[] }>(
     `with c as (${candidates})
      select c."lineId",
-            exists (select 1 from "quest_line" e
+            exists (select 1 from ${tableOf(game, "quest_line")} e
                      where e."lineId" = c."lineId" and e."lang" = '${BASE_LANG}' and e."isCurrent") as "hasEnglish",
-            exists (select 1 from "quest_line" t
+            exists (select 1 from ${tableOf(game, "quest_line")} t
                      where t."lineId" = c."lineId" and t."lang" = $${at + 1} and t."isCurrent") as "hasLang",
             bool_or(s."npcType" = $${at + 2} and s."npcId" = $${at + 3}) as "speaks",
             array_agg(distinct s."lang") as "langs"
        from (select distinct "lineId" from c) c
-       join "quest_line_speaker" s on s."lineId" = c."lineId"
+       join ${tableOf(game, "quest_line_speaker")} s on s."lineId" = c."lineId"
       where s."race" = $${at + 4} and s."gender" = $${at + 5}
       group by c."lineId"`,
     [...params, lang, speaker.npcType, speaker.npcId, speaker.race, speaker.gender],
@@ -140,10 +144,11 @@ async function momentLines(
 }
 
 /** Lines whose text in `lang` (localeText: what that client shows) reads as `text`. */
-export function linesByText(q: Queryable, lang: Lang, text: string, speaker: GossipSpeaker) {
+export function linesByText(game: Game, q: Queryable, lang: Lang, text: string, speaker: GossipSpeaker) {
   return momentLines(
+    game,
     q,
-    `select "lineId" from "quest_line"
+    `select "lineId" from ${tableOf(game, "quest_line")}
       where "lang" = $1 and "source" = 'gossip' and gossip_norm(coalesce("localeText", '')) = gossip_norm($2)`,
     [lang, text],
     lang,
@@ -152,10 +157,11 @@ export function linesByText(q: Queryable, lang: Lang, text: string, speaker: Gos
 }
 
 /** Lines that speak a BroadcastText id. */
-export function linesByBroadcast(q: Queryable, broadcastTextId: number, lang: Lang, speaker: GossipSpeaker) {
+export function linesByBroadcast(game: Game, q: Queryable, broadcastTextId: number, lang: Lang, speaker: GossipSpeaker) {
   return momentLines(
+    game,
     q,
-    `select "lineId" from "gossip_broadcast" where "broadcastTextId" = $1`,
+    `select "lineId" from ${tableOf(game, "gossip_broadcast")} where "broadcastTextId" = $1`,
     [broadcastTextId],
     lang,
     speaker,
@@ -205,6 +211,7 @@ export function mintedIdentity(
  * catalogue's, in accept.ts). Read-only: what it says is written by accept.ts.
  */
 export async function resolveGossip(
+  game: Game,
   lang: Lang,
   text: string,
   speaker: GossipSpeaker,
@@ -212,22 +219,27 @@ export async function resolveGossip(
 ): Promise<GossipPlan> {
   const q = options.client ?? db();
   if (!options.skipText) {
-    const [same] = await linesByText(q, lang, text, speaker);
+    const [same] = await linesByText(game, q, lang, text, speaker);
     if (same) return planFor(same, lang, null);
   }
-  const broadcastTextId = await broadcastIdFor(q, lang, text, speaker.gender);
+  const broadcastTextId = await broadcastIdFor(game, q, lang, text, speaker.gender);
   if (broadcastTextId !== null) {
-    const [line] = await linesByBroadcast(q, broadcastTextId, lang, speaker);
+    const [line] = await linesByBroadcast(game, q, broadcastTextId, lang, speaker);
     if (line) return planFor(line, lang, broadcastTextId);
   }
   return { kind: "line", identity: mintedIdentity(lang, text, speaker, broadcastTextId), broadcastTextId };
 }
 
 /** Record that a line speaks an id, found by its words. */
-export async function recordBroadcast(q: Queryable, lineId: string, broadcastTextId: number | null): Promise<void> {
+export async function recordBroadcast(
+  game: Game,
+  q: Queryable,
+  lineId: string,
+  broadcastTextId: number | null,
+): Promise<void> {
   if (broadcastTextId === null) return;
   await q.query(
-    `insert into "gossip_broadcast" ("lineId", "broadcastTextId", "matchedBy")
+    `insert into ${tableOf(game, "gossip_broadcast")} ("lineId", "broadcastTextId", "matchedBy")
      values ($1, $2, 'text') on conflict do nothing`,
     [lineId, broadcastTextId],
   );

@@ -26,7 +26,7 @@
 import { skipReasonFor } from "@/lib/text-gate";
 import type { PoolClient } from "pg";
 
-import { BOOK_ID_COMPAT, PAGE_COUNT } from "@readables-tools/lib/page.mjs";
+import { BOOK_ID_COMPAT, pageCountIn } from "@readables-tools/lib/page.mjs";
 import { normaliseText } from "@readables-tools/lib/text.mjs";
 
 import { recordActivity } from "@/lib/activity/store";
@@ -43,6 +43,7 @@ import {
 } from "@/lib/npc/store";
 import { BASE_LANG, isLang, type Lang } from "@/lib/lang";
 import type { CorpusLine } from "@/lib/corpus";
+import type { Game } from "@/lib/game";
 import { isGeneratable, mintBookId, mintPageId } from "@/lib/readables/tools";
 import { branchesOnPlayerGender, speakPlayerTokens } from "@/lib/player-words";
 import { corpus } from "@/lib/quests/catalogue";
@@ -59,6 +60,7 @@ import {
 } from "@/lib/quests/speakers";
 import type { Roster } from "@/lib/voices/roster";
 import { loadBaseRoster, loadRoster } from "@/lib/voices/roster-store";
+import { tableOf } from "@/lib/tables";
 import { asTeam } from "@/lib/teams/acting";
 import { freshOwners, type TeamId } from "@/lib/teams/store";
 
@@ -248,6 +250,7 @@ async function speakerFor(
  * normalised away) means this NPC is added as one more speaker of it, unless they already are.
  */
 async function prepareLine(
+  game: Game,
   contribution: Contribution,
   corpusLines?: readonly CorpusLine[],
   resolutions?: Resolutions,
@@ -278,7 +281,7 @@ async function prepareLine(
   const match =
     byId && byText ? (index.position.get(byId)! <= index.position.get(byText)! ? byId : byText) : (byId ?? byText);
   if (!match) {
-    const plan = await resolveGossip(BASE_LANG, text, speaker, { skipText: true });
+    const plan = await resolveGossip(game, BASE_LANG, text, speaker, { skipText: true });
     return { ok: true, prepared: preparedFrom(plan, text, speaker) };
   }
 
@@ -308,16 +311,16 @@ function preparedFrom(plan: GossipPlan, text: string, speaker: Speaker): Prepare
  * Whether a quests contribution has written anything: a speaker row, or a line row a moment
  * that already had speakers took without one.
  */
-export async function contributedLineExists(contributionId: number, client?: PoolClient): Promise<boolean> {
-  return (await contributedLine(contributionId, client)) !== null;
+export async function contributedLineExists(game: Game, contributionId: number, client?: PoolClient): Promise<boolean> {
+  return (await contributedLine(game, contributionId, client)) !== null;
 }
 
 /** The moment of the line a contribution's accept wrote (momentOf its id), or null for none. */
-export async function contributedLine(contributionId: number, client?: PoolClient): Promise<string | null> {
+export async function contributedLine(game: Game, contributionId: number, client?: PoolClient): Promise<string | null> {
   const { rows } = await (client ?? db()).query<{ lineId: string }>(
-    `select "lineId" from "quest_line_speaker" where "contributionId" = $1
+    `select "lineId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" = $1
      union all
-     select "lineId" from "quest_line" where "origin" = 'contributed' and "note" = $2
+     select "lineId" from ${tableOf(game, "quest_line")} where "origin" = 'contributed' and "note" = $2
      limit 1`,
     [contributionId, noteFor(contributionId)],
   );
@@ -332,8 +335,8 @@ export async function contributedLine(contributionId: number, client?: PoolClien
  * is never a silent no-op. A row whose speaker is unresolved answers false: pressing it lands on
  * "Set the speaker first".
  */
-export async function lineIsInExplorer(contribution: Contribution): Promise<boolean> {
-  return (await linesInExplorer([contribution])).has(contribution.id);
+export async function lineIsInExplorer(game: Game, contribution: Contribution): Promise<boolean> {
+  return (await linesInExplorer(game, [contribution])).has(contribution.id);
 }
 
 /**
@@ -341,11 +344,11 @@ export async function lineIsInExplorer(contribution: Contribution): Promise<bool
  * one query for the speaker rows already written, two for the NPCs, and the catalogue read
  * once -- what the moderator page asks of every accepted row it shows.
  */
-export async function linesInExplorer(contributions: readonly Contribution[]): Promise<Set<number>> {
-  const readables = await readablesInExplorer(contributions);
+export async function linesInExplorer(game: Game, contributions: readonly Contribution[]): Promise<Set<number>> {
+  const readables = await readablesInExplorer(game, contributions);
   const candidates = contributions.filter((c) => c.source === "quests" && c.status === "accepted");
   if (candidates.length === 0) return readables;
-  const quests = await questsInExplorer(candidates);
+  const quests = await questsInExplorer(game, candidates);
   return new Set([...readables, ...quests]);
 }
 
@@ -355,12 +358,12 @@ export async function linesInExplorer(contributions: readonly Contribution[]): P
  * the language's text; the rest need a speaker answered first, since accepting makes their NPC
  * one more speaker of the moment (acceptQuestMoment).
  */
-export async function momentHasSpeaker(contributions: readonly Contribution[]): Promise<Set<number>> {
+export async function momentHasSpeaker(game: Game, contributions: readonly Contribution[]): Promise<Set<number>> {
   const moments = momentsOf(contributions);
   if (moments.length === 0) return new Set();
   const { rows } = await db().query<{ id: number }>(
     `select m."id" from unnest($1::int[], $2::text[], $3::int[], $4::text[]) as m ("id", "lineId", "npcId", "npcKind")
-      where exists (select 1 from "quest_line_speaker" s
+      where exists (select 1 from ${tableOf(game, "quest_line_speaker")} s
                      where ${answersQuestMomentSql(`s."lineId"`, `m."lineId"`)}
                        -- speaksMoment's rule, in SQL
                        and (m."npcId" is null
@@ -392,13 +395,13 @@ function momentsOf(
  * in another language only where the page lacked that language: such an English row is there,
  * and another language's is once its page has that language's text.
  */
-async function readablesInExplorer(contributions: readonly Contribution[]): Promise<Set<number>> {
+async function readablesInExplorer(game: Game, contributions: readonly Contribution[]): Promise<Set<number>> {
   const accepted = contributions.filter((c) => c.source === "readables" && c.status === "accepted");
   const found = new Set(accepted.filter((c) => c.locale === BASE_LANG).map((c) => c.id));
   const rest = accepted.filter((c) => !found.has(c.id));
   if (rest.length === 0) return found;
   const { rows: notes } = await db().query<{ note: string }>(
-    `select distinct "note" from "book_line" where "note" = any($1::text[])`,
+    `select distinct "note" from ${tableOf(game, "book_line")} where "note" = any($1::text[])`,
     [rest.flatMap((c) => pageNotes(c.id))],
   );
   const written = new Set(notes.map((row) => row.note));
@@ -407,16 +410,16 @@ async function readablesInExplorer(contributions: readonly Contribution[]): Prom
   if (unwritten.length === 0) return found;
   const { rows } = await db().query<{ id: number }>(
     `select c."id" from unnest($1::int[], $2::text[], $3::text[]) as c ("id", "lang", "lineId")
-      where exists (select 1 from "book_line" b where b."lineId" = c."lineId" and b."lang" = c."lang")`,
+      where exists (select 1 from ${tableOf(game, "book_line")} b where b."lineId" = c."lineId" and b."lang" = c."lang")`,
     [unwritten.map((c) => c.id), unwritten.map((c) => c.locale), unwritten.map((c) => c.matchLineId)],
   );
   for (const row of rows) found.add(row.id);
   return found;
 }
 
-async function questsInExplorer(candidates: readonly Contribution[]): Promise<Set<number>> {
+async function questsInExplorer(game: Game, candidates: readonly Contribution[]): Promise<Set<number>> {
   const { rows } = await db().query<{ contributionId: number }>(
-    `select distinct "contributionId" from "quest_line_speaker" where "contributionId" = any($1::int[])`,
+    `select distinct "contributionId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" = any($1::int[])`,
     [candidates.map((c) => c.id)],
   );
   const found = new Set(rows.map((row) => row.contributionId));
@@ -424,7 +427,7 @@ async function questsInExplorer(candidates: readonly Contribution[]): Promise<Se
   const unwritten = candidates.filter((c) => !found.has(c.id));
   const gossip = unwritten.filter((c) => c.locale === BASE_LANG && !(c.meta.quest && c.meta.event));
   const [moments, resolutions, lines] = await Promise.all([
-    momentsInExplorer(unwritten),
+    momentsInExplorer(game, unwritten),
     gossip.length ? resolutionsFor(gossip) : undefined,
     gossip.length ? corpus().then((c) => c.lines) : [],
   ]);
@@ -433,23 +436,23 @@ async function questsInExplorer(candidates: readonly Contribution[]): Promise<Se
     if (contribution.locale === BASE_LANG || (contribution.meta.quest && contribution.meta.event)) continue;
     const speaker = await speakerFor(contribution);
     if (!speaker.ok || !contribution.text || !isLang(contribution.locale)) continue;
-    const plan = await resolveGossip(contribution.locale, contribution.text, speaker.speaker);
+    const plan = await resolveGossip(game, contribution.locale, contribution.text, speaker.speaker);
     if (plan.kind === "exists") found.add(contribution.id);
   }
   for (const contribution of gossip) {
-    const result = await prepareLine(contribution, lines, resolutions);
+    const result = await prepareLine(game, contribution, lines, resolutions);
     if (result.ok && result.prepared.kind === "exists") found.add(contribution.id);
   }
   return found;
 }
 
 /** A quest moment is in the explorer once the row's language has it, whoever wrote it. */
-async function momentsInExplorer(contributions: readonly Contribution[]): Promise<number[]> {
+async function momentsInExplorer(game: Game, contributions: readonly Contribution[]): Promise<number[]> {
   const moments = momentsOf(contributions);
   if (moments.length === 0) return [];
   const { rows } = await db().query<{ id: number }>(
     `select m."id" from unnest($1::int[], $2::text[], $3::text[]) as m ("id", "lineId", "lang")
-      where exists (select 1 from "quest_line" q
+      where exists (select 1 from ${tableOf(game, "quest_line")} q
                      where q."lang" = m."lang" and q."isCurrent"
                        and ${answersQuestMomentSql(`q."lineId"`, `m."lineId"`)})`,
     [moments.map((m) => m.id), moments.map((m) => m.lineId), moments.map((m) => m.lang)],
@@ -463,6 +466,7 @@ async function momentsInExplorer(contributions: readonly Contribution[]): Promis
  * another row of the same batch just added is only in the table.
  */
 async function addSpeakerOnce(
+  game: Game,
   client: PoolClient,
   contributionId: number,
   lineId: string,
@@ -471,7 +475,7 @@ async function addSpeakerOnce(
   lang: Lang = BASE_LANG,
 ): Promise<void> {
   const { rowCount } = await client.query(
-    `select 1 from "quest_line_speaker" where "lineId" = $1 and "npcType" = $2 and "npcId" = $3`,
+    `select 1 from ${tableOf(game, "quest_line_speaker")} where "lineId" = $1 and "npcType" = $2 and "npcId" = $3`,
     [lineId, speaker.npcType, speaker.npcId],
   );
   if (!rowCount) await insertSpeaker(client, { lineId, variant, lang, speaker, contributionId });
@@ -491,6 +495,7 @@ type MomentRow = Pick<CorpusLine, "lineId" | "playerGender" | "fileName" | "ques
  * `localeText` too.
  */
 async function insertLine(
+  game: Game,
   client: PoolClient,
   contributionId: number,
   userId: string,
@@ -501,7 +506,7 @@ async function insertLine(
   const english = lang === BASE_LANG;
   const skipReason = english ? null : skipReasonFor(template, lang, row.playerGender);
   await client.query(
-    `insert into "quest_line"
+    `insert into ${tableOf(game, "quest_line")}
        ("lineId", "variant", "lang", "version", "isCurrent", "origin", "source", "questId",
         "questTitle", "playerGender", "fileName", "text", "originalText", "localeText",
         "generatable", "skipReason", "editedBy", "note")
@@ -517,18 +522,18 @@ async function insertLine(
 }
 
 /** Whether the language has any row for a quest moment, current or not. */
-async function momentTaken(client: PoolClient, lang: Lang, momentId: string): Promise<boolean> {
+async function momentTaken(game: Game, client: PoolClient, lang: Lang, momentId: string): Promise<boolean> {
   const { rowCount } = await client.query(
-    `select 1 from "quest_line" where "lang" = $1 and ${answersQuestMomentSql(`"lineId"`, "$2")}`,
+    `select 1 from ${tableOf(game, "quest_line")} where "lang" = $1 and ${answersQuestMomentSql(`"lineId"`, "$2")}`,
     [lang, momentId],
   );
   return (rowCount ?? 0) > 0;
 }
 
 /** English's original text for each of a moment's lines, by line id. */
-async function englishOriginals(client: PoolClient, momentId: string): Promise<Map<string, string>> {
+async function englishOriginals(game: Game, client: PoolClient, momentId: string): Promise<Map<string, string>> {
   const { rows } = await client.query<{ lineId: string; originalText: string }>(
-    `select "lineId", "originalText" from "quest_line"
+    `select "lineId", "originalText" from ${tableOf(game, "quest_line")}
       where "lang" = $2 and "isCurrent" and "variant" = 0 and ${answersQuestMomentSql(`"lineId"`, "$1")}`,
     [momentId, BASE_LANG],
   );
@@ -540,8 +545,8 @@ async function englishOriginals(client: PoolClient, momentId: string): Promise<M
  * player gender, whatever other languages made of the moment; a client has already picked one
  * side of any $G, so a contribution is almost always one line.
  */
-async function ownRows(client: PoolClient, identity: LineIdentity, text: string, lang: Lang): Promise<MomentRow[]> {
-  const originals = lang === BASE_LANG ? new Map<string, string>() : await englishOriginals(client, identity.lineId);
+async function ownRows(game: Game, client: PoolClient, identity: LineIdentity, text: string, lang: Lang): Promise<MomentRow[]> {
+  const originals = lang === BASE_LANG ? new Map<string, string>() : await englishOriginals(game, client, identity.lineId);
   return playerGenderForms(identity.lineId, identity.fileName, branchesOnPlayerGender(text)).map((form) => ({
     ...form,
     source: identity.source,
@@ -566,6 +571,7 @@ async function ownRows(client: PoolClient, identity: LineIdentity, text: string,
  * gives them. The quest's and the NPC's names the client showed are written too (nameAsShown).
  */
 async function acceptQuestMoment(
+  game: Game,
   client: PoolClient,
   contribution: Contribution,
   userId: string,
@@ -581,7 +587,7 @@ async function acceptQuestMoment(
   // Under the moment's lock: a batch reads nothing up front, but two rows of it may share the
   // moment, and only one of them may find it missing.
   await lockLine(client, identity.lineId);
-  const taken = await momentTaken(client, lang, identity.lineId);
+  const taken = await momentTaken(game, client, lang, identity.lineId);
   const speakers = await momentSpeakers(client, identity.lineId);
   const spoken = momentSpeaks(speakers, contribution);
   if (taken && spoken !== "others") return null;
@@ -594,8 +600,8 @@ async function acceptQuestMoment(
   }
 
   if (!taken) {
-    for (const row of await ownRows(client, identity, text, lang)) {
-      await insertLine(client, contribution.id, userId, row, text, lang);
+    for (const row of await ownRows(game, client, identity, text, lang)) {
+      await insertLine(game, client, contribution.id, userId, row, text, lang);
       if (speaker && spoken === "nobody") {
         await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
@@ -604,7 +610,7 @@ async function acceptQuestMoment(
   if (speaker && spoken === "others") {
     await addToMoment(client, identity.lineId, speaker, { contributionId: contribution.id }, speakers);
   }
-  await nameAsShown(client, contribution, userId);
+  await nameAsShown(game, client, contribution, userId);
   return null;
 }
 
@@ -615,6 +621,7 @@ async function acceptQuestMoment(
  * so two accepts never take one number.
  */
 export async function writeWording(
+  game: Game,
   contribution: Contribution,
   userId: string,
 ): Promise<
@@ -638,20 +645,20 @@ export async function writeWording(
     await lockLine(client, identity.lineId);
     // Decided under the lock, so an accept that waited on another's sees what it wrote: its
     // own wording again is done, and a text some wording already says is not another.
-    const own = await contributedLine(contribution.id, client);
+    const own = await contributedLine(game, contribution.id, client);
     if (own) return { ok: true as const, lineId: own };
-    const lines = (await momentTexts([{ locale: lang, moment: identity.lineId }], client)).get(`${lang}|${identity.lineId}`);
+    const lines = (await momentTexts(game, [{ locale: lang, moment: identity.lineId }], client)).get(`${lang}|${identity.lineId}`);
     if (lines?.some((line) => sameLine(line.text, text))) {
       return { ok: false as const, reason: "not-a-correction" as const, message: "The corpus already has this text for the moment -- nothing to add." };
     }
-    const n = await nextWording(client, identity.lineId);
+    const n = await nextWording(game, client, identity.lineId);
     const wording: LineIdentity = {
       ...identity,
       lineId: questWordingLineId(questId, event, n),
       fileName: questWordingFileName(questId, event, n),
     };
-    for (const row of await ownRows(client, wording, text, lang)) {
-      await insertLine(client, contribution.id, userId, row, text, lang);
+    for (const row of await ownRows(game, client, wording, text, lang)) {
+      await insertLine(game, client, contribution.id, userId, row, text, lang);
       await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker: found.speaker, contributionId: contribution.id });
     }
     return { ok: true as const, lineId: wording.lineId };
@@ -659,10 +666,10 @@ export async function writeWording(
 }
 
 /** One past the highest wording a moment has in any language: 1 for a moment with only its first. */
-async function nextWording(client: PoolClient, moment: string): Promise<number> {
+async function nextWording(game: Game, client: PoolClient, moment: string): Promise<number> {
   const { rows } = await client.query<{ n: number | null }>(
     `select max(substring("lineId" from ':w([0-9]+)(?::[mf])?$')::int) as "n"
-       from "quest_line" where ${wordingsOfMomentSql(`"questId"`, `"source"`, "$1")}`,
+       from ${tableOf(game, "quest_line")} where ${wordingsOfMomentSql(`"questId"`, `"source"`, "$1")}`,
     [moment],
   );
   return (rows[0].n ?? 0) + 1;
@@ -719,17 +726,18 @@ export function namesSeenIn(
  * lands first is the one kept.
  */
 async function nameIfUnnamed(
+  game: Game,
   client: PoolClient,
   args: { kind: string; entityId: string; lang: Lang; name: string; userId: string | null; note: string },
 ): Promise<boolean> {
   const { rowCount } = await client.query(
-    `insert into "entity_name"
+    `insert into ${tableOf(game, "entity_name")}
        ("kind", "entityId", "lang", "version", "isCurrent", "origin", "name", "editedBy", "note")
      select $1, $2, $3,
-            (select coalesce(max("version"), 0) + 1 from "entity_name"
+            (select coalesce(max("version"), 0) + 1 from ${tableOf(game, "entity_name")}
               where "kind" = $1 and "entityId" = $2 and "lang" = $3),
             true, 'contributed', $4, $5, $6
-      where not exists (select 1 from "entity_name"
+      where not exists (select 1 from ${tableOf(game, "entity_name")}
                          where "kind" = $1 and "entityId" = $2 and "lang" = $3 and "isCurrent")
      on conflict do nothing`,
     [args.kind, args.entityId, args.lang, args.name, args.userId, args.note],
@@ -742,10 +750,10 @@ async function nameIfUnnamed(
  * trigger needs an English speaker row, and accepting writes none when another language already
  * wrote who speaks the line.
  */
-async function nameAsShown(client: PoolClient, contribution: Contribution, userId: string): Promise<void> {
+async function nameAsShown(game: Game, client: PoolClient, contribution: Contribution, userId: string): Promise<void> {
   const lang = contribution.locale as Lang;
   for (const name of namesSeenIn(contribution)) {
-    await nameIfUnnamed(client, { ...name, lang, userId, note: noteFor(contribution.id) });
+    await nameIfUnnamed(game, client, { ...name, lang, userId, note: noteFor(contribution.id) });
   }
 }
 
@@ -756,6 +764,7 @@ async function nameAsShown(client: PoolClient, contribution: Contribution, userI
  * works in; their activity is filed under `owner`. The client acts as `acting` again after.
  */
 async function ignoreWrittenLines(
+  game: Game,
   client: PoolClient,
   contribution: Contribution,
   userId: string,
@@ -763,9 +772,9 @@ async function ignoreWrittenLines(
   acting: TeamId | typeof ALL_TEAMS,
 ): Promise<void> {
   const { rows } = await client.query<{ lineId: string }>(
-    `select "lineId" from "quest_line_speaker" where "contributionId" = $1
+    `select "lineId" from ${tableOf(game, "quest_line_speaker")} where "contributionId" = $1
      union
-     select "lineId" from "quest_line" where "origin" = 'contributed' and "note" = $2`,
+     select "lineId" from ${tableOf(game, "quest_line")} where "origin" = 'contributed' and "note" = $2`,
     [contribution.id, noteFor(contribution.id)],
   );
   const lang = contribution.locale === BASE_LANG || !isLang(contribution.locale) ? null : contribution.locale;
@@ -783,9 +792,9 @@ async function ignoreWrittenLines(
  * Whether a readables contribution has written a page, a first version or a correction -- the
  * readables side of contributedLineExists.
  */
-async function contributedPageExists(contributionId: number, client: PoolClient): Promise<boolean> {
+async function contributedPageExists(game: Game, contributionId: number, client: PoolClient): Promise<boolean> {
   const { rowCount } = await client.query(
-    `select 1 from "book_line" where "note" = any($1::text[])`,
+    `select 1 from ${tableOf(game, "book_line")} where "note" = any($1::text[])`,
     [pageNotes(contributionId)],
   );
   return (rowCount ?? 0) > 0;
@@ -809,6 +818,7 @@ export async function lockReadables(client: PoolClient): Promise<void> {
  * otherwise is refused rather than written as something nobody looked at.
  */
 async function acceptBookContribution(
+  game: Game,
   client: PoolClient,
   contribution: Contribution,
   userId: string,
@@ -822,7 +832,7 @@ async function acceptBookContribution(
   // different languages, or shown under different titles.
   await lockReadables(client);
 
-  const corpus = await loadBookCorpus(client);
+  const corpus = await loadBookCorpus(game, client);
   const match = matchBook(contribution, corpus);
   if (expected && !sameMatch(match, expected)) {
     return { ok: false, reason: "changed", message: "This page changed since you looked -- open it again." };
@@ -840,29 +850,29 @@ async function acceptBookContribution(
     case "correction":
       lineId = match.lineId;
       await client.query(
-        `update "book_line" set "isCurrent" = false where "lineId" = $1 and "lang" = $2 and "isCurrent"`,
+        `update ${tableOf(game, "book_line")} set "isCurrent" = false where "lineId" = $1 and "lang" = $2 and "isCurrent"`,
         [lineId, lang],
       );
-      await insertText(client, { ...words, lineId, origin: "edited" });
+      await insertText(game, client, { ...words, lineId, origin: "edited" });
       break;
     case "translation":
       lineId = match.lineId;
-      await insertText(client, { ...words, lineId, origin: "contributed" });
+      await insertText(game, client, { ...words, lineId, origin: "contributed" });
       break;
     case "new-page":
     case "new-book": {
       const bookId = match.kind === "new-page" ? match.bookId : mintBookId();
       lineId = mintPageId();
       await client.query(
-        `insert into "book_page" ("lineId", "bookId", "pageNumber") values ($1, $2, $3)`,
+        `insert into ${tableOf(game, "book_page")} ("lineId", "bookId", "pageNumber") values ($1, $2, $3)`,
         [lineId, bookId, match.pageNumber],
       );
-      await insertText(client, { ...words, lineId, origin: "contributed" });
+      await insertText(game, client, { ...words, lineId, origin: "contributed" });
       break;
     }
   }
-  const firstOwner = await addOwner(client, lineId, contribution.meta, corpus);
-  await nameOwnersIfUnnamed(client, { lineId, lang, title, userId, note, everyLanguage: firstOwner });
+  const firstOwner = await addOwner(game, client, lineId, contribution.meta, corpus);
+  await nameOwnersIfUnnamed(game, client, { lineId, lang, title, userId, note, everyLanguage: firstOwner });
   return null;
 }
 
@@ -872,6 +882,7 @@ async function acceptBookContribution(
  * correction that wrote nothing would leave the language with no current text.
  */
 async function insertText(
+  game: Game,
   client: PoolClient,
   row: {
     lineId: string;
@@ -886,17 +897,17 @@ async function insertText(
   },
 ): Promise<void> {
   const { rowCount } = await client.query(
-    `insert into "book_line"
+    `insert into ${tableOf(game, "book_line")}
        ("lineId", "lang", "version", "isCurrent", "origin", "pageId", "bookId", "pageNumber", "pageCount",
         "title", "ownerKind", "ownerIds", "material", "text", "generatable", "skipReason", "editedBy", "note")
      select p."lineId", $2,
-            coalesce((select max(m."version") from "book_line" m where m."lineId" = p."lineId" and m."lang" = $2), 0) + 1,
-            true, $9, p."pageTextId", ${BOOK_ID_COMPAT}, p."pageNumber", ${PAGE_COUNT},
-            coalesce($3, (select e."title" from "book_line" e
+            coalesce((select max(m."version") from ${tableOf(game, "book_line")} m where m."lineId" = p."lineId" and m."lang" = $2), 0) + 1,
+            true, $9, p."pageTextId", ${BOOK_ID_COMPAT}, p."pageNumber", ${pageCountIn(tableOf(game, "book_page"))},
+            coalesce($3, (select e."title" from ${tableOf(game, "book_line")} e
                            where e."lineId" = p."lineId" and (e."lang" = $2 or e."isCurrent")
                            order by (e."lang" = $2) desc, e."version" desc, e."lang" limit 1), ''),
             p."ownerKind", p."ownerIds", coalesce(p."material", 0), $4, $5, $6, $7, $8
-       from "book_page" p where p."lineId" = $1 and p."aliasOf" is null`,
+       from ${tableOf(game, "book_page")} p where p."lineId" = $1 and p."aliasOf" is null`,
     [row.lineId, row.lang, row.title, row.text, row.generatable, row.skipReason, row.userId, row.note, row.origin],
   );
   if (rowCount !== 1) throw new Error(`book page ${row.lineId} is gone or an alias; match the contribution again`);
@@ -910,11 +921,12 @@ async function insertText(
  * does.
  */
 async function nameOwnersIfUnnamed(
+  game: Game,
   client: PoolClient,
   args: { lineId: string; lang: Lang; title: string | null; userId: string; note: string; everyLanguage: boolean },
 ): Promise<void> {
   const { rows } = await client.query<{ ownerKind: string | null; ownerIds: number[] | null }>(
-    `select "ownerKind", "ownerIds" from "book_page" where "lineId" = $1`,
+    `select "ownerKind", "ownerIds" from ${tableOf(game, "book_page")} where "lineId" = $1`,
     [args.lineId],
   );
   const { ownerKind, ownerIds } = rows[0] ?? {};
@@ -922,7 +934,7 @@ async function nameOwnersIfUnnamed(
   const names = new Map<string, string>();
   if (args.everyLanguage) {
     const { rows: titled } = await client.query<{ lang: string; title: string }>(
-      `select "lang", "title" from "book_line" where "lineId" = $1 and "isCurrent" and "title" <> ''`,
+      `select "lang", "title" from ${tableOf(game, "book_line")} where "lineId" = $1 and "isCurrent" and "title" <> ''`,
       [args.lineId],
     );
     for (const { lang, title } of titled) names.set(lang, title);
@@ -930,7 +942,7 @@ async function nameOwnersIfUnnamed(
   if (args.title) names.set(args.lang, args.title);
   for (const [lang, name] of names) {
     for (const owner of ownerIds ?? []) {
-      await nameIfUnnamed(client, {
+      await nameIfUnnamed(game, client, {
         kind: ownerKind === "object" ? "gameobject" : "item",
         entityId: String(owner),
         lang: lang as Lang,
@@ -949,6 +961,7 @@ async function nameOwnersIfUnnamed(
  * owner.
  */
 async function addOwner(
+  game: Game,
   client: PoolClient,
   lineId: string,
   meta: Record<string, string>,
@@ -960,9 +973,9 @@ async function addOwner(
     if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) continue;
     if (!namesOneBook(kind, id) || corpus.byOwner.has(`${kind}:${id}`)) continue;
     const { rows } = await client.query<{ first: boolean }>(
-      `update "book_page" p set "ownerKind" = coalesce(p."ownerKind", $2),
+      `update ${tableOf(game, "book_page")} p set "ownerKind" = coalesce(p."ownerKind", $2),
               "ownerIds" = array_append(coalesce(p."ownerIds", '{}'), $3::int)
-         from (select "lineId", "ownerKind" is null as "first" from "book_page" where "lineId" = $1) was
+         from (select "lineId", "ownerKind" is null as "first" from ${tableOf(game, "book_page")} where "lineId" = $1) was
         where p."lineId" = was."lineId" and (p."ownerKind" is null or p."ownerKind" = $2)
           and not ($3::int = any(coalesce(p."ownerIds", '{}')))
         returning was."first"`,
@@ -982,6 +995,7 @@ async function addOwner(
  * readables row match; the accept refuses when the row matches otherwise by the time it writes.
  */
 export async function resolveContribution(
+  game: Game,
   id: number,
   status: ContributionStatus,
   userId: string,
@@ -1008,7 +1022,7 @@ export async function resolveContribution(
   // Read before the client is held: a refresh of the memo needs a connection of its own. The
   // resolution is filed under the resolver's team; the ignores a rejection leaves are the
   // language's, whichever team that is.
-  const [row] = await query<{ locale: string }>(`select "locale" from "contribution" where "id" = $1`, [id]);
+  const [row] = await query<{ locale: string }>(`select "locale" from ${tableOf(game, "contribution")} where "id" = $1`, [id]);
   const owners = await freshOwners(row && isLang(row.locale) ? [row.locale] : []);
   const client = await db().connect();
   // Set only on the path below where rollback itself throws -- that is the one case that
@@ -1019,7 +1033,7 @@ export async function resolveContribution(
     await client.query("begin");
 
     const { rows } = await client.query<Contribution>(
-      `select ${COLUMNS} from "contribution" where "id" = $1 for update`,
+      `select ${COLUMNS} from ${tableOf(game, "contribution")} where "id" = $1 for update`,
       [id],
     );
     const contribution = rows[0];
@@ -1057,7 +1071,7 @@ export async function resolveContribution(
         await client.query("rollback");
         return { ok: false, reason: "changed", message: "Someone decided this line meanwhile; reload to see it." };
       }
-      await client.query(`update "contribution" set "text" = $2, "updatedAt" = now() where "id" = $1`, [id, edited]);
+      await client.query(`update ${tableOf(game, "contribution")} set "text" = $2, "updatedAt" = now() where "id" = $1`, [id, edited]);
       contribution.text = edited;
       if (isLang(contribution.locale)) {
         await recordActivity(
@@ -1077,8 +1091,8 @@ export async function resolveContribution(
 
     const written =
       contribution.source === "readables"
-        ? await contributedPageExists(id, client)
-        : await contributedLineExists(id, client);
+        ? await contributedPageExists(game, id, client)
+        : await contributedLineExists(game, id, client);
 
     // A written row never goes back to new: audio may already exist for its line. Rejecting a
     // written quests row ignores what it wrote instead, which keeps the rows and takes, so
@@ -1086,7 +1100,7 @@ export async function resolveContribution(
     let ignored = false;
     if (written && status !== "accepted") {
       if (status === "rejected" && contribution.source === "quests" && mayIgnore) {
-        await ignoreWrittenLines(client, contribution, userId, lang ? owners.get(lang) : undefined, team);
+        await ignoreWrittenLines(game, client, contribution, userId, lang ? owners.get(lang) : undefined, team);
         ignored = true;
       } else {
         await client.query("rollback");
@@ -1102,15 +1116,15 @@ export async function resolveContribution(
     }
 
     if (status === "accepted" && contribution.source === "readables" && !written) {
-      const refused = await acceptBookContribution(client, contribution, userId, bookMatch);
+      const refused = await acceptBookContribution(game, client, contribution, userId, bookMatch);
       if (refused) {
         await client.query("rollback");
         return refused;
       }
     } else if (status === "accepted" && contribution.source === "quests" && !written) {
       const refused = contribution.meta.quest && contribution.meta.event
-        ? await acceptQuestMoment(client, contribution, userId)
-        : await acceptGossip(client, contribution, userId, corpusLines);
+        ? await acceptQuestMoment(game, client, contribution, userId)
+        : await acceptGossip(game, client, contribution, userId, corpusLines);
       if (refused) {
         await client.query("rollback");
         return refused;
@@ -1120,7 +1134,7 @@ export async function resolveContribution(
     if (status === "accepted") await suggestBody(client, contribution);
 
     const updated = await client.query<Contribution>(
-      `update "contribution"
+      `update ${tableOf(game, "contribution")}
           set "status" = $2, "resolvedBy" = $3, "updatedAt" = now(), "rejectReason" = $4
         where "id" = $1
         returning ${COLUMNS}`,
@@ -1168,13 +1182,14 @@ export async function resolveContribution(
  * one more speaker of a line the tables have; in another language, acceptTranslatedGossip.
  */
 async function acceptGossip(
+  game: Game,
   client: PoolClient,
   contribution: Contribution,
   userId: string,
   corpusLines?: readonly CorpusLine[],
 ): Promise<ResolveRefusal | null> {
-  if (contribution.locale !== BASE_LANG) return acceptTranslatedGossip(client, contribution, userId);
-  const result = await prepareLine(contribution, corpusLines);
+  if (contribution.locale !== BASE_LANG) return acceptTranslatedGossip(game, client, contribution, userId);
+  const result = await prepareLine(game, contribution, corpusLines);
   if (!result.ok) return result;
   const { prepared } = result;
   if (prepared.kind === "line") {
@@ -1183,14 +1198,14 @@ async function acceptGossip(
     // more speaker of it, as prepareLine would have said had it seen the line.
     await lockLine(client, prepared.identity.lineId);
     const { rowCount } = await client.query(
-      `select 1 from "quest_line" where "lang" = $1 and "lineId" = $2`,
+      `select 1 from ${tableOf(game, "quest_line")} where "lang" = $1 and "lineId" = $2`,
       [BASE_LANG, prepared.identity.lineId],
     );
     if (rowCount) {
-      await addSpeakerOnce(client, contribution.id, prepared.identity.lineId, 0, prepared.speaker);
+      await addSpeakerOnce(game, client, contribution.id, prepared.identity.lineId, 0, prepared.speaker);
     } else {
       await insertLine(
-        client, contribution.id, userId,
+        game, client, contribution.id, userId,
         { ...prepared.identity, playerGender: null, originalText: prepared.text },
         prepared.text, BASE_LANG,
       );
@@ -1200,16 +1215,17 @@ async function acceptGossip(
     }
   } else if (prepared.kind === "speaker") {
     await lockLine(client, prepared.lineId);
-    await addSpeakerOnce(client, contribution.id, prepared.lineId, prepared.variant, prepared.speaker);
+    await addSpeakerOnce(game, client, contribution.id, prepared.lineId, prepared.variant, prepared.speaker);
   }
   if (prepared.kind !== "exists") {
     await recordBroadcast(
+      game,
       client,
       prepared.kind === "line" ? prepared.identity.lineId : prepared.lineId,
       prepared.broadcastTextId ?? null,
     );
   }
-  await nameAsShown(client, contribution, userId);
+  await nameAsShown(game, client, contribution, userId);
   return null;
 }
 
@@ -1219,6 +1235,7 @@ async function acceptGossip(
  * the language's row over a line English has, or a line of the language's own.
  */
 async function acceptTranslatedGossip(
+  game: Game,
   client: PoolClient,
   contribution: Contribution,
   userId: string,
@@ -1230,25 +1247,25 @@ async function acceptTranslatedGossip(
   const { speaker } = found;
   const lang = contribution.locale as Lang;
 
-  const plan = await resolveGossip(lang, text, speaker, { client });
+  const plan = await resolveGossip(game, lang, text, speaker, { client });
   const lineId = plan.kind === "line" ? plan.identity.lineId : plan.lineId;
   await lockLine(client, lineId);
   if (plan.kind === "speaker") {
-    await addSpeakerOnce(client, contribution.id, lineId, 0, speaker, plan.lang);
+    await addSpeakerOnce(game, client, contribution.id, lineId, 0, speaker, plan.lang);
   } else if (plan.kind !== "exists") {
     // A translation of English's moment or a line of the language's own, shaped by its own text
     // as a quest moment is.
     const identity = plan.kind === "line" ? plan.identity : gossipIdentity(lineId);
-    if (!(await momentTaken(client, lang, identity.lineId))) {
-      for (const row of await ownRows(client, identity, text, lang)) {
-        await insertLine(client, contribution.id, userId, row, text, lang);
+    if (!(await momentTaken(game, client, lang, identity.lineId))) {
+      for (const row of await ownRows(game, client, identity, text, lang)) {
+        await insertLine(game, client, contribution.id, userId, row, text, lang);
         if (plan.kind === "line") await insertSpeaker(client, { lineId: row.lineId, variant: 0, lang, speaker, contributionId: contribution.id });
       }
     }
-    if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(client, contribution.id, lineId, 0, speaker);
+    if (plan.kind === "translation" && plan.addSpeaker) await addSpeakerOnce(game, client, contribution.id, lineId, 0, speaker);
   }
-  await recordBroadcast(client, lineId, plan.broadcastTextId);
-  await nameAsShown(client, contribution, userId);
+  await recordBroadcast(game, client, lineId, plan.broadcastTextId);
+  await nameAsShown(game, client, contribution, userId);
   return null;
 }
 
@@ -1267,6 +1284,7 @@ const BATCH_CONCURRENCY = 8;
  * readables row, the match the caller checked it by (resolveContribution's `bookMatch`).
  */
 export async function resolveContributions(
+  game: Game,
   ids: readonly number[],
   status: ContributionStatus,
   userId: string,
@@ -1284,7 +1302,7 @@ export async function resolveContributions(
     while (next < ids.length) {
       const id = ids[next++];
       try {
-        outcomes.set(id, await resolveContribution(id, status, userId, corpusLines, mayIgnore(id), bookMatches?.get(id), {
+        outcomes.set(id, await resolveContribution(game, id, status, userId, corpusLines, mayIgnore(id), bookMatches?.get(id), {
           reason,
           onlyNew: status !== "new",
         }));

@@ -8,7 +8,8 @@ import { restoreName, retireName, type NameKind } from "@/lib/names/store";
 import { clearOverride, writeOverride } from "@/lib/quests/overrides";
 import type { Source } from "@/lib/sections";
 import { asTeam } from "@/lib/teams/acting";
-import { ownerOf, readAs } from "@/lib/teams/store";
+import { tableOf } from "@/lib/tables";
+import { gameOf, ownerOf, readAs } from "@/lib/teams/store";
 import { clearTextOverride } from "@/lib/text-overrides/store";
 
 import { describeError } from "./errors";
@@ -203,8 +204,9 @@ async function currentOverride(lang: Lang, edit: Edit): Promise<string | null> {
 /** A quest override is logged by file, which names no variant, so any current row of the line counts. */
 async function hasOriginal(lang: Lang, source: Source, lineId: string): Promise<boolean> {
   if (source !== "quests") return (await sections[source].version(lang, lineId, 0)) !== null;
+  const game = await gameOf(lang);
   const rows = await query(
-    `select 1 from "quest_line" where "lineId" = $1 and "lang" = $2 and "isCurrent" limit 1`,
+    `select 1 from ${tableOf(game, "quest_line")} where "lineId" = $1 and "lang" = $2 and "isCurrent" limit 1`,
     [lineId, lang],
   );
   return rows.length > 0;

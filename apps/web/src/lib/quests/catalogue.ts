@@ -96,7 +96,7 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
     lang === BASE_LANG
       ? `select ${english} as "stamp"`
       : `select ${english} || '|' || ${versionStamp(tableOf(game, "quest_line"), `"lang" = $1`)} || '/' ||
-                ${nameStamp(["quest", "creature", "gameobject", "item"], tableOf(game, "entity_name"))} as "stamp"`,
+                ${nameStamp(game, ["quest", "creature", "gameobject", "item"])} as "stamp"`,
     lang === BASE_LANG ? [] : [lang],
   );
   return rows[0]?.stamp ?? "";
