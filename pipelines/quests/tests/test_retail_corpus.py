@@ -270,5 +270,6 @@ def test_a_retail_teams_pack_leaves_out_only_what_the_team_ignored(cur):
     team = retail_team(cur)
     cur.execute("""insert into "line_ignore" ("lineId", "lang", "teamId", "reason")
                    values ('q:987654321:accept', null, null, 'Classic''s'),
+                          ('q:987654323:accept', 'enUS', null, 'Classic''s, in English'),
                           ('q:987654322:accept', 'enUS', %s, 'theirs')""", (team,))
     assert corpus_db.ignore_rows(cur, "enUS", team) == {"q:987654322:accept": "theirs"}
