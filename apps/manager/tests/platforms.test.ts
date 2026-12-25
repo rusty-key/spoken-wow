@@ -140,7 +140,7 @@ describe('finding the game on Linux (Wine)', () => {
     const home = tmpDir()
     const root = mkdirs(app(path.join(home, '.wine')))
     mkdirs(root, '_classic_era_', 'Interface', 'AddOns')
-    mkdirs(root, '_retail_', 'Interface')
+    mkdirs(root, '_ptr_', 'Interface')
     const games = await scanGames(tmpDir(), { platform: 'linux', discovery: { platform: 'linux', homedir: home, winePrefix: '' } })
     expect(games).toHaveLength(1)
     expect(games[0]).toMatchObject({ flavor: 'classic_era', root: path.join(root, '_classic_era_') })

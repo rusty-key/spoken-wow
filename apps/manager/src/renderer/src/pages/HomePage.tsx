@@ -24,7 +24,7 @@ export function HomePage(): ReactNode {
     with: games.filter((g) => hasSpoken(state, g)).length,
     without: games.filter((g) => !hasSpoken(state, g)).length
   }
-  // The three supported games in a fixed order; one the scan did not find is a disabled card, under All only.
+  // The supported games in a fixed order; one the scan did not find is a disabled card, under All only.
   const slots = SUPPORTED_FLAVORS.flatMap((flavor): ({ game: GameInstall } | { missing: Flavor })[] => {
     const found = games.filter((g) => g.flavor === flavor)
     if (found.length === 0) return filter === 'all' ? [{ missing: flavor }] : []

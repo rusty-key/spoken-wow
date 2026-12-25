@@ -59,7 +59,7 @@ export const S_ZH: Dict = {
   empty: {
     title: '没有找到 Spoken 可用的游戏',
     text: (platform: Platform) =>
-      `Spoken 可在《魔兽世界》正式服（Forever）、经典旧世和周年纪念版上运行。请添加游戏的安装目录：${gameFolderExample(platform)}、${FLAVOR_FOLDER_LIST} 文件夹，或 AddOns 文件夹。`,
+      `Spoken 可在《魔兽世界》Forever、经典旧世、周年纪念版和正式服（Retail）上运行。请添加游戏的安装目录：${gameFolderExample(platform)}、${FLAVOR_FOLDER_LIST} 文件夹，或 AddOns 文件夹。`,
     add: '添加游戏目录',
     scan: '重新扫描',
     scanning: '正在查找'
@@ -159,6 +159,9 @@ export const S_ZH: Dict = {
     confirmAll: (n: number, size: string, lang: string) => `要安装 ${lang} 的 ${n} 个语音包吗？大约需要下载 ${size}。`,
     confirmInstall: '安装',
     nothingReleased: '还没有发布任何语音包。',
+    noneForGame: (game: string) => `还没有适用于 ${game} 的语音包。`,
+    noneForGameText: '已发布的语音包适用于其他版本的游戏。',
+    noneForGameIn: (game: string, lang: string) => `还没有适用于 ${game} 的${lang}语音包。`,
     whatsNew: '更新内容',
     lines: { added: (n: number) => `新增配音台词 ${n} 条`, updated: (n: number) => `重新配音台词 ${n} 条`, removed: (n: number) => `移除台词 ${n} 条` }, donate: '捐助'
   },
@@ -182,6 +185,7 @@ export const S_ZH: Dict = {
     noMatch: '没有符合筛选条件的语音包。',
     clear: '清除筛选',
     emptyTitle: '还没有社区语音包。',
+    noneForGame: (game: string) => `还没有适用于 ${game} 的社区语音包。`,
     emptyText: '来做第一个吧。',
     offline: '连不上 spoken.quest，显示上次的列表。',
     errorTitle: '无法加载社区语音包列表。',

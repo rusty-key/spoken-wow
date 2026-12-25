@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CHANNELS, type AddGameResult, type ClearDownloadsResult, type InstallOptions } from '../shared/api'
 import { AUDIO_OUTSIDE_SPOKEN, VOICE_FILES, isSupportedFlavor, type AudioOutside, type Catalog, type CatalogUpdate, type CommunityCatalog, type GameInstall, type JobProgress, type LineChanges, type Product, type ProductStatus, type ReleaseInfo, type SendResult, type Settings, type SharingChoice, type SharingStatus, type Snapshot } from '../shared/types'
+import { supportsGame } from '../shared/clients'
 import { installedVoiceProduct, languagesFor, productById, productsFor } from '../shared/products'
 import { compareVersions } from '../shared/version'
 import { buildCatalog, latestFor, loadCatalog, saveCatalog } from './catalog'
@@ -293,6 +294,8 @@ export class ManagerService {
           const key = `${folder}:${status.productId}`
           if (status.state !== 'update-available' || status.blockedReason || isCommunityProductId(status.productId)) continue
           if (sharing.some((g) => getRecord(state, g.game.id, status.productId)?.pinned)) continue
+          // Retail forks of Spoken carry its folder and an older version number: updating one would wipe it out.
+          if (game.flavor === 'retail' && status.productId === 'spoken' && !getRecord(state, game.id, 'spoken')) continue
           if (this.autoSkip.has(key) || queued.has(key)) continue
           // An older version the player is installing is pinned only once that job ends.
           if (this.jobs.busy(folder, status.productId)) continue
@@ -621,7 +624,8 @@ export class ManagerService {
     const game = this.requireGame(gameId)
     const product = this.findProduct(productId)
     if (!product) throw new Error('Unknown product')
-    const refused = isSupportedFlavor(game.flavor) ? null : notSupportedMessage(game.flavorFolder)
+    const wrongGame = supportsGame(product, game.flavor) ? null : t('games.packNotForGame', { product: product.title, game: game.label })
+    const refused = isSupportedFlavor(game.flavor) ? wrongGame : notSupportedMessage(game.flavorFolder)
     const repair = options?.repair === true
     const wanted = repair ? undefined : options?.version
     const release = repair ? undefined : this.pickRelease(productId, wanted)

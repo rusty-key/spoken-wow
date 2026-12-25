@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Catalog, GameInstall, InstallState, Product, ProductStatus, Settings } from '../shared/types'
+import { supportsGame } from '../shared/clients'
 import { PRODUCTS } from '../shared/products'
 import { compareVersions } from '../shared/version'
 import { latestFor } from './catalog'
@@ -47,7 +48,11 @@ export async function computeStatuses(
   const out: ProductStatus[] = []
   const inCheckout = await isLinkedCheckout(game.addOnsPath)
   for (const product of products) {
-    const hasReleases = (catalog.releases[product.id]?.length ?? 0) > 0
+    const record = getRecord(state, game.id, product.id)
+    // A pack the manager put here before its entry stopped naming this game stays listed, so it can be removed.
+    const supported = supportsGame(product, game.flavor)
+    if (!supported && !record) continue
+    const hasReleases = supported && (catalog.releases[product.id]?.length ?? 0) > 0
 
     const installedFolders: string[] = []
     for (const folder of allowedFolders(product)) {
@@ -55,8 +60,7 @@ export async function computeStatuses(
     }
     if (!hasReleases && installedFolders.length === 0) continue
 
-    const latest = latestFor(catalog, product.id, settings.includePrereleases || product.kind === 'community')
-    const record = getRecord(state, game.id, product.id)
+    const latest = supported ? latestFor(catalog, product.id, settings.includePrereleases || product.kind === 'community') : undefined
 
     let installedVersion: string | undefined
     if (installedFolders.length > 0) {
