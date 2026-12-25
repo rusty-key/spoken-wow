@@ -172,6 +172,27 @@ Expect("...the old key fills what it lacks", seen.channel, "Ambience")
 Expect("...greetings heard under both count", seen.heard[100].aaaaaaaa and seen.heard[100].bbbbbbbb, true)
 Expect("...but a mute left on under the old key does not silence Spoken", seen.muted, false)
 
+-- With "Razzl - " still saved, an earlier Spoken moved him to his server's key at every login.
+for _, opts in ipairs({ {}, { guidAtLogin = true }, { nameAtLoad = "Unknown", untilLogin = true } }) do
+    local when = opts.guidAtLogin and ", GUID known at login" or opts.untilLogin and ", Unknown until login" or ""
+    SeedOld("6948")
+    SpokenSettings.profileKeys["Razzl - "] = "Razzl - "
+    SpokenSettings.profileKeys["Razzl Dazzl"] = "Shared"
+    SpokenSettings.profiles["Razzl Dazzl"] = { Transcript = { FontSize = 14 }, Audio = { LineGap = 3 } }
+    SpokenSettings.char["Razzl - 6948"].IsMuted = nil
+    SpokenSettings.char["Razzl Dazzl"] = { IsMuted = true }
+    SpokenQuestsSettings.profileKeys["Razzl - "] = "Razzl - "
+    SpokenQuestsSettings.profileKeys["Razzl Dazzl"] = "Razzl Dazzl"
+    SpokenQuestsSettings.char["Razzl Dazzl"] = { hasSeenGossipForNPC = { [100] = { bbbbbbbb = true } } }
+    seen = Play("Razzl", "Dazzl", nil, opts)
+    Expect("with \"Razzl - \" saved too, the server's key was last played" .. when .. ": its settings win", seen.fontSize, 20)
+    Expect("...on a profile of the full name", seen.spoken, "Razzl Dazzl")
+    Expect("...and the quests module's", seen.autoplay, false)
+    Expect("...a mute left on under the full name is off", seen.muted, false)
+    Expect("...greetings heard under both count", seen.heard[100].aaaaaaaa and seen.heard[100].bbbbbbbb, true)
+    Expect("...and the full name's older settings are gone", (SpokenSettings.profiles["Razzl Dazzl"].Audio or {}).LineGap ~= 3, true)
+end
+
 ---------------------------------------------------------------- Forever: a profile chosen while Unknown at load
 Empty()
 Play("Razzl", "Dazzl", function(db) db:SetProfile("Raid") end, { nameAtLoad = "Unknown" })

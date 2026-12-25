@@ -236,25 +236,37 @@ local function TakeFirstNameSettings(db, key, first, server, known)
         end
     end
     if not old then return false end
-    local isNew, chosen = known[key] == nil, keys[old] or old
-    if isNew then
+    local realmless = first .. " - "
+    -- While "First - " was saved, Spoken moved the character off its full name at every login, so
+    -- what the full name holds is older.
+    local oldWins = known[key] == nil or old ~= realmless and known[realmless] ~= nil
+    local chosen = keys[old] or old
+    if oldWins then
         local inUse = shared.NewCharacterProfile == old
         for other, profile in pairs(keys) do inUse = inUse or other ~= old and profile == old end
         keys[key] = chosen == old and not inUse and key or chosen
     end
     if chosen == old and keys[key] == key and type(profiles[old]) == "table" then
         profiles[key] = profiles[key] or {}
+        if oldWins then wipe(profiles[key]) end
         Fill(profiles[key], profiles[old], db.defaults and db.defaults.profile)
     end
     if type(chars[old]) == "table" then
-        local lists = {}
+        local into, taken = chars[key] or {}, {}
+        chars[key] = into
         for name, value in pairs(chars[old]) do
-            -- A mute or a pause left on under the old key would silence a character played since.
-            if isNew or type(value) == "table" then lists[name] = value end
+            -- A mute or a pause left on under the key not last played would silence Spoken.
+            if oldWins or type(value) == "table" then taken[name] = value end
         end
-        sv.char[key] = sv.char[key] or {}
-        Fill(sv.char[key], lists, db.defaults and db.defaults.char)
+        if oldWins then
+            for name, value in pairs(into) do
+                if type(value) ~= "table" then into[name] = nil end
+            end
+        end
+        Fill(into, taken, db.defaults and db.defaults.char)
     end
+    -- Puts back the defaults cleared above from a table AceDB has handed out.
+    db:RegisterDefaults(db.defaults)
     return true
 end
 
