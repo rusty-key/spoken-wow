@@ -17,7 +17,7 @@ export const GAME_TABLES = [
   "entity_name", "lore_line", "missing_audio_hit",
   "npc", "npc_body", "npc_body_suggestion", "npc_body_suggestion_contribution",
   "npc_direction_locale", "npc_resolution", "npc_sex", "npc_sighting",
-  "quest_corpus_meta", "quest_level", "quest_line", "quest_line_speaker", "quest_line_speaker_removed", "quest_spawn",
+  "quest_class_word", "quest_corpus_meta", "quest_level", "quest_line", "quest_line_speaker", "quest_line_speaker_removed", "quest_spawn",
 ] as const;
 
 export type GameTable = (typeof GAME_TABLES)[number];

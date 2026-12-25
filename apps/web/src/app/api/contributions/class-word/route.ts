@@ -5,6 +5,7 @@
  */
 import { markClassWord } from "@/lib/contributions/class-words";
 import { contributionLocale } from "@/lib/contributions/store";
+import { DEFAULT_GAME } from "@/lib/game";
 import { requireCapability } from "@/lib/generation/authz";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
@@ -23,14 +24,14 @@ export async function POST(request: Request) {
   }
 
   // The permission before the existence check, so a member learns nothing about which ids exist.
-  const locale = await contributionLocale(id);
+  const locale = await contributionLocale(DEFAULT_GAME, id);
   const { session, denied } = await requireCapability("text", (await knownLang(locale)) ?? BASE_LANG);
   if (denied) return denied;
   if (locale === null) {
     return Response.json({ error: "unknown contribution" }, { status: 404 });
   }
 
-  const outcome = await markClassWord(id, body.kept, session.user.id);
+  const outcome = await markClassWord(DEFAULT_GAME, id, body.kept, session.user.id);
   if (!outcome.ok) {
     return Response.json({ error: "This contribution names no quest." }, { status: 409 });
   }

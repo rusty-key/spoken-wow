@@ -7,6 +7,7 @@
  */
 import { relinkGossip } from "@/lib/broadcast/relink";
 import { recordUpload, sameAsEnglish, uniqueById, type BroadcastRow } from "@/lib/broadcast/store";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG, isClientLang } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { currentSession } from "@/lib/session";
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
   ));
 
   if (lang !== BASE_LANG) {
-    const { compared, same } = await sameAsEnglish(texts);
+    const { compared, same } = await sameAsEnglish(DEFAULT_GAME, texts);
     if (compared >= MIN_COMPARED && same * 2 > compared) {
       return Response.json(
         { error: "these read like English -- pick the cache from the folder named for this language" },
@@ -56,9 +57,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const recorded = await recordUpload(session.user.id, lang, build, texts);
+  const recorded = await recordUpload(DEFAULT_GAME, session.user.id, lang, build, texts);
   // New texts can name lines that had no id, and so tie a moment minted twice. The upload is
   // already stored, so a relink that fails is left to the next one.
-  await relinkGossip({ lang }).catch((error) => console.error("relink after a cache upload failed", error));
+  await relinkGossip(DEFAULT_GAME, { lang }).catch((error) => console.error("relink after a cache upload failed", error));
   return Response.json(recorded);
 }

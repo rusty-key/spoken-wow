@@ -16,9 +16,11 @@ import { normaliseText } from "@readables-tools/lib/text.mjs";
 import type { PoolClient } from "pg";
 
 import { db } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { memoByLang } from "@/lib/memo";
 import { bookPageStamp, versionStamp } from "@/lib/stamp";
+import { tableOf } from "@/lib/tables";
 
 export type BookCorpusPage = {
   lineId: string;
@@ -283,30 +285,30 @@ const corpusKey = Symbol.for("spoken.readables-corpus");
  * invalidated as the readables catalogue is. The stamp is read on `client`, so a caller in a
  * transaction compares against what other transactions have committed by then.
  */
-export async function loadBookCorpus(client?: Pick<PoolClient, "query">): Promise<BookCorpus> {
+export async function loadBookCorpus(game: Game, client?: Pick<PoolClient, "query">): Promise<BookCorpus> {
   const q = client ?? db();
   const { rows } = await q.query<{ stamp: string }>(
-    `select ${versionStamp('"book_line"', "true")} || '|' || ${bookPageStamp()} || '|' ||
-            ${versionStamp('"entity_name"', `"kind" in ('item', 'gameobject')`)} as "stamp"`,
+    `select ${versionStamp(tableOf(game, "book_line"), "true")} || '|' || ${bookPageStamp()} || '|' ||
+            ${versionStamp(tableOf(game, "entity_name"), `"kind" in ('item', 'gameobject')`)} as "stamp"`,
   );
-  return memoByLang(corpusKey, "", rows[0]?.stamp ?? "", () => readCorpus(q));
+  return memoByLang(corpusKey, game, rows[0]?.stamp ?? "", () => readCorpus(game, q));
 }
 
-async function readCorpus(q: Pick<PoolClient, "query">): Promise<BookCorpus> {
+async function readCorpus(game: Game, q: Pick<PoolClient, "query">): Promise<BookCorpus> {
   const { rows } = await q.query<{
     lineId: string; bookId: string; pageNumber: number; ownerKind: "object" | "item" | null;
     ownerIds: number[] | null; lang: string | null; text: string | null; title: string | null;
   }>(
     `select p."lineId", p."bookId", p."pageNumber", p."ownerKind", p."ownerIds", l."lang", l."text", l."title"
-       from "book_page" p
-       left join "book_line" l on l."lineId" = p."lineId" and l."isCurrent"
+       from ${tableOf(game, "book_page")} p
+       left join ${tableOf(game, "book_line")} l on l."lineId" = p."lineId" and l."isCurrent"
       where p."aliasOf" is null`,
   );
   const { rows: names } = await q.query<{ lineId: string; lang: string; name: string }>(
     `select p."lineId", n."lang", n."name"
-       from "book_page" p
+       from ${tableOf(game, "book_page")} p
        cross join lateral unnest(p."ownerIds") with ordinality as o("id", "ord")
-       join "entity_name" n on n."kind" = case p."ownerKind" when 'object' then 'gameobject' else 'item' end
+       join ${tableOf(game, "entity_name")} n on n."kind" = case p."ownerKind" when 'object' then 'gameobject' else 'item' end
                            and n."entityId" = o."id"::text and n."isCurrent"
       where p."aliasOf" is null and p."ownerKind" is not null
       order by p."lineId", o."ord"`,

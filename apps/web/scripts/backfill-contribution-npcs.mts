@@ -24,7 +24,9 @@ import { envelopesFromSavedVariables } from "@/lib/contributions/saved-variables
 import type { Submission } from "@/lib/contributions/contributions";
 import { fillContributionNpcs } from "@/lib/contributions/store";
 import { submissionFrom } from "@/lib/contributions/submission";
+import { DEFAULT_GAME } from "@/lib/game";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
+import { tableOf } from "@/lib/tables";
 
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL is unset -- say which database to write to.");
@@ -86,7 +88,7 @@ for (const file of files) {
 // 2. Where each stands, in one query: a round trip per line is minutes over a tunnel.
 console.error(`looking up ${naming.size} lines…`);
 const { rows } = await db().query<{ dedup: string; npc: string | null }>(
-  `select "dedup", "meta"->>'npc' as "npc" from "contribution" where "dedup" = any($1::text[])`,
+  `select "dedup", "meta"->>'npc' as "npc" from ${tableOf(DEFAULT_GAME, "contribution")} where "dedup" = any($1::text[])`,
   [[...naming.keys()]],
 );
 const stored = new Map(rows.map((row) => [row.dedup, row.npc]));
@@ -102,7 +104,7 @@ for (const [dedup, submission] of naming) {
 let filled = toFill;
 if (!dryRun) {
   console.error(`filling ${toFill.length} lines…`);
-  const changed = new Set(await fillContributionNpcs(toFill));
+  const changed = new Set(await fillContributionNpcs(DEFAULT_GAME, toFill));
   filled = toFill.filter((submission) => changed.has(submission.dedup));
   tally.alreadyNamed += toFill.length - filled.length;
 }
