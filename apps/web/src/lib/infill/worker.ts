@@ -26,6 +26,8 @@ const MEASURE_AT_ONCE = 2;
 const ENCODE_AT_ONCE = 2;
 const IDLE_MS = 5_000;
 const RATE_LIMIT_MS = 30_000;
+/** Long enough for a bucket that is down to come back. */
+const RETRY_MS = 10 * 60_000;
 
 export type InfillWorker = { stop(): Promise<void>; inFlight(): number };
 
@@ -36,6 +38,7 @@ export type InfillWorkerOptions = {
   budget?: typeof currentBudget;
   encode?: typeof encodeForPack;
   idleMs?: number;
+  retryMs?: number;
 };
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -74,8 +77,8 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
   const budget = options.budget ?? currentBudget;
   const encode = options.encode ?? encodeForPack;
   const running = new Set<Promise<void>>();
-  /** Plans whose encoding failed, passed over until the next start so one bad take stops no other. */
-  const unencodable = new Set<string>();
+  /** Plans whose encoding failed, and when each is tried again: until then it stops no other. */
+  const failedUntil = new Map<string, number>();
   let stopped = false;
   let coolUntil = 0;
   let timer: NodeJS.Timeout | undefined;
@@ -177,12 +180,16 @@ export function startInfillWorker(isLeader: () => boolean, options: InfillWorker
   }
 
   async function encodeNext(): Promise<boolean> {
-    const next = await store.planToEncode(unencodable);
+    for (const [planId, until] of failedUntil) if (until <= Date.now()) failedUntil.delete(planId);
+    const next = await store.planToEncode(failedUntil.keys());
     if (!next) return false;
+    let failed: string | null = null;
     await asTeam(BASE_LANG, next.teamId, () => encode(next, going)).catch((error: unknown) => {
       console.error(`infill: ${next.file} could not be encoded for the packs`, error);
-      unencodable.add(next.planId);
+      failedUntil.set(next.planId, Date.now() + (options.retryMs ?? RETRY_MS));
+      failed = messageOf(error);
     });
+    await store.noteEncoding(next, failed);
     return true;
   }
 

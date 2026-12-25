@@ -131,6 +131,7 @@ it("prepares each approved variant for the packs once, and passes over a take th
   await vi.waitFor(async () => expect((await variants.runStatus())?.encoding).toBe(5));
   await worker.stop();
   expect(encode).toHaveBeenCalledTimes(2);
+  expect((await variants.runStatus())?.stuck).toEqual([{ file: horde, reason: "no audio" }]);
   expect(encode.mock.calls.map(([plan]) => [plan.file, plan.uncut, plan.variants.length]).sort()).toEqual([[shared, true, 9], [horde, true, 5]]);
 
   // A new attempt changes nothing until someone decides on it.
@@ -142,6 +143,21 @@ it("prepares each approved variant for the packs once, and passes over a take th
   const [again] = (await variants.variantsOf([shared])).get(shared)!.filter((each) => each.class === "mage");
   await variants.decideVariant(again.id, true, user.id);
   expect((await variants.runStatus())?.encoding).toBe(6);
+}, 20_000);
+
+it("tries a take that could not be prepared again, without a restart", async () => {
+  await measured();
+  await variants.startRun(user.id, false, null);
+  await until("ready");
+  await variants.approveAll(user.id);
+  encode.mockRejectedValueOnce(new Error("The bucket is down."));
+  const worker = startInfillWorker(() => true, { measure, make, budget, encode, apiKeyFor: async () => "key", idleMs: 20, retryMs: 50 });
+  try {
+    await vi.waitFor(async () => expect(await variants.runStatus()).toMatchObject({ encoding: 0, stuck: [] }), { timeout: 5000 });
+  } finally {
+    await worker.stop();
+  }
+  expect(encode).toHaveBeenCalledTimes(3);
 }, 20_000);
 
 it("never buys a variant of a take that was replaced", async () => {

@@ -74,6 +74,8 @@ export function estimatePack(manifest: ChannelManifest, state: PackState | null)
 const AUDIO = /\.(mp3|ogg)$/i
 const PIECE = /^(.+)\/\d{2,}\.(mp3|ogg)$/i
 const FIRST_PIECE = /^(.+)\/01\.(mp3|ogg)$/i
+// A piece said for one race or class (03-r5c1). A line of one file has these too, and no 01.
+const VARIANT = /^(.+)\/\d{2,}-(?:r\d+)?(?:c\d+)?\.(mp3|ogg)$/i
 
 /** Each voiced line's clips as one text: whole or cut into sentence pieces (<line>/01.ogg), a line is one entry. */
 function linesOf(files: [path: string, sha256: string][]): Map<string, string> {
@@ -83,7 +85,7 @@ function linesOf(files: [path: string, sha256: string][]): Map<string, string> {
   const clips = new Map<string, string[]>()
   for (const [p, sha] of audio) {
     const piece = PIECE.exec(p)
-    const line = piece && cut.has(piece[1]) ? piece[1]! : p.replace(AUDIO, '')
+    const line = VARIANT.exec(p)?.[1] ?? (piece && cut.has(piece[1]) ? piece[1]! : p.replace(AUDIO, ''))
     const list = clips.get(line)
     if (list) list.push(`${p}:${sha}`)
     else clips.set(line, [`${p}:${sha}`])

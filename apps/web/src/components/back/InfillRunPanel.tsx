@@ -115,6 +115,16 @@ export default function InfillRunPanel({ onSettled }: { onSettled: () => void })
             </p>
           )}
           {run.problem && <p role="alert" className="vo-bad max-w-[75ch]">Paused: {run.problem}</p>}
+          {run.stuck.length > 0 && (
+            <details>
+              <summary className="vo-bad cursor-pointer">{count(run.stuck.length, "line")} could not be prepared for the packs. Each is tried again every 10 minutes.</summary>
+              <ul className="text-muted-foreground mt-1 max-h-60 max-w-[90ch] overflow-y-auto">
+                {run.stuck.map(({ file, reason }) => (
+                  <li key={file} className="break-words">{file}: {reason}</li>
+                ))}
+              </ul>
+            </details>
+          )}
           {run.blocked.length > 0 && (
             <details>
               <summary className="cursor-pointer">{count(run.blocked.length, "line")} left as they are</summary>

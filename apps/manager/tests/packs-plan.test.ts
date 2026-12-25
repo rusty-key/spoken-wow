@@ -89,6 +89,13 @@ describe('lineChanges', () => {
     expect(lineChanges(manifest([f('s/12.ogg', 'a'), f('s/34.ogg', 'b2'), f('s/56.ogg', 'c'), f('s/78.ogg', 'd')]), had)).toEqual({ added: 2, updated: 1, removed: 0 })
   })
 
+  it('counts the race and class variants of a line as that line', () => {
+    const said = [f('s/1/01.ogg', 'a'), f('s/1/02.ogg', 'b'), f('s/1/02-r5.ogg', 'orc'), f('s/2.ogg', 'two'), f('s/2/01-r5c1.ogg', 'orc warrior'), f('s/2/01-c1.ogg', 'warrior')]
+    const plain = [f('s/1/01.ogg', 'a'), f('s/1/02.ogg', 'b'), f('s/2.ogg', 'two')]
+    expect(lineChanges(manifest(said), stateOf(plain))).toEqual({ added: 0, updated: 2, removed: 0 })
+    expect(lineChanges(manifest(plain), stateOf(said))).toEqual({ added: 0, updated: 2, removed: 0 })
+  })
+
   it('counts a line of 100 pieces as one', () => {
     const pieces = Array.from({ length: 100 }, (_, i) => f(`s/9/${String(i + 1).padStart(2, '0')}.ogg`, `p${i}`))
     expect(lineChanges(manifest(pieces), stateOf([]))).toEqual({ added: 1, updated: 0, removed: 0 })

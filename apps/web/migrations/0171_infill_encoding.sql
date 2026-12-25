@@ -5,8 +5,11 @@
 -- `infill_pieces` is the take cut at its plan's `cuts`, one array entry per piece in order. Empty
 -- arrays mean the plan has no cut: the line ships as its one file, and its variants replace it whole.
 -- `infill_encoding` is one variant's phrase.
+-- `encodeError` is why a plan's approved variants could not be encoded, until they are.
 --
 -- Additive: the previous release reads nothing here.
+
+alter table "infill_plan" add column "encodeError" text;
 
 create table "infill_pieces" (
   "id"             bigserial   primary key,

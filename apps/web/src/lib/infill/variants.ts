@@ -149,7 +149,10 @@ export async function runStatus(): Promise<InfillRun | null> {
       costUsd += fishCost(INFILL_MODEL, sent * placeholders.length) ?? 0;
     }
   }
-  const [{ encoding }] = await readAs<{ encoding: number }>(BASE_LANG, `select count(*)::int as "encoding" from ${UNENCODED}`);
+  const unencoded = await readAs<{ file: string; reason: string | null; count: number }>(
+    BASE_LANG,
+    `select p."file", p."encodeError" as "reason", count(*)::int as "count" from ${UNENCODED} group by p."id" order by p."file"`,
+  );
   const [{ baseBytes }] = await readAs<{ baseBytes: number }>(
     BASE_LANG,
     `select coalesce(sum(e."bytes"), 0)::float8 as "baseBytes" from "take" t
@@ -158,9 +161,11 @@ export async function runStatus(): Promise<InfillRun | null> {
     [BASE_LANG],
   );
   return {
-    ...run, counts, encoding, total, missing, costUsd, addedBytes,
+    ...run, counts, total, missing, costUsd, addedBytes,
     growth: baseBytes > 0 ? addedBytes / baseBytes : null,
     measured: plans.length,
+    encoding: unencoded.reduce((sum, { count }) => sum + count, 0),
+    stuck: unencoded.flatMap(({ file, reason }) => (reason ? [{ file, reason }] : [])),
     blocked: plans.filter((plan) => plan.blocked).map(({ file, blocked }) => ({ file, reason: blocked! })),
   };
 }
@@ -378,6 +383,11 @@ export async function savePieces({ teamId, planId, profile }: ToEncode, pieces: 
     `insert into "infill_pieces" ("planId", "profile", "encodedSha256s", "bytes", "lengthsSec") values ($1, $2, $3, $4, $5) on conflict do nothing`,
     [planId, profile, pieces.map((each) => each.encodedSha256), pieces.map((each) => each.bytes), pieces.map((each) => each.lengthSec)],
   );
+}
+
+/** Why `plan` could not be encoded, or null once it was. */
+export async function noteEncoding({ teamId, planId }: ToEncode, error: string | null): Promise<void> {
+  await queryIn(teamId, `update "infill_plan" set "encodeError" = $2 where "id" = $1 and "encodeError" is distinct from $2`, [planId, error]);
 }
 
 export async function saveEncoding({ teamId, profile }: ToEncode, variantId: string, ogg: Shipped): Promise<void> {
