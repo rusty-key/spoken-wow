@@ -1427,3 +1427,70 @@ def import_npc_types(display_rows, creature_sets, verbose=True) -> int:
         print(f"{added} creatures given a type from their displays")
         print(f"{len(creature_sets)} creatures' voice sets")
     return added
+
+
+DEFAULT_BARKS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                  "corpus", "barks.json")
+
+
+def read_barks(cur) -> dict:
+    """English's current barks with the voice that reads each, the game's sets, every creature's
+    type, and each race-gender's default flavor for the creatures that have none."""
+    from tts_cli.naming import bark_type
+
+    cur.execute("""select "gameFile", "race", "gender", "flavor", "kind", "text",
+                          "voice_for"("race", "gender", "flavor")
+                     from "npc_bark" where "lang" = %s and "isCurrent"
+                    order by "race", "gender", "flavor" nulls first, "gameFile" """, (LANG,))
+    barks = [{"gameFile": g, "race": r, "gender": s, "flavor": f, "kind": k, "text": t, "voice": v}
+             for g, r, s, f, k, t, v in cur.fetchall() if v]
+    cur.execute("""select "setId", "race", "gender", "flavor", "greeting", "farewell", "pissed"
+                     from "npc_bark_set" order by "setId" """)
+    sets = [{"setId": i, "race": r, "gender": s, "flavor": f, "greeting": g, "farewell": fw,
+             "pissed": p} for i, r, s, f, g, fw, p in cur.fetchall()]
+    cur.execute("""select "npcId", "race", "gender", "flavor" from "npc"
+                    where "npcKind" = 'creature' and "race" is not null and "gender" is not null
+                    order by "npcId" """)
+    npcs = cur.fetchall()
+    defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
+    cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
+    creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
+    # A creature whose own set is known plays from it, so its type is never read.
+    creatures = {str(npc_id): bark_type(race, gender, flavor) for npc_id, race, gender, flavor in npcs
+                 if str(npc_id) not in creature_sets}
+    return {"barks": barks, "sets": sets, "creatures": creatures,
+            "defaults": dict(sorted(defaults.items())), "creatureSets": creature_sets}
+
+
+def render_barks(data: dict) -> str:
+    """One bark, set or creature per line, so a change to one reads as a one-line diff."""
+    def items(name, rows):
+        body = ",\n".join("  " + json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows)
+        return f' "{name}": [\n{body}\n ]'
+    creatures = ",\n".join(f'  "{npc_id}":"{type_}"' for npc_id, type_ in data["creatures"].items())
+    return ("{\n" + items("barks", data["barks"]) + ",\n" + items("sets", data["sets"]) + ",\n"
+            + f' "creatures": {{\n{creatures}\n }},\n'
+            + f' "defaults": {json.dumps(data["defaults"], separators=(",", ":"))},\n'
+            + f' "creatureSets": {json.dumps(data["creatureSets"], separators=(",", ":"))}\n}}\n')
+
+
+def export_barks(path=DEFAULT_BARKS_PATH, check=False, verbose=True) -> bool:
+    """npc_bark, npc_bark_set and npc -> corpus/barks.json. With `check`, whether the file matches."""
+    conn = connect()
+    try:
+        with conn, conn.cursor() as cur:
+            data = read_barks(cur)
+    finally:
+        conn.close()
+    text = render_barks(data)
+    if check:
+        same = os.path.isfile(path) and open(path, encoding="utf-8").read() == text
+        if verbose:
+            print("identical" if same else "DIFFERENT from the committed barks")
+        return same
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    if verbose:
+        print(f"{len(data['barks'])} barks, {len(data['sets'])} sets, "
+              f"{len(data['creatures'])} creatures -> {path}")
+    return True

@@ -165,8 +165,9 @@ const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
     pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
-  // Two or more: a take recorded "whole" has none, and ships as one file.
-  const split = pieceShas ? JSON.parse(pieceShas) : [];
+  // Two or more: a take recorded "whole" has none, and ships as one file. So does a bark: the addon
+  // plays it by its one path, and a folder there would be silence.
+  const split = pieceShas && !stem.startsWith("barks/") ? JSON.parse(pieceShas) : [];
   const [splitBytes, splitLengths] = split.length >= 2 ? [JSON.parse(pieceBytes), JSON.parse(pieceLengths)] : [];
   const archived = recorded === "t"
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
