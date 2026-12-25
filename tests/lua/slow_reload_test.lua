@@ -1,4 +1,3 @@
--- The message after two slow reloads, naming the voice packs with the most files in AddOns.
 -- Run with `make test-player`.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path

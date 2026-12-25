@@ -22,8 +22,8 @@ from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossi
                             split_player_gender_prefix, split_voice, subfolder_from_line_id,
                             variant_file_name)
 from tts_cli.npc_bodies import GENDER_SEX, body_name
-from tts_cli.store import (SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder, quest_titles,
-                           stored_files, take_text, word_times)
+from tts_cli.store import (AUDIO_EXTENSIONS, SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder,
+                           quest_titles, stored_files, take_text, word_times)
 from tts_cli.utils import (get_first_n_words, get_last_n_words,
                            replace_dollar_bs_with_space)
 
@@ -499,7 +499,7 @@ def file_count_keys(module_dir: str) -> list:
     packs. Each sentence piece counts: the client's cost is per file."""
     audio = sorted(os.path.relpath(os.path.join(folder, name), module_dir).replace(os.sep, "/")
                    for folder, _, names in os.walk(module_dir)
-                   for name in names if name.lower().endswith((".ogg", ".mp3")))
+                   for name in names if name.lower().endswith(AUDIO_EXTENSIONS))
     if not audio:
         return []
     return [("X-Spoken-Files", str(len(audio))), ("X-Spoken-FirstFile", audio[0].replace("/", "\\"))]

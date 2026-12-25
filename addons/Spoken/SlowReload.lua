@@ -15,7 +15,7 @@ SlowReload = {
 }
 
 -- time(), not GetTime or GetTimePreciseSec: it is the computer's clock, so a reload cannot restart
--- it, and it is not held at the last drawn frame's value. Whole seconds are enough here.
+-- it, and it is not held at the last drawn frame's value.
 local loadedAt = time()
 
 local function Saved()
@@ -32,23 +32,13 @@ function SlowReload:Elapsed(leftAt)
     return elapsed
 end
 
---- Spoken Manager can keep a pack's voice files outside AddOns, and the .toc says the same either
---- way. Not through SoundUtils, which may find the clip in the other place.
-local function InAddOns(folder, clip)
-    if clip == "" then return true end
-    local willPlay, handle = PlaySoundFile("Interface\\AddOns\\" .. folder .. "\\" .. clip, "Master")
-    if willPlay and handle then StopSound(handle) end
-    return willPlay and true or false
-end
-
---- The voice packs with files in AddOns, most files first, and their files in all. A pack built
---- before the count was written has none and is left out.
+--- Most files first, and the total. A pack built before the count was written is left out.
 function SlowReload:Packs()
     local packs, total = {}, 0
-    for i = 1, GetNumAddOns() do
-        local folder = GetAddOnInfo(i)
-        local files = tonumber(GetAddOnMetadata(i, "X-Spoken-Files") or "")
-        if files and InAddOns(folder, GetAddOnMetadata(i, "X-Spoken-FirstFile") or "") then
+    for i, folder, count in Spoken:EnumerateAddonsWithKey("X-Spoken-Files") do
+        local files = tonumber(count)
+        local first = GetAddOnMetadata(i, "X-Spoken-FirstFile")
+        if files and first and SoundUtils:InAddOns(folder, first) then
             table.insert(packs, { folder = folder, files = files })
             total = total + files
         end

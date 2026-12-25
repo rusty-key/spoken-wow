@@ -150,6 +150,19 @@ function SoundUtils:PlayCue(channel)
     PlaySound(SOUNDKIT.IG_QUEST_LOG_CLOSE, channel)
 end
 
+--- Whether a pack's file is in its own folder: Spoken Manager can keep a pack's voice files outside
+--- AddOns, and the pack's .toc says the same either way. Call with sound on, as for TestSound.
+---@param folder string
+---@param file string
+---@return boolean
+function SoundUtils:InAddOns(folder, file)
+    local willPlay, handle = PlaySoundFile("Interface\\AddOns\\" .. folder .. "\\" .. file, "Master")
+    if willPlay then
+        StopSound(handle)
+    end
+    return willPlay
+end
+
 ---@param clip { handle: number? }
 --- `fadeMs`, where given, fades the voice out over that many milliseconds rather than cutting
 --- it: the client's StopSound takes one.
