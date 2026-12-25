@@ -1,6 +1,6 @@
 /**
  * Sends the follow-up emails on the droplet without anyone opening a page: every quarter hour,
- * in pm2's first worker only, so two workers never mail the same address twice in a round.
+ * in pm2's first worker only, so the other workers do not each run the same round for nothing.
  */
 import "server-only";
 
@@ -15,7 +15,7 @@ import { slotLabel } from "./label";
 
 const TICK_MS = 15 * 60 * 1000;
 
-function deliver(to: string, voices: ChangedVoice[]): Promise<boolean> {
+export function deliver(to: string, voices: ChangedVoice[]): Promise<boolean> {
   return sendVoicesChangedEmail(
     to,
     voices.map((voice) => ({ name: slotLabel(voice.slot), langName: langName(voice.lang as Lang), listen: listenUrl(voice.lang as Lang) })),

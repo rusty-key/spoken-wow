@@ -511,9 +511,11 @@ function _G.UnitCreatureType() return world.creatureType end
 local CVAR_DEFAULTS = { InputDeviceInterfaceStyle = "0" }
 function _G.GetCVar(key) return world.cvars[key] or CVAR_DEFAULTS[key] or "1" end
 function _G.GetCVarBool(key) return _G.GetCVar(key) == "1" end
+-- Every write fires CVAR_UPDATE at once, as the client does, whoever made it.
 function _G.SetCVar(key, value)
     world.cvars[key] = tostring(value)
     table.insert(world.cvarLog, { key, tostring(value) })
+    M.FireEvent("CVAR_UPDATE", key, tostring(value))
 end
 -- The Toggle Sound key binding (Ctrl+S), as every client's FrameXML has it: effects, ambience
 -- and dialog together, keyed on effects, and Master left alone.
@@ -1765,6 +1767,7 @@ function M.LoadQuestsPanel(addonDirectory, VO)
     -- has loaded and hooked its own already.
     if not VO.DialogueUIBridge then dofile(addonDirectory .. "UI/DialogueUIBridge.lua") end
     dofile(addonDirectory .. "UI/SettingsPanel.lua")
+    dofile(addonDirectory .. "UI/MutedList.lua")
     dofile(addonDirectory .. "UI/GossipSettingsPanel.lua")
     dofile(addonDirectory .. "UI/ChatterSettingsPanel.lua")
     return VO.SettingsPanel

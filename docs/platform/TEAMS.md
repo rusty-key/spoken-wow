@@ -159,8 +159,8 @@ in every team, and the original text only under `text`.
 
 - The **original text** is the shared `quest_line` / `lore_line` / `book_line` / `boss_line` /
   `entity_name` text. It changes through imports (the pipelines), text maintainers and site owners.
-- `line_override` is a team's spoken text for a quest line, in any language, written with the
-  explorer's pencil by whoever holds `regenerate` there.
+- `line_override` is a team's spoken text for a quest line, in any language, written with
+  **Override** in the quests explorer by whoever holds `regenerate` there.
 - `text_override` is a team's spoken text for a place's prose, a readable page or a boss story,
   kept per line id and written by whoever holds `regenerate` in the language, from the override
   button in the places, bosses and readables explorers. Only what the team's audio says changes:
@@ -177,17 +177,16 @@ in every team, and the original text only under `text`.
   or drops it, and dropping it makes the takes stale. Keeping saves the same text again, which marks
   the new original as seen. An override saved before this flag existed stays quiet until saved again.
 
-In the quests explorer the pencil writes an override. In the places, readables and bosses explorers
-the pencil writes the original and the speech button writes the override. The one exception in
-quests is text that branches on the reader's gender on a plain line, in any language: one file
-cannot say both, so saving splits the line into `:m` and `:f`, which changes the original every
-team shares. That is deliberate for now, so a split needs `text` in
+In every explorer **Edit** writes the original and **Override** writes the override. The one
+exception is an override of a quest line whose text branches on the reader's gender on a plain line,
+in any language: one file cannot say both, so saving splits the line into `:m` and `:f`, which
+changes the original every team shares. That is deliberate for now, so a split needs `text` in
 the language beside `regenerate`, whatever team its holder works in.
 
-The original otherwise changes through imports and accepted corrections, in English too. For quest
-lines a text maintainer works in contributions, so a `wrong_text` report on one that carries no
-replacement text can be answered from the site but not fixed. In the places, readables and bosses
-explorers the pencil edits the original directly, a line with no text yet included.
+The original otherwise changes through imports and accepted corrections. Two quest originals have no
+Edit: English, which changes through those alone, and a line with no text in the language yet, which
+a contribution fills in. In the places, readables and bosses explorers Edit writes a missing text
+too.
 
 ## Contributions and reports
 
@@ -250,7 +249,10 @@ In a language with several teams, teams are walled off from each other: nobody i
 anything of another, its live takes included. A request sees only the team it acts in: a member
 their own, a site owner the one the page's address names. Somebody who works in none of the
 language's teams sees none of them: the explorers, the admin pages, activity, lexicon, missing
-audio, voices and reports are a 404, and so are the search and audio routes. *(User.)* Released
+audio, voices and reports are a 404, and so are the search routes. *(User.)* The audio routes are
+the exception: an address naming no team plays the reader's live take to anyone (a member their own
+team's, anybody else the core team's), because the report pages the game links to are public. One
+naming a team plays only to that team. *(User.)* Released
 packs stay public, as they are on CurseForge. Writes are always scoped to the team being worked in.
 
 A language with one team has one address, and everybody sees it as before. With several, each team
@@ -371,16 +373,23 @@ encoder reads:
   brightness `eleven_v4` has over `eleven_v3` on the same line and voice. A take louder than
   −18 LUFS is turned down to it, and a quieter one is left alone. A limiter at −3 dBFS keeps the
   Ogg from clipping, which `oggenc` otherwise pushes past full scale on hot takes.
+- `ogg-q0-44k-level`: every take at about −18 LUFS, loud ones turned down and quiet ones up by at
+  most 12 dB, with the same limiter and no cut at 6.5 kHz. For a team whose voices differ in
+  loudness from one NPC to the next. One gain for the whole take, so a quiet NPC beside a loud
+  narrator in one line stays quieter.
 
 Only the packs change: the site keeps and plays the takes as they were voiced. Encodings are kept
 per profile, so a team's switch re-encodes its live takes, and its players download every clip once
 more. A release stops on a live take with no encoding in its team's profile, so encode first, then
-switch, on the droplet with the site's `app.env`:
+switch. The scripts are not in a deployed release, so run them from a checkout with production's
+`app.env` and its `DATABASE_URL` reaching production's database (through an ssh tunnel), with
+`SPOKEN_ARCHIVE_STORE=r2`; `--jobs=<n>` encodes or cuts n takes at once, and each script shows how far
+it has got and the time left. For the soft profile:
 
 ```sh
 cd apps/web
-npx tsx --conditions=react-server scripts/encode-takes.mts --team=<slug> --profile=ogg-q0-44k-soft quests places readables bosses
-npx tsx --conditions=react-server scripts/cut-pieces.mts --team=<slug> --profile=ogg-q0-44k-soft
+npx tsx --conditions=react-server scripts/encode-takes.mts --jobs=12 --team=<slug> --profile=ogg-q0-44k-soft quests places readables bosses
+npx tsx --conditions=react-server scripts/cut-pieces.mts --jobs=12 --team=<slug> --profile=ogg-q0-44k-soft
 psql "$DATABASE_URL" -c "update team set \"packProfile\" = 'ogg-q0-44k-soft' where slug = '<slug>'"
 ```
 

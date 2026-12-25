@@ -1,5 +1,5 @@
 import type { ReviewStatus } from "./groups";
-import type { Weight } from "./judging";
+import type { Against, Weight } from "./judging";
 import type { PreviewMetrics } from "./limits";
 
 /**
@@ -31,6 +31,9 @@ export type Measures = PreviewMetrics & {
 
 export type DesignPreview = { generatedVoiceId: string; sha256: string; measures: Measures | null };
 
+/** A sampled line's live take, and the version of its take in the original voice when that is another one. */
+export type LiveSample = { src: string; original: number | null };
+
 export type DesignSample = {
   position: number;
   sha256: string;
@@ -41,27 +44,51 @@ export type DesignSample = {
   credits: number | null;
   /** When this line was voiced; absent on a line not stored yet. */
   voicedAt?: string;
+  /** The line voiced again with stage directions, kept beside this take. */
+  directed?: DirectedTake;
+};
+
+/** A line voiced again with stage directions written from its original: `text` is what was sent, tags and all. */
+export type DirectedTake = { sha256: string; text: string; characters: number | null; credits: number | null; voicedAt: string };
+
+/** Which line of a version stage directions are for: the reference text, or a sample line by position. */
+export type DirectionTarget = "reference" | number;
+
+/** Gemini's directions for a line: the line with its tags in, and what it heard behind each. */
+export type Directions = { directed: string; notes: DirectionNote[] };
+
+export type DirectionNote = { tag: string; words: string; heard: string };
+
+/** A version's take of its slot's reference transcript, for designers to hear beside the game clip. */
+export type ReferenceSample = Pick<DesignSample, "sha256" | "text" | "characters" | "credits" | "directed"> & {
+  voicedAt: string;
+  /** The reference's clipHash when voiced; absent on takes voiced before it was kept. */
+  clipHash?: string;
 };
 
 export type ClipMark = "good" | "off";
 
+type SampledDesign = { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null };
+
 /**
- * A verdict's marks on the sample lines as it heard them. A line voiced after the verdict is
+ * The sample positions a verdict heard as they are now. A line voiced after the verdict is
  * another take, and a position the version no longer has names a line that is gone.
  */
-export function heldSampleMarks(
-  review: { createdAt: string; clips: Record<string, ClipMark> } | undefined,
-  design: { samples: readonly Pick<DesignSample, "position" | "voicedAt">[]; sampledAt: string | null },
-): Record<string, ClipMark> {
-  if (!review) return {};
-  const held = new Set(
+export function heldSamples(review: { createdAt: string } | undefined, design: SampledDesign): Set<number> {
+  if (!review) return new Set();
+  return new Set(
     design.samples
       .filter((sample) => {
         const voiced = sample.voicedAt ?? design.sampledAt;
         return !voiced || review.createdAt >= voiced;
       })
-      .map((sample) => `sample:${sample.position}`),
+      .map((sample) => sample.position),
   );
+}
+
+export function heldSampleMarks(review: { createdAt: string; clips: Record<string, ClipMark> } | undefined, design: SampledDesign): Record<string, ClipMark> {
+  if (!review) return {};
+  const held = new Set([...heldSamples(review, design)].map((position) => `sample:${position}`));
   return Object.fromEntries(Object.entries(review.clips).filter(([key]) => held.has(key)));
 }
 
@@ -130,8 +157,20 @@ export type FeedbackSummary = {
   createdAt: string;
 };
 
-/** A player's note a reviewer picked to act on, as it read when picked. */
-export type PlayerNote = { verdict: Verdict; note: string };
+/**
+ * What players said that a reviewer picked to act on, as it read when picked: one player's note, or
+ * a theme of the summary with its summary as the note.
+ */
+export type PlayerNote = { verdict: Verdict; note: string } | { theme: string; note: string };
+
+export const isTheme = (pick: PlayerNote): pick is Extract<PlayerNote, { theme: string }> => "theme" in pick;
+
+/** By position in its own summary, not by name: a summary made again may reuse a name for other words, and names repeat. */
+export const themeKey = (summaryAt: string, index: number) => `theme|${summaryAt}|${index}`;
+
+/** The current summary's themes among the picks; picks from an earlier summary match none. */
+export const pickedThemes = (summary: Pick<FeedbackSummary, "createdAt" | "categories"> | null, picked: ReadonlySet<string>): number[] =>
+  summary ? summary.categories.flatMap((_, index) => (picked.has(themeKey(summary.createdAt, index)) ? [index] : [])) : [];
 
 /** Who compared the takes in What's different: Gemini listens, Claude reads a picture and numbers. */
 export type Judge = "gemini" | "claude";
@@ -146,11 +185,19 @@ export const JUDGE_KEY: Record<Judge, "gemini" | "anthropic"> = { gemini: "gemin
  * A What's different finding added to a verdict: how the version's take sounds next to the live
  * take. A description of the version, never a wish: "slower" here means the reviewer may want faster.
  */
+export const isTakeVersion = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1;
+
 export type Observation = {
   by: Judge;
   note: string;
-  /** Claude's suggested prompt changes, if it was Claude. */
+  /** The judge's suggested prompt changes; with `adopted`, only those the reviewer kept. */
   fixes?: string[];
+  /** Revise reads adopted fixes as the reviewer's wishes; verdicts from before the choice keep them as suggestions. */
+  adopted?: boolean;
+  /** The earlier take of the line it was compared with, or the game reference clip; absent for the live take. */
+  against?: Against;
+  /** The sample line compared, so revise can hear the same take; absent on observations from before it was kept. */
+  position?: number;
 };
 
 export type Review = {
@@ -189,6 +236,8 @@ export type Design = {
   analysis: Record<string, unknown> | null;
   samples: DesignSample[];
   sampledAt: string | null;
+  /** Absent until the reference text is voiced in this version. */
+  referenceSample?: ReferenceSample;
   /** Oldest first: the last is the version's verdict. */
   reviews: Review[];
   /** Whether players hear this version on /listen now: its slot's newest showing is of it. */

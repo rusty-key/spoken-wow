@@ -8,6 +8,8 @@ carries that version. The heading says which.
 
 ## Unreleased
 
+- **Pause stops a line at a sentence, and Resume carries on from there.** Update Spoken to 3.15.0
+  or later with it. *([rusty-key](https://github.com/rusty-key))*
 - **A language's packs carry the words of lines not voiced yet,** so the Compendium shows them in
   that language rather than in English. *([rusty-key](https://github.com/rusty-key))*
 - **The quest packs load faster after login.** Alliance, Horde and Shared no longer carry the

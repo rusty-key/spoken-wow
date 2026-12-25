@@ -32,7 +32,7 @@ export type VoiceSlot = {
 };
 
 /**
- * Every voice on the roster, with what it carries.
+ * Every voice on the roster something is read by, with what it carries.
  *
  * Alphabetical rather than busiest-first: at fifty-odd voices the list is something you
  * navigate to find one row, and the flavors of a race-gender then sit together.
@@ -55,10 +55,20 @@ function voiceSlots(corpusLines: readonly CorpusLine[], roster: Roster): VoiceSl
     if (line.generatable || awaitsTranslation(line)) count(line.voice, line.npcId);
   }
 
-  return roster.voiceNames.map((name) => {
+  return roster.voiceNames.filter((name) => isUsed(roster, name)).map((name) => {
     const { race, gender } = roster.familyOf(name)!;
     return { name, race, gender: gender || null, lineCount: lines.get(name) ?? 0, npcCount: npcs.get(name)?.size ?? 0 };
   }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The narrator reads every line's stage directions, whatever type it is assigned to. */
+function isUsed(roster: Roster, name: string): boolean {
+  return roster.isRead(name) || name === NARRATOR_VOICE;
+}
+
+/** The roster's voices that are slots, for checking many names against one roster. */
+export function usedVoices(roster: Roster): Set<string> {
+  return new Set(roster.voiceNames.filter((name) => isUsed(roster, name)));
 }
 
 /**
@@ -104,7 +114,8 @@ export async function isVoiceSlot(name: string, lang: Lang): Promise<boolean> {
   // The roster alone, not isVoice: a model slot (voices.ts isModelVoice) names the voice some
   // lines are in, but nothing may be cloned, cut or uploaded for one until which voice each
   // model gets has been decided.
-  return (await loadRoster(lang)).voiceNames.includes(name);
+  const roster = await loadRoster(lang);
+  return roster.voiceNames.includes(name) && isUsed(roster, name);
 }
 
 /**
@@ -118,7 +129,7 @@ export async function slotClones(names: readonly string[]): Promise<Set<string>>
   });
   const langs = [...new Set(clones.map((clone) => clone.lang))];
   const rosters = new Map(
-    await Promise.all(langs.map(async (lang) => [lang, new Set((await loadRoster(lang)).voiceNames)] as const)),
+    await Promise.all(langs.map(async (lang) => [lang, usedVoices(await loadRoster(lang))] as const)),
   );
   return new Set(clones.filter((clone) => rosters.get(clone.lang)?.has(clone.voice)).map((clone) => clone.name));
 }

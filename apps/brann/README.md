@@ -10,8 +10,14 @@ arrives instead of polling on a schedule.
   and in a thread or DM he says he doesn't know and points to the bugs forum.
 - **Issues.** Each post in `#bugs` and each message a moderator marks with 🐛 becomes a
   GitHub issue as soon as it appears (`src/issues.mjs`, which calls `scripts/lib/forum-issues.mjs`).
+  Screenshots and videos are copied to the issue and text files are quoted in it. GitHub takes no
+  other type from a bot, so any other file is named there with a link to the Discord message.
   A closed issue is still reported by `.github/workflows/forum-issues.yaml`, because Discord cannot
-  see GitHub.
+  see GitHub. His reply in the post quotes the last comment a maintainer (the owner, a member or a
+  collaborator) wrote on the issue in the ten minutes before closing it, so **say what happened in a
+  comment as you close**: fixed in which pack or on the site, not a Spoken bug, or a duplicate of #N. With no such
+  comment he only says how it closed: as done, not planned, or as a duplicate, linking the original.
+  The post is tagged Fixed or Not planned.
 - **Voice actor groups.** Each language's leads add and remove its voice actors with `/va`
   (`src/va.mjs`), so nobody but Brann needs Manage Roles.
 
@@ -43,6 +49,9 @@ Each change shows in the server's audit log as Brann's, with the reason `/va add
 
 - He only answers from the FAQ. **To teach him something, add an entry to the FAQ.** It ships
   with the next deploy.
+- An opinion gets no answer, with one exception: a vague complaint about the voices ("the voices
+  are horrible"). He asks which voice and what is off about it, and links https://spoken.quest/listen,
+  where players rate the voices. A complaint that already says what is wrong is left to the team.
 - He ignores bots, moderators (they are the ones answering), messages under 15 characters, and
   a reply from one player to another. Mention him (`@Brann`) to ask him directly anyway.
 - He answers each player in a channel at most once a minute, and keeps out while someone else is
@@ -122,7 +131,7 @@ His environment comes from `/srv/spoken/shared/app.env`:
 |---|---|
 | `BRANN_DISCORD_TOKEN` | the bot's token. Required |
 | `BRANN_ANTHROPIC_API_KEY` | unset: no support answers |
-| `BRANN_GITHUB_TOKEN` | fine-grained, `issues: write` on this repository. Unset: no issue filing |
+| `BRANN_GITHUB_TOKEN` | fine-grained, `issues: write` on this repository, made by someone who can push to it. Unset: no issue filing. If GitHub refuses his uploads, `pm2 logs brann` says `not copied to GitHub` and the issue names the files instead |
 | `BRANN_GITHUB_REPOSITORY` | default `rusty-key/spoken-wow` |
 | `BRANN_MODEL` | default `claude-sonnet-5-5` |
 | `BRANN_SUPPORT` | `on` (default), `dry` (log what he would answer, post nothing) or `off` |

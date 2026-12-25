@@ -18,15 +18,21 @@ const RESOLVER = "test-contributions-npc-route";
 /** The languages the route asked the guard about. */
 const asked: string[] = [];
 let admin = true;
+/** The languages the caller maintains the text of; an admin maintains every one. */
+let maintains: string[] = [];
+
+function guard(request: Request, allowed: (lang: string) => boolean) {
+  const lang = new URL(request.url).searchParams.get("lang") || "enUS";
+  asked.push(lang);
+  return allowed(lang)
+    ? { lang, session: { user: { id: RESOLVER } }, denied: null }
+    : { lang: null, session: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) };
+}
 
 vi.mock("@/lib/generation/authz", () => ({
-  requireAdmin: async (request: Request) => {
-    const lang = new URL(request.url).searchParams.get("lang") || "enUS";
-    asked.push(lang);
-    return admin
-      ? { lang, session: { user: { id: RESOLVER } }, denied: null }
-      : { lang: null, session: null, denied: Response.json({ error: "not allowed" }, { status: 403 }) };
-  },
+  requireAdmin: async (request: Request) => guard(request, () => admin),
+  requireIn: async (request: Request, capability: string) =>
+    guard(request, (lang) => capability === "text" && (admin || maintains.includes(lang))),
 }));
 
 import { POST } from "./route";
@@ -44,6 +50,8 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  admin = true;
+  maintains = [];
   await asSystem.query(`delete from "npc" where "npcId" in ($1, 0)`, [npcId]);
   await asSystem.query(`delete from "entity_name" where "entityId" = $1`, [String(npcId)]);
   await asSystem.query(`delete from "activity" where "kind" = 'name.edited' and "actorId" = $1`, [RESOLVER]);
@@ -162,6 +170,30 @@ describe("POST /api/npcs", () => {
       [String(npcId)],
     );
     expect(rows).toEqual([{ lang: "enUS", name: "Some Guard" }, { lang: "ptBR", name: "Guarda" }]);
+  });
+
+  it("lets a text maintainer rename an NPC in their language, and nothing more", async () => {
+    await upsertResolution({
+      npcKind: "creature", npcId, npcName: "Some Guard", race: "dwarf", gender: "female", flavor: "guard",
+      provenance: "client", confirmed: false, doubtful: false, modelFileId: null, sex: null,
+      creatureType: null, build: null, note: null, resolvedBy: null,
+    });
+    admin = false;
+    maintains = ["ptBR"];
+
+    const renamed = await POST(post({ npcKind: "creature", npcId, npcName: "Guarda" }, "ptBR"));
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).resolution.npcName).toBe("Guarda");
+    expect((await POST(post({ npcKind: "creature", npcId, npcName: "Wache" }, "deDE"))).status).toBe(403);
+    expect((await POST(post({ npcKind: "creature", npcId, npcName: "Guarda", race: "human" }, "ptBR"))).status).toBe(403);
+    expect((await POST(post({ npcKind: "creature", npcId }, "ptBR"))).status).toBe(403);
+
+    const { rows } = await asSystem.query(
+      `select "lang", "name" from "entity_name" where "entityId" = $1 and "isCurrent" order by "lang"`,
+      [String(npcId)],
+    );
+    expect(rows).toEqual([{ lang: "enUS", name: "Some Guard" }, { lang: "ptBR", name: "Guarda" }]);
+    expect(await getResolution("creature", npcId)).toMatchObject({ race: "dwarf", provenance: "client" });
   });
 
   it("will not name an NPC it has no row for", async () => {

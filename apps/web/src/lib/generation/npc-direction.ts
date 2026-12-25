@@ -11,8 +11,8 @@ import { npcDirection } from "./narration";
 /** Judged over every line sharing the line's file. */
 export type NpcDirectionOf = (line: Pick<CorpusLine, "lineId" | "npcType" | "npcId">) => string | undefined;
 
-export async function npcDirections(lang: Lang): Promise<NpcDirectionOf> {
-  const directions = await directionsIn(lang);
+export async function npcDirections(lang: Lang, known?: Map<string, string>): Promise<NpcDirectionOf> {
+  const directions = known ?? (await directionsIn(lang));
   // Most of the time no NPC has one, and the corpus's line index is not worth its stamp check.
   if (directions.size === 0) return () => undefined;
   const groups = await lineIndex(lang);

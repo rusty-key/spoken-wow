@@ -8,6 +8,7 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import type { Design } from "@/lib/voice-design/types";
 
+import { errorText, useActivity } from "./activity";
 import { send, useWorkbench, useWorkbenchPlace } from "./context";
 import InlineConfirm from "./InlineConfirm";
 import type { SlotView } from "./Workbench";
@@ -27,6 +28,7 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
   const t = useUiText().voiceDesign;
   const { lang, viewer, updateDesign } = useWorkbench();
   const place = useWorkbenchPlace();
+  const activity = useActivity();
   const [confirm, setConfirm] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -36,15 +38,21 @@ export default function DeleteOlder({ slots }: { slots: SlotView[] }) {
     setConfirm(false);
     setLog([]);
     // One at a time: two deletes in the same account would each list it while the other changes it.
-    for (const [index, design] of older.entries()) {
-      setProgress({ done: index, total: older.length });
-      try {
-        const { design: updated } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
-        updateDesign(updated);
-      } catch (err) {
-        setLog((lines) => [...lines, `${design.slot} v${design.version}: ${err instanceof Error ? err.message : String(err)}`]);
-      }
-    }
+    await activity.each(
+      fill(t.deleteOlder, { n: older.length }),
+      older,
+      (design) => design.slot,
+      async (design, index) => {
+        setProgress({ done: index, total: older.length });
+        try {
+          const { design: updated } = await send<{ design: Design }>(withLang(place, `/api/voices/design/${design.id}/voice`), { method: "DELETE" });
+          updateDesign(updated);
+        } catch (err) {
+          setLog((lines) => [...lines, `${design.slot} v${design.version}: ${errorText(err)}`]);
+          throw err;
+        }
+      },
+    );
     setProgress(null);
   }
 

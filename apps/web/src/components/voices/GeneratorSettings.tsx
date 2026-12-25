@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUiText } from "@/components/UiTextProvider";
 import { Slider } from "@/components/ui/slider";
-import { SEED_STRATEGIES, voiceSettingsOf, type SeedStrategy, type VoiceSettings } from "@/lib/generation/config";
+import { voiceSettingsOf, type VoiceSettings } from "@/lib/generation/config";
 import { fill } from "@/lib/site-text/format";
 import type { Preference } from "@/lib/generation/preference";
 
@@ -19,11 +19,6 @@ export type ElevenLabsModelOption = { id: string; name: string };
 
 // Type-only: erased from the bundle, so the form and the server cannot drift apart on shape.
 export type Settings = Pick<Preference, "elevenlabs" | "fish">;
-
-const seedLabels = (words: ReturnType<typeof useUiText>["voices"]["settings"]): Record<SeedStrategy, string> => ({
-  npc: words.perNpc,
-  none: words.independent,
-});
 
 /** The three 0-1 voice settings, as the admin form described them before they moved here. */
 const sliders = (words: ReturnType<typeof useUiText>["voices"]["settings"]) => [
@@ -208,20 +203,6 @@ export function ElevenLabsSettingsForm({
     <div className="space-y-3">
       <div className="grid max-w-md grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
         <ElevenLabsVoiceFields draft={draft} setDraft={setDraft} models={models} />
-
-        <Label htmlFor="eleven-seed">{words.seed}</Label>
-        <select
-          id="eleven-seed"
-          value={draft.seedStrategy}
-          onChange={(event) => setDraft({ ...draft, seedStrategy: event.target.value as SeedStrategy })}
-          className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-        >
-          {SEED_STRATEGIES.map((strategy) => (
-            <option key={strategy} value={strategy}>
-              {seedLabels(words)[strategy]}
-            </option>
-          ))}
-        </select>
       </div>
       {modelsNote && <p className="text-muted-foreground text-xs">{modelsNote}</p>}
       <Footer busy={busy} changed={changed} error={error} onSave={submit} />

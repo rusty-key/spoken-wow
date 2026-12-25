@@ -3,8 +3,9 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHANNELS } from '../src/shared/api'
 import type { Catalog, JobProgress } from '../src/shared/types'
+import { describeFlavorFolder } from '../src/main/games'
 import { ManagerService, UPDATE_CHECK_MS } from '../src/main/service'
-import { loadSettings, saveState } from '../src/main/state'
+import { loadSettings, loadState, saveState } from '../src/main/state'
 import { makeGame, makeGameFolders, serveBuffer, sha256, startServer, tmpDir, toc, write, yazlZip, type TestServer } from './helpers'
 
 let server: TestServer | null = null
@@ -208,6 +209,71 @@ describe('ManagerService', () => {
       await svc.refreshCatalog(true)
       await svc.autoUpdate()
       expect(spokenJobs(sent)).toHaveLength(0)
+    })
+
+    describe('with two games sharing one AddOns folder', () => {
+      const sharedSetup = async (opts: Parameters<typeof setup>[0] = {}) => {
+        const s = await setup(opts)
+        const other = path.join(path.dirname(s.game.root), s.game.flavorFolder === '_anniversary_' ? '_classic_era_' : '_anniversary_')
+        fs.mkdirSync(path.join(other, 'Interface'), { recursive: true })
+        fs.symlinkSync(s.game.addOnsPath, path.join(other, 'Interface', 'AddOns'), 'junction')
+        const second = (await describeFlavorFolder(other, 'manual'))!
+        s.svc.games = [s.game, second]
+        oldSpoken(path.join(s.game.addOnsPath, 'Spoken'))
+        const pin = (version: string) =>
+          saveState(s.data, {
+            version: 1,
+            manualGames: [],
+            hiddenGames: [],
+            installs: { [second.id]: { spoken: { version, folders: ['Spoken'], installedAt: '', tag: `spoken/v${version}`, pinned: true } } }
+          })
+        return { ...s, second, pin }
+      }
+
+      it('updates the folder once', async () => {
+        const { svc, sent } = await sharedSetup()
+        svc.setSettings({ autoUpdateContent: true })
+        await svc.refreshCatalog(true)
+        const ids = new Set(spokenJobs(sent).map((j) => j.jobId))
+        expect(ids.size).toBe(1)
+        expect((await waitFor(sent, [...ids][0]!)).phase).toBe('done')
+      })
+
+      it('leaves a version picked on either game', async () => {
+        const { svc, sent, pin } = await sharedSetup()
+        pin('3.4.0')
+        svc.setSettings({ autoUpdateContent: true })
+        await svc.refreshCatalog(true)
+        await svc.autoUpdate()
+        expect(spokenJobs(sent)).toHaveLength(0)
+      })
+
+      it.each([
+        ['install', '3.4.0', false],
+        ['repair', '3.5.0', true],
+        ['uninstall', '3.4.0', false]
+      ])('after %s on the other game, a picked %s stays picked: %s', async (action, picked, stays) => {
+        const { svc, game, sent, data, second, pin } = await sharedSetup()
+        await svc.refreshCatalog(true)
+        if (action === 'repair') write(path.join(game.addOnsPath, 'Spoken', 'Spoken.toc'), toc('Spoken', '3.5.0'))
+        pin(picked)
+        const job = action === 'uninstall' ? svc.uninstall(game.id, 'spoken') : svc.install(game.id, 'spoken', { repair: action === 'repair' })
+        expect((await waitFor(sent, job)).phase).toBe('done')
+        await vi.waitFor(() => expect(loadState(data).installs[second.id]!.spoken!.pinned === true).toBe(stays))
+      })
+
+      it('queues nothing while the player installs through the other game', async () => {
+        let open!: () => void
+        const gate = new Promise<void>((resolve) => (open = resolve))
+        const { svc, sent, second } = await sharedSetup({ gate })
+        await svc.refreshCatalog(true)
+        const mine = svc.install(second.id, 'spoken', { version: '3.5.0' })
+        svc.setSettings({ autoUpdateContent: true })
+        await svc.autoUpdate()
+        open()
+        expect((await waitFor(sent, mine)).phase).toBe('done')
+        expect(new Set(spokenJobs(sent).map((j) => j.jobId))).toEqual(new Set([mine]))
+      })
     })
 
     it('pins only a version older than the newest', async () => {

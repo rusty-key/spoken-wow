@@ -3,8 +3,8 @@
  *
  * The path is the one the addon resolves, so a URL stays meaningful across regenerations;
  * which take it plays is the row's `isCurrent`, and the bytes are that take's archived
- * file. Checked against a whitelist shape rather than sanitised. `?team=<slug>` plays another
- * team's live take instead, and nothing of a file it has none of.
+ * file. Checked against a whitelist shape rather than sanitised. `?team=<slug>` must name the
+ * team the request acts in; with none it plays the reader's live take.
  */
 import { NextRequest } from "next/server";
 

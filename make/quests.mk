@@ -443,8 +443,8 @@ export-chatter-lines: ## corpus chatter lines -> addons/Spoken_Quests/ChatterLin
 export-barks: check-synced ## npc_bark, npc_bark_set, npc -> corpus/barks.json (ARGS=--check to compare instead)
 	@$(QUESTS_CLI) export-barks $(ARGS)
 
-export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh export
-	@$(QUESTS_CLI) export-ignores $(ARGS)
+export-ignores: ## line_ignore -> corpus/ignored.json, or build/quests/$(LOCALE)/ignored.json with LOCALE
+	@$(QUESTS_CLI) export-ignores --lang $(or $(LOCALE),enUS) $(ARGS)
 
 # THE DROPLET IS UPSTREAM FOR EVERYTHING THE APP WRITES.
 #

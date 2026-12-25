@@ -129,7 +129,9 @@ type Props = {
    */
   dirty: boolean;
   onPlay: (line: ResultLine) => void;
-  onEditText: (line: ResultLine) => void;
+  /** Rewrite the original text. Null without `text`, and in English, whose original has no versions to edit. */
+  onEditText: ((line: ResultLine) => void) | null;
+  onOverride: (line: ResultLine) => void;
   /**
    * Name the speaker or the quest in the page's language. Null on the English site, where
    * names come from the corpus, and for somebody who may not edit.
@@ -232,6 +234,7 @@ export default function LineRow({
   dirty,
   onPlay,
   onEditText,
+  onOverride,
   onRename,
   onIgnore,
   onAddSpeaker,
@@ -276,6 +279,17 @@ export default function LineRow({
   };
   const more: RowAction[] = [
     ...(canRegenerate && !needsTake ? [generate] : []),
+    ...(canOverride && !line.missing?.text
+      ? [
+          {
+            label: t.override,
+            aria: fill(t.actions.overrideFor, { subject }),
+            title: t.overrideTitle,
+            marked: line.override !== null,
+            onClick: () => onOverride(line),
+          },
+        ]
+      : []),
     // Outside the canRegenerate gate: reporting is what a player who cannot sign in has.
     // Hidden only when the line has no address the report page could resolve.
     ...(onReport && targetForLine(line)
@@ -512,13 +526,12 @@ export default function LineRow({
           subject={subject}
           badge={<ReportsBadge source="quests" lineId={line.lineId} count={line.reportsOpen} canTriage={canTriage} />}
           primary={[
-            ...(canOverride && !line.missing?.text
+            ...(onEditText && !line.missing?.text
               ? [
                   {
                     label: t.edit,
-                    aria: fill(t.actions.editFor, { subject }),
-                    title: t.editTitle,
-                    marked: line.override !== null,
+                    aria: fill(t.actions.editTextFor, { subject }),
+                    title: t.editTextTitle,
                     onClick: () => onEditText(line),
                   },
                 ]

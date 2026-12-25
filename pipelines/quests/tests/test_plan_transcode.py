@@ -48,3 +48,27 @@ def test_an_mp3_master_is_planned_by_its_bitrate(tmp_path):
     path = _clip(tmp_path, "libmp3lame", "mp3")
     kbps, action = plan_transcode.plan_clip(path, ".mp3", 1000)
     assert kbps > 0 and action == "copy"
+
+
+def test_a_language_pack_stages_by_its_own_ignore_list(tmp_path):
+    # The build leaves out the language's own ignores; staged from English's list, a line ignored
+    # only in English would lose its file while the build still writes its lookup entry.
+    import gzip
+    import json
+    import subprocess
+    import sys
+    store = tmp_path / "store" / "quests"
+    store.mkdir(parents=True)
+    (store / "5-accept.mp3").write_bytes(b"not audio: an ignored file is never opened")
+    corpus = tmp_path / "corpus.json.gz"
+    with gzip.open(corpus, "wt", encoding="utf-8") as f:
+        json.dump({"lines": [{"lineId": "q:5:accept", "fileName": "5-accept"}]}, f)
+    ignored = tmp_path / "build" / "quests" / "xxXX" / "ignored.json"
+    ignored.parent.mkdir(parents=True)
+    ignored.write_text(json.dumps({"ignored": [{"lineId": "q:5:accept", "reason": "not in xxXX"}]}))
+    cwd = tmp_path / "pipelines" / "quests"
+    cwd.mkdir(parents=True)
+    result = subprocess.run([sys.executable, TOOL, "--store", str(tmp_path / "store"), "--corpus", str(corpus),
+                             "--language", "xxXX"], cwd=cwd, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "5-accept" not in result.stdout

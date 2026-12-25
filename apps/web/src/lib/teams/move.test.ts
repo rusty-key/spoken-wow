@@ -26,8 +26,8 @@ let user: Awaited<ReturnType<typeof testUser>>;
 async function baseRows(team: string): Promise<() => Promise<void>> {
   const added: string[] = [];
   const setting = await systemRows(
-    `insert into "generation_setting" ("teamId", "modelId", "voiceSettings", "seedStrategy")
-     values ($1, 'eleven_v3', '{}', 'none') on conflict do nothing returning 1`,
+    `insert into "generation_setting" ("teamId", "modelId", "voiceSettings")
+     values ($1, 'eleven_v3', '{}') on conflict do nothing returning 1`,
     [team],
   );
   if (setting.length) added.push("generation_setting");
