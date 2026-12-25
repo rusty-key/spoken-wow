@@ -643,7 +643,7 @@ reads as Forever.
 
 **Every client a line is sent from is recorded** in `line_client` (migration 0180), under
 `q:{questId}` or a greeting's line id, whether or not the corpus already has the line
-(`lib/quests/line-clients.ts`). One quest can be in several clients, and no range of ids says which.
+(`lib/quests/record-line-clients.ts`). One quest can be in several clients, and no range of ids says which.
 No row means nobody has sent it from that client, not that the client lacks it. The Wowhead import
 counts as Era and Forever (`seeded`) until a player sends the quest from that client's version. The explorer's
 filter does not read this table yet.
