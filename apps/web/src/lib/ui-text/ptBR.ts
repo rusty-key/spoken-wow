@@ -1493,6 +1493,7 @@ const ptBR: Dictionary = {
     cacheCounts: "{files} arquivos, {texts} textos",
     cacheSent: "Recebemos {texts} textos: {added} novos, {changed} atualizados. Obrigado.",
     sendAs: "Enviar {texts} textos como {lang}",
+    game: "Jogo",
     gameLanguage: "Idioma do jogo",
     noCacheFiles: "Não há arquivos DBCache ali. Eles ficam em Cache/ADB/<language>/.",
     cacheEmpty: "Esses arquivos não têm texto de NPC. Converse com alguns NPCs, saia do jogo e escolha-os de novo.",

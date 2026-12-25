@@ -1483,6 +1483,7 @@ const zhTW: Dictionary = {
     cacheCounts: "{files} 個檔案，{texts} 段文本",
     cacheSent: "已收到 {texts} 段文本，新增 {added} 段、更新 {changed} 段。謝謝你。",
     sendAs: "以 {lang} 送出 {texts} 段文本",
+    game: "遊戲",
     gameLanguage: "遊戲語言",
     noCacheFiles: "那裡沒有 DBCache 檔案。它們在 Cache/ADB/<language>/ 裡。",
     cacheEmpty: "那些檔案裡沒有 NPC 文本。和幾個 NPC 說話後登出，再選一次。",

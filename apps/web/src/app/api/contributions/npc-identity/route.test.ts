@@ -21,7 +21,7 @@ vi.mock("@/lib/generation/authz", () => ({
 // The corpus scan is resolve.ts's own business and tested there; this only needs to see it asked.
 vi.mock("@/lib/npc/resolve", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/npc/resolve")>()),
-  resolveNpc: async (observed: unknown) => {
+  resolveNpc: async (_game: unknown, observed: unknown) => {
     resolved.push(observed);
     return null;
   },

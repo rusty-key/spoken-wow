@@ -27,18 +27,18 @@ import { cache } from "react";
 import "server-only";
 
 import { query, queryIn } from "@/lib/db";
-import { memoByTeamLang, memoOn } from "@/lib/memo";
+import { memoByLang, memoOn } from "@/lib/memo";
 import { shareStrings } from "@/lib/share-strings";
 import { isSex } from "@/lib/npc/npc";
 import { splitBody } from "@/lib/npc/store";
 import { nameStamp, versionStamp } from "@/lib/stamp";
 import { npcKey, type Corpus, type CorpusLine } from "@/lib/corpus";
-import type { Game } from "@/lib/game";
+import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { baseLineId, momentOf, momentSql, variantFileName, variantLineId } from "@/lib/contributions/naming";
 import { newVoiceName, type Roster } from "@/lib/voices/roster";
 import { tableOf } from "@/lib/tables";
-import { gameOf, teamOrEnglish } from "@/lib/teams/store";
+import { gameOf, scopeKey, teamOrEnglish } from "@/lib/teams/store";
 import { loadBaseRoster, loadRoster, ROSTER_STAMP } from "@/lib/voices/roster-store";
 import { markClients, type LineClientFacts } from "@/lib/quests/line-client";
 
@@ -96,7 +96,7 @@ async function stampOf(game: Game, lang: Lang): Promise<string> {
     lang === BASE_LANG
       ? `select ${english} as "stamp"`
       : `select ${english} || '|' || ${versionStamp(tableOf(game, "quest_line"), `"lang" = $1`)} || '/' ||
-                ${nameStamp(["quest", "creature", "gameobject", "item"], tableOf(game, "entity_name"))} as "stamp"`,
+                ${nameStamp(game, ["quest", "creature", "gameobject", "item"])} as "stamp"`,
     lang === BASE_LANG ? [] : [lang],
   );
   return rows[0]?.stamp ?? "";
@@ -151,7 +151,7 @@ function speakersBy(game: Game, key: string, where = ""): string {
     left join ${tableOf(game, "npc")} n
       on n."npcKind" = r."npcType" and n."npcId" = r."npcId"
     left join ${tableOf(game, "npc_body")} x
-      on x."npcKind" = r."npcType" and x."npcId" = r."npcId" and ${splitBody("x", tableOf(game, "npc_body"))}
+      on x."npcKind" = r."npcType" and x."npcId" = r."npcId" and ${splitBody(game, "x")}
    where case when r."hasEnglish" then r."lang" = '${BASE_LANG}' and r."lineId" = r."firstLine" else r."nth" = 1 end
 )`;
 }
@@ -439,14 +439,16 @@ const indexKey = Symbol.for("spoken.quests-line-index");
  * row keys on the corpus's identity, and a new wrapper per call rebuilt them all on every
  * request.
  *
- * The game is the reader's team's. The memo's slot is that team's too, so two games never share one.
+ * The game is the reader's team's, unless named: English read beside another language takes that
+ * language's game, since English's own readers may be in the other one. The slot is the reader's
+ * team's as well, because a row's voice comes from that team's roster.
  */
-export async function corpus(lang: Lang = BASE_LANG): Promise<Corpus> {
-  const game = await gameOf(lang);
+export async function corpus(lang: Lang = BASE_LANG, named?: Game): Promise<Corpus> {
+  const game = named ?? (await gameOf(lang));
   const stamp = await stampOf(game, lang);
-  return memoByTeamLang(cacheKey, lang, stamp, async () => {
-    const [lines, facts] = await Promise.all([build(game, lang), lineClientFacts(game)]);
-    return { lines: shareStrings(markClients(lines, facts)) };
+  return memoByLang(cacheKey, `${game}:${await scopeKey(lang)}`, stamp, async () => {
+    const [lines, facts] = await Promise.all([build(game, lang), marksClients(game) ? lineClientFacts(game) : null]);
+    return { lines: shareStrings(facts ? markClients(lines, facts) : lines) };
   });
 }
 
@@ -456,13 +458,16 @@ export async function corpus(lang: Lang = BASE_LANG): Promise<Corpus> {
  * For a page about one quest or NPC: corpus() rebuilds every line of the language whenever
  * any of them moves, which is seconds, and a player arriving from the game waits for it.
  */
-export async function corpusAround(lang: Lang, around: Around): Promise<Corpus> {
-  const game = await gameOf(lang);
+export async function corpusAround(lang: Lang, around: Around, named?: Game): Promise<Corpus> {
+  const game = named ?? (await gameOf(lang));
   const ids = await linesAround(game, around);
   if (ids.length === 0) return { lines: [] };
   const lines = await build(game, lang, ids);
-  return { lines: markClients(lines, await lineClientFacts(game, lines)) };
+  return { lines: marksClients(game) ? markClients(lines, await lineClientFacts(game, lines)) : lines };
 }
+
+/** Retail is one client, and Classic's quest id ranges say nothing of its quests. */
+const marksClients = (game: Game) => game === DEFAULT_GAME;
 
 /**
  * What lib/quests/line-client.ts decides a row's client by. Both move only with quest_line and
@@ -541,9 +546,10 @@ const flavorTalliesKey = Symbol.for("spoken.quests-flavor-tallies");
 
 // race-gender -> flavor -> how many corpus lines carry it. Shared by flavorDefaults and
 // flavorsFor, which ask the identical question of the identical data, and tied to the
-// catalogue's own array so it re-tallies exactly when the tables move.
+// catalogue's own array so it re-tallies exactly when the tables move. Classic's in either game:
+// its extract says who speaks each line, and the roster these are the defaults of is shared.
 async function flavorTallies(): Promise<Map<string, Map<string, number>>> {
-  const lines = (await corpus()).lines;
+  const lines = (await corpus(BASE_LANG, DEFAULT_GAME)).lines;
   return memoOn(flavorTalliesKey, lines, () => {
     const counts = new Map<string, Map<string, number>>();
     for (const line of lines) {

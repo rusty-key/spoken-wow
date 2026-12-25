@@ -10,7 +10,10 @@ import type { PoolClient } from "pg";
 import { recordActivity } from "@/lib/activity/store";
 import { observationMeta, type Contribution } from "@/lib/contributions/store";
 import { inTransaction, query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import { raceForModel, type ModelRace } from "./models";
 import { isSex, SEX_GENDER, type NpcRowKind, type Sex } from "./npc";
@@ -21,21 +24,21 @@ import {
   type NpcBodyAnswer, type NpcResolution,
 } from "./store";
 
-export async function suggestBody(client: PoolClient, contribution: Contribution): Promise<void> {
+export async function suggestBody(game: Game, client: PoolClient, contribution: Contribution): Promise<void> {
   if (contribution.source !== "quests") return;
   const observed = observedFrom(observationMeta(contribution));
   if (observed.npcKind !== "creature" || observed.npcId === null || !isSex(observed.sex)) return;
-  const body = await bodyToSuggest(observed, await getResolution("creature", observed.npcId));
+  const body = await bodyToSuggest(game, observed, await getResolution(game, "creature", observed.npcId));
   if (!body) return;
   // The status is left alone, so a decided body is not asked about again.
   await client.query(
     `with saved as (
-       insert into "npc_body_suggestion" ("npcKind", "npcId", "race", "sex")
+       insert into ${tableOf(game, "npc_body_suggestion")} ("npcKind", "npcId", "race", "sex")
        values ('creature', $1, $2, $3)
        on conflict ("npcKind", "npcId", "race", "sex") do update set "updatedAt" = now()
        returning "id"
      )
-     insert into "npc_body_suggestion_contribution" ("suggestionId", "contributionId")
+     insert into ${tableOf(game, "npc_body_suggestion_contribution")} ("suggestionId", "contributionId")
      select "id", $4 from saved
      on conflict do nothing`,
     [observed.npcId, body.race, body.sex, contribution.id],
@@ -78,15 +81,15 @@ type SuggestionRow = {
 
 const COLUMNS = `"id", "npcKind", "npcId", "race", "sex"::int as "sex"`;
 
-const WAITING = `"status" = 'new' and ${suggestionStands("npc_body_suggestion")}`;
+const waitingSql = (game: Game) => `"status" = 'new' and ${suggestionStands(game, "npc_body_suggestion")}`;
 
 /** Those still waiting, less any whose body the NPC has been given by hand meanwhile. */
-async function waiting(): Promise<{ row: SuggestionRow; npc: NpcResolution; bodies: NpcBodyAnswer[] }[]> {
+async function waiting(game: Game): Promise<{ row: SuggestionRow; npc: NpcResolution; bodies: NpcBodyAnswer[] }[]> {
   const rows = await query<SuggestionRow>(
-    `select ${COLUMNS} from "npc_body_suggestion" where ${WAITING} order by "createdAt", "id"`,
+    `select ${COLUMNS} from ${tableOf(game, "npc_body_suggestion")} where ${waitingSql(game)} order by "createdAt", "id"`,
   );
   if (rows.length === 0) return [];
-  const [npcs, bodies] = await Promise.all([getResolutions(rows), listBodies(rows.map((row) => row.npcId))]);
+  const [npcs, bodies] = await Promise.all([getResolutions(game, rows), listBodies(game, rows.map((row) => row.npcId))]);
   return rows.flatMap((row) => {
     const key = resolutionKey(row.npcKind, row.npcId);
     const npc = npcs.get(key);
@@ -95,17 +98,17 @@ async function waiting(): Promise<{ row: SuggestionRow; npc: NpcResolution; bodi
   });
 }
 
-export async function countBodySuggestions(): Promise<number> {
-  return (await waiting()).length;
+export async function countBodySuggestions(game: Game): Promise<number> {
+  return (await waiting(game)).length;
 }
 
-export async function listBodySuggestions(): Promise<BodySuggestion[]> {
-  const found = await waiting();
+export async function listBodySuggestions(game: Game): Promise<BodySuggestion[]> {
+  const found = await waiting(game);
   if (found.length === 0) return [];
   const [evidence, lines] = await Promise.all([
-    evidenceFor(found.map(({ row }) => row.id)),
+    evidenceFor(game, found.map(({ row }) => row.id)),
     query<{ npcId: number; lines: number }>(
-      `select "npcId", count(distinct "lineId")::int as "lines" from "quest_line_speaker"
+      `select "npcId", count(distinct "lineId")::int as "lines" from ${tableOf(game, "quest_line_speaker")}
         where "npcType" = 'creature' and "npcId" = any($1::int[]) group by "npcId"`,
       [found.map(({ row }) => row.npcId)],
     ),
@@ -135,13 +138,13 @@ async function suggestedAnswer(
   return answers.find((answer) => answer.provenance === "display") ?? answers[0] ?? { flavor: null, provenance: "client" };
 }
 
-async function evidenceFor(ids: number[]): Promise<Map<number, BodyEvidence[]>> {
+async function evidenceFor(game: Game, ids: number[]): Promise<Map<number, BodyEvidence[]>> {
   const rows = await query<
     Pick<Contribution, "meta" | "build" | "npcKind" | "npcId" | "npcName" | "locale" | "count"> & { suggestionId: number }
   >(
     `select l."suggestionId", c."meta", c."build", c."npcKind", c."npcId", c."npcName", c."locale", c."count"
-       from "npc_body_suggestion_contribution" l
-       join "contribution" c on c."id" = l."contributionId"
+       from ${tableOf(game, "npc_body_suggestion_contribution")} l
+       join ${tableOf(game, "contribution")} c on c."id" = l."contributionId"
       where l."suggestionId" = any($1::int[]) and c."status" = 'accepted'
       order by c."id"`,
     [ids],
@@ -184,20 +187,21 @@ type ApproveRefusal = "changed" | "split" | "no-body";
  * so a failure midway leaves the suggestion waiting, and approving again completes it.
  */
 export async function decideBody(id: number, decision: BodyDecision, userId: string, lang: Lang): Promise<BodyOutcome> {
+  const game = await gameOf(lang);
   const outcome = await inTransaction(async (client) => {
     const { rows } = await client.query<SuggestionRow>(
-      `select ${COLUMNS} from "npc_body_suggestion" where "id" = $1 and ${WAITING} for update`,
+      `select ${COLUMNS} from ${tableOf(game, "npc_body_suggestion")} where "id" = $1 and ${waitingSql(game)} for update`,
       [id],
     );
     const found = rows[0];
-    const npc = found && (await getResolution(found.npcKind, found.npcId));
+    const npc = found && (await getResolution(game, found.npcKind, found.npcId));
     if (!found || !npc) return { ok: false, reason: "not-found" } as const;
     if (decision.action !== "reject") {
-      const refused = await approve(found, npc, decision, userId);
+      const refused = await approve(game, found, npc, decision, userId);
       if (refused) return { ok: false, reason: refused } as const;
     }
     await client.query(
-      `update "npc_body_suggestion" set "status" = $2, "resolvedBy" = $3, "updatedAt" = now() where "id" = $1`,
+      `update ${tableOf(game, "npc_body_suggestion")} set "status" = $2, "resolvedBy" = $3, "updatedAt" = now() where "id" = $1`,
       [id, decision.action === "reject" ? "rejected" : "accepted", userId],
     );
     return { ok: true, found, npcName: npc.npcName } as const;
@@ -220,30 +224,34 @@ export async function decideBody(id: number, decision: BodyDecision, userId: str
 }
 
 async function approve(
+  game: Game,
   { npcKind, npcId, race, sex }: SuggestionRow,
   npc: NpcResolution,
   { action, flavor, current }: Exclude<BodyDecision, { action: "reject" }>,
   userId: string,
 ): Promise<ApproveRefusal | null> {
-  const bodies = await getBodies(npcKind, npcId);
+  const bodies = await getBodies(game, npcKind, npcId);
   if (npc.race !== current.race || npc.gender !== current.gender || isVoicedAs(npc, bodies, { race, sex })) return "changed";
   if (action === "add") {
     if (!canHaveBodies(npc)) return "no-body";
-    await addBody(npc, { race, sex, flavor, doubtful: false }, userId, bodies);
+    await addBody(game, npc, { race, sex, flavor, doubtful: false }, userId, bodies);
     return null;
   }
   // The one answer of a split NPC voices none of its bodies.
   if (bodies.length >= 2) return "split";
-  await upsertResolution({
+  await upsertResolution(game, {
     ...npc, npcName: null, race, gender: SEX_GENDER[sex], flavor, provenance: "moderator", confirmed: true,
     doubtful: false, resolvedBy: userId,
   });
   return null;
 }
 
-export async function suggestedBody(id: number): Promise<{ race: string; gender: "male" | "female" } | null> {
+export async function suggestedBody(
+  game: Game,
+  id: number,
+): Promise<{ race: string; gender: "male" | "female" } | null> {
   const [row] = await query<{ race: string; sex: Sex }>(
-    `select "race", "sex"::int as "sex" from "npc_body_suggestion" where "id" = $1`,
+    `select "race", "sex"::int as "sex" from ${tableOf(game, "npc_body_suggestion")} where "id" = $1`,
     [id],
   );
   return row ? { race: row.race, gender: SEX_GENDER[row.sex] } : null;

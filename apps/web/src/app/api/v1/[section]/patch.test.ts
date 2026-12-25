@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { saveStory } from "@/lib/bosses/story";
 import { closeDb, query } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import type { Lang } from "@/lib/lang";
 import { saveLore } from "@/lib/places/lore";
 import { keepLanguage } from "@/lib/quests/keep-language";
@@ -40,7 +41,7 @@ const token = (access: "read" | "write") =>
   createToken({ userId: f.user, lang: LANG, access, generate: false, label: "agent", expiresAt: new Date(Date.now() + 86_400_000) });
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   mocked.user = f.user;
   const made = await token("write");
   write = made.token;

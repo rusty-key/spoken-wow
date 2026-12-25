@@ -1446,6 +1446,7 @@ const zhCN: Dictionary = {
     cacheCounts: "{files} 个文件，{texts} 条文本",
     cacheSent: "已收到 {texts} 条文本：新增 {added} 条，更新 {changed} 条。谢谢！",
     sendAs: "以 {lang} 发送 {texts} 条文本",
+    game: "游戏",
     gameLanguage: "游戏语言",
     noCacheFiles: "那里没有 DBCache 文件。它们在 Cache/ADB/<language>/ 里。",
     cacheEmpty: "那些文件里没有 NPC 文本。和几个 NPC 对话后退出游戏，再选一次。",

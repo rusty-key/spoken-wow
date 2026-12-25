@@ -1496,6 +1496,7 @@ const deDE: Dictionary = {
     cacheCounts: "{files} Dateien, {texts} Texte",
     cacheSent: "{texts} Texte bekommen, {added} neu, {changed} aktualisiert. Danke.",
     sendAs: "{texts} Texte als {lang} schicken",
+    game: "Spiel",
     gameLanguage: "Spielsprache",
     noCacheFiles: "Dort sind keine DBCache-Dateien. Sie liegen in Cache/ADB/<language>/.",
     cacheEmpty: "In diesen Dateien ist kein NPC-Text. Sprich mit ein paar NPCs, logg dich aus und wähl sie nochmal.",

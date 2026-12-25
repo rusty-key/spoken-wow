@@ -1491,6 +1491,7 @@ const koKR: Dictionary = {
     cacheCounts: "파일 {files}개, 텍스트 {texts}개",
     cacheSent: "텍스트 {texts}개를 받았습니다: 신규 {added}개, 갱신 {changed}개. 감사합니다.",
     sendAs: "{lang}(으)로 텍스트 {texts}개 보내기",
+    game: "게임",
     gameLanguage: "게임 언어",
     noCacheFiles: "거기에 DBCache 파일이 없습니다. Cache/ADB/<language>/에 있습니다.",
     cacheEmpty: "그 파일에 NPC 텍스트가 없습니다. NPC 몇 명과 대화하고 로그아웃한 뒤 다시 선택하세요.",

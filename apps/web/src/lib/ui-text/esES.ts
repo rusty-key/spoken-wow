@@ -1493,6 +1493,7 @@ const esES: Dictionary = {
     cacheCounts: "{files} archivos, {texts} textos",
     cacheSent: "Recibidos {texts} textos: {added} nuevos, {changed} actualizados. Gracias.",
     sendAs: "Enviar {texts} textos como {lang}",
+    game: "Juego",
     gameLanguage: "Idioma del juego",
     noCacheFiles: "Ahí no hay archivos DBCache. Están en Cache/ADB/<language>/.",
     cacheEmpty: "Esos archivos no contienen texto de PNJ. Habla con unos cuantos PNJ, cierra sesión y vuelve a elegirlos.",

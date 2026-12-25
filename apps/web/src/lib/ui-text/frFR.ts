@@ -1495,6 +1495,7 @@ const frFR: Dictionary = {
     cacheCounts: "{files} fichiers, {texts} textes",
     cacheSent: "Bien reçu : {texts} textes -- {added} nouveaux, {changed} mis à jour. Merci.",
     sendAs: "Envoyer {texts} textes en {lang}",
+    game: "Jeu",
     gameLanguage: "Langue du jeu",
     noCacheFiles: "Aucun fichier DBCache ici. Ils se trouvent dans Cache/ADB/<language>/.",
     cacheEmpty: "Ces fichiers ne contiennent pas de texte de PNJ. Parlez à quelques PNJ, déconnectez-vous, puis choisissez-les à nouveau.",

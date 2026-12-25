@@ -2924,6 +2924,7 @@ export const EN = {
     cacheCounts: "{files} files, {texts} texts",
     cacheSent: "Got {texts} texts: {added} new, {changed} updated. Thank you.",
     sendAs: "Send {texts} texts as {lang}",
+    game: "Game",
     gameLanguage: "Game language",
     noCacheFiles: "No DBCache files there. They are in Cache/ADB/<language>/.",
     cacheEmpty: "Those files hold no NPC text. Talk to a few NPCs, log out, and pick them again.",

@@ -26,6 +26,7 @@ import type { WordingPick } from "@/lib/contributions/correction";
 import type { CorrectionAccept, ReportContribution as Answer } from "@/lib/reports/contribute";
 import { contributeReport, reportContribution } from "@/lib/reports/client";
 import type { Report } from "@/lib/reports/reports";
+import { usePlace } from "@/components/LangProvider";
 import { cn } from "@/lib/utils";
 
 export default function ReportContribution({
@@ -37,6 +38,7 @@ export default function ReportContribution({
 }) {
   const ui = useUiText();
   const t = ui.reports;
+  const place = usePlace();
   const [answer, setAnswer] = useState<Answer | { error: string } | null>(null);
   /** The wording a correction is set against, where one other than the closest was picked. */
   const [picked, setPicked] = useState<number | null>(null);
@@ -48,18 +50,18 @@ export default function ReportContribution({
 
   useEffect(() => {
     let live = true;
-    void reportContribution(report.id).then((next) => live && setAnswer(next));
+    void reportContribution(place, report.id).then((next) => live && setAnswer(next));
     return () => {
       live = false;
     };
-  }, [report.id]);
+  }, [place, report.id]);
 
   if (!answer) return <p className="text-muted-foreground mt-2">{t.comparing}</p>;
   if ("error" in answer) return <p className="text-muted-foreground mt-2">{answer.error}</p>;
 
   async function accept(how: CorrectionAccept) {
     setBusy(true);
-    const outcome = await contributeReport(report.id, how);
+    const outcome = await contributeReport(place, report.id, how);
     setBusy(false);
     if ("error" in outcome) {
       const pick = "as" in how ? undefined : how.pick;
