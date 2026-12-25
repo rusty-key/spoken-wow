@@ -15,22 +15,7 @@ const SRC = path.resolve(__dirname, "..");
  */
 const UNSCOPED = [
   "app/api/quests/lines/ignore/route.ts",
-  "lib/broadcast/relink.ts",
-  "lib/broadcast/store.ts",
-  "lib/contributions/accept.ts",
-  "lib/contributions/book-match.ts",
-  "lib/contributions/class-words.ts",
-  "lib/contributions/correction.ts",
-  "lib/contributions/english.ts",
-  "lib/contributions/gossip.ts",
-  "lib/contributions/known.ts",
-  "lib/contributions/missing-audio.ts",
-  "lib/contributions/readers.ts",
-  "lib/contributions/store.ts",
   "lib/lines/delete.ts",
-  "lib/names/observed.ts",
-  "lib/names/speakers.ts",
-  "lib/names/store.ts",
   "lib/npc/store.ts",
   "lib/npc/suggestions.ts",
   "lib/quests/levels.ts",
@@ -38,12 +23,12 @@ const UNSCOPED = [
   "lib/quests/sightings.ts",
   "lib/quests/speakers.ts",
   "lib/quests/text.ts",
-  "lib/reports/contribute.ts",
   "lib/takes/pieces.ts",
   "lib/voices/types-store.ts",
 ];
 
-const NAMED = new RegExp(`\\b(?:from|join|into|update)\\s+"(?:${GAME_TABLES.join("|")})"`, "i");
+// `${join} "npc"` names one as well: the keyword is in the interpolated part.
+const NAMED = new RegExp(`(?:\\b(?:from|join|into|update)|\\$\\{[^}]*\\})\\s+"(?:${GAME_TABLES.join("|")})"`, "i");
 
 function sources(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

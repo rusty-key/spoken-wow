@@ -6,6 +6,9 @@
  */
 import "server-only";
 
+import type { Lang } from "@/lib/lang";
+import { gameOf } from "@/lib/teams/store";
+
 import { clientFilterOf, clientOf, matchesClient } from "./client";
 import type { ContributionStatus } from "./contributions";
 import { lineStates, tabOf, type LineState } from "./known";
@@ -43,8 +46,9 @@ function countsOf({ rows, states }: StatedRows): PendingCounts {
 }
 
 async function newRows(lang: string, sort?: ContributionSort): Promise<StatedRows> {
-  const rows = await listContributions("new", lang, sort);
-  return { rows, states: await lineStates(rows) };
+  const game = await gameOf(lang as Lang);
+  const rows = await listContributions(game, "new", lang, sort);
+  return { rows, states: await lineStates(game, rows) };
 }
 
 export async function pendingCounts(lang: string): Promise<PendingCounts> {
@@ -72,6 +76,7 @@ export async function listedWithPending(
       pending: countsOf(all),
     };
   }
-  const [listed, pending] = await Promise.all([listContributions(status, lang, sort, source), pendingCounts(lang)]);
-  return { listed, states: await lineStates(listed), pending };
+  const game = await gameOf(lang as Lang);
+  const [listed, pending] = await Promise.all([listContributions(game, status, lang, sort, source), pendingCounts(lang)]);
+  return { listed, states: await lineStates(game, listed), pending };
 }

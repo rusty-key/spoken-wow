@@ -9,6 +9,7 @@
 import { requireCapability } from "@/lib/generation/authz";
 import { loadBookCorpus, matchBook } from "@/lib/contributions/book-match";
 import { contributionLocale, setContributionMatch, type BookAnswer } from "@/lib/contributions/store";
+import { DEFAULT_GAME } from "@/lib/game";
 import { BASE_LANG } from "@/lib/lang";
 import { knownLang } from "@/lib/languages/catalogue";
 import { INT32_MAX } from "@/lib/npc/npc";
@@ -38,11 +39,11 @@ export async function POST(request: Request) {
   }
 
   // Permission before existence, as ../npc-identity does, so a member learns nothing about which ids exist.
-  const locale = await contributionLocale(id);
+  const locale = await contributionLocale(DEFAULT_GAME, id);
   const { session, denied } = await requireCapability("text", (await knownLang(locale)) ?? BASE_LANG);
   if (denied) return denied;
 
-  const corpus = await loadBookCorpus();
+  const corpus = await loadBookCorpus(DEFAULT_GAME);
   if (answer && "lineId" in answer && !corpus.pages.some((p) => p.lineId === answer.lineId)) {
     return Response.json({ error: `${answer.lineId} is not a page` }, { status: 400 });
   }
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     return Response.json({ error: `there is no book ${answer.bookId}` }, { status: 400 });
   }
 
-  const recorded = await setContributionMatch(id, answer, session.user.id);
+  const recorded = await setContributionMatch(DEFAULT_GAME, id, answer, session.user.id);
   if (!recorded) {
     return Response.json({ error: "no such readables contribution, or its page is already written" }, { status: 409 });
   }

@@ -85,7 +85,7 @@ describe("a text maintainer in a team without plain packs", () => {
 
   it("files a contribution's rejection under their own team, and leaves the language's ignore", async () => {
     const dedup = `text-team-${tag}`;
-    await createContribution({
+    await createContribution("classic", {
       source: "quests", key: lineId, locale: lang, build: "1.12.1/5875", text: "Hello.", meta: {},
       raw: `raw:${dedup}`, dedup, body: null, name: null, email: null, userId: null, ip: null,
     });
@@ -93,7 +93,7 @@ describe("a text maintainer in a team without plain packs", () => {
     contributionIds.push(id);
     await line("contributed", noteFor(id));
 
-    const outcome = await asActor(m.id, () => resolveContribution(id, "rejected", m.id, undefined, true));
+    const outcome = await asActor(m.id, () => resolveContribution("classic", id, "rejected", m.id, undefined, true));
     expect(outcome).toMatchObject({ ok: true });
 
     const ignores = await systemRows(`select "teamId", "lang" from "line_ignore" where "lineId" = $1`, [lineId]);

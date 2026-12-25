@@ -12,6 +12,7 @@
  */
 import { requireAdminSession } from "@/lib/generation/authz";
 import { contributionLocale, observationMeta, setContributionNpc } from "@/lib/contributions/store";
+import { DEFAULT_GAME } from "@/lib/game";
 import { knownLang } from "@/lib/languages/catalogue";
 import { INT32_MAX, NPC_ROW_KINDS, type NpcRowKind } from "@/lib/npc/npc";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
@@ -41,9 +42,9 @@ export async function POST(request: Request) {
   // Permission before existence, as ../kind does, so a member learns nothing about which ids exist.
   const { session, denied } = await requireAdminSession();
   if (denied) return denied;
-  const locale = await contributionLocale(id);
+  const locale = await contributionLocale(DEFAULT_GAME, id);
 
-  const recorded = await setContributionNpc(id, { npcKind, npcId, npcName }, session.user.id);
+  const recorded = await setContributionNpc(DEFAULT_GAME, id, { npcKind, npcId, npcName }, session.user.id);
   if (!recorded) {
     return Response.json(
       { error: "no such quest contribution, or its envelope already names its NPC" },

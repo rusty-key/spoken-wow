@@ -67,6 +67,7 @@ import {
   idOnlyResolution,
   type NpcSummary,
 } from "@/lib/contributions/triage";
+import type { Game } from "@/lib/game";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 import { getResolutions, getResolutionsById, resolutionKey, type NpcRowKind } from "@/lib/npc/store";
 import { BASE_LANG, isClientLang, isLang, langName, localeHref, type Lang } from "@/lib/lang";
@@ -75,6 +76,7 @@ import { loadRoster } from "@/lib/voices/roster-store";
 import { can, isAdmin } from "@/lib/permissions";
 import { linesByPath } from "@/lib/places/catalogue";
 import { countObservedNames, hasObservedNames } from "@/lib/names/observed";
+import { gameOf } from "@/lib/teams/store";
 
 export const metadata: Metadata = { title: "Contributions · Spoken" };
 
@@ -119,7 +121,7 @@ async function existingTextFor(
 }
 
 /** What each readables row is by its words, owner or title, and a way to name a page or book in the row's language. */
-async function bookMatchesFor(contributions: Contribution[]) {
+async function bookMatchesFor(game: Game, contributions: Contribution[]) {
   const readables = contributions.filter((row) => row.source === "readables");
   if (readables.length === 0) {
     return {
@@ -129,7 +131,7 @@ async function bookMatchesFor(contributions: Contribution[]) {
       englishOf: (_match: BookMatchResult | undefined): string | null => null,
     };
   }
-  const corpus = await loadBookCorpus();
+  const corpus = await loadBookCorpus(game);
   const matches = new Map(readables.map((row) => [row.id, matchBook(row, corpus)]));
   const byLine = new Map(corpus.pages.map((p) => [p.lineId, p]));
   const firstOf = new Map<string, BookCorpusPage>();
@@ -351,6 +353,7 @@ export default async function Page({
 
   // Lines the corpus already has are not this queue's: a different text is a correction, on
   // its own group, and the same text is nothing to triage at all (known.ts's tabOf).
+  const game = await gameOf(lang);
   const [{ listed, states, pending }, roster, names] = await Promise.all([
     listedWithPending(status, lang, sort, source),
     loadRoster(lang),
@@ -364,7 +367,7 @@ export default async function Page({
   const build = buildFilterOf(rawBuild);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
-    source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, minSent, q, searchIn }) : [];
+    source === "quests" || source === "readables" ? await correctionRowsFor(game, { listed, states, source, client, stage, minSent, q, searchIn }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
   // Only the admin can answer a correction's speaker, so only their page reads it.
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
@@ -384,7 +387,7 @@ export default async function Page({
   const filtered = anyBuild.filter((row) => matchesBuild(clientOf(row.build), build));
 
   // Counted after the other filters, so each tab's count matches what it shows.
-  const hasSpeaker = await momentHasSpeaker(filtered);
+  const hasSpeaker = await momentHasSpeaker(game, filtered);
   const bucketCounts: Record<Bucket, number> = { ready: 0, blocked: 0 };
   const matching = filtered.filter((row) => {
     const own = bucketOf({ ...row, quest: questFor(row), hasSpeaker: hasSpeaker.has(row.id) }, npcs[row.id] ?? null, roster);
@@ -393,14 +396,14 @@ export default async function Page({
   });
 
   // Every matching row's, not just this page's: "Keep all" leaves out the ones the matcher can't place.
-  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(matching);
+  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(game, matching);
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
     const [questEnglish, placeEnglish, copies] = await Promise.all([
-      englishFor(rows),
+      englishFor(game, rows),
       places ?? (source === "places" ? existingTextFor(rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
-      readerCopiesOf(rows),
+      readerCopiesOf(game, rows),
     ]);
     const englishOf = (row: Contribution): string | null =>
       row.source === "quests"
@@ -443,7 +446,7 @@ export default async function Page({
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const page = Math.min(pageOf(rawPage), pages);
   const shown = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const [existing, linedIds] = await Promise.all([existingTextFor(shown, bookMatches), linesInExplorer(shown)]);
+  const [existing, linedIds] = await Promise.all([existingTextFor(shown, bookMatches), linesInExplorer(game, shown)]);
   if (!reviewing) checks = await checksFor(shown, source === "places" ? existing : undefined);
   // Every language's books, for placing a row in one -- only when this page shows a readables row.
   const books = shown.some((row) => row.source === "readables")

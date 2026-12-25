@@ -12,6 +12,7 @@
 import { requireRegenerate } from "@/lib/generation/authz";
 import { acceptedContributions, observationMeta } from "@/lib/contributions/store";
 import { idOnlyResolution } from "@/lib/contributions/triage";
+import { DEFAULT_GAME } from "@/lib/game";
 import { observedFrom } from "@/lib/npc/resolve";
 import { getResolutions, getResolutionsById, resolutionKey, type NpcRowKind } from "@/lib/npc/store";
 
@@ -21,7 +22,7 @@ export async function GET() {
   const { denied } = await requireRegenerate();
   if (denied) return denied;
 
-  const rows = await acceptedContributions();
+  const rows = await acceptedContributions(DEFAULT_GAME);
 
   // One query for every row's resolution, not one per row -- observedFrom is pure and cheap, so
   // it runs twice (once to build the keys, once below per row) rather than kept in a parallel
