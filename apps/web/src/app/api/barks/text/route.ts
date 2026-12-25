@@ -2,6 +2,7 @@
  * A bark's text in one language, read, rewritten and restored. Guarded by `text` in `?lang=`;
  * editing never voices, so the row reads stale until somebody does.
  */
+import { featureDenied } from "@/lib/backstage";
 import { BarkConflict, BarkMissing, barkHistory, restoreBark, saveBark } from "@/lib/barks/text";
 import { requireIn } from "@/lib/generation/authz";
 
@@ -16,6 +17,8 @@ function failed(error: unknown): Response {
 export async function GET(request: Request) {
   const { lang, denied } = await requireIn(request, "text");
   if (denied) return denied;
+  const hidden = await featureDenied("barks");
+  if (hidden) return hidden;
   const lineId = new URL(request.url).searchParams.get("lineId");
   if (!lineId) return Response.json({ error: "lineId is required" }, { status: 400 });
   return Response.json({ lineId, versions: await barkHistory(lineId, lang) });
@@ -24,6 +27,8 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const { session, lang, denied } = await requireIn(request, "text");
   if (denied) return denied;
+  const hidden = await featureDenied("barks");
+  if (hidden) return hidden;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   if (typeof body.lineId !== "string" || body.lineId === "") {
     return Response.json({ error: "lineId is required" }, { status: 400 });
@@ -55,6 +60,8 @@ export async function PUT(request: Request) {
 export async function POST(request: Request) {
   const { session, lang, denied } = await requireIn(request, "text");
   if (denied) return denied;
+  const hidden = await featureDenied("barks");
+  if (hidden) return hidden;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   if (typeof body.lineId !== "string" || body.lineId === "") {
     return Response.json({ error: "lineId is required" }, { status: 400 });

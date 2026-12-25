@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { BarksExplorer } from "@/components/barks/BarksExplorer";
 import AudioPage, { AudioPageEmpty } from "@/components/catalogue/AudioPage";
 import { barkCatalogue, barkTypes } from "@/lib/barks/catalogue";
-import { requireBackstage } from "@/lib/backstage";
+import { requireBackstage, requireFeature } from "@/lib/backstage";
 import { pageLang, pageTeam } from "@/lib/lang-server";
 import { aiAllowedIn } from "@/lib/teams/kind";
 
@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const lang = await pageLang(params);
   await requireBackstage(lang);
+  await requireFeature("barks");
   const types = barkTypes(await barkCatalogue(lang));
   if (types.length === 0) {
     return (
