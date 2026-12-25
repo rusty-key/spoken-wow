@@ -802,6 +802,28 @@ function Transcript:SetStyle(style)
     self:RefreshConfig()
 end
 
+--- The look another addon gives the captions it shows (Spoken:ShowCaptions), what it knows of it
+--- copied, or nil for Spoken's own. Kept, so a settings refresh gives it back while a narrator shows them.
+function Transcript:SetGuestStyle(style)
+    local guest
+    if style then
+        local color = style.color
+        guest = {
+            color = type(color) == "table" and { tonumber(color[1]) or 1, tonumber(color[2]) or 1, tonumber(color[3]) or 1 } or nil,
+            font = type(style.font) == "string" and style.font or nil,
+            size = tonumber(style.size), lineGap = tonumber(style.lineGap),
+            lines = tonumber(style.lines) and math.max(1, math.floor(tonumber(style.lines))) or nil,
+            highlight = type(style.highlight) == "string" and style.highlight or nil,
+        }
+        -- Not `and false or nil`, which is always nil: the shadow stayed on.
+        if style.shadow == false then guest.shadow = false end
+    end
+    -- Only a look given here is taken back here.
+    if not guest and not self.guestStyle then return end
+    self.guestStyle = guest
+    self:SetStyle(guest)
+end
+
 function Transcript:RefreshConfig()
     if not self.frame then return end
     local size = FontSize()

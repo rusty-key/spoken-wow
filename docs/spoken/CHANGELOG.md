@@ -4,6 +4,9 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **Other addons can add a button to Spoken's windows, which you can hide on Spoken's settings page,**
+  with `Spoken:AddPlayerButton`. They can also style the captions they show, and find where Spoken's
+  windows are. *([Nearyn](https://github.com/Nearyn))*
 - **Send us a voice you made:** the voice feedback message in chat now links to
   spoken.quest/listen/offer too. *([rusty-key](https://github.com/rusty-key))*
 - **NPCs can greet you and say goodbye in the voice that reads their quests,** with a Gossip pack that has them. Spoken asks you once; change it under Gossip. *([rusty-key](https://github.com/rusty-key))*
@@ -69,9 +72,6 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   *([Nearyn](https://github.com/Nearyn))*
 - **Other addons can find a quest or gossip line by its sound file name:** a `quests` clip's
   Public `key` is that name. *([Nearyn](https://github.com/Nearyn))*
-- **Other addons can draw the captions in their own colours, add a button to the player's row,
-  and know where the player is on screen:** `Spoken:SetCaptionStyle`, `Spoken:AddPlayerButton`,
-  `Spoken:GetPlayerFrames` and `PLAYER_FRAMES_CHANGED`. *([Nearyn](https://github.com/Nearyn))*
 - **With Stop When Window Closes on, a quest's progress text keeps reading on the reward page in
   DialogueUI and Immersion.** *([vlex26](https://github.com/vlex26))*
 - **Other addons can take a line out of the queue, and have the gates asked again,** with

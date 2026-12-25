@@ -357,44 +357,67 @@ Expect("...stopped, Stop says Replay", Try(function() return M.menuPlay.text:Get
 M:ToggleMenu()
 env.SoundQueue:RemoveAllSoundsFromQueue()
 
----------------------------------------------------------------- another addon: captions, a button in the row, the frames
+---------------------------------------------------------------- another addon: a button in the row, where the windows are
 local Spoken = _G.Spoken
-Expect("SetCaptionStyle refuses what is not a table", Spoken:SetCaptionStyle("gold"), false)
-Expect("SetCaptionStyle takes a style", Spoken:SetCaptionStyle({ color = { 1, 0.5, 0 }, lines = 3, highlight = "|cffffd100", shadow = false, junk = 1 }), true)
-Expect("...its shadow off kept off (dark words on a light page)", env.Transcript.style and env.Transcript.style.shadow, false)
-Expect("...the captions drawn that way, only what it knows copied",
-    Try(function() local st = env.Transcript.style
-        return st.color[2] .. " " .. st.lines .. " " .. st.highlight .. " " .. tostring(st.junk) end), "0.5 3 |cffffd100 nil")
-Spoken:SetCaptionStyle(nil)
-Expect("...nil gives Spoken's own look back", env.Transcript.style, nil)
-
 quests:Enqueue(Line("Buttons", "Grull", { REPORT }))
 local setups, clicked = 0, nil
-local spec = { icon = "Interface/Icons/INV_Misc_Book_09", setup = function(b) setups = setups + 1; b.mine = true end,
-    onClick = function(b) clicked = b end }
-Expect("AddPlayerButton refuses what is not a table", Spoken:AddPlayerButton(7), false)
-Expect("AddPlayerButton takes a button", Spoken:AddPlayerButton(spec), true)
-Expect("...the same one twice adds it once", Spoken:AddPlayerButton(spec) and #env.Actions.addonButtons, 1)
+local function Spec(change)
+    local spec = { addon = "Shelf", label = "Reading Queue", icon = "Interface/Icons/INV_Misc_Book_09",
+        setup = function(b) setups = setups + 1; b.mine = true end, onClick = function(b) clicked = b end }
+    for key, value in pairs(change or {}) do spec[key] = value end
+    return spec
+end
+Expect("AddPlayerButton raises for what is not an id and a table", pcall(Spoken.AddPlayerButton, Spoken, Spec()), false)
+for _, key in ipairs({ "addon", "label", "icon", "onClick" }) do
+    Expect("...for a button with a wrong " .. key, pcall(Spoken.AddPlayerButton, Spoken, "queue", Spec({ [key] = false })), false)
+end
+Expect("...for a setup that is no function", pcall(Spoken.AddPlayerButton, Spoken, "queue", Spec({ setup = 7 })), false)
+Expect("...and adds none of them", #env.Actions.addonButtons, 0)
+local bare = M.controls:GetWidth()
+Spoken:AddPlayerButton("queue", Spec())
+Spoken:AddPlayerButton("queue", Spec())
+Expect("AddPlayerButton: the same id twice is one button", #env.Actions.addonButtons, 1)
 local mine
 for _, child in ipairs({ M.controls:GetChildren() }) do if child.mine then mine = child end end
 Expect("...made in the window's row, set up once", mine ~= nil and setups, 1)
 Expect("...first in the row, before Spoken's own", Try(function()
     local p, _, _, x = mine:GetPoint(1); return p .. " " .. x end), "LEFT 0")
-Expect("...shown", Try(function() return mine:IsShown() end), true)
+Expect("...shown, the row wider for it", Try(function() return tostring(mine:IsShown()) .. " " .. tostring(M.controls:GetWidth() > bare) end), "true true")
 mine:GetScript("OnClick")(mine, "LeftButton")
 Expect("...a click is yours", clicked, mine)
 M:RefreshConfig(env.PlayerFrame)
 Expect("...laid out again, the same button", setups, 1)
+local row = Spoken:CreateActions(CreateFrame("Frame"))
+row:SetClip(env.PlayerFrame:Current())
+Expect("...and not in another addon's own row of actions", setups, 1)
 
-local frames = Spoken:GetPlayerFrames()
-Expect("GetPlayerFrames: the window in use while shown", frames.window == M.frame, M.frame:IsShown())
+local box
+for _, entry in ipairs(_G.SpokenOptionsPanel.layout.entries) do if entry.label == "Reading Queue" then box = entry.frame end end
+Expect("the player has a checkbox for it on Spoken's page, on", box ~= nil and box.layoutRead(), true)
+box:SetChecked(false); box.scripts.OnClick(box)
+Expect("...off, the button goes and the row closes up", tostring(mine:IsShown()) .. " " .. tostring(M.controls:GetWidth() == bare), "false true")
+box:SetChecked(true); box.scripts.OnClick(box)
+Expect("...on, the same button is back", tostring(mine:IsShown()) .. " " .. setups, "true 1")
+Expect("RemovePlayerButton takes it away", tostring(Spoken:RemovePlayerButton("queue")) .. " " .. tostring(mine:IsShown())
+    .. " " .. tostring(M.controls:GetWidth() == bare), "true false true")
+Expect("...its checkbox too", box.layoutRow.shown, false)
+Expect("...and answers false once it is gone", Spoken:RemovePlayerButton("queue"), false)
+
+local at = Spoken:GetPlayerWindows()
+Expect("GetPlayerWindows: the window in use, its size in UIParent's units", Try(function()
+    return string.format("%.1f", at.window.width) end), string.format("%.1f", M.frame:GetWidth() * M.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()))
+Expect("...a table of its own, not the frame", at.window ~= M.frame and at.window.GetWidth, nil)
+Expect("...new on every call", Spoken:GetPlayerWindows() ~= at and Spoken:GetPlayerWindows().window ~= at.window, true)
+Expect("...the menu nil while it is hidden", at.menu, nil)
 local told = 0
 local fh = Spoken:RegisterCallback("PLAYER_FRAMES_CHANGED", function() told = told + 1 end)
-env.PlayerFrame:RefreshConfig()
+-- The stub's Hide runs a frame's own OnHide and not the hooks on it, which the client runs too.
 M.frame:Hide()
-Expect("PLAYER_FRAMES_CHANGED when the window hides", told >= 1, true)
-Expect("...and it is gone from GetPlayerFrames", Spoken:GetPlayerFrames().window, nil)
+for _, fn in ipairs(M.frame.hooks.OnHide or {}) do fn(M.frame) end
+Expect("PLAYER_FRAMES_CHANGED when the window hides, once", told, 1)
+Expect("...and it is gone from GetPlayerWindows", Spoken:GetPlayerWindows().window, nil)
 M.frame:Show()
+Expect("...and when it shows", told, 2)
 Spoken:UnregisterCallback(fh)
 env.SoundQueue:RemoveAllSoundsFromQueue()
 

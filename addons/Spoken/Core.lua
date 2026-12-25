@@ -533,22 +533,26 @@ function Addon:RestoreLayout(key, frame)
     return true
 end
 
---- The player's frames as GetPlayerFrames gives them, each only while it is shown: window (the
---- window in use), subtitles, menu (the small window's queue menu). PLAYER_FRAMES_CHANGED fires when
---- one of them is shown or hidden; WatchPlayerFrames hooks each as it is made.
-local playerFrames, watched = {}, setmetatable({}, { __mode = "k" })
-local function Visible(frame)
-    return frame and frame.IsShown and frame:IsShown() and frame or nil
-end
-function Addon:PlayerFrames()
-    local skin = PlayerFrame.Skin and PlayerFrame:Skin()
-    local window = skin and skin.frame or PlayerFrame.frame
-    playerFrames.window = Visible(window)
-    playerFrames.subtitles = Visible(Subtitle.frame)
-    playerFrames.menu = Visible(MinimalPlayer.menu)
-    return playerFrames
+--- Where a window is on screen, in UIParent's units, or nil while it is hidden: for GetPlayerWindows.
+local function Place(frame)
+    if not (frame and frame:IsShown()) then return nil end
+    local left, bottom, width, height = frame:GetLeft(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
+    if not (left and bottom and width and height) then return nil end
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return { left = left * k, bottom = bottom * k, width = width * k, height = height * k }
 end
 
+--- The player's windows as GetPlayerWindows gives them: window (the one in use), subtitles, menu (the
+--- small window's queue menu). PLAYER_FRAMES_CHANGED fires when one of them is shown or hidden;
+--- WatchPlayerFrames hooks each as it is made.
+function Addon:PlayerWindows()
+    local skin = PlayerFrame:Skin()
+    local window
+    if skin then window = skin.frame else window = PlayerFrame.frame end
+    return { window = Place(window), subtitles = Place(Subtitle.frame), menu = Place(MinimalPlayer.menu) }
+end
+
+local watched = setmetatable({}, { __mode = "k" })
 local function Changed() Callbacks:Fire("PLAYER_FRAMES_CHANGED") end
 function Addon:WatchPlayerFrames()
     local list = { PlayerFrame.frame, MinimalPlayer.frame, Subtitle.frame, MinimalPlayer.menu,
