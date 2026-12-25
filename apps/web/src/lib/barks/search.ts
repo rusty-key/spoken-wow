@@ -1,5 +1,3 @@
-// Filtering the bark catalogue, as a pure function of it and a SearchContext.
-//
 // A take is current when its hash is the bark's text as either provider shapes it: a take does
 // not say which provider cut it, and the two shape a sound like <grunts> differently.
 
@@ -14,23 +12,21 @@ import type { BarkEntry, BarkKind } from "./catalogue";
 import { barkTypes } from "./types";
 import { SHORT_LINE, type LineFilters, type State } from "./filters";
 
-/** A bark with the hashes a current take may carry. */
 export type VoicedBark = BarkEntry & { hashes: string[] };
 
 export type ResultLine = {
-  /** n:{gameFile}:{type}. */
   id: string;
   gameFile: number;
   type: string;
   kind: BarkKind;
   sets: number[];
-  /** The type's 1-based place in the type list: the explorer's facet. */
+  /** The type's 1-based place in the type list. */
   mapID: number;
-  /** What the name column shows: the kind. */
+  /** The kind, for the name column. */
   name: string;
   text: string;
   spoken: string;
-  /** False when the type has no voice yet, so there is nothing to voice. */
+  /** False when the type has no voice yet. */
   written: boolean;
   chars: number;
   short: boolean;
@@ -41,7 +37,6 @@ export type ResultLine = {
   dirty: boolean;
   madeBy: MadeBy | null;
   override: null;
-  /** Actor recordings are not offered for barks. */
   recording?: null;
 };
 

@@ -827,8 +827,7 @@ ORDER BY d.entry, d.slot
 
 
 def query_creature_display_ids():
-    """Every display of every creature, as (entry, display id), from the latest patch's
-    creature_template row."""
+    """Every display of every creature, as (entry, display id)."""
     sql = f"SELECT d.entry, d.display_id FROM {_latest_displays('display_id{n} AS display_id')} ORDER BY d.entry"
     db = make_connection()
     with db.cursor() as cursor:
