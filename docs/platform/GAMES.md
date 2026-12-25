@@ -1,6 +1,7 @@
 # Games
 
-Design, 2026-12-25. Steps 1 and 3 are built; the rest is planned.
+Design, 2026-12-25. Steps 1 to 3 are built on the site; the pipelines' part of step 2 and the rest
+are planned.
 
 ## Why
 
@@ -38,7 +39,7 @@ text in tables of its own.
 | NPCs, bodies, sightings, names | teams, and their voices, lexicon, settings and text overrides |
 | books, places, bosses | takes, recordings, the archive |
 | broadcast text and gossip links | the generation queue |
-| contributions and missing-audio counts | reports and releases |
+| contributions and missing-audio counts | reports, releases and the limit on uploads per sender |
 
 `GAME_TABLES` in `lib/tables.ts` is the full list of the first column. The second column needs no
 copy, because its rows belong to a team and a team to a game.
@@ -78,9 +79,9 @@ its memory, so **before Retail's text is imported**:
 ## Steps
 
 1. **Games in teams and code.** `team.game`, `tableOf`, and the quests catalogue reading by game.
-   Every team is Classic's, so nothing changes on the site. `lib/tables.test.ts` lists the files
-   that still name a game's table directly. The list may only shrink.
-2. **Convert the rest**, section by section, until that list is empty: quests and names, NPCs,
+   Every team is Classic's, so nothing changes on the site. `lib/tables.test.ts` fails on a
+   file that names a game's table directly.
+2. **Convert the rest**, section by section: quests and names, NPCs,
    readables, places and bosses, contributions, reports and releases. The pipelines' exports and
    imports take a game too.
 3. **Retail's tables.** The `retail` schema, its grants, triggers and foreign keys, a check in CI

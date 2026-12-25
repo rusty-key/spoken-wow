@@ -28,27 +28,27 @@ afterAll(async () => {
 describe("sightings", () => {
   it("count a zone once enough uploaders agree on it", async () => {
     expect(VOUCHERS).toBe(2);
-    await recordSightings([sighting(thork, [1413])], "user:a");
-    expect((await confirmedSightings(fresh())).get(`creature:${thork}`)).toBeUndefined();
-    await recordSightings([sighting(thork, [1413, 1411])], "ip:b");
-    expect((await confirmedSightings(fresh())).get(`creature:${thork}`)).toEqual([1413]);
+    await recordSightings("classic", [sighting(thork, [1413])], "user:a");
+    expect((await confirmedSightings("classic", fresh())).get(`creature:${thork}`)).toBeUndefined();
+    await recordSightings("classic", [sighting(thork, [1413, 1411])], "ip:b");
+    expect((await confirmedSightings("classic", fresh())).get(`creature:${thork}`)).toEqual([1413]);
   });
 
   it("keep one uploader's file sent twice as one voice", async () => {
-    expect(await recordSightings([sighting(post, [1411])], "user:a")).toBe(1);
-    expect(await recordSightings([sighting(post, [1411])], "user:a")).toBe(0);
-    expect((await confirmedSightings(fresh())).get(`creature:${post}`)).toBeUndefined();
+    expect(await recordSightings("classic", [sighting(post, [1411])], "user:a")).toBe(1);
+    expect(await recordSightings("classic", [sighting(post, [1411])], "user:a")).toBe(0);
+    expect((await confirmedSightings("classic", fresh())).get(`creature:${post}`)).toBeUndefined();
   });
 
   it("drop a zone no list knows, and the world and continents", async () => {
-    expect(await recordSightings([sighting(thork, [999_999, 947, 1414])], "user:a")).toBe(0);
+    expect(await recordSightings("classic", [sighting(thork, [999_999, 947, 1414])], "user:a")).toBe(0);
   });
 
   it("offer a zone once vouched for, by name", async () => {
-    await recordSightings([sighting(thork, [1450])], "user:a");
-    await recordSightings([sighting(thork, [1450])], "user:b");
-    const zones = await offeredZones(fresh());
-    expect((await confirmedSightings(fresh())).get(`creature:${thork}`)).toEqual([1450]);
+    await recordSightings("classic", [sighting(thork, [1450])], "user:a");
+    await recordSightings("classic", [sighting(thork, [1450])], "user:b");
+    const zones = await offeredZones("classic", fresh());
+    expect((await confirmedSightings("classic", fresh())).get(`creature:${thork}`)).toEqual([1450]);
     expect(zones).toContainEqual({ uiMapID: 1450, name: "Moonglade" });
     expect(zones.map((zone) => zone.name)).toEqual([...zones.map((zone) => zone.name)].sort((a, b) => a.localeCompare(b)));
   });

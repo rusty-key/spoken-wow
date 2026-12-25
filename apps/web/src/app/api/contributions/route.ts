@@ -78,7 +78,7 @@ export async function POST(request: Request) {
   const complaint = typeof body.body === "string" ? body.body.trim().slice(0, COMPLAINT_MAX) : "";
 
   const ip = clientIp(request);
-  if ((await countRecentContributions(DEFAULT_GAME, ip, CONTRIBUTION_WINDOW_MS)) >= CONTRIBUTIONS_PER_HOUR) {
+  if ((await countRecentContributions(ip, CONTRIBUTION_WINDOW_MS)) >= CONTRIBUTIONS_PER_HOUR) {
     return Response.json({ error: "too many contributions" }, { status: 429 });
   }
 
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
 
   // After the write, and unconditionally: the hit is what the limiter counts, and an identical
   // paste that only bumped a count is still a paste.
-  await recordContributionHit(DEFAULT_GAME, ip);
+  await recordContributionHit(ip);
 
   return Response.json({ ok: true });
 }

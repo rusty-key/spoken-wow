@@ -122,7 +122,7 @@ if (!dryRun) {
   let done = 0;
   for (const observed of observations.values()) {
     try {
-      await resolveNpc(observed);
+      await resolveNpc(DEFAULT_GAME, observed, null);
       tally.resolved += 1;
     } catch (error) {
       tally.resolveFailed += 1;

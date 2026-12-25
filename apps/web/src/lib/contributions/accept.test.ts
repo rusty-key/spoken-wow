@@ -132,7 +132,7 @@ function gossipContribution(text: string, speakerId: number): Promise<number> {
 }
 
 async function speaker(id: number, race: string, gender: string | null, flavor: string | null = null): Promise<void> {
-  await upsertResolution({
+  await upsertResolution("classic", {
     npcKind: "creature",
     npcId: id,
     npcName: "Test Speaker",
@@ -205,7 +205,7 @@ async function ignoresOf(lineId: string): Promise<{ lang: string | null; reason:
 describe("resolveContribution: quests accept", () => {
   it("refuses a kind-less contribution whose id has conflicting answers, until one is chosen", async () => {
     await speaker(npcId, "orc", "female", "standard");
-    await upsertResolution({
+    await upsertResolution("classic", {
       npcKind: "gameobject",
       npcId,
       npcName: "Test Speaker",

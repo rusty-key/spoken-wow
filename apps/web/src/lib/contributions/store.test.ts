@@ -234,23 +234,23 @@ describe("fillContributionNpcs", () => {
 
 describe("countRecentContributions", () => {
   it("counts inside the window and not outside it", async () => {
-    await recordContributionHit("classic", ip);
-    expect(await countRecentContributions("classic", ip, 60_000)).toBe(1);
+    await recordContributionHit(ip);
+    expect(await countRecentContributions(ip, 60_000)).toBe(1);
     await asSystem.query(
       `update "contribution_hit" set "createdAt" = now() - interval '2 hours' where "ip" = $1`,
       [ip],
     );
-    expect(await countRecentContributions("classic", ip, 60 * 60 * 1000)).toBe(0);
+    expect(await countRecentContributions(ip, 60 * 60 * 1000)).toBe(0);
   });
 
   // The reason this table exists: ten identical pastes are one row and ten hits.
   it("counts a repeat paste that the dedup upsert collapsed into one row", async () => {
     for (let i = 0; i < 3; i++) {
       await createContribution("classic", submission());
-      await recordContributionHit("classic", ip);
+      await recordContributionHit(ip);
     }
     expect(ours(await listContributions("classic", "new"))).toHaveLength(1);
-    expect(await countRecentContributions("classic", ip, 60_000)).toBe(3);
+    expect(await countRecentContributions(ip, 60_000)).toBe(3);
   });
 });
 

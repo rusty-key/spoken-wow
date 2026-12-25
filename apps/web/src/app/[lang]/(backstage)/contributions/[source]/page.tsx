@@ -67,9 +67,9 @@ import {
   idOnlyResolution,
   type NpcSummary,
 } from "@/lib/contributions/triage";
-import type { Game } from "@/lib/game";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 import { getResolutions, getResolutionsById, resolutionKey, type NpcRowKind } from "@/lib/npc/store";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, isClientLang, isLang, langName, localeHref, type Lang } from "@/lib/lang";
 import type { Roster } from "@/lib/voices/roster";
 import { loadRoster } from "@/lib/voices/roster-store";
@@ -167,7 +167,11 @@ async function bookMatchesFor(game: Game, contributions: Contribution[]) {
  * `roster` must be the language of every row: a row of another team's would be offered this
  * team's flavors.
  */
-async function npcFor(contributions: Contribution[], roster: Roster): Promise<Record<number, NpcSummary>> {
+async function npcFor(
+  game: Game,
+  contributions: Contribution[],
+  roster: Roster,
+): Promise<Record<number, NpcSummary>> {
   const found: Record<number, NpcSummary> = {};
 
   // build and a moderator-chosen kind are columns of their own on a stored contribution, not
@@ -186,7 +190,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
   for (const { observed: o } of observed) {
     if (o.npcKind !== null && o.npcId !== null) keys.push({ npcKind: o.npcKind, npcId: o.npcId });
   }
-  const resolutions = await getResolutions(keys);
+  const resolutions = await getResolutions(game, keys);
 
   // A kind-less envelope (no `kind`, only ever true of the addon's oldest submissions -- see
   // observedFrom) still names an id, and that id may resolve unambiguously even without a kind:
@@ -197,7 +201,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
       .filter(({ observed: o }) => o.npcKind === null && o.npcId !== null)
       .map(({ observed: o }) => o.npcId as number),
   )];
-  const idOnly = await getResolutionsById(idOnlyIds);
+  const idOnly = await getResolutionsById(game, idOnlyIds);
 
   // An NPC the batch read found nothing for is still resolvable, not merely displayable: an
   // envelope this old predates resolveNpc being called at intake at all (the three real rows
@@ -218,7 +222,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
   // rather than letting it reject this whole render -- one unresolved row must never 500 the
   // entire queue for every collaborator, the same principle the intake route already follows
   // for the same call.
-  const newlyResolved = await resolveMissing(toResolve, (entry) => resolveNpc(entry.observed, entry.lang));
+  const newlyResolved = await resolveMissing(toResolve, (entry) => resolveNpc(game, entry.observed, entry.lang));
   for (const [key, resolution] of newlyResolved) {
     resolutions.set(key, resolution);
   }
@@ -373,7 +377,11 @@ export default async function Page({
   const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
   const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
   // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
-  const npcs = await npcFor([...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))], roster);
+  const npcs = await npcFor(
+    await gameOf(lang),
+    [...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))],
+    roster,
+  );
   const anyBuild = contributions
     .filter((row) => matchesClient(clientOf(row.build).family, client))
     .filter((row) => matchesStage(questFor(row), stage))

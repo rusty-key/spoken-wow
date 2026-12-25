@@ -173,7 +173,7 @@ async function contributeMissing(
   const sent = submissionFrom(envelope);
   if (!sent) return;
   const [recent, [submission]] = await Promise.all([
-    countRecentContributions(game, identity.ip, CONTRIBUTION_WINDOW_MS),
+    countRecentContributions(identity.ip, CONTRIBUTION_WINDOW_MS),
     keepClassWords(game, [sent]),
   ]);
   if (recent >= CONTRIBUTIONS_PER_HOUR) return;
@@ -181,7 +181,7 @@ async function contributeMissing(
   if (state?.kind !== "known") {
     await storeSubmission(game, submission, { ...identity, body: complaint });
   }
-  await recordContributionHit(game, identity.ip);
+  await recordContributionHit(identity.ip);
 }
 
 /**

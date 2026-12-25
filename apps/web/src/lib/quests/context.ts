@@ -24,7 +24,7 @@ import { dirtyQuestFiles } from "./dirtiness";
 import { liveQuestTakes, madeByFile, staleQuestTakes } from "./live-takes";
 import type { SearchContext } from "../search";
 import { NO_CONTEXT } from "../search";
-import { readAs, type TeamId } from "../teams/store";
+import { gameOf, readAs, type TeamId } from "../teams/store";
 import { publishedOverrides } from "../teams/viewing";
 import { readIgnores } from "./ignores";
 import { questLevels } from "./levels";
@@ -86,15 +86,16 @@ export async function searchContext(
   const madeBy = seesMadeBy ? await madeByFile(live) : undefined;
 
   try {
+    const game = await gameOf(lang);
     // All per language: a take is compared with its own language's text and lexicon.
     const [overrides, ignores, reports, dirt, questLevelsByQuest, sightings] = await Promise.all([
       readOverrides(lang),
       readIgnores(lang),
       openReports(lang),
       dirty ? dirtyQuestFiles(undefined, lang, undefined, index) : null,
-      levels ? questLevels() : null,
+      levels ? questLevels(game) : null,
       // Kept a minute, and already read for the facets of this same request.
-      confirmedSightings(),
+      confirmedSightings(game),
     ]);
     const stale = outdated ? await staleQuestTakes(live, lang, overrides, index ?? (await fileIndex(lang))) : null;
     return {

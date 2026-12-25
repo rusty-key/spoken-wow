@@ -11,11 +11,14 @@ import { parseBossLineId } from "@/lib/bosses/story";
 import { lockReadables } from "@/lib/contributions/accept";
 import { baseLineId } from "@/lib/contributions/naming";
 import { ALL_TEAMS, withTeam } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { forgetIgnores } from "@/lib/quests/ignores";
 import { forgetOverrides } from "@/lib/quests/overrides";
 import { lockLine } from "@/lib/quests/speakers";
 import type { Source } from "@/lib/sections";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 import { forgetTextOverrides } from "@/lib/text-overrides/store";
 
 export type DeletedLine = { lineId: string; versions: number };
@@ -29,9 +32,10 @@ export async function deleteLine(args: {
 }): Promise<DeletedLine | null> {
   // A voice's row of a quest line names the line by its own id; the text is the line's.
   const lineId = args.source === "quests" ? baseLineId(args.lineId) : args.lineId;
+  const game = await gameOf(args.lang);
   // Every team's ignores, overrides and queued jobs of the line go with it.
   const deleted = await withTeam(ALL_TEAMS, async (client) => {
-    const versions = await DELETERS[args.source](client, lineId, args.lang);
+    const versions = await DELETERS[args.source](game, client, lineId, args.lang);
     if (versions === 0) return null;
     if (args.source !== "quests") {
       await client.query(`delete from "text_override" where "source" = $1 and "lineId" = $2 and "lang" = $3`, [
@@ -70,22 +74,22 @@ export async function deleteLine(args: {
   return deleted;
 }
 
-type Deleter = (client: PoolClient, lineId: string, lang: Lang) => Promise<number>;
+type Deleter = (game: Game, client: PoolClient, lineId: string, lang: Lang) => Promise<number>;
 
 const DELETERS: Record<Source, Deleter> = {
-  async quests(client, lineId, lang) {
+  async quests(game, client, lineId, lang) {
     // So an accept cannot add a speaker to a line that is going.
     await lockLine(client, lineId);
-    const { rowCount } = await client.query(`delete from "quest_line" where "lineId" = $1 and "lang" = $2`, [
+    const { rowCount } = await client.query(`delete from ${tableOf(game, "quest_line")} where "lineId" = $1 and "lang" = $2`, [
       lineId,
       lang,
     ]);
     if (!rowCount) return 0;
-    const { rows } = await client.query(`select 1 from "quest_line" where "lineId" = $1 limit 1`, [lineId]);
+    const { rows } = await client.query(`select 1 from ${tableOf(game, "quest_line")} where "lineId" = $1 limit 1`, [lineId]);
     const lastLanguage = rows.length === 0;
     // Other languages take their speakers from English's, so those go only with the last one.
     await client.query(
-      `delete from "quest_line_speaker" where "lineId" = $1 and ("lang" = $2 and $2 <> $3 or $4)`,
+      `delete from ${tableOf(game, "quest_line_speaker")} where "lineId" = $1 and ("lang" = $2 and $2 <> $3 or $4)`,
       [lineId, lang, BASE_LANG, lastLanguage],
     );
     await client.query(`delete from "line_ignore" where "lineId" = $1 and "lang" = $2`, [lineId, lang]);
@@ -96,15 +100,15 @@ const DELETERS: Record<Source, Deleter> = {
     );
     // Gossip's broadcast links and merges hold in every language, so they go with its last one.
     if (lastLanguage) {
-      await client.query(`delete from "gossip_broadcast" where "lineId" = $1`, [lineId]);
-      await client.query(`delete from "gossip_merge" where "lineId" = $1`, [lineId]);
+      await client.query(`delete from ${tableOf(game, "gossip_broadcast")} where "lineId" = $1`, [lineId]);
+      await client.query(`delete from ${tableOf(game, "gossip_merge")} where "lineId" = $1`, [lineId]);
     }
     return rowCount;
   },
 
-  async readables(client, lineId, lang) {
+  async readables(game, client, lineId, lang) {
     await lockReadables(client);
-    const { rowCount } = await client.query(`delete from "book_line" where "lineId" = $1 and "lang" = $2`, [
+    const { rowCount } = await client.query(`delete from ${tableOf(game, "book_line")} where "lineId" = $1 and "lang" = $2`, [
       lineId,
       lang,
     ]);
@@ -112,29 +116,29 @@ const DELETERS: Record<Source, Deleter> = {
     // A page with no text in any language is an empty slot in its book. One another page folded
     // into stays, as that page's alias points at it.
     await client.query(
-      `delete from "book_page" p
+      `delete from ${tableOf(game, "book_page")} p
         where p."lineId" = $1
-          and not exists (select 1 from "book_line" l where l."lineId" = p."lineId")
-          and not exists (select 1 from "book_page" a where a."aliasOf" = p."lineId")`,
+          and not exists (select 1 from ${tableOf(game, "book_line")} l where l."lineId" = p."lineId")
+          and not exists (select 1 from ${tableOf(game, "book_page")} a where a."aliasOf" = p."lineId")`,
       [lineId],
     );
     return rowCount;
   },
 
-  async places(client, lineId, lang) {
-    const { rowCount } = await client.query(`delete from "lore_line" where "lineId" = $1 and "lang" = $2`, [
+  async places(game, client, lineId, lang) {
+    const { rowCount } = await client.query(`delete from ${tableOf(game, "lore_line")} where "lineId" = $1 and "lang" = $2`, [
       lineId,
       lang,
     ]);
     return rowCount ?? 0;
   },
 
-  async bosses(client, lineId, lang) {
+  async bosses(game, client, lineId, lang) {
     const boss = parseBossLineId(lineId);
     if (!boss) return 0;
     // The boss stays listed, with no story in the language, as one never written is.
     const { rowCount } = await client.query(
-      `delete from "boss_line" l using "boss" b
+      `delete from ${tableOf(game, "boss_line")} l using ${tableOf(game, "boss")} b
         where b."id" = l."bossId" and b."map" = $1 and b."key" = $2 and l."lang" = $3`,
       [boss.map, boss.key, lang],
     );

@@ -55,7 +55,7 @@ export async function intakeStates(game: Game, submissions: readonly Submission[
 
 export async function storeSubmission(game: Game, submission: Submission, identity: Identity): Promise<void> {
   await createContribution(game, { ...submission, ...identity });
-  await resolveSpeakers(speakersOf([submission]));
+  await resolveSpeakers(game, speakersOf([submission]));
 }
 
 /** Each NPC once: a gathered file holds every stage and gossip line of each NPC it met. */
@@ -70,10 +70,10 @@ export function speakersOf(submissions: readonly Submission[]) {
   return [...speakers.values()];
 }
 
-export async function resolveSpeakers(speakers: ReturnType<typeof speakersOf>): Promise<void> {
+export async function resolveSpeakers(game: Game, speakers: ReturnType<typeof speakersOf>): Promise<void> {
   for (const { observed, lang } of speakers) {
     try {
-      await resolveNpc(observed, lang);
+      await resolveNpc(game, observed, lang);
     } catch (error) {
       // The text is what is worth keeping, and an unresolved NPC is a row a moderator can fix.
       console.error("contribution stored but npc resolution failed", error);

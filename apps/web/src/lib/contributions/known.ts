@@ -203,18 +203,18 @@ async function voicedBodies(game: Game, npcIds: number[]): Promise<Map<number, V
   const { rows } = await db().query<{ npcId: number; race: string; gender: "male" | "female"; sex: number }>(
     `select x."npcId", x."race", x."gender", x."sex"::int as "sex"
        from ${tableOf(game, "npc_body")} x
-      where x."npcKind" = 'creature' and x."npcId" = any($1::int[]) and ${splitBody("x", tableOf(game, "npc_body"))}
+      where x."npcKind" = 'creature' and x."npcId" = any($1::int[]) and ${splitBody(game, "x")}
      union all
      select n."npcId", n."race", n."gender", case n."gender" when 'male' then 2 else 3 end
        from ${tableOf(game, "npc")} n
       where n."npcKind" = 'creature' and n."npcId" = any($1::int[]) and n."gender" in ('male', 'female')
         and n."race" is not null and n."provenance" <> 'none'
         and not exists (select 1 from ${tableOf(game, "npc_body")} x
-                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody("x", tableOf(game, "npc_body"))})
+                         where x."npcKind" = n."npcKind" and x."npcId" = n."npcId" and ${splitBody(game, "x")})
      union all
      select s."npcId", s."race", case s."sex" when 2 then 'male' else 'female' end, s."sex"::int
        from ${tableOf(game, "npc_body_suggestion")} s
-      where s."npcKind" = 'creature' and s."npcId" = any($1::int[]) and ${suggestionStands("s")}`,
+      where s."npcKind" = 'creature' and s."npcId" = any($1::int[]) and ${suggestionStands(game, "s")}`,
     [npcIds],
   );
   const voiced = new Map<number, VoicedBodies>();
