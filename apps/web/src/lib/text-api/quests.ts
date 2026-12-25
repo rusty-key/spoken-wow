@@ -10,11 +10,14 @@ import "server-only";
 import { audioRelPath, fileIndex } from "@/lib/audio";
 import { momentOf, momentSql, answersQuestMomentSql } from "@/lib/contributions/naming";
 import { query } from "@/lib/db";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, type Lang } from "@/lib/lang";
 import { branchesOnPlayerGender } from "@/lib/player-words";
 import { OverrideError, overrideOf, validateOverride, type LineOverride } from "@/lib/quests/override";
 import { clearOverride, readOverrides, writeOverride } from "@/lib/quests/overrides";
 import { restoreQuestText, retireQuestText, saveQuestText } from "@/lib/quests/text";
+import { tableOf } from "@/lib/tables";
+import { gameOf } from "@/lib/teams/store";
 
 import { checkOriginalVersion, Refused, untranslated } from "./errors";
 import { decodeCursor, encodeCursor, hasNul, isVariant, keyOf, type SectionApi, type TextItem } from "./types";
@@ -44,18 +47,18 @@ type Row = {
  * language's text spills to disk. The anti-join compares under "C" since an equality needs no
  * locale, whose sort is most of a page's time.
  */
-function linesSql(where: string, limit: string, scope: (alias: string) => string): string {
+function linesSql(game: Game, where: string, limit: string, scope: (alias: string) => string): string {
   return `
     with "own" as (
       select o."lineId", o."variant", ${momentSql(`o."lineId"`)} as "moment",
              o."source", o."questId", o."playerGender"
-        from "quest_line" o
+        from ${tableOf(game, "quest_line")} o
        where o."lang" = $1 and o."isCurrent" and ${scope("o")}
     ), "lines" as (
       select * from "own"
       union all
       select e."lineId", e."variant", ${momentSql(`e."lineId"`)}, e."source", e."questId", e."playerGender"
-        from "quest_line" e
+        from ${tableOf(game, "quest_line")} e
        where e."lang" = $2 and e."isCurrent" and ${scope("e")}
          and not exists (select 1 from "own" o
                           where o."moment" collate "C" = ${momentSql(`e."lineId"`)} collate "C" and o."variant" = e."variant")
@@ -69,18 +72,18 @@ function linesSql(where: string, limit: string, scope: (alias: string) => string
            coalesce(t."fileName", e."fileName") as "fileName", n."name", n."version" as "nameVersion", e."text" as "englishText",
            coalesce(en."name", e."questTitle") as "englishName"
       from "page" ln
-      left join "quest_line" t
+      left join ${tableOf(game, "quest_line")} t
         on t."lineId" = ln."lineId" and t."variant" = ln."variant" and t."lang" = $1 and t."isCurrent"
       left join lateral (
-        select * from "quest_line" e
+        select * from ${tableOf(game, "quest_line")} e
          where e."lineId" = any(array[ln."lineId", ln."moment", ln."moment" || ':m'])
            and e."variant" = ln."variant" and e."lang" = $2 and e."isCurrent"
          order by e."lineId" = ln."lineId" desc, e."lineId" = ln."moment" desc
          limit 1
       ) e on true
-      left join "entity_name" n
+      left join ${tableOf(game, "entity_name")} n
         on n."kind" = 'quest' and n."entityId" = ln."questId"::text and n."lang" = $1 and n."isCurrent"
-      left join "entity_name" en
+      left join ${tableOf(game, "entity_name")} en
         on en."kind" = 'quest' and en."entityId" = ln."questId"::text and en."lang" = $2 and en."isCurrent"
      order by ln."lineId" collate "C", ln."variant"`;
 }
@@ -108,6 +111,7 @@ function isCursor(value: unknown): value is [string, number] {
 
 /** Exported so a test can read what the database is asked to do. */
 export function listSql(
+  game: Game,
   filter: Record<string, string>,
   cursor: string | null,
   limit: number,
@@ -128,20 +132,20 @@ export function listSql(
       ...(quest ? [`${alias}."questId" = ${quest}::int`] : []),
       ...(source ? [`${alias}."source" = ${source}`] : []),
       ...(levelBounds
-        ? [`${alias}."questId" in (select "questId" from "quest_level" where ${levelBounds})`]
+        ? [`${alias}."questId" in (select "questId" from ${tableOf(game, "quest_level")} where ${levelBounds})`]
         : []),
     ].join(" and ") || "true";
   const after = cursor === null ? null : decodeCursor(cursor, isCursor);
   const where = after
     ? `where (ln."lineId" collate "C", ln."variant") > (${add(after[0])} collate "C", ${add(after[1])}::smallint)`
     : "";
-  return { text: linesSql(where, `limit ${add(limit + 1)}`, scope), params };
+  return { text: linesSql(game, where, `limit ${add(limit + 1)}`, scope), params };
 }
 
 async function lineOf(lang: Lang, id: string, variant: number): Promise<Row | null> {
   if (hasNul(id)) return null;
   const rows = await query<Row>(
-    linesSql(`where ln."lineId" = $3 and ln."variant" = $4`, "", (alias) => answersQuestMomentSql(`${alias}."lineId"`, "$5")),
+    linesSql(await gameOf(lang), `where ln."lineId" = $3 and ln."variant" = $4`, "", (alias) => answersQuestMomentSql(`${alias}."lineId"`, "$5")),
     [lang, BASE_LANG, id, variant, momentOf(id)],
   );
   return rows[0] ?? null;
@@ -159,7 +163,7 @@ export const quests: SectionApi = {
   },
 
   async list(lang, filter, cursor, limit) {
-    const { text, params } = listSql(filter, cursor, limit, lang);
+    const { text, params } = listSql(await gameOf(lang), filter, cursor, limit, lang);
     const [rows, overrides] = await Promise.all([query<Row>(text, params), readOverrides(lang)]);
     const items = rows.slice(0, limit).map((row) => toItem(row, overrides));
     const last = items[items.length - 1];
@@ -174,18 +178,19 @@ export const quests: SectionApi = {
   async known(lang, asked) {
     const keys = asked.filter((k) => !hasNul(k.id));
     if (!keys.length) return new Set();
+    const game = await gameOf(lang);
     const rows = await query<{ lineId: string; variant: number }>(
       `with "wanted" as (
          select * from unnest($3::text[], $4::smallint[]) as w("lineId", "variant")
        )
        select w."lineId", w."variant" from "wanted" w
-        where exists (select 1 from "quest_line" o
+        where exists (select 1 from ${tableOf(game, "quest_line")} o
                        where o."lineId" = w."lineId" and o."variant" = w."variant"
                          and o."lang" = $1 and o."isCurrent")
-           or (exists (select 1 from "quest_line" e
+           or (exists (select 1 from ${tableOf(game, "quest_line")} e
                         where e."lineId" = w."lineId" and e."variant" = w."variant"
                           and e."lang" = $2 and e."isCurrent")
-               and not exists (select 1 from "quest_line" o
+               and not exists (select 1 from ${tableOf(game, "quest_line")} o
                                 where ${answersQuestMomentSql(`o."lineId"`, momentSql(`w."lineId"`))}
                                   and o."variant" = w."variant" and o."lang" = $1 and o."isCurrent"))`,
       [lang, BASE_LANG, keys.map((k) => k.id), keys.map((k) => k.variant)],
@@ -200,8 +205,9 @@ export const quests: SectionApi = {
     // Two plain saves to the sides of an untranslated split would land on one plain line, and
     // the second would silently overwrite the first.
     if (id !== moment && !branchesOnPlayerGender(body)) {
+      const game = await gameOf(lang);
       const rows = await query(
-        `select 1 from "quest_line"
+        `select 1 from ${tableOf(game, "quest_line")}
           where ${answersQuestMomentSql(`"lineId"`, "$1")} and "variant" = $2 and "lang" = $3 and "isCurrent"`,
         [moment, variant, lang],
       );
@@ -254,8 +260,9 @@ export const quests: SectionApi = {
   },
 
   async nameTarget(lang, id, variant) {
+    const game = await gameOf(lang);
     const [row] = await query<{ questId: number | null }>(
-      `select "questId" from "quest_line"
+      `select "questId" from ${tableOf(game, "quest_line")}
         where "lineId" = $1 and "variant" = $2 and "lang" = any($3) and "isCurrent"
         order by "lang" = $4 desc limit 1`,
       [id, variant, [lang, BASE_LANG], lang],
@@ -266,8 +273,9 @@ export const quests: SectionApi = {
   },
 
   async version(lang, id, variant) {
+    const game = await gameOf(lang);
     const [row] = await query<{ version: number }>(
-      `select "version" from "quest_line"
+      `select "version" from ${tableOf(game, "quest_line")}
         where "lineId" = $1 and "variant" = $2 and "lang" = $3 and "isCurrent"`,
       [id, variant, lang],
     );

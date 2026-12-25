@@ -1,3 +1,6 @@
+import type { Game } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+
 /**
  * What a versioned table's rows are, as one comparable value, for memos that are validated
  * rather than invalidated (see lib/readables/catalogue.ts for why: two pm2 workers).
@@ -17,9 +20,9 @@ export function versionStamp(table: string, where: string): string {
 }
 
 /** entity_name for one language's names of the given kinds. `$1` is the language. */
-export function nameStamp(kinds: readonly string[], table = `"entity_name"`): string {
+export function nameStamp(game: Game, kinds: readonly string[]): string {
   return versionStamp(
-    table,
+    tableOf(game, "entity_name"),
     `"lang" = $1 and "kind" in (${kinds.map((kind) => `'${kind}'`).join(", ")})`,
   );
 }
@@ -28,12 +31,12 @@ export function nameStamp(kinds: readonly string[], table = `"entity_name"`): st
  * book_page, which is not versioned: its count, its newest row, and a hash of every page's
  * place, so a page moved between books or made an alias moves the stamp as well as one added.
  */
-export function bookPageStamp(): string {
+export function bookPageStamp(game: Game): string {
   return `(select count(*) || ':' || coalesce(max("createdAt")::text, '') || ':' ||
                   coalesce(sum(hashtext("lineId" || '|' || coalesce("pageTextId"::text, '') || '|' ||
                                         "bookId" || '|' || "pageNumber" || '|' ||
                                         coalesce("aliasOf", '') || '|' || coalesce("ownerKind", '') || '|' ||
                                         coalesce("ownerIds"::text, '') || '|' ||
                                         coalesce("material"::text, ''))), 0)
-             from "book_page")`;
+             from ${tableOf(game, "book_page")})`;
 }
