@@ -22,11 +22,7 @@ local function Said(text)
     return false
 end
 
-local function NoPacks()
-    for _, popup in ipairs(stub.popups) do
-        if popup.key == "VOICEOVER_ERROR" then return popup.args[1] end
-    end
-end
+local function NoPacks() return stub.PopupText("VOICEOVER_ERROR") end
 local SPOKEN = here .. "/../../addons/Spoken/"
 Login({})
 local VO = stub.LoadQuests(QUESTS, SPOKEN)

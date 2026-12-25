@@ -233,7 +233,7 @@ local function Setup()
 	if setup then return end
 	setup = true
 	WorldMapFrame:HookScript("OnShow", ScanSoon)
-	if hooksecurefunc then
+	if hooksecurefunc and WorldMapFrame.OnMapChanged then
 		hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
 			activeDungeonID = nil
 			ScanSoon()

@@ -51,7 +51,7 @@ local selection          -- { quest = id } | { mapID = id } | { sort = id } | { 
                          -- | { chain = key, ids = { id... }, first = id, where = key } | nil
 local landed             -- the selection made for the player, where they stood; any other they chose
 local openZones = {}     -- [mapID] = true: a zone's or city's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = {}  -- [mapID] = true: a continent's banner, opened
 local groupOpen = {}
 local sectionOpen = {}
 
@@ -179,17 +179,22 @@ local function Title(id, ask)
 end
 
 local function SortName(sort)
-    if GROUP_NAMES[sort] then return L[GROUP_NAMES[sort]] end
     local data = _G.SpokenQuestsCompendium
     local names = data and data.sorts and data.sorts[sort]
+    -- The tab's own names say what Classic files there, which is not what Retail does.
+    if GROUP_NAMES[sort] and (not names or Spoken:HasBuiltinContent()) then return L[GROUP_NAMES[sort]] end
     if not names then return tostring(sort) end
     return names[Locale()] or names[1]
 end
 
--- AllowableRaces and AllowableClasses are bit masks, bit (id - 1), save the races in `bits`:
--- Skyborne's (race ids 95 and 96) are PlayableRaceBit 32 and 33. Tested with arithmetic, since
--- bit.band is 32-bit.
-local RACE_BITS = { [95] = 32, [96] = 33 }
+-- AllowableRaces and AllowableClasses are bit masks, bit (id - 1), save the races in `bits`,
+-- by the client's ChrRaces PlayableRaceBit. Tested with arithmetic, since bit.band is 32-bit.
+local RACE_BITS = {
+    [34] = 11, [35] = 12, [36] = 13, [37] = 14, -- Dark Iron Dwarf, Vulpera, Mag'har Orc, Mechagnome
+    [70] = 15, [52] = 16, [84] = 17, [85] = 18, -- Dracthyr, Earthen
+    [91] = 19, [86] = 20,                       -- Haranir
+    [95] = 32, [96] = 33,                       -- Skyborne
+}
 local function Has(mask, id, bits)
     if not id or id < 1 then return true end
     return math.floor(mask / 2 ^ (bits and bits[id] or id - 1)) % 2 == 1
@@ -208,7 +213,7 @@ local function Allowed(quest)
 end
 
 local function OnThisClient(id)
-    return not VERSION or VERSION.Variant == "forever" or id < QUEST_LIMIT
+    return not VERSION or VERSION.Variant == "forever" or VERSION.Variant == "retail" or id < QUEST_LIMIT
 end
 
 -- What the game says this character has completed, read again on each refresh: the whole list
@@ -1816,6 +1821,7 @@ end
 function QuestsTab:Setup()
     C = _G.SpokenCompendium
     if not C or C:Tab("quests") or not _G.SpokenQuestsCompendium then return end
+    continentOpen = C.OpenContinents()
     C:Register("quests", {
         label = L.COMPENDIUM_QUESTS,
         -- The first tab, before Zones (1) and Books (2).

@@ -1031,6 +1031,13 @@ function _G.StaticPopup_Show(key, ...)
     return dialog
 end
 
+--- What the first popup raised under `key` says, or nil.
+function M.PopupText(key)
+    for _, popup in ipairs(M.popups) do
+        if popup.key == key then return popup.args[1] end
+    end
+end
+
 --- Addons enabled or disabled and UI reloads a scenario asked for. Disabling is recorded
 --- rather than ignored: an addon switching another off when it has nothing to switch off is a
 --- bug a test should be able to see.

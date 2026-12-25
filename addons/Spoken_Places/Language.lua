@@ -173,7 +173,13 @@ function SpokenPlaces:IsLanguageReady(code)
 	if code == BASE then
 		return true
 	end
-	local covered = coverage(code)
+	-- Data/Languages.lua counts Classic's lines. Where those are dropped a language has only what the
+	-- packs bring, and without any it would read as empty pages in place of English.
+	local builtinLore = not (Spoken and Spoken.HasBuiltinContent) or Spoken:HasBuiltinContent()
+	if not builtinLore and (ContentLore(code, "zones") or ContentLore(code, "subzones")) then
+		return true
+	end
+	local covered = builtinLore and coverage(code)
 	if covered and covered.ready then
 		return true
 	end

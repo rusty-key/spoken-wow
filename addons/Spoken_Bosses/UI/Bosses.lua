@@ -25,7 +25,7 @@ local selection          -- { boss = true, map = map, key = key } | { dungeon = 
                          -- | { mapID = continent } | { lands = true } | nil
 local landed             -- the selection made for the player, where they stood; any other they chose
 local dungeonOpen = {}   -- [map] = true: a dungeon's line, opened
-local continentOpen = { [1414] = true, [1415] = true }
+local continentOpen = C.OpenContinents()
 local bannerOpen = {}    -- .lands = true: Other Lands' banner, opened
 local filter = ""
 

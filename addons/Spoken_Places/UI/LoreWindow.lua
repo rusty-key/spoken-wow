@@ -28,8 +28,6 @@ local panel, list, page
 local openZones = {}
 -- The zones whose Dungeons and Raids line is open, by mapID.
 local dungeonsOpen = {}
--- The continents start open, so the zones show; each opens and closes on its own.
-local continentOpen = { [1414] = true, [1415] = true }
 -- Whether the banners after the continents are open: the zones on no continent, the battlegrounds.
 local groupOpen = { lands = false, battlegrounds = false }
 local selection = nil -- { mapID = , key = nil|string }, { group = "lands"|"battlegrounds" }, or
@@ -57,6 +55,8 @@ local C = SpokenCompendium
 local WORLD, CONTINENTS, CITY_IN = C.WORLD, C.CONTINENTS, C.CITY_IN
 local ContinentOf, IsContinent, IS_BATTLEGROUND = C.ContinentOf, C.IsContinent, C.IS_BATTLEGROUND
 SpokenPlaces.CityIn = CITY_IN
+-- The continents start open, so the zones show; each opens and closes on its own.
+local continentOpen = C.OpenContinents()
 
 -- A name as the lists order it: "The Barrens" files under B, as a reader looks for it. Only
 -- English's article: no other language's names start with "The ".
@@ -132,13 +132,18 @@ local function ZonesOf(continent)
 	return list
 end
 
+--- The continent whose banner holds a zone, or nil for one on none or on one with no story, which
+--- has no banner.
+local function ListedContinent(mapID)
+	local continent = ContinentOf(CITY_IN[mapID] or mapID)
+	return continent and SpokenPlaces.Zones[continent] and continent or nil
+end
+
 --- The zones on neither continent with a story, alphabetical (Forever's Zephras Isle).
 local function LooseZones()
-	local listed = {}
-	for _, continent in ipairs(Continents()) do listed[continent] = true end
 	local list = {}
 	for _, mapID in ipairs(ZoneIDs()) do
-		if not listed[ContinentOf(mapID) or 0] and not CITY_IN[mapID] and not IS_BATTLEGROUND[mapID] then
+		if not ListedContinent(mapID) and not CITY_IN[mapID] and not IS_BATTLEGROUND[mapID] then
 			table.insert(list, mapID)
 		end
 	end
@@ -179,7 +184,11 @@ local function Reveal(mapID)
 	if IsContinent(mapID) then
 		continentOpen[mapID] = true
 	elseif mapID ~= WORLD then
-		C.OpenAround(mapID, continentOpen, groupOpen)
+		if IS_BATTLEGROUND[mapID] or ListedContinent(mapID) then
+			C.OpenAround(mapID, continentOpen, groupOpen)
+		else
+			groupOpen.lands = true
+		end
 	end
 end
 
@@ -622,14 +631,17 @@ local function PlayerContinent()
 end
 
 -- Choose where the player stands: the area they are in where it has a story of its own, else its
--- zone, opened; their continent where neither resolves. The tab never shows a page with nothing
--- chosen.
+-- zone, opened; their continent where neither resolves, else Other Lands. Nothing without any place.
 local function LandOnPlayer()
 	local current = CurrentZoneID()
 	if not current or current == WORLD or IsContinent(current) then
 		local continent = current and IsContinent(current) and current or PlayerContinent()
-		if continent then Reveal(continent) end
-		selection = continent and { mapID = continent, key = nil } or nil
+		if continent then
+			Reveal(continent)
+			selection = { mapID = continent }
+		elseif #LooseZones() > 0 then
+			selection = { group = "lands" }
+		end
 		landed = selection
 		return
 	end
@@ -795,7 +807,7 @@ local function Holder(chosen)
 	if not mapID or mapID == WORLD or IsContinent(mapID) then return nil end
 	if CITY_IN[mapID] then return { mapID = CITY_IN[mapID] } end
 	if IS_BATTLEGROUND[mapID] then return { group = "battlegrounds" } end
-	local continent = ContinentOf(mapID)
+	local continent = ListedContinent(mapID)
 	if continent then return { mapID = continent } end
 	return { group = "lands" }
 end

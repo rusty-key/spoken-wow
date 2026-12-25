@@ -28,6 +28,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 - **Other addons can read how the player set Spoken's windows, and give a window its default place,**
   with `Spoken:GetPlayerOptions` and `Spoken:SetPlayerDefaultPlace`.
   *([Nearyn](https://github.com/Nearyn))*
+- **Quests, Places, Readables and Bosses now load on Retail.** They stay empty until you install a
+  content pack made for Retail. *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.16.0 — 2026-12-23
 
