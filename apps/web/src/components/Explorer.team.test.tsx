@@ -18,11 +18,12 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
+const held = vi.hoisted(() => ({ capabilities: [] as string[] }));
 vi.mock("@/components/useCan", () => ({
-  useCan: () => (capability: string) => ["regenerate", "text", "ignore"].includes(capability),
+  useCan: () => (capability: string) => held.capabilities.includes(capability),
 }));
 
-const facets: Facets = { races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [] };
+const facets: Facets = { races: [], genders: [], flavors: [], voices: [], flavorScopes: [], zones: [], game: "classic" };
 const line: ResultLine = {
   lineId: "q:1:accept",
   source: "accept",
@@ -60,6 +61,7 @@ const result: SearchResult = { lines: [line], total: 12, counts: { all: 12, miss
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  held.capabilities = ["regenerate", "text", "ignore"];
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string) =>
     url.startsWith("/api/quests/search")
@@ -106,7 +108,7 @@ test("a team's address names its team in every call and every take, with every c
   expect(urls().filter((url) => url.startsWith("/api/quests/search"))).not.toHaveLength(0);
   for (const url of urls()) expect(new URL(url, "http://x").searchParams.get("team")).toBe("main-crew");
   expect(screen.getByRole("button", { name: /Regenerate all 12/ })).not.toBeNull();
-  expect(named(/^Edit the spoken text/)).toHaveLength(1);
+  expect(named(/^Edit the text/)).toHaveLength(1);
 
   await playGrunt();
   expect(new URL(audioSrc()!, "http://x").searchParams.get("team")).toBe("main-crew");
@@ -119,7 +121,7 @@ test("the core team's address offers the batch and sends no team", async () => {
   for (const url of urls()) expect(url).not.toContain("team=");
   expect(screen.getByRole("button", { name: /Regenerate all 12/ })).not.toBeNull();
   await waitFor(() => expect(urls().some((url) => url.includes("/api/regenerate/queue"))).toBe(true));
-  expect(named(/^Edit the spoken text/)).toHaveLength(1);
+  expect(named(/^Edit the text/)).toHaveLength(1);
   // Report and Ignore sit behind the row's More menu once the row has edit actions.
   expect(named(/^Report /)).toHaveLength(0);
   await userEvent.setup().click(screen.getAllByRole("button", { name: /^More actions for / })[0]);
@@ -196,4 +198,39 @@ test("a voice actor team's explorer shows recordings, with no take or voice colu
 test("an AI team's explorer keeps the take column", async () => {
   explorer("main-crew");
   await screen.findByRole("columnheader", { name: "Audio" });
+});
+
+const openMore = async () =>
+  userEvent.setup().click((await screen.findAllByRole("button", { name: /^More actions for / }))[0]);
+
+// A text maintainer answers wrong_text reports, so the line has to be theirs to fix.
+test("text alone edits the original and is offered no override", async () => {
+  held.capabilities = ["text"];
+  explorer(null);
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit the text of Grunt's line" }));
+  await waitFor(() => expect(urls().some((url) => url.startsWith("/api/quests/lines/text?"))).toBe(true));
+  cleanup();
+  explorer(null);
+  await openMore();
+  expect(named(/^Override the text/)).toHaveLength(0);
+});
+
+test("regenerate alone overrides and is offered no edit", async () => {
+  held.capabilities = ["regenerate"];
+  explorer(null);
+  await openMore();
+  expect(named(/^Override the text/)).toHaveLength(1);
+  expect(named(/^Edit the text/)).toHaveLength(0);
+});
+
+test("English offers the override alone, since its original is not edited here", async () => {
+  address.path = "/quests";
+  render(
+    <LangProvider lang="enUS">
+      <Explorer facets={facets} ai />
+    </LangProvider>,
+  );
+  await openMore();
+  expect(named(/^Override the text/)).toHaveLength(1);
+  expect(named(/^Edit the text/)).toHaveLength(0);
 });

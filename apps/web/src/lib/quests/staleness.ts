@@ -1,5 +1,6 @@
 /**
- * Which files hold audio of text that has since changed.
+ * Which files hold audio of text that has since changed, or of a voice a language admin has
+ * since replaced.
  *
  * Migration 0006 already records the answer without knowing it: `spokenHash` is a sha-256 of
  * the exact string sent to the provider, before the lexicon, written on every take since. Hash what would be sent
@@ -25,61 +26,81 @@ import { overrideOf } from "./override";
 import type { LineOverride } from "./override";
 import { readOverrides } from "./overrides";
 import type { TakeProvider } from "../generation/providers";
+import { directionsIn } from "../npc/store";
+import { voiceChanges, voicedBeforeChange, type VoiceChange } from "../voices/changes";
 
-type Row = { file: string; spokenHash: string | null; provider: TakeProvider; modelId: string | null };
+type Row = {
+  file: string;
+  spokenHash: string | null;
+  provider: TakeProvider;
+  modelId: string | null;
+  voice: string | null;
+  narratorVoice: string | null;
+  voiceId: string | null;
+  createdAt: Date;
+};
+
+const COLUMNS = `"file", "spokenHash", "provider", "modelId", "voice", "narratorVoice", "voiceId", "createdAt"`;
 
 /**
  * Of these files, the ones whose live take was made from different text.
  *
- * Takes the files rather than reading them all, because the caller usually has a page of
- * results and the answer for the other 17,000 lines is not wanted. Omitting them asks the
- * question of every take instead, which is what the "audio outdated" filter needs: a page's
- * worth of answers cannot narrow a search. That costs one query and a sha-256 per take, so it
- * is fetched only for the searches that read it, like the generation dates.
+ * Takes the files because the caller has a page of results, and the answer for the other 17,000
+ * lines is not wanted.
  */
 export async function staleFiles(
-  files?: string[],
+  files: string[],
   lang: Lang = BASE_LANG,
   // A caller that read them this request saves the stamp checks.
   known?: Map<string, LineOverride>,
   index?: Map<string, CorpusLine>,
 ): Promise<Set<string>> {
-  if (files?.length === 0) return new Set();
+  if (files.length === 0) return new Set();
 
-  const rows = files
-    ? await readAs<Row>(
-        lang,
-        `select "file", "spokenHash", "provider", "modelId" from "take"
-          where "source" = 'quests' and "lang" = $2 and "isCurrent" and "file" = any($1::text[])`,
-        [files, lang],
-      )
-    : await readAs<Row>(
-        lang,
-        `select "file", "spokenHash", "provider", "modelId" from "take"
-          where "source" = 'quests' and "lang" = $1 and "isCurrent"`,
-        [lang],
-      );
-  return staleAmong(rows, lang, known, index);
+  const rows = await readAs<Row>(
+    lang,
+    `select ${COLUMNS} from "take"
+      where "source" = 'quests' and "lang" = $2 and "isCurrent" and "file" = any($1::text[])`,
+    [files, lang],
+  );
+  // What would be sent now: the language's overrides, and English's file rules, which another
+  // language goes without, speaking with its own lexicon. Settings are read once, or a
+  // change landing mid-sweep would leave half the answer on a configuration nothing was made with.
+  const overrides = known ?? (await readOverrides(lang));
+  return staleWith(rows, lang, overrides, index ?? (await fileIndex(lang)), await staleInputs(lang));
 }
 
-/** staleFiles over take rows the caller already holds, such as the search context's live takes. */
-export async function staleAmong(
+export type StaleInputs = {
+  raceTags: Record<string, string>;
+  directions: Map<string, string>;
+  changes: Map<string, VoiceChange>;
+};
+
+export async function staleInputs(lang: Lang): Promise<StaleInputs> {
+  const [{ raceTags }, directions, changes] = await Promise.all([currentConfig(lang), directionsIn(lang), voiceChanges(lang)]);
+  return { raceTags, directions, changes };
+}
+
+/**
+ * The answer is memoised on these arguments, so anything else read in here would leave old marks
+ * being served.
+ */
+export async function staleWith(
   rows: readonly Row[],
-  lang: Lang = BASE_LANG,
-  known?: Map<string, LineOverride>,
-  index?: Map<string, CorpusLine>,
+  lang: Lang,
+  overrides: Map<string, LineOverride>,
+  lines: Map<string, CorpusLine>,
+  { raceTags, directions, changes }: StaleInputs,
 ): Promise<Set<string>> {
-  // What would be sent now: the language's overrides, and English's file rules, which another
-  // language goes without, speaking with its own lexicon.
-  const overrides = known ?? (await readOverrides(lang));
-  const lines = index ?? (await fileIndex(lang));
-  // Once for the whole sweep, unlike regenerate.ts which reads it per line: this answers a
-  // question about the takes as they stand, and a settings change landing mid-sweep would
-  // only make half the answer describe a configuration that was never used to generate.
-  const [{ raceTags }, npcDirectionOf] = await Promise.all([currentConfig(lang), npcDirections(lang)]);
+  const npcDirectionOf = await npcDirections(lang, directions);
 
   const stale = new Set<string>();
   for (const row of rows) {
+    // Voice changes are made in ElevenLabs slots; a fish.audio take keeps its own reference.
+    if (row.provider === "elevenlabs" && voicedBeforeChange(row, changes)) {
+      stale.add(row.file);
+      continue;
+    }
     // An imported take has no hash: nothing recorded what text it was voiced from.
     if (!row.spokenHash || row.provider === "import") continue;
     const line = lines.get(row.file);

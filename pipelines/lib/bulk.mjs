@@ -13,24 +13,61 @@ export function* chunks(items, size = BATCH) {
   for (let i = 0; i < items.length; i += size) yield items.slice(i, i + size);
 }
 
+/** `seconds` as "1h05m", "4m10s" or "12s". */
+export function duration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s >= 3600) return `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`;
+  if (s >= 60) return `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
+  return `${s}s`;
+}
+
+/** "done/total", then the rate and the time left once there is a rate to go by. */
+export function progressLine(label, done, total, elapsedMs) {
+  const counted = `  ${label} ${done}/${total}`;
+  if (done === 0 || elapsedMs <= 0) return counted;
+  const rate = done / (elapsedMs / 1000);
+  return `${counted} · ${rate.toFixed(1)}/s · ${duration((total - done) / rate)} left`;
+}
+
 /**
- * A counter on one line of the terminal, or a line per step when stderr is not one (a log,
+ * A counter on one line of the terminal, or a line per percent when stderr is not one (a log,
  * CI), where carriage returns would pile up into one unreadable line.
  */
 export function progress(label, total) {
   const tty = process.stderr.isTTY;
+  const started = Date.now();
+  let shownPercent = -1;
   const show = (done) => {
-    if (tty) process.stderr.write(`\r  ${label} ${done}/${total}`);
-    else process.stderr.write(`  ${label} ${done}/${total}\n`);
+    const line = progressLine(label, done, total, Date.now() - started);
+    if (tty) return process.stderr.write(`\r${line}\x1b[K`);
+    const percent = Math.floor((done / total) * 100);
+    if (percent === shownPercent && done !== total) return;
+    shownPercent = percent;
+    process.stderr.write(`${line}\n`);
   };
   if (total > 0) show(0);
   let done = 0;
+  // A warning printed mid-run would start on the counter's line and run into it, so the counter
+  // steps aside for it and comes back below.
+  const restore = [];
+  if (tty && total > 0) {
+    for (const method of ["log", "warn", "error"]) {
+      const original = console[method];
+      console[method] = (...args) => {
+        process.stderr.write("\r\x1b[K");
+        original(...args);
+        show(done);
+      };
+      restore.push(() => (console[method] = original));
+    }
+  }
   return {
     add(n) {
       done += n;
       show(done);
     },
     end() {
+      for (const undo of restore) undo();
       if (tty && total > 0) process.stderr.write("\n");
     },
   };

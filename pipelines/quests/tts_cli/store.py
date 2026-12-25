@@ -12,7 +12,7 @@ DEFAULT_STORE_DIR = "audio"
 #: One per lineId kind, as tts_cli/naming.py:subfolder_from_line_id names them. A kind missing
 #: here is audio every walk below skips: the pack would ship its lookup entries and none of
 #: its files.
-SUBFOLDERS = ("quests", "gossip", "followup")
+SUBFOLDERS = ("quests", "gossip", "followup", "barks", "barks-mid", "barks-far")
 #: What counts as audio when walking a directory. The folder itself is always mp3 - the
 #: masters, as ElevenLabs made them - but scripts/quests/package-audio.sh stages a transcoded copy
 #: and hands it to `build --store`, and that copy is ogg for the packs this project ships.
@@ -28,7 +28,7 @@ QUEST_TITLES_FILE = "quest-titles.json"
 #: Each clip's length by stem, written by sounds.mjs when the store holds pointers, not audio.
 DURATIONS_FILE = "durations.json"
 #: Each line kept as sentence pieces, its pieces' lengths by stem ("3.44 2.6 5.1"), written by
-#: sounds.mjs with SPOKEN_PIECES. Such a line is a folder, <stem>/01.ogg, 02.ogg ..., not a file.
+#: sounds.mjs for a pointer build. Such a line is a folder, <stem>/01.ogg, 02.ogg ..., not a file.
 PIECES_FILE = "pieces.json"
 FIRST_PIECE = "01"
 

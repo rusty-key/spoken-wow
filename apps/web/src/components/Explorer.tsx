@@ -14,9 +14,11 @@ import Key from "./Key";
 import Pagination from "./Pagination";
 import Player from "./Player";
 import AddSpeakerDialog from "./AddSpeakerDialog";
+import { useDeleteLine } from "./DeleteLineDialog";
 import IgnoreDialog from "./IgnoreDialog";
 import ReportDialog from "./ReportDialog";
 import OverrideDialog from "./OverrideDialog";
+import QuestTextDialog from "./QuestTextDialog";
 import RegenerateDialog, { type PendingBatch } from "./RegenerateDialog";
 import RegenerationPanel from "./RegenerationPanel";
 import SearchBar from "./SearchBar";
@@ -116,6 +118,11 @@ function speaksS3(status: GenerationStatusResponse | null, voice: string): boole
   return status?.provider === "fish" && isS3FishModel(status.rate.modelId);
 }
 
+/** The line a voice's row (`{lineId}~{voice}`) is of. naming.ts has this, but imports node:crypto. */
+function lineOfVoice(lineId: string): string {
+  return lineId.split("~")[0];
+}
+
 function npcNarrowing(line: ResultLine) {
   return { q: String(line.npcId), filter: "npc", type: line.npcType };
 }
@@ -143,7 +150,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
   const showRegenerate = ai && may("regenerate");
   // A voice actor team has no regenerate; its members override text under record.
   const canOverride = may(ai ? "regenerate" : "record");
-  const canName = may("text");
+  const canEditText = may("text");
   const canTriage = triages(may);
   // Ignoring hides a line from everyone and takes it out of the module, which is the reach
   // the generation settings have rather than the reach a rewrite has. Same gate as the API.
@@ -215,6 +222,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
   // the next fetch brings the acknowledgement back from the server.
   const { cleared, clear: clearDirty } = useClearDirty("quests");
   // The line whose spoken text is being rewritten, or null.
+  const [overriding, setOverriding] = useState<ResultLine | null>(null);
+  // The line whose original is being rewritten, or null.
   const [editing, setEditing] = useState<ResultLine | null>(null);
   // Another language's names, which are written as versions.
   // `touches` picks the rows on this page that show what is being translated.
@@ -434,7 +443,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
    * already true: whatever audio exists was made from the old text.
    */
   const handleOverrideSaved = useCallback((file: string, text: string | null) => {
-    setEditing(null);
+    setOverriding(null);
     setResult((current) =>
       current
         ? {
@@ -479,6 +488,12 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
     },
     [place],
   );
+
+  // Every voice's row of the line (`{lineId}~{voice}`) is fetched again: one another language
+  // still has comes back waiting for text, one with nothing left goes.
+  const deleteLine = useDeleteLine((target) => {
+    void refreshRows((row) => lineOfVoice(row.lineId) === lineOfVoice(target.lineId));
+  });
 
   /**
    * Take a speaker off a line. Every row of the line and of its file is fetched again: the
@@ -967,7 +982,7 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       <SpeakerHeader
                         line={line}
                         columns={4 + (showTakes ? 1 : 0) + (showMadeBy ? 1 : 0) + (showRecordings ? 1 : 0)}
-                        onRename={lang !== BASE_LANG && canName ? rename : null}
+                        onRename={lang !== BASE_LANG && canEditText ? rename : null}
                         showNpcPage={isAdmin(session?.user.role)}
                         onNarrowToNpc={narrowToNpc}
                         npcHref={npcHref}
@@ -994,12 +1009,17 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
                       dirty={line.dirty && !cleared.has(line.audioPath)}
                       onClearDirty={(l) => clearDirty([l.audioPath])}
                       onPlay={play}
-                      onEditText={setEditing}
-                      onRename={lang !== BASE_LANG && canName ? rename : null}
+                      onEditText={lang !== BASE_LANG && canEditText ? setEditing : null}
+                      onOverride={setOverriding}
+                      onRename={lang !== BASE_LANG && canEditText ? rename : null}
                       onIgnore={canIgnore ? setIgnoring : null}
                       onAddSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: false }) : null}
                       onReplaceSpeaker={canSpeakers ? (l) => setSpeakerDialog({ line: l, replace: true }) : null}
                       onRemoveSpeaker={canSpeakers ? (l) => void removeSpeaker(l) : null}
+                      onDelete={
+                        deleteLine.open &&
+                        ((l) => deleteLine.open?.({ source: "quests", lineId: l.lineId, subject: l.npcName, text: l.override ?? l.text }))
+                      }
                       onReport={setReporting}
                       onRegenerate={regenerateLine}
                       onRestored={handleRestored}
@@ -1030,17 +1050,32 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
       </div>
 
       <OverrideDialog
-        line={editing}
+        line={overriding}
         // A cue is S3's alone to perform; the S2 models leave it to the narrator.
-        s3={editing !== null && speaksS3(status, editing.voice)}
+        s3={overriding !== null && speaksS3(status, overriding.voice)}
         onSaved={handleOverrideSaved}
         onRewritten={() => {
-          const file = editing?.audioPath;
-          setEditing(null);
+          const file = overriding?.audioPath;
+          setOverriding(null);
           void refreshRows((row) => row.audioPath === file);
         }}
-        onCancel={() => setEditing(null)}
+        onCancel={() => setOverriding(null)}
       />
+
+      {editing && (
+        <QuestTextDialog
+          key={editing.key}
+          line={editing}
+          onSaved={(written) => {
+            setEditing(null);
+            const shown = new Set(resultRef.current?.lines.map((row) => lineOfVoice(row.lineId)));
+            // A split's lines are new ids, which no row on the page could be refreshed into.
+            if (written.some((id) => !shown.has(id))) refetch();
+            else void refreshRows((row) => written.includes(lineOfVoice(row.lineId)));
+          }}
+          onCancel={() => setEditing(null)}
+        />
+      )}
 
       <TranslateDialog
         subject={translating?.subject ?? null}
@@ -1050,6 +1085,8 @@ export default function Explorer({ facets, ai }: { facets: Facets; ai: boolean }
           if (translating) void refreshRows(translating.touches);
         }}
       />
+
+      {deleteLine.dialog}
 
       <IgnoreDialog
         line={ignoring}

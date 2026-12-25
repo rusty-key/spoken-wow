@@ -8,7 +8,7 @@ import type { KeyProvider } from "@/lib/generation/providers";
 import type { Revision } from "@/lib/voice-design/gemini";
 import type { RemixSettings } from "@/lib/voice-design/limits";
 import type { PricedSettings } from "@/lib/voice-design/sample-settings";
-import type { Analysis, Design } from "@/lib/voice-design/types";
+import type { Design, LiveSample } from "@/lib/voice-design/types";
 
 export type Playing = { src: string; title: string; meta?: string; subtitle?: string };
 
@@ -28,7 +28,8 @@ export type Draft = {
 
 export type Workbench = {
   lang: Lang;
-  viewer: { id: string; designs: boolean; admin: boolean };
+  /** managesVoices: the viewer's adopt outdates the slot's earlier lines, unless kept current. */
+  viewer: { id: string; designs: boolean; admin: boolean; managesVoices: boolean };
   keys: Record<Exclude<KeyProvider, "fish" | "voicestudio">, boolean>;
   /** The viewer's own model and voice settings for the language, which sample lines use by default. */
   own: PricedSettings;
@@ -36,25 +37,39 @@ export type Workbench = {
   sampleSettings: Record<string, PricedSettings>;
   setSampleSettings: (slot: string, settings: PricedSettings | null) => void;
   /** A sampled line's live take, by line id. */
-  live: Record<string, string>;
-  /** Starts the clip, or pauses or resumes it when it is the one already in the player. */
-  play: (clip: Playing) => void;
-  isPlaying: (src: string) => boolean;
+  live: Record<string, LiveSample>;
   drafts: Record<string, Draft>;
   setDraft: (slot: string, draft: Draft | null) => void;
   /** Voice Remix's settings, one set for the page; every remix sends them. */
   remixSettings: RemixSettings;
   setRemixSettings: (settings: RemixSettings) => void;
   /** `live` holds the live takes of lines the design was just voiced on. */
-  updateDesign: (designs: Design | Design[], live?: Record<string, string>) => void;
-  updateAnalysis: (analysis: Analysis) => void;
+  updateDesign: (designs: Design | Design[], live?: Record<string, LiveSample>) => void;
   /** Drops a deleted version from its slot, so the one before is the slot's newest again. */
   removeDesign: (design: Design) => void;
   /** The slot's voice for the viewer's account is now this one. */
   pointSlot: (slot: string, voiceId: string) => void;
+  dropOffer: (slot: string, id: number) => void;
+  /** Every version of a slot the page sent in part, in full. */
+  fillSlot: (slot: string, designs: Design[]) => void;
 };
 
 export const WorkbenchContext = createContext<Workbench | null>(null);
+
+/**
+ * The page's one audio player, apart from the workbench: it changes on every play and pause, and
+ * through the workbench that would draw every slot again.
+ */
+export type Player = {
+  /** Starts the clip, or pauses or resumes it when it is the one already in the player. */
+  play: (clip: Playing) => void;
+  isPlaying: (src: string) => boolean;
+};
+
+/** Without a player on the page, nothing plays. */
+export const PlayerContext = createContext<Player>({ play: () => {}, isPlaying: () => false });
+
+export const usePlayer = (): Player => useContext(PlayerContext);
 
 /** The workbench's language with the team the page's address names, for the URLs it asks. */
 export function useWorkbenchPlace(): Place {
@@ -85,14 +100,15 @@ export async function send<T>(url: string, init: { method?: string; body?: unkno
     body: init.body instanceof FormData ? init.body : init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const text = await response.text().catch(() => "");
-  let body: T & { error?: string };
+  let body: (T & { error?: string }) | null = null;
   try {
     body = JSON.parse(text) as T & { error?: string };
   } catch {
-    body = {} as T & { error?: string };
+    // A slow route sends its 200 before its work ends, so an answer cut off midway is still ok.
   }
-  if (response.ok) return body;
-  if (body.error) throw new Error(body.error);
+  // That same early 200 means a slow route's failure is an error in the body.
+  if (body?.error) throw new Error(body.error);
+  if (response.ok && body) return body;
   const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
   const said = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
   const status = `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;

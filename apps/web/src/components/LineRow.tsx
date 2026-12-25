@@ -129,7 +129,9 @@ type Props = {
    */
   dirty: boolean;
   onPlay: (line: ResultLine) => void;
-  onEditText: (line: ResultLine) => void;
+  /** Rewrite the original text. Null without `text`, and in English, whose original has no versions to edit. */
+  onEditText: ((line: ResultLine) => void) | null;
+  onOverride: (line: ResultLine) => void;
   /**
    * Name the speaker or the quest in the page's language. Null on the English site, where
    * names come from the corpus, and for somebody who may not edit.
@@ -141,6 +143,8 @@ type Props = {
   onAddSpeaker: ((line: ResultLine) => void) | null;
   onReplaceSpeaker: ((line: ResultLine) => void) | null;
   onRemoveSpeaker: ((line: ResultLine) => void) | null;
+  /** Delete the line's text in the page's language. Null but for an admin. */
+  onDelete: ((line: ResultLine) => void) | null;
   onRegenerate: (line: ResultLine) => void;
   /** Null in another team's view because reports go to the acting team. Otherwise everyone, signed in or not. */
   onReport: ((line: ResultLine) => void) | null;
@@ -230,11 +234,13 @@ export default function LineRow({
   dirty,
   onPlay,
   onEditText,
+  onOverride,
   onRename,
   onIgnore,
   onAddSpeaker,
   onReplaceSpeaker,
   onRemoveSpeaker,
+  onDelete,
   onRegenerate,
   onReport,
   onRestored,
@@ -273,6 +279,17 @@ export default function LineRow({
   };
   const more: RowAction[] = [
     ...(canRegenerate && !needsTake ? [generate] : []),
+    ...(canOverride && !line.missing?.text
+      ? [
+          {
+            label: t.override,
+            aria: fill(t.actions.overrideFor, { subject }),
+            title: t.overrideTitle,
+            marked: line.override !== null,
+            onClick: () => onOverride(line),
+          },
+        ]
+      : []),
     // Outside the canRegenerate gate: reporting is what a player who cannot sign in has.
     // Hidden only when the line has no address the report page could resolve.
     ...(onReport && targetForLine(line)
@@ -317,6 +334,10 @@ export default function LineRow({
       : []),
     ...(onRemoveSpeaker && !line.soleSpeaker
       ? [{ label: t.removeSpeaker, aria: fill(t.actions.removeSpeakerFor, { name: line.npcName }), onClick: () => onRemoveSpeaker(line) }]
+      : []),
+    // English standing in for the language is not this language's text to delete.
+    ...(onDelete && !line.missing?.text
+      ? [{ label: t.deleteLine, aria: fill(t.actions.deleteLineFor, { subject }), onClick: () => onDelete(line) }]
       : []),
   ];
 
@@ -505,13 +526,12 @@ export default function LineRow({
           subject={subject}
           badge={<ReportsBadge source="quests" lineId={line.lineId} count={line.reportsOpen} canTriage={canTriage} />}
           primary={[
-            ...(canOverride && !line.missing?.text
+            ...(onEditText && !line.missing?.text
               ? [
                   {
                     label: t.edit,
-                    aria: fill(t.actions.editFor, { subject }),
-                    title: t.editTitle,
-                    marked: line.override !== null,
+                    aria: fill(t.actions.editTextFor, { subject }),
+                    title: t.editTextTitle,
                     onClick: () => onEditText(line),
                   },
                 ]

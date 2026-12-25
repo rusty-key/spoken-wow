@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb, query } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { keepLanguage } from "@/lib/quests/keep-language";
 import type { Source } from "@/lib/sections";
 import { asSystem } from "@/lib/teams/testing";
@@ -22,7 +23,7 @@ let context: TokenContext;
 const AUDIT = { tokenId: "t" };
 
 beforeAll(async () => {
-  f = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
   context = { tokenId: "t", userId: f.user, role: null, lang: LANG, access: "write", generate: false, layers: { original: true, override: false } };
 });
 

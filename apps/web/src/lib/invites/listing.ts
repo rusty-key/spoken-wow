@@ -6,7 +6,7 @@ import "server-only";
 
 import { listTeamGrants, type GrantRow } from "@/lib/grants/store";
 import type { Lang } from "@/lib/lang";
-import { can, isAdmin, langsWhere, type Viewer } from "@/lib/permissions";
+import { administersText, isAdmin, langsWhere, type Viewer } from "@/lib/permissions";
 import { actingTeams, memberTeams } from "@/lib/teams/acting";
 import { groupByTeam, onlyTeamOf, type TeamId } from "@/lib/teams/store";
 
@@ -39,10 +39,10 @@ async function teamsIn(viewer: Viewer, teams: Teams, langs: readonly string[]): 
 
 /**
  * The grants in `langs` that the viewer sees: in each, their team's rows (for a site owner, the
- * team the page's address names), and the `text` rows where they are an admin.
+ * team the page's address names), and the `text` rows where they administer text.
  */
 export async function visibleGrants(viewer: Viewer, teams: Teams, langs: readonly string[]): Promise<GrantRow[]> {
-  const textLangs = langs.filter((lang) => can(viewer, "admin", lang as Lang));
+  const textLangs = langs.filter((lang) => administersText(viewer, lang as Lang));
   return listTeamGrants(await teamsIn(viewer, teams, langs), textLangs);
 }
 

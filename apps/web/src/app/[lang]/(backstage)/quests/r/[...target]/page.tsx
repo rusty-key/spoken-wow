@@ -13,7 +13,6 @@
  */
 import { pageLang, pagePlace, readingLang } from "@/lib/lang-server";
 import { withLang } from "@/lib/lang";
-import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import type { Metadata } from "next";
 import Link from "@/components/LocaleLink";
 
@@ -21,8 +20,9 @@ import ReportForm from "@/components/ReportForm";
 import { packReleases } from "@/lib/releases/store";
 import ListenFirst from "@/components/reports/ListenFirst";
 import { audioRelPath } from "@/lib/audio";
-import { formatTarget, parseTarget, pickLine, resolveTarget } from "@/lib/reports/target";
+import { addressCorpus, formatTarget, parseTarget, pickLine, resolveTarget } from "@/lib/reports/target";
 import { liveTake } from "@/lib/takes/store";
+import { gameParam, readingGame } from "@/lib/reports/reading";
 import { Contained } from "@/components/Width";
 import { uiText } from "@/lib/ui-text";
 import { cn } from "@/lib/utils";
@@ -40,13 +40,15 @@ export default async function ReportPage({
   searchParams,
 }: {
   params: Promise<{ lang: string; target: string[] }>;
-  searchParams: Promise<{ line?: string; file?: string }>;
+  searchParams: Promise<{ line?: string; file?: string; game?: string }>;
 }) {
   const lang = await pageLang(params);
   const place = await pagePlace(lang);
   const t = await words(lang);
   const segments = (await params).target;
-  const { line: chosen = null, file: played = null } = await searchParams;
+  const { line: chosen = null, file: played = null, game: asked } = await searchParams;
+  // From Spoken on Retail: its text and takes, not Classic's.
+  const game = gameParam(asked);
   const target = parseTarget(segments);
 
   if (!target) {
@@ -55,23 +57,16 @@ export default async function ReportPage({
         <Contained>
           <h1 className="text-xl font-semibold">{t.questsTitle}</h1>
           <p className="text-muted-foreground mt-1 mb-5 text-sm">{t.unknownAddress}</p>
-          <ReportForm source="quests" target={segments.join("/")} lineId={null} fromGame />
+          <ReportForm source="quests" target={segments.join("/")} lineId={null} game={game} fromGame />
         </Contained>
       </main>
     );
   }
 
-  // Started before the corpus, which it does not wait on.
+  // Started before the lines, which it does not wait on.
   const releasing = packReleases("quests", lang);
-  // A language with no lines yet resolves nothing, the same as an address naming nothing:
-  // the reporter still gets the form.
-  const lines = await corpus(lang).then(
-    (lines) => resolveTarget(target, lines),
-    (error) => {
-      if (isCorpusEmpty(error)) return [];
-      throw error;
-    },
-  );
+  const lines =
+    (await readingGame(lang, game, async () => resolveTarget(target, await addressCorpus(target, lang)))) ?? [];
   // One per lineId, which is what the reporter chooses between and what the report stores. A
   // follow-up line said after several of the speaker's quests is a corpus row per quest with
   // one id and one file, and listing each would offer the same words twice (and give React
@@ -81,7 +76,7 @@ export default async function ReportPage({
   // Which take is live, to bust the audio cache: without it someone returning to hear a fix
   // hears the browser's copy of the very clip they complained about, and reports it again.
   const [take, releases] = await Promise.all([
-    line ? liveTake("quests", audioRelPath(line), lang) : null,
+    line ? readingGame(lang, game, () => liveTake("quests", audioRelPath(line), lang)) : null,
     releasing,
   ]);
   const version = take?.version ?? null;
@@ -109,7 +104,7 @@ export default async function ReportPage({
               <audio
                 controls
                 className="mt-3 w-full"
-                src={withLang(place, `/api/quests/audio/${audioRelPath(line)}?v=${version}`)}
+                src={withLang(place, `/api/quests/audio/${audioRelPath(line)}?v=${version}${game ? `&game=${game}` : ""}`)}
               />
             )}
           </section>
@@ -129,7 +124,7 @@ export default async function ReportPage({
                 return (
                 <li key={candidate.lineId}>
                   <Link
-                    href={`/quests/r/${formatTarget(target)}?line=${encodeURIComponent(candidate.lineId)}`}
+                    href={`/quests/r/${formatTarget(target)}?line=${encodeURIComponent(candidate.lineId)}${game ? `&game=${game}` : ""}`}
                     className={cn("underline-offset-2 hover:underline", current && "font-medium")}
                     aria-current={current ? "true" : undefined}
                   >
@@ -152,7 +147,7 @@ export default async function ReportPage({
           <p className="text-muted-foreground mb-6 text-sm">{t.nothingMatches}</p>
         ) : null}
 
-        <ReportForm source="quests" target={formatTarget(target)} lineId={line?.lineId ?? null} fromGame />
+        <ReportForm source="quests" target={formatTarget(target)} lineId={line?.lineId ?? null} game={game} fromGame />
       </Contained>
     </main>
   );

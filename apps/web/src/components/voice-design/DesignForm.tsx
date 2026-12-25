@@ -8,9 +8,11 @@ import { withLang } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
 import { DESIGN_LIMITS, PREVIEWS_PER_DESIGN, promptLengthProblem, promptProblems, REMIX_CHANGES_MAX } from "@/lib/voice-design/limits";
 
+import { errorText, useActivity } from "./activity";
 import { designFrom, remixFrom, useWorkbench, useWorkbenchPlace, type Draft } from "./context";
 import RemixSettingsFields from "./RemixSettings";
 import type { SlotView } from "./Workbench";
+import ErrorText from "./ErrorText";
 
 const { promptMax, textMin, textMax } = DESIGN_LIMITS;
 
@@ -18,6 +20,7 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
   const t = useUiText().voiceDesign;
   const { lang, keys, updateDesign, remixSettings } = useWorkbench();
   const place = useWorkbenchPlace();
+  const { track } = useActivity();
   // A remix sends ElevenLabs only the changes; the prompt is kept as the new voice's description.
   const remix = initial?.remix;
   const [changes, setChanges] = useState(initial?.changes ?? "");
@@ -40,10 +43,14 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
     setError(null);
     try {
       const draft = { ...initial, prompt, previewText, changes, analysisId: initial?.analysisId ?? null, from: initial?.from ?? "" };
-      updateDesign(remix ? await remixFrom(place, { ...draft, remix }, remixSettings) : await designFrom(place, slot.name, draft));
+      updateDesign(
+        await track({ label: remix ? t.remixButton : t.designButton, slots: [slot.name] }, () =>
+          remix ? remixFrom(place, { ...draft, remix }, remixSettings) : designFrom(place, slot.name, draft),
+        ),
+      );
       onDone();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -107,9 +114,7 @@ export default function DesignForm({ slot, initial, onDone }: { slot: SlotView; 
       ) : null}
       {remix ? <RemixSettingsFields /> : null}
       {error ? (
-        <p role="alert" className="vd-error">
-          {error}
-        </p>
+        <ErrorText message={error} />
       ) : null}
       <div className="vd-form-actions">
         <button type="submit" className="bs-btn bs-btn-primary" disabled={busy || !promptOk || !changesOk || !textOk || !keys.elevenlabs}>

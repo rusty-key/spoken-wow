@@ -99,7 +99,7 @@ function SpokenPlaces:SetupSubzoneClicks()
 
 	container:HookScript("OnMouseDown", function(self, button)
 		if button == "LeftButton" then
-			downX, downY = self:GetNormalizedCursorPosition()
+			downX, downY = SpokenPlaces:NormalizedCursor(self)
 			downScreenX, downScreenY = ScreenCursor()
 			downMap = WorldMapFrame.mapID
 		end
@@ -125,7 +125,7 @@ function SpokenPlaces:SetupSubzoneClicks()
 			return
 		end
 
-		local x, y = self:GetNormalizedCursorPosition()
+		local x, y = SpokenPlaces:NormalizedCursor(self)
 		if not x then
 			return
 		end

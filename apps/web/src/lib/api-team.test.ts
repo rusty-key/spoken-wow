@@ -17,6 +17,7 @@ const SRC = join(import.meta.dirname, "..");
 const SITE_WIDE: Record<string, string> = {
   "/api/broadcast-text": "the game's own text, shared by every team",
   "/api/contributions": "a player's upload, before any team has seen it",
+  "/api/agreement": "the person's own agreement, whichever team they record for",
   "/api/contributions/batch": "a player's upload, before any team has seen it",
   "/api/generation/lexicon/preview": "reads its language from the query, as English today",
   "/api/grants/mine": "the person's own grants, in every language",
@@ -31,6 +32,7 @@ const SITE_WIDE: Record<string, string> = {
   "/api/releases/delist": "a site owner's, across teams",
   "/api/reports/contribute": "a report names its own team",
   "/api/teams/": "a site owner's, across teams",
+  "/api/voice-emails": "a site admin's, across teams",
   "/api/voices/generator": "the person's own settings, in every language",
 };
 

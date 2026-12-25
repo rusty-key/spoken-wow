@@ -33,12 +33,11 @@
 // pack built without its clips on this machine. A pointer names the take's encoding, the Ogg its
 // pack ships. For quests, durations.json carries what the build would otherwise read from the clips.
 //
-// SPOKEN_PIECES=1, with SPOKEN_CLIP_POINTERS, ships a take cut into sentence pieces (take_pieces,
-// apps/web/src/lib/takes/pieces.ts) as a folder of pointers, <stem>/01.ogg, 02.ogg ..., so a paused
-// line resumes from its sentence. Their lengths go in the quests store's pieces.json, and for the
-// other sections beside the pack (pipelines/lib/pieces.mjs), where its lookup reads them. Off by default: the
-// line's file becomes a folder, which every player downloads again and only a Spoken that plays
-// pieces finds, so turning it on is a release decision (raise the section's MIN_SPOKEN with it).
+// With SPOKEN_CLIP_POINTERS, a take cut into sentence pieces (take_pieces) ships as a folder of
+// pointers, <stem>/01.ogg, 02.ogg ..., so a paused line resumes from its sentence. Their lengths go in
+// the quests store's pieces.json, and for the other sections beside the pack, where its lookup reads
+// them. Only a Spoken that plays pieces finds such a line, which MIN_SPOKEN (scripts/lib/packs.mjs)
+// holds the packs to. SPOKEN_PIECES=0 ships every line whole, as one file.
 //
 // SPOKEN_SELECTED_TAKES=<file> writes there, once the folder is made, the takes it holds, as
 // { <take file>: { version, sha256 } }: what a staged release built from, which its review plays
@@ -52,6 +51,7 @@ import { fileURLToPath } from "node:url";
 
 import { readLines, shipped } from "../../pipelines/places/tools/lib/loredata.mjs";
 import { assignFiles } from "../../pipelines/places/tools/voice/naming.mjs";
+import { DEFAULT_GAME, tableOf } from "../../pipelines/lib/games.mjs";
 import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
@@ -59,9 +59,9 @@ import { pointerText } from "../lib/clip-pointer.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
-import { packProfile, releaseClipsSql } from "../../pipelines/lib/release-team.mjs";
+import { packProfile, releaseClipsSql, releaseGame } from "../../pipelines/lib/release-team.mjs";
 import { PLAYER_WORDS_SQL, registerPlayerWordRows, writtenPlayerTokens } from "../../pipelines/lib/player-words.mjs";
-import { CURRENT_TEXT_SQL, NAMED_QUESTS_SQL, currentLines, currentTextFor, namedBy } from "./relevant.mjs";
+import { currentLines, currentTextFor, currentTextSql, namedBy, namedQuestsSql } from "./relevant.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -115,6 +115,9 @@ function psql(sql) {
     .filter(Boolean);
 }
 
+// Whose text decides what ships.
+const game = await releaseGame(async (sql) => ({ rows: psql(sql).map((name) => ({ game: name })) }));
+
 // Whether a team's own bucket holds the clip (docs/platform/STORAGE.md): a database from before
 // migration 0114 has no such table, and every clip is in ours.
 const teamBuckets = psql(`select to_regclass('archive_object') is not null`)[0] === "t";
@@ -122,18 +125,19 @@ const inTeamBucket = (prefix, sha) =>
   // Landed copies only: a waiting one is read from our quarantine, so its 404 is a loss, not a deletion.
   teamBuckets ? `exists (select 1 from "archive_object" a where a."prefix" = '${prefix}' and a."sha256" = ${sha} and not a."pending")::text` : `'false'`;
 
-// Sentence pieces, where asked for: only pointers carry them.
-const pieces = process.env.SPOKEN_PIECES === "1" && Boolean(process.env.SPOKEN_CLIP_POINTERS);
+// Sentence pieces, unless SPOKEN_PIECES=0: only pointers carry them.
+const pieces = process.env.SPOKEN_PIECES !== "0" && Boolean(process.env.SPOKEN_CLIP_POINTERS);
 // The last run's lengths would otherwise reach a lookup that finds the same folders.
 if (section !== "quests" && !list) await writePieceLengths(section, lang, {});
 if (pieces && psql(`select to_regclass('take_pieces') is not null`)[0] !== "t") {
-  console.error("SPOKEN_PIECES needs take_pieces (migration 0133): this database has none");
+  console.error("pieces need take_pieces (migration 0133), which this database lacks: migrate it, or set SPOKEN_PIECES=0 to ship lines whole");
   process.exit(1);
 }
 const piecesColumns = pieces
   ? `coalesce(array_to_json(p."encodedSha256s")::text, ''), coalesce(array_to_json(p."bytes")::text, ''),
-     coalesce(array_to_json(p."lengthsSec")::text, '')`
-  : `'', '', ''`;
+     coalesce(array_to_json(p."lengthsSec")::text, ''),
+     ${inTeamBucket("encodings", `any(p."encodedSha256s")`)}`
+  : `'', '', '', 'false'`;
 // Only a take is cut into pieces; a recording sharing its hash would otherwise take them.
 const piecesJoin = pieces
   ? `left join "take_pieces" p on not t."recorded" and p."source" = :'source' and p."sha256" = t."sha256" and p."profile" = :'profile'`
@@ -159,10 +163,12 @@ const listing = psql(`select t."file", coalesce(t."archiveFile", ''),
 // never kept.
 const takes = listing.map((row) => {
   const [file, name, times, sha256, encodedSha256, bytes, durationSec, shownText, teamTake, teamEncoding, version,
-    pieceShas, pieceBytes, pieceLengths, recorded] = row.split("\t");
+    pieceShas, pieceBytes, pieceLengths, teamPieces, recorded] = row.split("\t");
   const stem = file.replace(/\.mp3$/, "");
-  // Two or more: a take recorded "whole" has none, and ships as one file.
-  const split = pieceShas ? JSON.parse(pieceShas) : [];
+  // Two or more: a take recorded "whole" has none, and ships as one file. So does a bark: the addon
+  // plays it by its one path, and a folder there would be silence.
+  const split = pieceShas && !stem.startsWith("barks/") ? JSON.parse(pieceShas) : [];
+  const [splitBytes, splitLengths] = split.length >= 2 ? [JSON.parse(pieceBytes), JSON.parse(pieceLengths)] : [];
   const archived = recorded === "t"
     ? sourceOf("recordings", sha256, name ? posix.join(recordedDir(section, lang, file), name) : "")
     : sourceOf("takes", sha256, name ? join(prefix, stem, name) : "");
@@ -170,8 +176,10 @@ const takes = listing.map((row) => {
     file, stem, sha256, archived, times,
     encodedSha256, bytes, durationSec, shownText: shownText ? JSON.parse(shownText) : null,
     teamTake: teamTake === "true", teamEncoding: teamEncoding === "true", version: Number(version),
+    // Kept apart from the whole clip's: a team's bucket can hold pieces cut after it was encoded in ours.
+    teamPieces: teamPieces === "true",
     pieces: split.length >= 2
-      ? split.map((sha, i) => ({ sha, bytes: JSON.parse(pieceBytes)[i], length: Number(JSON.parse(pieceLengths)[i]) }))
+      ? split.map((sha, i) => ({ sha, bytes: splitBytes[i], length: Number(splitLengths[i]) }))
       : null,
   };
 });
@@ -180,6 +188,13 @@ const takes = listing.map((row) => {
 // committed lore has words for: a take stays live after its place leaves the lore, and the lookup
 // (build-lookup.mjs) does not list it.
 async function placesShipped() {
+  // The committed lore is Classic's alone.
+  if (game !== DEFAULT_GAME) {
+    const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
+                                  join ${tableOf(game, "lore_line")} l on l."lineId" = t."lineId"
+                                 where l."lang" = '${BASE_LANG}' and l."isCurrent" and l."full" <> ''`));
+    return (stem) => files.has(stem);
+  }
   const entries = await readLines();
   const lore = shipped(entries);
   const files = new Set([...assignFiles(entries)].filter(([id]) => lore.has(id)).map(([, file]) => file));
@@ -189,12 +204,12 @@ async function placesShipped() {
 // boss keeps its take, and shipping it would be a clip no entry points at.
 function bossesShipped() {
   const files = new Set(psql(`select t."file" from ${releaseClipsSql(`:'source'`, `:'lang'`)} t
-                                join "boss" b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
+                                join ${tableOf(game, "boss")} b on t."lineId" = 'boss:' || b."map" || ':' || b."key"
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
 const relevant =
-  section === "quests" ? namedBy(psql(NAMED_QUESTS_SQL))
+  section === "quests" ? namedBy(psql(namedQuestsSql(game)))
     : section === "places" ? await placesShipped()
     : section === "bosses" ? bossesShipped()
     : () => true;
@@ -239,7 +254,7 @@ async function writeWordTimes() {
 async function writeTakeText() {
   // A team's language keeps its words in the database, and the site spoke the take's text with them.
   registerPlayerWordRows(psql(PLAYER_WORDS_SQL).map((row) => row.split("\t")));
-  const rows = psql(CURRENT_TEXT_SQL).map((row) => {
+  const rows = psql(currentTextSql(game)).map((row) => {
     const [stem, text, playerGender] = row.split("\t");
     return { stem, text: JSON.parse(text), playerGender };
   });
@@ -269,7 +284,7 @@ async function writeLineText(rows) {
 async function writeQuestTitles() {
   if (lang === BASE_LANG) return;
   const titles = Object.fromEntries(
-    psql(`select "entityId", to_json("name")::text from "entity_name"
+    psql(`select "entityId", to_json("name")::text from ${tableOf(game, "entity_name")}
            where "kind" = 'quest' and "lang" = :'lang' and "isCurrent" and "name" <> ''
            order by "entityId"`).map((row) => {
       const [id, name] = row.split("\t");
@@ -326,7 +341,7 @@ async function writeEncodingPointers(pointed) {
   if (gone.size) console.warn(`  ${gone.size} live takes left out: their team deleted the Ogg from its bucket, e.g. ${[...gone][0]}`);
   // A team-kept piece its team deleted ships its line whole, as it was before it was cut.
   const whole = new Set();
-  await eachParallel(pointed.filter((take) => take.pieces && take.teamEncoding && !gone.has(take.file)), async (take) => {
+  await eachParallel(pointed.filter((take) => take.pieces && take.teamPieces && !gone.has(take.file)), async (take) => {
     for (const { sha } of take.pieces) {
       const res = await fetchRetrying(`${archiveBase(process.env.SPOKEN_ARCHIVE_URL)}encodings/${sha}`, (u) => fetch(u, { method: "HEAD" }));
       if (res.status === 404) return void whole.add(take.file);
@@ -378,7 +393,7 @@ if (process.env.SPOKEN_CLIP_POINTERS) {
   // A take kept in its team's own bucket is reached only through a site's /api/archive/, which
   // finds each object wherever it is kept. Our bucket's own address answers 404 for it, which reads
   // as the team's deletion: Places, Readables and Bosses would stop on it, and quests ship it silent.
-  const teamKept = live.filter((take) => take.teamTake || take.teamEncoding);
+  const teamKept = live.filter((take) => take.teamTake || take.teamEncoding || take.teamPieces);
   if (teamKept.length && !throughSite(process.env.SPOKEN_ARCHIVE_URL)) {
     console.error(
       `error: ${teamKept.length} live takes are kept in their team's own bucket, e.g. ${teamKept[0].file}, which only a ` +

@@ -2,18 +2,40 @@
  * Which corpus lines a designed voice is judged on, and who it has to suit.
  *
  * A voice must suit the NPCs who use the slot, not the flavor's name, and is judged best on varied
- * lines: a quest line, a bark, a plain gossip line. Only a line's first sentence is voiced, since
- * more costs credits and makes a voice no easier to judge by ear.
+ * lines: a quest line, a bark, a plain gossip line. Only a stretch of a line is voiced, since more
+ * costs credits and makes a voice no easier to judge by ear.
  */
 import type { CorpusLine } from "@/lib/corpus";
-import { firstSentence, segments } from "@/lib/generation/narration";
+import { segments, sentences } from "@/lib/generation/narration";
 import { shuffle } from "@/lib/shuffle";
 
 /** Longer sentences cost credits and tell a listener nothing a 400-character one does not. */
 export const MAX_SAMPLE_CHARS = 400;
 
-/** What a sample voices of a line. */
-export const sampleText = (text: string): string => firstSentence(text);
+/** A word or two tells a listener little about a voice; a long sentence costs credits for nothing more. */
+const SAMPLE_WORDS = { min: 10, max: 15 };
+
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/**
+ * What a sample voices of a line: the whole sentences, run together, nearest to SAMPLE_WORDS. Of
+ * equals, the fewest sentences, then the earliest. A sentence is never cut, so one longer than
+ * SAMPLE_WORDS.max is voiced whole.
+ */
+export function sampleText(text: string): string {
+  const all = sentences(text);
+  const words = all.map(wordCount);
+  let best = { text: "", miss: Infinity, joined: Infinity };
+  for (let start = 0; start < all.length; start++) {
+    let count = 0;
+    let end = start;
+    while (end < all.length && count < SAMPLE_WORDS.min) count += words[end++];
+    const miss = Math.max(SAMPLE_WORDS.min - count, count - SAMPLE_WORDS.max, 0);
+    const joined = end - start;
+    if (miss < best.miss || (miss === best.miss && joined < best.joined)) best = { text: all.slice(start, end).join(" "), miss, joined };
+  }
+  return best.text;
+}
 export const MIN_BARK_CHARS = 20;
 
 /** A line spoken by the slot alone: narration or a marker would hand part of it to another voice. */
@@ -48,10 +70,16 @@ export function slotExamples(lines: readonly CorpusLine[], slots: readonly strin
 }
 
 const kind = (line: CorpusLine) => line.lineId.slice(0, 2);
-const sampleLength = (line: CorpusLine) => sampleText(line.text).length;
+/** Lines are sorted by their sample, and finding one scans every sentence of the line. */
+const sampleLengths = new WeakMap<CorpusLine, number>();
+function sampleLength(line: CorpusLine): number {
+  let length = sampleLengths.get(line);
+  if (length === undefined) sampleLengths.set(line, (length = sampleText(line.text).length));
+  return length;
+}
 const byLength = (a: CorpusLine, b: CorpusLine) => sampleLength(a) - sampleLength(b) || a.lineId.localeCompare(b.lineId);
 
-/** A slot's lines worth sampling, shortest first sentence first. */
+/** A slot's lines worth sampling, shortest sample first. */
 function usableLines(lines: readonly CorpusLine[], slot: string): CorpusLine[] {
   const seen = new Set<string>();
   return lines
@@ -80,7 +108,7 @@ const pickDefaults = (usable: readonly CorpusLine[]): CorpusLine[] => {
 };
 
 /**
- * Up to three lines, by their first sentence: the longest quest line, the shortest bark, a middling
+ * Up to three lines, by their sample text: the longest quest line, the shortest bark, a middling
  * gossip line. A slot without one of the kinds gets the next-longest of what it has instead.
  */
 export function defaultSampleLines(lines: readonly CorpusLine[], slot: string): CorpusLine[] {

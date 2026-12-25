@@ -290,6 +290,7 @@ function Options:Preview(style)
     Addon.previewStyle = style
     PlayerFrame:RefreshConfig()
     Transcript:RefreshConfig()
+    PlaybackControl:Update()
     Subtitle:ShowSample(style == "subtitle")
     PlayerFrame:ShowSample(style == "minimal" or style == "classic" or style == "dialogueui"
         or Narrators.byId[style] ~= nil)
@@ -392,6 +393,7 @@ Options.STYLE_LABELS, Options.STYLE_TEXTS = STYLE_LABELS, STYLE_TEXTS
 function Options:ResetPositions()
     PlayerFrame:Reset()
     Subtitle:Reset()
+    PlaybackControl:Reset()
 end
 
 --- Open Azeroth's Compendium, or close it.
@@ -484,10 +486,15 @@ local function Build()
         return style == "minimal" or style == "classic" or style == "dialogueui"
     end
     local function Small() return Style() == "minimal" end
+    local function Controls() return PlaybackControl:Chosen() end
     local function Subtitles() return Style() == "subtitle" end
     local function DUI() return Style() == "dialogueui" end
     local function Narrator() return transcript().Enabled end
-    local refresh = function() PlayerFrame:RefreshConfig(); Options:UpdateRows() end
+    local refresh = function()
+        PlayerFrame:RefreshConfig()
+        PlaybackControl:RefreshConfig()
+        Options:UpdateRows()
+    end
     local refreshTranscript = function() Transcript:RefreshConfig(); Options:UpdateRows() end
     -- The subtitle's own: redrawing it is enough, on every step of a drag, without the captions'
     -- full refresh and every row's.
@@ -507,7 +514,7 @@ local function Build()
     -- instead, saying which switch -- seeing it there is how a player learns it exists.
     local function Requires(row, applies, reason) return layout:Requires(row, applies, reason) end
     local function Only(row, applies) return layout:ShowWhen(row, applies) end
-    local function Shown() return Style() ~= "none" end
+    local function Shown() return Style() ~= "none" or PlaybackControl:IsOn() end
     -- DialogueUI's own quest text follows Show Narrator, Highlight Words and Type Words Out, so with
     -- DialogueUI installed they matter under Voice Only too.
     local function MarksWords() return DialogueUIOptions:WordRowsShown(Style()) end
@@ -557,6 +564,9 @@ local function Build()
     layout:Section(nil)
     -- Search names these rows' section as the tiles' own.
     layout.section = L.OPT_PLAYER_STYLE
+    Only(layout:Checkbox(L.OPT_PLAYBACK_CONTROLS, nil,
+        function() return PlaybackControl:IsOn() end,
+        function(v) cfg().PlaybackControl.Enabled = v end, refresh), function() return Style() == "none" end)
     Only(layout:Slider(L.OPT_SCALE, SIZES.FrameScale[1], SIZES.FrameScale[2], SIZES.FrameScale[3],
         function() return cfg().FrameScale end, function(v) cfg().FrameScale = v end, refresh), InWindow)
     -- With Show Narrator off there are no subtitles to size.
@@ -802,9 +812,10 @@ local function Build()
     DialogueUIOptions:ThemeRow(layout, function(row) return Only(row, DUI) end, refresh)
     local shadow = layout:Slider(L.TRANSCRIPT_SHADOW, 0, 1, 0.05,
         function() return transcript().SubtitleShadow end,
-        function(v) transcript().SubtitleShadow = v end, refreshSubtitle)
-    Only(shadow, Subtitles)
-    Requires(shadow, Narrator, L.REASON_NARRATOR)
+        function(v) transcript().SubtitleShadow = v end, function() refreshSubtitle(); PlaybackControl:RefreshConfig() end)
+    -- Voice Only's controls sit on the subtitles' band, words or none.
+    Only(shadow, function() return Subtitles() or Controls() end)
+    Requires(shadow, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     Only(layout:Checkbox(L.OPT_SUBTITLE_NAME, nil,
         function() return transcript().SubtitleName ~= false end,
         function(v) transcript().SubtitleName = v end, function() refreshSubtitle(); Options:UpdateRows() end),
@@ -826,7 +837,7 @@ local function Build()
     local progress = layout:Checkbox(L.OPT_SUBTITLE_PROGRESS, nil,
         function() return transcript().SubtitleProgress ~= false end,
         function(v) transcript().SubtitleProgress = v end, function() refreshSubtitle(); refresh() end)
-    Only(progress, function() return Subtitles() or InWindow() end)
+    Only(progress, function() return Subtitles() or InWindow() or Controls() end)
     Requires(progress, function() return not Subtitles() or Narrator() end, L.REASON_NARRATOR)
     -- Forever only, where it matches the game's own frames: every frame Spoken draws, whatever
     -- the style.
@@ -909,6 +920,12 @@ local function Build()
             function(v) audio().KeepTalkingInBackground = v end,
             function() BackgroundSound:Sync() end)
     end
+    layout:Checkbox(L.OPT_MUTE_WITH_GAME_SOUND, L.OPT_MUTE_WITH_GAME_SOUND_TIP,
+        function() return audio().MuteWithToggleSound end,
+        function(v)
+            audio().MuteWithToggleSound = v
+            SoundQueue:FollowGameSound()
+        end)
 
     -- Each sound's level under Turn Other Sounds Down. A section of its own rather than indented
     -- under its switch: an indented slider starts its bar out of line with every other control.

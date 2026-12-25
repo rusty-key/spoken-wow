@@ -8,7 +8,8 @@
  *   is switched on.
  *
  * A language's first team gets `text` for the team (`textByTeam`) and `admin` and `text` for its
- * admin; a team beside others gets `admin` alone, the text staying with whoever keeps it.
+ * admin; a team beside others gets `admin` alone, the text staying with whoever keeps it. The first
+ * Retail team of a language brings Retail's text with it, so its admin gets `text` there too.
  * Everything is written on the caller's client, in its transaction; afterFounded logs it once
  * that commits.
  */
@@ -19,6 +20,7 @@ import type { ClientBase, PoolClient } from "pg";
 
 import { recordActivities, type ActivityEvent } from "@/lib/activity/store";
 import { ALL_TEAMS, actAs, db } from "@/lib/db";
+import { DEFAULT_GAME, GAME_LABELS, type Game } from "@/lib/game";
 import { grantOn, oneTeamPerLanguage } from "@/lib/grants/store";
 import { forgetLanguages, loadLanguages } from "@/lib/languages/catalogue";
 import { addLanguage, describeNew, giveTextToTeam, LanguageExistsError, setEnabledOn } from "@/lib/languages/store";
@@ -48,6 +50,8 @@ export type FoundInput = {
   official: boolean;
   /** Voice actors record their own lines: no voices, roster or settings are copied. Ai when absent. */
   kind?: TeamKind;
+  /** The game it voices; Classic when absent. */
+  game?: Game;
 };
 
 export type Founded = {
@@ -137,6 +141,9 @@ export async function foundTeam(client: PoolClient, input: FoundInput, actorId: 
 
 /** A new code: the language, switched on, and the team addLanguage made for it, renamed as asked. */
 async function foundLanguage(client: PoolClient, input: FoundInput, actorId: string): Promise<Founded> {
+  if ((input.game ?? DEFAULT_GAME) !== DEFAULT_GAME) {
+    throw new TeamError(`A ${GAME_LABELS[input.game!]} team joins a language that already has a Classic team.`);
+  }
   if (input.kind === "va") throw new TeamError("A voice actor team joins a language that already has a team.");
   if (!input.language) throw new TeamError(`${input.lang} is a new language: it needs an English and a native name.`);
   try {
@@ -187,9 +194,9 @@ async function addTeam(client: PoolClient, input: FoundInput, actorId: string): 
   }
   const team = await newTeam(client, input);
   const joined = await joinLanguage(client, lang, team.id, actorId, input.settings, input.source);
-  const granted = joined.first
+  const granted = joined.firstOfGame
     ? await firstTeamGrants(client, input, actorId, team.id)
-    : { adminId, granted: adminId ? await grantOn(client, team.id, adminId, lang, ["admin"], actorId) : [] };
+    : { adminId, granted: adminId ? await grantOn(client, input.game ?? DEFAULT_GAME, team.id, adminId, lang, ["admin"], actorId) : [] };
   return {
     ...granted,
     branch: "add-team",
@@ -212,8 +219,8 @@ async function newTeam(client: PoolClient, input: FoundInput): Promise<{ id: Tea
   const [team] = await named(
     client,
     slug,
-    `insert into "team" ("slug", "name", "kind") values ($1, $2, $3) returning "id", "slug"`,
-    [slug, input.team.name, input.kind ?? "ai"],
+    `insert into "team" ("slug", "name", "kind", "game") values ($1, $2, $3, $4) returning "id", "slug"`,
+    [slug, input.team.name, input.kind ?? "ai", input.game ?? DEFAULT_GAME],
   );
   return team;
 }
@@ -233,15 +240,17 @@ async function named(
   }
 }
 
-/** A language's first team: `text` given to its teams, its admin granted `admin` and `text`. */
+/** The first team of its game in a language: `text` given to its teams, its admin granted `admin` and `text`. */
 async function firstTeamGrants(
   client: PoolClient,
   input: FoundInput,
   actorId: string,
   team: TeamId,
 ): Promise<Pick<Founded, "adminId" | "granted">> {
-  await giveTextToTeam(client, input.lang);
-  const granted = input.adminId ? await grantOn(client, team, input.adminId, input.lang, ["admin", "text"], actorId) : [];
+  const game = input.game ?? DEFAULT_GAME;
+  // The flag is about Classic's text; Retail's is always its teams' (textByTeam).
+  if (game === DEFAULT_GAME) await giveTextToTeam(client, input.lang);
+  const granted = input.adminId ? await grantOn(client, game, team, input.adminId, input.lang, ["admin", "text"], actorId) : [];
   return { adminId: input.adminId, granted };
 }
 

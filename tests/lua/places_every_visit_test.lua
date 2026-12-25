@@ -1,4 +1,4 @@
--- Read Every Visit: a place is read again on arrival once the chosen wait has passed since it was
+-- `autoplayEveryVisit`: a place is read again on arrival once the chosen wait has passed since it was
 -- last read, and not before; off, a place is read once per character.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua;" .. package.path
@@ -105,9 +105,9 @@ Expect("...30 minutes too", Z:EveryVisitGap(), DAY)
 Z = Boot({ autoplayEveryVisit = true, autoplayEveryVisitGap = 12 * HOUR })
 Expect("...and 12 hours", Z:EveryVisitGap(), DAY)
 
--- Read Every Visit reads on arrival by itself, with Include Places Found Before off.
+-- `autoplayEveryVisit` reads on arrival by itself, with `autoplayExplored` off.
 Z = Boot({ autoplayExplored = false, autoplayEveryVisit = true })
-Expect("on, it reads on arrival without Include Places Found Before", ArriveAndListen(Z), 2)
+Expect("on, it reads on arrival without `autoplayExplored`", ArriveAndListen(Z), 2)
 
 -- The clock set back: a time ahead of now does not silence the place.
 Z = Boot({ autoplayEveryVisit = true, autoplayEveryVisitGap = DAY })
@@ -131,7 +131,7 @@ ZoneChanged(Z)
 Expect("after Forget Visited Places, the place is read on the next arrival", Spoken:GetQueueSize(), 2)
 
 -- An account-wide read on one character suppresses the same zone and area on the next.
--- Read Every Visit is deliberately off in both so it cannot override the sharing toggle.
+-- `autoplayEveryVisit` is deliberately off in both so it cannot override the sharing toggle.
 SpokenPlacesAccountHistory = nil
 Z = Boot({ autoplayExplored = true, autoplayEveryVisit = false })
 Z:SetSharesHistory(true)

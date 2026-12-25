@@ -6,7 +6,9 @@
  */
 import "server-only";
 
-import { query } from "@/lib/db";
+import { GAMES } from "@/lib/game";
+import { tableOf } from "@/lib/tables";
+import { containsPattern, query } from "@/lib/db";
 
 import type { UserSort, UserSortColumn } from "./sort";
 
@@ -42,15 +44,14 @@ export async function listUsers({
   limit: number;
   offset: number;
 }): Promise<{ users: ListedUser[]; total: number }> {
-  // Wildcards in what was typed are matched as themselves.
-  const pattern = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const pattern = q ? containsPattern(q) : null;
   const rows = await query<Omit<ListedUser, "createdAt"> & { createdAt: Date; total: string }>(
     `select u."id", u."name", u."email", u."role", u."createdAt", count(*) over () as "total"
        from "user" u
        left join lateral (
          select string_agg(distinct "lang", ',' order by "lang") as "langs"
            from (
-             select "lang" from "language_grant" where "userId" = u."id"
+             ${GAMES.map((game) => `select "lang" from ${tableOf(game, "language_grant")} where "userId" = u."id"`).join(" union all ")}
              union all
              select "lang" from "team_member" where "userId" = u."id"
            ) held

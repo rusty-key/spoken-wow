@@ -13,9 +13,11 @@
  * `source` and `npcType` are absent on purpose: they are closed unions on CorpusLine, so
  * their lists live next to the type in lib/search.ts.
  */
+import type { Game } from "./game";
 import type { Lang } from "./lang";
 import { offeredZones, type QuestZone } from "./quests/sightings";
 import type { Roster } from "./voices/roster";
+import { gameOf } from "./teams/store";
 import { loadRoster } from "./voices/roster-store";
 import { GENDERS } from "./voices/voices";
 
@@ -34,12 +36,13 @@ export type Facets = {
    */
   flavorScopes: { race: string; gender: string; flavor: string }[];
   zones: readonly QuestZone[];
+  game: Game;
 };
 
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
 
 /** Per roster: /api/search asks on every request, and the roster is one instance until it moves. */
-const built = new WeakMap<Roster, Omit<Facets, "zones">>();
+const built = new WeakMap<Roster, Omit<Facets, "zones" | "game">>();
 
 export async function facets(lang: Lang): Promise<Facets> {
   const roster = await loadRoster(lang);
@@ -55,5 +58,6 @@ export async function facets(lang: Lang): Promise<Facets> {
     };
     built.set(roster, value);
   }
-  return { ...value, zones: await offeredZones() };
+  const game = await gameOf(lang);
+  return { ...value, game, zones: await offeredZones(game) };
 }

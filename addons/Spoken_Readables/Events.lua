@@ -108,6 +108,8 @@ end
 function SpokenReadables:OnTextClosed()
 	local book = self:PlaceOf(self.lastPage)
 	self.lastPage = nil
+	-- An addon that hid them and never gave them back would leave every later book without Play.
+	self.buttonsHidden = nil
 	if book and SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then
 		self:StopReading(book)
 	end

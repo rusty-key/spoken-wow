@@ -69,14 +69,14 @@ test("the job forwards the team the release is for", async () => {
   const tools = fakeTools(`console.log("args: " + process.argv.slice(2).join(" "));`);
   const runDir = runDirectory();
   assert.equal(await runJob({ runDir, job: { section: "places", lang: "deDE", bump: "minor", team: "stimmen" }, env: { PATH: process.env.PATH }, tools }), 0);
-  assert.match(readFileSync(join(runDir, "log"), "utf8"), /^args: places deDE --bump=minor --team=stimmen$/m);
+  assert.match(readFileSync(join(runDir, "log"), "utf8"), /^args: places deDE --bump=minor --team=stimmen --auto-notes$/m);
 });
 
 test("a run with no team, as one started before teams released, names none", async () => {
   const tools = fakeTools(`console.log("args: " + process.argv.slice(2).join(" "));`);
   const runDir = runDirectory();
   assert.equal(await runJob({ runDir, job: { section: "places", lang: "deDE" }, env: { PATH: process.env.PATH }, tools }), 0);
-  assert.match(readFileSync(join(runDir, "log"), "utf8"), /^args: places deDE --bump=patch$/m);
+  assert.match(readFileSync(join(runDir, "log"), "utf8"), /^args: places deDE --bump=patch --auto-notes$/m);
 });
 
 test("a staged release writes what it staged into the run's directory", async () => {
@@ -84,7 +84,7 @@ test("a staged release writes what it staged into the run's directory", async ()
   const runDir = runDirectory();
   assert.equal(await runJob({ runDir, job: { section: "places", lang: "deDE", team: "stimmen", stage: true }, env: { PATH: process.env.PATH }, tools }), 0);
   const staged = join(runDir, "staged.json");
-  assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --team=stimmen --stage=${staged}$`, "m"));
+  assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --team=stimmen --stage=${staged} --auto-notes$`, "m"));
 });
 
 test("a release with notes hands them to release.mjs in a file", async () => {
@@ -103,12 +103,12 @@ test("a release hands the icon the site recorded to release.mjs in a file, and a
   const job = { section: "places", lang: "deDE", icon: Buffer.from("team icon").toString("base64") };
   assert.equal(await runJob({ runDir, job, env: { PATH: process.env.PATH }, tools }), 0);
   const file = join(runDir, "icon.tga");
-  assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --icon=${file}$`, "m"));
+  assert.match(readFileSync(join(runDir, "log"), "utf8"), new RegExp(`^args: places deDE --bump=patch --auto-notes --icon=${file}$`, "m"));
   assert.equal(readFileSync(file, "utf8"), "team icon");
 
   const plain = runDirectory();
   assert.equal(await runJob({ runDir: plain, job: { section: "places", lang: "deDE", icon: null }, env: { PATH: process.env.PATH }, tools }), 0);
-  assert.match(readFileSync(join(plain, "log"), "utf8"), /^args: places deDE --bump=patch --icon=$/m);
+  assert.match(readFileSync(join(plain, "log"), "utf8"), /^args: places deDE --bump=patch --auto-notes --icon=$/m);
 });
 
 test("a promote runs cli.mjs promote on the input the site handed over, which it leaves in the run's directory", async () => {

@@ -32,7 +32,6 @@ export type RegenerateOk = {
   characters: number;
   /** Exactly what ElevenLabs charged, from its response header. null when it did not say. */
   credits: number | null;
-  seed: number | null;
   voice: string;
   spokenText: string;
   sharedWith: number;
@@ -68,7 +67,6 @@ export type GenerationStatusResponse = {
   settings: {
     modelId: string;
     voiceSettings: Record<string, number | boolean>;
-    seedStrategy: string;
   };
   /**
    * Credits per character, or dollars for fish.audio, calibrated from what this account has
@@ -250,7 +248,8 @@ export async function queueBatch(
     // Both id-driven sections, for the same reason: their explorers already hold the set
     // of ids the visitor was shown, and quoting one set while queueing another is the
     // failure the quote exists to prevent.
-    | { source: "places" | "readables" | "bosses"; lineIds: string[] },
+    // The quests lines queued by id are barks.
+    | { source: "places" | "readables" | "bosses" | "quests"; lineIds: string[] },
   label: string,
   place: Place,
 ): Promise<QueuedBatch | { error: string; noKey: boolean } | null> {
@@ -259,7 +258,7 @@ export async function queueBatch(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(
-        request.source === "quests"
+        "filters" in request
           ? { source: "quests", filters: request.filters.toString(), label }
           : { source: request.source, lineIds: request.lineIds, label },
       ),

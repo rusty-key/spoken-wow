@@ -59,7 +59,7 @@ endef
         package-meta icon \
         downloads-status \
         factions followup-lines compendium-text compendium release release-audio release-audio-dry release-wago release-curse \
-        release-dry import-corpus import-locale import-npc-bodies fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
+        release-dry import-corpus import-locale import-npc-bodies import-barks import-npc-types export-barks fill-locales export-corpus export-ignores export-locale-text export-giver-names export-gossip-text export-chatter-lines \
         sync check-synced full-release upload upload-dry
 
 help: ## Show this help
@@ -194,7 +194,7 @@ package: ## Zip the quests addon into dist/
 # in. Recursive, so only a target that reads it pays for the node start.
 CLIENT_LOCALES = $(shell node --input-type=module -e 'const { CODES } = await import("./pipelines/lib/locales.mjs"); console.log(CODES.join(" "))')
 
-package-audio: check-synced export-corpus export-ignores $(if $(filter-out enUS,$(filter $(CLIENT_LOCALES),$(LOCALE))),export-locale-text) sounds ## Transcode, build and zip the four split packs, and bundle them into one zip for GitHub, into dist/ (VERSION=1.4.0)
+package-audio: check-synced export-corpus export-ignores $(if $(filter enUS,$(or $(LOCALE),enUS)),export-barks) $(if $(filter-out enUS,$(filter $(CLIENT_LOCALES),$(LOCALE))),export-locale-text) sounds ## Transcode, build and zip the four split packs, and bundle them into one zip for GitHub, into dist/ (VERSION=1.4.0)
 	@VERSION=$(VERSION) ENCODE=$(ENCODE) MODULE=SpokenQuestsAudio \
 	  LANGUAGE="$(or $(LOCALE),enUS)" JOBS=$(JOBS) ./scripts/quests/package-audio.sh
 
@@ -387,6 +387,17 @@ import-locale: ## vmangos *_locN -> quest_line + entity_name (LOCALE=deDE; needs
 import-npc-bodies: ## vmangos creature displays -> npc_body, splitting each NPC drawn as two or more bodies (needs MySQL and DATABASE_URL)
 	@$(QUESTS_CLI) import-npc-bodies
 
+# The vendors, guards and trainers with no lines greet the player too, and a pack voicing barks
+# needs their type and their voice set.
+import-npc-types: ## vmangos creature displays -> npc, a type for every creature it lacks (needs MySQL and DATABASE_URL)
+	@$(QUESTS_CLI) import-npc-types
+
+# The transcript is made locally from the game's audio and stays out of the repo; only its text
+# reaches the database.
+import-barks: ## The game's NPC voice sets and their clips' text -> npc_bark_set, npc_bark (TRANSCRIPTS=…; needs DATABASE_URL)
+	@test -n "$(TRANSCRIPTS)" || { echo "import-barks: set TRANSCRIPTS to the clips' text by file id"; exit 2; }
+	@$(QUESTS_CLI) import-barks --transcripts $(TRANSCRIPTS)
+
 # The gaps vmangos leaves -- esMX, zhTW and zhCN text it lacks, and ptBR, which it has no
 # column for -- filled in the local dump from TrinityCore's releases, before import-locale.
 # Only empty cells, and only where TDB's English is vmangos's; see the tool. The three dumps
@@ -427,8 +438,13 @@ export-gossip-text: ## quest_line, broadcast_text -> addons/Spoken_Quests/Gossip
 export-chatter-lines: ## corpus chatter lines -> addons/Spoken_Quests/ChatterLines.lua
 	@$(QUESTS_CLI) export-chatter-lines --out $(abspath addons/Spoken_Quests/ChatterLines.lua)
 
-export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh export
-	@$(QUESTS_CLI) export-ignores $(ARGS)
+# The Gossip pack's barks: what plays, what the game mutes, and each creature's type, read by the
+# build rather than the database, as every other pack input is.
+export-barks: check-synced ## npc_bark, npc_bark_set, npc -> corpus/barks.json (ARGS=--check to compare instead)
+	@$(QUESTS_CLI) export-barks $(ARGS)
+
+export-ignores: ## line_ignore -> corpus/ignored.json, or build/quests/$(LOCALE)/ignored.json with LOCALE
+	@$(QUESTS_CLI) export-ignores --lang $(or $(LOCALE),enUS) $(ARGS)
 
 # THE DROPLET IS UPSTREAM FOR EVERYTHING THE APP WRITES.
 #
@@ -443,7 +459,8 @@ export-ignores: ## line_ignore -> corpus/ignored.json, replacing the old ssh exp
 
 sync: require-droplet ## Replace the local quests corpus and takes with the droplet's (DESTRUCTIVE)
 	@$(DB_ENV) scripts/db/sync-section.sh quests \
-	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore
+	  quest_line quest_line_speaker quest_spawn quest_corpus_meta line_ignore npc_bark_set npc_bark \
+	  npc_bark_creature npc_bark_clip
 	@echo "==> rebuild the committed corpus with:  make quests-export-corpus"
 
 # Refuses to let a stale laptop ship a pack, or asks first. scripts/db/check-synced.sh has

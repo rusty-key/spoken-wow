@@ -35,4 +35,9 @@ describe("patchRows", () => {
     const out = patch(rows, { a: [row("a", "a1"), row("a", "a2"), row("a", "a3")] });
     expect(out.map((r) => r.key)).toEqual(["a1", "b1", "a2", "a3", "c1"]);
   });
+
+  it("drops every row of a line that came back with none", () => {
+    const rows = [row("a", "a1"), row("a", "a2"), row("b", "b1")];
+    expect(patch(rows, { a: [] }).map((r) => r.key)).toEqual(["b1"]);
+  });
 });

@@ -53,7 +53,6 @@ const OK: RegenerateResult = {
   characters: 100,
   credits: 55,
   costUsd: null,
-  seed: null,
   voice: "human-male",
   voiceId: "v",
   spokenText: "x",
@@ -744,27 +743,27 @@ describe("per-owner queues", () => {
 });
 
 describe("stop()", () => {
-  it("hands a claim already in flight back to the queue rather than starting it", async () => {
-    const batch = await seed(1);
-
-    // Holds the real claimNext round trip in flight so the test can land stop() in the
-    // exact window the fix closes: after a claim has started, before it has resolved.
+  /** Holds the real claimNext round trip in flight, so a test can act after a claim has started and before it resolves. */
+  function holdClaim(): { claimStarted: Promise<void>; releaseClaim: () => void } {
     let resolveClaimStarted!: () => void;
     const claimStarted = new Promise<void>((resolve) => {
       resolveClaimStarted = resolve;
     });
-    let releaseClaim!: () => void;
+    let release!: () => void;
     const realClaimNext = queue.claimNext;
     vi.spyOn(queue, "claimNext").mockImplementation(async (leaseMs) => {
       resolveClaimStarted();
       await new Promise<void>((resolve) => {
-        releaseClaim = resolve;
+        release = resolve;
       });
       return realClaimNext(leaseMs);
     });
+    return { claimStarted, releaseClaim: () => release() };
+  }
 
+  function countingWorker(isLeader: () => boolean): { worker: ReturnType<typeof startWorker>; calls: () => number } {
     let regenerateCalls = 0;
-    const worker = startWorker(() => true, {
+    const worker = startWorker(isLeader, {
       apiKeyFor: KEYED,
       budget: async () => 1,
       regenerate: { quests: async () => {
@@ -772,6 +771,13 @@ describe("stop()", () => {
         return OK;
       } },
     });
+    return { worker, calls: () => regenerateCalls };
+  }
+
+  it("hands a claim already in flight back to the queue rather than starting it", async () => {
+    const batch = await seed(1);
+    const { claimStarted, releaseClaim } = holdClaim();
+    const { worker, calls } = countingWorker(() => true);
 
     await claimStarted;
     // running is still empty here - the claim has not resolved - so stop() has nothing
@@ -786,7 +792,23 @@ describe("stop()", () => {
     await until(async () => (await statesOf(batch)).pending === 1);
 
     expect(worker.inFlight()).toBe(0);
-    expect(regenerateCalls).toBe(0);
+    expect(calls()).toBe(0);
+  });
+
+  it("hands back a claim that resolves after the lead has passed on", async () => {
+    const batch = await seed(1);
+    const { claimStarted, releaseClaim } = holdClaim();
+    let leading = true;
+    const { worker, calls } = countingWorker(() => leading);
+
+    await claimStarted;
+    leading = false;
+    releaseClaim();
+
+    await until(async () => (await statesOf(batch)).pending === 1);
+    await worker.stop();
+
+    expect(calls()).toBe(0);
   });
 
   it("awaits a job whose regenerate call is genuinely in flight before resolving", async () => {
@@ -840,7 +862,6 @@ describe("a fish.audio batch", () => {
   const ELEVEN = {
     modelId: "eleven_v3",
     voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true },
-    seedStrategy: "npc" as const,
   };
 
   it("runs on the provider it was queued with, with the owner's fish.audio key and settings", async () => {
@@ -974,7 +995,6 @@ describe("a settings read that fails", () => {
           elevenlabs: {
             modelId: "eleven_v3",
             voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true },
-            seedStrategy: "npc",
           },
           fish: { model: "s2.1-pro", temperature: 0.7, topP: 0.7, speed: 1 },
         };
@@ -999,21 +1019,20 @@ describe("a settings read that fails", () => {
 describe("an ElevenLabs batch", () => {
   it("is spoken with the owner's own ElevenLabs settings", async () => {
     const batch = await seed(1);
-    const seen: { provider?: string; seed?: string }[] = [];
+    const seen: { provider?: string; model?: string }[] = [];
     const worker = startWorker(() => true, {
       apiKeyFor: async () => "eleven-key",
       preferenceFor: async () => ({
         elevenlabs: {
           modelId: "eleven_multilingual_v2",
           voiceSettings: { stability: 0.9, similarity_boost: 0.1, style: 0, use_speaker_boost: false },
-          seedStrategy: "none",
         },
         fish: { model: "s2.1-pro", temperature: 0.7, topP: 0.7, speed: 1 },
       }),
       budget: async () => 1,
       regenerate: {
         quests: async (_line, _user, options) => {
-          seen.push({ provider: options.speaker.provider, seed: options.speaker.seedStrategy });
+          seen.push({ provider: options.speaker.provider, model: options.speaker.modelId });
           return OK;
         },
       },
@@ -1021,7 +1040,7 @@ describe("an ElevenLabs batch", () => {
     await until(async () => (await statesOf(batch)).done === 1);
     await worker.stop();
 
-    expect(seen).toEqual([{ provider: "elevenlabs", seed: "none" }]);
+    expect(seen).toEqual([{ provider: "elevenlabs", model: "eleven_multilingual_v2" }]);
   });
 });
 

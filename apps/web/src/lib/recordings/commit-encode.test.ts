@@ -15,7 +15,7 @@ process.env.SPOKEN_QUESTS_AUDIO_HISTORY = path.join(root, "audio-history");
 
 const encode = vi.hoisted(() => ({ recording: vi.fn() }));
 
-vi.mock("./probe", () => ({ probeRecording: async () => ({ format: "ogg", durationSec: 1 }) }));
+vi.mock("./probe", () => ({ probeBytes: async () => ({ format: "ogg", durationSec: 1 }) }));
 vi.mock("@/lib/takes/encode", () => ({ encodeRecordingForPack: encode.recording }));
 
 const { closeDb } = await import("@/lib/db");
@@ -68,6 +68,7 @@ const upload = () =>
       originalName: null,
       credit: "Ada",
       createdBy: user.id,
+      agreementId: null,
     }),
   );
 

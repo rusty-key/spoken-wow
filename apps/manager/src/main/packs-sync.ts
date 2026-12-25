@@ -5,13 +5,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { channelTag } from '../shared/channel'
-import type { GameInstall, JobPhase, Product } from '../shared/types'
+import { VOICE_FILES, type GameInstall, type JobPhase, type Product } from '../shared/types'
 import { downloadAsset, sha256OfFile } from './download'
 import { PlainError, formatBytes, isAbortError, throwIfAborted } from './errors'
 import { ensureFreeSpace, isGameRunning, isLinked, linkedMessage } from './guard'
-import { applyChanges, backupDirFor, checkWritable, defaultOps, doneMessage, pruneBackups, refuseUnresolved, staleFolders, staleNote, workDir, type FsOps, type JobContext, type JobResult } from './install'
+import { applyChanges, backupDirFor, checkWritable, defaultOps, doneMessage, pruneBackups, refuseUnresolved, staleFolders, staleNote, workDir, type Change, type FsOps, type JobContext, type JobResult } from './install'
+import { checkOutside, isAudio, outsideFolders, outsideRemovals, outsideRoot, outsideWorkDir, packFiles, placesOf, tidyOutside } from './outside'
 import { newestRev } from './packs-catalog'
-import { listLocal, planPack } from './packs-plan'
+import { planPack } from './packs-plan'
 import type { ChannelFile, ChannelManifest } from './packs-remote'
 import { savePackState, loadPackState, type PackFileState } from './packs-state'
 import { log, setRecord, updateState } from './state'
@@ -25,30 +26,90 @@ export interface SyncInput {
   baseUrl: string
   /** Hash every file, whatever the state says. */
   repair?: boolean
+  /** Keep the clips outside AddOns; when not, clips found there move back in. */
+  outside?: boolean
   /** Replaces `fs.promises.link` (tests). */
   link?: (from: string, to: string) => Promise<void>
 }
 
-const PARALLEL = 12
+// Clips are small, so the round trips and not the line set the speed: too few at once caps a fast connection.
+const PARALLEL = 64
+// Large clips stop at fewer. On a slow line, more of them would share it so thinly that one could get nothing until
+// the download's stall limit cuts it off.
+const MIN_PARALLEL = 12
+const MAX_BYTES_AT_ONCE = 4 * 1024 * 1024
 const STAGE_PARALLEL = 16
 const MARGIN = 64 * 1024 * 1024
 
-export function blobDir(game: GameInstall): string {
-  return path.join(workDir(game), 'blobs')
+export function blobDir(game: GameInstall, outside = false): string {
+  return path.join(outside ? outsideWorkDir(game) : workDir(game), 'blobs')
+}
+
+type Link = (from: string, to: string) => Promise<void>
+const hardLink: Link = (from, to) => fs.promises.link(from, to)
+
+function stagingDirs(game: GameInstall, jobId: string): { inside: string; outside: string } {
+  const job = jobId.replace(/[^\w.-]/g, '_')
+  return { inside: path.join(workDir(game), 'staging', job), outside: path.join(outsideWorkDir(game), 'staging', job) }
+}
+
+async function dropStaging(game: GameInstall, jobId: string): Promise<void> {
+  const dirs = stagingDirs(game, jobId)
+  for (const dir of [dirs.inside, dirs.outside]) await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  await fs.promises.rmdir(path.dirname(dirs.inside)).catch(() => undefined)
+  await tidyOutside(game)
+}
+
+/** Hard links to `from`, or copies where the drive has none; returns the swap. */
+async function stagePack(
+  game: GameInstall,
+  packId: string,
+  files: { path: string; from: string }[],
+  outside: boolean,
+  dirs: { inside: string; outside: string },
+  link: Link,
+  signal?: AbortSignal
+): Promise<Change[]> {
+  const inside = path.join(dirs.inside, packId)
+  const out = path.join(dirs.outside, packId)
+  await fs.promises.mkdir(inside, { recursive: true })
+  const made = new Map<string, Promise<unknown>>()
+  await eachLimit(
+    files,
+    STAGE_PARALLEL,
+    async (f) => {
+      throwIfAborted(signal)
+      const to = path.join(outside && isAudio(f.path) ? out : inside, ...segments(f.path))
+      const dir = path.dirname(to)
+      if (!made.has(dir)) made.set(dir, fs.promises.mkdir(dir, { recursive: true }))
+      await made.get(dir)
+      try {
+        await link(f.from, to)
+      } catch {
+        await fs.promises.copyFile(f.from, to)
+      }
+    },
+    () => undefined
+  )
+  const changes: Change[] = [{ folder: packId, staged: inside }]
+  if (outside && files.some((f) => isAudio(f.path))) changes.push({ folder: packId, outside: true, staged: out })
+  else changes.push(...(await outsideRemovals(game, [packId])))
+  return changes
 }
 
 const segments = (p: string): string[] => p.split('/')
 
 /**
- * Runs `fn` over `items`, `limit` at a time. The first failure calls `onFail` and stops new work; every
- * running worker is waited for before the first error is thrown, so nothing runs on after this returns.
+ * Runs `fn` over `items` in order, starting the next one while `hasRoom` allows it beside the `running` ones. The first
+ * failure calls `onFail` and stops new work; everything running is waited for before that error is thrown, so nothing
+ * runs on after this returns.
  */
-async function eachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>, onFail: () => void): Promise<void> {
-  let next = 0
-  let failure: { err: unknown } | null = null
-  const worker = async (): Promise<void> => {
-    while (!failure && next < items.length) {
-      const item = items[next++]!
+function eachWhile<T>(items: T[], hasRoom: (item: T, running: number) => boolean, fn: (item: T) => Promise<void>, onFail: () => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let next = 0
+    let running = 0
+    let failure: { err: unknown } | null = null
+    const run = async (item: T): Promise<void> => {
       try {
         await fn(item)
       } catch (err) {
@@ -57,16 +118,30 @@ async function eachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<
           onFail()
         }
       }
+      running--
+      pump()
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  if (failure) throw (failure as { err: unknown }).err
+    const pump = (): void => {
+      while (!failure && next < items.length && (running === 0 || hasRoom(items[next]!, running))) {
+        running++
+        void run(items[next++]!)
+      }
+      if (running > 0) return
+      if (failure) reject(failure.err)
+      else resolve()
+    }
+    pump()
+  })
 }
+
+const eachLimit = <T>(items: T[], limit: number, fn: (item: T) => Promise<void>, onFail: () => void): Promise<void> =>
+  eachWhile(items, (_, running) => running < limit, fn, onFail)
 
 export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobContext): Promise<JobResult> {
   const { product, manifests } = input
   const ops: FsOps = { ...defaultOps, ...ctx.ops }
-  const link = input.link ?? ((from: string, to: string) => fs.promises.link(from, to))
+  const link = input.link ?? hardLink
+  const outside = input.outside === true
   const revs = manifests.map((m) => m.rev)
   const shown = revs.length > 0 ? newestRev(revs) : ''
   const emit = (phase: JobPhase, received: number, total: number, bytesPerSecond = 0, message?: string): void =>
@@ -77,17 +152,20 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
   await refuseUnresolved(game, ops)
 
   const folders = manifests.map((m) => m.packId)
+  if (outside) await checkOutside(game, folders)
+  else await outsideFolders(game, folders)
   // Every folder is planned before anything is downloaded.
   emit('verifying', 0, 0, 0, 'Checking your files')
-  const plans: { manifest: ChannelManifest; plan: ChannelFile[]; target: string }[] = []
+  const plans: { manifest: ChannelManifest; plan: ChannelFile[]; local: Awaited<ReturnType<typeof packFiles>> }[] = []
   for (const manifest of manifests) {
     const target = path.join(game.addOnsPath, manifest.packId)
     if (await isLinked(target)) throw new PlainError(`${manifest.packId}: ${linkedMessage()}`)
-    const plan = await planPack(manifest, loadPackState(game, manifest.packId), await listLocal(target), (p) => sha256OfFile(path.join(target, ...segments(p)), ctx.signal), !input.repair)
-    plans.push({ manifest, plan, target })
+    const local = await packFiles(game, manifest.packId)
+    const plan = await planPack(manifest, loadPackState(game, manifest.packId), local, (p) => sha256OfFile(local.get(p)!.file, ctx.signal), !input.repair)
+    plans.push({ manifest, plan, local })
   }
 
-  const blobs = blobDir(game)
+  const blobs = blobDir(game, outside)
   await fs.promises.mkdir(blobs, { recursive: true })
   const wanted = new Map<string, number>()
   for (const { plan } of plans) for (const f of plan) wanted.set(f.sha256, f.size)
@@ -114,10 +192,12 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
   // The workers run under their own signal, so a failed blob stops the others before the job reports its error.
   const stop = new AbortController()
   const signal = ctx.signal ? AbortSignal.any([ctx.signal, stop.signal]) : stop.signal
-  await eachLimit(
+  let bytesAtOnce = 0
+  await eachWhile(
     missing,
-    PARALLEL,
+    ([, size], running) => running < MIN_PARALLEL || (running < PARALLEL && bytesAtOnce + size <= MAX_BYTES_AT_ONCE),
     async ([sha, size]) => {
+      bytesAtOnce += size
       // Progress comes per blob as bytes so far, which drops back when an attempt starts again.
       let mine = 0
       await downloadAsset({
@@ -147,38 +227,22 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
         received -= mine
         if (!isAbortError(err)) log(`Blob ${sha} failed:`, err)
         throw err
+      }).finally(() => {
+        bytesAtOnce -= size
       })
     },
     () => stop.abort()
   )
 
-  const stagingJob = path.join(workDir(game), 'staging', ctx.jobId.replace(/[^\w.-]/g, '_'))
+  const staging = stagingDirs(game, ctx.jobId)
   try {
     emit('extracting', total, total)
-    await fs.promises.rm(stagingJob, { recursive: true, force: true })
-    for (const { manifest, plan, target } of plans) {
-      const staged = path.join(stagingJob, manifest.packId)
-      await fs.promises.mkdir(staged, { recursive: true })
+    await dropStaging(game, ctx.jobId)
+    const changes: Change[] = []
+    for (const { manifest, plan, local } of plans) {
       const fetched = new Set(plan.map((f) => f.path))
-      const made = new Map<string, Promise<unknown>>()
-      await eachLimit(
-        manifest.files,
-        STAGE_PARALLEL,
-        async (f) => {
-          throwIfAborted(ctx.signal)
-          const from = fetched.has(f.path) ? path.join(blobs, f.sha256) : path.join(target, ...segments(f.path))
-          const to = path.join(staged, ...segments(f.path))
-          const dir = path.dirname(to)
-          if (!made.has(dir)) made.set(dir, fs.promises.mkdir(dir, { recursive: true }))
-          await made.get(dir)
-          try {
-            await link(from, to)
-          } catch {
-            await fs.promises.copyFile(from, to)
-          }
-        },
-        () => undefined
-      )
+      const files = manifest.files.map((f) => ({ path: f.path, from: fetched.has(f.path) ? path.join(blobs, f.sha256) : local.get(f.path)!.file }))
+      changes.push(...(await stagePack(game, manifest.packId, files, outside, staging, link, ctx.signal)))
     }
 
     // Folders an earlier install of this product recorded (a GitHub zip's other names) go to the backup with the swap.
@@ -187,21 +251,22 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
     const { created } = await applyChanges(
       game,
       product.id,
-      [...plans.map(({ manifest }) => ({ folder: manifest.packId, staged: path.join(stagingJob, manifest.packId) })), ...stale.map((folder) => ({ folder }))],
+      [...changes, ...stale.map((folder) => ({ folder })), ...(await outsideRemovals(game, stale))],
       ops,
       ctx.signal
     )
 
     // The new folders are live: from here nothing fails the job. A file that cannot be read now is left out of
     // the state, and the next sync hashes it.
-    for (const { manifest, target } of plans) {
+    for (const { manifest } of plans) {
       const files: Record<string, PackFileState> = {}
+      const placeOf = placesOf(game, manifest.packId, outside)
       await eachLimit(
         manifest.files,
         STAGE_PARALLEL,
         async (f) => {
           try {
-            const st = await fs.promises.stat(path.join(target, ...segments(f.path)))
+            const st = await fs.promises.stat(placeOf(f.path))
             files[f.path] = { sha256: f.sha256, size: st.size, mtimeMs: st.mtimeMs }
           } catch (err) {
             log(`Could not record ${manifest.packId}/${f.path}:`, err)
@@ -225,11 +290,68 @@ export async function syncPacks(game: GameInstall, input: SyncInput, ctx: JobCon
     // playing game can hold open on Windows. Removing it now leaves the next run nothing to delete; a failure is fine.
     await ops.rm(backupDirFor(game, product.id)).catch(() => undefined)
     await pruneBackups(game, product.id)
-    const message = (input.repair ? 'Repaired. ' : '') + staleNote(stale) + doneMessage(running, created.length > 0, false)
+    const message = (input.repair ? 'Repaired. ' : '') + staleNote(stale) + doneMessage(running, created.length > 0, false, outside)
     emit('done', total, total, 0, message)
     return { version: shown, folders, removed: stale, gameRunning: running, message }
   } finally {
-    await fs.promises.rm(stagingJob, { recursive: true, force: true }).catch(() => undefined)
-    await fs.promises.rmdir(path.join(workDir(game), 'staging')).catch(() => undefined)
+    await dropStaging(game, ctx.jobId)
+  }
+}
+
+/**
+ * Moves the clips of installed packs out of AddOns, or back in, downloading nothing. All packs move in one swap, so a
+ * failure or a cancel leaves every one where it was.
+ */
+export async function moveVoiceFiles(game: GameInstall, input: { folders: string[]; outside: boolean; link?: Link }, ctx: JobContext): Promise<void> {
+  const ops: FsOps = { ...defaultOps, ...ctx.ops }
+  const link = input.link ?? hardLink
+  const refuseWhileRunning = async (): Promise<void> => {
+    if (await (ctx.isRunning ?? (() => isGameRunning(game.flavor)))()) throw new PlainError(t('service.closeGame'))
+  }
+  const emit = (phase: JobPhase): void =>
+    ctx.emit({ jobId: ctx.jobId, gameId: game.id, productId: VOICE_FILES, action: 'move', phase, received: 0, total: 0, bytesPerSecond: 0 })
+
+  emit('installing')
+  throwIfAborted(ctx.signal)
+  await refuseWhileRunning()
+  await checkWritable(game)
+  await refuseUnresolved(game, ops)
+  if (input.outside) await checkOutside(game, input.folders)
+  // An old copy left there by a pack another addon manager has replaced goes too, so none is left with the switch off.
+  const leftovers = input.outside ? [] : await outsideFolders(game, input.folders)
+
+  const packs: { folder: string; files: { path: string; from: string }[] }[] = []
+  let bytes = 0
+  for (const folder of input.folders) {
+    // A developer's link in a pack's place: it is not the manager's to move, and must not stop the others.
+    if (await isLinked(path.join(game.addOnsPath, folder))) continue
+    const local = [...(await packFiles(game, folder))]
+    const placeOf = placesOf(game, folder, input.outside)
+    if (local.length === 0 || (!leftovers.includes(folder) && local.every(([p, l]) => l.file === placeOf(p)))) continue
+    packs.push({ folder, files: local.map(([p, l]) => ({ path: p, from: l.file })) })
+    bytes += local.reduce((n, [, l]) => n + l.size, 0)
+  }
+
+  const staging = stagingDirs(game, ctx.jobId)
+  try {
+    await dropStaging(game, ctx.jobId)
+    if (packs.length > 0) {
+      // A drive without hard links (exFAT) gets a second copy of every clip until the old one is removed.
+      const probe = path.join(staging.inside, 'probe')
+      await fs.promises.mkdir(staging.inside, { recursive: true })
+      const links = await link(packs[0]!.files[0]!.from, probe).then(() => true, () => false)
+      await fs.promises.rm(probe, { force: true })
+      if (!links) await ensureFreeSpace(game.root, bytes + MARGIN, formatBytes(bytes))
+      const changes: Change[] = []
+      for (const { folder, files } of packs) changes.push(...(await stagePack(game, folder, files, input.outside, staging, link, ctx.signal)))
+      // Building the folders takes a while, and the game may have been started meanwhile.
+      await refuseWhileRunning()
+      await applyChanges(game, VOICE_FILES, changes, ops, ctx.signal)
+      await ops.rm(backupDirFor(game, VOICE_FILES)).catch(() => undefined)
+      await pruneBackups(game, VOICE_FILES)
+    }
+    log(`Moved the voice files of ${packs.map((p) => p.folder).join(', ') || 'no pack'} on ${game.label} ${input.outside ? `to ${outsideRoot(game)}` : 'into AddOns'}.`)
+  } finally {
+    await dropStaging(game, ctx.jobId)
   }
 }

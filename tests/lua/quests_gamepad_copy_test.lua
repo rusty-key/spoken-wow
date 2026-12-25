@@ -55,6 +55,24 @@ for _, each in ipairs({ { "Spoken_Places", "SpokenPlaces" }, { "Spoken_Readables
         .. tostring(shown[1] and shown[1].payload), "0 " .. URL)
 end
 
+-- Report on a line nobody can place says so in chat there.
+local soundData = VO.Player:Prepare({ event = VO.Enums.SoundEvent.QuestAccept, fileName = "1-accept", title = "A" })
+local report
+for _, action in ipairs(soundData.present.actions) do
+    if action.id == "report" then report = action end
+end
+VO.ReportButton.TargetForClip = function() end
+VO.ReportButton.CurrentTarget = function() end
+local function Report(style)
+    SetCVar("InputDeviceInterfaceStyle", style)
+    local popupsBefore, chatBefore = Popups(), #stub.chat
+    report.onClick(soundData)
+    return Popups() - popupsBefore .. " " .. #stub.chat - chatBefore
+end
+Expect("Report with no line: the game's popup with mouse and keyboard", Report("0"), "1 0")
+Expect("...and chat with the controller UI", Report("1"), "0 1")
+Expect("...saying why", stub.chat[#stub.chat]:find("cannot tell which line", 1, true) ~= nil, true)
+
 _G.Spoken.ShowContribution = ShowContribution
 SetCVar("InputDeviceInterfaceStyle", "0")
 os.exit(Failures() == 0 and 0 or 1)

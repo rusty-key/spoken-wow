@@ -290,8 +290,6 @@ export default function VoicesTabs(props: Props) {
                     <i>·</i>{t.settings.speakerBoost}
                   </>
                 )}
-                <i>·</i>
-                {settings.elevenlabs.seedStrategy === "npc" ? t.seedPerNpc : t.noSeed}
               </>
             ) : tab === "voicestudio" ? null : (
               <>

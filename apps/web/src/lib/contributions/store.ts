@@ -12,8 +12,10 @@
  */
 import { recordActivity } from "@/lib/activity/store";
 import { db } from "@/lib/db";
+import { GAMES, type Game } from "@/lib/game";
 import { isLang } from "@/lib/lang";
 import type { NpcKind, NpcRowKind } from "@/lib/npc/npc";
+import { tableOf } from "@/lib/tables";
 
 import type { ContributionStatus, Submission } from "./contributions";
 import type { EnvelopeSource } from "./envelope";
@@ -85,12 +87,13 @@ export function observationMeta(
  * `by` is who answered, for the activity log: the row keeps the answer but not whose it was.
  */
 export async function setContributionNpc(
+  game: Game,
   id: number,
   npc: { npcKind: NpcRowKind; npcId: number; npcName: string },
   by: string | null,
 ): Promise<Contribution | null> {
   const { rows } = await db().query<Contribution>(
-    `update "contribution"
+    `update ${tableOf(game, "contribution")}
         set "npcKind" = case when coalesce("meta"->>'kind', '') = '' then $2 else "npcKind" end,
             "npcId" = $3, "npcName" = $4, "updatedAt" = now()
       where "id" = $1 and "source" = 'quests' and coalesce("meta"->>'npc', '') = ''
@@ -120,17 +123,17 @@ export type BookAnswer = { lineId: string } | { bookId: string; pageNumber: numb
  *
  * `by` is who answered, for the activity log, as for setContributionNpc.
  */
-export async function setContributionMatch(id: number, answer: BookAnswer, by: string | null): Promise<Contribution | null> {
+export async function setContributionMatch(game: Game, id: number, answer: BookAnswer, by: string | null): Promise<Contribution | null> {
   const lineId = answer && "lineId" in answer ? answer.lineId : null;
   const bookId = answer && "bookId" in answer ? answer.bookId : null;
   const pageNumber = answer && "pageNumber" in answer ? answer.pageNumber : null;
   const newBook = answer !== null && "newBook" in answer;
   const { rows } = await db().query<Contribution>(
-    `update "contribution"
+    `update ${tableOf(game, "contribution")}
         set "matchLineId" = $2, "matchBookId" = $3, "matchPageNumber" = $4, "matchNewBook" = $5,
             "updatedAt" = now()
       where "id" = $1 and "source" = 'readables'
-        and not exists (select 1 from "book_line" b where b."note" = any($6::text[]))
+        and not exists (select 1 from ${tableOf(game, "book_line")} b where b."note" = any($6::text[]))
       returning ${COLUMNS}`,
     [id, lineId, bookId, pageNumber, newBook, pageNotes(id)],
   );
@@ -154,12 +157,13 @@ export async function setContributionMatch(id: number, answer: BookAnswer, by: s
  * `by` is who answered, for the activity log, as for setContributionNpc.
  */
 export async function setContributionNpcKind(
+  game: Game,
   id: number,
   npcKind: NpcKind,
   by: string | null,
 ): Promise<boolean> {
   const { rows } = await db().query<Pick<Contribution, "locale" | "source">>(
-    `update "contribution" set "npcKind" = $2, "updatedAt" = now()
+    `update ${tableOf(game, "contribution")} set "npcKind" = $2, "updatedAt" = now()
      where "id" = $1 and coalesce("meta"->>'kind', '') = ''
      returning "locale", "source"`,
     [id, npcKind],
@@ -204,11 +208,12 @@ const FILL_NPC_SET = `"meta" = case when ${FILL_NPC_WHEN}
  * may run over a tunnel where a round trip per line is minutes. Returns the dedups it changed.
  */
 export async function fillContributionNpcs(
+  game: Game,
   inputs: Pick<Submission, "dedup" | "meta" | "raw">[],
 ): Promise<string[]> {
   if (inputs.length === 0) return [];
   const { rows } = await db().query<{ dedup: string }>(
-    `update "contribution"
+    `update ${tableOf(game, "contribution")}
         set ${FILL_NPC_SET}, "updatedAt" = now()
        from unnest($1::text[], $2::jsonb[], $3::text[]) as excluded ("dedup", "meta", "raw")
       where "contribution"."dedup" = excluded."dedup" and ${FILL_NPC_WHEN}
@@ -222,8 +227,8 @@ export async function fillContributionNpcs(
   return rows.map((row) => row.dedup);
 }
 
-export async function createContribution(input: Submission & Identity): Promise<void> {
-  await createContributions([input], input);
+export async function createContribution(game: Game, input: Submission & Identity): Promise<void> {
+  await createContributions(game, [input], input);
 }
 
 /**
@@ -243,12 +248,12 @@ function roundsByDedup(submissions: readonly Submission[]): Submission[][] {
 }
 
 /** A commit per line is most of what a full file costs on the droplet's disk. */
-export async function createContributions(submissions: readonly Submission[], sender: Identity): Promise<void> {
+export async function createContributions(game: Game, submissions: readonly Submission[], sender: Identity): Promise<void> {
   for (const round of roundsByDedup(submissions)) {
     // A copy from somebody signed in or named is recorded beside the count.
     await db().query(
       `with "stored" as (
-         insert into "contribution"
+         insert into ${tableOf(game, "contribution")}
            ("source", "key", "locale", "build", "text", "meta", "raw", "dedup",
             "body", "name", "email", "userId", "ip")
          select i."source", i."key", i."locale", i."build", i."text", i."meta"::jsonb, i."raw", i."dedup",
@@ -261,7 +266,7 @@ export async function createContributions(submissions: readonly Submission[], se
                "updatedAt" = now()
          returning "id"
        )
-       insert into "contribution_sender" ("contributionId", "userId", "name")
+       insert into ${tableOf(game, "contribution_sender")} ("contributionId", "userId", "name")
        select "id", $12::text, $10::text from "stored"
         where $12::text is not null or $10::text is not null`,
       [
@@ -290,6 +295,7 @@ export async function createContributions(submissions: readonly Submission[], se
  * counts on the row. Answers the rows it changed, with the text each had before.
  */
 export async function rewriteWaitingTexts(
+  game: Game,
   texts: readonly { id: number; text: string; dedup?: string }[],
 ): Promise<(Pick<Contribution, "id" | "source" | "locale" | "text"> & { previous: string | null })[]> {
   if (texts.length === 0) return [];
@@ -301,11 +307,11 @@ export async function rewriteWaitingTexts(
     return dedup;
   });
   const { rows } = await db().query<Pick<Contribution, "id" | "source" | "locale" | "text"> & { previous: string | null }>(
-    `with "old" as (select "id", "text" from "contribution" where "id" = any($1::int[]) for update)
-     update "contribution" c
+    `with "old" as (select "id", "text" from ${tableOf(game, "contribution")} where "id" = any($1::int[]) for update)
+     update ${tableOf(game, "contribution")} c
         set "text" = v."text", "updatedAt" = now(),
             "dedup" = case when v."dedup" is not null
-                            and not exists (select 1 from "contribution" o where o."dedup" = v."dedup")
+                            and not exists (select 1 from ${tableOf(game, "contribution")} o where o."dedup" = v."dedup")
                            then v."dedup" else c."dedup" end
        from unnest($1::int[], $2::text[], $3::text[]) as v ("id", "text", "dedup"), "old"
       where c."id" = v."id" and "old"."id" = c."id" and c."status" = 'new' and c."text" is distinct from v."text"
@@ -317,16 +323,17 @@ export async function rewriteWaitingTexts(
 
 /** Signed-in senders appear under their account's name. Never an email. */
 export async function contributionSenders(
+  game: Game,
   id: number,
 ): Promise<{ senders: { name: string; count: number }[]; anonymous: number } | null> {
   const { rows: found } = await db().query<{ count: number }>(
-    `select "count" from "contribution" where "id" = $1`,
+    `select "count" from ${tableOf(game, "contribution")} where "id" = $1`,
     [id],
   );
   if (found.length === 0) return null;
   const { rows } = await db().query<{ name: string; count: number }>(
     `select coalesce(u."name", s."name", 'deleted account') as "name", count(*)::int as "count"
-       from "contribution_sender" s
+       from ${tableOf(game, "contribution_sender")} s
        left join "user" u on u."id" = s."userId"
       where s."contributionId" = $1
       group by s."userId", coalesce(u."name", s."name", 'deleted account')
@@ -353,7 +360,11 @@ export async function countRecentContributions(ip: string, withinMs: number): Pr
 }
 
 /** The column is one of two literals, never the caller's string. */
-async function countRecentHits(column: `"ip"` | `"installId"`, value: string, withinMs: number): Promise<number> {
+async function countRecentHits(
+  column: `"ip"` | `"installId"`,
+  value: string,
+  withinMs: number,
+): Promise<number> {
   const { rows } = await db().query<{ count: string }>(
     `select count(*)::text as count
        from "contribution_hit"
@@ -381,13 +392,14 @@ function orderBy(sort: ContributionSort): string {
  * the language it is shown in, since accepting one writes that language's text.
  */
 export async function listContributions(
+  game: Game,
   status: ContributionStatus | "all",
   locale?: string,
   sort: ContributionSort = DEFAULT_SORT,
   source?: EnvelopeSource,
 ): Promise<Contribution[]> {
   const { rows } = await db().query<Contribution>(
-    `select ${COLUMNS} from "contribution"
+    `select ${COLUMNS} from ${tableOf(game, "contribution")}
       where ($1 = 'all' or "status" = $1) and ($2::text is null or "locale" = $2)
         and ($3::text is null or "source" = $3)
       order by ${orderBy(sort)}`,
@@ -397,12 +409,13 @@ export async function listContributions(
 }
 
 export async function setContributionStatus(
+  game: Game,
   id: number,
   status: ContributionStatus,
   userId: string,
 ): Promise<Contribution | null> {
   const { rows } = await db().query<Contribution>(
-    `update "contribution"
+    `update ${tableOf(game, "contribution")}
         set "status" = $2, "resolvedBy" = $3, "updatedAt" = now()
       where "id" = $1
       returning ${COLUMNS}`,
@@ -411,9 +424,9 @@ export async function setContributionStatus(
   return rows[0] ?? null;
 }
 
-export async function acceptedContributions(): Promise<Contribution[]> {
+export async function acceptedContributions(game: Game): Promise<Contribution[]> {
   const { rows } = await db().query<Contribution>(
-    `select ${COLUMNS} from "contribution"
+    `select ${COLUMNS} from ${tableOf(game, "contribution")}
       where "status" = 'accepted'
       order by "source", "key"`,
   );
@@ -421,9 +434,9 @@ export async function acceptedContributions(): Promise<Contribution[]> {
 }
 
 /** The readables rows among `ids`, whole. */
-export async function readablesContributions(ids: readonly number[]): Promise<Contribution[]> {
+export async function readablesContributions(game: Game, ids: readonly number[]): Promise<Contribution[]> {
   const { rows } = await db().query<Contribution>(
-    `select ${COLUMNS} from "contribution" where "id" = any($1::int[]) and "source" = 'readables'`,
+    `select ${COLUMNS} from ${tableOf(game, "contribution")} where "id" = any($1::int[]) and "source" = 'readables'`,
     [ids],
   );
   return rows;
@@ -435,29 +448,28 @@ export async function readablesContributions(ids: readonly number[]): Promise<Co
  * may edit that language.
  */
 /** The row a submission was stored as (createContribution's upsert), or null before it is. */
-export async function contributionByDedup(dedup: string): Promise<{ id: number; status: ContributionStatus } | null> {
+export async function contributionByDedup(game: Game, dedup: string): Promise<{ id: number; status: ContributionStatus } | null> {
   const { rows } = await db().query<{ id: number; status: ContributionStatus }>(
-    `select "id", "status" from "contribution" where "dedup" = $1`,
+    `select "id", "status" from ${tableOf(game, "contribution")} where "dedup" = $1`,
     [dedup],
   );
   return rows[0] ?? null;
 }
 
-export async function contributionLocale(id: number): Promise<string | null> {
-  const { rows } = await db().query<{ locale: string }>(
-    `select "locale" from "contribution" where "id" = $1`,
-    [id],
-  );
-  return rows[0]?.locale ?? null;
-}
+export type ContributionPlace = { game: Game; locale: string };
 
-/** contributionLocale for many ids in one query. An id that is not there is left out. */
-export async function contributionLocales(ids: readonly number[]): Promise<Map<number, string>> {
-  const { rows } = await db().query<{ id: number; locale: string }>(
-    `select "id", "locale" from "contribution" where "id" = any($1::int[])`,
+/** Each of `ids`' game and locale. An id is in one game only, and one that is in none is left out. */
+export async function contributionPlaces(ids: readonly number[]): Promise<Map<number, ContributionPlace>> {
+  const { rows } = await db().query<ContributionPlace & { id: number }>(
+    GAMES.map((game) => `select '${game}' as "game", "id", "locale" from ${tableOf(game, "contribution")} where "id" = any($1::int[])`)
+      .join(" union all "),
     [ids],
   );
-  return new Map(rows.map((row) => [row.id, row.locale]));
+  return new Map(rows.map(({ id, ...place }) => [id, place]));
+}
+
+export async function contributionPlace(id: number): Promise<ContributionPlace | null> {
+  return (await contributionPlaces([id])).get(id) ?? null;
 }
 
 /** The longest reason a reject may carry (migration 0117's check). */
@@ -471,6 +483,7 @@ export const COPIES_PER_LINE = 50;
  * class or race token are looked up: the copies settle nothing else.
  */
 export async function readerCopiesOf(
+  game: Game,
   rows: readonly Pick<Contribution, "id" | "source" | "key" | "locale" | "text">[],
 ): Promise<Map<number, { id: number; raw: string }[]>> {
   const asked = rows.filter((row) => row.text && /\$[CcRr]/.test(row.text));
@@ -480,7 +493,7 @@ export async function readerCopiesOf(
     `select "id", "source", "key", "locale", "raw"
        from (select c."id", c."source", c."key", c."locale", c."raw",
                     row_number() over (partition by c."source", c."key", c."locale" order by c."id" desc) as "rank"
-               from "contribution" c
+               from ${tableOf(game, "contribution")} c
                join (select distinct * from unnest($1::text[], $2::text[], $3::text[]) as k ("source", "key", "locale")) k
                  on c."source" = k."source" and c."key" = k."key" and c."locale" = k."locale") ranked
       where "rank" <= $4`,

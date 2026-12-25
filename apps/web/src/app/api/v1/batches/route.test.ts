@@ -6,6 +6,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/lib/db";
+import { DEFAULT_GAME } from "@/lib/game";
 import { keepLanguage } from "@/lib/quests/keep-language";
 import { asSystem } from "@/lib/teams/testing";
 
@@ -38,8 +39,8 @@ const token = (userId: string, access: "read" | "write" = "write", lang: "koKR" 
 
 beforeEach(async () => {
   lostText.clear();
-  f = await createFixtures();
-  other = await createFixtures();
+  f = await createFixtures(DEFAULT_GAME);
+  other = await createFixtures(DEFAULT_GAME);
   return async () => {
     await f.remove();
     await other.remove();

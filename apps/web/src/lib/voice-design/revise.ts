@@ -15,10 +15,11 @@ import { found } from "./design";
 import { evidenceTable } from "./evidence";
 import { reviseVoice, type HistoryVersion, type ReviseInput, type Revision, type SiblingNote } from "./gemini";
 import { isRevisable } from "./groups";
+import { targetName } from "./judging";
 import { measureAudio } from "./measure";
-import { archetypeOf, corpusLine, liveTake } from "./sources";
+import { archetypeOf, corpusLine, lineTake } from "./sources";
 import { listDesigns, readAnalysis, readDesign } from "./store";
-import { heldSampleMarks, type Analysis, type Design, type Measures } from "./types";
+import { heldSampleMarks, heldSamples, type Analysis, type Design, type Measures } from "./types";
 
 export type ReviseDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
@@ -26,7 +27,7 @@ export type ReviseDeps = {
   reference: (slot: string, lang: Lang) => Promise<Buffer | null>;
   audio: (sha256: string, lang: Lang) => Promise<Buffer | null>;
   line: (lang: Lang, lineId: string) => Promise<CorpusLine | null>;
-  live: (line: CorpusLine, lang: Lang) => Promise<Buffer | null>;
+  live: (line: CorpusLine, lang: Lang, version?: number) => Promise<Buffer | null>;
   measure: typeof measureAudio;
   analysis: (lang: Lang, id: string) => Promise<Analysis | null>;
   revise: typeof reviseVoice;
@@ -38,7 +39,7 @@ const LIVE: ReviseDeps = {
   reference: gameClip,
   audio: readDesignAudio,
   line: corpusLine,
-  live: liveTake,
+  live: lineTake,
   measure: measureAudio,
   analysis: readAnalysis,
   revise: reviseVoice,
@@ -86,25 +87,39 @@ export async function reviseDesign(
       409,
     );
   }
-  // The line a reviewer marked off is the one worth hearing; else the first.
+  // A take the reviewer compared against is the voice they want, so its line is the one to hear;
+  // else the line they marked off; else the first.
+  // A line voiced since the verdict may be another line in the same place, whose take N is unrelated.
+  const held = heldSamples(last, design);
+  const picked = last?.observations.findLast((seen) => typeof seen.against === "number" && seen.position !== undefined && held.has(seen.position));
   const marks = heldSampleMarks(last, design);
-  const chosen = design.samples.find((sample) => marks[`sample:${sample.position}`] === "off") ?? design.samples[0];
+  const chosen =
+    design.samples.find((sample) => sample.position === picked?.position) ??
+    design.samples.find((sample) => marks[`sample:${sample.position}`] === "off") ??
+    design.samples[0];
+  // The reference text has no line to hear, so only an earlier take of a line is picked.
+  const take = typeof picked?.against === "number" ? picked.against : undefined;
 
   const [reference, sample, live, designs, archetype] = await Promise.all([
     deps.reference(design.slot, input.lang),
     deps.audio(chosen.sha256, input.lang),
     // A line gone from the corpus or never voiced still has its take in the version to hear.
-    deps.line(input.lang, chosen.lineId).then((line) => (line ? deps.live(line, input.lang) : null)),
+    deps.line(input.lang, chosen.lineId).then((line) => (line ? deps.live(line, input.lang, take) : null)),
     deps.all(input.lang),
     archetypeOf(design, input.lang, deps.analysis),
   ]);
-  if (!reference) throw new DesignError(`${design.slot} has no reference clip on the site to compare with`, 409);
   if (!sample) throw new DesignError(`v${design.version}'s sample line is missing from the archive`, 409);
+  // Revising toward the live take instead would undo what the reviewer compared against.
+  if (take !== undefined && !live) throw new DesignError(`take ${take} of ${chosen.lineId} is not in the archive`, 409);
 
   const label = `v${design.version}`;
-  const measured = await deps.measure(live ? [reference, live, sample] : [reference, sample]);
+  // A slot without a game clip is still revised: the notes carry the accent and persona.
+  const sent = [reference, live, sample];
+  const clips = sent.filter((clip): clip is Buffer => clip !== null);
+  const measured = await deps.measure(clips);
+  const [ofReference, ofLive, ofSample] = sent.map((clip, i) => (clip && measured ? (measured[sent.slice(0, i).filter(Boolean).length] ?? null) : null));
   const numbers = measured
-    ? evidenceTable({ reference: measured[0], live: live ? measured[1] : null, sample: measured.at(-1) ?? null, label })
+    ? evidenceTable({ reference: ofReference, live: ofLive, sample: ofSample, label, ...(take === undefined ? {} : { target: targetName(take) }) })
     : "";
 
   const revision = await deps.revise({
@@ -118,6 +133,7 @@ export async function reviseDesign(
     prompt: design.prompt,
     previewText: design.previewText,
     line: chosen.text,
+    take,
     numbers,
     reference,
     live,

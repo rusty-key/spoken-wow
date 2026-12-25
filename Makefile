@@ -23,7 +23,7 @@ LUA ?= $(shell command -v luajit || command -v lua5.1)
         package-spoken package-spoken-all release-spoken release-spoken-dry \
         release-spoken-all release-spoken-all-dry \
         descriptions descriptions-check descriptions-published \
-        character-models dungeons bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
+        character-models dungeons npc-sounds bosses-extract bosses-export bosses-check bosses-sync bosses-check-synced \
         bosses-cameras bosses-nudges \
         bosses-pull-live bosses-sounds bosses-lookup bosses-validate-audio bosses-package-audio \
         bosses-full-release bosses-upload-dry bosses-upload bosses-icon \
@@ -58,6 +58,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/pack_updates_test.lua
 	@$(LUA) tests/lua/text_packs_test.lua
 	@$(LUA) tests/lua/voice_notice_test.lua
+	@$(LUA) tests/lua/slow_reload_test.lua
 	@$(LUA) tests/lua/content_packs_test.lua
 	@$(LUA) tests/lua/interface_packs_test.lua
 	@$(LUA) tests/lua/interface_strings_test.lua
@@ -116,7 +117,10 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/snap_test.lua
 	@$(LUA) tests/lua/player_dialogueui_style_test.lua
 	@$(LUA) tests/lua/minimal_window_test.lua
+	@$(LUA) tests/lua/caption_lead_test.lua
+	@$(LUA) tests/lua/playback_control_test.lua
 	@$(LUA) tests/lua/narrators_test.lua
+	@$(LUA) tests/lua/option_offer_test.lua
 	@$(LUA) tests/lua/ellesmere_look_test.lua
 	@$(LUA) tests/lua/text_only_test.lua
 	@$(LUA) tests/lua/places_aliases_test.lua
@@ -132,6 +136,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/quests_pack_text_test.lua
 	@$(LUA) tests/lua/quest_npc_silence_test.lua
 	@$(LUA) tests/lua/quest_greeting_first_test.lua
+	@$(LUA) tests/lua/quest_barks_test.lua
 	@$(LUA) tests/lua/data_modules_test.lua
 	@$(LUA) tests/lua/quests_language_test.lua
 	@$(LUA) tests/lua/quest_voice_files_test.lua
@@ -215,7 +220,7 @@ contribute-fixtures:
 
 test: test-player ## Everything: the site, the Node and Python pipelines, the addons
 	@pnpm -r test
-	@node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/maintainers/*.test.mjs scripts/db/*.test.mjs pipelines/lib/*.test.mjs
+	@node --test scripts/lib/*.test.mjs scripts/audio/*.test.mjs scripts/maintainers/*.test.mjs scripts/db/*.test.mjs pipelines/lib/*.test.mjs deploy/web/bin/*.test.mjs
 	@[ -x pipelines/quests/.venv/bin/python ] || { \
 	  echo "No venv at pipelines/quests/.venv -- see the comment above 'test' in the Makefile"; \
 	  exit 1; }
@@ -265,6 +270,11 @@ descriptions-published: ## Record the current descriptions as pasted into the si
 # that file, then the exporters that read it.
 dungeons: ## Rebuild addons/Spoken/Data/Dungeons.lua from pipelines/lib/dungeons.json and the client's Map table
 	@node pipelines/lib/dungeons.mjs
+
+# The game clips a pack mutes when it voices greetings, farewells and pissed lines. A file missing
+# from the list plays the game's voice beside ours, so run it when the Forever pin moves.
+npc-sounds: ## Rebuild pipelines/quests/voice/npc-sounds.json from the client's NPC voice tables
+	@node pipelines/lib/npc-sounds.mjs
 
 # The bosses of those dungeons and raids, from the client's DungeonEncounter table, for the bosses'
 # tab. It writes the boss tables, not Spoken_Bosses/Data/Bosses.lua: run bosses-export after it.
@@ -388,11 +398,12 @@ audio-release: ## Publish the built sound packs as GitHub releases (needs gh; SE
 # ONLY_PRESENT=1 publishes just the folders dist/ holds, for a build of one section and language;
 # without it a missing folder stops the run, so a partial build cannot pass for a full one.
 # ALLOW_REMOVALS=1 lets a pack lose more files than publish.mjs accepts unasked.
+# AUTO_NOTES=1 gives each pack release notes that list its changes.
 manager-publish-dry: ## Show what the manager channel would get from dist/ (ONLY_PRESENT=1: only what is built)
 	@node scripts/manager/cli.mjs publish --dry-run $(if $(ONLY_PRESENT),--present) $(if $(ALLOW_REMOVALS),--allow-removals)
 
 manager-publish: ## Publish dist/'s manager packs to the manager channel (ONLY_PRESENT=1: only what is built)
-	@node scripts/manager/cli.mjs publish $(if $(ONLY_PRESENT),--present) $(if $(ALLOW_REMOVALS),--allow-removals)
+	@node scripts/manager/cli.mjs publish $(if $(ONLY_PRESENT),--present) $(if $(ALLOW_REMOVALS),--allow-removals) $(if $(AUTO_NOTES),--auto-notes)
 
 manager-release: ## One section and language onto the manager channel, with no clips here (SECTION=, LOCALE=, TEAM=, DRY_RUN=1)
 	@node scripts/manager/release.mjs $(SECTION) $(or $(LOCALE),enUS) $(if $(TEAM),--team=$(TEAM)) $(if $(DRY_RUN),--dry-run) $(if $(ALLOW_REMOVALS),--allow-removals)

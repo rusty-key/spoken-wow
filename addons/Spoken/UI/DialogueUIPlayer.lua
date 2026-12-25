@@ -375,7 +375,7 @@ function Skin:Initialize()
     self.controls:SetHeight(1)
     self.pauseButton = Actions.PauseButton(self.controls, function() return self:HasClip() end,
         function() self:UpdateControls() end)
-    -- Shown by ConfigureActions, for a line kept as pieces.
+    -- Hidden until a line kept as pieces is shown: on any other it would only stop.
     self.pauseButton:Hide()
     local play = Actions.StopButton(self.controls, function() return self:HasClip() end,
         function() self:UpdateControls() end)

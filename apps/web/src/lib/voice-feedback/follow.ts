@@ -24,6 +24,8 @@ const HOUR_MS = 60 * 60 * 1000;
 /** Confirmations one IP can have sent in an hour: a person needs one or two, a script would send thousands. */
 export const CONFIRMS_PER_IP_HOUR = 5;
 const DAY_MS = 24 * HOUR_MS;
+/** Evening in Europe, morning in the Americas. */
+const DIGEST_HOUR_UTC = 17;
 
 const normal = (email: string) => email.trim().toLowerCase();
 
@@ -165,42 +167,78 @@ export async function queueNotices(client: PoolClient, showingId: number): Promi
   );
 }
 
+export function digestAfter(time: Date): Date {
+  const at = new Date(time);
+  at.setUTCHours(DIGEST_HOUR_UTC, 0, 0, 0);
+  if (at <= time) at.setTime(at.getTime() + DAY_MS);
+  return at;
+}
+
+type Send = (to: string, voices: ChangedVoice[]) => Promise<boolean>;
+
 /**
- * One email per address with notices waiting, at most once a day: a maintainer showing five
- * voices in an afternoon sends one email, not five. Returns how many were sent.
+ * One email a day per address, so a maintainer showing five voices sends one email, not five. A
+ * notice queued after the day's send time waits for the next one. Returns how many were sent.
  */
-export async function sendDue(now: Date, send: (to: string, voices: ChangedVoice[]) => Promise<boolean>): Promise<number> {
-  const rows = await queryIn<{ email: string; lang: string; slot: string; showingId: string }>(
+export function sendDue(now: Date, send: Send): Promise<number> {
+  return sendQueued(new Date(digestAfter(now).getTime() - DAY_MS), now, send);
+}
+
+/** The site admin's Send now: everything waiting, without waiting for the day's send time. */
+export function sendNow(now: Date, send: Send): Promise<number> {
+  return sendQueued(now, now, send);
+}
+
+/** A notice `n` not yet mailed and queued by `before`, for an address still subscribed. */
+const waiting = (before: string) =>
+  `n."sentAt" is null and n."createdAt" <= ${before} and n."email" not in (select "email" from "voice_follow_optout")`;
+
+/** Addresses Send now would mail. */
+export async function waitingAddresses(): Promise<number> {
+  const [row] = await queryIn<{ n: number }>(
     ALL_TEAMS,
-    `select n."email", s."lang", s."slot", n."showingId"
-       from "voice_follow_notice" n join "voice_design_showing" s on s."id" = n."showingId"
-      where n."sentAt" is null
-        and n."email" not in (select "email" from "voice_follow_optout")
-        and not exists (select 1 from "voice_follow_notice" p where p."email" = n."email" and p."sentAt" > $1)
-      order by n."email", s."lang", s."slot"`,
-    [new Date(now.getTime() - DAY_MS)],
+    `select count(distinct "email")::int as "n" from "voice_follow_notice" n where ${waiting("now()")}`,
   );
-  const byEmail = new Map<string, { voices: ChangedVoice[]; showings: number[] }>();
-  for (const row of rows) {
-    const entry = byEmail.get(row.email) ?? { voices: [], showings: [] };
-    if (!entry.voices.some((v) => v.lang === row.lang && v.slot === row.slot)) entry.voices.push({ lang: row.lang, slot: row.slot });
-    entry.showings.push(Number(row.showingId));
-    byEmail.set(row.email, entry);
-  }
+  return row.n;
+}
+
+async function sendQueued(before: Date, now: Date, send: Send): Promise<number> {
+  const emails = await queryIn<{ email: string }>(
+    ALL_TEAMS,
+    `select distinct n."email" from "voice_follow_notice" n where ${waiting("$1")} order by n."email"`,
+    [before],
+  );
   let sent = 0;
-  for (const [email, { voices, showings }] of byEmail) {
-    // Not marked when the provider refuses, so the next round tries again.
-    if (!(await send(email, voices))) continue;
-    await system((client) =>
-      client.query(`update "voice_follow_notice" set "sentAt" = $3 where "email" = $1 and "showingId" = any($2::bigint[])`, [
+  for (const { email } of emails) {
+    // Send now and the daily round can run at once in different workers: the lock lets only one
+    // mail an address, and marking after the send keeps a crash mid-send from losing the email.
+    const delivered = await system(async (client) => {
+      await client.query(`select pg_advisory_xact_lock(hashtext('voice_follow_send:' || $1))`, [email]);
+      const { rows } = await client.query<{ lang: string; slot: string; showingId: string }>(
+        `select s."lang", s."slot", n."showingId"
+           from "voice_follow_notice" n join "voice_design_showing" s on s."id" = n."showingId"
+          where n."email" = $1 and ${waiting("$2")}
+          order by s."lang", s."slot"`,
+        [email, before],
+      );
+      if (rows.length === 0) return false;
+      const voices: ChangedVoice[] = [];
+      for (const row of rows) {
+        if (!voices.some((v) => v.lang === row.lang && v.slot === row.slot)) voices.push({ lang: row.lang, slot: row.slot });
+      }
+      // Not marked when the provider refuses, so the next round tries again.
+      if (!(await send(email, voices))) return false;
+      await client.query(`update "voice_follow_notice" set "sentAt" = $3 where "email" = $1 and "showingId" = any($2::bigint[])`, [
         email,
-        showings,
+        rows.map((row) => Number(row.showingId)),
         now,
-      ]),
-    );
-    sent += 1;
+      ]);
+      return true;
+    });
+    if (delivered) sent += 1;
   }
   return sent;
 }
 
 export const listenUrl = (lang: Lang) => `${SITE}${localeHref(lang, "/listen")}`;
+export const offerUrl = (lang: Lang) => `${SITE}${localeHref(lang, "/listen/offer")}`;

@@ -27,7 +27,7 @@ import {
   type BookCorpusPage,
   type BookMatchResult,
 } from "@/lib/contributions/book-match";
-import { buildFilterOf, buildOptions, clientFilterOf, clientOf, matchesBuild, matchesClient } from "@/lib/contributions/client";
+import { buildFilterOf, buildOptions, clientOf, gameClientFilter, matchesBuild, matchesClient } from "@/lib/contributions/client";
 import { corpusLookup } from "@/lib/contributions/existing";
 import { tabOf } from "@/lib/contributions/known";
 import { isStatus, type ContributionStatus } from "@/lib/contributions/contributions";
@@ -49,10 +49,13 @@ import {
   type ContributionSort,
   type Bucket,
   type StageFilter,
+  minSentOf,
   isShow,
   type Show,
 } from "@/lib/contributions/query";
 import { listedWithPending } from "@/lib/contributions/pending";
+import { parseEnvelope } from "@/lib/contributions/envelope";
+import { classQuestOf } from "@/lib/contributions/reader";
 import { judgeReaderWords } from "@/lib/contributions/reader-copies";
 import { observationMeta, readerCopiesOf, type Contribution } from "@/lib/contributions/store";
 import {
@@ -66,12 +69,14 @@ import {
 } from "@/lib/contributions/triage";
 import { observedFrom, resolveNpc } from "@/lib/npc/resolve";
 import { getResolutions, getResolutionsById, resolutionKey, type NpcRowKind } from "@/lib/npc/store";
+import type { Game } from "@/lib/game";
 import { BASE_LANG, isClientLang, isLang, langName, localeHref, type Lang } from "@/lib/lang";
 import type { Roster } from "@/lib/voices/roster";
 import { loadRoster } from "@/lib/voices/roster-store";
 import { can, isAdmin } from "@/lib/permissions";
 import { linesByPath } from "@/lib/places/catalogue";
 import { countObservedNames, hasObservedNames } from "@/lib/names/observed";
+import { gameOf } from "@/lib/teams/store";
 
 export const metadata: Metadata = { title: "Contributions · Spoken" };
 
@@ -86,12 +91,13 @@ export const dynamic = "force-dynamic";
  * missing, so the table can tell "not checked" apart from "checked and the corpus has nothing".
  */
 async function existingTextFor(
+  game: Game,
   contributions: Contribution[],
   bookMatches: Map<number, BookMatchResult>,
 ): Promise<Record<number, string>> {
   const found: Record<number, string> = {};
   // One catalogue read for every places row, not one per row.
-  const places = contributions.some((row) => row.source === "places") ? await linesByPath() : null;
+  const places = contributions.some((row) => row.source === "places") ? await linesByPath(game) : null;
 
   await Promise.all(
     contributions.map(async (row) => {
@@ -116,7 +122,7 @@ async function existingTextFor(
 }
 
 /** What each readables row is by its words, owner or title, and a way to name a page or book in the row's language. */
-async function bookMatchesFor(contributions: Contribution[]) {
+async function bookMatchesFor(game: Game, contributions: Contribution[]) {
   const readables = contributions.filter((row) => row.source === "readables");
   if (readables.length === 0) {
     return {
@@ -126,7 +132,7 @@ async function bookMatchesFor(contributions: Contribution[]) {
       englishOf: (_match: BookMatchResult | undefined): string | null => null,
     };
   }
-  const corpus = await loadBookCorpus();
+  const corpus = await loadBookCorpus(game);
   const matches = new Map(readables.map((row) => [row.id, matchBook(row, corpus)]));
   const byLine = new Map(corpus.pages.map((p) => [p.lineId, p]));
   const firstOf = new Map<string, BookCorpusPage>();
@@ -162,7 +168,11 @@ async function bookMatchesFor(contributions: Contribution[]) {
  * `roster` must be the language of every row: a row of another team's would be offered this
  * team's flavors.
  */
-async function npcFor(contributions: Contribution[], roster: Roster): Promise<Record<number, NpcSummary>> {
+async function npcFor(
+  game: Game,
+  contributions: Contribution[],
+  roster: Roster,
+): Promise<Record<number, NpcSummary>> {
   const found: Record<number, NpcSummary> = {};
 
   // build and a moderator-chosen kind are columns of their own on a stored contribution, not
@@ -181,7 +191,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
   for (const { observed: o } of observed) {
     if (o.npcKind !== null && o.npcId !== null) keys.push({ npcKind: o.npcKind, npcId: o.npcId });
   }
-  const resolutions = await getResolutions(keys);
+  const resolutions = await getResolutions(game, keys);
 
   // A kind-less envelope (no `kind`, only ever true of the addon's oldest submissions -- see
   // observedFrom) still names an id, and that id may resolve unambiguously even without a kind:
@@ -192,7 +202,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
       .filter(({ observed: o }) => o.npcKind === null && o.npcId !== null)
       .map(({ observed: o }) => o.npcId as number),
   )];
-  const idOnly = await getResolutionsById(idOnlyIds);
+  const idOnly = await getResolutionsById(game, idOnlyIds);
 
   // An NPC the batch read found nothing for is still resolvable, not merely displayable: an
   // envelope this old predates resolveNpc being called at intake at all (the three real rows
@@ -213,7 +223,7 @@ async function npcFor(contributions: Contribution[], roster: Roster): Promise<Re
   // rather than letting it reject this whole render -- one unresolved row must never 500 the
   // entire queue for every collaborator, the same principle the intake route already follows
   // for the same call.
-  const newlyResolved = await resolveMissing(toResolve, (entry) => resolveNpc(entry.observed, entry.lang));
+  const newlyResolved = await resolveMissing(toResolve, (entry) => resolveNpc(game, entry.observed, entry.lang));
   for (const [key, resolution] of newlyResolved) {
     resolutions.set(key, resolution);
   }
@@ -261,6 +271,7 @@ export default async function Page({
     client?: string;
     build?: string;
     stage?: string;
+    sent?: string;
     sort?: string;
     dir?: string;
     page?: string;
@@ -313,6 +324,7 @@ export default async function Page({
     client: rawClient,
     build: rawBuild,
     stage: rawStage,
+    sent: rawSent,
     sort: rawSort,
     dir: rawDir,
     page: rawPage,
@@ -330,10 +342,13 @@ export default async function Page({
 
   // Which game the text came from, read off `build` (lib/contributions/client.ts). Defaults to
   // Era and Forever: every other client is the low-effort bin, shown only on request.
-  const client: ClientFilter = clientFilterOf(rawClient);
+  const game = await gameOf(lang);
+  const client: ClientFilter = gameClientFilter(game, rawClient);
 
   // Which quest panel the text was read off -- accept, progress or complete -- or gossip.
   const stage: StageFilter = source === "quests" ? stagesOf(rawStage) : [];
+
+  const minSent = minSentOf(rawSent);
 
   // Readables and places name no NPC or quest, so their search is always over the text.
   const q = typeof rawQ === "string" ? rawQ.trim() : "";
@@ -349,15 +364,25 @@ export default async function Page({
     loadRoster(lang),
     hasObservedNames(lang) ? countObservedNames(lang) : undefined,
   ]);
-  const contributions = listed.filter((row, index) => tabOf(row.status, states[index]) === "contributions");
-  // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
-  const npcs = await npcFor(contributions, roster);
+  const contributions = listed.filter(
+    (row, index) => tabOf(row.status, states[index]) === "contributions" && row.count >= (minSent ?? 0),
+  );
+  const canAnswerNpc = isAdmin(session.user.role);
 
   const build = buildFilterOf(rawBuild);
   // Lines the corpus has, sent back with other words: a group of their own on the same page.
   const anyBuildCorrections =
-    source === "quests" || source === "readables" ? await correctionRowsFor({ listed, states, source, client, stage, q, searchIn }) : [];
+    source === "quests" || source === "readables" ? await correctionRowsFor(game, { listed, states, source, client, stage, minSent, q, searchIn }) : [];
   const corrections = anyBuildCorrections.filter((row) => matchesBuild(row.client, build));
+  // Only the admin can answer a correction's speaker, so only their page reads it.
+  const questCorrections = canAnswerNpc && show !== "lines" ? corrections.filter((row) => row.quest) : [];
+  const questCorrectionIds = new Set(questCorrections.map((row) => row.id));
+  // Every row's NPC, not just this page's: the buckets read it, and it is one query for the lot.
+  const npcs = await npcFor(
+    game,
+    [...contributions, ...listed.filter((row) => questCorrectionIds.has(row.id))],
+    roster,
+  );
   const anyBuild = contributions
     .filter((row) => matchesClient(clientOf(row.build).family, client))
     .filter((row) => matchesStage(questFor(row), stage))
@@ -371,7 +396,7 @@ export default async function Page({
   const filtered = anyBuild.filter((row) => matchesBuild(clientOf(row.build), build));
 
   // Counted after the other filters, so each tab's count matches what it shows.
-  const hasSpeaker = await momentHasSpeaker(filtered);
+  const hasSpeaker = await momentHasSpeaker(game, filtered);
   const bucketCounts: Record<Bucket, number> = { ready: 0, blocked: 0 };
   const matching = filtered.filter((row) => {
     const own = bucketOf({ ...row, quest: questFor(row), hasSpeaker: hasSpeaker.has(row.id) }, npcs[row.id] ?? null, roster);
@@ -380,14 +405,14 @@ export default async function Page({
   });
 
   // Every matching row's, not just this page's: "Keep all" leaves out the ones the matcher can't place.
-  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(matching);
+  const { matches: bookMatches, describe, candidatesOf, englishOf: bookEnglish } = await bookMatchesFor(game, matching);
 
   /** The English line each row translates, and what the review checks find against it. */
   async function checksFor(rows: Contribution[], places?: Record<number, string>): Promise<Map<number, Checked>> {
     const [questEnglish, placeEnglish, copies] = await Promise.all([
-      englishFor(rows),
-      places ?? (source === "places" ? existingTextFor(rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
-      readerCopiesOf(rows),
+      englishFor(game, rows),
+      places ?? (source === "places" ? existingTextFor(game, rows, bookMatches) : Promise.resolve({} as Record<number, string>)),
+      readerCopiesOf(game, rows),
     ]);
     const englishOf = (row: Contribution): string | null =>
       row.source === "quests"
@@ -398,7 +423,10 @@ export default async function Page({
     return new Map(
       rows.map((row) => {
         const readers = judgeReaderWords(row, copies.get(row.id) ?? []);
-        return [row.id, { ...checkLine({ text: row.text, english: englishOf(row), locale: row.locale, readers }), english: englishOf(row) }];
+        const envelope = parseEnvelope(row.raw);
+        const classQuest = envelope.ok ? classQuestOf(envelope.value) : null;
+        const english = englishOf(row);
+        return [row.id, { ...checkLine({ text: row.text, english, locale: row.locale, readers, classQuest }), english }];
       }),
     );
   }
@@ -427,7 +455,7 @@ export default async function Page({
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const page = Math.min(pageOf(rawPage), pages);
   const shown = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const [existing, linedIds] = await Promise.all([existingTextFor(shown, bookMatches), linesInExplorer(shown)]);
+  const [existing, linedIds] = await Promise.all([existingTextFor(game, shown, bookMatches), linesInExplorer(game, shown)]);
   if (!reviewing) checks = await checksFor(shown, source === "places" ? existing : undefined);
   // Every language's books, for placing a row in one -- only when this page shows a readables row.
   const books = shown.some((row) => row.source === "readables")
@@ -483,6 +511,7 @@ export default async function Page({
         <ContributionsTabs lang={lang} section={source} pending={pending} names={names} />
       </div>
         <ContributionTable
+          game={game}
           // Showing only corrections leaves the lines out; their count stays on the switch.
           initial={show === "corrections" ? [] : rows}
           // Every row the filters match, on any page, as just its id, status and whether a bulk
@@ -513,6 +542,7 @@ export default async function Page({
           builds={builds}
           source={source}
           stage={stage}
+          minSent={minSent}
           sort={sort}
           q={q}
           searchIn={searchIn}
@@ -522,7 +552,7 @@ export default async function Page({
           // What api/contributions/npc asks, so the speaker controls are offered only to
           // somebody it will answer. Who an NPC is decides its voice in every language, so it
           // is the global admin's alone; everyone else sees where it stands.
-          canAnswerNpc={isAdmin(session.user.role)}
+          canAnswerNpc={canAnswerNpc}
           corrections={
             show !== "lines" && (source === "quests" || source === "readables") && corrections.length > 0 ? (
               <Panel
@@ -536,7 +566,15 @@ export default async function Page({
                 }
               >
                 <div>
-                  <CorrectionTable source={source} initial={corrections} />
+                  <CorrectionTable
+                    source={source}
+                    initial={corrections}
+                    speakers={
+                      questCorrections.length > 0
+                        ? { roster: roster.data, npcs: Object.fromEntries(questCorrections.flatMap(({ id }) => (npcs[id] ? [[id, npcs[id]]] : []))) }
+                        : undefined
+                    }
+                  />
                 </div>
               </Panel>
             ) : null
