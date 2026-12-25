@@ -46,7 +46,7 @@ import type { CorpusLine } from "@/lib/corpus";
 import { DEFAULT_GAME, type Game } from "@/lib/game";
 import { isGeneratable, mintBookId, mintPageId } from "@/lib/readables/tools";
 import { branchesOnPlayerGender, speakPlayerTokens } from "@/lib/player-words";
-import { corpus } from "@/lib/quests/catalogue";
+import { corpus, isCorpusEmpty } from "@/lib/quests/catalogue";
 import { forgetIgnores, writeIgnore } from "@/lib/quests/ignores";
 import {
   addToMoment,
@@ -213,6 +213,16 @@ function indexOf(lines: readonly CorpusLine[], roster: Roster): CorpusIndex {
   return index;
 }
 
+/** The game's English lines; none for a game whose first text is still to be accepted. */
+async function englishLines(game: Game): Promise<CorpusLine[]> {
+  try {
+    return (await corpus(BASE_LANG, game)).lines;
+  } catch (error) {
+    if (isCorpusEmpty(error)) return [];
+    throw error;
+  }
+}
+
 async function speakerFor(
   game: Game,
   contribution: Contribution,
@@ -267,7 +277,7 @@ async function prepareLine(
     return { ok: false, reason: "malformed", message: "contribution has no text to voice" };
   }
 
-  const lines = corpusLines ?? (await corpus(BASE_LANG, game)).lines;
+  const lines = corpusLines ?? await englishLines(game);
 
   // By id, or by text: 1,644 of the corpus's gossip lines carry trailing whitespace in
   // `originalText` that normaliseText (already applied to contribution.text at intake,
@@ -431,7 +441,7 @@ async function questsInExplorer(game: Game, candidates: readonly Contribution[])
   const [moments, resolutions, lines] = await Promise.all([
     momentsInExplorer(game, unwritten),
     gossip.length ? resolutionsFor(game, gossip) : undefined,
-    gossip.length ? corpus(BASE_LANG, game).then((c) => c.lines) : [],
+    gossip.length ? englishLines(game) : [],
   ]);
   for (const id of moments) found.add(id);
   for (const contribution of unwritten) {
@@ -1300,7 +1310,7 @@ export async function resolveContributions(
   reason?: string | null,
   // A keep or drop for many rows lands only on rows still waiting; reopening many takes any row.
 ): Promise<Map<number, ResolveOutcome | Error>> {
-  const corpusLines = status === "accepted" ? (await corpus(BASE_LANG, game)).lines : undefined;
+  const corpusLines = status === "accepted" ? await englishLines(game) : undefined;
   const outcomes = new Map<number, ResolveOutcome | Error>();
   let next = 0;
   const worker = async () => {
