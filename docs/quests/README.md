@@ -125,7 +125,7 @@ its NPCs. `npc_bark` holds one versioned line per game clip per type, `n:{gameFi
 by `voice_for` of its type, its file `barks/n{gameFile}-{voice}`. A bark belongs to a type, not to
 an NPC, so it has no speakers.
 
-An NPC's barks follow its type, as its quest lines do (migration 0162). `npc_bark_pair` lists the
+An NPC's barks follow its type, as its quest lines do (migration 0172). `npc_bark_pair` lists the
 types each set wants: the one the set is read by (the game's, or else the type most of its
 creatures have, as for a named NPC's own set), and each type its creatures have besides. Changing
 an NPC's type anywhere, on `/npcs` or by an import, makes the database write barks of the new type

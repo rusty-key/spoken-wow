@@ -22,6 +22,7 @@ with "typed" as (
     from "npc_bark_creature" c
     join "npc" n on n."npcKind" = 'creature' and n."npcId" = c."npcId"
     join "gender" g on g."race" = n."race" and g."gender" = n."gender"
+    join "npc_bark_set" s on s."setId" = c."setId"
 ), "regular" as (
   select s."setId", s."race", s."gender", s."flavor", false as "derived"
     from "npc_bark_set" s join "gender" g on g."race" = s."race" and g."gender" = s."gender"
@@ -60,7 +61,9 @@ begin
    where not exists (select 1 from "npc_bark" b
                       where b."gameFile" = f."gameFile" and b."race" = p."race" and b."gender" = p."gender"
                         and b."flavor" is not distinct from p."flavor" and b."lang" = c."lang")
-   order by f."gameFile", p."race", p."gender", p."flavor", f."rank";
+   order by f."gameFile", p."race", p."gender", p."flavor", f."rank"
+  -- Two transactions typing two NPCs at once can both want one bark.
+  on conflict do nothing;
   get diagnostics written = row_count;
   return written;
 end $$;

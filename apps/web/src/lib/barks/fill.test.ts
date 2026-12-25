@@ -1,7 +1,8 @@
 /**
- * Against a real Postgres: the barks each voice set wants follow its NPCs' types (migration 0162),
+ * Against a real Postgres: the barks each voice set wants follow its NPCs' types (migration 0172),
  * written by the database whatever changes a type. Negative ids, removed after.
  */
+import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { asSystem } from "@/lib/teams/testing";
@@ -18,6 +19,10 @@ async function npc(npcId: number, race: string, gender: string, flavor: string |
     `insert into "npc" ("npcKind", "npcId", "race", "gender", "flavor", "provenance")
      values ('creature', $1, $2, $3, $4, 'display')`,
     [npcId, race, gender, flavor]);
+}
+
+async function npcFlavor(npcId: number, flavor: string) {
+  await asSystem.query(`update "npc" set "flavor" = $2 where "npcKind" = 'creature' and "npcId" = $1`, [npcId, flavor]);
 }
 
 async function types(gameFile: number): Promise<string[]> {
@@ -71,6 +76,27 @@ describe("npc_bark_fill", () => {
     await asSystem.query(`update "npc" set "flavor" = 'shady' where "npcKind" = 'creature' and "npcId" = $1`, [VARIMATHRAS]);
     expect(await types(GREETING)).toEqual(["orc-female-shady", "orc-female-standard"]);
     expect(await types(FAREWELL)).toEqual(["orc-female-shady", "orc-female-standard"]);
+  });
+
+  it("lets two NPCs be given one new type at the same time", async () => {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2, options: "-c spoken.team=*" });
+    const [first, second] = [await pool.connect(), await pool.connect()];
+    const retype = `update "npc" set "flavor" = 'official' where "npcKind" = 'creature' and "npcId" = $1`;
+    try {
+      await first.query("begin");
+      await first.query(retype, [VARIMATHRAS]);
+      const waiting = second.query(retype, [INNKEEPER]).then(() => "written", (error: Error) => error.message);
+      // Long enough for the second to reach the first's uncommitted bark.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await first.query("commit");
+      expect(await waiting).toBe("written");
+    } finally {
+      first.release();
+      second.release();
+      await pool.end();
+      await npcFlavor(INNKEEPER, "standard");
+      await npcFlavor(VARIMATHRAS, "shady");
+    }
   });
 
   it("lists only the types a set still wants", async () => {
