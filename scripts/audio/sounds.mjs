@@ -59,7 +59,7 @@ import { writePieceLengths } from "../../pipelines/lib/pieces.mjs";
 import { packTimes } from "../../pipelines/lib/word-times.mjs";
 import { archiveOf, encodesOf, sourceOf } from "../lib/archives.mjs";
 import { pointerText } from "../lib/clip-pointer.mjs";
-import { packVariants, variantFile } from "../lib/infill.mjs";
+import { DECIDED_VARIANTS_SQL, packVariants, variantFile } from "../lib/infill.mjs";
 import { archiveBase, eachParallel, fetchRetrying } from "../lib/download.mjs";
 import { cachedOgg, haveEncoders } from "../lib/ogg.mjs";
 import { recordedDir } from "./acted.mjs";
@@ -201,14 +201,11 @@ function bossesShipped() {
                                where not b."retired"`));
   return (stem) => files.has(stem);
 }
-// The lines cut around their race and class words, by take file. The newest decision on a variant
-// stands, so one reported or being made again ships until someone decides.
+// The lines cut around their race and class words, by take file. A variant reported or
+// being made again ships until someone decides.
 function infilled() {
   if (section !== "quests" || !pieces || psql(`select to_regclass('infill_encoding') is not null`)[0] !== "t") return new Map();
   const rows = psql(`
-    with "standing" as (
-      select distinct on ("planId", "phrase", "race", "class") * from "infill_variant" where "decidedAt" is not null
-       order by "planId", "phrase", "race", "class", "decidedAt" desc, "id" desc)
     select json_build_object('file', p."file", 'sha256', p."sha256", 'joined', p."joined",
              'shas', c."encodedSha256s", 'bytes', c."bytes", 'lengths', c."lengthsSec",
              'inTeamBucket', bool_or(${inTeamBucket("encodings", `any(c."encodedSha256s" || e."encodedSha256")`)}::boolean),
@@ -217,7 +214,7 @@ function infilled() {
                  'race', v."race", 'class', v."class", 'spans', v."spans",
                  'sha', e."encodedSha256", 'bytes', e."bytes", 'length', e."lengthSec") order by v."phrase", v."id")
                filter (where e."id" is not null))
-      from "standing" v
+      from (${DECIDED_VARIANTS_SQL}) v
       join "infill_plan" p on p."id" = v."planId" and p."lang" = :'lang' and p."teamId" = ${releaseTeamSql(`:'lang'`)}
       left join "infill_pieces" c on c."planId" = p."id" and c."profile" = :'profile'
       left join "infill_encoding" e on e."variantId" = v."id" and e."profile" = :'profile'
@@ -370,11 +367,10 @@ async function writeEncodingPointers(pointed) {
   }
   if (gone.size) console.warn(`  ${gone.size} live takes left out: their team deleted the Ogg from its bucket, e.g. ${[...gone][0]}`);
   // A team-kept piece its team deleted ships its line whole, as it was before it was cut.
-  const whole = new Set();
   await eachParallel(pointed.filter((take) => take.teamPieces && !gone.has(take.file)), async (take) => {
     for (const { sha } of [...(take.pieces ?? []), ...(take.variants ?? [])]) {
       const res = await fetchRetrying(`${archiveBase(process.env.SPOKEN_ARCHIVE_URL)}encodings/${sha}`, (u) => fetch(u, { method: "HEAD" }));
-      if (res.status === 404) return void whole.add(take.file);
+      if (res.status === 404) return void (take.pieces = take.variants = null);
       if (!res.ok) unreachable.push(`${take.file}: HTTP ${res.status}`);
     }
   });
@@ -383,12 +379,12 @@ async function writeEncodingPointers(pointed) {
     process.exit(1);
   }
   const shipped = pointed.filter((take) => !gone.has(take.file));
-  const cut = shipped.filter((take) => take.pieces && !whole.has(take.file));
-  const varied = shipped.filter((take) => take.variants && !whole.has(take.file));
+  const cut = shipped.filter((take) => take.pieces);
+  const varied = shipped.filter((take) => take.variants);
   let done = 0;
   await eachParallel(shipped, async (take) => {
     const { stem, encodedSha256, bytes } = take;
-    if (take.pieces && !whole.has(take.file)) {
+    if (take.pieces) {
       await mkdir(join(paths.out, stem), { recursive: true });
       for (const [i, piece] of take.pieces.entries()) {
         const name = `${String(i + 1).padStart(2, "0")}.ogg`;
@@ -397,7 +393,7 @@ async function writeEncodingPointers(pointed) {
     } else {
       await writeFile(join(paths.out, `${stem}.ogg`), pointerText(encodedSha256, bytes, "encodings"));
     }
-    if (take.variants && !whole.has(take.file)) {
+    if (take.variants) {
       await mkdir(join(paths.out, stem), { recursive: true });
       for (const variant of take.variants) {
         await writeFile(join(paths.out, stem, `${variantFile(variant.piece, variant)}.ogg`), pointerText(variant.sha, variant.bytes, "encodings"));

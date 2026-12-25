@@ -13,6 +13,7 @@ import { queryAs, readAs, asTeamOf } from "@/lib/teams/store";
 import { PROFILE } from "@/lib/takes/encode";
 import { fishCost } from "@/lib/voices/fish";
 
+import { DECIDED_VARIANTS_SQL } from "../../../../../scripts/lib/infill.mjs";
 import type { Shipped } from "./encode";
 import type { Phrase } from "./phrases";
 import { readersFor, type Side } from "./readers";
@@ -38,16 +39,8 @@ const NEWEST = `select distinct on ("planId", "phrase", "race", "class") "planId
     from "infill_variant"
    order by "planId", "phrase", "race", "class", ("state" in ('waiting', 'making', 'made')) desc, "decidedAt" desc nulls last, "id" desc`;
 
-/**
- * Each phrase and reader's newest decision, which is what a pack ships: an attempt still open or
- * unheard changes nothing. The build reads the same (scripts/audio/sounds.mjs).
- */
-const DECIDED = `select distinct on ("planId", "phrase", "race", "class") *
-    from "infill_variant" where "decidedAt" is not null
-   order by "planId", "phrase", "race", "class", "decidedAt" desc, "id" desc`;
-
 /** Approved variants, with their team's profile, that are not encoded in it yet. */
-const UNENCODED = `(${DECIDED}) v
+const UNENCODED = `(${DECIDED_VARIANTS_SQL}) v
   join ${LIVE_PLAN} on p."id" = v."planId"
   join "team" m on m."id" = p."teamId"
  cross join lateral (select coalesce(m."packProfile", '${PROFILE}') as "profile") f
@@ -123,12 +116,23 @@ export async function runStatus(): Promise<InfillRun | null> {
     `select "state", "problem", "creditAtStart"::float8 as "creditAtStart", jsonb_array_length("files") as "lines" from "infill_run"`,
   );
   if (!run) return null;
-  const [plans, standing] = await Promise.all([
+  const [plans, standing, [{ baseBytes }], unencoded] = await Promise.all([
     livePlans(),
     readAs<Wanted & { state: InfillVariant["state"]; flag: string | null }>(
       BASE_LANG,
       `select n."planId"::text as "planId", n."phrase", n."race", n."class", n."state", n."flag" from (${NEWEST}) n
         where n."planId" in (select p."id" from ${LIVE_PLAN})`,
+    ),
+    readAs<{ baseBytes: number }>(
+      BASE_LANG,
+      `select coalesce(sum(e."bytes"), 0)::float8 as "baseBytes" from "take" t
+         join lateral (select "bytes" from "take_encoding" where "source" = t."source" and "sha256" = t."sha256" order by "id" desc limit 1) e on true
+        where t."source" = 'quests' and t."lang" = $1 and t."isCurrent"`,
+      [BASE_LANG],
+    ),
+    readAs<{ file: string; reason: string | null; count: number }>(
+      BASE_LANG,
+      `select p."file", p."encodeError" as "reason", count(*)::int as "count" from ${UNENCODED} group by p."id" order by p."file"`,
     ),
   ]);
   const have = new Map(standing.map((row) => [wantedKey(row), row]));
@@ -149,17 +153,6 @@ export async function runStatus(): Promise<InfillRun | null> {
       costUsd += fishCost(INFILL_MODEL, sent * placeholders.length) ?? 0;
     }
   }
-  const unencoded = await readAs<{ file: string; reason: string | null; count: number }>(
-    BASE_LANG,
-    `select p."file", p."encodeError" as "reason", count(*)::int as "count" from ${UNENCODED} group by p."id" order by p."file"`,
-  );
-  const [{ baseBytes }] = await readAs<{ baseBytes: number }>(
-    BASE_LANG,
-    `select coalesce(sum(e."bytes"), 0)::float8 as "baseBytes" from "take" t
-       join lateral (select "bytes" from "take_encoding" where "source" = t."source" and "sha256" = t."sha256" order by "id" desc limit 1) e on true
-      where t."source" = 'quests' and t."lang" = $1 and t."isCurrent"`,
-    [BASE_LANG],
-  );
   return {
     ...run, counts, total, missing, costUsd, addedBytes,
     growth: baseBytes > 0 ? addedBytes / baseBytes : null,
@@ -171,7 +164,7 @@ export async function runStatus(): Promise<InfillRun | null> {
 }
 
 /** How many lines the trial says, spread over every voice by the files' hashes. */
-export const TRIAL_LINES = 20;
+const TRIAL_LINES = 20;
 
 /** Queues every variant with no attempt standing, on `userId`'s key. A rejected one stands. Returns how many. */
 export async function startRun(userId: string, trial: boolean, credit: number | null): Promise<number> {

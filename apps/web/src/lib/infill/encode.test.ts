@@ -8,7 +8,7 @@ import type { Phrase } from "./phrases";
 
 vi.mock("server-only", () => ({}));
 
-const { encodePieces, encodeVariant } = await import("./encode");
+const { encodePieces, encodeVariant, withTake } = await import("./encode");
 
 const tools = (() => {
   try {
@@ -31,11 +31,11 @@ const levelOf = async (ogg: Buffer) => {
 it.skipIf(!tools)("cuts a take around its phrase and keeps the pieces its pack already has", async () => {
   const master = await encodeMp3(tone(3000, 3000, 3000, 3000));
   const kept = (encodedSha256: string, lengthSec: number) => ({ encodedSha256, bytes: 1, lengthSec });
-  const [first, before, phrase] = await encodePieces(master, [1.004, 2], [kept("one", 1), kept("two", 3.05)], LEVEL);
+  const [first, before, phrase] = await withTake(master, LEVEL, (take) => encodePieces(take, [1.004, 2], [kept("one", 1), kept("two", 3.05)]));
   expect(first).toEqual(kept("one", 1));
   expect(before).toMatchObject({ lengthSec: expect.closeTo(0.996, 2) });
   expect(phrase).toMatchObject({ lengthSec: expect.closeTo(2.05, 1) });
-  expect(await encodePieces(master, [], [], LEVEL)).toEqual([]);
+  expect(await withTake(master, LEVEL, (take) => encodePieces(take, [], []))).toEqual([]);
 });
 
 it.skipIf(!tools)("cuts a variant's phrase out at the take's own volume", async () => {
@@ -43,9 +43,9 @@ it.skipIf(!tools)("cuts a variant's phrase out at the take's own volume", async 
   const master = await encodeMp3(tone(6000, 6000, 1500, 6000));
   const phrase = { piece: 1, start: 2, end: 3, kinds: ["race"], placeholders: [0], window: { start: 1, end: 3, from: 0, to: 4 } } satisfies Phrase;
   const patched = await encodeFlac(tone(6000, 1500, 1500));
-  const variant = await encodeVariant(master, patched, phrase, 2, LEVEL);
+  const variant = await withTake(master, LEVEL, (take) => encodeVariant(take, patched, phrase, 2));
   expect(variant.lengthSec).toBeCloseTo(2, 2);
-  const [, base] = await encodePieces(master, [2, 3], [], LEVEL);
+  const [, base] = await withTake(master, LEVEL, (take) => encodePieces(take, [2, 3], []));
   if (!("data" in base)) throw new Error("the phrase was not encoded");
   const louder = (await levelOf(variant.data)) / (await levelOf(base.data));
   expect(louder).toBeGreaterThan(0.8);

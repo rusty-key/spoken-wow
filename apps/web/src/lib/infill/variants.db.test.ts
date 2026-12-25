@@ -151,7 +151,7 @@ it("tries a take that could not be prepared again, without a restart", async () 
   await until("ready");
   await variants.approveAll(user.id);
   encode.mockRejectedValueOnce(new Error("The bucket is down."));
-  const worker = startInfillWorker(() => true, { measure, make, budget, encode, apiKeyFor: async () => "key", idleMs: 20, retryMs: 50 });
+  const worker = startInfillWorker(() => true, { measure, make, budget, encode, apiKeyFor: async () => "key", idleMs: 20, retryMs: 50, restMs: 0 });
   try {
     await vi.waitFor(async () => expect(await variants.runStatus()).toMatchObject({ encoding: 0, stuck: [] }), { timeout: 5000 });
   } finally {

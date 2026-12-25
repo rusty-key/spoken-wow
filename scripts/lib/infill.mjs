@@ -39,3 +39,11 @@ export function packVariants(joined, variants) {
   }
   return [joined.map((piece) => piece + 1).join("\t"), ...[...phrases].flatMap(([phrase, said]) => [phrase, ...said])].join("\n");
 }
+
+/**
+ * Each phrase and reader's newest decision: what the site encodes, and what a pack ships. An attempt
+ * still open or unheard changes nothing.
+ */
+export const DECIDED_VARIANTS_SQL = `select distinct on ("planId", "phrase", "race", "class") *
+    from "infill_variant" where "decidedAt" is not null
+   order by "planId", "phrase", "race", "class", "decidedAt" desc, "id" desc`;
