@@ -3,7 +3,7 @@ import os
 
 import pytest
 
-from tts_cli.corpus_db import _add_npc_types, _import_npcs, _import_types, answered_models, with_answered_voices
+from tts_cli.corpus_db import _add_npc_types, _import_npcs, _import_types, _reword_bark, answered_models, with_answered_voices
 
 NPC_ID = 987_654_321
 
@@ -199,3 +199,14 @@ def test_a_creature_with_an_answer_keeps_it_over_its_display(cur):
     seed(cur, NPC_ID, "official", "client")
     assert _add_npc_types(cur, ORC_DISPLAY) == 0
     assert answer(cur, NPC_ID) == ("human", "male", "official", "client", False)
+
+
+def test_a_changed_transcript_goes_above_versions_later_than_the_current(cur):
+    for version, current in ((1, True), (2, False)):
+        cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "kind", "version",
+                                               "isCurrent", "origin", "text")
+                       values (%s, 'orc', 'female', 'greeting', %s, %s, 'extracted', 'Hail.')""",
+                    (NPC_ID, version, current))
+    _reword_bark(cur, NPC_ID, "orc", "female", None, "greeting", "Hail!")
+    cur.execute('select "version", "isCurrent", "text" from "npc_bark" where "gameFile" = %s order by 1', (NPC_ID,))
+    assert cur.fetchall() == [(1, False, "Hail."), (2, False, "Hail."), (3, True, "Hail!")]

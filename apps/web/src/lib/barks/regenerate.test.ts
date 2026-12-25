@@ -45,7 +45,11 @@ function speaker(voices: Record<string, string>, said: string[] = []): Speaker {
   };
 }
 
+// A set of the type plays the clip, or no catalogue would list the bark.
 async function bark(flavor: string | null, text: string) {
+  await asSystem.query(
+    `insert into "npc_bark_set" values ($1, 'orc', 'female', $2, array[$3::int], '{}', '{}')`,
+    [FILE - (flavor ? 1 : 2), flavor, FILE]);
   await asSystem.query(
     `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
                              "isCurrent", "origin", "text")
@@ -61,6 +65,7 @@ async function voiceOf(flavor: string | null): Promise<string | null> {
 afterEach(async () => {
   await asSystem.query(`delete from "take" where "lineId" like $1`, [`n:${FILE}:%`]);
   await asSystem.query(`delete from "npc_bark" where "gameFile" = $1`, [FILE]);
+  await asSystem.query(`delete from "npc_bark_set" where "setId" in ($1, $2)`, [FILE - 1, FILE - 2]);
 });
 
 describe("regenerateLine on a bark", () => {

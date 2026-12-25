@@ -1,5 +1,6 @@
 // Every NPC type's current reading of the game's greeting, farewell and pissed clips. A bark belongs
-// to a type, not to an NPC, so it has no speakers; the voice is the acting team's for the type.
+// to a type, not to an NPC, so it has no speakers; the voice is the acting team's for the type. A
+// type no NPC of a set has any more keeps its rows, unlisted.
 
 import "server-only";
 
@@ -54,14 +55,15 @@ export async function barkCatalogue(lang: Lang, gameFile?: number): Promise<Bark
   const rows = await readAs<BarkRow>(
     lang,
     `with "played" as (
-       select s."setId", s."race", s."gender", s."flavor", f."gameFile"
-         from "npc_bark_set" s, unnest(s."greeting" || s."farewell" || s."pissed") as f("gameFile")
-        where s."race" is not null)
+       select p."setId", p."race", p."gender", p."flavor", f."gameFile"
+         from "npc_bark_pair" p
+         join "npc_bark_set" s on s."setId" = p."setId",
+              unnest(s."greeting" || s."farewell" || s."pissed") as f("gameFile"))
      select b."gameFile", b."race", b."gender", b."flavor", b."kind", b."text", b."version",
             "voice_for"(b."race", b."gender", b."flavor") as "voice",
-            coalesce(array_agg(distinct p."setId") filter (where p."setId" is not null), '{}') as "sets"
+            array_agg(distinct p."setId") as "sets"
        from "npc_bark" b
-       left join "played" p on p."gameFile" = b."gameFile" and p."race" = b."race"
+       join "played" p on p."gameFile" = b."gameFile" and p."race" = b."race"
         and p."gender" = b."gender" and p."flavor" is not distinct from b."flavor"
       where b."lang" = $1 and b."isCurrent" and ($2::int is null or b."gameFile" = $2)
       group by b."id"

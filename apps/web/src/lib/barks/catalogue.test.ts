@@ -14,7 +14,7 @@ const FILE = -Math.floor(1e6 + Math.random() * 1e9);
 
 afterEach(async () => {
   await asSystem.query(`delete from "npc_bark" where "gameFile" between $1 and $1 + 10`, [FILE]);
-  await asSystem.query(`delete from "npc_bark_set" where "setId" = $1`, [FILE]);
+  await asSystem.query(`delete from "npc_bark_set" where "setId" between $1 and $1 + 10`, [FILE]);
 });
 
 describe("entryOf", () => {
@@ -75,6 +75,9 @@ describe("a Retail team", () => {
 describe("planCatalogue on barks", () => {
   it("queues a voiced bark at its file and drops an id nobody knows", async () => {
     const { planCatalogue } = await import("@/lib/generation/batch-plan");
+    await asSystem.query(
+      `insert into "npc_bark_set" values ($1, 'orc', 'female', 'standard', array[$1::int], '{}', '{}')`,
+      [FILE + 2]);
     await asSystem.query(
       `insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "kind", "lang", "version",
                                "isCurrent", "origin", "text")

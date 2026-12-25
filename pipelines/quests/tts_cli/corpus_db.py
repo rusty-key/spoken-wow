@@ -1321,13 +1321,29 @@ def export_gossip_text(out_dir, aliases_path, verbose=True):
         print(f"wrote Aliases.lua: {len(aliases)} stems with aliases")
 
 
+def _reword_bark(cur, game_file, race, gender, flavor, kind, text) -> None:
+    """`text` as the bark's current version, extracted."""
+    key = (game_file, race, gender, flavor, LANG)
+    same = """"gameFile" = %s and "race" = %s and "gender" = %s
+              and "flavor" is not distinct from %s and "lang" = %s"""
+    # Not the current version plus one: a version restored on the site has later ones above it.
+    cur.execute(f'select max("version") + 1 from "npc_bark" where {same}', key)
+    version = cur.fetchone()[0]
+    cur.execute(f'update "npc_bark" set "isCurrent" = false where {same} and "isCurrent"', key)
+    cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "flavor", "lang", "kind",
+                     "version", "isCurrent", "origin", "text")
+                   values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s)""",
+                (*key, kind, version, text))
+
+
 def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
-    """The game's voice sets into npc_bark_set, and a bark per clip per voiced type into npc_bark.
-    Rerunnable: an unchanged transcript writes nothing, a changed one becomes a new version, and an
-    edited bark is never replaced."""
+    """The game's voice sets into npc_bark_set and every clip's transcript into npc_bark_clip.
+    npc_bark_fill, run by their triggers, then writes a bark per clip for each type that wants it.
+    Rerunnable: an unchanged transcript writes nothing, a changed one becomes a
+    new version of its barks, and an edited bark is never replaced."""
     import psycopg2.extras
 
-    from tts_cli.barks import bark_rows, decide_bark, set_rows
+    from tts_cli.barks import set_rows
 
     with open(sounds_path, encoding="utf-8") as f:
         sounds = json.load(f)
@@ -1335,11 +1351,14 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
         transcripts = json.load(f)
     sets = set_rows(sounds["sets"])
     counts = {"sets": len(sets), "typed sets": sum(1 for row in sets if row["race"]),
-              "inserted": 0, "versioned": 0, "skipped": 0}
+              "clips": len(transcripts)}
 
     conn = connect()
     try:
         with conn, conn.cursor() as cur:
+            cur.execute('select count(*) from "npc_bark" where "lang" = %s', (LANG,))
+            before = cur.fetchone()[0]
+            # In one statement each, here and below: every statement runs npc_bark_fill.
             psycopg2.extras.execute_values(
                 cur, """insert into "npc_bark_set" ("setId", "race", "gender", "flavor",
                           "greeting", "farewell", "pissed") values %s
@@ -1348,43 +1367,24 @@ def import_barks(sounds_path, transcripts_path, verbose=True) -> dict:
                           "flavor" = excluded."flavor", "greeting" = excluded."greeting",
                           "farewell" = excluded."farewell", "pissed" = excluded."pissed" """,
                 [(row["setId"], row["race"], row["gender"], row["flavor"], row["greeting"],
-                  row["farewell"], row["pissed"]) for row in sets])
-
-            types = sorted({(row["race"], row["gender"], row["flavor"]) for row in sets
-                            if row["race"]}, key=str)
-            voiced = {}
-            for type_ in types:
-                cur.execute('select "voice_for"(%s, %s, %s) is not null', type_)
-                voiced[type_] = cur.fetchone()[0]
-            barks = bark_rows(sets, transcripts, lambda *type_: voiced[type_])
-
-            cur.execute("""select "gameFile", "race", "gender", "flavor", "origin", "text",
-                                  "isCurrent", "version"
-                             from "npc_bark" where "lang" = %s""", (LANG,))
-            current, highest = {}, {}
-            for game_file, race, gender, flavor, origin, text, is_current, version in cur:
-                key = (game_file, race, gender, flavor)
-                highest[key] = max(highest.get(key, 0), version)
-                if is_current:
-                    current[key] = {"origin": origin, "text": text}
-
-            for bark in barks:
-                key = (bark["gameFile"], bark["race"], bark["gender"], bark["flavor"])
-                action = decide_bark(current.get(key), bark["text"])
-                if action == "skip":
-                    counts["skipped"] += 1
-                    continue
-                if action == "version":
-                    cur.execute("""update "npc_bark" set "isCurrent" = false
-                                    where "gameFile" = %s and "race" = %s and "gender" = %s
-                                      and "flavor" is not distinct from %s and "lang" = %s
-                                      and "isCurrent" """, (*key, LANG))
-                cur.execute("""insert into "npc_bark" ("gameFile", "race", "gender", "flavor",
-                                 "kind", "lang", "version", "isCurrent", "origin", "text")
-                               values (%s, %s, %s, %s, %s, %s, %s, true, 'extracted', %s)""",
-                            (*key, bark["kind"], LANG, highest.get(key, 0) + 1, bark["text"]))
-                counts["inserted" if action == "insert" else "versioned"] += 1
-            counts["unvoiced types"] = sum(1 for ok in voiced.values() if not ok)
+                  row["farewell"], row["pissed"]) for row in sets], page_size=max(1, len(sets)))
+            # The clip trigger leaves a bark alone once one exists, so a changed transcript's new text
+            # is written here.
+            cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind", c."text"
+                             from "npc_bark" b join "npc_bark_clip" c using ("gameFile", "lang")
+                            where b."lang" = %s and b."isCurrent" and b."origin" = 'extracted'""", (LANG,))
+            changed = [(bark, transcripts[str(bark[0])]) for *bark, old in cur.fetchall()
+                       if transcripts.get(str(bark[0]), old) != old]
+            psycopg2.extras.execute_values(
+                cur, """insert into "npc_bark_clip" ("gameFile", "lang", "text") values %s
+                        on conflict ("gameFile", "lang") do update set "text" = excluded."text" """,
+                [(int(game_file), LANG, text) for game_file, text in sorted(transcripts.items())],
+                page_size=max(1, len(transcripts)))
+            for bark, text in changed:
+                _reword_bark(cur, *bark, text)
+            cur.execute('select count(*) from "npc_bark" where "lang" = %s', (LANG,))
+            counts["barks added"] = cur.fetchone()[0] - before - len(changed)
+            counts["versioned"] = len(changed)
     finally:
         conn.close()
     if verbose:
@@ -1417,7 +1417,7 @@ def _add_npc_types(cur, display_rows) -> int:
                   where n."race" is null and n."provenance" = 'client'
                 returning 1""",
         [("creature", row["npcId"], row["race"], row["gender"], row["flavor"], "display",
-          row["sex"]) for row in rows], fetch=True)) if rows else 0
+          row["sex"]) for row in rows], fetch=True, page_size=len(rows))) if rows else 0
 
 
 def import_npc_types(display_rows, creature_sets, verbose=True) -> int:
@@ -1433,7 +1433,7 @@ def import_npc_types(display_rows, creature_sets, verbose=True) -> int:
             cur.execute('delete from "npc_bark_creature"')
             psycopg2.extras.execute_values(
                 cur, 'insert into "npc_bark_creature" ("npcId", "setId") values %s',
-                sorted(creature_sets.items()))
+                sorted(creature_sets.items()), page_size=max(1, len(creature_sets)))
     finally:
         conn.close()
     if verbose:
@@ -1447,20 +1447,30 @@ DEFAULT_BARKS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspat
 
 
 def read_barks(cur) -> dict:
-    """English's current barks with the voice that reads each, the game's sets, every creature's
-    type, and each race-gender's default flavor for the creatures that have none."""
+    """English's current barks of every type a set wants, with the voice that reads each; the game's
+    sets, each with the type it is read by ('derived' where its creatures named it, not the game);
+    every creature's type and set; and each race-gender's default flavor for the creatures that have
+    none."""
     from tts_cli.naming import bark_type
 
-    cur.execute("""select "gameFile", "race", "gender", "flavor", "kind", "text",
-                          "voice_for"("race", "gender", "flavor")
-                     from "npc_bark" where "lang" = %s and "isCurrent"
-                    order by "race", "gender", "flavor" nulls first, "gameFile" """, (LANG,))
+    cur.execute("""select b."gameFile", b."race", b."gender", b."flavor", b."kind", b."text",
+                          "voice_for"(b."race", b."gender", b."flavor")
+                     from "npc_bark" b
+                    where b."lang" = %s and b."isCurrent"
+                      and exists (select 1 from "npc_bark_pair" p
+                                   where p."race" = b."race" and p."gender" = b."gender"
+                                     and p."flavor" is not distinct from b."flavor")
+                    order by b."race", b."gender", b."flavor" nulls first, b."gameFile" """, (LANG,))
     barks = [{"gameFile": g, "race": r, "gender": s, "flavor": f, "kind": k, "text": t, "voice": v}
              for g, r, s, f, k, t, v in cur.fetchall() if v]
-    cur.execute("""select "setId", "race", "gender", "flavor", "greeting", "farewell", "pissed"
-                     from "npc_bark_set" order by "setId" """)
+    cur.execute("""select s."setId", p."race", p."gender", p."flavor", coalesce(p."derived", false),
+                          s."greeting", s."farewell", s."pissed"
+                     from "npc_bark_set" s
+                     left join "npc_bark_pair" p on p."setId" = s."setId" and p."regular"
+                    order by s."setId" """)
     sets = [{"setId": i, "race": r, "gender": s, "flavor": f, "greeting": g, "farewell": fw,
-             "pissed": p} for i, r, s, f, g, fw, p in cur.fetchall()]
+             "pissed": p, **({"derived": True} if derived else {})}
+            for i, r, s, f, derived, g, fw, p in cur.fetchall()]
     cur.execute("""select "npcId", "race", "gender", "flavor" from "npc"
                     where "npcKind" = 'creature' and "race" is not null and "gender" is not null
                     order by "npcId" """)
@@ -1468,10 +1478,9 @@ def read_barks(cur) -> dict:
     defaults = fallback_flavors([(body_name(race, gender), flavor) for _, race, gender, flavor in npcs])
     cur.execute('select "npcId", "setId" from "npc_bark_creature" order by "npcId"')
     creature_sets = {str(npc_id): set_id for npc_id, set_id in cur.fetchall()}
-    # A creature whose own set is known plays from it, so its type is never read. A player's client
-    # answers race and gender only; such an NPC barks in its race-gender's default.
+    # A player's client answers race and gender only; such an NPC barks in its race-gender's default.
     creatures = {str(npc_id): bark_type(race, gender, flavor or defaults.get(body_name(race, gender)))
-                 for npc_id, race, gender, flavor in npcs if str(npc_id) not in creature_sets}
+                 for npc_id, race, gender, flavor in npcs}
     return {"barks": barks, "sets": sets, "creatures": creatures,
             "defaults": dict(sorted(defaults.items())), "creatureSets": creature_sets}
 
