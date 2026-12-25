@@ -93,7 +93,7 @@ Expect("...and stops it at once", world.stopped[1], 2)
 
 world.missing[INSIDE] = nil
 SU:PlaySound({ path = INSIDE }, "Master")
-Expect("in both places, the one outside plays", world.played[#world.played], OUTSIDE)
+Expect("in both places, the one in AddOns plays", world.played[#world.played], INSIDE)
 
 world.outside[OUTSIDE] = nil
 SU:PlaySound({ path = INSIDE }, "Master")
@@ -101,9 +101,10 @@ Expect("a pack kept in AddOns still plays from there", world.played[#world.playe
 
 local function PlaysOutside(folder)
     stub.ResetSound()
+    world.missing["Interface\\AddOns\\" .. folder .. "\\Sounds\\1.ogg"] = true
     world.outside["Sound\\Spoken\\" .. folder .. "\\Sounds\\1.ogg"] = true
     SU:PlaySound({ path = "Interface\\AddOns\\" .. folder .. "\\Sounds\\1.ogg" }, "Master")
-    return world.played[1]:find("^Sound") ~= nil
+    return world.played[1] ~= nil
 end
 Expect("an English pack", PlaysOutside("SpokenPlacesAudio"), true)
 Expect("a team's pack", PlaysOutside("SpokenBossesAudio_enUS_astro-ogvo"), true)

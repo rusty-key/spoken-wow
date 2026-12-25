@@ -2,7 +2,7 @@
 // change to it must leave both as they were or both new.
 import fs from 'node:fs'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import yauzl from 'yauzl'
 import { CHANNELS } from '../src/shared/api'
 import { productById } from '../src/shared/products'
@@ -10,7 +10,7 @@ import type { GameInstall, JobProgress } from '../src/shared/types'
 import { cleanLeftovers } from '../src/main/cleanup'
 import { zipFolder } from '../src/main/contributor-upload'
 import { applyChanges, defaultOps, installProduct, recoverInterrupted, uninstallProduct, workDir, type FsOps, type JobContext } from '../src/main/install'
-import { outsideRoot, outsideWorkDir } from '../src/main/outside'
+import { outsideRoot, outsideWorkDir, tidyOutside } from '../src/main/outside'
 import { parseIndex, parseManifest, type ChannelManifest } from '../src/main/packs-remote'
 import { loadPackState } from '../src/main/packs-state'
 import { moveVoiceFiles, syncPacks } from '../src/main/packs-sync'
@@ -154,6 +154,23 @@ describe('syncing a pack with its voice files outside AddOns', () => {
   })
 })
 
+describe('tidying up', () => {
+  it("leaves a player's own link in Sound alone", async () => {
+    for (const at of [['Sound'], ['Sound', 'Spoken']]) {
+      const game = await makeGame(tmpDir())
+      const link = path.join(game.root, ...at)
+      fs.mkdirSync(path.dirname(link), { recursive: true })
+      fs.symlinkSync(tmpDir(), link, 'junction')
+      const rmdir = vi.spyOn(fs.promises, 'rmdir')
+      await tidyOutside(game)
+      // Only Windows removes a link this way, so elsewhere the call itself is what shows the fault.
+      expect(rmdir).not.toHaveBeenCalled()
+      rmdir.mockRestore()
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true)
+    }
+  })
+})
+
 describe('moving installed packs', () => {
   const move = (game: GameInstall, data: string, on: boolean, extra: Partial<JobContext> = {}, link?: (a: string, b: string) => Promise<void>) =>
     moveVoiceFiles(game, { folders: [PACK], outside: on, ...(link ? { link } : {}) }, ctx(data, extra))
@@ -283,10 +300,22 @@ describe('the switch', () => {
 
   it('is offered from the first Spoken that finds the clips', async () => {
     const old = await setup('3.16.0')
-    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, offered: false })
+    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, offered: false, left: [] })
     expect((await old.ended(await old.svc.setAudioOutside(old.game.id, true))).phase).toBe('error')
     const now = await setup('3.17.0')
-    expect(await now.svc.audioOutside(now.game.id)).toEqual({ on: false, offered: true })
+    expect(await now.svc.audioOutside(now.game.id)).toEqual({ on: false, offered: true, left: [] })
+  })
+
+  it('names a pack another addon manager installed, which moves once the manager installs it', async () => {
+    const { game, svc, ended } = await setup('3.17.0')
+    write(path.join(game.addOnsPath, PACK, TOC), toc(PACK, '1.0.0'))
+    write(path.join(game.addOnsPath, PACK, 'Sounds', '1', '01.ogg'), 'theirs')
+    expect((await ended(await svc.setAudioOutside(game.id, true))).phase).toBe('done')
+    expect(outside(game)).toEqual({})
+    expect((await svc.audioOutside(game.id)).left).toEqual([PACK])
+    expect((await ended(svc.install(game.id, product.id))).phase).toBe('done')
+    expect(outside(game)).toEqual(CLIPS)
+    expect((await svc.audioOutside(game.id)).left).toEqual([])
   })
 
   it.skipIf(process.platform === 'win32')('is not offered for a linked AddOns folder', async () => {

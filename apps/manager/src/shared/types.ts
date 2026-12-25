@@ -290,6 +290,8 @@ export interface AudioOutside {
   on: boolean
   /** Whether the switch is shown: Spoken there must know the place, and the AddOns folder must be the game's own. */
   offered: boolean
+  /** With it on, the pack folders whose sound files are still in AddOns: only packs the manager installed move. */
+  left: string[]
 }
 
 /** The product id of the job that moves them. */

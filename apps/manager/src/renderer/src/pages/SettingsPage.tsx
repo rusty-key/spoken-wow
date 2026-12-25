@@ -173,6 +173,7 @@ function AudioOutsideSwitch({ gameId }: { gameId: string }): ReactNode {
   return (
     <div className="switches">
       <Switch checked={now.on} disabled={busy} onChange={change} label={S.settings.audioOutside} text={busy ? `${jobLabel(job)}…` : S.settings.audioOutsideText} />
+      {now.left.length > 0 && !busy && <p className="muted">{S.settings.audioOutsideLeft(now.left.join(', '))}</p>}
       {failed && !busy && (
         <p className="text-error" role="alert">
           {failed}

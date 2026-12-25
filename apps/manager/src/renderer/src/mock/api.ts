@@ -540,7 +540,7 @@ export function createMockApi(): ManagerApi {
       running.get(jobId)?.cancel()
     },
     async audioOutside(gameId) {
-      return { on: audioOutside.has(gameId), offered: !!installs[gameId]?.spoken }
+      return { on: audioOutside.has(gameId), offered: !!installs[gameId]?.spoken, left: [] }
     },
     async setAudioOutside(gameId, on) {
       const job: JobProgress = { jobId: `job-${++seq}`, gameId, productId: VOICE_FILES, action: 'move', phase: 'installing', received: 0, total: 0, bytesPerSecond: 0 }

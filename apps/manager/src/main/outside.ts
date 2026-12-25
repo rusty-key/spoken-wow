@@ -43,12 +43,33 @@ export async function outsideFolders(game: GameInstall, folders: string[]): Prom
   return there
 }
 
-/** Removes the working folders outside AddOns once they are empty, which is all rmdir takes. */
+/**
+ * Removes the working folders outside AddOns once they are empty, which is all rmdir takes. Except on Windows, where it
+ * takes a junction whatever that leads to, so a player's own link there is left alone.
+ */
 export async function tidyOutside(game: GameInstall): Promise<void> {
   const work = outsideWorkDir(game)
+  for (const p of [soundDir(game), outsideRoot(game), work]) if (await isLinked(p)) return
   for (const dir of [path.join(work, 'staging'), path.join(work, 'blobs'), work, outsideRoot(game)]) {
     await fs.promises.rmdir(dir).catch(() => undefined)
   }
+}
+
+async function hasAudio(dir: string): Promise<boolean> {
+  const entries = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])
+  if (entries.some((e) => e.isFile() && isAudio(e.name))) return true
+  for (const e of entries) if (e.isDirectory() && (await hasAudio(path.join(dir, e.name)))) return true
+  return false
+}
+
+/** Those of `folders` whose clips are in AddOns; a developer's link is not counted, as it is never moved. */
+export async function foldersWithAudioInAddOns(game: GameInstall, folders: string[]): Promise<string[]> {
+  const out: string[] = []
+  for (const f of folders) {
+    const dir = path.join(game.addOnsPath, f)
+    if (!(await isLinked(dir)) && (await hasAudio(dir))) out.push(f)
+  }
+  return out
 }
 
 export function placeOf(game: GameInstall, packId: string, relPath: string, outside: boolean): string {

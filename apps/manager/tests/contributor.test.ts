@@ -7,6 +7,7 @@ import { cleanContributorTmp } from '../src/main/cleanup'
 import { ContributorStore, type SecretBox } from '../src/main/contributor-store'
 import { PlainError } from '../src/main/errors'
 import { languageFolders } from '../src/shared/products'
+import { outsideRoot } from '../src/main/outside'
 import { savePackState } from '../src/main/packs-state'
 import { ManagerService } from '../src/main/service'
 import { storeInput } from '../src/main/ipc'
@@ -1316,6 +1317,17 @@ describe('cleanup', () => {
 })
 
 describe('zip for an upload by hand', () => {
+  it('refuses a pack that has lost files, wherever its clips are kept', async () => {
+    const h = await signedIn()
+    configureCf(h, { [PLACES]: '11' })
+    h.install(PLACES)
+    const file = { sha256: 'x', size: 4, mtimeMs: 0 }
+    savePackState(h.game, { packId: PLACES, rev: 'r1', files: { 'sounds/a.ogg': file, 'sounds/b.ogg': file } })
+    await expect(h.svc.contributor.zipForUpload(h.game.id, 'deDE', PLACES)).rejects.toThrow(/missing from .*\(1\)/)
+    write(path.join(outsideRoot(h.game), PLACES, 'sounds', 'b.ogg'), 'clip')
+    await h.svc.contributor.zipForUpload(h.game.id, 'deDE', PLACES)
+  })
+
   it('zips a pack under the data folder with the upload page, sends nothing to CurseForge and keeps one zip per pack', async () => {
     const h = await signedIn()
     h.install(PLACES, '1.2.0')

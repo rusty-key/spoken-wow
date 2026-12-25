@@ -102,10 +102,14 @@ through. The rest of each pack stays in `AddOns`. It is off until you turn it on
   `/reload` is not enough.
 - The switch shows once the installed Spoken is 3.17.0 or newer, the first that plays from there. It
   does not show when `AddOns` or `Interface` is a link, or when two games share one `AddOns` folder.
-- Only packs from the Voice Packs page's channel move. Community packs, and an older version
-  installed from its zip, stay in `AddOns`.
+- Only packs the Manager installed from the Voice Packs page's channel move. Community packs, packs
+  another addon manager installed, and an older version installed from its zip stay in `AddOns`. The
+  switch names those of the channel's packs that stayed; Install or Repair moves them.
 - Use the Manager to update and remove these packs. Another addon manager does not know about
-  `Sound/Spoken`, and the clips there play before any it puts in `AddOns`.
+  `Sound/Spoken`: a pack it updates plays from `AddOns` again, and one it removes leaves its clips in
+  `Sound/Spoken`.
+- Do not link a second game to this `AddOns` folder while the switch is on: that game finds no clips
+  in its own `Sound` folder and stays silent. Turn the switch off first.
 
 ## Run it from source
 

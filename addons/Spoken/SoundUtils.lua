@@ -121,15 +121,15 @@ end
 -- for seconds once a few packs are installed. It does not look through Sound\.
 local PACK_FILE = "^Interface\\AddOns\\(Spoken%a-Audio[^\\]*\\.+)$"
 
---- PlaySoundFile, for a pack's file wherever it is kept. Outside AddOns is tried first: a pack kept
---- there has no audio in AddOns, and a missing file is only a refused play.
+--- PlaySoundFile, for a pack's file wherever it is kept. AddOns is tried first: a clip in both places
+--- means another addon manager has put a newer pack there, and the one outside is the old recording.
 local function PlayFile(path, channel)
-    local packFile = path:match(PACK_FILE)
+    local willPlay, handle = PlaySoundFile(path, channel)
+    local packFile = not willPlay and path:match(PACK_FILE)
     if packFile then
-        local willPlay, handle = PlaySoundFile("Sound\\Spoken\\" .. packFile, channel)
-        if willPlay then return willPlay, handle end
+        return PlaySoundFile("Sound\\Spoken\\" .. packFile, channel)
     end
-    return PlaySoundFile(path, channel)
+    return willPlay, handle
 end
 
 --- Plays the file and stops it at once, to learn whether it exists. Also false when the

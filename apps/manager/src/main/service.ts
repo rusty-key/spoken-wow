@@ -27,7 +27,7 @@ import { estimatePack, lineChanges } from './packs-plan'
 import { fetchIndex, fetchManifest, loadCachedIndex, loadCachedManifest, type ChannelIndexV2, type ChannelOptions, type ChannelPack } from './packs-remote'
 import { dropPackState, loadPackState } from './packs-state'
 import { normalizeProxy } from './proxy'
-import { outsideRoot } from './outside'
+import { foldersWithAudioInAddOns, outsideRoot } from './outside'
 import { moveVoiceFiles, syncPacks } from './packs-sync'
 import { loadLedger, resetInstallId, sendPending, type ShareLedger } from './share'
 import { getRecord, loadSettings, loadState, log, sanitizeSettings, saveSettings, updateState, type StateFile } from './state'
@@ -714,7 +714,16 @@ export class ManagerService {
   async audioOutside(gameId: string): Promise<AudioOutside> {
     const game = this.requireGame(gameId)
     const on = this.keepsAudioOutside(game)
-    return { on, offered: on || (await this.canKeepAudioOutside(game)) }
+    return {
+      on,
+      offered: on || (await this.canKeepAudioOutside(game)),
+      left: on ? await foldersWithAudioInAddOns(game, this.voiceFolders()) : []
+    }
+  }
+
+  private voiceFolders(): string[] {
+    const voices = this.productLists().all.filter((p) => p.kind === 'voices')
+    return [...new Set(voices.flatMap((p) => [...(p.folders ?? []), ...(p.legacy?.folders ?? [])]))]
   }
 
   /** Another game reading the same AddOns folder would look for the clips in its own Sound folder, and play none. */
@@ -738,8 +747,7 @@ export class ManagerService {
       action: 'move',
       run: async (ctx) => {
         if (on && !(await this.canKeepAudioOutside(game))) throw new PlainError(t('service.outsideNeedsSpoken', { need: AUDIO_OUTSIDE_SPOKEN }))
-        const installed = this.productLists().all.filter((p) => p.kind === 'voices').flatMap((p) => [...(p.folders ?? []), ...(p.legacy?.folders ?? [])])
-        const folders = [...new Set(installed)].filter((f) => fs.existsSync(path.join(game.addOnsPath, f)) && (loadPackState(game, f) || fs.existsSync(path.join(outsideRoot(game), f))))
+        const folders = this.voiceFolders().filter((f) => fs.existsSync(path.join(game.addOnsPath, f)) && (loadPackState(game, f) || fs.existsSync(path.join(outsideRoot(game), f))))
         await moveVoiceFiles(game, { folders, outside: on }, this.jobContext(ctx.jobId, ctx.signal, ctx.emit))
         updateState(this.opts.dataPath, (s) => {
           s.audioOutside = [...s.audioOutside.filter((g) => g !== game.id), ...(on ? [game.id] : [])]
