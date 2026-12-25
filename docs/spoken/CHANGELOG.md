@@ -18,6 +18,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
   Skies". *([rusty-key](https://github.com/rusty-key))*
 - **Spoken tells you when voice files may be slowing down /reload,** names the biggest voice packs and
   says what to do about them. *([rusty-key](https://github.com/rusty-key))*
+- **A book's words wait for the voice to finish reading the title** before they light up or type out.
+  *([rusty-key](https://github.com/rusty-key))*
 
 ## 3.16.0 — 2026-12-23
 

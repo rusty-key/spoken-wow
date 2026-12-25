@@ -1649,7 +1649,7 @@ local caption = {}
 ---@field totalWeight number   the words' span; the clip's length when `timed`
 ---@field progress? number     the share of the recording played, 0 to 1; nil for a clip with no length
 ---@field speaking boolean
----@field activeWord? integer  the word being read, set only while speaking
+---@field activeWord? integer  the word being read, set only while speaking; nil until the voice reaches the first word
 ---@field timed boolean        the words' times come from the clip's present.timings, not an estimate
 ---@field highlight boolean    the player's Highlight Words, false with Show Words off
 ---@field typewriter boolean   the player's Type Words Out, false with Show Words off
