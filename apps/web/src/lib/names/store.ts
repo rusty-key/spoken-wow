@@ -51,7 +51,7 @@ export async function nameHistory(kind: NameKind, entityId: string, lang: Lang):
  * Name a thing in a language. Only something with an English name can be named, which is
  * what keeps a typo in an id from becoming a row nothing will ever show.
  *
- * `anyLanguage` is a moderator's override of an NPC they are looking at: English too, and no
+ * `anyLanguage` is a rename on /npcs, of an NPC somebody is looking at: English too, and no
  * English name needed. An edited English name is one the import's trigger leaves alone.
  */
 export async function saveName(args: {

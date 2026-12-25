@@ -7,7 +7,7 @@ import {
   MARGIN_SECONDS,
   MAX_CUT_SECONDS,
   cutPoint,
-  performsTags,
+  takesLeadIn,
   withLeadIn,
 } from "./leadin";
 
@@ -21,11 +21,11 @@ function detected(gaps: [number, number][]): string {
     .join("\n");
 }
 
-describe("performsTags", () => {
+describe("takesLeadIn", () => {
   it("is eleven_v3 only", () => {
-    expect(performsTags("eleven_v3")).toBe(true);
-    expect(performsTags("eleven_flash_v2")).toBe(false);
-    expect(performsTags("eleven_multilingual_v2")).toBe(false);
+    expect(takesLeadIn("eleven_v3")).toBe(true);
+    expect(takesLeadIn("eleven_flash_v2")).toBe(false);
+    expect(takesLeadIn("eleven_multilingual_v2")).toBe(false);
   });
 });
 

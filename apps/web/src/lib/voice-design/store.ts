@@ -11,6 +11,7 @@ import { asTeamOf, readAs } from "@/lib/teams/store";
 import { isUuid } from "@/lib/uuid";
 
 import { DesignError } from "./access";
+import { sameWords } from "./directions-text";
 import { sameLines, type ReviewStatus } from "./groups";
 import type {
   Analysis,
@@ -18,6 +19,9 @@ import type {
   Design,
   DesignPreview,
   DesignSample,
+  DirectedTake,
+  DirectionTarget,
+  ReferenceSample,
   FeedbackCategory,
   FeedbackNote,
   GeminiResult,
@@ -62,7 +66,17 @@ const DESIGN_SELECT = `
     left join "user" h on h."id" = d."holderId"
     left join "user" c on c."id" = d."createdBy"`;
 
-type SampleRow = DesignSample & { designId: string; createdAt: Date };
+type SampleRow = Omit<DesignSample, "directed"> & { designId: string; kind: "sample" | "reference" | DirectedKind; clipHash: string | null; createdAt: Date };
+
+type DirectedKind = "directed" | "directed-reference";
+
+const directedTake = (row: SampleRow): DirectedTake => ({
+  sha256: row.sha256,
+  text: row.text,
+  characters: row.characters,
+  credits: row.credits,
+  voicedAt: row.createdAt.toISOString(),
+});
 type ShowingRow = {
   id: string;
   designId: string;
@@ -103,8 +117,8 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
   const [samples, reviews, showings, feedback, summaries] = await Promise.all([
     readAs<SampleRow>(
       lang,
-      `select "designId", "position", "sha256", "lineId", "text", "npcName", "characters", "credits", "createdAt"
-         from "voice_design_clip" where "designId" = any($1::uuid[]) and "kind" = 'sample'
+      `select "designId", "kind", "position", "sha256", "lineId", "text", "npcName", "characters", "credits", "clipHash", "createdAt"
+         from "voice_design_clip" where "designId" = any($1::uuid[]) and "kind" in ('sample', 'reference', 'directed', 'directed-reference')
         order by "position"`,
       [ids],
     ),
@@ -149,14 +163,31 @@ async function assemble(lang: Lang, rows: DesignRow[]): Promise<Design[]> {
   const summaryOf = new Map(summaries.map((m) => [m.designId, m]));
   return rows.map((row) => {
     const shown = showings.filter((s) => s.designId === row.id);
-    const own = samples.filter((s) => s.designId === row.id);
+    const own = samples.filter((s) => s.designId === row.id && s.kind === "sample");
+    const reference = samples.find((s) => s.designId === row.id && s.kind === "reference");
+    const directed = samples.filter((s) => s.designId === row.id && s.kind === "directed");
+    const directedReference = samples.find((s) => s.designId === row.id && s.kind === "directed-reference");
+    // A take voiced since with other words is not the one the directions were written into.
+    const directedOf = (plain: SampleRow, found: SampleRow | undefined) => (found && sameWords(found.text, plain.text) ? { directed: directedTake(found) } : {});
     const heard = shown.find((s) => s.isPublic);
     const summary = summaryOf.get(row.id);
     return {
       ...row,
       voiceDeletedAt: row.voiceDeletedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
-      samples: own.map(({ designId: _, createdAt, ...sample }) => ({ ...sample, voicedAt: createdAt.toISOString() })),
+      samples: own.map((row) => {
+        const { designId: _, kind: __, clipHash: ___, createdAt, ...sample } = row;
+        return { ...sample, voicedAt: createdAt.toISOString(), ...directedOf(row, directed.find((d) => d.position === row.position && d.lineId === row.lineId)) };
+      }),
+      ...(reference
+        ? {
+            referenceSample: {
+              ...directedTake(reference),
+              ...(reference.clipHash ? { clipHash: reference.clipHash } : {}),
+              ...directedOf(reference, directedReference),
+            },
+          }
+        : {}),
       sampledAt: own.reduce<Date | null>((newest, s) => (!newest || s.createdAt > newest ? s.createdAt : newest), null)?.toISOString() ?? null,
       reviews: reviews
         .filter((r) => r.designId === row.id)
@@ -381,7 +412,7 @@ export async function deleteUnsavedVersion(lang: Lang, id: string): Promise<void
   });
 }
 
-/** Saving again after a deletion drops the old voice's sample lines: they are not this voice. */
+/** Saving again after a deletion drops the old voice's lines: they are not this voice. */
 export async function saveVoice(
   lang: Lang,
   id: string,
@@ -389,12 +420,44 @@ export async function saveVoice(
 ): Promise<void> {
   await asTeamOf(lang, async (client) => {
     await refuseIfPublic(client, id);
-    await client.query(`delete from "voice_design_clip" where "designId" = $1 and "kind" = 'sample'`, [id]);
+    await client.query(`delete from "voice_design_clip" where "designId" = $1 and "kind" <> 'preview'`, [id]);
     await client.query(
       `update "voice_design" set "chosenPreview" = $3, "voiceId" = $4, "voiceName" = $5, "holderId" = $6,
               "voiceDeletedAt" = null, "sampleModel" = null, "sampleSettings" = null
         where "lang" = $1 and "id" = $2`,
       [lang, id, voice.chosenPreview, voice.voiceId, voice.voiceName, voice.holderId],
+    );
+  });
+}
+
+/** The reference text voiced again replaces its row; the audio stays in the archive. */
+export async function replaceReferenceSample(lang: Lang, id: string, sample: Omit<ReferenceSample, "voicedAt">): Promise<void> {
+  await asTeamOf(lang, async (client) => {
+    await client.query(
+      `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "text", "characters", "credits", "clipHash") values ($1, 'reference', 0, $2, $3, $4, $5, $6)
+       on conflict ("designId", "kind", "position") do update
+         set "sha256" = excluded."sha256", "text" = excluded."text", "characters" = excluded."characters", "credits" = excluded."credits",
+             "clipHash" = excluded."clipHash", "createdAt" = now()`,
+      [id, sample.sha256, sample.text, sample.characters, sample.credits, sample.clipHash ?? null],
+    );
+  });
+}
+
+/** The line voiced with stage directions, beside its plain take: one per line, the newest. */
+export async function replaceDirectedTake(
+  lang: Lang,
+  id: string,
+  target: DirectionTarget,
+  take: { sha256: string; lineId: string | null; text: string; characters: number; credits: number | null },
+): Promise<void> {
+  const [kind, position]: [DirectedKind, number] = target === "reference" ? ["directed-reference", 0] : ["directed", target];
+  await asTeamOf(lang, async (client) => {
+    await client.query(
+      `insert into "voice_design_clip" ("designId", "kind", "position", "sha256", "lineId", "text", "characters", "credits") values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict ("designId", "kind", "position") do update
+         set "sha256" = excluded."sha256", "lineId" = excluded."lineId", "text" = excluded."text", "characters" = excluded."characters",
+             "credits" = excluded."credits", "createdAt" = now()`,
+      [id, kind, position, take.sha256, take.lineId, take.text, take.characters, take.credits],
     );
   });
 }

@@ -19,8 +19,9 @@ local REDUX = { folder = "VoiceOverRedux", title = "VoiceOver Redux" }
 
 --- A login with the addon list and the old players the scenario describes. The saved
 --- variables are dropped unless the scenario is a second login of the same character.
-local function Login(addons, loadedPlayers, keepSaved)
+local function Login(addons, loadedPlayers, keepSaved, inputStyle)
     stub.SetClient("16001"); stub.ResetSound(); stub.ResetTimers(); stub.ResetUIActions()
+    SetCVar("InputDeviceInterfaceStyle", inputStyle or "0")
     stub.SetAddOns(addons)
     stub.SetLoadedPlayers(loadedPlayers)
     if not keepSaved then
@@ -77,6 +78,13 @@ Shown().OnAccept()
 Login({ PACK, CONTINUED }, { "VoiceOverContinued" }, true)
 Expect("the dialog is not repeated at the next login", Shown(), nil)
 Expect("...though the duplicate is still disabled", stub.disabledAddOns[1], "AI_VoiceOver_Continued")
+
+---------------------------------------------------------------- under the controller UI
+-- A popup an addon opens there taints the controller's bindings.
+Login({ PACK, CONTINUED }, { "VoiceOverContinued" }, false, "1")
+Expect("with the controller UI, no dialog", Shown(), nil)
+Expect("...and chat names the old player",
+    table.concat(stub.chat, "\n"):find('"AI_VoiceOver_Continued" was also enabled', 1, true) ~= nil, true)
 
 stub.ResetAddOns()
 stub.SetLoadedPlayers({})

@@ -207,7 +207,7 @@ describe.skipIf(!hasFfmpeg)("fish.audio as a speaker", () => {
     });
     const voiceId = (await speaker.voices(LANG)).ids.get(VOICE)!;
 
-    const spoken = await speaker.speak({ turns: [{ text: "你好", voiceId }], lang: LANG, seed: 7, dialogue: false });
+    const spoken = await speaker.speak({ turns: [{ text: "你好", voiceId }], lang: LANG, dialogue: false });
     expect(spoken.ok).toBe(true);
     if (!spoken.ok) return;
     expect(spoken.made).toMatchObject({ modelId: "s2.1-pro", dictionaryVersion: null });
@@ -227,7 +227,6 @@ describe.skipIf(!hasFfmpeg)("fish.audio as a speaker", () => {
     const spoken = await speaker.speak({
       turns: [{ text: "x", voiceId: "stale" }],
       lang: LANG,
-      seed: null,
       dialogue: false,
     });
     expect(spoken.ok || [spoken.failure.kind, spoken.failure.fatal]).toEqual(["upstream", false]);
@@ -250,7 +249,6 @@ describe.skipIf(!hasFfmpeg)("fish.audio as a speaker", () => {
       const spoken = await speaker.speak({
         turns: [{ text: "x", voiceId: current.clipHash }],
         lang: LANG,
-        seed: null,
         dialogue: false,
       });
       expect(spoken.ok || [spoken.failure.kind, spoken.failure.fatal]).toEqual(["voice-missing", true]);

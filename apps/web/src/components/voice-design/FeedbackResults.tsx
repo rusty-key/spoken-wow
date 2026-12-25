@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useUiText } from "@/components/UiTextProvider";
 import { fill } from "@/lib/site-text/format";
 import type { Weight } from "@/lib/voice-design/judging";
-import { noteKey, notesOf, VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
+import { noteKey, notesOf, themeKey, VERDICTS, type Design, type FeedbackNote, type FeedbackSummary, type Verdict } from "@/lib/voice-design/types";
 
 import { designAudioUrl, useWorkbench, useWorkbenchPlace } from "./context";
 import PlayButton from "./PlayButton";
@@ -56,7 +56,7 @@ export default function FeedbackResults({
   can: boolean;
   disabled: boolean;
   onHide: (showingId: number, voter: string) => void;
-  /** Notes ticked to go with the next verdict, as `<showingId>|<voter>`. */
+  /** Notes and summary themes ticked to go with the next verdict, by `noteKey` and `themeKey`. */
   picked: ReadonlySet<string>;
   onPick: (key: string, on: boolean) => void;
   summarising: boolean;
@@ -73,6 +73,7 @@ export default function FeedbackResults({
   const notes = notesOf(design.showings);
   const visible = new Set(notes.map(({ key }) => key));
   const themes = summary ? themesOf(summary) : null;
+  const useful = summary ? summary.categories.flatMap((category, index) => (category.usefulness === "high" ? [themeKey(summary.createdAt, index)] : [])) : [];
   const unread = summary ? notes.filter(({ key, note }) => placementOf(summary, themes!, key, note) === "new").length : notes.length;
   return (
     <section className="vd-feedback" aria-label={t.feedbackLabel}>
@@ -93,20 +94,62 @@ export default function FeedbackResults({
       </div>
       {summary ? (
         <section className="vd-summary" aria-label={t.summaryLabel}>
-          <p className="vd-muted">
-            {fill(t.summaryBy, { who: summary.createdByName ?? t.someone, when: day(summary.createdAt) })}
-            {unread > 0 ? ` · ${fill(t.summaryNewSince, { n: unread })}` : ""}
-          </p>
+          <div className="vd-summary-head">
+            <p className="vd-muted">
+              {fill(t.summaryBy, { who: summary.createdByName ?? t.someone, when: day(summary.createdAt) })}
+              {unread > 0 ? ` · ${fill(t.summaryNewSince, { n: unread })}` : ""}
+            </p>
+            {can && useful.length > 0 ? (
+              <button
+                type="button"
+                className="bs-btn bs-btn-text"
+                title={t.pickUsefulTitle}
+                disabled={disabled || useful.every((key) => picked.has(key))}
+                onClick={() => useful.forEach((key) => onPick(key, true))}
+              >
+                {t.pickUseful}
+              </button>
+            ) : null}
+          </div>
           <ol className="vd-summary-themes">
-            {summary.categories.map((category, index) => (
-              <li key={index}>
-                <span className="vd-tag vd-tip" data-useful={category.usefulness} data-tip={category.why} tabIndex={0}>
-                  {t[USEFUL[category.usefulness]]}
-                </span>{" "}
-                <span className="bs-label">{category.name}</span> <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((key) => visible.has(key)).length })}</span>
-                <p className="bs-text">{category.summary}</p>
-              </li>
-            ))}
+            {summary.categories.map((category, index) => {
+              const key = themeKey(summary.createdAt, index);
+              // The whole row ticks: the box alone is a small target beside a paragraph.
+              const Row = can ? "label" : "div";
+              return (
+                <li key={index}>
+                  <Row className="vd-theme" data-picked={(can && picked.has(key)) || undefined}>
+                    {can ? (
+                      <Checkbox
+                        className="vd-pick"
+                        aria-label={fill(t.pickThemeFor, { theme: category.name })}
+                        title={t.pickThemeTitle}
+                        checked={picked.has(key)}
+                        disabled={disabled}
+                        onCheckedChange={(on) => onPick(key, on === true)}
+                      />
+                    ) : null}
+                    <span className="vd-theme-body">
+                      <span className="vd-theme-head">
+                        <span className="vd-theme-name">{category.name}</span>
+                        {/* Tapped to read why on touch, which inside the row's label would tick the theme too. */}
+                        <span
+                          className="vd-tag vd-tip"
+                          data-useful={category.usefulness}
+                          data-tip={category.why}
+                          tabIndex={0}
+                          onClick={(event) => event.preventDefault()}
+                        >
+                          {t[USEFUL[category.usefulness]]}
+                        </span>
+                        <span className="vd-muted">{fill(t.summaryNoteCount, { n: category.notes.filter((note) => visible.has(note)).length })}</span>
+                      </span>
+                      <span className="vd-theme-text">{category.summary}</span>
+                    </span>
+                  </Row>
+                </li>
+              );
+            })}
           </ol>
         </section>
       ) : null}

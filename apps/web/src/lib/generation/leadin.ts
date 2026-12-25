@@ -47,15 +47,10 @@ const run = promisify(execFile);
 export const LEAD_IN = "[clears throat] [long pause] ";
 
 /**
- * Models that perform a bracketed tag rather than reading it.
- *
- * A model not on this list would say "clears throat" aloud, so it gets no lead-in at all
- * rather than a broken one. Note this is narrower than the codebase as a whole: audioTags
- * and accentTagged in narration.ts send their brackets to whatever model is configured,
- * without asking. So this list means "the lead-in is safe here", not "this codebase only
- * sends brackets to models that perform them".
+ * Models the lead-in's cut is checked on. Any other model gets no lead-in rather than a broken
+ * one, even a model that performs tags.
  */
-export const TAG_MODELS = ["eleven_v3"] as const;
+export const LEAD_IN_MODELS = ["eleven_v3"] as const;
 
 /**
  * How long the throat clear may run.
@@ -117,12 +112,12 @@ export const MARGIN_SECONDS = 0.05;
 /** Anything quieter than this counts as silence. Measured against known-good clips. */
 const NOISE_FLOOR_DB = -30;
 
-export function performsTags(modelId: string): boolean {
-  return (TAG_MODELS as readonly string[]).includes(modelId);
+export function takesLeadIn(modelId: string): boolean {
+  return (LEAD_IN_MODELS as readonly string[]).includes(modelId);
 }
 
 export function withLeadIn(text: string, modelId: string): string {
-  return performsTags(modelId) ? `${LEAD_IN}${text}` : text;
+  return takesLeadIn(modelId) ? `${LEAD_IN}${text}` : text;
 }
 
 /**
@@ -180,7 +175,7 @@ export type Trimmed = {
  * The take then carries `leadIn: true` with no `leadInSec`, which is how these are found.
  */
 export async function trimLeadIn(audio: Buffer, modelId: string): Promise<Trimmed> {
-  if (!performsTags(modelId)) return { audio, leadIn: false, leadInSec: null };
+  if (!takesLeadIn(modelId)) return { audio, leadIn: false, leadInSec: null };
 
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "spoken-leadin-"));
   const source = path.join(directory, "in.mp3");

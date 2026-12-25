@@ -1,12 +1,14 @@
 /**
  * The teams that voice a language, and the one a request may see. In a language with several,
  * teams are walled off from each other: a request sees only the team it acts in (a member's own,
- * the one a site owner's address names), and someone in none of them sees none.
+ * the one a site owner's address names), and someone in none of them sees none, except the live
+ * take an audio address naming no team plays.
  */
 import "server-only";
 
 import { query } from "@/lib/db";
 import type { Lang } from "@/lib/lang";
+import { memoOnWith } from "@/lib/memo";
 import type { Source } from "@/lib/sections";
 import { serveTake } from "@/lib/takes/serve";
 import { livePath } from "@/lib/takes/store";
@@ -63,15 +65,22 @@ export async function asPublished<E extends { id: string; override?: OverrideVie
   });
 }
 
-/** Quest overrides as asPublished leaves them: those a live take speaks, without their author. */
+const publishedKey = Symbol.for("spoken.quests-published-overrides");
+
+/**
+ * Quest overrides as asPublished leaves them: those a live take speaks, without their author. The
+ * same map until that changes, since a search keeps every line's audio state by it.
+ */
 export async function publishedOverrides(lang: Lang, overrides: Map<string, LineOverride>): Promise<Map<string, LineOverride>> {
   if (overrides.size === 0) return overrides;
   const team = await readerOf(lang);
   const live = team ? await teamLiveOverrides(team, "quests", lang) : new Map<string, string>();
-  return new Map(
-    [...overrides]
-      .filter(([file, override]) => live.get(file) === override.text)
-      .map(([file, override]) => [file, { ...override, updatedAt: "", updatedBy: null }]),
+  const published = [...overrides].filter(([file, override]) => live.get(file) === override.text);
+  return memoOnWith(
+    publishedKey,
+    overrides,
+    [JSON.stringify(published.map(([file]) => file))],
+    () => new Map(published.map(([file, override]) => [file, { ...override, updatedAt: "", updatedBy: null }])),
   );
 }
 
@@ -86,9 +95,13 @@ export async function refuseUnseenTeam(params: URLSearchParams, lang: Lang): Pro
   return (await maySeeTeam(lang, slug)) ? null : unknownTeam(slug ?? "", lang);
 }
 
-/** The live take of `file` for the team the request acts in, which it must name. */
+/**
+ * The live take of `file` for the team the request reads as. An address naming no team plays to
+ * anyone: the report pages are public, and a player must hear the take the page shows.
+ */
 export async function serveViewed(request: Request, source: Source, file: string, lang: Lang): Promise<Response> {
-  const refused = await refuseUnseenTeam(new URL(request.url).searchParams, lang);
+  const params = new URL(request.url).searchParams;
+  const refused = params.get("team") ? await refuseUnseenTeam(params, lang) : null;
   if (refused) return refused;
   const perVisitor = (await sharedLangs()).has(lang);
   return serveTake(request, await livePath(source, file, lang), { immutable: false, lang, perVisitor });

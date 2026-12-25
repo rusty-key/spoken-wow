@@ -140,6 +140,55 @@ describe("a quest moment's voice", WHOLE_CORPUS, () => {
     }
   });
 
+  describe("of a genderless type read by its flavors, whose bare voice is still on file", () => {
+    let type: string;
+
+    beforeEach(async () => {
+      type = `t${questId}`;
+      await asSystem.query(`insert into "race" ("key") values ($1)`, [type]);
+      await asSystem.query(`insert into "flavor" ("race", "gender", "flavor") values ($1, null, 'earth')`, [type]);
+      // Adding the first flavor unassigns the bare voice and keeps its row for its takes.
+      await asSystem.query(
+        `insert into "voice" ("name", "race", "gender", "teamId")
+         values ($1, $2, '', team_of_lang('enUS')), ($2, $2, '', team_of_lang('enUS'))`,
+        [`${type}-earth`, type],
+      );
+      await asSystem.query(
+        `insert into "voice_assignment" ("race", "flavor", "voice", "teamId") values ($1, 'earth', $2, team_of_lang('enUS'))`,
+        [type, `${type}-earth`],
+      );
+    });
+
+    afterEach(async () => {
+      await asSystem.query(`delete from "npc" where "npcId" = any($1::int[])`, [npcIds]);
+      await asSystem.query(`delete from "voice_assignment" where "race" = $1`, [type]);
+      await asSystem.query(`delete from "voice" where "race" = $1`, [type]);
+      await asSystem.query(`delete from "flavor" where "race" = $1`, [type]);
+      await asSystem.query(`delete from "race" where "key" = $1`, [type]);
+    });
+
+    it("cannot be voiced while its NPC has no flavor", async () => {
+      await line([
+        { npcId: npcIds[0], race: type, gender: "", flavor: "earth" },
+        { npcId: npcIds[1], race: type, gender: "", flavor: "earth" },
+      ]);
+      await npc(npcIds[0], { race: type, gender: null, flavor: "earth", provenance: "moderator" });
+      await npc(npcIds[1], { race: type, gender: null, flavor: null, provenance: "moderator" });
+
+      expect(await spoken()).toEqual([
+        `${lineId} ${questId}-accept ${type}-earth`,
+        `${lineId}~${type} ${questId}-accept-${type} ${type} (no-voice)`,
+      ]);
+    });
+
+    it("cannot be voiced again in the bare voice its file was made in", async () => {
+      await line([{ npcId: npcIds[0], race: type, gender: "", flavor: null }]);
+      await npc(npcIds[0], { race: type, gender: null, flavor: null, provenance: "moderator" });
+
+      expect(await spoken()).toEqual([`${lineId} ${questId}-accept ${type} (no-voice)`]);
+    });
+  });
+
   it("keeps the narrator's file for an NPC of a generic type the narrator reads", async () => {
     await line([{ npcId: npcIds[0], race: "narrator", gender: "male", flavor: null }]);
     await npc(npcIds[0], { race: "creature", gender: null, flavor: null, provenance: "moderator" });

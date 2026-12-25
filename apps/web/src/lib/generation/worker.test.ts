@@ -53,7 +53,6 @@ const OK: RegenerateResult = {
   characters: 100,
   credits: 55,
   costUsd: null,
-  seed: null,
   voice: "human-male",
   voiceId: "v",
   spokenText: "x",
@@ -863,7 +862,6 @@ describe("a fish.audio batch", () => {
   const ELEVEN = {
     modelId: "eleven_v3",
     voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true },
-    seedStrategy: "npc" as const,
   };
 
   it("runs on the provider it was queued with, with the owner's fish.audio key and settings", async () => {
@@ -997,7 +995,6 @@ describe("a settings read that fails", () => {
           elevenlabs: {
             modelId: "eleven_v3",
             voiceSettings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true },
-            seedStrategy: "npc",
           },
           fish: { model: "s2.1-pro", temperature: 0.7, topP: 0.7, speed: 1 },
         };
@@ -1022,21 +1019,20 @@ describe("a settings read that fails", () => {
 describe("an ElevenLabs batch", () => {
   it("is spoken with the owner's own ElevenLabs settings", async () => {
     const batch = await seed(1);
-    const seen: { provider?: string; seed?: string }[] = [];
+    const seen: { provider?: string; model?: string }[] = [];
     const worker = startWorker(() => true, {
       apiKeyFor: async () => "eleven-key",
       preferenceFor: async () => ({
         elevenlabs: {
           modelId: "eleven_multilingual_v2",
           voiceSettings: { stability: 0.9, similarity_boost: 0.1, style: 0, use_speaker_boost: false },
-          seedStrategy: "none",
         },
         fish: { model: "s2.1-pro", temperature: 0.7, topP: 0.7, speed: 1 },
       }),
       budget: async () => 1,
       regenerate: {
         quests: async (_line, _user, options) => {
-          seen.push({ provider: options.speaker.provider, seed: options.speaker.seedStrategy });
+          seen.push({ provider: options.speaker.provider, model: options.speaker.modelId });
           return OK;
         },
       },
@@ -1044,7 +1040,7 @@ describe("an ElevenLabs batch", () => {
     await until(async () => (await statesOf(batch)).done === 1);
     await worker.stop();
 
-    expect(seen).toEqual([{ provider: "elevenlabs", seed: "none" }]);
+    expect(seen).toEqual([{ provider: "elevenlabs", model: "eleven_multilingual_v2" }]);
   });
 });
 

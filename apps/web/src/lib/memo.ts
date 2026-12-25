@@ -51,3 +51,28 @@ export function memoOn<S extends object, T>(key: symbol, source: S, build: () =>
   memo.set(source, value);
   return value;
 }
+
+/**
+ * One value per source, rebuilt when any of `deps` is no longer identical. An async build is
+ * shared, and dropped if it rejects.
+ */
+export function memoOnWith<T>(key: symbol, source: object, deps: readonly unknown[], build: () => T): T {
+  const slot = memoOn(key, source, () => ({}) as { held?: { deps: readonly unknown[]; value: T } });
+  const { held } = slot;
+  if (held && held.deps.length === deps.length && held.deps.every((dep, i) => dep === deps[i])) return held.value;
+  const value = build();
+  const fresh = { deps, value };
+  slot.held = fresh;
+  if (value instanceof Promise) {
+    value.catch(() => {
+      if (slot.held === fresh) slot.held = undefined;
+    });
+  }
+  return value;
+}
+
+/** Drops every team's memoByTeamLang slot of `lang`. */
+export function forgetLang(key: symbol, lang: Lang): void {
+  const memo = (globalThis as unknown as Record<symbol, Map<string, unknown> | undefined>)[key];
+  for (const slot of [...(memo?.keys() ?? [])]) if (slot.endsWith(`:${lang}`)) memo?.delete(slot);
+}

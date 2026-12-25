@@ -24,7 +24,8 @@ const EN = {
   'games.notSupported': 'Spoken runs on WoW: Forever, Classic Era and Anniversary. {folder} is not one of them.',
   'games.addFailed': 'That folder could not be added.',
 
-  'guard.linked': 'This folder is linked to a development checkout. The manager will not change it.',
+  'guard.linked': 'This folder is a link to another folder. The manager will not change it.',
+  'guard.linkedCheckout': 'This folder is linked to a development checkout. The manager will not change it.',
   'guard.noSpace': 'Not enough free space on {drive} for {what}: about {needed} needed, {free} free.',
   'guard.dlBadName': 'That is not a usable folder name for downloads.',
   'guard.dlNetwork': 'Network folders (\\\\server\\share) cannot be used for downloads. Choose a folder on a local drive.',
@@ -154,7 +155,8 @@ const ZH_CN: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken 可运行于《魔兽世界》正式服（Forever）、经典旧世和周年纪念版。{folder} 不在其中。',
   'games.addFailed': '无法添加该文件夹。',
 
-  'guard.linked': '此文件夹链接到了开发用的检出目录，管理器不会改动它。',
+  'guard.linked': '此文件夹是指向其他文件夹的链接，管理器不会改动它。',
+  'guard.linkedCheckout': '此文件夹链接到了开发用的检出目录，管理器不会改动它。',
   'guard.noSpace': '{drive} 空间不足，无法{what}：需要约 {needed}，可用 {free}。',
   'guard.dlBadName': '这不是一个可用的下载文件夹名。',
   'guard.dlNetwork': '网络文件夹（\\\\server\\share）不能用于下载。请选择本地磁盘上的文件夹。',
@@ -275,7 +277,8 @@ const DE: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken läuft auf WoW: Forever, Classic Era und Anniversary. {folder} ist keines davon.',
   'games.addFailed': 'Der Ordner konnte nicht hinzugefügt werden.',
 
-  'guard.linked': 'Dieser Ordner ist mit einem Entwicklungs-Checkout verknüpft. Der Manager ändert ihn nicht.',
+  'guard.linked': 'Dieser Ordner ist eine Verknüpfung zu einem anderen Ordner. Der Manager ändert ihn nicht.',
+  'guard.linkedCheckout': 'Dieser Ordner ist mit einem Entwicklungs-Checkout verknüpft. Der Manager ändert ihn nicht.',
   'guard.noSpace': 'Nicht genug freier Speicher auf {drive} für {what}: etwa {needed} benötigt, {free} frei.',
   'guard.dlBadName': 'Das ist kein brauchbarer Ordnername für Downloads.',
   'guard.dlNetwork': 'Netzwerkordner (\\\\server\\share) können nicht für Downloads verwendet werden. Wähle einen Ordner auf einem lokalen Laufwerk.',
@@ -393,7 +396,8 @@ const ES: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken funciona en WoW: Forever, Classic Era y Anniversary. {folder} no es ninguna de ellas.',
   'games.addFailed': 'No se pudo añadir esa carpeta.',
 
-  'guard.linked': 'Esta carpeta está vinculada a una copia de desarrollo. El administrador no la modificará.',
+  'guard.linked': 'Esta carpeta es un enlace a otra carpeta. El administrador no la modificará.',
+  'guard.linkedCheckout': 'Esta carpeta está vinculada a una copia de desarrollo. El administrador no la modificará.',
   'guard.noSpace': 'No hay suficiente espacio libre en {drive} para {what}: se necesitan aproximadamente {needed} y hay {free} libres.',
   'guard.dlBadName': 'Ese no es un nombre de carpeta válido para las descargas.',
   'guard.dlNetwork': 'Las carpetas de red (\\\\server\\share) no se pueden usar para descargas. Elige una carpeta en una unidad local.',
@@ -511,7 +515,8 @@ const FR: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken fonctionne avec WoW: Forever, Classic Era et Anniversary. {folder} n’en fait pas partie.',
   'games.addFailed': 'Impossible d’ajouter ce dossier.',
 
-  'guard.linked': 'Ce dossier est lié à une copie de développement. Le Manager ne le modifiera pas.',
+  'guard.linked': 'Ce dossier est un lien vers un autre dossier. Le Manager ne le modifiera pas.',
+  'guard.linkedCheckout': 'Ce dossier est lié à une copie de développement. Le Manager ne le modifiera pas.',
   'guard.noSpace': 'Espace libre insuffisant sur {drive} pour {what} : environ {needed} nécessaires, {free} disponibles.',
   'guard.dlBadName': 'Ce nom de dossier ne convient pas aux téléchargements.',
   'guard.dlNetwork': 'Les dossiers réseau (\\\\server\\share) ne peuvent pas servir aux téléchargements. Choisis un dossier sur un disque local.',
@@ -629,7 +634,8 @@ const KO: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken은 WoW: Forever, Classic Era 및 Anniversary에서 실행됩니다. {folder}은(는) 그중 하나가 아닙니다.',
   'games.addFailed': '폴더를 추가할 수 없습니다.',
 
-  'guard.linked': '이 폴더는 개발 체크아웃에 연결되어 있습니다. Manager가 변경하지 않습니다.',
+  'guard.linked': '이 폴더는 다른 폴더로 연결된 링크입니다. Manager가 변경하지 않습니다.',
+  'guard.linkedCheckout': '이 폴더는 개발 체크아웃에 연결되어 있습니다. Manager가 변경하지 않습니다.',
   'guard.noSpace': '{drive}에 {what}을(를) 위한 여유 공간이 부족합니다. 약 {needed}이(가) 필요하고 {free}이(가) 남아 있습니다.',
   'guard.dlBadName': '다운로드에 사용할 수 있는 폴더 이름이 아닙니다.',
   'guard.dlNetwork': '네트워크 폴더(\\\\server\\share)는 다운로드에 사용할 수 없습니다. 로컬 드라이브의 폴더를 선택하세요.',
@@ -747,7 +753,8 @@ const PT: Record<MessageKey, string> = {
   'games.notSupported': 'O Spoken funciona no WoW: Forever, Classic Era e Anniversary. {folder} não é nenhuma delas.',
   'games.addFailed': 'Não foi possível adicionar essa pasta.',
 
-  'guard.linked': 'Esta pasta está vinculada a um checkout de desenvolvimento. O Manager não vai alterá-la.',
+  'guard.linked': 'Esta pasta é um link para outra pasta. O Manager não vai alterá-la.',
+  'guard.linkedCheckout': 'Esta pasta está vinculada a um checkout de desenvolvimento. O Manager não vai alterá-la.',
   'guard.noSpace': 'Não há espaço livre suficiente em {drive} para {what}: são necessários cerca de {needed}, e há {free} livres.',
   'guard.dlBadName': 'Esse não é um nome de pasta utilizável para downloads.',
   'guard.dlNetwork': 'Pastas de rede (\\\\server\\share) não podem ser usadas para downloads. Escolha uma pasta em um disco local.',
@@ -865,7 +872,8 @@ const RU: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken работает в WoW: Forever, Classic Era и Anniversary. {folder} не относится ни к одной из них.',
   'games.addFailed': 'Не удалось добавить папку.',
 
-  'guard.linked': 'Эта папка связана с рабочей копией для разработки. Менеджер не будет её изменять.',
+  'guard.linked': 'Эта папка — ссылка на другую папку. Менеджер не будет её изменять.',
+  'guard.linkedCheckout': 'Эта папка связана с рабочей копией для разработки. Менеджер не будет её изменять.',
   'guard.noSpace': 'На {drive} недостаточно свободного места для {what}: требуется около {needed}, свободно {free}.',
   'guard.dlBadName': 'Это непригодное имя папки для загрузок.',
   'guard.dlNetwork': 'Сетевые папки (\\\\server\\share) нельзя использовать для загрузок. Выберите папку на локальном диске.',
@@ -983,7 +991,8 @@ const ZH_TW: Record<MessageKey, string> = {
   'games.notSupported': 'Spoken 可在《魔獸世界》Forever、Classic Era 和 Anniversary 中執行。{folder} 不屬於這些遊戲。',
   'games.addFailed': '無法加入這個資料夾。',
 
-  'guard.linked': '這個資料夾已連結到開發檢出資料夾。管理器不會修改它。',
+  'guard.linked': '這個資料夾是指向其他資料夾的連結。管理器不會修改它。',
+  'guard.linkedCheckout': '這個資料夾已連結到開發檢出資料夾。管理器不會修改它。',
   'guard.noSpace': '{drive} 沒有足夠的可用空間來{what}：約需要 {needed}，剩餘 {free}。',
   'guard.dlBadName': '這不是可用的下載資料夾名稱。',
   'guard.dlNetwork': '網路資料夾（\\\\server\\share）不能用於下載。請選擇本機磁碟上的資料夾。',

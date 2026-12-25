@@ -18,6 +18,7 @@
     <Include file="Locale\Interface.lua"/>
     <Include file="Options.lua"/>
     <Include file="UI\SettingsPanel.lua"/>
+    <Include file="UI\MutedList.lua"/>
     <Include file="UI\GossipSettingsPanel.lua"/>
     <Include file="UI\ChatterSettingsPanel.lua"/>
     <Include file="FuzzySearch.lua"/>

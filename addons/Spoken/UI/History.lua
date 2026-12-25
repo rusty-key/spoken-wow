@@ -6,7 +6,7 @@ setfenv(1, SpokenEnv)
 History = { LIMIT = 20, entries = {} }
 Spoken.History = History
 
-local WIDTH, HEIGHT, ROW = 480, 420, 26
+local WIDTH, HEIGHT, ROW = 640, 420, 26
 -- The title bar the portrait frame brings, and the hint under it where the frame has none.
 local TOP = 62
 local FALLBACK_TOP = 50
@@ -41,6 +41,35 @@ local function WordsFor(clip, dim)
     return table.concat(parts, "  ")
 end
 
+-- The buttons a clip's module offers here (present.historyActions), from the row's right edge
+-- inwards. Returns the leftmost, which the words stop short of.
+local function LayOutButtons(row, clip)
+    local shown, leftmost = 0, nil
+    local actions = clip.present and clip.present.historyActions or {}
+    for index = #actions, 1, -1 do
+        local action = actions[index]
+        if not action.visible or action.visible(clip) then
+            shown = shown + 1
+            local button = row.buttons[shown]
+            if not button then
+                button = SpokenLayout.NewButton(row, "")
+                Ellesmere:When(function(skin) skin.Button(button) end)
+                button:SetScript("OnClick", function(self) self.action.onClick(self.clip) end)
+                row.buttons[shown] = button
+            end
+            button.action, button.clip = action, clip
+            button:SetText(action.label(clip))
+            SpokenLayout.FitButton(button)
+            button:ClearAllPoints()
+            button:SetPoint("RIGHT", leftmost or row, leftmost and "LEFT" or "RIGHT", leftmost and -4 or -PAD, 0)
+            button:Show()
+            leftmost = button
+        end
+    end
+    for index = shown + 1, #row.buttons do row.buttons[index]:Hide() end
+    return leftmost
+end
+
 local function BadgeFor(clip)
     local bullet = clip.present and clip.present.bullet
     return bullet and Face.BadgeFor(bullet) or nil
@@ -60,6 +89,7 @@ local function Row(index)
     glow:Hide()
     row.glow = glow
 
+    row.buttons = {}
     row.badge = row:CreateTexture(nil, "ARTWORK")
     row.badge:SetPoint("LEFT", row, "LEFT", PAD, 0)
     row.badge:SetSize(BADGE, BADGE)
@@ -99,7 +129,8 @@ local function Fill()
         row.badge:SetShown(badge ~= nil)
         row.label:ClearAllPoints()
         row.label:SetPoint("LEFT", row, "LEFT", PAD + (badge and BADGE + 8 or 0), 0)
-        row.label:SetPoint("RIGHT", row, "RIGHT", -PAD, 0)
+        local button = LayOutButtons(row, clip)
+        row.label:SetPoint("RIGHT", button or row, button and "LEFT" or "RIGHT", -PAD, 0)
         row.label:SetText(WordsFor(clip, not row.report))
         row:Show()
     end
@@ -163,8 +194,26 @@ local function Build()
     local top = templated and TOP or FALLBACK_TOP
     local left = templated and PORTRAIT_CLEAR or 20
     local hint = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -(top - 18))
+    hint:SetPoint("LEFT", frame, "TOPLEFT", left, -(top - 23))
     hint:SetText(L.HISTORY_HINT)
+
+    local link = History.link
+    if link then
+        local button = SpokenLayout.NewButton(frame, link.label)
+        SpokenLayout.FitButton(button)
+        -- Clear of the plain box's close button, which reaches down to this row.
+        button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", templated and -14 or -44, -(top - 34))
+        button:SetScript("OnClick", function()
+            link.onClick()
+            -- This window would cover the settings. In combat they stay shut, so it stays.
+            if not (InCombatLockdown and InCombatLockdown()) then frame:Hide() end
+        end)
+        Ellesmere:When(function(skin) skin.Button(button) end)
+        hint:SetPoint("RIGHT", button, "LEFT", -PAD, 0)
+        hint:SetJustifyH("LEFT")
+        if hint.SetWordWrap then hint:SetWordWrap(false) end
+        History.linkButton = button
+    end
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetTexture([[Interface\Common\UI-TooltipDivider-Transparent]])
@@ -194,6 +243,10 @@ function History:Show()
     frame:Show()
 end
 
+function History:Refresh()
+    if frame and frame:IsShown() then Fill() end
+end
+
 -- Resume, Previous Line and Replay start a listed line again; it moves up rather than repeating.
 Callbacks:Register("CLIP_STARTED", function(clip)
     if type(clip) ~= "table" then return end
@@ -215,5 +268,5 @@ Callbacks:Register("CLIP_STARTED", function(clip)
             kept = kept - 1
         end
     end
-    if frame and frame:IsShown() then Fill() end
+    History:Refresh()
 end)

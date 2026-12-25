@@ -26,7 +26,7 @@ import json
 import os
 import re
 
-from tts_cli.naming import CHATTER, subfolder_from_line_id
+from tts_cli.naming import CHATTER, split_player_gender_prefix, subfolder_from_line_id
 
 DEFAULT_FACTIONS_PATH = "corpus/factions.json"
 DEFAULT_COMPENDIUM_PATH = os.path.normpath(os.path.join(
@@ -149,7 +149,7 @@ def pack_stems(corpus: dict, sides: dict, pack: str, aliases: dict = None) -> se
         stems = {stem for stem, found in packs_by_stem.items() if found == pack}
     for stem in list(stems):
         folder, name = stem.split("/", 1)
-        plain = re.sub(r"^[mf]-", "", name)
+        plain = split_player_gender_prefix(name)[1]
         files = [plain, *((aliases or {}).get(plain, ()) if folder == "gossip" else ())]
         stems.update(f"{folder}/{prefix}{file}" for file in files for prefix in ("", "m-", "f-"))
     return stems

@@ -79,15 +79,16 @@ export async function measureAudio(clips: Buffer[], options?: MeasureOptions): P
  * their long-term spectra. Null without the helper or matplotlib, or when drawing failed.
  */
 export async function viewAudio(
-  clips: { reference: Buffer; live: Buffer; sample: Buffer; label: string },
+  clips: { reference: Buffer; live?: Buffer; sample: Buffer; label: string },
   options?: MeasureOptions,
 ): Promise<Buffer | null> {
   const { python, script } = locate(options);
   if (!python) return null;
-  return withFiles([clips.reference, clips.live, clips.sample], async (paths, dir) => {
+  const files = clips.live ? [clips.reference, clips.live, clips.sample] : [clips.reference, clips.sample];
+  return withFiles(files, async (paths, dir) => {
     const out = path.join(dir, "view.png");
     try {
-      const { stdout } = await run(python, [script, "--view", out, ...paths, clips.label], { timeout: TIMEOUT_MS, maxBuffer: 1024 * 1024 });
+      const { stdout } = await run(python, [script, clips.live ? "--view" : "--view-pair", out, ...paths, clips.label], { timeout: TIMEOUT_MS, maxBuffer: 1024 * 1024 });
       const answer = JSON.parse(stdout) as { image?: boolean; error?: string };
       if (!answer.image) throw new Error(answer.error ?? "no image");
       return await fs.readFile(out);

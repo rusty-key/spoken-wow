@@ -44,7 +44,6 @@ export function elevenLabsSpeaker(
   return {
     provider: "elevenlabs",
     modelId: config.modelId,
-    seedStrategy: config.seedStrategy,
 
     async voices(lang: Lang): Promise<Voices> {
       // The account, not the provenance table: a voice created in the ElevenLabs dashboard
@@ -59,7 +58,7 @@ export function elevenLabsSpeaker(
 
 
     async speak(request: SpeakRequest): Promise<Spoken> {
-      const { turns, lang, seed, dialogue } = request;
+      const { turns, lang, dialogue } = request;
       // Read per request, not per batch: an admin saving the lexicon mid-batch should affect
       // the lines after the save, and pinning one locator for a whole batch would record a
       // version that some of its takes were not made with.
@@ -83,7 +82,6 @@ export function elevenLabsSpeaker(
               inputs: turns.map((turn) => ({ text: turn.text, voiceId: turn.voiceId })),
               modelId: config.modelId,
               stability: config.voiceSettings.stability,
-              seed,
               dictionary,
               languageCode,
             },
@@ -95,7 +93,6 @@ export function elevenLabsSpeaker(
               text: turns[0].text,
               modelId: config.modelId,
               voiceSettings: config.voiceSettings,
-              seed,
               dictionary,
               languageCode,
             },

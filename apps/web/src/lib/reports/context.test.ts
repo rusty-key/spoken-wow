@@ -15,6 +15,7 @@ import {
   outdatedPack,
   packTeam,
   packVersion,
+  unvoicedBoss,
 } from "./context";
 
 const fixture = (name: string) =>
@@ -88,6 +89,18 @@ describe("the pack versions", () => {
     expect(packVersion(both)).toBe("1.3.0");
     expect(folderVersion(both)).toBe("1.1.0");
     expect(folderVersion(sent({ packVersion: "1.3.0", packFolderVersion: "none" }))).toBeNull();
+  });
+});
+
+describe("unvoicedBoss", () => {
+  const sent = (fields: Record<string, string>) => ({ fields, text: null });
+
+  it("is a report naming no pack, from an addon that would have named one", () => {
+    expect(unvoicedBoss(sent({ addon: "Spoken_Bosses/3.10.1" }))).toBe(true);
+    expect(unvoicedBoss(sent({ addon: "Spoken_Bosses/3.13.2", packFolder: "SpokenBossesAudio" }))).toBe(false);
+    expect(unvoicedBoss(sent({ addon: "Spoken_Bosses/3.10.0" }))).toBe(false);
+    expect(unvoicedBoss(sent({ addon: "Spoken_Bosses/dev" }))).toBe(false);
+    expect(unvoicedBoss(null)).toBe(false);
   });
 });
 
