@@ -63,7 +63,7 @@ export async function deleteLine(args: {
   if (!deleted) return null;
   if (args.source === "quests") {
     forgetIgnores();
-    forgetOverrides();
+    forgetOverrides(args.lang);
   } else {
     forgetTextOverrides(args.source);
   }

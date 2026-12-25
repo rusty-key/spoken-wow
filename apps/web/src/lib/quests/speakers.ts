@@ -35,7 +35,10 @@ export const ORD_FLOOR = 1_000_000;
  */
 export type Speaker = {
   npcId: number;
+  /** For showing: English where English names the NPC, otherwise whichever language does. */
   npcName: string | null;
+  /** What an English client called the NPC, for one English has no name for yet. */
+  seenInEnglish?: string | null;
   npcType: NpcRowKind;
   race: string;
   gender: string;
@@ -80,7 +83,13 @@ export async function lockLine(client: PoolClient, lineId: string): Promise<void
   await client.query(`select pg_advisory_xact_lock(hashtext('quest_line:' || $1))`, [lineId]);
 }
 
-/** A speaker row, marked by the contribution or the admin it came from. */
+/**
+ * A speaker row, marked by the contribution or the admin it came from.
+ *
+ * A trigger (migration 0036) makes an English row's name the NPC's English name, which every
+ * pack shows where its own language has none. So an English row takes only a name known to be
+ * English, else `''`, which the trigger skips and the readers fill from entity_name.
+ */
 export async function insertSpeaker(
   client: PoolClient,
   row: {
@@ -101,12 +110,18 @@ export async function insertSpeaker(
         "flavor", "voice", "contributionId", "addedBy")
      select $1, $2, $3,
             greatest(coalesce(max("ord") + 1, 0), $4),
-            $5, $6, $7, $8, $9, $10, $11, $12, $13
+            $5, $6::integer,
+            case when $3 = $14 then coalesce(
+              (select en."name" from "entity_name" en
+                where en."kind" = $5 and en."entityId" = $6::integer::text and en."lang" = $14 and en."isCurrent"),
+              $15, '') else $7 end,
+            $8, $9, $10, $11, $12, $13
        from "quest_line_speaker" where "lang" = $3`,
     [
       row.lineId, row.variant, row.lang, ORD_FLOOR, speaker.npcType, speaker.npcId,
       speaker.npcName ?? `npc ${speaker.npcId}`, speaker.race, speaker.gender, speaker.flavor,
       speaker.voice, row.contributionId ?? null, row.addedBy ?? null,
+      BASE_LANG, speaker.seenInEnglish ?? null,
     ],
   );
 }

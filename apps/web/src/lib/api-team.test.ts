@@ -32,6 +32,7 @@ const SITE_WIDE: Record<string, string> = {
   "/api/releases/delist": "a site owner's, across teams",
   "/api/reports/contribute": "a report names its own team",
   "/api/teams/": "a site owner's, across teams",
+  "/api/voice-emails": "a site admin's, across teams",
   "/api/voices/generator": "the person's own settings, in every language",
 };
 

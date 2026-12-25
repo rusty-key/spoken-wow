@@ -11,6 +11,8 @@ section with no kind in its heading is the addon's. A language's pack numbers it
 
 ## Unreleased — audio
 
+- **Pause stops a line at a sentence, and Resume carries on from there.** Update Spoken to 3.15.0
+  or later with it. *([rusty-key](https://github.com/rusty-key))*
 - **The pack is a smaller download.** Update Spoken to 3.13.0 or later with it.
   *([rusty-key](https://github.com/rusty-key))*
 

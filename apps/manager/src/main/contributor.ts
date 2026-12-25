@@ -11,7 +11,7 @@ import { CONTRIBUTOR_TMP, CONTRIBUTOR_ZIPS } from './cleanup'
 import { ContributorStore, parseAccount, type Account, type SecretBox, type UploadRecord } from './contributor-store'
 import { cfProjectLink, cfUploadPage, checkCfToken, checkGhRepo, resolveGameVersions, uploadCurseForge, uploadGitHub, zipFolder, zipName, type UploadProgress } from './contributor-upload'
 import { CancelledError, isAbortError, plainMessage, PlainError, throwIfAborted, withTimeout } from './errors'
-import { isLinked } from './guard'
+import { folderKey, isLinked, isLinkedCheckout } from './guard'
 import type { JobManager, JobSpec } from './jobs'
 import type { ChannelIndexV2 } from './packs-remote'
 import { loadPackState } from './packs-state'
@@ -265,8 +265,7 @@ export class ContributorService {
   // ---------------------------------------------------------------- rows
 
   private async inspect(game: GameInstall, folders: string[]): Promise<Pack[]> {
-    // An AddOns (or Interface) folder that is itself a link counts for every pack in it.
-    const addOnsLinked = (await isLinked(game.addOnsPath)) || (await isLinked(path.dirname(game.addOnsPath)))
+    const inCheckout = await isLinkedCheckout(game.addOnsPath)
     return Promise.all(
       folders.map(async (folder) => {
         let text = ''
@@ -285,7 +284,7 @@ export class ContributorService {
           folder,
           ...(version && compareVersions(version, version) !== null ? { version } : {}),
           ...(title ? { title } : {}),
-          linked: addOnsLinked || (await isLinked(path.join(game.addOnsPath, folder))),
+          linked: inCheckout || (await isLinked(path.join(game.addOnsPath, folder))),
           stale,
           ...(!stale && entry.notes ? { notes: entry.notes } : {})
         }
@@ -365,6 +364,7 @@ export class ContributorService {
     this.publishing.add(store)
     return this.deps.jobs.enqueue({
       gameId,
+      lane: folderKey(game.addOnsPath),
       productId: `publish/${store}`,
       action: 'publish',
       onDropped: () => this.publishing.delete(store),

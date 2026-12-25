@@ -20,22 +20,35 @@ local lines = { default = 3, herbalist = 4, named = 5, ["en-guess"] = 4, ["en-ot
     ["zh-a"] = 9, ["zh-b"] = 8, ko = 4, ["ko-other"] = 3 }
 
 -- `textLocale`: the locale the pack's text is written in, English unless given.
-local function Boot(locale, gossip, textLocale)
+local function Boot(locale, gossip, textLocale, saved, packs)
     stub.SetClient("11509"); stub.ResetSound(); stub.ResetTimers()
     stub.SetLocale(locale or "enUS")
     world.questID = 0; stub.ShowPanel(nil); world.gossipText = nil; world.greetingText = nil
     world.playerName = "Valaas"; world.playerClass = "Mage"; world.unitSex = 2
-    _G.SpokenQuestsSettings = nil
+    _G.SpokenQuestsSettings = saved
+    if packs then
+        local addons = {}
+        for _, pack in ipairs(packs) do
+            table.insert(addons, { folder = pack.name, meta = {
+                ["X-SpokenQuests-DataModule-Version"] = "1", ["X-SpokenQuests-Language"] = pack.language,
+                Version = pack.version, Title = pack.name } })
+        end
+        stub.SetAddOns(addons)
+    end
     local VO = stub.LoadQuests(QUESTS, SPOKEN)
     VO.Addon:OnInitialize()
-    VO.Addon.db.char.hasSeenGossipForNPC = {}
-    VO.DataModules:Register("TestPack", {
-        SoundLengthLookupByFileName = lines,
-        GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
-        LookupLocale = textLocale or "enUS",
-        GossipLookupByNPCID = gossip or { [TRAINER] = {
-            [DEFAULT] = "default", [HERBALIST] = "herbalist", [NAMED] = "named" } },
-    })
+    for _, pack in ipairs(packs or {}) do
+        VO.DataModules:Register(pack.name, pack.data)
+    end
+    if not packs then
+        VO.DataModules:Register("TestPack", {
+            SoundLengthLookupByFileName = lines,
+            GetSoundPath = function(_, fileName) return fileName .. ".ogg" end,
+            LookupLocale = textLocale or "enUS",
+            GossipLookupByNPCID = gossip or { [TRAINER] = {
+                [DEFAULT] = "default", [HERBALIST] = "herbalist", [NAMED] = "named" } },
+        })
+    end
     stub.Advance(2)
     world.npcName = "Halassa Brisecho"; world.npcGUID = "Creature-0-0-0-0-" .. TRAINER .. "-0"
     return VO, _G.Spoken
@@ -164,6 +177,77 @@ Expect("...unless the text on screen is one of them", Lookup(VO, HERBALIST), "en
 VO.GossipAliases = { ["en-guess"] = { "en-other" }, ["en-other"] = { "en-guess" } }
 Expect("...and lines recorded as one moment count as one line",
     Lookup(VO, "Ich hoffe, Ihr stört mich aus gutem Grund.") ~= nil, true)
+
+do
+    local GORDO, TEXT = 10666, "¡Nosotros tener cosas importantes que hacer!"
+    local LINE = "b326579-narrator-male"
+    local LEGACY = "esMX-76ae447aa49ace9c618cf0f173ff3161"
+    local ABOMINATION = LINE .. "-abomination"
+    local function Pack(language, version, files, replacement)
+        return { name = "Gossip_" .. language, language = language, version = version, data = {
+            LookupLocale = "enUS",
+            GossipLookupByNPCID = { [GORDO] = { ["Us is busy with important things!"] = replacement or LINE } },
+            GossipFileLookupByNPCID = replacement and { [GORDO] = { [LINE] = replacement } },
+            SoundLengthLookupByFileName = files,
+            GetSoundPath = function(_, name) return version .. "/" .. name .. ".ogg" end,
+        } }
+    end
+
+    local function Reload(saved, ...)
+        local vo, spoken = Boot("esMX", nil, nil, saved, { ... })
+        vo.GossipText = { GossipLookupByNPCID = { [GORDO] = { [TEXT] = LINE } } }
+        vo.GossipAliases = { [LINE] = { LEGACY }, [LEGACY] = { LINE } }
+        world.npcName, world.npcGUID = "Gordo", "Creature-0-0-0-0-" .. GORDO .. "-0"
+        world.gossipText = TEXT
+        stub.ShowPanel("GossipFrame")
+        return vo, spoken
+    end
+
+    VO, Spoken = Reload(nil, Pack("esMX", "1.0.0", { [LEGACY] = 3 }))
+    Expect("an older pack plays the old alias", Lookup(VO, TEXT), LEGACY)
+    VO.Addon.db.profile.Audio.GossipFrequency = VO.Enums.GossipFrequency.OncePerNPC
+    VO.Addon:MarkGreetingHeard(world.npcGUID, TEXT)
+    local saved = _G.SpokenQuestsSettings
+    VO, Spoken = Reload(saved, Pack("esMX", "1.1.0", { [LEGACY] = 3, [ABOMINATION] = 4 }, ABOMINATION))
+    Expect("an updated pack's voice wins over the old alias", Lookup(VO, TEXT), ABOMINATION)
+    Expect("gossip history survives the update", VO.Addon:HasHeardGreeting(world.npcGUID, TEXT), true)
+    VO.Addon:GOSSIP_SHOW()
+    Expect("the once-per-greeting setting still suppresses autoplay", Spoken:GetQueueSize(), 0)
+    local clip = VO.Addon:GetVisibleLine("GOSSIP_SHOW")
+    Expect("Listen resolves to the updated file", clip and clip.fileName, ABOMINATION)
+    VO.Addon:GOSSIP_SHOW(nil, true)
+    Expect("manually reading heard gossip uses the updated recording", stub.world.played[1],
+        [[Interface\AddOns\Gossip_esMX\1.1.0/]] .. ABOMINATION .. ".ogg")
+    Spoken:StopAll()
+
+    VO, Spoken = Reload(saved, Pack("esMX", "1.2.0", { ["m-" .. ABOMINATION] = 4 }, ABOMINATION))
+    VO.GossipText.GossipLookupByNPCID[GORDO][TEXT] = LEGACY
+    Expect("the replacement is reachable through the old stem's alias", Lookup(VO, TEXT), "m-" .. ABOMINATION)
+    VO.Addon:GOSSIP_SHOW(nil, true)
+    Expect("reloading uses the new pack's path for the recording", stub.world.played[1],
+        [[Interface\AddOns\Gossip_esMX\1.2.0/m-]] .. ABOMINATION .. ".ogg")
+    Spoken:StopAll()
+
+    local update = Pack("esMX", "1.2.0", { [LEGACY] = 3, [ABOMINATION] = 4 }, ABOMINATION)
+    update.data.GossipFileLookupByObjectID = { [GORDO] = { [LINE] = "other-voice" } }
+    update.data.SoundLengthLookupByFileName["other-voice"] = 4
+    VO = Reload(saved, update)
+    VO.GossipText.GossipLookupByObjectID = VO.GossipText.GossipLookupByNPCID
+    world.npcGUID = "GameObject-0-0-0-0-" .. GORDO .. "-0"
+    Expect("a game object with the same ID uses its own replacement", Lookup(VO, TEXT), "other-voice")
+
+    local english = Pack("enUS", "1.1.0", { [ABOMINATION] = 4 }, ABOMINATION)
+    VO = Reload(saved, Pack("esMX", "1.0.0", { [LEGACY] = 3 }), english)
+    Expect("a recording in the selected language wins over a new voice in the fallback language", Lookup(VO, TEXT), LEGACY)
+    VO = Reload(saved, Pack("esMX", "1.2.0", {}), english)
+    Expect("a new voice is reachable in the fallback language", Lookup(VO, TEXT), ABOMINATION)
+    VO = Reload(saved, Pack("esMX", "1.3.0", {}))
+    Expect("a removed greeting with no fallback plays nothing", Lookup(VO, TEXT), nil)
+    Expect("Listen is unavailable when the recording is gone", VO.Addon:GetVisibleLine("GOSSIP_SHOW"), nil)
+    Expect("keeping the text alone does not mark the NPC as voiced",
+        VO.DataModules:HasGossipFor({ unitGUID = world.npcGUID }), false)
+    stub.ResetAddOns()
+end
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll gossip variant tests passed")

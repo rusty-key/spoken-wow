@@ -1,5 +1,5 @@
 /**
- * Sample: the first sentence of three corpus lines in a designed voice, made the way regeneration would make them for
+ * Sample: 10 to 15 words of three corpus lines in a designed voice, made the way regeneration would make them for
  * the caller (their ElevenLabs settings, the language's accent tags and shaping), so a version is
  * judged by what it would really sound like. Kept beside the version, never committed as takes.
  */
@@ -8,7 +8,9 @@ import "server-only";
 import type { CorpusLine } from "@/lib/corpus";
 import { shapedText } from "@/lib/generation/files";
 import { sentVoiceSettings } from "@/lib/generation/config";
+import { withoutDirectionFor } from "@/lib/generation/narration";
 import { npcDirections } from "@/lib/generation/npc-direction";
+import { validateDirection } from "@/lib/generation/settings";
 import { readPreference, speakingConfig, type ElevenLabsSettings } from "@/lib/generation/preference";
 import { elevenLabsSpeaker } from "@/lib/generation/speakers/elevenlabs";
 import type { Spoken } from "@/lib/generation/speakers/speaker";
@@ -24,47 +26,94 @@ import { found, holderRefusal } from "./design";
 import { withDesignLock } from "./lock";
 import { otherSampleLine, otherSampleLines, sameSampleLine, sameSampleLines, sampleText } from "./lines";
 import { readSampleSettings, withOverride, type SampleSettings } from "./sample-settings";
-import { listDesigns, readDesign, replaceSamples } from "./store";
+import { listDesigns, readDesign, replaceReferenceSample, replaceSamples } from "./store";
 import type { Design, DesignSample } from "./types";
+import { listReferences, referenceText } from "@/lib/voices/references";
 
 export type SampleDeps = {
   read: (lang: Lang, id: string) => Promise<Design | null>;
   slotDesigns: (lang: Lang, slot: string) => Promise<Design[]>;
   lines: (lang: Lang) => Promise<readonly CorpusLine[]>;
-  /**
-   * What the caller's request would send for a line, shaped as regeneration shapes it, with
-   * `direction` spoken as the NPC's own would be.
-   */
-  shaper: (lang: Lang, settings: ElevenLabsSettings, direction?: string) => Promise<(line: CorpusLine) => string>;
+  /** What the caller's request would send for a line, shaped as regeneration shapes it. */
+  shaper: (lang: Lang, settings: ElevenLabsSettings, direction?: SampleDirection) => Promise<(line: CorpusLine) => string>;
   settings: (userId: string, lang: Lang) => Promise<ElevenLabsSettings>;
   override: (lang: Lang, slot: string) => Promise<SampleSettings | null>;
   speak: (input: { text: string; voiceId: string; lang: Lang; apiKey: string; settings: ElevenLabsSettings }) => Promise<Spoken>;
   keepAudio: (data: Buffer, lang: Lang) => Promise<string>;
   replace: typeof replaceSamples;
+  reference: (slot: string, lang: Lang) => Promise<{ transcript: string; clipHash: string } | null>;
+  /** The transcript as the caller's request would send it. */
+  shapeReference: (lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: SampleDirection) => Promise<string>;
+  replaceReference: typeof replaceReferenceSample;
   lock: <T>(id: string, work: () => Promise<T>) => Promise<T>;
 };
 
-async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: string): Promise<(line: CorpusLine) => string> {
+/** A stored, bracketed direction, or null for none. */
+export type SampleDirection = string | null;
+
+/** A request's direction: absent leaves the slot's own, empty asks for none. Throws SettingsError. */
+export function sampleDirectionOf(value: unknown): SampleDirection | undefined {
+  if (typeof value !== "string") return undefined;
+  const typed = value.trim();
+  return typed ? validateDirection(typed, "direction") : null;
+}
+
+/**
+ * The accent tags and NPC direction a sample line is shaped with. Without `direction`, the slot's
+ * own from the voices page, as regeneration sends it. With one, it stands in for the slot's own,
+ * so the page can start from the accent and drop it to hear the voice clean.
+ */
+export function sampleDirections(
+  voice: string,
+  raceTags: Record<string, string>,
+  npc: string | undefined,
+  direction: SampleDirection | undefined,
+): { raceTags: Record<string, string>; npc: string | undefined } {
+  if (direction === undefined) return { raceTags, npc };
+  return { raceTags: withoutDirectionFor(voice, raceTags), npc: [direction, npc].filter(Boolean).join(" ") || undefined };
+}
+
+async function shaper(lang: Lang, settings: ElevenLabsSettings, direction?: SampleDirection): Promise<(line: CorpusLine) => string> {
   const [config, overrides, npcDirectionOf] = await Promise.all([speakingConfig(settings, lang), readOverrides(lang), npcDirections(lang)]);
   return (line) => {
     const source = sampleText(overrideOf(overrides, audioRelPath(line))?.text ?? line.text);
-    const npc = [npcDirectionOf(line), direction].filter(Boolean).join(" ") || undefined;
-    return shapedText(source, lang, line, "elevenlabs", config.raceTags, npc);
+    const { raceTags, npc } = sampleDirections(line.voice, config.raceTags, npcDirectionOf(line), direction);
+    return shapedText(source, lang, line, "elevenlabs", raceTags, npc);
   };
 }
 
-const LIVE: SampleDeps = {
+async function shapeReference(lang: Lang, settings: ElevenLabsSettings, slot: string, text: string, direction?: SampleDirection): Promise<string> {
+  const config = await speakingConfig(settings, lang);
+  const { raceTags, npc } = sampleDirections(slot, config.raceTags, undefined, direction);
+  return shapedText(text, lang, { voice: slot, playerGender: null }, "elevenlabs", raceTags, npc);
+}
+
+/** What every voicing of a version's line reads and calls, so a directed take is voiced as a sample is. */
+export type VoicingDeps = Pick<SampleDeps, "read" | "settings" | "override" | "speak" | "keepAudio" | "lock">;
+
+export const VOICING: VoicingDeps = {
   read: readDesign,
-  slotDesigns: listDesigns,
-  lines: async (lang) => (await corpus(lang)).lines,
-  shaper,
   settings: async (userId, lang) => (await readPreference(userId, lang)).elevenlabs,
   override: readSampleSettings,
   speak: ({ text, voiceId, lang, apiKey, settings }) =>
-    elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, seed: null, dialogue: false }),
+    elevenLabsSpeaker({ apiKey, settings }).speak({ turns: [{ text, voiceId }], lang, dialogue: false }),
   keepAudio: keepDesignAudio,
-  replace: replaceSamples,
   lock: withDesignLock,
+};
+
+const LIVE: SampleDeps = {
+  ...VOICING,
+  slotDesigns: listDesigns,
+  lines: async (lang) => (await corpus(lang)).lines,
+  shaper,
+  replace: replaceSamples,
+  reference: async (slot, lang) => {
+    const reference = (await listReferences(lang)).get(slot);
+    const transcript = referenceText(reference);
+    return reference && transcript ? { transcript, clipHash: reference.clipHash } : null;
+  },
+  shapeReference,
+  replaceReference: replaceReferenceSample,
 };
 
 /** `same` voices the lines last voiced again, for a new take; `other` picks different lines. */
@@ -78,8 +127,8 @@ type SampleInput = {
   lines?: SampleLines;
   /** One line alone, by its position: the others are kept as they are. */
   position?: number;
-  /** A direction to try on top of what regeneration would send, in its stored, bracketed form. */
-  direction?: string;
+  /** In place of the slot's own direction from the voices page, in its stored, bracketed form; null for none. */
+  direction?: SampleDirection;
 };
 
 /** The holder alone, on their own key: the voice is in their account, and nobody spends a teammate's credits. */
@@ -119,16 +168,30 @@ function oneLine(design: Design, corpusLines: readonly CorpusLine[], position: n
   return [{ line, position }];
 }
 
-async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
+/** The version, refused to anybody but its voice's holder before anything is spent. */
+export async function heldDesign(input: { lang: Lang; id: string; userId: string }, deps: Pick<VoicingDeps, "read">): Promise<Design> {
   const design = await found(deps.read, input.lang, input.id);
   const refused = holderRefusal(design, input.userId);
   if (refused) throw new DesignError(refused, 403);
+  return design;
+}
+
+export async function settingsFor(
+  design: Design,
+  input: { lang: Lang; userId: string },
+  deps: Pick<VoicingDeps, "settings" | "override">,
+): Promise<ElevenLabsSettings> {
+  const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
+  return withOverride(own, override);
+}
+
+async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Design> {
+  const design = await heldDesign(input, deps);
 
   const corpusLines = await deps.lines(input.lang);
   const chosen = input.position === undefined ? await allLines(design, corpusLines, input, deps) : oneLine(design, corpusLines, input.position, input.lines);
 
-  const [own, override] = await Promise.all([deps.settings(input.userId, input.lang), deps.override(input.lang, design.slot)]);
-  const settings = withOverride(own, override);
+  const settings = await settingsFor(design, input, deps);
   const shape = await deps.shaper(input.lang, settings, input.direction);
   const voiced = await Promise.all(
     chosen.map(async ({ line, position }): Promise<DesignSample> => {
@@ -150,4 +213,27 @@ async function sampleLocked(input: SampleInput, deps: SampleDeps): Promise<Desig
   const samples = [...kept, ...voiced].sort((a, b) => a.position - b.position);
   await deps.replace(input.lang, input.id, samples, { model: settings.modelId, settings: sentVoiceSettings(settings.modelId, settings.voiceSettings) });
   return (await deps.read(input.lang, input.id))!;
+}
+
+/**
+ * The slot's reference transcript in the version's voice, whole: heard beside the game clip it was
+ * cut from, the two say the same words.
+ */
+export async function sampleReference(input: Omit<SampleInput, "lines" | "position">, deps: SampleDeps = LIVE): Promise<Design> {
+  return deps.lock(input.id, async () => {
+    const design = await heldDesign(input, deps);
+    const [reference, settings] = await Promise.all([deps.reference(design.slot, input.lang), settingsFor(design, input, deps)]);
+    if (!reference) throw new DesignError(`${design.slot} has no fish.audio reference, so no reference text`, 409);
+    const text = await deps.shapeReference(input.lang, settings, design.slot, reference.transcript, input.direction);
+    const spoken = await deps.speak({ text, voiceId: design.voiceId!, lang: input.lang, apiKey: input.apiKey, settings });
+    if (!spoken.ok) throw new Error(`voicing the reference text: ${spoken.failure.message}`);
+    await deps.replaceReference(input.lang, input.id, {
+      sha256: await deps.keepAudio(spoken.audio, input.lang),
+      text,
+      characters: text.length,
+      credits: spoken.credits,
+      clipHash: reference.clipHash,
+    });
+    return (await deps.read(input.lang, input.id))!;
+  });
 }

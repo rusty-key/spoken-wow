@@ -22,6 +22,8 @@
  * pm2 runs two workers, so an in-process invalidation would be a memo one worker drops and
  * the other keeps serving. There is deliberately no invalidate() for that reason.
  */
+import { cache } from "react";
+
 import "server-only";
 
 import { query, queryIn } from "@/lib/db";
@@ -100,12 +102,18 @@ async function stampOf(lang: Lang): Promise<string> {
 
 /**
  * A speaker row keeps the name its client showed, so one another language wrote names the NPC in
- * that language. The NPC's English name stands in for it where English has one.
+ * that language. The NPC's English name stands in for it where English has one. An English row
+ * is written with no name when English has none yet, and then shows any language's.
  */
-const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' then r."npcName" else coalesce(
+const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' and r."npcName" <> '' then r."npcName" else coalesce(
     (select en."name" from "entity_name" en
       where en."kind" = r."npcType" and en."entityId" = r."npcId"::text
-        and en."lang" = '${BASE_LANG}' and en."isCurrent"), r."npcName") end`;
+        and en."lang" = '${BASE_LANG}' and en."isCurrent"),
+    nullif(r."npcName", ''),
+    (select o."name" from "entity_name" o
+      where o."kind" = r."npcType" and o."entityId" = r."npcId"::text and o."isCurrent"
+      order by o."lang" limit 1),
+    'npc ' || r."npcId") end`;
 
 /**
  * Who speaks each line, whichever language wrote the speaker: a speaker is a fact about the
@@ -117,7 +125,7 @@ const SPEAKER_NAME = `case when r."lang" = '${BASE_LANG}' then r."npcName" else 
  * that still has no type has no voice. An NPC split by body (migration 0075, two or more rows) is
  * a speaker per body, each with that body's answer.
  */
-function speakersBy(key: string): string {
+function speakersBy(key: string, where = ""): string {
   return `(
   select r."id", r."key", r."lineId", r."variant", r."lang", r."ord", r."npcType", r."npcId", ${SPEAKER_NAME} as "npcName",
          r."contributionId", r."addedBy" is not null as "added", r."voice" as "writtenVoice",
@@ -136,7 +144,7 @@ function speakersBy(key: string): string {
              first_value(s."lineId") over (
                partition by ${key}, s."variant", s."lang" = '${BASE_LANG}' order by s."ord", s."id"
              ) as "firstLine"
-        from "quest_line_speaker" s
+        from "quest_line_speaker" s ${where}
     ) r
     left join "npc" n
       on n."npcKind" = r."npcType" and n."npcId" = r."npcId"
@@ -153,6 +161,31 @@ const SPEAKERS = speakersBy(`s."lineId"`);
  * `:m` and `:f` lines carry the same NPCs, so a moment takes its first English line's.
  */
 const MOMENT_SPEAKERS = speakersBy(momentSql(`s."lineId"`));
+
+export type Around = { questId: number } | { npcId: number };
+
+/**
+ * Every line id of each moment with a line of the quest or the NPC. Whole moments, because
+ * voiced() and withSoleSpeakers decide a row by its moment's other rows. Ids rather than a join
+ * on the moment, which the planner misestimates by millions of rows and then spends most of a
+ * second on JIT.
+ */
+async function linesAround(around: Around): Promise<string[]> {
+  const rows = await query<{ lineId: string }>(
+    `select distinct unnest(array["moment", "moment" || ':m', "moment" || ':f']) as "lineId" from (
+       select ${momentSql(`q."lineId"`)} as "moment" from "quest_line" q where q."questId" = $1::int and q."isCurrent"
+       union
+       select ${momentSql(`p."lineId"`)} from "quest_line_speaker" p where p."npcId" = $2::int
+     ) m`,
+    "questId" in around ? [around.questId, null] : [null, around.npcId],
+  );
+  return rows.map((row) => row.lineId);
+}
+
+/** `$2`, the line ids a scoped build reads. */
+function inAround(column: string, around: string[] | undefined): string {
+  return around ? `${column} = any($2::text[])` : "true";
+}
 
 type Speaking = {
   lineId: string;
@@ -178,6 +211,8 @@ type Speaking = {
  * audio until somebody generates it; one with no flavor yet moves to a line nobody can voice
  * until it gets one.
  */
+const NO_VOICE = { generatable: false, skipReason: "no-voice" } as const;
+
 function voiced<T extends Speaking>(rows: T[], roster: Roster): (T & { voice: string })[] {
   const written = new Map<string, string>();
   const lineOf = (row: T) => `${row.lineId}|${row.variant}`;
@@ -189,19 +224,20 @@ function voiced<T extends Speaking>(rows: T[], roster: Roster): (T & { voice: st
     // An NPC with no type has no voice to move to: its file stays, and nothing can make it again
     // until somebody says who the NPC is.
     if (!row.race) {
-      return { ...row, voice: row.writtenVoice, ...(row.generatable ? { generatable: false, skipReason: "no-voice" } : {}) };
+      return { ...row, voice: row.writtenVoice, ...(row.generatable ? NO_VOICE : {}) };
     }
-    // A combination no voice reads yet still gets its own line, named as its voice would be.
-    const voice =
-      roster.voiceFor(row.race, row.gender || null, row.flavor) ??
-      newVoiceName(row.race, row.gender, row.flavor);
-    if (voice === written.get(lineOf(row))) return { ...row, voice };
+    // A combination no voice reads yet still gets its own line, named as its voice would be. A
+    // voice row of that name can outlive its assignment, so only the assignment makes it voiceable.
+    const assigned = roster.voiceFor(row.race, row.gender || null, row.flavor);
+    const voice = assigned ?? newVoiceName(row.race, row.gender, row.flavor);
+    const unvoiced = row.generatable && !assigned ? NO_VOICE : {};
+    if (voice === written.get(lineOf(row))) return { ...row, voice, ...unvoiced };
     return {
       ...row,
       voice,
       lineId: variantLineId(row.lineId, voice),
       fileName: variantFileName(row.fileName, voice),
-      ...(row.generatable && !roster.isVoice(voice) ? { generatable: false, skipReason: "no-voice" } : {}),
+      ...unvoiced,
     };
   }).filter((row) => {
     if (row.npcSex === null) return true;
@@ -245,24 +281,25 @@ type Row = {
  * has to give the addon build back the same list. Reading in the same order here means a
  * search result is ordered the way it always was, which paging depends on.
  */
-async function build(lang: Lang): Promise<CorpusLine[]> {
-  if (lang !== BASE_LANG) return buildTranslated(lang);
-  const rows = await query<Row>(
+async function build(lang: Lang, around?: string[]): Promise<CorpusLine[]> {
+  if (lang !== BASE_LANG) return buildTranslated(lang, around);
+  const speakers = around ? speakersBy(`s."lineId"`, `where ${inAround(`s."lineId"`, around)}`) : SPEAKERS;
+  const [rows, roster] = await Promise.all([query<Row>(
     `select l."lineId", l."variant", l."source", l."questId", l."questTitle",
             s."npcId", s."npcName", s."npcType", s."race", s."gender", s."flavor", s."writtenVoice",
             s."npcSex", s."npcBody", l."playerGender", l."text", l."originalText", l."fileName",
             l."generatable", l."skipReason", s."contributionId", s."added"
-       from ${SPEAKERS} s
+       from ${speakers} s
        join "quest_line" l
          on l."lineId" = s."lineId" and l."variant" = s."variant"
         and l."lang" = $1 and l."isCurrent"
-      order by s."lang" <> $1, s."ord", s."npcSex", s."npcBody"`,
-    [lang],
-  );
+      order by s."lang" <> $1, s."ord", s."npcSex", s."npcBody", s."id"`,
+    around ? [lang, around] : [lang],
+  ), loadRoster(lang)]);
 
-  if (rows.length === 0) throw new CorpusEmpty(lang);
+  if (rows.length === 0 && !around) throw new CorpusEmpty(lang);
 
-  return withSoleSpeakers(voiced(rows, await loadRoster(lang)).map(({ writtenVoice: _written, npcSex, npcBody, ...row }) => ({
+  return withSoleSpeakers(voiced(rows, roster).map(({ writtenVoice: _written, npcSex, npcBody, ...row }) => ({
     ...row,
     ...(isSex(npcSex) && npcBody ? { npcSex, npcBody } : {}),
     npcType: row.npcType as CorpusLine["npcType"],
@@ -290,8 +327,11 @@ async function build(lang: Lang): Promise<CorpusLine[]> {
  * shares the first's file and its speakers. A language has one text for it
  * (locale_import.py writes it as variant 0), so a second row would list the same mp3 twice.
  */
-async function buildTranslated(lang: Lang): Promise<CorpusLine[]> {
-  const rows = await query<
+async function buildTranslated(lang: Lang, around?: string[]): Promise<CorpusLine[]> {
+  const speakers = around
+    ? speakersBy(momentSql(`s."lineId"`), `where ${inAround(`s."lineId"`, around)}`)
+    : MOMENT_SPEAKERS;
+  const [rows, roster] = await Promise.all([query<
     Row & {
       textMissing: boolean;
       titleMissing: boolean;
@@ -303,12 +343,13 @@ async function buildTranslated(lang: Lang): Promise<CorpusLine[]> {
   >(
     `with "own" as (
        select "id", "lineId", ${momentSql(`"lineId"`)} as "moment" from "quest_line"
-        where "lang" = $1 and "variant" = 0 and "isCurrent"
+        where "lang" = $1 and "variant" = 0 and "isCurrent" and ${inAround(`"lineId"`, around)}
      ), "lines" as (
        select "lineId", "moment", "id" as "ownId" from "own"
        union all
        select e."lineId", ${momentSql(`e."lineId"`)}, null from "quest_line" e
         where e."lang" = '${BASE_LANG}' and e."variant" = 0 and e."isCurrent"
+          and ${inAround(`e."lineId"`, around)}
           and not exists (select 1 from "own" o where o."moment" = ${momentSql(`e."lineId"`)})
      )
      select ln."lineId", s."variant",
@@ -330,7 +371,7 @@ async function buildTranslated(lang: Lang): Promise<CorpusLine[]> {
             e."id" is null as "native",
             e."questTitle" as "englishTitle", s."npcName" as "englishName"
        from "lines" ln
-       join ${MOMENT_SPEAKERS} s on s."key" = ln."moment" and s."variant" = 0
+       join ${speakers} s on s."key" = ln."moment" and s."variant" = 0
        left join "quest_line" t on t."id" = ln."ownId"
        -- The English it translates: the same line, else the moment's plain one, else its male one.
        left join lateral (
@@ -346,13 +387,13 @@ async function buildTranslated(lang: Lang): Promise<CorpusLine[]> {
        left join "entity_name" nn
          on nn."kind" = s."npcType" and nn."entityId" = s."npcId"::text
         and nn."lang" = $1 and nn."isCurrent"
-      order by s."lang" <> '${BASE_LANG}', s."ord", ln."lineId", s."npcSex", s."npcBody"`,
-    [lang],
-  );
+      order by s."lang" <> '${BASE_LANG}', s."ord", ln."lineId", s."npcSex", s."npcBody", s."id"`,
+    around ? [lang, around] : [lang],
+  ), loadRoster(lang)]);
 
-  if (rows.length === 0) throw new CorpusEmpty();
+  if (rows.length === 0 && !around) throw new CorpusEmpty();
 
-  return withSoleSpeakers(voiced(rows, await loadRoster(lang)).map((raw) => {
+  return withSoleSpeakers(voiced(rows, roster).map((raw) => {
     const { textMissing, titleMissing, nameMissing, native, englishTitle, englishName, writtenVoice: _written, npcSex, npcBody, ...row } = raw;
     return {
       ...row,
@@ -409,18 +450,38 @@ export async function corpus(lang: Lang = BASE_LANG): Promise<Corpus> {
 }
 
 /**
+ * The lines of `around` alone, exactly as corpus() has them, read fresh on every call.
+ *
+ * For a page about one quest or NPC: corpus() rebuilds every line of the language whenever
+ * any of them moves, which is seconds, and a player arriving from the game waits for it.
+ */
+export async function corpusAround(lang: Lang, around: Around): Promise<Corpus> {
+  const ids = await linesAround(around);
+  if (ids.length === 0) return { lines: [] };
+  const lines = await build(lang, ids);
+  return { lines: markClients(lines, await lineClientFacts(lines)) };
+}
+
+/**
  * What lib/quests/line-client.ts decides a row's client by. Both move only with quest_line and
  * its speakers, which the stamp covers: a contribution's build never changes, and the extract's
  * rows are English, whose quest_line every language's stamp reads.
  */
-async function lineClientFacts(): Promise<LineClientFacts> {
+async function lineClientFacts(only?: CorpusLine[]): Promise<LineClientFacts> {
+  // Null reads every quest and contribution.
+  const questIds = only ? [...new Set(only.flatMap((line) => line.questId ?? []))] : null;
+  const contributionIds = only ? [...new Set(only.flatMap((line) => line.contributionId ?? []))] : null;
   const [quests, contributions] = await Promise.all([
     query<{ questId: number }>(
-      `select distinct "questId" from "quest_line" where "origin" = 'extracted' and "questId" is not null`,
+      `select distinct "questId" from "quest_line"
+        where "origin" = 'extracted' and "questId" is not null and ($1::int[] is null or "questId" = any($1))`,
+      [questIds],
     ),
     query<{ id: number; build: string }>(
       `select c."id", c."build" from "contribution" c
-        where c."id" in (select "contributionId" from "quest_line_speaker" where "contributionId" is not null)`,
+        where c."id" in (select "contributionId" from "quest_line_speaker" where "contributionId" is not null)
+          and ($1::int[] is null or c."id" = any($1))`,
+      [contributionIds],
     ),
   ]);
   return {
@@ -498,7 +559,8 @@ const flavorDefaultsKey = Symbol.for("spoken.quests-default-flavors");
 
 // Tied to the tallies, as they are to the catalogue's own array, so it re-tallies exactly when
 // the tables move and never otherwise.
-async function flavorDefaults(): Promise<Map<string, string>> {
+// Cached per render: each corpus() call stamps the tables again, and a page asks once per body.
+const flavorDefaults = cache(async (): Promise<Map<string, string>> => {
   const counts = await flavorTallies();
   return memoOn(flavorDefaultsKey, counts, () => {
     const defaults = new Map<string, string>();
@@ -514,4 +576,4 @@ async function flavorDefaults(): Promise<Map<string, string>> {
     }
     return defaults;
   });
-}
+});

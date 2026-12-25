@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 
-import { DRAFTING_RULES, parseAspects, TARGET_RULE, text, WEIGHTS, type Difference } from "./judging";
+import { directingText, fixesAsk, notesBear, parseAspects, parseFixes, REFERENCE_RULE, targetName, targetRule, text, WEIGHTS, type Against, type Difference, type Directing } from "./judging";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 
@@ -33,29 +33,47 @@ export async function verifyAnthropicKey(key: string, options: ClaudeOptions = {
   return { tier: null };
 }
 
-export type ClaudeDifference = Difference & { fixes: string[] };
-
 type ClaudeDifferenceInput = {
   slot: string;
   version: number;
   /** The line as sent to the designed voice. */
   text: string;
   archetype: string;
-  prompt: string;
-  /** The reviewers' own notes on the version, oldest first. */
-  notes: string[];
   /** evidenceTable's output; "" when nothing was measured. */
   numbers: string;
   /** The PNG; null when the site could not draw it. */
   image: Buffer | null;
-};
+  /** What is compared with, when not the live take: an earlier take, or the game reference saying the same words. */
+  take?: Against;
+} & Directing;
 
-export const CLAUDE_SYSTEM = `You are the acoustic analyst on a voice design team. The team designs ElevenLabs voices for World of Warcraft NPC types and compares them with what players hear now.
-You cannot hear audio. You read a picture and measurements of three recordings:
+function recordings(take?: Against): string {
+  if (take === "reference") {
+    return `You cannot hear audio. You read a picture and measurements of two recordings saying the same words:
+1. the game reference: the original game voice for this kind of character (game audio is pitch-shifted and processed; the picture shows each recording whole),
+2. the same words in the designed version under review.
+${REFERENCE_RULE}`;
+  }
+  const target = targetName(take);
+  const second =
+    take === undefined
+      ? "the live take: one line as players hear it now"
+      : `${target}: an earlier take of one line, which the reviewer picked as the target, not what players hear now (the picture labels it "live take")`;
+  return `You cannot hear audio. You read a picture and measurements of three recordings:
 1. the game reference: the original game voice for this kind of character (inspiration only; game audio is pitch-shifted and processed; the picture shows its first 7 seconds),
-2. the live take: one line as players hear it now,
+2. ${second},
 3. the same line in the designed version under review.
-${TARGET_RULE}
+${targetRule(target)}`;
+}
+
+export function claudeSystem(take?: Against): string {
+  const target = targetName(take);
+  const vsReference = take === "reference";
+  // Against the game reference, its recording quality is the game's processing, which the version must not copy.
+  const quality = vsReference ? "" : ", recording quality";
+  const reference = vsReference ? `, and reference always ""` : `, and how the reference is only where it explains ${target} ("" otherwise)`;
+  return `You are the acoustic analyst on a voice design team. The team designs ElevenLabs voices for World of Warcraft NPC types and compares them with what players hear now.
+${recordings(take)}
 The picture has one row per recording, in that order: a mel spectrogram 0-8 kHz with the pitch track in cyan. The last row overlays their long-term average spectra, in dB normalised to each one's peak, on a log frequency axis from 60 Hz to 10 kHz.
 
 How to read the evidence:
@@ -72,7 +90,7 @@ How to read the evidence:
 - Compare the columns with each other rather than reading absolute values. Say by how much: Hz, dB, a ratio.
 - Pitch tracking fails on growled voices. Where the cyan line breaks up or jumps, trust the spectrogram.
 
-What you cannot judge: accent, pronunciation, emotional tone, persona and delivery style need ears. Do not guess them. Where one bears on the reviewers' notes, name it as an aspect whose live, new and reference are "needs listening; Gemini's call". Spend your answer on what the evidence shows: pitch, body, chest, nasality, breathiness, roughness, brightness, recording quality, pace, cadence, intonation and emphasis.
+What you cannot judge: accent, pronunciation, emotional tone, persona and delivery style need ears. Do not guess them. Where one bears on the reviewers' notes, name it as an aspect whose live, new and reference are "needs listening; Gemini's call". Spend your answer on what the evidence shows: pitch, body, chest, nasality, breathiness, roughness, brightness${quality}, pace, cadence, intonation and emphasis.
 
 Findings from earlier reviews, as examples of the precision wanted:
 - scourge-male-standard v2: F0 136 vs 89 Hz, 1-4 kHz 10-15 dB louder, H1-H2 5.8 vs 13.2 dB (clean and pressed vs breathy and raspy): "an articulate elf, not undead".
@@ -81,22 +99,23 @@ Findings from earlier reviews, as examples of the precision wanted:
 
 Return:
 - summary: one or two sentences, the differences that matter most, with numbers.
-- note: the difference that matters most, as an observation of how the designed version departs from the live take, not as a wish. Under 80 characters, lowercase, no full stop ("higher and thinner than the live take, no chest").
-- wish: the same point said as what the next version should do to come closer to the live take ("lower, rounder, more chest"). Under 80 characters, lowercase, no full stop.
-- aspects: one per aspect that differs (pitch, pace, cadence, intonation, emphasis, body and resonance, chest, nasality, breathiness, roughness, brightness, recording quality...): how the live take is, how the designed version is, and how the reference is only where it explains the live take ("" otherwise). Concrete, with numbers. Say how much each matters for directing this character (high, medium or low), and order them from the one that matters most.
-- fixes: one to four concrete changes to the version's Voice Design prompt: which words to remove and which to add. They must keep these rules:
-${DRAFTING_RULES.replace(/^/gm, "  ")}
-The reviewers' notes say what they want. Point out the evidence that bears on them.`;
+- note: the difference that matters most, as an observation of how the designed version departs from ${target}, not as a wish. Under 80 characters, lowercase, no full stop ("higher and thinner than ${target}, no chest").
+- wish: the same point said as what the next version should do to come closer to ${target} ("lower, rounder, more chest"). Under 80 characters, lowercase, no full stop.
+- aspects: one per aspect that differs (pitch, pace, cadence, intonation, emphasis, body and resonance, chest, nasality, breathiness, roughness, brightness${quality}...): how ${target} is (in live), how the designed version is (in new)${reference}. Concrete, with numbers. Say how much each matters for directing this character (high, medium or low), and order them from the one that matters most.
+- fixes: ${fixesAsk("  ")}
+${notesBear("the evidence")}`;
+}
+
+export const CLAUDE_SYSTEM = claudeSystem();
 
 export function buildClaudeDifferenceText(input: Omit<ClaudeDifferenceInput, "image"> & { hasImage: boolean }): string {
   const v = `v${input.version}`;
   return `Slot: ${input.slot} (who uses it: ${input.archetype || "(unknown)"}). Version under review: ${v}.
 The line, as sent to ${v} (square-bracketed words are performance directions, not speech): "${input.text}"
-${v}'s Voice Design prompt: "${input.prompt}"
-Reviewers' notes on ${v}, oldest first: ${input.notes.length > 0 ? JSON.stringify(input.notes) : "(none yet)"}
+${directingText(v, input)}
 ${input.hasImage ? "The picture is above." : "No picture this time: the measurements alone."}
 ${input.numbers ? `Measurements (openSMILE eGeMAPS means over each recording, and the site's s-level, room and level):\n${input.numbers}` : "No measurements this time: the picture alone."}
-How does ${v} depart from the live take, the target?`;
+How does ${v} depart from ${targetName(input.take)}, the target?`;
 }
 
 const SCHEMA = {
@@ -160,7 +179,7 @@ export async function askClaudeJson(input: {
 }
 
 /** Malformed aspects and fixes are dropped. */
-export function parseClaudeDifference(raw: string): ClaudeDifference {
+export function parseClaudeDifference(raw: string): Difference {
   const answer = parseJsonAnswer(raw);
   if (!text(answer?.summary)) throw new Error("Claude returned no summary of the difference");
   const aspects = parseAspects(answer!.aspects);
@@ -169,16 +188,16 @@ export function parseClaudeDifference(raw: string): ClaudeDifference {
     note: text(answer!.note),
     wish: text(answer!.wish),
     aspects,
-    fixes: Array.isArray(answer!.fixes) ? (answer!.fixes as unknown[]).map(text).filter(Boolean) : [],
+    fixes: parseFixes(answer!.fixes),
   };
 }
 
-export async function describeDifferenceClaude(input: ClaudeDifferenceInput & { apiKey: string } & ClaudeOptions): Promise<ClaudeDifference> {
+export async function describeDifferenceClaude(input: ClaudeDifferenceInput & { apiKey: string } & ClaudeOptions): Promise<Difference> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (input.image) content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: input.image.toString("base64") } });
   content.push({ type: "text", text: buildClaudeDifferenceText({ ...input, hasImage: input.image !== null }) });
 
   return parseClaudeDifference(
-    await askClaudeJson({ ...input, system: CLAUDE_SYSTEM, schema: SCHEMA, effort: "high", content, declined: "Claude declined to compare these takes" }),
+    await askClaudeJson({ ...input, system: claudeSystem(input.take), schema: SCHEMA, effort: "high", content, declined: "Claude declined to compare these takes" }),
   );
 }

@@ -254,6 +254,9 @@ function Followup:OnChat(event, message, sender, guid, asked)
     self:Consume(entry)
     Debug:Record("followup-matched", format("Line %d from %s after quest %d", entry.line.id or 0,
         tostring(sender), entry.questID))
+    if not asked and Addon:IsLineMuted({ event = Enums.SoundEvent.QuestFollowup, lineID = entry.line.id }) then
+        return
+    end
     self:Play(entry, message, sender, guid, npcID, asked)
 end
 
@@ -325,6 +328,7 @@ function Followup:Play(entry, message, sender, guid, npcID, asked, event)
         name = sender or (speaker and DataModules:GetObjectName(Enums.GUID.Creature, speaker)) or "",
         title = entry.title,
         lineKey = entry.lineKey,
+        lineID = entry.line.id,
         text = message,
         unitGUID = guid,
         unitIsObjectOrItem = false,

@@ -9,8 +9,9 @@ belongs in the queue, the store, or the module.
 The decision is made in the web app and lives in Postgres, which is where a collaborator
 can make it with a reason attached. `make quests-export-ignores` exports it to
 corpus/ignored.json, committed beside the corpus, and this module is how the pack build
-reads that export. The file is a snapshot: the database stays the authority, and a checkout with
-no export simply ignores nothing.
+reads that export. Another language's export (ignored_path) also carries its own ignores. The file
+is a snapshot: the database stays the authority, and a checkout with no English export simply
+ignores nothing.
 
 A LINE IS IGNORED, A FILE IS ONLY DERIVED. 1,076 mp3s are shared by several NPCs, so a file
 may be addressed by a dead line and a live one at once. ignored_files refuses to name such a
@@ -24,6 +25,14 @@ from tts_cli.quest_text import MOMENTS, left_out, removed_quests
 
 DEFAULT_IGNORED_PATH = "corpus/ignored.json"
 DEFAULT_OVERRIDES_PATH = "corpus/compendium_overrides.json"
+BASE_LANG = "enUS"
+
+
+def ignored_path(lang: str = BASE_LANG) -> str:
+    """Only English's is committed: another language's also carries that language's own ignores."""
+    if lang == BASE_LANG:
+        return DEFAULT_IGNORED_PATH
+    return os.path.join("..", "..", "build", "quests", lang, "ignored.json")
 
 
 def load_ignored(path: str = DEFAULT_IGNORED_PATH) -> dict:

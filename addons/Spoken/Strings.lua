@@ -263,6 +263,7 @@ L = {
     -- Over the "+N" count: the lines waiting.
     WAITING_TITLE = "Up Next",
     VOICE_NOT_LISTED_FMT = "%1$s is installed but not in your voices, so it stays silent. Add it under %2$s in Spoken's settings.",
+    VOICE_PACK_MISSING_FMT = "No %1$s voice pack is installed, so you see the words but hear nothing. Download it under %2$s in Spoken's settings.",
     CONTENT_NEEDS_UPDATE = "%s needs a newer version of Spoken. Update Spoken to use it.",
     FEEDBACK_INVITE_FMT = "Share your feedback on upcoming voices: %s",
     FEEDBACK_HELP = "Feedback on Upcoming Voices",
@@ -272,6 +273,8 @@ L = {
     DIALOGUE_REPORT_PROBLEM = "Report a Problem",
     OPT_CUE_BETWEEN = "Chime Between Lines",
     OPT_BACKGROUND_SOUND = "Keep Reading in Background",
+    OPT_MUTE_WITH_GAME_SOUND = "Mute With the Game's Sound",
+    OPT_MUTE_WITH_GAME_SOUND_TIP = "Spoken is muted while the game's Sound Effects are off, by the Toggle Sound key or in the game's Sound settings, and speaks again when they are back on.",
     OPT_MINIMAP_TITLE = "Minimap Button",
     OPT_MINIMAP_SHOW = "Show Minimap Button",
     OPT_MINIMAP_LOCK = "Lock Minimap Button",

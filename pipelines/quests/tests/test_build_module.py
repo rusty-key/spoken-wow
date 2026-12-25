@@ -10,7 +10,10 @@ import shutil
 
 import pytest
 
-from tts_cli.build import DEVELOPER_LIST, GOSSIP_TEXT_TABLES, build_module, icon_source
+from tts_cli.build import DEVELOPER_LIST, GOSSIP_LOOKUP_TABLES, build_module, icon_source
+from tts_cli.factions import pack_stems
+from tts_cli.store import stored_files
+from tts_cli.voice_files import stored_stems, with_voice_files
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -260,6 +263,45 @@ def test_the_cli_passes_the_icon_language_and_toc_extras(tmp_path):
     with open(tmp_path / "dist" / "Mod" / "Mod.toc", encoding="utf-8") as f:
         toc = f.read()
     assert "## X-Spoken-Team: stimmen\n## X-Spoken-TeamName: Die Stimmen\n" in toc
+
+
+def _cli_build(tmp_path, *extra, corpus=None, store=None):
+    import gzip
+    import subprocess
+    import sys
+    store = store or _store(tmp_path, "quests/5-accept.ogg")
+    corpus_path = tmp_path / "corpus.json.gz"
+    with gzip.open(corpus_path, "wt", encoding="utf-8") as f:
+        json.dump(corpus or {"lines": [{**line, "voice": None} for line in CORPUS["lines"]]}, f)
+    quests = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return subprocess.run([sys.executable, "cli-main.py", "build", "--store", store, "--corpus", str(corpus_path),
+                           "--dist", str(tmp_path / "dist"), "--module", "Mod", "--pack", "all",
+                           "--overrides", str(tmp_path / "none.lua"), *extra],
+                          cwd=quests, capture_output=True, text=True)
+
+
+def test_a_language_pack_leaves_out_its_languages_ignores(tmp_path):
+    ignored = tmp_path / "koKR-ignored.json"
+    ignored.write_text(json.dumps({"ignored": [{"lineId": "q:5:accept", "reason": "a zombie's moan"}]}))
+    result = _cli_build(tmp_path, "--language", "koKR", "--ignored", str(ignored))
+    assert result.returncode == 0, result.stderr
+    assert not os.path.exists(tmp_path / "dist" / "Mod" / "generated" / "sounds" / "quests" / "5-accept.ogg")
+
+
+def test_a_language_pack_with_no_ignore_list_of_its_own_is_refused(tmp_path):
+    from tts_cli.ignores import ignored_path
+    if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   ignored_path("xxXX"))):
+        pytest.skip("an xxXX ignore list exists in this checkout")
+    result = _cli_build(tmp_path, "--language", "xxXX")
+    assert result.returncode != 0
+    assert "export-ignores --lang xxXX" in result.stderr
+
+
+def test_each_language_has_its_own_ignore_list_and_english_keeps_the_committed_one():
+    from tts_cli.ignores import DEFAULT_IGNORED_PATH, ignored_path
+    assert ignored_path("enUS") == DEFAULT_IGNORED_PATH
+    assert ignored_path("koKR") == os.path.join("..", "..", "build", "quests", "koKR", "ignored.json")
 
 
 def test_the_length_table_measures_ogg(tmp_path):
@@ -551,7 +593,7 @@ def test_locale_text_without_a_language_is_refused(tmp_path):
         build_module(CORPUS, store, str(tmp_path / "dist"), "Mod", locale_text=MX_TEXT)
 
 
-GOSSIP_TEXT_FILES = tuple(name + ".lua" for name in GOSSIP_TEXT_TABLES)
+GOSSIP_LOOKUP_FILES = tuple(name + ".lua" for name in GOSSIP_LOOKUP_TABLES)
 
 
 @pytest.mark.parametrize("stored, include, carried", [
@@ -561,16 +603,60 @@ GOSSIP_TEXT_FILES = tuple(name + ".lua" for name in GOSSIP_TEXT_TABLES)
     ("gossip/abc123.ogg", {"gossip/abc123"}, True),  # Gossip
     ("gossip/abc123.ogg", {"quests/5-accept", "gossip/abc123"}, True),
 ])
-def test_only_a_pack_with_gossip_audio_carries_the_gossip_text_tables(tmp_path, stored, include,
-                                                                     carried):
+def test_only_a_pack_with_gossip_audio_carries_the_gossip_lookup_tables(tmp_path, stored, include, carried):
     # A pack without gossip audio would only pay to parse them.
     build_module(CORPUS, _store(tmp_path, stored), str(tmp_path / "dist"), "Mod", include=include)
 
     toc = _toc(tmp_path)
-    for name in GOSSIP_TEXT_FILES:
+    for name in GOSSIP_LOOKUP_FILES:
         assert (f"generated\\{name}" in toc) is carried
     assert "generated\\quest_id_lookups.lua" in toc
     assert "generated\\npc_body_gossip_file_lookups.lua" in toc
+
+
+def test_gossip_pack_ships_a_replacement_with_its_original_lookup_key(tmp_path):
+    store = _store(tmp_path, "gossip/abc123.ogg", "gossip/abc123-guard.ogg")
+    line = dict(CORPUS["lines"][1], voice="human-male-standard")
+    corpus = with_voice_files({
+        "lines": [line],
+        "npcs": [{"npcType": "creature", "npcId": 68, "voice": "guard"}],
+    }, stored_stems(stored_files(store)))
+    build_module(corpus, store, str(tmp_path / "dist"), "Mod",
+                 include=pack_stems(corpus, {}, "gossip"))
+    table = _generated(tmp_path, "npc_gossip_voice_lookups.lua")
+    assert "Mod.GossipFileLookupByNPCID" in table
+    assert '["abc123"] = "abc123-guard"' in table
+    assert '["abc123-guard"]' in _sound_length_table(tmp_path)
+    assert (tmp_path / "dist/Mod/generated/sounds/gossip/abc123-guard.ogg").is_file()
+
+
+def test_spanish_gossip_pack_ships_gordos_two_replacements_under_their_recorded_names(tmp_path):
+    greetings = {
+        "b326579-narrator-male": ("Us is busy with important things!", "esMX-76ae447aa49ace9c618cf0f173ff3161"),
+        "b326582-narrator-male": ("Oh yeah. Us gots it right here.", "esMX-af430d5e6faccde04e8cf089e598a652"),
+    }
+    store = _store(tmp_path, *(f"gossip/{stem}{suffix}.ogg" for _, stem in greetings.values()
+                               for suffix in ("", "-abomination")))
+    corpus = {
+        "lines": [dict(CORPUS["lines"][1], npcId=10666, npcName="Gordo", voice="narrator-male",
+                       lineId=f"g:{base}", fileName=base, originalText=words)
+                  for base, (words, _) in greetings.items()],
+        "npcs": [{"npcType": "creature", "npcId": 10666, "voice": "abomination"}],
+    }
+    aliases = tmp_path / "aliases.json"
+    aliases.write_text(json.dumps({base: [stem] for base, (_, stem) in greetings.items()}),
+                       encoding="utf-8")
+    result = _cli_build(tmp_path, "--pack", "gossip", "--language", "esMX", "--aliases", str(aliases),
+                        "--ignored", str(tmp_path / "none.json"), corpus=corpus, store=store)
+    assert result.returncode == 0, result.stderr
+
+    table = _generated(tmp_path, "npc_gossip_voice_lookups.lua")
+    files = _sound_length_table(tmp_path)
+    for base, (_, stem) in greetings.items():
+        replacement = f"{stem}-abomination"
+        assert f'["{base}"] = "{replacement}"' in table
+        assert f'["{replacement}"]' in files
+        assert (tmp_path / "dist/Mod/generated/sounds/gossip" / f"{replacement}.ogg").is_file()
 
 
 def test_a_language_s_pack_names_its_speakers_in_its_own_language(tmp_path):

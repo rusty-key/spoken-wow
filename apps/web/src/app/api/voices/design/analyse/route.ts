@@ -1,5 +1,6 @@
 /** Analyse a race-gender, or a type with no gender: Gemini compares its flavors blind, on the caller's Gemini key. */
 import { requireApiKey } from "@/lib/generation/authz";
+import { heldOpen } from "@/lib/held-open";
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { analyseGroup } from "@/lib/voice-design/analyse";
 
@@ -18,9 +19,5 @@ export async function POST(request: Request) {
 
   const { key, denied: noKey } = await requireApiKey(session.user.id, "gemini");
   if (noKey) return noKey;
-  try {
-    return Response.json(await analyseGroup({ lang, group, userId: session.user.id, apiKey: key }));
-  } catch (error) {
-    return failed(error);
-  }
+  return heldOpen(async () => (await analyseGroup({ lang, group, userId: session.user.id, apiKey: key })), failed);
 }

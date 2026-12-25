@@ -525,14 +525,17 @@ describe('rows', () => {
     expect(rows.find((r) => r.folder === PLACES)?.state).toBe('linked')
   })
 
-  it('every installed folder is linked when the AddOns folder is a link', async () => {
+  it('every installed folder is linked only when the AddOns folder links into a git checkout', async () => {
     const h = await signedIn()
     h.install(PLACES)
-    const real = path.join(tmpDir(), 'AddOns')
+    const repo = tmpDir()
+    const real = path.join(repo, 'AddOns')
     fs.renameSync(h.game.addOnsPath, real)
     fs.symlinkSync(real, h.game.addOnsPath)
-    const rows = await h.svc.contributor.rows(h.game.id, 'deDE', 'curseforge')
-    expect(rows.find((r) => r.folder === PLACES)?.state).toBe('linked')
+    const state = async () => (await h.svc.contributor.rows(h.game.id, 'deDE', 'curseforge')).find((r) => r.folder === PLACES)?.state
+    expect(await state()).not.toBe('linked')
+    fs.mkdirSync(path.join(repo, '.git'))
+    expect(await state()).toBe('linked')
   })
 
   it('a CurseForge row reads its project by folder and counts recorded uploads as awaiting', async () => {

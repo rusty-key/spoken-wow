@@ -22,7 +22,6 @@ const FISH = { model: "s2.1-pro-free", temperature: 0.4, topP: 0.8, speed: 1.2 }
 const ELEVEN = {
   modelId: "eleven_multilingual_v2",
   voiceSettings: { stability: 0.3, similarity_boost: 0.9, style: 0.1, use_speaker_boost: false },
-  seedStrategy: "none" as const,
 };
 
 beforeAll(async () => {
@@ -68,7 +67,6 @@ describe("ElevenLabs settings", () => {
   it.each([
     [{ ...ELEVEN, modelId: "" }, /modelId/],
     [{ ...ELEVEN, voiceSettings: { ...ELEVEN.voiceSettings, stability: 2 } }, /stability/],
-    [{ ...ELEVEN, seedStrategy: "random" }, /seed strategy/],
   ])("refuse %j", (input, message) => {
     expect(() => validateElevenLabs(input)).toThrow(message);
   });
@@ -89,6 +87,16 @@ describe("a preference", () => {
       elevenlabs: ELEVEN,
       fish: FISH,
     });
+  });
+
+  // The previous release refuses ElevenLabs settings without one, and reads the defaults instead.
+  it("saves a seed strategy the previous release can read", async () => {
+    await writeGenerationSettings(USER, { elevenlabs: ELEVEN, fish: FISH });
+    const { rows } = await db().query<{ elevenlabs: Record<string, unknown> }>(
+      `select "elevenlabs" from "generation_preference" where "userId" = $1`,
+      [USER],
+    );
+    expect(rows[0].elevenlabs.seedStrategy).toBe("none");
   });
 
   it("activates a provider in one language only", async () => {

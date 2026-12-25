@@ -68,6 +68,24 @@ export async function listTakes(
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
+/** The newest take of each file made before `before`, by file; a file with none is left out. */
+export async function newestTakesBefore(
+  source: Source,
+  files: readonly string[],
+  before: Date,
+  lang: Lang = BASE_LANG,
+): Promise<Map<string, { version: number; isCurrent: boolean }>> {
+  if (files.length === 0) return new Map();
+  const rows = await readAs<{ file: string; version: number; isCurrent: boolean }>(
+    lang,
+    `select distinct on ("file") "file", "version", "isCurrent" from "take"
+      where "source" = $1 and "lang" = $2 and "file" = any($3) and "createdAt" < $4
+      order by "file", "version" desc`,
+    [source, lang, [...files], before],
+  );
+  return new Map(rows.map(({ file, ...take }) => [file, take]));
+}
+
 /** One section's live take of one file, with how many takes that file has. */
 export type LiveTake = {
   lineId: string;
@@ -82,6 +100,8 @@ export type LiveTake = {
   bytes: number;
   provider: TakeProvider;
   modelId: string | null;
+  voice: string | null;
+  narratorVoice: string | null;
   voiceId: string | null;
   createdAt: Date;
   /** Who asked for it: null for anything the CLI imported, or a deleted account's. */
@@ -116,7 +136,7 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise
       lang,
       `select t."lineId", t."file", t."version", t."spokenHash", t."characters",
               t."credits", t."durationSec"::float8 as "durationSec", t."bytes"::float8 as "bytes",
-              t."provider", t."modelId", t."voiceId", t."createdAt", t."createdBy",
+              t."provider", t."modelId", t."voice", t."narratorVoice", t."voiceId", t."createdAt", t."createdBy",
               u."name" as "createdByName"
          from "take" t
          left join "user" u on u."id" = t."createdBy"
@@ -133,6 +153,19 @@ export async function liveTakes(source: Source, lang: Lang = BASE_LANG): Promise
   const takes = new Map(counts.map((row) => [row.file, row.takes]));
   // Never zero: the live take is one of the rows it was counted from.
   return live.map((row) => ({ ...row, takes: takes.get(row.file) ?? 1 }));
+}
+
+/**
+ * Moves whenever a take of the section and language does, in any team. Every id, not the highest:
+ * a transaction can commit after one with a higher id.
+ */
+export async function takesStamp(source: Source, lang: Lang): Promise<string | null> {
+  const rows = await query<{ stamp: string | null }>(
+    `select string_agg("id"::text, ',' order by "id") as "stamp" from "take_change"
+      where "source" = $1 and "lang" = $2`,
+    [source, lang],
+  );
+  return rows[0]?.stamp ?? null;
 }
 
 /** The live take of one file, its version and when it was generated, or null when there is none. */
