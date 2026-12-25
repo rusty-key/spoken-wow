@@ -2,7 +2,7 @@
  * The barks explorer's only read: the acting team's barks and takes. Another team's view,
  * recordings and text overrides are not offered for barks.
  */
-import { backstageDenied } from "@/lib/backstage";
+import { backstageDenied, featureDenied } from "@/lib/backstage";
 import { barkContext, voicedCatalogue } from "@/lib/barks/catalogue";
 import { filtersFromParams } from "@/lib/barks/filters";
 import { search } from "@/lib/barks/search";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const closed = await backstageDenied();
+  const closed = (await backstageDenied()) ?? (await featureDenied("barks"));
   if (closed) return closed;
   const { lang, denied } = await langParam(request);
   if (denied) return denied;
