@@ -872,8 +872,8 @@ function DataModules:GetQuestLogQuestGiverTypeAndID(questID)
     end
 end
 
---- A quest's accept line as asked for away from its giver: from the quest log or a tracker. It
---- names the giver the packs list, as a quest may be recorded only in its giver's own voice.
+--- The accept line for a quest log or tracker button. It names the giver the packs list, since a
+--- quest may be recorded only in that giver's voice.
 ---@param questID number
 ---@return SoundData
 function DataModules:QuestLogLine(questID)
@@ -888,11 +888,13 @@ function DataModules:QuestLogLine(questID)
     }
 end
 
---- Whether a pack voices the line a quest log or tracker Play button would read.
 ---@param questID number
 ---@return boolean
 function DataModules:HasQuestLogLine(questID)
-    return (self:PrepareSound(self:QuestLogLine(questID)))
+    -- Runs for every quest on each redraw: the giver is looked up only where it can change the file.
+    local soundData = self:HasQuestVariants(questID, "accept") and self:QuestLogLine(questID)
+        or { event = Enums.SoundEvent.QuestAccept, questID = questID }
+    return (self:PrepareSound(soundData))
 end
 
 ---@param type GUID `Enums.GUID` type of the desired object
