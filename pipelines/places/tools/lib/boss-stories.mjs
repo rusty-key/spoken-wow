@@ -3,6 +3,7 @@
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { LOCALES } from "../../../lib/dungeons.mjs";
+import { linesByMap } from "../../../lib/lua-text.mjs";
 import { ROOT, luaString } from "./wiki.mjs";
 
 /** Where the story tools write by default: gitignored scratch, never the addon. */
@@ -53,7 +54,7 @@ export function storyInput(row) {
 }
 
 /** A story as Lua: English, or { 1?: English, deDE: ... } as { "English", deDE = "..." }, locales in LOCALES order. */
-function entry(story) {
+function storyLua(story) {
   if (typeof story === "string") return luaString(story);
   const parts = [];
   if (story[1] !== undefined) parts.push(luaString(story[1]));
@@ -61,17 +62,14 @@ function entry(story) {
   return parts.length === 1 && story[1] !== undefined ? luaString(story[1]) : `{ ${parts.join(", ")} }`;
 }
 
+/** The lines of `stories` ({ map: { key: story } }), `depth` tabs in, each map's by key. */
+export function storyLines(stories, depth) {
+  return linesByMap(stories, depth, (byKey) =>
+    Object.keys(byKey).sort().map((key) => `[${luaString(key)}] = ${storyLua(byKey[key])}`));
+}
+
 /** The Lua file: `stories` is { map: { key: story } }. */
 export function renderStories(stories) {
-  const blocks = Object.keys(stories)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .map((map) => {
-      const lines = Object.keys(stories[map])
-        .sort()
-        .map((key) => `\t\t[${luaString(key)}] = ${entry(stories[map][key])},`);
-      return `\t[${map}] = {\n${lines.join("\n")}\n\t},`;
-    });
   return `-- The bosses' stories, by instance map and the boss's key (Data/Bosses.lua):
 --   SpokenBossStories[map][key] = "The words of its story."
 -- Written from the Adventure Guide's text and from warcraft.wiki.gg (CC BY-SA 4.0), rewritten in one
@@ -80,7 +78,7 @@ export function renderStories(stories) {
 
 SpokenBossStories = SpokenBossStories or {}
 for map, stories in pairs({
-${blocks.join("\n")}
+${storyLines(stories, 1).join("\n")}
 }) do
 \tSpokenBossStories[map] = stories
 end
