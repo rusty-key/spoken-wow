@@ -1074,6 +1074,8 @@ local function BuildPrompt()
     text:SetWidth(290)
 
     local input = CreateFrame("EditBox", nil, frame, "TooltipBackdropTemplate")
+    -- It asks only for a profile's name, and AceDB raises an error on a longer one.
+    input:SetMaxLetters(50)
     input:SetFontObject(ChatFontNormal)
     input:SetTextInsets(6, 6, 0, 0)
     input:SetSize(150, 24)

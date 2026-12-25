@@ -489,6 +489,9 @@ function _G.GetQuestText() return world.questText end
 function _G.GetProgressText() return world.progressText end
 function _G.GetRewardText() return world.rewardText end
 function _G.UnitName(unit) return unit == "player" and (world.playerName or "Tester") or world.npcName end
+-- The player's surname is nil except on Forever.
+function _G.UnitNameUnmodified(unit) return _G.UnitName(unit), unit == "player" and world.playerSurname or nil end
+_G.strlenutf8 = _G.strlenutf8 or function(text) return select(2, text:gsub("[^\128-\191]", "")) end
 -- Nil unless a test sets them: a class or race the stub made up would be swapped out of every
 -- text a test captures, and only the tests about that swap should see it happen.
 function _G.UnitClass() return world.playerClass, world.playerClassFile, world.playerClassID end
