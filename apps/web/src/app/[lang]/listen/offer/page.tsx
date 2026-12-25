@@ -16,7 +16,6 @@ import { uiText } from "@/lib/ui-text";
 import { offerVoices } from "@/lib/voice-offers/store";
 import "@/components/landing/landing.css";
 
-/** Where players send voices they designed: a page of its own, so it can be linked to. */
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ lang: string }> };

@@ -1,6 +1,6 @@
 /**
- * A voice a player designed, offered from /listen: one voice per request, so a zip's bad file
- * fails alone. Open to any account. Under /api/voices/ because nginx takes audio-sized bodies there.
+ * Open to any account. One voice per request, so a zip's bad file fails alone. Under /api/voices/
+ * because nginx takes audio-sized bodies there.
  */
 import { langParam } from "@/lib/lang-server";
 import { currentSession } from "@/lib/session";
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: true }, { status: 201 });
   } catch (error) {
     if (error instanceof DesignError) return refused(error.message, error.status);
-    // Any account can send here, so what failed on our side goes to the log and not to the page.
+    // Any account can send here, so our own failures must not show their raw message.
     console.error("[voice-offers]", error);
     return refused("Something went wrong on our side. Try again later.", UPSTREAM_FAILED);
   }

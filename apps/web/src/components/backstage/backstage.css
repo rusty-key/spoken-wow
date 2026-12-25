@@ -360,7 +360,7 @@ body:has(.ui-cjk-sc, .ui-cjk-tc, .ui-cjk-jp) :is(.sn-area, .sn-item, .bn-btn) {
   opacity: 0.5;
   cursor: default;
 }
-/* The second selector outranks the landing's `.bn a`, which would turn a link's text white on gold. */
+/* Without the second selector the landing's `.bn a` turns a link's text white on gold. */
 .bs-btn-primary,
 .bn .bs-btn-primary {
   background: var(--primary);
@@ -3407,7 +3407,7 @@ label.vd-theme:hover {
   resize: none;
 }
 
-/* Offer your own voice: the one gold panel on /listen, leading to the form on its own page */
+/* Offer your own voice: the panel on /listen, and the form it leads to */
 .ls-offer {
   display: flex;
   flex-wrap: wrap;

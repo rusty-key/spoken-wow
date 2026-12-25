@@ -1,4 +1,4 @@
-/** Dismisses a player's offered voice: it leaves /voices/design, and its row stays. */
+/** The row stays: the sender's daily allowance counts it. */
 import { failed, requireDesigner } from "@/lib/voice-design/access";
 import { dismissOffer } from "@/lib/voice-offers/store";
 

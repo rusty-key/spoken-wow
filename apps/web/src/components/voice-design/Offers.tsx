@@ -93,7 +93,6 @@ function Offer({ offer }: { offer: VoiceOffer }) {
   );
 }
 
-/** Voices players designed for this slot and sent from /listen, to hear beside its own versions. */
 export default function Offers({ offers }: { offers: VoiceOffer[] }) {
   const t = useUiText().voiceDesign;
   return (

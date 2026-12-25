@@ -1,4 +1,4 @@
-/** What a player's own voice may be sent as (/listen). Browser-safe: the page and the route both ask it. */
+/** Browser-safe: the page and the route both ask it. */
 import { parseUploadName } from "@/lib/recordings/match";
 
 export const MAX_OFFER_BYTES = 10 * 1024 * 1024;
@@ -28,7 +28,11 @@ export type Refusal = "format" | "unmatched" | "duplicate" | "size";
 /** Files an archiver adds by itself, which nobody meant to send. */
 const isClutter = (path: string) => path.split("/").some((part) => part === "__MACOSX" || part.startsWith("."));
 
-/** Each file with the voice it is named for, or why it cannot be sent. */
+export function fileRefusal(file: { path: string; size: number }): "format" | "size" | null {
+  if (parseUploadName(file.path).format !== "mp3") return "format";
+  return file.size > MAX_OFFER_BYTES ? "size" : null;
+}
+
 export function matchOffers<F extends { path: string; size: number }>(
   files: readonly F[],
   voices: readonly string[],
@@ -37,9 +41,9 @@ export function matchOffers<F extends { path: string; size: number }>(
   const read = files
     .filter((file) => !isClutter(file.path))
     .map((file) => {
-      const { stem, format } = parseUploadName(file.path);
-      const slot = byName.get(stem);
-      const reason: Refusal | null = format !== "mp3" ? "format" : !slot ? "unmatched" : file.size > MAX_OFFER_BYTES ? "size" : null;
+      const slot = byName.get(parseUploadName(file.path).stem);
+      const wrong = fileRefusal(file);
+      const reason: Refusal | null = wrong === "format" || slot ? wrong : "unmatched";
       return { file, slot, reason };
     });
   const named = new Map<string, number>();

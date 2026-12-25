@@ -1,4 +1,4 @@
-/** A player's offered sample, for whoever may see /voices/design. Never public. */
+/** A player's offered sample, for whoever may see /voices/design. */
 import { servePrivate } from "@/lib/blobs/serve";
 import { designClip } from "@/lib/voice-design/audio";
 import { isOfferAudio } from "@/lib/voice-offers/store";

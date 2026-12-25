@@ -49,7 +49,6 @@ export type Workbench = {
   removeDesign: (design: Design) => void;
   /** The slot's voice for the viewer's account is now this one. */
   pointSlot: (slot: string, voiceId: string) => void;
-  /** Drops a dismissed offer from its slot. */
   dropOffer: (slot: string, id: number) => void;
   /** Every version of a slot the page sent in part, in full. */
   fillSlot: (slot: string, designs: Design[]) => void;

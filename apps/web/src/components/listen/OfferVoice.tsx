@@ -10,7 +10,7 @@ import { send } from "@/components/voice-design/context";
 import { withLang, type Lang } from "@/lib/lang";
 import { zipEntries } from "@/lib/pack-import/pack";
 import { fill } from "@/lib/site-text/format";
-import { matchOffers, MAX_OFFER_BYTES, MAX_OFFER_PROMPT, offerLink, type Refusal } from "@/lib/voice-offers/rules";
+import { fileRefusal, matchOffers, MAX_OFFER_BYTES, MAX_OFFER_PROMPT, offerLink, type Refusal } from "@/lib/voice-offers/rules";
 
 type Mode = "one" | "many";
 
@@ -26,7 +26,6 @@ type Row = {
 
 const row = (slot: string, file: string, read: Row["read"]): Row => ({ slot, file, read, link: "", prompt: "", state: "ready", error: null });
 
-/** A player's own voices, sent to the language's maintainers. Nothing sent here is played on the page. */
 export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voices: string[]; signedIn: boolean }) {
   const t = useUiText().listen.offer;
   const id = useId();
@@ -60,7 +59,6 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
     take([]);
   }
 
-  /** The file already chosen moves to the new voice; a refused one is cleared with its error. */
   function chooseSlot(next: string) {
     setSlot(next);
     if (next && rows.length > 0) return setRows(rows.map((row) => ({ ...row, slot: next, error: null })));
@@ -70,9 +68,8 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
 
   function chooseFile(file: File | undefined) {
     if (!file) return;
-    // The voice is chosen by hand here, so only the file itself can be wrong.
-    const { refused } = matchOffers([{ path: file.name, size: file.size }], [file.name.replace(/\.[^.]*$/, "").trim()]);
-    if (refused[0]) take([], [], reason[refused[0].reason]);
+    const wrong = fileRefusal({ path: file.name, size: file.size });
+    if (wrong) take([], [], reason[wrong]);
     else take([row(slot, file.name, async () => file)]);
   }
 
@@ -123,7 +120,6 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
   function another() {
     take([]);
     setSlot("");
-    // The next voice needs its own word that it is original.
     setOriginal(false);
   }
 
@@ -140,47 +136,6 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
 
   const busy = progress !== null;
   const done = rows.length > 0 && rows.every((row) => row.state === "sent");
-
-  const details = (row: Row) =>
-    row.state === "sent" ? (
-      <p className="ls-offer-sent">
-        <Check size={14} aria-hidden="true" />
-        {t.sent}
-      </p>
-    ) : (
-      <>
-        <span className="ls-offer-label" aria-hidden="true">
-          {t.link}
-        </span>
-        <input
-          type="url"
-          className="ls-note"
-          value={row.link}
-          aria-label={`${t.link}: ${row.slot}`}
-          disabled={busy}
-          onChange={(event) => change(row.slot, { link: event.target.value })}
-        />
-        <span className="ls-offer-label" aria-hidden="true">
-          {t.prompt}
-        </span>
-        <textarea
-          className="ls-note"
-          rows={2}
-          maxLength={MAX_OFFER_PROMPT}
-          value={row.prompt}
-          aria-label={`${t.prompt}: ${row.slot}`}
-          disabled={busy}
-          onChange={(event) => change(row.slot, { prompt: event.target.value })}
-        />
-      </>
-    );
-
-  const problem = (row: Row) =>
-    row.error ? (
-      <p className="ls-error" role="alert">
-        {row.error}
-      </p>
-    ) : null;
 
   const leftOut =
     refused.length > 0 ? (
@@ -223,7 +178,7 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
           </ul>
         </div>
         {leftOut}
-        {/* The Send button is gone, so focus lands here and a screen reader reads what was sent. */}
+        {/* The pressed Send button is gone: without focus here a screen reader hears nothing. */}
         <button type="button" className="bs-btn bs-btn-primary" autoFocus aria-describedby={`${id}-done`} onClick={another}>
           <Plus size={14} aria-hidden="true" />
           {t.another}
@@ -313,16 +268,7 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
           <p className="vd-muted">{t.linkHelp}</p>
           <ul className="ls-offer-rows">
             {rows.map((row) => (
-              <li key={row.slot} className="ls-offer-row">
-                <div>
-                  <strong>{row.slot}</strong>
-                  <p className="vd-muted">{row.file}</p>
-                </div>
-                <div className="ls-offer-details">
-                  {details(row)}
-                  {problem(row)}
-                </div>
-              </li>
+              <OfferRow key={row.slot} row={row} busy={busy} onChange={(part) => change(row.slot, part)} />
             ))}
           </ul>
           <label className="ls-follow-check">
@@ -337,5 +283,56 @@ export default function OfferVoice({ lang, voices, signedIn }: { lang: Lang; voi
         </>
       ) : null}
     </div>
+  );
+}
+
+function OfferRow({ row, busy, onChange }: { row: Row; busy: boolean; onChange: (part: Partial<Row>) => void }) {
+  const t = useUiText().listen.offer;
+  return (
+    <li className="ls-offer-row">
+      <div>
+        <strong>{row.slot}</strong>
+        <p className="vd-muted">{row.file}</p>
+      </div>
+      <div className="ls-offer-details">
+        {row.state === "sent" ? (
+          <p className="ls-offer-sent">
+            <Check size={14} aria-hidden="true" />
+            {t.sent}
+          </p>
+        ) : (
+          <>
+            <span className="ls-offer-label" aria-hidden="true">
+              {t.link}
+            </span>
+            <input
+              type="url"
+              className="ls-note"
+              value={row.link}
+              aria-label={`${t.link}: ${row.slot}`}
+              disabled={busy}
+              onChange={(event) => onChange({ link: event.target.value })}
+            />
+            <span className="ls-offer-label" aria-hidden="true">
+              {t.prompt}
+            </span>
+            <textarea
+              className="ls-note"
+              rows={2}
+              maxLength={MAX_OFFER_PROMPT}
+              value={row.prompt}
+              aria-label={`${t.prompt}: ${row.slot}`}
+              disabled={busy}
+              onChange={(event) => onChange({ prompt: event.target.value })}
+            />
+          </>
+        )}
+        {row.error ? (
+          <p className="ls-error" role="alert">
+            {row.error}
+          </p>
+        ) : null}
+      </div>
+    </li>
   );
 }
