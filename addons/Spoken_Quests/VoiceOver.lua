@@ -604,9 +604,6 @@ end
 
 function Addon:SetAutoplay(on)
     SetAudioFlag("Autoplay", on)
-    if on and self.WakeAutoQuestWatcher then
-        self:WakeAutoQuestWatcher()
-    end
 end
 
 --- The quest panels and the gossip frame, in the priority GetVisibleQuestEvent gives them.
@@ -917,8 +914,6 @@ function Addon:OnInitialize()
     -- shared initialization/login stack avoids Hardcore's stricter script
     -- time budget being charged to AceAddon-3.0. One pack per callback: several
     -- in one still run past the client's script-time limit.
-    -- The watcher starts once a dialog opens; wake it here too if one opened while packs loaded.
-    local WakeAutoQuestWatcher
     DataModules:EnumerateAddons(false)
     self.dataModulesPending = not DataModules:HasRegisteredModules()
     -- A position rather than "the first pack not registered", so a pack that fails is tried once
@@ -950,9 +945,6 @@ function Addon:OnInitialize()
         -- The settings pages were built before this, with every pack still to register.
         SpokenEnv.Callbacks:Fire("VOICE_PACKS_LOADED")
         self:ShowMissingDataModulePopup()
-        if WakeAutoQuestWatcher then
-            WakeAutoQuestWatcher()
-        end
     end
     local function ScheduleDeferredDataLoad()
         C_Timer.After(1, LoadDeferredDataModules)
@@ -1070,26 +1062,10 @@ function Addon:OnInitialize()
         MarkQuestSnapshotRead(event, questID)
     end
 
-    local function HasVisibleQuestPanel()
-        return IsFrameVisible(QuestFrameRewardPanel)
-            or IsFrameVisible(QuestFrameProgressPanel)
-            or IsFrameVisible(QuestFrameDetailPanel)
-            or IsFrameVisible(QuestLogDetailFrame)
-            or IsFrameVisible(QuestMapDetailsFrame)
-    end
-
-    local function StopAutoQuestWatcher()
-        if self.autoQuestTicker then
-            self:CancelTimer(self.autoQuestTicker)
-            self.autoQuestTicker = nil
-        end
-    end
-
     local function PollAutomaticQuest()
         local state = self.autoQuestState
         if self.dataModulesPending then
             Debug:Note("watcher", "pending", "quest watcher waits: the voice packs are still loading")
-            StopAutoQuestWatcher()
             return
         end
         if not self:IsAutoplayOn() then
@@ -1104,7 +1080,6 @@ function Addon:OnInitialize()
                 Debug:Note("watcher", "off:" .. tostring(open),
                     "quest %s open, not read: Read Automatically is off", tostring(open))
             end
-            StopAutoQuestWatcher()
             return
         end
         local questID = CurrentQuestID()
@@ -1116,10 +1091,6 @@ function Addon:OnInitialize()
                 ReplayQuestSnapshots("the dialog closed before it could stabilize")
             end
             ResetCandidate(state)
-            -- Keep polling while an open quest panel or recorded event still awaits its quest ID.
-            if not lastQuestEvent and not HasVisibleQuestPanel() then
-                StopAutoQuestWatcher()
-            end
             return
         end
 
@@ -1131,12 +1102,7 @@ function Addon:OnInitialize()
         if not eventSucceeded then
             error(event)
         end
-        if not event then
-            -- Some clients keep reporting the last quest ID after QUEST_FINISHED; nothing is open.
-            ResetCandidate(state)
-            StopAutoQuestWatcher()
-            return
-        end
+        event = event or "QUEST_DETAIL"
         local key = PageKey(event, questID, questTitle)
         if key ~= state.candidateKey then
             state.candidateKey = key
@@ -1205,48 +1171,17 @@ function Addon:OnInitialize()
         end
     end
 
-    local function PollTick()
+    local tickerInstalled, tickerOrError = pcall(self.ScheduleRepeatingTimer, self, function()
         local succeeded, pollError = pcall(PollAutomaticQuest)
         if not succeeded then
             Debug:Record("auto-watcher-error", tostring(pollError))
         end
-    end
-
-    local function StartAutoQuestWatcher()
-        if self.autoQuestTicker or self.dataModulesPending then
-            return
-        end
-        local tickerInstalled, tickerOrError = pcall(self.ScheduleRepeatingTimer, self, PollTick, AUTO_POLL_INTERVAL)
-        if tickerInstalled then
-            self.autoQuestTicker = tickerOrError
-        else
-            Debug:Record("auto-watcher-install-failed", tostring(tickerOrError))
-        end
-    end
-
-    WakeAutoQuestWatcher = function()
-        if CurrentQuestID() ~= 0 or lastQuestEvent or HasVisibleQuestPanel() or #questSnapshots > 0 then
-            StartAutoQuestWatcher()
-        end
-    end
-    self.WakeAutoQuestWatcher = WakeAutoQuestWatcher
-    Debug:Record("auto-watcher-ready", "AceTimer GetQuestID polling is active")
-    WakeAutoQuestWatcher()
-
-    for _, name in ipairs({ "QuestFrame", "QuestFrameDetailPanel", "QuestFrameProgressPanel",
-        "QuestFrameRewardPanel", "QuestLogDetailFrame", "QuestMapDetailsFrame" }) do
-        local panel = _G[name]
-        if panel and panel.HookScript then
-            pcall(panel.HookScript, panel, "OnShow", StartAutoQuestWatcher)
-        end
-    end
-    if hooksecurefunc then
-        if QuestLog_UpdateQuestDetails then
-            pcall(hooksecurefunc, "QuestLog_UpdateQuestDetails", WakeAutoQuestWatcher)
-        end
-        if QuestMapFrame_ShowQuestDetails then
-            pcall(hooksecurefunc, "QuestMapFrame_ShowQuestDetails", WakeAutoQuestWatcher)
-        end
+    end, AUTO_POLL_INTERVAL)
+    if tickerInstalled then
+        self.autoQuestTicker = tickerOrError
+        Debug:Record("auto-watcher-ready", "AceTimer GetQuestID polling is active")
+    else
+        Debug:Record("auto-watcher-install-failed", tostring(tickerOrError))
     end
 
     local slashInstalled, slashError = pcall(function()
@@ -1301,9 +1236,6 @@ function Addon:OnInitialize()
                 state.retryDelay = 0
                 state.completedKey = nil
             end
-            if #questSnapshots > 0 then
-                StartAutoQuestWatcher()
-            end
         elseif REPLAYED_ON[event] then
             -- QUEST_TURNED_IN carries the quest ID first and the rewards after it. QUEST_ACCEPTED
             -- carries the quest ID alone, except on Classic clients, where it follows the quest log
@@ -1341,7 +1273,6 @@ function Addon:OnInitialize()
             pcall(CaptureQuestSnapshot, event)
             pcall(self.MuteGreetingAhead, self, event)
             pcall(HoldForBody)
-            StartAutoQuestWatcher()
         end
     end)
 

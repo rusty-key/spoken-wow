@@ -304,7 +304,17 @@ local canvasPin = CreateFrame("Button", nil, WorldMapFrame.ScrollContainer.Child
 for _, hook in ipairs(WorldMapFrame.hooks.OnShow or {}) do hook(WorldMapFrame) end
 stub.Advance(0.01)
 Expect("canvas pins under ScrollContainer.Child are never hooked with OnShow", canvasPin.hooks.OnShow, nil)
-Expect("a plain Leatrix pin gets no OnShow watcher either", pin.hooks.OnShow, nil)
+
+-- Leatrix can add pins while its preview stays open; showing a pin it already had looks for them.
+local latePin = CreateFrame("Button", nil, overlay)
+latePin.row = { "boss", 0.5, 0.5, 639, "Edwin VanCleef" }
+WorldMapFrame.mapID = 36
+previewEntrance:Hide()
+previewEntrance:Show()
+stub.Advance(0.01)
+shown = nil
+latePin:Click()
+Expect("a boss pin added while the preview is open opens its story", shown and shown.entry.title, "Edwin VanCleef")
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll Leatrix boss map tests passed")

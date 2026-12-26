@@ -104,7 +104,6 @@ local hooked = setmetatable({}, { __mode = "k" })
 local watched = setmetatable({}, { __mode = "k" })
 local menuHooked = setmetatable({}, { __mode = "k" })
 local ScanSoon
-local ScanOverlaySoon
 local ShowLeatrixPreview
 local HookDungeonMenuButton
 
@@ -134,10 +133,12 @@ local function ClearLeatrixDungeonStory()
 end
 
 local function Watch(frame)
-	if watched[frame] or not IsDungeonOverlay(frame) then return end
+	if watched[frame] then return end
 	watched[frame] = true
-	SafeHook(frame, "OnShow", ScanOverlaySoon)
-	SafeHook(frame, "OnHide", ClearLeatrixDungeonStory)
+	SafeHook(frame, "OnShow", ScanSoon)
+	if IsDungeonOverlay(frame) then
+		SafeHook(frame, "OnHide", ClearLeatrixDungeonStory)
+	end
 end
 
 local function ReadRow(frame) return frame.row end
@@ -212,18 +213,6 @@ ScanSoon = function()
 	C_Timer.After(0, function()
 		pending = false
 		if WorldMapFrame then Scan(WorldMapFrame) end
-	end)
-end
-
-local pendingOverlays = setmetatable({}, { __mode = "k" })
-ScanOverlaySoon = function(overlay)
-	if not overlay or pendingOverlays[overlay] or not LeatrixLoaded() then return end
-	pendingOverlays[overlay] = true
-	C_Timer.After(0, function()
-		pendingOverlays[overlay] = nil
-		if not overlay.IsShown or overlay:IsShown() then
-			Scan(overlay)
-		end
 	end)
 end
 

@@ -23,7 +23,6 @@ local ADDON_NAME, SpokenReadables = ...
 
 local frame = CreateFrame("Frame")
 SpokenReadables.eventFrame = frame
-local bagsDirty = false
 
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
@@ -185,21 +184,7 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 		SpokenReadables:GetAudioPacks()
 	elseif name == "BAG_UPDATE_DELAYED" then
 		-- Not BAG_UPDATE, which fires once for every bag a change touches and rescans each time.
-		-- Defer during combat so arrows, potions and loot do not scan every bag slot mid-fight.
-		if (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) then
-			if not bagsDirty then
-				bagsDirty = true
-				frame:RegisterEvent("PLAYER_REGEN_ENABLED")
-			end
-		else
-			SpokenReadables:FindCarriedReadables()
-		end
-	elseif name == "PLAYER_REGEN_ENABLED" then
-		frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
-		if bagsDirty then
-			bagsDirty = false
-			SpokenReadables:FindCarriedReadables()
-		end
+		SpokenReadables:FindCarriedReadables()
 	elseif name == "PLAYER_ENTERING_WORLD" then
 		SpokenReadables:SetupSource()
 		if SpokenReadables.SetupOpeners then
