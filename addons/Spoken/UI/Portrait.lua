@@ -103,6 +103,7 @@ local function CreateModelFrame(portrait)
     model:HookScript("OnHide", function(self)
         self:ClearModel()
         self.oldCreatureID = nil
+        self.oldDisplayID = nil
         self.animation = nil
         self.animDuration = nil
         self.animtimer = nil
@@ -115,7 +116,7 @@ local function CreateModelFrame(portrait)
         if ok and supported then
             pcall(model.HookScript, model, "OnModelLoaded", function(self)
                 local modelID = self:GetModelFileID()
-                if modelID and modelID ~= 0 then
+                if modelID then
                     Portrait:FrameHead(self)
                     self.framedModelID = modelID
                 end
@@ -124,9 +125,8 @@ local function CreateModelFrame(portrait)
     end
     model:HookScript("OnUpdate", function(self, elapsed)
         local modelID = self:GetModelFileID()
-        if modelID == 0 then modelID = nil end
-        -- If the creature was not cached, retry at a bounded pace rather than every frame.
-        if self.oldCreatureID and not modelID then
+        -- Retry uncached models at a bounded pace rather than every frame; 0 is not nil.
+        if (self.oldDisplayID or self.oldCreatureID) and not modelID then
             local total = (self.retryTotal or 0) + (elapsed or 0)
             if total > RETRY_GIVE_UP then return end
             self.retryTotal = total
@@ -136,9 +136,12 @@ local function CreateModelFrame(portrait)
                 return
             end
             self.retryElapsed = 0
-            self:SetCreature(self.oldCreatureID)
+            if self.oldDisplayID then
+                self:SetDisplayInfo(self.oldDisplayID)
+            else
+                self:SetCreature(self.oldCreatureID)
+            end
             modelID = self:GetModelFileID()
-            if modelID == 0 then modelID = nil end
             if not modelID then return end
         end
         if modelID and self.framedModelID ~= modelID then
@@ -213,25 +216,26 @@ Renderers["model"] = {
     end,
     Update = function(model, clip, spec)
         local creatureID = spec.creatureID
+        local displayID = spec.displayID
         if not creatureID then return false end
-        if creatureID ~= model.oldCreatureID then
+        if creatureID ~= model.oldCreatureID or displayID ~= model.oldDisplayID then
             model:ClearModel()
-            if spec.displayID then
-                model:SetDisplayInfo(spec.displayID)
+            if displayID then
+                model:SetDisplayInfo(displayID)
             else
                 model:SetCreature(creatureID)
             end
-            -- Scale before FrameHead so modern clients' FrameHead (SetPortraitZoom + SetModelScale(1)) wins.
+            -- Set scale before FrameHead so modern clients' FrameHead keeps scale 1.
             model:SetModelScale(2)
             Portrait:FrameHead(model)
-            local loadedID = model:GetModelFileID()
-            model.framedModelID = loadedID ~= 0 and loadedID or nil
+            model.framedModelID = model:GetModelFileID()
             model.retryElapsed = nil
             model.retryTotal = nil
             model.animation = spec.animation or 60
             model.animDuration = nil
             model.animtimer = nil
             model.oldCreatureID = creatureID
+            model.oldDisplayID = displayID
         elseif model.wasPaused and SoundQueue:IsPlaying() then
             model.animation = spec.animation or 60
             model.animDuration = nil

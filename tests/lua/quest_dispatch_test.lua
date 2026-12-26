@@ -1223,6 +1223,23 @@ stub.ShowPanel(nil)
 stub.FireEvent("QUEST_FINISHED")
 stub.Advance(0.2)
 ExpectBool("...and stops again once the dialog closes", VO.Addon.autoQuestTicker == nil, true)
+
+-- A client that keeps reporting the old quest ID for 0.3 s after QUEST_FINISHED: the watcher
+-- stays active while unread snapshots remain, replays once the ID clears, and stops after.
+StartScenario()
+world.questID = full
+stub.FireEvent("QUEST_DETAIL")
+stub.FireEvent("QUEST_FINISHED")
+stub.Advance(0.2)
+ExpectBool("watcher stays active while unread snapshots wait for a stale quest ID to clear",
+    VO.Addon.autoQuestTicker ~= nil, true)
+stub.Advance(0.1)
+world.questID = 0
+stub.Advance(0.2)
+Expect("a quest ID that clears 0.3 s after QUEST_FINISHED still replays the unread offer",
+    string.format("%d-accept", full))
+ExpectBool("...and the watcher stops once the unread snapshot has been replayed",
+    VO.Addon.autoQuestTicker == nil, true)
 StartScenario()
 
 if failures > 0 then

@@ -1081,6 +1081,16 @@ function Addon:OnInitialize()
         MarkQuestSnapshotRead(event, questID)
     end
 
+    local function HasUnreadQuestSnapshots()
+        PruneQuestSnapshots()
+        for _, snapshot in ipairs(questSnapshots) do
+            if not snapshot.dispatched and not snapshot.passed then
+                return true
+            end
+        end
+        return false
+    end
+
     local function HasVisibleQuestPanel()
         return IsFrameVisible(QuestFrameRewardPanel)
             or IsFrameVisible(QuestFrameProgressPanel)
@@ -1143,9 +1153,12 @@ function Addon:OnInitialize()
             error(event)
         end
         if not event then
-            -- Some clients keep reporting the last quest ID after QUEST_FINISHED; nothing is open.
+            -- Some clients keep reporting the last quest ID after QUEST_FINISHED; keep polling
+            -- until it clears when unread close-time snapshots still wait to replay.
             ResetCandidate(state)
-            StopAutoQuestWatcher()
+            if self.db.profile.Audio.ReadAfterAccept or not HasUnreadQuestSnapshots() then
+                StopAutoQuestWatcher()
+            end
             return
         end
         local key = PageKey(event, questID, questTitle)
@@ -1238,7 +1251,8 @@ function Addon:OnInitialize()
     end
 
     WakeAutoQuestWatcher = function()
-        if CurrentQuestID() ~= 0 or lastQuestEvent or HasVisibleQuestPanel() or #questSnapshots > 0 then
+        if CurrentQuestID() ~= 0 or lastQuestEvent or HasVisibleQuestPanel()
+            or (not self.db.profile.Audio.ReadAfterAccept and HasUnreadQuestSnapshots()) then
             StartAutoQuestWatcher()
         end
     end
@@ -1314,7 +1328,7 @@ function Addon:OnInitialize()
                 state.retryDelay = 0
                 state.completedKey = nil
             end
-            if #questSnapshots > 0 then
+            if not self.db.profile.Audio.ReadAfterAccept and HasUnreadQuestSnapshots() then
                 StartAutoQuestWatcher()
             end
         elseif REPLAYED_ON[event] then
@@ -1592,6 +1606,9 @@ function Addon:RefreshConfig()
     self:ReportPlayButtons()
     QuestOverlayUI:RefreshQuestLog()
     QuestOverlayUI.UpdateTrackerButtons()
+    if self:IsAutoplayOn() and self.WakeAutoQuestWatcher then
+        self:WakeAutoQuestWatcher()
+    end
 end
 
 local function GossipSoundDataAdded(soundData)

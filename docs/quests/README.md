@@ -2306,6 +2306,17 @@ whether an addon or the player clicked. Read Quest Progress Text off, or Read Af
 reads the reward page alone, and so does Stop Progress Text on Reward Page (on by default) while Stop
 When Window Closes is on.
 
+The watcher runs only while it has work to do, not continuously while idle. It starts when a
+quest event arrives (`QUEST_DETAIL`, `QUEST_PROGRESS`, `QUEST_COMPLETE`, or `QUEST_FINISHED`
+while unread close-time snapshots remain with Read After Accepting off), when a Blizzard quest
+or quest-log detail panel shows or updates (`QuestLog_UpdateQuestDetails`,
+`QuestMapFrame_ShowQuestDetails`), when Read Automatically is turned on or settings refresh, or
+once deferred voice packs finish loading with a dialog or snapshot pending. It stops itself while
+voice packs are still loading, when Read Automatically is off, or once no quest panel or recorded
+quest event is open and either `GetQuestID` has returned to 0 or no unread close-time snapshots
+remain waiting for it to clear (with Read After Accepting on, `QUEST_ACCEPTED` and
+`QUEST_TURNED_IN` replay snapshots directly, so the watcher stops as soon as the dialog closes).
+
 `tests/lua/quest_overlay_test.lua` covers the other thing the quest UI owes a player: the play
 button beside each quest in the quest log. There are two quest logs to draw it in. The old one
 is a named frame with numbered title rows (`QuestLogTitle1`…), redrawn through `QuestLog_Update`
