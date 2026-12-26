@@ -302,7 +302,7 @@ export interface AudioOutside {
 export const VOICE_FILES = 'voice-files'
 
 /** The first Spoken that looks for a pack's clips outside AddOns. */
-export const AUDIO_OUTSIDE_SPOKEN = '3.17.0'
+export const AUDIO_OUTSIDE_SPOKEN = '3.17.0-beta.1'
 
 export const SHARING_CHOICES = ['unset', 'on', 'off'] as const
 export const CONTRIBUTION_NAME_MAX_LENGTH = 200
