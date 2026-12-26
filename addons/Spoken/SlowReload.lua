@@ -3,7 +3,7 @@ setfenv(1, SpokenEnv)
 -- The client appears to look through every file under Interface\AddOns on /reload, switched-off
 -- addons included. An addon cannot count files, so each pack's .toc carries its count.
 SlowReload = {
-    SLOW = 2, -- seconds
+    SLOW = 5, -- seconds
     -- Seconds. Longer than this, the computer's clock was changed.
     LONGEST = 600,
     -- With fewer voice files than this in all, something else is slow.
