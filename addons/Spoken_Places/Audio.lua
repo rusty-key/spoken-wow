@@ -584,24 +584,25 @@ function SpokenPlaces:NewLoreSound(mapID, areaKey)
 	local picture, mask
 	if self.Picture then picture, mask = self:Picture(mapID, areaKey) end
 	-- The words are in the Text Language the player picked, whatever the voice: French words under
-	-- an English voice. The pack's own language only where the Text Language has no such entry.
-	local language, entry
-	for _, code in ipairs({ self:GetLanguage(), pack.language or "enUS" }) do
+	-- an English voice. Where it has none, English, never the voice's language: the player chose
+	-- what they read, and a caption in a third language follows neither choice.
+	local language, voiced, words
+	for _, code in ipairs({ self:GetLanguage(), "enUS" }) do
 		local data = self.CaptionLore and self.CaptionLore[code]
 		local entries = data and (areaKey and data.subzones or data.zones)
 		local found = entries and entries[mapID]
 		if areaKey then found = found and found[areaKey] end
-		if found and found.full then
-			language, entry = code, found
+		-- The playing take's own words where it is in the language read, as its times count them;
+		-- else a pack's of that language, untimed.
+		local own = code == (pack.language or "enUS")
+		local take = own and type(said) == "string" and said ~= "" and said or nil
+		words = take or (not own and self:PackLoreText(mapID, areaKey, code)) or (found and found.full)
+		if words then
+			language, voiced = code, own
 			break
 		end
 	end
-	language = language or pack.language or "enUS"
-	-- The playing take's own words where it is in the language read, as its times count them; else a
-	-- pack's of that language, untimed.
-	local voiced = language == (pack.language or "enUS")
-	local spoken = voiced and type(said) == "string" and said ~= "" and said or nil
-	local words = spoken or (not voiced and self:PackLoreText(mapID, areaKey, language)) or (entry and entry.full)
+	language = language or self:GetLanguage()
 	-- Captions set a font file, which has none of the font object's fallbacks: lore in a script
 	-- the client's file cannot draw names the file that can. Otherwise the window's own is kept.
 	local font = Spoken:ClipFont(language, self)
@@ -626,7 +627,7 @@ function SpokenPlaces:NewLoreSound(mapID, areaKey)
 			label = label,
 			transcript = words,
 			-- Timed to the recording's own words, so not under another language's.
-			timings = (spoken or entry) and voiced and times or nil,
+			timings = voiced and times or nil,
 			font = font,
 			bullet = "zone",
 			portrait = self:Portrait(mapID),
