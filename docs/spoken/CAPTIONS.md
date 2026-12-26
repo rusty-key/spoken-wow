@@ -101,8 +101,7 @@ the client's language. With a Text Language chosen they are the words of a voice
 language, the one playing or another installed, else a text pack's (by line id, `$N`, `$C`, `$R` and `$G` filled in for the player),
 else the window's. Matching a line always reads the window's words. A quests pack built before the
 Text Language loads its words only on a client in its own language. A boss's story is in the Text
-Language where a voice pack, a text pack or Spoken Bosses' own stories have it, else the client's,
-else English.
+Language where a voice pack, a text pack or Spoken Bosses' own stories have it, else in English from the same.
 
 ## Timing and text
 
@@ -112,8 +111,9 @@ player reads. The words are what the take saved when it was cut (`take."shownTex
 normal text with its tokens as the voice says them, never a pencil rewrite, which can hold
 respellings. A take from before that column ships the line's current text instead, which may have
 moved on since its take. A text edit with no new take therefore does not reach players on a line
-whose take saved its words, until the line is revoiced. A brand new place or boss still needs a core
-release, because the module has to know the entry.
+whose take saved its words, until the line is revoiced. A brand new place still needs a core
+release, because the module has to know the entry. A boss Spoken Bosses lacks comes in its pack's
+content instead ([../bosses/README.md](../bosses/README.md)).
 
 The words are for display only. Matching a game string to a line keeps reading the modules' own
 tables, and `clip.text` stays the window's string.
