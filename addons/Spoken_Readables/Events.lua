@@ -21,6 +21,9 @@
 
 local ADDON_NAME, SpokenReadables = ...
 
+-- A value the game hands over as a secret, in an instance or in combat, reads as nil.
+local NotSecret = Spoken and Spoken.NotSecret or function(value) return value end
+
 local frame = CreateFrame("Frame")
 SpokenReadables.eventFrame = frame
 
@@ -66,10 +69,31 @@ function SpokenReadables:FindQuestReadables()
 	self:MarkBooksFound(books)
 end
 
+--- A page this character cannot read is open: say so, once for the book however many pages are
+--- turned. It is found all the same, as any readable opened is.
+function SpokenReadables:OnUnreadablePage(text)
+	self.lastPage = nil
+	local title = ItemTextGetItem and NotSecret(ItemTextGetItem())
+	local number = (ItemTextGetPage and NotSecret(ItemTextGetPage())) or 1
+	self:MarkBookFound(self:PlaceOf(self:OwnerPageOf(title, number, text)))
+	if self.toldUnreadable or not SpokenReadablesSettings or SpokenReadablesSettings.autoplay == false then
+		return 0
+	end
+	self.toldUnreadable = true
+	self:Explain("not read: this character cannot read its language")
+	local clip = self:UnreadableClip()
+	return clip and self.source:Enqueue(clip) and 1 or 0
+end
+
 --- A page became available. The addon's whole in-game entry point.
 function SpokenReadables:OnTextReady()
 	if not self.source then
 		return 0
+	end
+
+	local text = ItemTextGetText and NotSecret(ItemTextGetText())
+	if not self:IsMail() and self:IsUnreadable(text) then
+		return self:OnUnreadablePage(text)
 	end
 
 	local pageId = self:PageOnScreen()
@@ -128,6 +152,7 @@ end
 function SpokenReadables:OnTextClosed()
 	local book = self:PlaceOf(self.lastPage)
 	self.lastPage = nil
+	self.toldUnreadable = nil
 	-- An addon that hid them and never gave them back would leave every later book without Play.
 	self.buttonsHidden = nil
 	if book and SpokenReadablesSettings and SpokenReadablesSettings.stopOnClose then

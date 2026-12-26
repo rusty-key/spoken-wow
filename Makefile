@@ -178,6 +178,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/readables_playlist_test.lua
 	@$(LUA) tests/lua/readables_dialogueui_test.lua
 	@$(LUA) tests/lua/readables_events_test.lua
+	@$(LUA) tests/lua/unreadable_test.lua
 	@$(LUA) tests/lua/readables_close_test.lua
 	@$(LUA) tests/lua/readables_contribute_test.lua
 	@$(LUA) tests/lua/readables_compendium_test.lua

@@ -333,6 +333,45 @@ function SpokenReadables:ClipFor(pageId, bookPresentation)
 	return nil
 end
 
+--- The recording of a page no book holds (Spoken's Unreadable.lua), from the pack ClipFor would read
+--- it from, or nil where none has it.
+function SpokenReadables:Recording(pageId)
+	local packs = self:GetAudioPacks()
+	for _, voice in ipairs(self:LanguageOrder()) do
+		for _, pack in ipairs(packs) do
+			local entry = pack.voice == voice and pack.pages[pageId]
+			if entry then
+				return {
+					path = [[Interface\AddOns\]] .. pack.addon .. [[\Sounds\]] .. entry.file .. (pack.format == "ogg" and ".ogg" or ".mp3"),
+					pieces = entry.pieces,
+					length = (entry.len and entry.len > 0) and entry.len or nil,
+					language = self:PackLanguage(pack),
+					packFolder = pack.addon,
+					voice = voice,
+				}
+			end
+		end
+	end
+	return nil
+end
+
+--- The clip read in place of a page this character cannot read, or nil where there is nothing to
+--- hear or see.
+function SpokenReadables:UnreadableClip()
+	local clip = Spoken:UnreadableNotice("written", "readables")
+	if not clip then
+		return nil
+	end
+	clip.present = {
+		header = (ItemTextGetItem and NotSecret(ItemTextGetItem())) or "",
+		transcript = clip.text,
+		bullet = "book",
+		material = ItemTextGetMaterial and NotSecret(ItemTextGetMaterial()) or nil,
+		portrait = self:PagePicture(),
+	}
+	return clip
+end
+
 --- A page's length in seconds, from the pack ClipFor would read it from; nil where that pack
 --- recorded none.
 function SpokenReadables:PageLength(pageId)

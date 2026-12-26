@@ -63,7 +63,7 @@ function SpokenReadables:CaptureContribution()
 	end
 
 	local text = ItemTextGetText and NotSecret(ItemTextGetText())
-	if type(text) ~= "string" or text == "" then
+	if type(text) ~= "string" or text == "" or self:IsUnreadable(text) then
 		return nil
 	end
 

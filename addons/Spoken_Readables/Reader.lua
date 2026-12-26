@@ -314,6 +314,11 @@ function SpokenReadables:TitlePageOf(title, number, text)
 	return At(number) or At(number - 1) or At(number + 1)
 end
 
+--- Whether the page is one this character cannot read. A Spoken from before it could tell says no.
+function SpokenReadables:IsUnreadable(text)
+	return _G.Spoken ~= nil and Spoken.IsUnreadable ~= nil and Spoken:IsUnreadable(text)
+end
+
 --- The page id the client is showing, or nil. True beside it where the text is the corpus's
 --- own, by checksum or tokens; false where the page was only told by what opened it or by most
 --- of its words, so the words on screen are still news to the corpus.
@@ -324,7 +329,9 @@ function SpokenReadables:PageOnScreen()
 	end
 
 	local text = ItemTextGetText and NotSecret(ItemTextGetText())
-	if type(text) ~= "string" or text == "" then
+	-- Before any lookup: what opened a scrambled page still names the real one, whose words this
+	-- character is not to hear.
+	if type(text) ~= "string" or text == "" or self:IsUnreadable(text) then
 		return nil
 	end
 

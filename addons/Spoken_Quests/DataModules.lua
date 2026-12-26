@@ -1175,6 +1175,19 @@ local function GreetingOfVoice(fileName)
     return hash
 end
 
+--- Fills in the notice read in place of words in a language this character does not know.
+local function UseUnreadableNotice(soundData)
+    local notice = Spoken:UnreadableNotice(soundData.unitIsObjectOrItem and "written" or "spoken", "gossip")
+    if not notice then
+        return false, "in a language this character does not know, and no pack has the notice"
+    end
+    soundData.fileName, soundData.filePath = notice.key, notice.path
+    soundData.length, soundData.pieces, soundData.textOnly = notice.length, notice.pieces, notice.textOnly
+    soundData.language, soundData.packText = notice.language, notice.text
+    soundData.module = { METADATA = { AddonName = notice.packFolder } }
+    return true
+end
+
 ---@param soundData SoundData
 ---@return boolean found Whether the sound is found and can be played
 --- Whether a pack has the line, filling in its file, length and pack if so. When not, the second
@@ -1186,6 +1199,12 @@ function DataModules:PrepareSound(soundData)
     if Debug.IsMockingMissingVoice and Debug:IsMockingMissingVoice()
         and Enums.SoundEvent:IsQuestEvent(soundData.event) then
         return false, "Mock Missing Voice Over is on (Spoken > Developer)"
+    end
+
+    -- Before any lookup: an NPC with one line plays it whatever is on screen, and this character is
+    -- not to hear what it cannot read.
+    if Enums.SoundEvent:IsGossipEvent(soundData.event) and Spoken:IsUnreadable(soundData.text) then
+        return UseUnreadableNotice(soundData)
     end
 
     soundData.fileName = getFileNameForEvent[soundData.event](soundData)

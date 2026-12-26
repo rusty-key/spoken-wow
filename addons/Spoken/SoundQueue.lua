@@ -1049,7 +1049,7 @@ function SoundQueue:Add(clip, source, front)
 
     -- A line kept as pieces has no file of its own: its first piece stands for it.
     local pieces = not (clip.textOnly or source.textOnly) and PieceLengths(clip)
-    if source.testBeforeQueue and not self:IsMuted() then
+    if source.testBeforeQueue and not (clip.textOnly or source.textOnly) and not self:IsMuted() then
         local first = pieces and 1 or nil
         local function Exists()
             return SoundUtils:TestSound(pieces and { path = PiecePath(clip, 1) } or clip, source:GetChannel())
