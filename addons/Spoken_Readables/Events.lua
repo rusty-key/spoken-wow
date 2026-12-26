@@ -46,6 +46,26 @@ function SpokenReadables:FindCarriedReadables()
 	end
 end
 
+--- A readable from a quest completed before Spoken was installed may be long gone from the bags, and
+--- the quest cannot be done again.
+function SpokenReadables:FindQuestReadables()
+	local completed = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books
+	if not completed or not places then return end
+	local books = {}
+	for book, place in pairs(places) do
+		if place.quests and not self:IsBookFound(book) then
+			for _, quest in ipairs(place.quests) do
+				if completed(quest) then
+					table.insert(books, book)
+					break
+				end
+			end
+		end
+	end
+	self:MarkBooksFound(books)
+end
+
 --- A page became available. The addon's whole in-game entry point.
 function SpokenReadables:OnTextReady()
 	if not self.source then

@@ -1715,5 +1715,25 @@ do
     _G.Spoken:SetCompendiumFontSize(12)
 end
 
+-- Quests completed since the tab was last open.
+do
+    local questLog, refresh, drawn = _G.C_QuestLog, B.RefreshReadables, 0
+    _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 990100 end }
+    for _, id in ipairs({ LEDGER, RUNE, SIGNPOST }) do
+        SpokenReadablesCharacter.found[id] = nil
+        SpokenReadablesPlaces.books[id].quests = { id == SIGNPOST and 990101 or 990100 }
+    end
+    window:Show()
+    _G.SpokenCompendium:Select("places")
+    B.RefreshReadables = function(...) drawn = drawn + 1; return refresh(...) end
+    _G.SpokenCompendium:Select("readables")
+    B.RefreshReadables = refresh
+    Expect("opening the readables finds those of completed quests",
+        tostring(B:IsBookFound(LEDGER)) .. "|" .. tostring(B:IsBookFound(RUNE)), "true|true")
+    Expect("...not one whose quest is not completed", B:IsBookFound(SIGNPOST), false)
+    Expect("...and draws the list once for them all, besides the tab's own", drawn, 2)
+    _G.C_QuestLog = questLog
+end
+
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll readables tests passed")

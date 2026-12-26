@@ -58,6 +58,28 @@ Expect("carrying a note does not start narration", #Spoken:GetQueue(), 0)
 Expect("carrying a note does not mark it heard", B:HasReadBook(209), false)
 _G.C_Container = nil
 
+---------------------------------------------------------------- readables of completed quests
+local done = {}
+_G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return done[id] == true end }
+_G.SpokenReadablesPlaces = { books = {
+    [209] = { kind = "carried" }, [15] = { kind = "carried", quests = { 10, 20 } },
+    [261] = { kind = "carried", quests = { 30 } },
+} }
+SpokenReadablesCharacter.found = {}
+B:FindQuestReadables()
+Expect("no quest completed, or its history not loaded yet, finds nothing", next(SpokenReadablesCharacter.found), nil)
+done[20] = true
+B:FindQuestReadables()
+Expect("a completed quest finds its readable", B:IsBookFound(15), true)
+Expect("...without marking it heard", B:HasReadBook(15), false)
+Expect("...or starting narration", #Spoken:GetQueue(), 0)
+Expect("a quest not completed leaves its readable locked", B:IsBookFound(261), false)
+Expect("a readable no quest gives stays locked", B:IsBookFound(209), false)
+SpokenReadablesPlaces.books[209].quests = { 20 }
+B:FindQuestReadables()
+Expect("a quest a later Places.lua adds finds its readable too", B:IsBookFound(209), true)
+_G.C_QuestLog, _G.SpokenReadablesPlaces = nil, nil
+
 SpokenReadablesData.owners.item[990003] = 209
 SpokenReadablesData.owners.item[700] = 209
 B.itemForBook = nil

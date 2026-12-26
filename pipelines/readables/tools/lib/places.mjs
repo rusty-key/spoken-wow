@@ -85,6 +85,19 @@ export function dungeonsOf(spots, entrance) {
   return out.sort((a, b) => a - b);
 }
 
+// The quests that prove a character had a readable, by book. `pairs` are [quest, item]. The addon
+// finds the readable for whoever completed one, so an item the quest may not give must not be in them.
+export function provingQuests(pairs, itemBook, quests) {
+  const out = new Map();
+  for (const [quest, item] of pairs) {
+    const book = itemBook.get(item);
+    if (book === undefined || !quests.has(quest)) continue;
+    if (!out.has(book)) out.set(book, new Set());
+    out.get(book).add(quest);
+  }
+  return new Map([...out].map(([book, ids]) => [book, [...ids].sort((a, b) => a - b)]));
+}
+
 // The quests Forever has: one the corpus voices or the client's QuestV2 lists. The repack's
 // quest_template also carries Cataclysm's rows (24900-29021), whose items gave readables zones
 // Forever never hands them out in. QuestV2 alone will not do: it lacks hundreds of quests the corpus
@@ -155,5 +168,6 @@ export function placeLua(place) {
   if (place.wide) parts.push("wide = true");
   if (place.zones) parts.push(`zones = { ${place.zones.join(", ")} }`);
   if (place.dungeons) parts.push(`dungeons = { ${place.dungeons.join(", ")} }`);
+  if (place.quests) parts.push(`quests = { ${place.quests.join(", ")} }`);
   return `{ ${parts.join(", ")} }`;
 }

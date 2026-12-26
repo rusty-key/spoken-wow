@@ -1233,7 +1233,12 @@ function SpokenReadables:SetupReadables()
 		build = Build,
 		open = function() SpokenReadables:ShowReadables() end,
 		-- Come back to from another tab: where the player stands now, unless they chose here.
-		onShow = function() if selection == landed then selection = nil end end,
+		onShow = function()
+			if selection == landed then selection = nil end
+			-- On every opening, not once at login: the client may load the quest history late, and a
+			-- later Places.lua may name more quests.
+			SpokenReadables:FindQuestReadables()
+		end,
 		enabled = function() return SpokenReadables:IsPartOn() end,
 		-- Unlock Unfound Readables, on Spoken's page.
 		unlock = {

@@ -393,7 +393,11 @@ Only, which leave out what has nothing found or voiced and take it from the coun
 default) or By Type, and the window's Unlock Unfound Readables, which makes every one readable
 here. Without it a readable not found yet is greyed with a padlock, and its page says to open it in
 the world. Carrying a readable's item in the bags finds it too, unopened, so a quest note handed
-in unread is not locked for good; it is not marked heard. A readable that is an item shows that item's icon,
+in unread is not locked for good; it is not marked heard. Opening the tab also finds the readables of
+completed quests that cannot be done without them (`quests` in `Data/Places.lua`: the quest hands it
+over, asks for it, or always rewards or mails it), which covers quests done before Spoken was
+installed. A reward picked from several is left out, because the client does not say which one was
+taken. A readable that is an item shows that item's icon,
 both on its Compendium page and during playback from it, even when the item is no longer in the bags.
 If no item icon is available, Compendium playback uses the same readable-type icon as the page header.
 A filter that hides the chosen row moves the page to the nearest row above it that is
