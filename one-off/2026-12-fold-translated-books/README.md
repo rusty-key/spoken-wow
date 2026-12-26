@@ -35,8 +35,8 @@ English letter says Thunder Bluff. Those five are left out.
    `~/spoken-backups` on this machine, then commits. It rolls back by itself if a text or take
    would be lost.
 
-It is one transaction of a minute or two. Someone saving a take or a page of one of these books
-meanwhile waits for it.
+It is one transaction of about six minutes on the droplet. Someone saving a take or a page of one
+of these books meanwhile waits for it, so nobody should be voicing or editing books then.
 
 ## Rehearsal
 
