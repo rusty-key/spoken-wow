@@ -26,7 +26,8 @@ export function placesLua(books, places) {
 -- \`dungeons\` are the instance maps of the dungeons and raids a readable is had in from inside
 -- alone, in a zone it is had nowhere else in; Spoken's Data/Dungeons.lua names each, with the zone
 -- its entrance is in. A readable a player has read whose origin nothing gives has no \`kind\` and no
--- zones. Regenerate with:  make readables-places
+-- zones. \`quests\` are those no one completes without having had the readable, so a character that
+-- has completed one has found it. Regenerate with:  make readables-places
 --
 -- A global rather than a private namespace, as Books.lua is: a data file cannot reach into the
 -- addon's environment.

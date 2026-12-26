@@ -46,6 +46,24 @@ function SpokenReadables:FindCarriedReadables()
 	end
 end
 
+--- A readable had in a quest completed before Spoken was there to see it may be long gone from the
+--- bags, and the quest cannot be done again.
+function SpokenReadables:FindQuestReadables()
+	local completed = (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or IsQuestFlaggedCompleted
+	local places = _G.SpokenReadablesPlaces and SpokenReadablesPlaces.books
+	if not completed or not places then return end
+	for book, place in pairs(places) do
+		if place.quests and not self:IsBookFound(book) then
+			for _, quest in ipairs(place.quests) do
+				if completed(quest) then
+					self:MarkBookFound(book)
+					break
+				end
+			end
+		end
+	end
+end
+
 --- A page became available. The addon's whole in-game entry point.
 function SpokenReadables:OnTextReady()
 	if not self.source then
@@ -218,6 +236,9 @@ frame:SetScript("OnEvent", function(_, name, payload, second)
 		if SpokenReadables.SetupReadables then
 			SpokenReadables:SetupReadables()
 		end
+		-- On every loading screen and with nothing saved about having run, so a quest history the
+		-- client had not loaded yet, or quests a later Places.lua adds, are still picked up.
+		SpokenReadables:FindQuestReadables()
 	end
 end)
 

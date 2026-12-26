@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, placeLua, typeOf, unplacedPlace,
+  bookOwners, cannotBeHad, dungeonsOf, foreverQuests, isTemplateCopy, keptPlaces, placeBook, placeLua, provingQuests,
+  typeOf, unplacedPlace,
 } from "./places.mjs";
 
 test("a difficulty or test copy of a creature is not a source", () => {
@@ -151,4 +152,11 @@ test("without the world DB a book keeps its place, a new minted one has no origi
   const { places, added, left } = keptPlaces(books, known);
   assert.deepEqual([...places], [[15, placed], ["nold", known.get("nold")], ["nnew", { type: "scroll" }]]);
   assert.deepEqual([added, left], [["nnew"], [16]]);
+});
+
+test("a book is proved by every Forever quest that gives or takes one of its items, once each", () => {
+  const itemBook = new Map([[745, 209], [746, 209], [277976, "nc0bf109d"]]);
+  const pairs = [[30, 745], [4, 746], [30, 746], [97277, 277976], [25000, 745], [4, 999]];
+  assert.deepEqual([...provingQuests(pairs, itemBook, new Set([4, 30, 97277]))],
+    [[209, [4, 30]], ["nc0bf109d", [97277]]]);
 });

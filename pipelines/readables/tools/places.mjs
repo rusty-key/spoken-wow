@@ -47,7 +47,8 @@ import { areaReader } from "./lib/area.mjs";
 import { corpusSql } from "./lib/corpus.mjs";
 import { booksOf, compareIds, luaTableId } from "./lib/lua.mjs";
 import {
-  bookOwners, cannotBeHad, foreverQuests, isTemplateCopy, keptPlaces, placeBook, typeOf, unplacedPlace,
+  bookOwners, cannotBeHad, foreverQuests, isTemplateCopy, keptPlaces, placeBook, provingQuests,
+  typeOf, unplacedPlace,
 } from "./lib/places.mjs";
 import { readPlacements } from "./lib/placements.mjs";
 import { spokenText } from "./lib/text.mjs";
@@ -240,6 +241,7 @@ const sources = new Map(); // book -> Set of zones it is had in, for those carri
 const bookItems = new Map(); // book -> [ item ids ]
 const where = new Map();   // book -> Set of zones it stands in, for those in the world
 const kind = new Map();    // book -> "world" | "carried"
+let provedBy;              // book -> [ quests no one completes without having it ]
 function add(book, zones) {
   if (!sources.has(book)) sources.set(book, new Set());
   for (const z of zones) if (z) sources.get(book).add(z);
@@ -420,6 +422,18 @@ try {
     add(book, zones);
   }
 
+  // The quests that hand a readable over, always reward it or ask for it.
+  const given = ["StartItem", "RewardItem1", "RewardItem2", "RewardItem3", "RewardItem4"];
+  const pairs = [];
+  for (const r of await q(`SELECT ID, ${given.join(", ")} FROM quest_template WHERE ${given.map((c) => `${c} IN (?)`).join(" OR ")}`, given.map(() => list(items)))) {
+    for (const c of given) pairs.push([Number(r.ID), Number(r[c])]);
+  }
+  // Type 1 is an item to bring; flag 4 marks an objective the quest completes without.
+  for (const r of await q("SELECT QuestID, ObjectID FROM quest_objectives WHERE Type = 1 AND (Flags & 4) = 0 AND ObjectID IN (?)", [list(items)])) {
+    pairs.push([Number(r.QuestID), Number(r.ObjectID)]);
+  }
+  provedBy = provingQuests(pairs, itemBook, FOREVER_QUESTS);
+
   // And what the DB cannot see. A hand source that matches one the DB found gives it its zones.
   const hand = Object.values(SOURCES_BY_HAND).flat();
   const handQuests = await names(QUEST, "ID", "LogTitle", hand.filter((s) => s.quest).map((s) => s.quest));
@@ -441,7 +455,7 @@ try {
 // ---------------------------------------------------------------- the file
 
 const placements = new Map();
-const counts = { world: 0, carried: 0, wide: 0, event: 0, unplaced: 0, nowhere: 0, gone: 0, types: {}, inDungeon: 0, dungeons: new Map() };
+const counts = { world: 0, carried: 0, wide: 0, event: 0, unplaced: 0, nowhere: 0, gone: 0, quests: 0, types: {}, inDungeon: 0, dungeons: new Map() };
 for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
   if (cannotBeHad(book.title, textsOf(book), id)) { counts.gone++; continue; }
   const k = kind.get(id);
@@ -461,6 +475,7 @@ for (const [id, book] of [...books].sort((a, b) => compareIds(a[0], b[0]))) {
     continue;
   }
   counts.types[place.type] = (counts.types[place.type] ?? 0) + 1;
+  if (provedBy.has(id)) { place.quests = provedBy.get(id); counts.quests++; }
   if (place.event) counts.event++;
   if (place.wide) counts.wide++;
   if (place.dungeons) {
