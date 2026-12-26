@@ -2,7 +2,7 @@
 
 Spoken Player until 3.0.0, when it became Spoken and took its modules into one download.
 
-## Unreleased
+## 3.17.0-beta.1 — 2026-12-26
 
 - **The Compendium lists quests your voice pack has in your Text Language,** even ones Spoken itself does not have yet. *([rusty-key](https://github.com/rusty-key))*
 - **Places captions show your Text Language, else English,** never the voice's language. *([rusty-key](https://github.com/rusty-key))*
