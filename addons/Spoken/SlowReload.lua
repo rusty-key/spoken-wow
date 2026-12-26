@@ -50,7 +50,6 @@ function SlowReload:Packs()
     return packs, total
 end
 
---- `guide` is the address of the steps for a player without Spoken Manager.
 function SlowReload:Message(packs, guide)
     local lines = {}
     for i = 1, math.min(self.NAMED, #packs) do

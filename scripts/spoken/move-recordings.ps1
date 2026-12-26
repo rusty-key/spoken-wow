@@ -17,7 +17,9 @@ function Test-Link($path) {
     [bool]($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))
 }
 function Get-Files($path) { Get-ChildItem -LiteralPath $path -Recurse -File -Force }
-function Get-Audio($path) { Get-Files $path | Where-Object { $_.Extension -in '.ogg', '.mp3' } }
+function Test-Audio($path) {
+    (Test-Folder $path) -and [bool](Get-Files $path | Where-Object { $_.Extension -in '.ogg', '.mp3' } | Select-Object -First 1)
+}
 # Unlike Move-Item it never copies, so a file held open leaves the folder whole where it was.
 function Move-Folder($from, $to) { [IO.Directory]::Move($from, $to) }
 function New-Folder($path) { [IO.Directory]::CreateDirectory($path) | Out-Null }
@@ -27,10 +29,15 @@ function Remove-IfEmpty($path) {
     }
 }
 
-# Moves into $to the files of $from that $to lacks, then deletes $from.
+# Moves $from to $to. Where both are there, the files of $to win.
 function Join-Folder($from, $to) {
+    if (-not (Test-Folder $to)) {
+        New-Folder (Split-Path $to)
+        Move-Folder $from $to
+        return
+    }
     $files = @(Get-Files $from)
-    Write-Host "  keeping files moved before that the pack in AddOns lacks: $($files.Count) to check"
+    Write-Host "  joining the pack's two halves: $($files.Count) to check"
     $done = 0
     foreach ($file in $files) {
         $target = Join-Path $to $file.FullName.Substring($from.Length + 1)
@@ -42,12 +49,6 @@ function Join-Folder($from, $to) {
         if ($done % 2000 -eq 0) { Write-Host "  $done/$($files.Count)" }
     }
     Remove-Item -LiteralPath $from -Recurse -Force
-}
-
-# Finishes a run that was stopped with the earlier files set aside.
-function Complete-Move($path) {
-    if (-not (Test-Folder "$path.old")) { return }
-    if (Test-Folder $path) { Join-Folder "$path.old" $path } else { Move-Folder "$path.old" $path }
 }
 
 if (-not (Test-Folder $Game)) { Stop-With "No folder $Game" }
@@ -65,7 +66,8 @@ $player = Join-Path (Join-Path $addons 'Spoken') 'SoundUtils.lua'
 if (-not $Back -and -not ((Test-Path -LiteralPath $player) -and (Select-String -LiteralPath $player -SimpleMatch 'Sound\\Spoken' -Quiet))) {
     Stop-With 'The Spoken in this game cannot play from Sound\Spoken. Update it to 3.17.0 or newer first.'
 }
-if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*Voice*' }) {
+# WowUp, the addon manager, and the game's voice chat helper can run without the game.
+if (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^Wow(Up|Voice)' }) {
     Stop-With 'Close the game first.'
 }
 
@@ -81,36 +83,36 @@ foreach ($pack in $packs) {
         $line = Select-String -LiteralPath $toc -Pattern '^## X-Spoken-Files: *(\d+)' | Select-Object -First 1
         if ($line) { $listed = [int]$line.Matches[0].Groups[1].Value }
     }
-    $present = @(Get-Audio $pack.FullName).Count
+    # Fewer files than the pack lists: the rest were moved before, perhaps by hand.
+    $whole = $false
+    if ($listed -gt 0) {
+        # Get-ChildItem takes many seconds over a big pack.
+        $present = 0
+        foreach ($file in [IO.Directory]::EnumerateFiles($pack.FullName, '*', 'AllDirectories')) {
+            if ($file -match '\.(ogg|mp3)$') { $present++ }
+        }
+        $whole = $present -ge $listed
+    }
     foreach ($sounds in 'Sounds', (Join-Path 'generated' 'sounds')) {
         $inside = Join-Path $pack.FullName $sounds
         $outside = Join-Path $store $sounds
         if ((Test-Link $inside) -or (Test-Link $outside)) { Write-Host "${name}: a link, left"; continue }
         try {
-            Complete-Move $outside
             if ($Back) {
                 if (-not (Test-Folder $outside)) { continue }
-                if (Test-Folder $inside) {
-                    if (Get-Audio $inside | Select-Object -First 1) {
-                        Write-Host "${name}: AddOns has its own files, which play first, so these were left: $outside"
-                        continue
-                    }
-                    Remove-Item -LiteralPath $inside -Recurse -Force
+                if ($whole -and (Test-Audio $inside)) {
+                    Write-Host "${name}: AddOns has its own files, which play first, so these were left: $outside"
+                    continue
                 }
-                New-Folder (Split-Path $inside)
-                Move-Folder $outside $inside
+                Join-Folder $outside $inside
             } else {
-                if (-not (Test-Folder $inside) -or -not (Get-Audio $inside | Select-Object -First 1)) { continue }
-                New-Folder (Split-Path $outside)
-                if (Test-Folder $outside) { Move-Folder $outside "$outside.old" }
-                try { Move-Folder $inside $outside } catch {
-                    if (Test-Folder "$outside.old") { Move-Folder "$outside.old" $outside }
-                    throw
+                if (-not (Test-Audio $inside)) { continue }
+                # The pack is whole in AddOns before its one move, so a run stopped anywhere loses no clip.
+                if (Test-Folder $outside) {
+                    if ($whole) { Remove-Item -LiteralPath $outside -Recurse -Force } else { Join-Folder $outside $inside }
                 }
-                # Fewer files than the pack lists: the rest were moved before, perhaps by hand.
-                if ($listed -gt 0 -and $present -ge $listed) {
-                    if (Test-Folder "$outside.old") { Remove-Item -LiteralPath "$outside.old" -Recurse -Force }
-                } else { Complete-Move $outside }
+                New-Folder (Split-Path $outside)
+                Move-Folder $inside $outside
             }
         } catch {
             Stop-With "$name could not be moved: $($_.Exception.Message) If access was denied, run PowerShell as administrator."

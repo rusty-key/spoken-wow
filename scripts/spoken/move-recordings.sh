@@ -34,33 +34,36 @@ done
 if [ -z "$back" ] && ! grep -qsF 'Sound\\Spoken' "$addons/Spoken/SoundUtils.lua"; then
     die "The Spoken in this game cannot play from Sound/Spoken. Update it to 3.17.0 or newer first."
 fi
-if ps -A -o comm=,args= | grep -Ei '/Contents/MacOS/(World of Warcraft|Wow)|^World of Warcraft( |$)|(^|[\\/ ])wow[^ \\/"]*\.exe( |$|")' >/dev/null; then
+# WowUp, the addon manager, and the game's voice chat helper can run without the game.
+if ps -A -o comm=,args= | sed -E 's/[Ww][Oo][Ww]([Uu][Pp]|[Vv][Oo][Ii][Cc][Ee])[^ \\/]*//g' | grep -Ei '/Contents/MacOS/(World of Warcraft|Wow)|^World of Warcraft( |$)|(^|[\\/ ])wow[^ \\/"]*\.exe( |$|")' >/dev/null; then
     die "Close the game first."
 fi
 
-has_audio() { [ -n "$(find "$1" -type f \( -iname '*.ogg' -o -iname '*.mp3' \) -print -quit)" ]; }
+has_audio() { [ -n "$(find "$1" -type f \( -iname '*.ogg' -o -iname '*.mp3' \) -print -quit 2>/dev/null)" ]; }
 
-# Moves into $2 the files of $1 that $2 lacks, then deletes $1.
+# Moves $1 to $2. Where both are there, the files of $2 win.
 join() {
-    local from=$1 to=$2 total done=0 file
+    local from=$1 to=$2 total done=0 file parent
+    if [ ! -d "$to" ]; then
+        mkdir -p "$(dirname "$to")"
+        mv "$from" "$to"
+        return
+    fi
     total=$(find "$from" -type f | wc -l | tr -d ' ')
-    echo "  keeping files moved before that the pack in AddOns lacks: $total to check"
+    echo "  joining the pack's two halves: $total to check"
     while IFS= read -r -d '' file; do
         file=${file#"$from"/}
         if [ ! -e "$to/$file" ]; then
-            mkdir -p "$(dirname "$to/$file")"
+            parent="$to/$file"
+            parent=${parent%/*}
+            # A process less for each of tens of thousands of files.
+            [ -d "$parent" ] || mkdir -p "$parent"
             mv "$from/$file" "$to/$file"
         fi
         done=$((done + 1))
         if [ $((done % 2000)) -eq 0 ]; then echo "  $done/$total"; fi
     done < <(find "$from" -type f -print0)
     rm -rf "${from:?}"
-}
-
-# Finishes a run that was stopped with the earlier files set aside.
-settle() {
-    [ -d "$1.old" ] || return 0
-    if [ -d "$1" ]; then join "$1.old" "$1"; else mv "$1.old" "$1"; fi
 }
 
 count=0
@@ -72,36 +75,30 @@ for pack in "$addons"/Spoken*Audio*/; do
     if [ -L "$pack" ] || [ -L "$store" ]; then echo "$name: a link, left"; continue; fi
     listed=$(sed -n 's/^## X-Spoken-Files: *\([0-9][0-9]*\).*/\1/p' "$pack/$name.toc" 2>/dev/null || true)
     present=$(find "$pack" -type f \( -iname '*.ogg' -o -iname '*.mp3' \) | wc -l)
+    # Fewer files than the pack lists: the rest were moved before, perhaps by hand.
+    whole=
+    if [ -n "$listed" ] && [ "$present" -ge "$listed" ]; then whole=1; fi
     for sounds in Sounds generated/sounds; do
         inside="$pack/$sounds"
         outside="$store/$sounds"
         if [ -L "$inside" ] || [ -L "$outside" ]; then echo "$name: a link, left"; continue; fi
-        settle "$outside"
         if [ -n "$back" ]; then
             [ -d "$outside" ] || continue
-            if [ -d "$inside" ]; then
-                if has_audio "$inside"; then
-                    echo "$name: AddOns has its own files, which play first, so these were left: $outside"
-                    continue
-                fi
-                rm -rf "${pack:?}/${sounds:?}"
+            if [ -n "$whole" ] && has_audio "$inside"; then
+                echo "$name: AddOns has its own files, which play first, so these were left: $outside"
+                continue
             fi
-            mkdir -p "$(dirname "$inside")"
-            mv "$outside" "$inside"
+            join "$outside" "$inside"
         else
-            if [ ! -d "$inside" ] || ! has_audio "$inside"; then continue; fi
+            has_audio "$inside" || continue
+            # The pack is whole in AddOns before its one move, so a run stopped anywhere loses no clip.
+            if [ -n "$whole" ]; then
+                rm -rf "${store:?}/${sounds:?}"
+            elif [ -d "$outside" ]; then
+                join "$outside" "$inside"
+            fi
             mkdir -p "$(dirname "$outside")"
-            if [ -d "$outside" ]; then mv "$outside" "$outside.old"; fi
-            if ! mv "$inside" "$outside"; then
-                if [ ! -e "$outside" ] && [ -d "$outside.old" ]; then mv "$outside.old" "$outside"; fi
-                die "$name could not be moved. It is still in AddOns."
-            fi
-            # Fewer files than the pack lists: the rest were moved before, perhaps by hand.
-            if [ -n "$listed" ] && [ "$present" -ge "$listed" ]; then
-                rm -rf "${store:?}/${sounds:?}.old"
-            else
-                settle "$outside"
-            fi
+            mv "$inside" "$outside" || die "$name could not be moved. It is still in AddOns."
         fi
         echo "$name: moved"
         count=$((count + 1))

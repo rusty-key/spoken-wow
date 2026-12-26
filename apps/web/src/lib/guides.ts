@@ -1,7 +1,6 @@
 /**
- * Short addresses for guides on GitHub. Released addons show them in the game, where a player has to
- * type them, so an address stays while the guide behind it may move: hence not permanent, which
- * browsers would cache.
+ * Released addons show these addresses in the game, so they stay while the guide behind one may move.
+ * Not permanent, because browsers would cache that.
  */
 export const guideRedirects = [
   {
