@@ -81,9 +81,13 @@ export function buildManifest({ packId, rev, requires, files }) {
 
 // A line's clip, whatever its format and whether whole or cut into sentence pieces (<stem>/01.ogg).
 // Ids are never zero-padded, so only a folder holding 01 is cut into pieces; Sounds/14.ogg is a whole line.
+// A race or class variant (<stem>/03-r5c1.ogg) is its line's even beside a line of one file, which has no 01.
 export function clipStems(files) {
+  const variant = /^(.+)\/\d{2,}-(?:r\d+)?(?:c\d+)?\.(mp3|ogg)$/i;
   const cut = new Set(files.map((f) => /^(.+)\/01\.(mp3|ogg)$/i.exec(f.path)?.[1]));
   return (path) => {
+    const said = variant.exec(path);
+    if (said) return said[1];
     const piece = /^(.+)\/\d{2,}\.(mp3|ogg)$/i.exec(path);
     return piece && cut.has(piece[1]) ? piece[1] : path.replace(/\.(mp3|ogg)$/i, "");
   };

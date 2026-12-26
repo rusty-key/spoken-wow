@@ -65,4 +65,8 @@ export type InfillRun = {
   /** `addedBytes` against the packs' size now. */
   growth: number | null;
   counts: Record<VariantState | "flagged", number>;
+  /** Approved ones the packs cannot ship yet. */
+  encoding: number;
+  /** Takes whose approved ones could not be prepared. Each is tried again. */
+  stuck: { file: string; reason: string }[];
 };

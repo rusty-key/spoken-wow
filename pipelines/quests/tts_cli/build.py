@@ -25,7 +25,7 @@ from tts_cli.naming import (BROADCAST_SOURCES, followup_stem_from_line_id, gossi
 from tts_cli.npc_bodies import GENDER_SEX, body_name
 from tts_cli.bark_tables import bark_tables
 from tts_cli.store import (AUDIO_EXTENSIONS, SUBFOLDERS, audio_extension, durations, line_text, pieces, pieces_folder,
-                           quest_titles, stored_files, take_text, word_times)
+                           quest_titles, stored_files, take_text, word_times, variants)
 from tts_cli.utils import (get_first_n_words, get_last_n_words,
                            replace_dollar_bs_with_space)
 
@@ -607,6 +607,10 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
             shutil.copytree(folder, os.path.join(sounds_dir, os.path.splitext(rel)[0]))
         else:
             shutil.copy2(os.path.join(store_dir, rel), os.path.join(sounds_dir, rel))
+            # A line of one file keeps its race and class variants in a folder beside it.
+            beside = os.path.splitext(rel)[0]
+            if os.path.isdir(os.path.join(store_dir, beside)):
+                shutil.copytree(os.path.join(store_dir, beside), os.path.join(sounds_dir, beside))
 
     tables = build_tables(corpus, ignored)
     if not carries_gossip(include):
@@ -656,6 +660,14 @@ def build_module(corpus: dict, store_dir: str, dist_dir: str = DEFAULT_DIST_DIR,
         write_lua_table(os.path.join(generated_dir, "sound_pieces_table.lua"),
                         module_name, "SoundPiecesByFileName", split)
         written.append("sound_pieces_table.lua")
+
+    said_for = variants(store_dir)
+    said = {os.path.basename(stem): said_for[stem]
+            for stem in (os.path.splitext(rel)[0] for rel in audio) if stem in said_for}
+    if said:
+        write_lua_table(os.path.join(generated_dir, "sound_variants_table.lua"),
+                        module_name, "SoundVariantsByFileName", said)
+        written.append("sound_variants_table.lua")
 
     # For this pack's audio alone, or four packs of a language each repeat every line's text. Only
     # where the pack's language is the one read, the only place it shows: megabytes of strings

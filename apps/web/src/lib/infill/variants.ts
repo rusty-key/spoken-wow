@@ -11,8 +11,11 @@ import { BASE_LANG } from "@/lib/lang";
 import { corpus } from "@/lib/quests/catalogue";
 import type { HeardVariants } from "@/lib/reports/context";
 import { queryAs, readAs, asTeamOf } from "@/lib/teams/store";
+import { PROFILE } from "@/lib/takes/encode";
 import { fishCost } from "@/lib/voices/fish";
 
+import { DECIDED_VARIANTS_SQL } from "../../../../../scripts/lib/infill.mjs";
+import type { Shipped } from "./encode";
 import type { Phrase } from "./phrases";
 import { readersFor, type Side } from "./readers";
 import { questSides } from "./sides";
@@ -36,6 +39,15 @@ const LEASE = "5 minutes";
 const NEWEST = `select distinct on ("planId", "phrase", "race", "class") "planId", "phrase", "race", "class", "state", "flag"
     from "infill_variant"
    order by "planId", "phrase", "race", "class", ("state" in ('waiting', 'making', 'made')) desc, "decidedAt" desc nulls last, "id" desc`;
+
+/** Approved variants, with their team's profile, that are not encoded in it yet. */
+const UNENCODED = `(${DECIDED_VARIANTS_SQL}) v
+  join ${LIVE_PLAN} on p."id" = v."planId"
+  join "team" m on m."id" = p."teamId"
+ cross join lateral (select coalesce(m."packProfile", '${PROFILE}') as "profile") f
+ where v."state" = 'approved' and (
+   not exists (select 1 from "infill_encoding" e where e."variantId" = v."id" and e."profile" = f."profile")
+   or not exists (select 1 from "infill_pieces" c where c."planId" = p."id" and c."profile" = f."profile"))`;
 
 /** Every voiced line with $r or $c, with the one side whose pack carries it, or null for both. */
 async function filesToSay(): Promise<RunFile[]> {
@@ -105,7 +117,7 @@ export async function runStatus(): Promise<InfillRun | null> {
     `select "state", "problem", "creditAtStart"::float8 as "creditAtStart", jsonb_array_length("files") as "lines" from "infill_run"`,
   );
   if (!run) return null;
-  const [plans, standing, [{ baseBytes }]] = await Promise.all([
+  const [plans, standing, [{ baseBytes }], unencoded] = await Promise.all([
     livePlans(),
     readAs<Wanted & { state: InfillVariant["state"]; flag: string | null }>(
       BASE_LANG,
@@ -118,6 +130,10 @@ export async function runStatus(): Promise<InfillRun | null> {
          join lateral (select "bytes" from "take_encoding" where "source" = t."source" and "sha256" = t."sha256" order by "id" desc limit 1) e on true
         where t."source" = 'quests' and t."lang" = $1 and t."isCurrent"`,
       [BASE_LANG],
+    ),
+    readAs<{ file: string; reason: string | null; count: number }>(
+      BASE_LANG,
+      `select p."file", p."encodeError" as "reason", count(*)::int as "count" from ${UNENCODED} group by p."id" order by p."file"`,
     ),
   ]);
   const have = new Map(standing.map((row) => [wantedKey(row), row]));
@@ -142,6 +158,8 @@ export async function runStatus(): Promise<InfillRun | null> {
     ...run, counts, total, missing, costUsd, addedBytes,
     growth: baseBytes > 0 ? addedBytes / baseBytes : null,
     measured: plans.length,
+    encoding: unencoded.reduce((sum, { count }) => sum + count, 0),
+    stuck: unencoded.flatMap(({ file, reason }) => (reason ? [{ file, reason }] : [])),
     blocked: plans.filter((plan) => plan.blocked).map(({ file, blocked }) => ({ file, reason: blocked! })),
   };
 }
@@ -323,6 +341,54 @@ export async function linesAhead(owner: string): Promise<number> {
     [owner],
   );
   return row.count;
+}
+
+export type ToEncode = {
+  teamId: TeamId; profile: string; planId: string; file: string; takeVersion: number; cuts: number[];
+  /** The pieces the take ships in today, in the profile. */
+  sentences: Shipped[];
+  /** Whether the take itself is still to be cut. */
+  uncut: boolean;
+  variants: { id: string; phrase: Phrase; masterSha256: string; lengthSec: number }[];
+};
+
+/** One take with approved variants to encode, passing over the plans in `failed`. */
+export async function planToEncode(failed: Iterable<string>): Promise<ToEncode | null> {
+  const [row] = await queryIn<ToEncode>(
+    ALL_TEAMS,
+    `select u.*, not exists (select 1 from "infill_pieces" c where c."planId" = u."planId"::bigint and c."profile" = u."profile") as "uncut",
+            coalesce((select json_agg(json_build_object('encodedSha256', s."sha", 'bytes', s."bytes", 'lengthSec', s."length") order by s."at")
+                        from "take_pieces" t, unnest(t."encodedSha256s", t."bytes", t."lengthsSec") with ordinality as s("sha", "bytes", "length", "at")
+                       where t."source" = 'quests' and t."sha256" = u."sha256" and t."profile" = u."profile"), '[]') as "sentences"
+       from (select p."teamId", f."profile", p."id"::text as "planId", p."file", p."takeVersion", p."cuts", p."sha256",
+                    json_agg(json_build_object('id', v."id"::text, 'phrase', p."phrases" -> v."phrase",
+                                               'masterSha256', v."masterSha256", 'lengthSec', v."lengthSec")) as "variants"
+               from ${UNENCODED} and not (p."id" = any($1::bigint[]))
+              group by p."id", f."profile" order by p."id" limit 1) u`,
+    [[...failed]],
+  );
+  return row ?? null;
+}
+
+export async function savePieces({ teamId, planId, profile }: ToEncode, pieces: readonly Shipped[]): Promise<void> {
+  await queryIn(
+    teamId,
+    `insert into "infill_pieces" ("planId", "profile", "encodedSha256s", "bytes", "lengthsSec") values ($1, $2, $3, $4, $5) on conflict do nothing`,
+    [planId, profile, pieces.map((each) => each.encodedSha256), pieces.map((each) => each.bytes), pieces.map((each) => each.lengthSec)],
+  );
+}
+
+/** Why `plan` could not be encoded, or null once it was. */
+export async function noteEncoding({ teamId, planId }: ToEncode, error: string | null): Promise<void> {
+  await queryIn(teamId, `update "infill_plan" set "encodeError" = $2 where "id" = $1 and "encodeError" is distinct from $2`, [planId, error]);
+}
+
+export async function saveEncoding({ teamId, profile }: ToEncode, variantId: string, ogg: Shipped): Promise<void> {
+  await queryIn(
+    teamId,
+    `insert into "infill_encoding" ("variantId", "profile", "encodedSha256", "bytes", "lengthSec") values ($1, $2, $3, $4, $5) on conflict do nothing`,
+    [variantId, profile, ogg.encodedSha256, ogg.bytes, ogg.lengthSec],
+  );
 }
 
 // The page's.

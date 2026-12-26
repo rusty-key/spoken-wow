@@ -134,8 +134,19 @@ def lua_string_value(token: Token) -> Optional[str]:
     return token.text[1:-1]
 
 
+ESCAPE = re.compile(r"\\(\d{1,3}|.)", re.S)
+
+
+def lua_unescaped(token: Token) -> Optional[str]:
+    """The value of a quoted string as tts_cli/lua.py escapes one."""
+    if token.kind != "string" or token.text[0] not in "\"'":
+        return None
+    named = {"n": "\n", "r": "\r", "t": "\t"}
+    return ESCAPE.sub(lambda m: chr(int(m[1])) if m[1].isdigit() else named.get(m[1], m[1]), token.text[1:-1])
+
+
 def lua_quote(text: str) -> str:
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
 LUA_KEYWORDS = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto",
@@ -184,8 +195,20 @@ def scale_times(packed: str, speed: float) -> str:
 Picker = Callable[[List[Token], int, Optional[str]], bool]
 
 
+def scale_variants(packed: str, speed: float) -> str:
+    """A SoundVariantsByFileName row (packVariants in scripts/lib/infill.mjs) with its seconds scaled."""
+    # A phrase's fields repeat as first word, words, start, end; a variant's as seconds, words.
+    seconds = {"p": lambda i: i >= 4 and i % 4 < 2, "v": lambda i: i == 3 or (i >= 4 and i % 2 == 0)}
+    rows = []
+    for row in packed.split("\n"):
+        fields = row.split("\t")
+        timed = seconds.get(fields[0], lambda i: False)
+        rows.append("\t".join(format_length(float(field) / speed) if timed(i) else field for i, field in enumerate(fields)))
+    return "\n".join(rows)
+
+
 def scale_values(source: str, speed: float, lengths: Optional[Picker] = None,
-                 times: Optional[Picker] = None) -> Tuple[str, int]:
+                 times: Optional[Picker] = None, scale=None) -> Tuple[str, int]:
     tokens = list(lua_tokens(source))
     edits = []
     # Each open table's name, tracked forward: scanning back per value is quadratic over the
@@ -203,10 +226,10 @@ def scale_values(source: str, speed: float, lengths: Optional[Picker] = None,
         if token.kind == "number" and lengths and lengths(tokens, i, table):
             edits.append((token.start, token.end, format_length(float(token.text) / speed)))
         elif token.kind == "string" and times and times(tokens, i, table):
-            value = lua_string_value(token)
+            value = lua_unescaped(token) if scale else lua_string_value(token)
             if value is None:
                 raise Refusal(f"word times written in a form this script does not read: {token.text[:40]}")
-            edits.append((token.start, token.end, lua_quote(scale_times(value, speed))))
+            edits.append((token.start, token.end, lua_quote((scale or scale_times)(value, speed))))
     return splice(source, edits), len(edits)
 
 
@@ -444,6 +467,8 @@ def rewrite_lua(plan: Plan, rel: str, source: str) -> Tuple[str, int]:
         elif name == "sound_pieces_table.lua":
             # Each piece of a line kept as sentence pieces is sped up as the line is.
             source, scaled = scale_values(source, speed, times=table_value("SoundPiecesByFileName"))
+        elif name == "sound_variants_table.lua":
+            source, scaled = scale_values(source, speed, times=table_value("SoundVariantsByFileName"), scale=scale_variants)
         source = rename_module(source, plan.source.folder, plan.folder, module_file=(rel == "Module.lua"))
     elif rel == "Data/Sounds.lua":
         # A line kept as sentence pieces lists their lengths, which scale as its times do.

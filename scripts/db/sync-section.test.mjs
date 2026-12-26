@@ -45,7 +45,11 @@ before(() => {
     insert into "line_ignore" ("lineId", "reason", "lang", "teamId")
       select 'team-' || "slug", 'x', 'xqAA', "id" from "team" where "slug" <> 'english'
       union all select 'language', 'x', 'xqAA', null
-      union all select 'everywhere', 'x', null, null;`);
+      union all select 'everywhere', 'x', null, null;
+    insert into "infill_plan" ("teamId", "lang", "file", "takeVersion", "sha256", "shown")
+      select "id", 'xqAA', 'f', 1, 's', 'Hi.' from "team" where "slug" = 'stimmen';
+    insert into "infill_variant" ("teamId", "planId", "phrase", "race") select "teamId", "id", 0, 'orc' from "infill_plan";
+    insert into "infill_encoding" ("variantId", "profile", "encodedSha256", "bytes", "lengthSec") select "id", 'p', 'e', 1, 1 from "infill_variant";`);
   psql(urlOf(names.down), teams("lokal"));
 });
 
@@ -55,7 +59,7 @@ after(() => {
 });
 
 test("a synced row goes to the local team of its slug, else the one with plain packs, and a language's own ignore keeps no team", { skip }, () => {
-  execFileSync("bash", [SCRIPT, "places", "lore_line", "line_ignore"], {
+  execFileSync("bash", [SCRIPT, "places", "lore_line", "line_ignore", "infill_plan", "infill_variant", "infill_pieces", "infill_encoding"], {
     input: "y\n",
     env: { ...process.env, SOURCE_DB: urlOf(names.up), LOCAL_DB: urlOf(names.down) },
     stdio: ["pipe", "ignore", "pipe"],
@@ -72,6 +76,12 @@ test("a synced row goes to the local team of its slug, else the one with plain p
     rows(`select i."lineId" || ' ' || coalesce(i."lang", '-') || ' ' || coalesce(t."slug", '-')
             from "line_ignore" i left join "team" t on t."id" = i."teamId" order by 1`),
     ["everywhere - -", "language xqAA -", "team-gone xqAA lokal", "team-stimmen xqAA stimmen"],
+  );
+  assert.deepEqual(
+    rows(`select t."slug" || ' ' || e."encodedSha256" from "infill_encoding" e
+            join "infill_variant" v on v."id" = e."variantId" join "team" t on t."id" = v."teamId"
+            join "infill_plan" p on p."id" = v."planId" and p."teamId" = v."teamId"`),
+    ["stimmen e"],
   );
 });
 

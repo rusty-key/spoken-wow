@@ -91,6 +91,12 @@ function objectsQuery(team: TeamId, from: string | null, cursor: string | null):
             union
             select 'designs', unnest(array["patchedSha256", "rawSha256"]) from "infill_clip" where "teamId" = $1
             union
+            select 'encodings', unnest(c."encodedSha256s") from "infill_pieces" c
+              join "infill_plan" p on p."id" = c."planId" where p."teamId" = $1
+            union
+            select 'encodings', e."encodedSha256" from "infill_encoding" e
+              join "infill_variant" v on v."id" = e."variantId" where v."teamId" = $1
+            union
             select 'designs', "masterSha256" from "infill_variant" where "teamId" = $1 and "masterSha256" is not null
             union
             select 'designs', "sha256" from "voice_offer" where "teamId" = $1 and "sha256" is not null

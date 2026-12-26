@@ -82,3 +82,10 @@ test("a path repeated apart from case is found", () => {
   assert.equal(caseDuplicate([{ path: "a/x.ogg" }, { path: "b.ogg" }, { path: "A/X.ogg" }]), "A/X.ogg");
   assert.equal(caseDuplicate([{ path: "a.ogg" }, { path: "b.ogg" }]), null);
 });
+
+test("diffFiles loses no line when only its race and class variants go", () => {
+  const plain = ["Sounds/a/01.ogg", "Sounds/a/02.ogg", "Sounds/b.ogg"].map((path, i) => ({ path, sha256: String(i) }));
+  const said = ["Sounds/a/02-r5.ogg", "Sounds/b/01-c1.ogg", "Sounds/b/01-r5c1.ogg"].map((path) => ({ path, sha256: "v" }));
+  assert.deepEqual(diffFiles([...plain, ...said], plain), { added: 0, changed: 0, removed: 3, lost: 0, same: false });
+  assert.equal(diffFiles([...plain, ...said], plain.slice(0, 2)).lost, 3);
+});

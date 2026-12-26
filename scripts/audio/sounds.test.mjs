@@ -301,6 +301,74 @@ test("a release ships a quests line cut into pieces as a folder of pointers, and
   }
 });
 
+test("a release ships an approved race's variants beside the pieces they stand in for", { skip }, async () => {
+  const { sql, lit } = seed;
+  const sha = (digit) => digit.repeat(64);
+  const line = sql(`select "file" from "take" where "sha256" = ${lit(B_SHA)} and "source" = 'quests'`)[0][0];
+  const stem = line.replace(/\.mp3$/, "");
+  sql(`insert into "take_encoding" ("source", "sha256", "profile", "encodedSha256", "bytes", "durationSec")
+       values ('quests', ${lit(B_SHA)}, 'ogg-q0-44k', ${lit(sha("d"))}, 10, 6)`);
+  const phrases = lit(JSON.stringify([{ piece: 1 }]));
+  const [plan] = sql(`insert into "infill_plan" ("teamId", "lang", "file", "takeVersion", "sha256", "shown", "joined", "phrases")
+       values (${lit(b.id)}, ${lit(lang)}, ${lit(line)}, 1, ${lit(B_SHA)}, 'Hi, traveler.', '[1]', ${phrases}) returning "id"`)[0];
+  const spans = lit(JSON.stringify([{ from: 1, to: 2, start: 1.5, end: 2, words: "orc.", seconds: 0.4 }]));
+  const variant = (race, state, minutes) => sql(`insert into "infill_variant"
+       ("teamId", "planId", "phrase", "race", "state", "said", "masterSha256", "lengthSec", "spans", "decidedAt")
+       values (${lit(b.id)}, ${plan}, 0, ${lit(race)}, ${lit(state)}, 'Hi.', 'm', 2, ${spans}, now() + interval '${minutes} minutes') returning "id"`)[0][0];
+  const encodedAs = (id, digit) => sql(`insert into "infill_encoding" ("variantId", "profile", "encodedSha256", "bytes", "lengthSec")
+       values (${id}, 'ogg-q0-44k', ${lit(sha(digit))}, 3, 2.5)`);
+  const orc = variant("orc", "approved", 0);
+  encodedAs(orc, "1");
+  encodedAs(variant("troll", "approved", 0), "2");
+  variant("troll", "rejected", 1);
+  variant("undead", "approved", 0);
+  const archive = createServer((_request, response) => response.writeHead(200, { "content-length": "10" }).end());
+  await new Promise((resolve) => archive.listen(0, "127.0.0.1", resolve));
+  const out = join(ROOT, "build", "quests", lang, "audio");
+  const build = () => promisify(execFile)(process.execPath, [SOUNDS, `--lang=${lang}`, "quests"], {
+    env: {
+      PATH: process.env.PATH, LOCAL_DB: seed.url, SPOKEN_CLIP_POINTERS: "1", SPOKEN_RELEASE_TEAM: b.id,
+      SPOKEN_ARCHIVE_URL: `http://127.0.0.1:${archive.address().port}/`,
+    },
+  });
+  try {
+    // Not cut yet: the line ships as it always did.
+    await build();
+    assert.ok(readFileSync(join(out, `${stem}.ogg`)));
+    assert.throws(() => readFileSync(join(out, "variants.json")));
+
+    sql(`insert into "infill_pieces" ("planId", "profile", "encodedSha256s", "bytes", "lengthsSec")
+         values (${plan}, 'ogg-q0-44k', array[${lit(sha("e"))}, ${lit(sha("f"))}], '{6, 4}', '{4, 2}')`);
+    const { stderr } = await build();
+    assert.match(stderr, /1 approved race and class variants left out/);
+    // Neither the rejected troll nor the undead nobody encoded.
+    assert.deepEqual(readdirSync(join(out, stem)).sort(), ["01.ogg", "02-r2.ogg", "02.ogg"]);
+    assert.match(readFileSync(join(out, stem, "02-r2.ogg"), "utf8"), new RegExp(`encodings/${sha("1")} 3`));
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "pieces.json"), "utf8")), { [stem]: "4 2" });
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "variants.json"), "utf8")), {
+      [stem]: `2\np\t2\t2\t1\t1.5\t2\nv\tr2\t${orc}\t2.5\t0.4\torc.`,
+    });
+
+    // With no cut, the line is one file and the variant stands in for all of it.
+    sql(`update "infill_pieces" set "encodedSha256s" = '{}', "bytes" = '{}', "lengthsSec" = '{}' where "planId" = ${plan}`);
+    sql(`update "infill_plan" set "joined" = '[]', "phrases" = '[{"piece": 0}]' where "id" = ${plan}`);
+    await build();
+    assert.ok(readFileSync(join(out, `${stem}.ogg`)));
+    assert.deepEqual(readdirSync(join(out, stem)), ["01-r2.ogg"]);
+    assert.deepEqual(JSON.parse(readFileSync(join(out, "pieces.json"), "utf8")), {});
+
+    // A take voiced since has other audio, and none of these.
+    sql(`update "infill_plan" set "sha256" = 'older' where "id" = ${plan}`);
+    await build();
+    assert.throws(() => readdirSync(join(out, stem)));
+  } finally {
+    archive.close();
+    sql(`delete from "infill_plan" where "id" = ${plan}`);
+    sql(`delete from "take_encoding" where "sha256" = ${lit(B_SHA)}`);
+    removeBuild("quests");
+  }
+});
+
 test("a bark ships whole though its take was cut, as the addon plays its one file", { skip }, async () => {
   const { sql, lit } = seed;
   const [sha, whole] = ["3".repeat(64), "4".repeat(64)];

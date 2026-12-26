@@ -357,6 +357,29 @@ def test_a_line_kept_as_pieces_ships_its_folder_and_their_lengths(tmp_path):
     assert "generated\\sound_pieces_table.lua" in _toc(tmp_path)
 
 
+def test_a_lines_variants_ship_beside_its_pieces_or_its_one_file(tmp_path):
+    root = _pieces_store(tmp_path)
+    (root / "quests" / "5-accept" / "02-r5.ogg").write_text("spoken-clip-pointer encodings/cc 5\n")
+    (root / "gossip" / "abc123").mkdir()
+    (root / "gossip" / "abc123" / "01-c1.ogg").write_text("spoken-clip-pointer encodings/dd 5\n")
+    row = "3\np\t2\t4\t1\t1.5\t2\nv\tr5\t7\t2.5\t0.4\tundead"
+    (root / "variants.json").write_text(json.dumps({"quests/5-accept": row, "gossip/gone": row}))
+
+    build_module(CORPUS, str(root), str(tmp_path / "dist"), "Mod")
+
+    sounds = tmp_path / "dist" / "Mod" / "generated" / "sounds"
+    assert sorted(os.listdir(sounds / "quests" / "5-accept")) == ["01.ogg", "02-r5.ogg", "02.ogg", "03.ogg"]
+    assert sorted(os.listdir(sounds / "gossip")) == ["abc123", "abc123.ogg"]
+    assert os.listdir(sounds / "gossip" / "abc123") == ["01-c1.ogg"]
+    table = _sound_length_table(tmp_path)
+    assert '["5-accept"] = 26.0' in table and '["abc123"] = 1.25' in table
+    with open(tmp_path / "dist" / "Mod" / "generated" / "sound_variants_table.lua", encoding="utf-8") as f:
+        lua = f.read()
+    assert "Mod.SoundVariantsByFileName = " in lua
+    assert '["5-accept"] = ' in lua and "gone" not in lua
+    assert "generated\\sound_variants_table.lua" in _toc(tmp_path)
+
+
 def test_the_toc_counts_the_packs_audio_files(tmp_path):
     # Spoken blames slow reloads on the packs with the most files, so each piece counts.
     build_module(CORPUS, str(_pieces_store(tmp_path)), str(tmp_path / "dist"), "Mod",
@@ -375,6 +398,7 @@ def test_a_pack_without_pieces_has_no_pieces_table(tmp_path):
 
     assert not os.path.exists(tmp_path / "dist" / "Mod" / "generated" / "sound_pieces_table.lua")
     assert "sound_pieces_table" not in _toc(tmp_path)
+    assert "sound_variants_table" not in _toc(tmp_path)
 
 
 def test_a_line_kept_as_pieces_is_measured_whole_from_real_clips(tmp_path):
