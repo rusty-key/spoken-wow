@@ -160,7 +160,7 @@ a line English ships with text.
 - `make places-lore-import-names LOCALE=deDE` puts those names into the site's `entity_name`
   table, so the site names a place as that client does.
 - `Data/Languages.lua` (`make places-languages`) counts per language the stories, the interface
-  strings, the aliases and whether a voice pack page exists, and sets `ready`. Ready means every
+  strings, the aliases and whether a voice pack page exists, and sets `ready`. Ready means any
   story is translated and, for a client language, an alias table exists. The addon offers only
   ready languages. Run `make places-languages` after changing a translation or adding or removing
   a key in `Locale/enUS.lua`: `make places-locale-check` and `make lint` fail while the file is

@@ -47,8 +47,20 @@ the sound off. With no bosses pack installed at all, chat says so at the first s
 links to the Bosses page, which has the download (`addons/Spoken/VoiceNotice.lua`).
 Opened, the tab lands on the dungeon the player is in, else the continent.
 
-A pack entry may carry `text`, the words its take was voiced from, else the story's current ones.
-It wins over `Data/Stories.lua` on a client in the pack's language (`docs/spoken/CAPTIONS.md`).
+A boss's story is shown in Spoken's Text Language (Auto is the client's): a voice pack's words in it,
+else a text pack's, else `Data/Stories.lua`'s in it, else the same three in English. It is never
+shown in the client's, the clip's or another pack's language. A pack entry may carry `text`, the
+words its take was voiced from, else the story's current ones (`docs/spoken/CAPTIONS.md`).
+
+A bosses voice pack also brings every live boss, with its creature and story, as content of its own (`SpokenPackContent`, [CONTENT-PACKS.md](../contributors/CONTENT-PACKS.md)).
+Spoken only adds: a boss the addon has keeps its name and story. The bosses and their creatures
+hold no words but names, which carry every language, so they are taken from a pack in any language;
+the stories only from a pack in the Text Language. A boss is named in the Text Language, else in
+English. A new boss of a dungeon the addon has is listed after the dungeon's own. When a pack adds
+bosses after the module loaded, it rebuilds its encounter lookup, and the tab has them when next drawn.
+A pack built before a boss was retired or moved to another dungeon would bring it back, as Spoken cannot
+tell it from a new one; no boss has been retired yet, and the first will need a list of them for packs
+to be checked against.
 
 Another addon plays a boss's story through Spoken's `HasStory`, `PlayStory`, `IsPlayingStory` and
 `StopStory` with `"boss"` and the game's encounter id ([docs/spoken/API.md](../spoken/API.md)), not through

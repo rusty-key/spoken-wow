@@ -52,7 +52,7 @@ addons/Spoken_Places/
   Contribute.lua         the envelope for a place with no story
   Data/<locale>/Zones.lua, Subzones.lua   the stories (generated)
   Data/<locale>/Aliases.lua               the client's area names back to English keys (generated)
-  Data/Languages.lua     which languages are finished (generated)
+  Data/Languages.lua     which languages are offered (generated)
   Data/Pictures.lua      which picture and edge mask each place has (generated)
   Data/ForeverAreas.lua  places only Forever has or names differently (generated)
   Data/AreaZones.lua     areas listed under another zone than their story's (by hand)
