@@ -73,6 +73,14 @@ Press **Add Game Folder** and choose the game folder, one of its `_forever_`, `_
 
 In the Spoken Manager, a game's card shows an **Update** button when Spoken or any installed voice pack has a newer version; one press updates them all. Turn on **Keep Spoken Up to Date** in the Manager's settings and it installs these updates by itself. If you move from CurseForge to the Manager, it finds the addons already installed and updates over them; turn off the CurseForge app's updates for Spoken so the Manager handles them all. Otherwise, the CurseForge app updates its own installs. By hand, download the new zips and unzip them over the old folders.
 
+## The game freezes for many seconds on /reload
+
+The game looks through every file in `Interface/AddOns` on each `/reload`, and voice packs hold tens of thousands. Switching a pack off in the AddOns list does not help, because its files are still there. What does:
+
+- Remove the voice packs you do not listen to, such as another language or the other faction's quests.
+- With the Spoken Manager and Spoken 3.17.0 or later, turn on **Keep Voice Files Outside AddOns** under Settings, Game Folders, then restart the game.
+- Without the Manager, on Spoken 3.17.0 or later, move the voice files to the game's `Sound/Spoken` folder yourself, again after each voice pack update. The steps, and a script that does it: https://spoken.quest/reload
+
 ## Can I go back to the old voices?
 
 The quest and gossip voices changed in a recent voice pack update, and there will be no official pack with the old voices. You can keep using an older version of the voice packs, since older versions are not removed. The Spoken Manager cannot install an older voice pack, so use the CurseForge app: there, open each **Quests** pack and the **Gossip** pack, choose an earlier version under Versions, and set them to ignore updates. Spoken itself and the **Places** and **Readables** packs can stay up to date. An older pack does not get the lines added since.
