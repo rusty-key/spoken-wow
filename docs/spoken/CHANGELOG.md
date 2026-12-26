@@ -4,6 +4,8 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **41 more bosses have a story in the Compendium,** most of them in the new dungeons and in English for now.
+  *([rusty-key](https://github.com/rusty-key))*
 - **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
   include them.
   *([rusty-key](https://github.com/rusty-key))*
