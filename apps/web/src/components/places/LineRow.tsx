@@ -7,10 +7,9 @@ import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
 import { ChevronDownIcon, PlayIcon } from "lucide-react";
 
-import { AudioStateWord, RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
+import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import { hasTake } from "@/lib/audio-state";
-import { SKIP_WORDS } from "@/lib/generation/client";
 import { fill } from "@/lib/site-text/format";
 import { useState } from "react";
 
@@ -26,7 +25,7 @@ export type RowState =
   | { phase: "error"; message: string };
 
 type Props<L extends ExplorerLine> = {
-  section: Pick<ExplorerSection<L>, "source" | "facetLabel" | "ownLine" | "ownLineText" | "detail" | "unvoiced">;
+  section: Pick<ExplorerSection<L>, "source" | "facetLabel" | "ownLine" | "ownLineText" | "detail">;
   line: L;
   current: boolean;
   /** Whether to draw the "Made by" cell: the search sent it, so the viewer works here. */
@@ -130,20 +129,16 @@ export function LineRow<L extends ExplorerLine>({
   const overridable = !unwritten && line.translated !== false;
   const t = useUiText();
   const [expanded, setExpanded] = useState(false);
-  const unvoiced = section.unvoiced?.(line) ?? null;
+  const silent = !hasTake(line.state);
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
-  const needsTake = canRegenerate && !unwritten && !unvoiced && (line.state === "missing" || line.state === "stale");
+  const needsTake = canRegenerate && !unwritten && (silent || line.state === "stale");
   const generate: RowAction = {
-    label: !hasTake(line.state) ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: silent ? t.catalogue.row.generate : t.catalogue.row.regenerate,
     aria: fill(
-      !hasTake(line.state) ? t.catalogue.row.actions.generateForPlace : t.catalogue.row.actions.regenerateForPlace,
+      silent ? t.catalogue.row.actions.generateForPlace : t.catalogue.row.actions.regenerateForPlace,
       { subject: line.name },
     ),
-    disabled: unvoiced
-      ? fill(t.catalogue.row.actions.cannotVoice, { reason: t.catalogue.dialogs.regenerate.reasons[SKIP_WORDS[unvoiced]] })
-      : state?.phase === "busy"
-        ? t.catalogue.row.generatingAlready
-        : undefined,
+    disabled: state?.phase === "busy" ? t.catalogue.row.generatingAlready : undefined,
     emphasis: needsTake,
     onClick: () => onRegenerate(line),
   };
@@ -261,7 +256,9 @@ export function LineRow<L extends ExplorerLine>({
           ) : state?.phase === "done" ? (
             <StateWord tone="current">v{state.version}</StateWord>
           ) : line.state !== "current" ? (
-            <AudioStateWord state={line.state} unvoiced={unvoiced} />
+            <StateWord tone={silent ? "missing" : "stale"}>
+              {silent ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            </StateWord>
           ) : unwritten ? null : (
             // Which take is live, and the way to any other. The label IS the control, so
             // there is no second icon for a history nobody knew was there.
@@ -310,7 +307,7 @@ export function LineRow<L extends ExplorerLine>({
             ...(needsTake ? [generate] : []),
           ]}
           more={[
-            ...(canRegenerate && !unwritten && !needsTake && line.state !== "untranslated" ? [generate] : []),
+            ...(canRegenerate && !unwritten && !needsTake ? [generate] : []),
             ...(canOverride && overridable
               ? [
                   {

@@ -7,7 +7,7 @@ import { Untranslated, UntranslatedMark } from "@/components/Untranslated";
 import FilterLink from "@/components/FilterLink";
 import { ChevronDownIcon, PlayIcon } from "lucide-react";
 
-import { AudioStateWord, RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
+import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import { plural } from "@/lib/plural";
 import { hasTake } from "@/lib/audio-state";
@@ -128,11 +128,11 @@ export function PageRow({
   const [expanded, setExpanded] = useState(false);
   // Missing or outdated audio makes generating the row's task: a gold button, not a menu item.
   const subject = fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title });
-  const needsTake = canRegenerate && line.generatable && (line.state === "missing" || line.state === "stale");
+  const needsTake = canRegenerate && line.generatable && (!playable || line.state === "stale");
   const generate: RowAction = {
-    label: !hasTake(line.state) ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: !playable ? t.catalogue.row.generate : t.catalogue.row.regenerate,
     aria: fill(
-      !hasTake(line.state) ? t.catalogue.row.actions.generateForPage : t.catalogue.row.actions.regenerateForPage,
+      !playable ? t.catalogue.row.actions.generateForPage : t.catalogue.row.actions.regenerateForPage,
       { page: line.pageNumber, title: line.title },
     ),
     disabled: !line.generatable
@@ -239,12 +239,14 @@ export function PageRow({
             <StateWord tone="error">{state.message}</StateWord>
           ) : state?.phase === "done" ? (
             <StateWord tone="current">v{state.version}</StateWord>
-          ) : !line.generatable && line.state !== "untranslated" ? (
+          ) : !line.generatable ? (
             // Why this page is silent, rather than leaving it looking merely un-narrated. It
             // is in the corpus because the game has it.
             <span className="text-muted-foreground italic">{line.skipReason}</span>
           ) : line.state !== "current" ? (
-            <AudioStateWord state={line.state} />
+            <StateWord tone={!playable ? "missing" : "stale"}>
+              {!playable ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            </StateWord>
           ) : (
             // Which take is live, and the way to any other. The label IS the control: the
             // number is the question, and "which other numbers are there" is what a click

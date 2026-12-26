@@ -22,7 +22,6 @@ export function barksSection(types: string[], words: SectionWords): BarksSection
         {line.sets.length > 0 && ` · set${line.sets.length > 1 ? "s" : ""} ${line.sets.join(", ")}`}
       </>
     ),
-    unvoiced: (line) => (line.written ? null : "no-voice"),
     filters: { fields: FIELDS, kinds: [], fromParams: filtersFromParams, toParams: filterParams },
   };
 }

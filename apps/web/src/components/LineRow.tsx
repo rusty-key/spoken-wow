@@ -9,7 +9,7 @@ import FilterLink from "@/components/FilterLink";
 import { useLang, usePlace } from "@/components/LangProvider";
 import { langName, localeHref } from "@/lib/lang";
 import { fill } from "@/lib/site-text/format";
-import { AudioStateWord, RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
+import { RowActions, StateWord, type RowAction } from "@/components/catalogue/RowParts";
 import { useUiText } from "@/components/UiTextProvider";
 import type { UiText } from "@/lib/ui-text/en";
 import { ChevronDownIcon, MessageSquareIcon, MessageSquareQuoteIcon, PlayIcon } from "lucide-react";
@@ -21,18 +21,23 @@ import { targetForLine } from "@/lib/reports/line-target";
 import { cn, endsSelection } from "@/lib/utils";
 import type { LineState } from "./Explorer";
 import type { ResultLine } from "@/lib/search";
-import { unvoicedReason, type UnvoicedReason } from "@/lib/text-gate";
 import WowheadLink from "@/components/WowheadLink";
 import { npcPageHref } from "@/lib/links";
 
 /**
- * Whether a line has no audio, and why none can be made, or null when it has some.
+ * Why a line has no audio, or null when it does.
  *
- * Judged on the override, not the corpus's `generatable`: a rewrite can rescue a line the
- * extractor gave up on.
+ * Reads `voiceable` rather than the corpus's `generatable`, because an override can rescue a
+ * line the extractor gave up on: once the stage direction is gone, its absence is a gap like
+ * any other rather than an expected skip. The words are the reader's, so only the kind is
+ * decided here.
  */
-function absence(line: ResultLine): { unvoiced: UnvoicedReason | null } | null {
-  return line.hasAudio ? null : { unvoiced: unvoicedReason(line, line.override ?? line.text) };
+function absence(line: ResultLine): { kind: "gap" | "skip"; skipReason: string | null } | null {
+  if (line.hasAudio) return null;
+  // An unvoiceable line is an expected absence, not a gap: text with unresolved $ / <> tokens
+  // would be read aloud verbatim, and an untranslated line has nothing to voice.
+  if (!line.voiceable) return { kind: "skip", skipReason: line.skipReason ?? null };
+  return { kind: "gap", skipReason: null };
 }
 
 /**
@@ -264,7 +269,7 @@ export default function LineRow({
 
   // Missing or outdated audio makes generating the row's task, so it leaves the menu for a gold
   // button; on current audio it stays in the menu, where remaking a fine take is a deliberate act.
-  const needsTake = canRegenerate && (missing ? !missing.unvoiced : stale);
+  const needsTake = canRegenerate && (missing?.kind === "gap" || (!missing && stale));
   const generate: RowAction = {
     label: missing ? t.generate : t.regenerate,
     aria: missing ? fill(t.actions.generateFor, { subject }) : fill(t.actions.regenerateFor, { subject }),
@@ -472,7 +477,9 @@ export default function LineRow({
           ) : state?.phase === "done" ? (
             <StateWord tone="current">v{state.version}</StateWord>
           ) : missing ? (
-            <AudioStateWord state={missing.unvoiced === "untranslated" ? "untranslated" : "missing"} unvoiced={missing.unvoiced} />
+            <StateWord tone={missing.kind === "gap" ? "missing" : "skip"} title={missing.kind === "skip" ? t.notVoiced : undefined}>
+              {missing.skipReason ?? (missing.kind === "gap" ? t.noAudio : t.notVoiced)}
+            </StateWord>
           ) : stale ? (
             <StateWord tone="stale" title={t.outdatedWhy}>
               {t.outdated}

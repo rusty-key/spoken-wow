@@ -13,7 +13,6 @@ import type { LineFilters as BossFilters } from "@/lib/bosses/filters";
 import type { ResultLine as BossLine } from "@/lib/bosses/search";
 import type { LineFilters as PlaceFilters } from "@/lib/places/filters";
 import type { ResultLine as ZoneLine, SearchResult as ZoneResult } from "@/lib/places/search";
-import type { UnvoicedReason } from "@/lib/text-gate";
 
 /**
  * A line of either section. The places-only fields are optional on a boss line, which never
@@ -80,8 +79,6 @@ export type ExplorerSection<L extends ExplorerLine = ExplorerLine, F extends Exp
   nameOf?(line: L): { kind: string; entityId: string };
   /** A line under the name: what the section knows about the row beyond its name. */
   detail?(line: L): ReactNode;
-  /** Why a line with text cannot be voiced, or null; absent where every text can be. */
-  unvoiced?(line: L): UnvoicedReason | null;
   filters: {
     /** Where the free-text query can be matched, "any" first. */
     fields: readonly NonNullable<F["field"]>[];
