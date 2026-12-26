@@ -589,8 +589,8 @@ do
     _G.SpokenReadablesAudioPacks = { SpokenReadablesAudio_jaJP = { version = 1, language = "jaJP",
         pages = { [first] = { file = tostring(first), len = 2, text = "Nihongo no kotoba." } } } }
     _G.GetLocale = function() return "enUS" end
-    Expect("a Japanese voice on an English client still captions Japanese", (B:CaptionText(first, "jaJP", "Nihongo no kotoba.")),
-        "Nihongo no kotoba.")
+    Expect("a Japanese voice on an English client is captioned in English, the Text Language",
+        (B:CaptionText(first, "jaJP", "Nihongo no kotoba.")), corpus)
     _G.SpokenReadablesAudioPacks, _G.GetLocale = packs, locale
     B:ShowReadables(KURDRAN)
 end

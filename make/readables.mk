@@ -48,8 +48,9 @@ export: ## book_line -> addons/Spoken_Readables/Data/Books.lua (needs DATABASE_U
 	@node $(PIPELINE)/tools/export.mjs
 
 # Where each readable is, for Azeroth's Compendium. A TrinityCore world DB (the Forever repack's
-# by default; PLACES_MYSQL_* in .env) and the client's map tables from wago.tools.
-places: ## world DB + client maps -> addons/Spoken_Readables/Data/Places.lua
+# by default; PLACES_MYSQL_* in .env), the client's map tables from wago.tools, and the books from
+# DATABASE_URL. placements.json holds the books Places.lua leaves out, for their voice packs.
+places: ## book_page + world DB + client maps -> Data/Places.lua and pipelines/readables/placements.json (needs DATABASE_URL)
 	@node $(PIPELINE)/tools/places.mjs
 
 lookup: ## take -> the pack's Data/Sounds.lua (LOCALE=xx: into build/readables/xx; needs DATABASE_URL)

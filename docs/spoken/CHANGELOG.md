@@ -4,6 +4,7 @@ Spoken Player until 3.0.0, when it became Spoken and took its modules into one d
 
 ## Unreleased
 
+- **The Compendium lists books your voice pack has in your Text Language,** even ones Spoken itself does not have yet. Captions show your Text Language, else English. *([rusty-key](https://github.com/rusty-key))*
 - **NPCs can say your real race and class** instead of "traveler" or "adventurer", once your sound packs
   include them.
   *([rusty-key](https://github.com/rusty-key))*

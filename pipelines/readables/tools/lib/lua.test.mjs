@@ -1,20 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { booksLua, indexLua, luaTableId, pageIndex, quote, readableLua } from "./lua.mjs";
+import { booksLua, booksOf, indexLua, luaTableId, packContentLua, pageIndex, quote } from "./lua.mjs";
 import { pageChecksum } from "./naming.mjs";
-
-test("the Places reader preserves minted books, page text and item owners", () => {
-  const parsed = readableLua(booksLua([{ pageId: "npage", bookId: "nbook", pageNumber: 1,
-    title: "Minted Journal", text: "Words.", ownerKind: "item", ownerIds: [277976] },
-  { pageId: 1, bookId: 1, pageNumber: 1, title: "Numeric", text: "Other words.", ownerKind: "item", ownerIds: [745] }]));
-  assert.deepEqual(parsed.books.get("nbook").pages, ["npage"]);
-  assert.equal(parsed.pageBook.get("npage"), "nbook");
-  assert.equal(parsed.pageText.get("npage"), "Words.");
-  assert.equal(parsed.pageBook.get(1), 1);
-  assert.equal(parsed.itemBook.get(277976), "nbook");
-  assert.equal(parsed.itemBook.get(745), 1);
-});
 
 const entries = [
   { pageId: 10, bookId: 10, pageNumber: 1, pageCount: 2, title: "A Dusty Tome", text: "One." },
@@ -157,4 +146,61 @@ test("an id that opens two books names neither", () => {
     { ...entries[2], ownerKind: "object", ownerIds: [1, 2] },
   ]);
   assert.match(lua, /object = \{\n\t\t\t\[2\] = 20,\n\t\t\}/);
+});
+
+const GRETCHEN = [
+  { pageId: "npage1", bookId: "nbook", pageNumber: 1, title: "Informe", bookTitle: "Informe del montaraz Gretchen",
+    text: "Informe sobre los wendigos.", ownerKind: "item", ownerIds: [990001] },
+  { pageId: "npage2", bookId: "nbook", pageNumber: 2, title: "Informe", bookTitle: "Informe del montaraz Gretchen",
+    text: "Más recursos.", ownerKind: "item", ownerIds: [990001] },
+];
+
+test("a pack's content holds its books as Books.lua writes them, under the pack's language", () => {
+  const lua = packContentLua("esMX", GRETCHEN, new Map()).join("\n");
+  assert.match(lua, /^SpokenPackContent = SpokenPackContent or \{\}\ntable\.insert\(SpokenPackContent, \{/);
+  assert.match(lua, /addon = ADDON_NAME, language = "esMX", section = "readables",/);
+  assert.match(lua, /\t\t\t\["nbook"\] = \{ title = "Informe del montaraz Gretchen", pages = \{ "npage1", "npage2" \} \},/);
+  assert.match(lua, /\t\t\t\["npage2"\] = \{ book = "nbook", number = 2, text = "Más recursos\." \},/);
+  assert.match(lua, /\t\t\titem = \{\n\t\t\t\t\[990001\] = "nbook",/);
+  // The same lines as the addon's own file, deeper in.
+  const books = booksLua(GRETCHEN);
+  assert.ok(books.includes('\t\t["nbook"] = { title = "Informe del montaraz Gretchen", pages = { "npage1", "npage2" } },'));
+});
+
+test("a pack's book is placed as places.mjs placed it, else where its origin is not known", () => {
+  const placed = packContentLua("esMX", GRETCHEN, new Map([["nbook", { kind: "carried", type: "letter", zones: [1426] }]])).join("\n");
+  assert.match(placed, /\t\tplaces = \{\n\t\t\t\["nbook"\] = \{ kind = "carried", type = "letter", zones = \{ 1426 \} \},/);
+  const unplaced = packContentLua("esMX", GRETCHEN, new Map()).join("\n");
+  assert.match(unplaced, /\t\tplaces = \{\n\t\t\t\["nbook"\] = \{ type = "other" \},/);
+  const picture = [{ ...GRETCHEN[0], text: '<HTML><BODY><IMG src="map"/></BODY></HTML>' }];
+  assert.match(packContentLua("esMX", picture, new Map()).join("\n"), /\["nbook"\] = \{ type = "picture" \},/);
+});
+
+test("a pack's content leaves out a book nobody can have, and is nothing without one", () => {
+  assert.deepEqual(packContentLua("deDE", [{ ...GRETCHEN[0], bookTitle: "TEST Brief", title: "TEST Brief" }], new Map()), []);
+});
+
+test("a book Classic never gave is in another game's content", () => {
+  const book = [{ pageId: 691, bookId: 691, pageNumber: 1, title: "A Note", text: "Words." }];
+  assert.deepEqual(packContentLua("enUS", book, new Map()), []);
+  assert.match(packContentLua("enUS", book, new Map(), "retail").join("\n"), /\[691\] = \{ title = "A Note"/);
+});
+
+test("a pack's content parses as Lua", { skip: spawnSync("luajit", ["-v"]).error ? "no luajit" : false }, () => {
+  const lua = ["local ADDON_NAME = 'SpokenReadablesAudio_esMX'", ...packContentLua("esMX", GRETCHEN, new Map()),
+    "assert(SpokenPackContent[1].data.books.nbook.pages[2] == 'npage2')",
+    "assert(SpokenPackContent[1].data.places.nbook.type == 'other')"].join("\n");
+  const run = spawnSync("luajit", ["-"], { input: lua });
+  assert.equal(run.status, 0, String(run.stderr));
+});
+
+test("a book has one title wherever it is grouped: the owner's name for a minted one", () => {
+  const books = booksOf([
+    { pageId: "np1", bookId: "nb", title: "Informe", bookTitle: "Informe del montaraz Gretchen" },
+    { pageId: "np2", bookId: "nb", title: "Informe", bookTitle: "Informe del montaraz Gretchen" },
+    { pageId: 15, bookId: 15, title: "A Note", bookTitle: null },
+  ]);
+  assert.equal(books.get("nb").title, "Informe del montaraz Gretchen");
+  assert.deepEqual(books.get("nb").rows.map((row) => row.pageId), ["np1", "np2"]);
+  assert.equal(books.get(15).title, "A Note");
 });

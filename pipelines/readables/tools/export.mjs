@@ -10,6 +10,7 @@ import { dirname } from "node:path";
 import pg from "pg";
 
 import { loadEnv } from "../../lib/env.mjs";
+import { corpusSql } from "./lib/corpus.mjs";
 import { booksLua, luaTableId } from "./lib/lua.mjs";
 
 // The repo-root .env holds the shared credentials, this pipeline's .env whatever is its
@@ -26,22 +27,7 @@ if (!url) throw new Error("DATABASE_URL is not set -- the readables corpus lives
 const pool = new pg.Pool({ connectionString: url });
 
 try {
-  // Only a minted book takes its owner's name. An extracted book keeps its first page's title,
-  // which places.mjs types and filters by, so a site edit to an owner's name cannot regroup it.
-  const { rows } = await pool.query(
-    `select coalesce(p."pageTextId"::text, substr(p."lineId", 3)) as "pageId", p."bookId", p."pageNumber",
-            count(*) over (partition by p."bookId")::int as "pageCount", l."title", l."text",
-            case when p."pageTextId" is null then coalesce((select n."name" from "entity_name" n
-                       where n."kind" = case p."ownerKind" when 'object' then 'gameobject' else 'item' end
-                         and n."entityId" = p."ownerIds"[1]::text and n."lang" = $1 and n."isCurrent"
-                       limit 1), l."title") end as "bookTitle",
-            p."ownerKind", p."ownerIds"
-       from "book_page" p
-       join "book_line" l on l."lineId" = p."lineId" and l."lang" = $1 and l."isCurrent"
-      where p."aliasOf" is null
-      order by p."bookId", p."pageNumber"`,
-    [LANG],
-  );
+  const { rows } = await pool.query(corpusSql(), [LANG]);
 
   // Refused rather than written empty: an export of nothing would replace a good committed
   // file with a table the addon can look nothing up in, and the addon would fail silently.

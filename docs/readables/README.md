@@ -350,12 +350,16 @@ than English (Spoken's setting; the client's on Auto), a page is in that languag
 in it has the page's words, else a text pack (`docs/contributors/TEXT-PACKS.md`), or where the client
 showed the page this session (`SpokenReadables:TextLanguagePageText`), and in English otherwise. That is
 decided page by page, so one readable can be in two languages. Its title follows the same way
-(`SpokenReadables:TitleIn`). A caption is in the same words whatever the voice, English on an
-English client, and in the recording's language only where the client's has none
-(`SpokenReadables:CaptionText`). A voice no client runs in is
-captioned in its own words first. `make readables-places` reads
-the repack's world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the repack's `data/maps`
-folder; it stops without them). A quest places a readable only when the quests corpus or the
+(`SpokenReadables:TitleIn`). A caption is in the same words whatever the voice: the Text Language's,
+else English, never the client's or the recording's language where those differ
+(`SpokenReadables:CaptionText`). A readable with no English page is in `Data/Books.lua` in no
+language: the voice pack of its language brings it as content, which Spoken adds where that language
+is the Text Language (see Packs below), and the tab then lists it like any other. `make
+readables-places` reads the books from `book_page` (`DATABASE_URL`), in any language, the repack's
+world DB (`PLACES_MYSQL_*`) and its map files (`PLACES_MAPS`, the repack's `data/maps` folder; it
+stops without them). A minted book is placed from the item or object a player read it from, and one
+nothing places is listed under the origin not known. `Data/Places.lua` holds the books with an English
+page; `pipelines/readables/placements.json` holds every book's place, for the packs. A quest places a readable only when the quests corpus or the
 client's QuestV2 has it: the repack also carries Cataclysm's quest rows.
 
 **The list.** A banner for each continent, Kalimdor and the Eastern Kingdoms, each opening and
@@ -508,3 +512,14 @@ It is built from `book_line` and `entity_name`, so run `make readables-import-lo
 first; `readables-lookup` warns when it finds no pages. The checksum is exact: a page whose words
 on a live client differ from the world database's by one byte is not found, and is what the
 contribution button is for.
+
+A pack's pages the addon lacks (minted ones, and those with no English words) are also in its
+`extraIndex`, `extraLoose`, `places` and `books`. The reader finds them only on a client in the
+pack's language, as it reads `index`, and places them from a pack in the client's or the Text
+Language. Every pack, English's included, also carries the books the committed `Data/Books.lua`
+does not have as content (`SpokenPackContent`, `docs/contributors/CONTENT-PACKS.md`): their titles,
+pages and owners, written by the code that writes `Data/Books.lua`, and their places from
+`placements.json`, or the origin not known for a book it does not name yet. Without the file the
+build stops and asks for `make readables-places`. Spoken adds the content only where the pack's
+language is the Text Language, and never over a book the addon has. A new page of a book the
+addon has stays out of it, and reaches the reader through the pack's `books`.

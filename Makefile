@@ -183,6 +183,7 @@ test-player: ## Run the addons' Lua tests (needs luajit)
 	@$(LUA) tests/lua/quests_shift_queue_test.lua
 	@$(LUA) tests/lua/quests_compendium_races_test.lua
 	@$(LUA) tests/lua/readables_language_test.lua
+	@$(LUA) tests/lua/readables_pack_content_test.lua
 	@$(LUA) tests/lua/gather_test.lua
 	@$(LUA) tests/lua/places_contribute_test.lua
 	@$(LUA) tests/lua/places_language_test.lua
