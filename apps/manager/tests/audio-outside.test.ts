@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import yauzl from 'yauzl'
 import { CHANNELS } from '../src/shared/api'
 import { productById } from '../src/shared/products'
-import type { GameInstall, JobProgress } from '../src/shared/types'
+import { AUDIO_OUTSIDE_SPOKEN, type GameInstall, type JobProgress } from '../src/shared/types'
 import { cleanLeftovers } from '../src/main/cleanup'
 import { zipFolder } from '../src/main/contributor-upload'
 import { applyChanges, defaultOps, installProduct, recoverInterrupted, uninstallProduct, workDir, type FsOps, type JobContext } from '../src/main/install'
@@ -381,7 +381,7 @@ describe('the switch', () => {
 
   it('is offered from the first Spoken that finds the clips', async () => {
     const old = await setup('3.16.0')
-    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, wanted: null, blocked: 'Needs Spoken 3.17.0 or newer. This game has 3.16.0.', left: [] })
+    expect(await old.svc.audioOutside(old.game.id)).toEqual({ on: false, wanted: null, blocked: `Needs Spoken ${AUDIO_OUTSIDE_SPOKEN} or newer. This game has 3.16.0.`, left: [] })
     expect((await old.ended(await old.svc.setAudioOutside(old.game.id, true))).phase).toBe('error')
     const now = await setup('3.17.0')
     expect(await now.svc.audioOutside(now.game.id)).toEqual({ on: false, wanted: null, blocked: null, left: [] })
@@ -410,7 +410,7 @@ describe('the switch', () => {
   it('says which other reason stops it', async () => {
     const bare = await setup('3.17.0')
     fs.rmSync(path.join(bare.game.addOnsPath, 'Spoken'), { recursive: true })
-    expect((await bare.svc.audioOutside(bare.game.id)).blocked).toBe('Needs Spoken 3.17.0 or newer. It is not installed on this game.')
+    expect((await bare.svc.audioOutside(bare.game.id)).blocked).toBe(`Needs Spoken ${AUDIO_OUTSIDE_SPOKEN} or newer. It is not installed on this game.`)
 
     const { game, svc } = await setup('3.17.0')
     const listed = svc.games[0]!
