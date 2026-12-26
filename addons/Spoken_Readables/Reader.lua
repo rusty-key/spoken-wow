@@ -419,7 +419,8 @@ function SpokenReadables:PageTextIn(pageId, language)
 	local packed = self:PackPageText(pageId, language)
 	if packed then return packed end
 	local text, shipped = self:TextPackPage(pageId, language)
-	return shipped and KeptText(self, pageId, language) or text or KeptText(self, pageId, language)
+	if text and not shipped then return text end
+	return KeptText(self, pageId, language) or text
 end
 
 --- A page's words in the Text Language, or nil. Page by page, so a readable can be in two

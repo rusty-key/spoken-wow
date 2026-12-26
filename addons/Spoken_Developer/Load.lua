@@ -1,5 +1,5 @@
--- `/spoken log load`: what each /reload takes, and the memory Spoken's addons hold after it, kept
--- under a label so two builds can be compared. Off until a label is given.
+-- `/spoken log load`: what each /reload takes and the memory held after it, under a label, to
+-- compare two builds.
 
 local _, Developer = ...
 
@@ -46,12 +46,10 @@ local function Elapsed(left)
 end
 
 local function Median(values)
-	local sorted = {}
-	for i, value in ipairs(values) do sorted[i] = value end
-	table.sort(sorted)
-	local middle = math.floor(#sorted / 2)
-	if #sorted % 2 == 1 then return sorted[middle + 1] end
-	return (sorted[middle] + sorted[middle + 1]) / 2
+	table.sort(values)
+	local middle = math.floor(#values / 2)
+	if #values % 2 == 1 then return values[middle + 1] end
+	return (values[middle] + values[middle + 1]) / 2
 end
 
 local function Group(run)

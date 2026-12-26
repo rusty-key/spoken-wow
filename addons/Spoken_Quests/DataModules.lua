@@ -1377,9 +1377,9 @@ end
 
 --- A line's words in the Text Language the player chose where the recording playing is in another:
 --- a voice pack's in it, which are what its voice says, else a text pack's (Spoken's Texts.lua), else
---- the words a voice pack carries of a line it has no take of, else Spoken's own, but not over the
---- window's in the client's language: its NPC may use another wording. Its tokens filled in for the player,
---- and the language. Nil where none has the line, and on Auto where the words shown are already the
+--- the words a voice pack carries of a line it has no take of, else Spoken's own, though not over
+--- the window's in the client's language, whose NPC may word it differently. Its tokens filled in for
+--- the player, and the language. Nil where none has the line, and on Auto where the words shown are already the
 --- client's: its window's say what this NPC said. A quest the Compendium has only in English
 --- (`textLocale`) is read from the packs on Auto too.
 ---@param soundData SoundData
@@ -1387,7 +1387,8 @@ end
 ---@return string|nil language
 function DataModules:TextPackText(soundData)
     local language, chosen = Language:GetTextLanguage()
-    if not chosen and (not soundData.textLocale or soundData.textLocale == language) then return nil end
+    local inLanguage = not soundData.textLocale or soundData.textLocale == language
+    if not chosen and inLanguage then return nil end
     local voiced = PackWords(self, soundData, language, "TextByFileName")
     if voiced then return Utils:FillPlayerTokens(voiced), language end
     local own
@@ -1400,8 +1401,7 @@ function DataModules:TextPackText(soundData)
     end
     local written = PackWords(self, soundData, language, "LineTextByFileName")
     if written then return Utils:FillPlayerTokens(written), language end
-    local shown = language == Language:GetClientLanguage()
-        and (not soundData.textLocale or soundData.textLocale == language)
+    local shown = inLanguage and language == Language:GetClientLanguage()
     if own and not shown then return Utils:FillPlayerTokens(own), language end
     return nil
 end

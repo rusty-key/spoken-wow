@@ -170,9 +170,11 @@ local function Title(id, ask)
     -- Packs before the client: a client knows only the quests it has shown, in its own language,
     -- and Classic's cannot be asked for the rest.
     local language = VO.Language:GetTextLanguage()
-    local text, shipped
-    if Spoken and Spoken.TextIn then text, shipped = Spoken:TextIn(language, "quests", "titles", id) end
-    local packed = not shipped and text or (language ~= VO.Language.BASE and VO.DataModules:PackTitle(id, language))
+    local text, shipped, packed
+    if language ~= VO.Language.BASE then
+        if Spoken and Spoken.TextIn then text, shipped = Spoken:TextIn(language, "quests", "titles", id) end
+        packed = not shipped and text or VO.DataModules:PackTitle(id, language)
+    end
     if packed then
         titles[id] = packed
         return packed

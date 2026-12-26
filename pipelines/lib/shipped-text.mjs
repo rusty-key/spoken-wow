@@ -1,14 +1,12 @@
 // The quest and book text Spoken_Quests and Spoken_Readables ship in each client language
 // (Text/<lang>.lua), for a player with no voice pack in it: which rows of the database a file holds.
-// pipelines/readables/tools/export-languages.mjs reads them and writes the files.
 
-import { quote } from "./lua-text.mjs";
+import { compareIds, luaId, luaTableId, quote } from "./lua-text.mjs";
 import { GLUED, writtenPlayerTokens } from "./player-words.mjs";
 
 const MOMENTS = ["accept", "progress", "complete"];
 
-/** The tokens the addon fills (Utils:FillPlayerTokens). One glued to a letter is a
- * broken token, save German's and French's s ("$Ns", "$cs"). */
+/** The tokens the addon fills. One glued to a letter is broken, save German's and French's s ("$Ns", "$cs"). */
 const FILLED = new RegExp(String.raw`\$g[^:;]*:[^;]*;|\$[bB]|\$[nNcCrR](?!${GLUED})|\$[nNcC]s(?!\p{L})`, "gu");
 
 /**
@@ -51,8 +49,7 @@ export function questWords({ listed, lines, english, ignored, titles }) {
   };
 }
 
-const tableId = (id) => (/^\d+$/.test(String(id)) ? Number(id) : String(id));
-const byId = ([a], [b]) => typeof a === typeof b ? (a < b ? -1 : a > b ? 1 : 0) : typeof a === "number" ? -1 : 1;
+const byId = ([a], [b]) => compareIds(a, b);
 
 /**
  * @param pageBook page id -> book id, as Books.lua has them: a page it lacks has no place to show
@@ -64,7 +61,7 @@ export function readableWords({ pageBook, rows }) {
   const pages = new Map();
   const titles = new Map();
   for (const row of [...rows].sort((a, b) => a.pageNumber - b.pageNumber)) {
-    const pageId = tableId(row.pageId);
+    const pageId = luaTableId(row.pageId);
     if (!pageBook.has(pageId)) continue;
     const words = row.text === row.english ? null : writtenLine(row.text);
     if (words) pages.set(pageId, words);
@@ -76,9 +73,9 @@ export function readableWords({ pageBook, rows }) {
 }
 
 /**
- * One section's file: each of `kinds` a Map of id to words. Every client parses every language's
- * file, so it returns before its tables are built anywhere but where its language is read, and on
- * Retail, whose quests are others under the same ids.
+ * One section's file: each of `kinds` a Map of id to words. Every client parses it, so it returns
+ * before building its tables where its language is not read, and on Retail, whose quests are others
+ * under the same ids.
  */
 export function registerLua(lang, section, kinds, header) {
   const out = [
@@ -89,15 +86,13 @@ export function registerLua(lang, section, kinds, header) {
   ];
   for (const [kind, words] of Object.entries(kinds)) {
     out.push(`\t${kind} = {`);
-    for (const [id, text] of words) out.push(`\t\t[${typeof id === "number" ? id : quote(id)}] = ${quote(text)},`);
+    for (const [id, text] of words) out.push(`\t\t[${luaId(id)}] = ${quote(text)},`);
     out.push("\t},");
   }
   return [...out, "}, true)", ""].join("\n");
 }
 
 /**
- * How much of the English the language covers.
- *
  * @param english quest id -> the moments it has English words for
  * @returns the quests in all, whole, partly and not at all in the language, and the texts missing
  */

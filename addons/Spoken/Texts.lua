@@ -24,8 +24,8 @@ local KINDS = {
     places = { zones = true, subzones = true },
 }
 
--- [code][section][kind] = the tables registered, merged: the text packs', and those Spoken's own
--- modules ship (Text/<lang>.lua). Apart, as a module puts what the client showed between the two.
+-- [code][section][kind] = the tables registered, merged: the text packs', and those Spoken ships.
+-- Apart, because what the client showed comes between the two.
 local registered, shippedWords = {}, {}
 
 --- The Text Language the player chose: a code, or nil for Auto.
