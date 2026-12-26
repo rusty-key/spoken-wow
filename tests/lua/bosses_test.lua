@@ -971,14 +971,12 @@ units.target, units.nameplate1 = nil, KAZZAK
 dead = true
 Health("nameplate1")
 Expect("a boss whose GUID the client hides is not watched", Showing(), "nothing")
--- Inside an instance, world-boss watching stays idle until the player returns to the open world.
 dead = false
 Bosses:ForgetStories()
 world.inInstance = true
 stub.FireEvent("PLAYER_ENTERING_WORLD")
 units.target = KAZZAK
 stub.FireEvent("PLAYER_TARGET_CHANGED")
-Bosses:UnitSeen()
 units.target, units.nameplate1 = nil, KAZZAK
 dead = true
 Health("nameplate1")

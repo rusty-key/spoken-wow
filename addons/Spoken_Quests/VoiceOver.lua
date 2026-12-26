@@ -2149,10 +2149,6 @@ function Addon:MuteGreetingOnClick(button)
         or GreetingFirst:IsOn() then
         return
     end
-    -- Right-clicking in combat is usually turning the camera; GOSSIP_SHOW still mutes if a dialog opens.
-    if (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) then
-        return
-    end
     local unit = "mouseover"
     local guid = NotSecret(UnitGUID(unit))
     if not guid or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit)))

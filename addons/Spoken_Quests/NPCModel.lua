@@ -281,12 +281,11 @@ end
 -- is asked for then. Only a split creature: nothing else is heard differently by its model.
 -- DataModules loads after this file, so it is reached at event time.
 local function PrimeUnit(unit)
-    if IsHeld(heldGUID) or (InCombatLockdown and InCombatLockdown())
-        or (UnitAffectingCombat and UnitAffectingCombat("player")) then
+    if IsHeld(heldGUID) then
         return
     end
     local guid = UnitGUID and NotSecret(UnitGUID(unit))
-    if not guid or modelCache[guid] ~= nil or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit))) then
+    if not guid or (UnitIsPlayer and NotSecret(UnitIsPlayer(unit))) then
         return
     end
     local id = Utils:GetCreatureIDFromGUID(guid)

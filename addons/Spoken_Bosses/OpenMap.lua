@@ -163,18 +163,7 @@ local function OpenMapLoaded()
 	return IsAddOnLoaded and IsAddOnLoaded("OpenMap") or false
 end
 
-local findPending
-local function FindViewSoon()
-	if view or findPending then return end
-	findPending = true
-	C_Timer.After(0, function()
-		findPending = nil
-		FindView()
-	end)
-end
-
--- OpenMap builds OpenMapDungeonView from a world-map click, so GLOBAL_MOUSE_UP is only needed
--- while WorldMapFrame is open.
+-- OpenMap builds its view from a click on the world map, so no other click matters.
 local function SyncMouseWatch()
 	if view or not WorldMapFrame or (WorldMapFrame.IsShown and not WorldMapFrame:IsShown()) then
 		events:UnregisterEvent("GLOBAL_MOUSE_UP")
@@ -195,7 +184,7 @@ local function Setup()
 	FindView()
 	if not view and WorldMapFrame and WorldMapFrame.HookScript then
 		WorldMapFrame:HookScript("OnShow", function()
-			FindViewSoon()
+			C_Timer.After(0, FindView)
 			SyncMouseWatch()
 		end)
 		WorldMapFrame:HookScript("OnHide", SyncMouseWatch)
@@ -208,7 +197,7 @@ events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", function(_, event, addon)
 	if event == "GLOBAL_MOUSE_UP" then
 		-- After OpenMap's own click handler, which builds the view.
-		FindViewSoon()
+		C_Timer.After(0, FindView)
 	elseif event == "PLAYER_ENTERING_WORLD" or addon == "OpenMap" then
 		Setup()
 	end

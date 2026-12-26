@@ -14,8 +14,7 @@ frame:RegisterEvent("BOSS_KILL")
 frame:RegisterEvent("PLAYER_TARGET_CHANGED")
 frame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 
--- World bosses only need target and nameplate watching outside instances; instanced bosses fire
--- ENCOUNTER_END and BOSS_KILL.
+-- Only a world boss needs its target and nameplate watched: a kill in an instance has its own event.
 local function SyncWorldBossEvents(self)
 	if IsInInstance and Spoken.NotSecret((IsInInstance())) then
 		self:UnregisterEvent("PLAYER_TARGET_CHANGED")

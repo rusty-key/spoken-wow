@@ -189,7 +189,7 @@ end
 
 Scan = function(parent, seen)
 	if not parent or (seen and seen[parent]) then return end
-	-- Skip Blizzard's map pin canvas: it holds other addons' zone pins, never Leatrix's dungeon overlay.
+	-- The map canvas can hold hundreds of other addons' pins, and never Leatrix's preview.
 	local canvas = WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
 	if canvas and parent == canvas then return end
 	seen = seen or {}
@@ -236,6 +236,8 @@ end
 ShowLeatrixPreview = function(instanceID)
 	if not instanceID then return end
 	activeDungeonID = instanceID
+	-- Leatrix may only now have built the preview, and no watched frame shows it.
+	ScanSoon()
 	M.ShowDungeon(CurrentMapID(), instanceID)
 end
 

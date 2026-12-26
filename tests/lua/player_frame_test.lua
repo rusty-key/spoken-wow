@@ -1329,7 +1329,6 @@ ExpectOf("...and for a line kept as pieces, Pause between Skip Backward and Stop
 env.SoundQueue:RemoveAllSoundsFromQueue()
 env.Addon:SetPlayerStyle("classic")
 
--- StaticPortrait only listens to unit portrait/model events while a model clip is queued.
 env.SoundQueue:RemoveAllSoundsFromQueue()
 Expect("StaticPortrait watcher is unregistered when queue is empty",
     env.StaticPortrait.watcher.events.UNIT_PORTRAIT_UPDATE, nil)

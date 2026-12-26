@@ -318,34 +318,24 @@ local function HasModelClip()
     return false
 end
 
-local function SetWatching(on)
+local function SyncWatcher()
+    local on = HasModelClip()
     if watching == on then return end
     watching = on
     for _, event in ipairs(WATCH_EVENTS) do
-        if on then
-            watcher:RegisterEvent(event)
-        elseif watcher.UnregisterEvent then
-            watcher:UnregisterEvent(event)
-        end
+        if on then watcher:RegisterEvent(event) else watcher:UnregisterEvent(event) end
     end
 end
 
 Callbacks:Register("CLIP_QUEUED", function(clip)
-    if Identity(clip) then
-        StaticPortrait:Capture(clip)
-        SetWatching(true)
-    end
+    StaticPortrait:Capture(clip)
+    SyncWatcher()
 end)
-Callbacks:Register("CLIP_STOPPED", function()
-    if watching and not HasModelClip() then SetWatching(false) end
-end)
-Callbacks:Register("QUEUE_EMPTY", function() SetWatching(false) end)
+for _, event in ipairs({ "CLIP_STOPPED", "CLIP_DROPPED", "QUEUE_EMPTY" }) do
+    Callbacks:Register(event, SyncWatcher)
+end
 
 watcher:SetScript("OnEvent", function(_, event, unit)
-    if #SoundQueue.sounds == 0 then
-        SetWatching(false)
-        return
-    end
     unit = NotSecret(unit)
     local refreshGUID = (event == "UNIT_PORTRAIT_UPDATE" or event == "UNIT_MODEL_CHANGED") and unit
         and NotSecret(UnitGUID(unit))

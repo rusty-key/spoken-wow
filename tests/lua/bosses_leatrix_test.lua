@@ -298,7 +298,6 @@ Expect("...with Unlock Unfound Bosses on, its model drawn", shown and shown.entr
 _G.SpokenBossesSettings = nil
 Bosses.IsBossFound = found
 
--- Third-party zone pins inside Blizzard's map canvas are neither walked nor hooked with OnShow.
 WorldMapFrame.ScrollContainer.Child = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
 local canvasPin = CreateFrame("Button", nil, WorldMapFrame.ScrollContainer.Child)
 for _, hook in ipairs(WorldMapFrame.hooks.OnShow or {}) do hook(WorldMapFrame) end
@@ -315,6 +314,18 @@ stub.Advance(0.01)
 shown = nil
 latePin:Click()
 Expect("a boss pin added while the preview is open opens its story", shown and shown.entry.title, "Edwin VanCleef")
+
+-- A preview Leatrix builds on the click itself shows no frame that was there before.
+local newOverlay = CreateFrame("Frame", nil, WorldMapFrame.ScrollContainer)
+local newPin = CreateFrame("Button", nil, newOverlay)
+newPin.row = { "entrance", 0.5, 0.5 }
+WorldMapFrame.mapID = 1426
+dungeonMenuRow:Click()
+stub.Advance(0.01)
+stub.Advance(0.01)
+shown = nil
+newPin:Click()
+Expect("a pin of a preview built on the click opens its story", shown and shown.entry.title, "Gnomeregan")
 
 if Failures() > 0 then print(string.format("\n%d failure(s)", Failures())); os.exit(1) end
 print("\nAll Leatrix boss map tests passed")

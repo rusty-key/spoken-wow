@@ -170,7 +170,6 @@ shown = nil
 Bosses:ShowOpenMapBoss("Balnazzar", 6)
 Expect("...and with no dungeon shown, neither", shown, nil)
 
--- With the world map closed and no OpenMapDungeonView yet, clicks do not schedule FindView.
 do
     stub.ResetFrames(); stub.ResetTimers()
     _G.OpenMapDungeonView = nil

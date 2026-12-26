@@ -57,15 +57,11 @@ end
 --- text. Several entries can share both; the one a pack has a recording for is the one told. Match
 --- refuses other languages, where the name is translated too.
 function Chatter:MatchByName(message, sender)
-    if not (sender and Followup.ClientSpeaksExportLanguage()) then
-        return nil
-    end
-    local ids = SpeakersNamed(sender)
-    if not ids then
+    if not sender then
         return nil
     end
     local firstID, firstLine
-    for _, npcID in ipairs(ids) do
+    for _, npcID in ipairs(SpeakersNamed(sender) or {}) do
         local line = self:Match(npcID, message, sender)
         if line then
             if Followup.OwnClip({ id = line.id, speaker = npcID }, npcID) then
@@ -80,7 +76,7 @@ end
 --- A chat message from an NPC: `asked` when /spq chatter replays it.
 function Chatter:OnChat(event, message, sender, guid, asked)
     -- Not gated on Read Automatically: that is the quest window's, and World Chatter has its own switch.
-    if not (self:IsEnabled() and Followup.ClientSpeaksExportLanguage()) then
+    if not self:IsEnabled() then
         return
     end
     -- In a dungeon the server's NPC chat can come as secrets, which cannot be matched.
@@ -157,7 +153,7 @@ function Chatter:Setup()
     local frame = CreateFrame("Frame")
     self.frame = frame
     -- An NPC speaking to everybody near it, and whispering to this player alone.
-    -- Client locale cannot change mid-session, and Match refuses non-English text.
+    -- Match refuses every other language, and the client cannot change its own mid-session.
     if Followup.ClientSpeaksExportLanguage() then
         for _, event in ipairs({ "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_WHISPER",
             "CHAT_MSG_RAID_BOSS_WHISPER" }) do
