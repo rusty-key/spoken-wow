@@ -1,6 +1,6 @@
 # 2026-12: translated books fold into their English ones
 
-**Not run yet.** Run once, against the droplet. Not to be run again. See `../README.md`.
+**Run on 2026-12-26.** Not to be run again. See `../README.md`.
 
 ## What it does
 
@@ -42,3 +42,8 @@ of these books meanwhile waits for it, so nobody should be voicing or editing bo
 
 On a copy of production's database from 2026-12-25: 1075 books became 587, all 21310 texts and
 36755 takes were kept, and a second run skipped everything.
+
+## Result
+
+On production, the same as the rehearsal: 1075 books became 587, with all 21310 texts and 36755
+takes kept. 1043 pages folded, and none were skipped.
