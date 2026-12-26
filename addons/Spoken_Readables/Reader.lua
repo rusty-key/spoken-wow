@@ -404,9 +404,11 @@ local function KeptText(self, pageId, language)
 	return type(kept) == "string" and kept ~= "" and kept or nil
 end
 
---- A page's words in `language` from a text pack (Spoken's Texts.lua), or nil.
+--- A page's words in `language` from a text pack (Spoken's Texts.lua), its tokens filled in for the
+--- player, or nil.
 function SpokenReadables:TextPackPage(pageId, language)
-	return Spoken and Spoken.TextIn and Spoken:TextIn(language, "readables", "pages", pageId) or nil
+	local text = Spoken and Spoken.TextIn and Spoken:TextIn(language, "readables", "pages", pageId)
+	return text and self:FillPlayerTokens(text) or nil
 end
 
 --- A page's words in `language`: the words of a pack recorded in it, which are what its voice says,

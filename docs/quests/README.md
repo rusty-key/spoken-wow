@@ -320,7 +320,7 @@ followup line's `quest_line` text, recorded or not. Its tokens are left for the 
 rewritten into the two forms it fills (`$N`, `$gmale:female;`). `build` writes the lines of the
 pack's share that have no take to `line_text_table.lua` (`LineTextByFileName`), so a quest page reads
 a line in the pack's language before anyone has voiced it, where no window of it was kept
-(`UI/QuestsTab.lua` `PartText`). Captions in a chosen Text Language read it last, after a text
+(`DataModules:TextPackText`). Captions in a chosen Text Language read it last, after a text
 pack's words, since no voice says them. Like `TextByFileName`, it loads only where the pack's
 language is the Text Language, which on Auto is the client's. For esMX it is about 3.8 MB across
 the four packs, of which 0.85 MB is gossip.
@@ -331,7 +331,8 @@ terms, since the Compendium lists quests whose lines are in packs the player did
 Compendium titles a quest with it before what the client showed (`UI/QuestsTab.lua` `Title`), on
 every client and in a chosen Text Language too. A client knows only the titles of quests it has shown,
 in its own language, and Classic's has no `C_QuestLog.GetTitleForQuestID` to ask for the rest, so
-without it a quest whose window was never opened kept its English title.
+without it a quest whose window was never opened kept its English title. A text pack's titles come
+before a voice pack's, on Auto too.
 
 Given the addon's `Data/Compendium.lua` and `Data/QuestText.lua` (`--compendium`, `--quest-text`,
 both defaulting to the committed files; a Retail build reads neither), `build` writes

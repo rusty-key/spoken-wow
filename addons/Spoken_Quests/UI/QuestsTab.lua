@@ -169,8 +169,8 @@ local function Title(id, ask)
     if titles[id] then return titles[id] end
     -- Packs before the client: a client knows only the quests it has shown, in its own language,
     -- and Classic's cannot be asked for the rest.
-    local language, chosen = VO.Language:GetTextLanguage()
-    local packed = (chosen and Spoken and Spoken.TextIn and Spoken:TextIn(language, "quests", "titles", id))
+    local language = VO.Language:GetTextLanguage()
+    local packed = (Spoken and Spoken.TextIn and Spoken:TextIn(language, "quests", "titles", id))
         or (language ~= VO.Language.BASE and VO.DataModules:PackTitle(id, language))
     if packed then
         titles[id] = packed
@@ -1021,11 +1021,7 @@ local EVENTS = { accept = VO.Enums.SoundEvent.QuestAccept, progress = VO.Enums.S
 -- A text pack's words in the Text Language come after a pack's own, as on the captions.
 local function PartText(soundData)
     if soundData.packText then return QuestsTab:Fill(soundData.packText) end
-    -- On Auto too, a window this client never showed leaves only the English, and the packs in its
-    -- language carry the words of lines they have no recording of.
-    local language, chosen = VO.Language:GetTextLanguage()
-    local unseen = soundData.text and not chosen and soundData.textLocale ~= language
-    return VO.DataModules:TextPackText(soundData, unseen and language or nil) or soundData.text
+    return VO.DataModules:TextPackText(soundData) or soundData.text
 end
 
 --- Keep what the open quest window shows, in this client's language.

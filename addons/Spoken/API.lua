@@ -1064,13 +1064,15 @@ end
 
 --- Public. For a text pack (docs/contributors/TEXT-PACKS.md): the words of `section` ("quests",
 --- "readables", "bosses" or "places") in the language `code`. Kept only where `code` is the Text
---- Language; returns whether they were.
+--- Language; returns whether they were. `shipped` is for Spoken's own modules: their words go under
+--- every pack's.
 ---@param code string
 ---@param section string
 ---@param data table
+---@param shipped? boolean
 ---@return boolean kept
-function Spoken:RegisterText(code, section, data)
-    return Texts:Register(code, section, data)
+function Spoken:RegisterText(code, section, data, shipped)
+    return Texts:Register(code, section, data, shipped)
 end
 
 --- Public. Take a content pack's tables for `section` ("dungeons", "bosses", "readables",

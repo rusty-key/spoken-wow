@@ -77,8 +77,10 @@ end
 
 --- Take a text pack's words. Kept only for the language the player reads: a pack loaded by the
 --- client before Spoken could ask (one without LoadOnDemand) costs nothing more than its parsing.
---- Returns whether they were kept.
-function Texts:Register(code, section, data)
+--- `shipped` marks the words Spoken's own modules bring (Text/<lang>.lua): they fill what a pack
+--- leaves out and never replace a pack's, though the packs load first. Returns whether they were
+--- kept.
+function Texts:Register(code, section, data, shipped)
     if not (Languages:IsCode(code) and KINDS[section] and type(data) == "table") then
         Developer:Log("texts", "refused text for %s/%s: not a language and a section", tostring(code), tostring(section))
         return false
@@ -97,7 +99,10 @@ function Texts:Register(code, section, data)
             registered[code] = registered[code] or {}
             local tables = registered[code]
             tables[section] = tables[section] or {}
-            if tables[section][kind] then Merge(tables[section][kind], value) else tables[section][kind] = value end
+            local under, over = tables[section][kind], value
+            if shipped then under, over = over, under end
+            if under and over then Merge(under, over) end
+            tables[section][kind] = under or over
         end
     end
     return true

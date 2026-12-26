@@ -414,6 +414,9 @@ Expect("T. a page the pack has no words for is captioned in English", B:ClipFor(
     "English second page.")
 Expect("T. the Compendium reads the Polish words", B:TextLanguagePageText(PAGE), "Pierwsza strona po polsku.")
 Expect("...and the title", B:TitleIn(1, PAGE, "plPL"), "Rejestr")
+Spoken:RegisterText("plPL", "readables", { pages = { [PAGE] = "Witaj, $N." } })
+Expect("T. a text pack's tokens are filled in for the player on a caption", B:ClipFor(PAGE).present.transcript,
+    "Witaj, " .. UnitName("player") .. ".")
 Expect("T. words alone are no recording: nothing to play without a voice pack", (function()
     local alone = Install({})
     Polish(alone)

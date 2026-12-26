@@ -1091,6 +1091,34 @@ do
     Click("Kobold Candles")
     Expect("...and the English where that pack has none", PartOf(L.QUEST_PART_ACCEPT).text ~= nil
         and PartOf(L.QUEST_PART_ACCEPT).text:find("Hola", 1, true) == nil, true)
+    -- No Spanish voice: a text pack's words and titles, read on Auto as on a chosen Text Language.
+    testPack.METADATA.Language = "enUS"
+    local texts = _G.SpokenEnv.Texts
+    local wasLoaded, wasChosen, shownPage = texts.loaded, texts.chosen, stub.world.questID
+    texts.loaded, texts.chosen = "esMX", false
+    Spoken:RegisterText("esMX", "quests", { lines = { ["q:60:accept"] = "Hola del texto, $N.",
+        ["q:7:accept"] = "Texto con voz inglesa." }, titles = { [CANDLES] = "Velas" } })
+    Expect("on Auto a text pack titles a quest at once, with no wait for the client", Tab:Title(CANDLES), "Velas")
+    Tab:Refresh()
+    Click("Velas")
+    Expect("...and its words show for a quest this client never showed",
+        PartOf(L.QUEST_PART_ACCEPT).text, "Hola del texto, " .. UnitName("player") .. ".")
+    Click("Kobold Camp Cleanup")
+    local spanishPlay = PartButton(L.QUEST_PART_ACCEPT, "play")
+    spanishPlay.scripts.OnClick(spanishPlay)
+    Expect("...and Play captions the words the page shows, over an English voice",
+        Spoken:GetCurrent() and Spoken:GetCurrent().present.transcript, "Texto con voz inglesa.")
+    Spoken:StopAll()
+    stub.world.questID = CANDLES
+    Tab:Keep("accept", "Palabras de la ventana.", nil)
+    Click("Velas")
+    Expect("...but the words its own window showed win on Auto", PartOf(L.QUEST_PART_ACCEPT).text,
+        "Palabras de la ventana.")
+    VO.Addon.db.global.CompendiumText.esMX[CANDLES] = nil
+    stub.world.questID = shownPage
+    texts:Reset()
+    texts.loaded, texts.chosen = wasLoaded, wasChosen
+    testPack.METADATA.Language = "esMX"
     -- Classic Era's client, as here, has no C_QuestLog.GetTitleForQuestID to ask for a quest it
     -- has not shown: the Spanish pack's title, not the English.
     local UNSEEN = 424242
