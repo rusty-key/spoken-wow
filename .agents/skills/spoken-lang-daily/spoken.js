@@ -321,25 +321,16 @@ window.__spoken = (({ lang, doneModels } = {}) => {
           out[section].push({ filter: f, total: jobs.length, chars: jobs.reduce((sum, job) => sum + job.characters, 0) });
           continue;
         }
-        const r = await json(`${base}&${f}${section === "places" ? "" : "&ids=1"}`);
-        out[section].push({ filter: f, total: r.ids?.length ?? r.total, chars: r.totalChars ?? null });
+        const r = await json(`${base}&${f}&ids=1`);
+        out[section].push({ filter: f, total: r.ids.length, chars: r.totalChars });
       }
     }
     return out;
   }
 
-  /** Every id of a places, readables or bosses filter, page by page (100 per page). */
+  /** Every id a places, readables or bosses filter matches that can be voiced. */
   async function ids(section, filter) {
-    // The filter lists what cannot be voiced too; ids=1 leaves it out.
-    if (section !== "places") return (await json(`/api/${section}/search?lang=${LANG}&${filter}&ids=1`)).ids ?? [];
-    const base = `/api/${section}/search?lang=${LANG}&${filter}`;
-    const found = [];
-    for (let page = 1; ; page++) {
-      const r = await json(`${base}&page=${page}`);
-      for (const l of r.lines ?? []) found.push(l.id);
-      if (!r.lines?.length || found.length >= r.total) break;
-    }
-    return found;
+    return (await json(`/api/${section}/search?lang=${LANG}&${filter}&ids=1`)).ids;
   }
 
   // Queue sources are named like the sections: quests, places, readables, bosses.

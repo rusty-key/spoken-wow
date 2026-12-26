@@ -1,17 +1,13 @@
 /**
- * Where a line's audio stands, as every explorer filters on it: quests, barks, bosses, places and
- * readables.
- *
- * One vocabulary and one set of labels, so the audio filter reads the same on every page.
- * Client-safe, like lib/line-fields.ts: the filter bars import it.
+ * Where a line's audio stands, as every explorer filters on it. Client-safe: the filter bars
+ * import it.
  *
  * untranslated = no audio, and no text in this language to make it from; missing = text and no
  * audio; stale = the audio was made from text that has since changed; current = audio, and its
- * text has not moved. A missing line that cannot be voiced yet (no voice, a token only the game
- * fills in) stays in missing, so that whoever works through it finds the cause to fix.
+ * text has not moved. A line that cannot be voiced yet (no voice, a token only the game fills in)
+ * stays in missing, so that whoever works through it finds the cause to fix.
  *
- * A pronunciation change is not a state of its own -- current audio can carry one -- which is why
- * "pronunciation moved" is a checkbox on every page.
+ * "Pronunciation moved" is a checkbox, not a state, because current audio can carry it too.
  */
 export const AUDIO_STATES = ["untranslated", "missing", "stale", "current"] as const;
 
@@ -19,7 +15,7 @@ export type AudioState = (typeof AUDIO_STATES)[number];
 
 /**
  * What the audio buttons show: every filter applied except the audio state, so pressing No audio
- * does not zero the Outdated count beside it. `all` counts every line, whatever its state.
+ * does not zero the Outdated count beside it.
  */
 export type StateCounts = Record<AudioState, number> & { all: number };
 
@@ -29,8 +25,7 @@ export function hasTake(state: AudioState): boolean {
 
 /** The state once the line's text is rewritten: a take is outdated, and a first text can be voiced. */
 export function rewrittenState(state: AudioState): AudioState {
-  if (hasTake(state)) return "stale";
-  return state === "untranslated" ? "missing" : state;
+  return hasTake(state) ? "stale" : "missing";
 }
 
 /**

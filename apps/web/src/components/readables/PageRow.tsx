@@ -130,9 +130,9 @@ export function PageRow({
   const subject = fill(t.catalogue.row.actions.pageSubject, { page: line.pageNumber, title: line.title });
   const needsTake = canRegenerate && line.generatable && (!playable || line.state === "stale");
   const generate: RowAction = {
-    label: !playable ? t.catalogue.row.generate : t.catalogue.row.regenerate,
+    label: playable ? t.catalogue.row.regenerate : t.catalogue.row.generate,
     aria: fill(
-      !playable ? t.catalogue.row.actions.generateForPage : t.catalogue.row.actions.regenerateForPage,
+      playable ? t.catalogue.row.actions.regenerateForPage : t.catalogue.row.actions.generateForPage,
       { page: line.pageNumber, title: line.title },
     ),
     disabled: !line.generatable
@@ -244,8 +244,8 @@ export function PageRow({
             // is in the corpus because the game has it.
             <span className="text-muted-foreground italic">{line.skipReason}</span>
           ) : line.state !== "current" ? (
-            <StateWord tone={!playable ? "missing" : "stale"}>
-              {!playable ? t.catalogue.row.noAudio : t.catalogue.row.outdated}
+            <StateWord tone={playable ? "stale" : "missing"}>
+              {playable ? t.catalogue.row.outdated : t.catalogue.row.noAudio}
             </StateWord>
           ) : (
             // Which take is live, and the way to any other. The label IS the control: the

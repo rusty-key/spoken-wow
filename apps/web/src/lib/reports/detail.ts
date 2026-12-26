@@ -206,7 +206,7 @@ function zoneDetail(line: ZoneLine, version: number | undefined, place: Place): 
     aside: line.zoneName,
     stale: isStale("places", line),
     text: line.text,
-    audioSrc: !hasTake(line.state) ? null : audio("places", `${line.file}.mp3`, version, place),
+    audioSrc: hasTake(line.state) ? audio("places", `${line.file}.mp3`, version, place) : null,
     lineId: line.id,
   };
 }
@@ -220,7 +220,7 @@ function bookDetail(line: BookLine, version: number | undefined, place: Place): 
     aside: `page ${line.pageNumber} of ${line.pageCount}`,
     stale: isStale("readables", line),
     text: line.text,
-    audioSrc: !hasTake(line.state) ? null : audio("readables", `${line.file}.mp3`, version, place),
+    audioSrc: hasTake(line.state) ? audio("readables", `${line.file}.mp3`, version, place) : null,
     lineId: line.id,
   };
 }
