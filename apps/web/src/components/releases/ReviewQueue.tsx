@@ -8,14 +8,18 @@ import LocaleLink from "@/components/LocaleLink";
 import { IconPreview } from "@/components/PackIcon";
 import { TEXTAREA } from "@/components/packs/common";
 import ReleaseReview from "@/components/ReleaseReview";
+import { packName } from "@/components/releases/packName";
+import RunningDot from "@/components/releases/RunningDot";
+import RunProgressBar from "@/components/releases/RunProgressBar";
+import { useReleaseQueue } from "@/components/releases/useReleaseQueue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { useUiText } from "@/components/UiTextProvider";
 import { DAY_TIME, useLocalDates } from "@/components/useLocalDates";
-import { langName, localeHref, withLang } from "@/lib/lang";
-import type { WaitingVersion } from "@/lib/releases/sections";
+import { localeHref, withLang } from "@/lib/lang";
+import type { ReleaseQueue, WaitingVersion } from "@/lib/releases/sections";
 import { fill } from "@/lib/site-text/format";
 import type { UiText } from "@/lib/ui-text/en";
 
@@ -40,20 +44,27 @@ async function send(url: string, body: unknown, words: Words): Promise<{ ok: tru
  * players as its team counts it, opens its lines to read and hear, and is approved or rejected
  * with a reason the team sees.
  */
-export default function ReviewQueue({ waiting }: { waiting: WaitingVersion[] }) {
+export default function ReviewQueue({ waiting, queue: rendered }: { waiting: WaitingVersion[]; queue: ReleaseQueue }) {
   const t = useUiText().releases;
+  const { queue, missed } = useReleaseQueue(rendered);
   return (
     <section aria-labelledby="release-queue">
       <h2 id="release-queue" className="flex items-baseline gap-2 text-lg font-semibold">
         {t.waitingForReview}
         {waiting.length > 0 && <span className="text-muted-foreground text-sm font-normal tabular-nums">{waiting.length}</span>}
       </h2>
+      {missed >= 2 && (
+        <p role="status" className="text-muted-foreground mt-3 text-sm">
+          {t.checksMissed}
+        </p>
+      )}
+      {queue.active && <RunningNow run={queue.active} />}
       {waiting.length === 0 ? (
         <p className="text-muted-foreground mt-3 rounded-lg border border-dashed p-6 text-sm">{t.nothingWaiting}</p>
       ) : (
         <ul className="mt-3 space-y-4">
           {waiting.map((version) => (
-            <QueueItem key={version.id} version={version} />
+            <QueueItem key={version.id} version={version} ahead={queue.ahead[version.id] ?? 0} />
           ))}
         </ul>
       )}
@@ -61,7 +72,26 @@ export default function ReviewQueue({ waiting }: { waiting: WaitingVersion[] }) 
   );
 }
 
-function QueueItem({ version }: { version: WaitingVersion }) {
+function RunningNow({ run }: { run: NonNullable<ReleaseQueue["active"]> }) {
+  const words = useUiText();
+  const t = words.releases;
+  const when = useLocalDates();
+  const name = packName(words, run.team, run);
+  const doing = { release: t.runningRelease, promote: t.runningPromote, delist: t.runningDelist }[run.kind];
+  return (
+    <div className="border-primary/35 bg-primary/10 mt-3 space-y-2 rounded-lg border px-4 py-3 text-sm">
+      <p className="flex flex-wrap items-center gap-x-2">
+        <RunningDot />
+        <span className="font-medium">{fill(doing, { name })}</span>
+        <span className="text-muted-foreground tabular-nums">{fill(t.sinceDate, { date: when(run.startedAt) })}</span>
+      </p>
+      <RunProgressBar progress={run.progress} />
+      <p className="text-muted-foreground text-xs">{t.oneAtATime}</p>
+    </div>
+  );
+}
+
+function QueueItem({ version, ahead }: { version: WaitingVersion; ahead: number }) {
   const router = useRouter();
   const toast = useToast();
   const when = useLocalDates();
@@ -73,11 +103,7 @@ function QueueItem({ version }: { version: WaitingVersion }) {
   const [open, setOpen] = useState(false);
 
   const { pending, team } = version;
-  const name = fill(t.teamSectionInLang, {
-    team: team.name,
-    section: words.menu.sectionsNav[version.section],
-    lang: langName(version.lang),
-  });
+  const name = packName(words, team.name, version);
   const total = pending.count + pending.textChanges;
 
   async function decide(action: "approve" | "reject") {
@@ -102,6 +128,7 @@ function QueueItem({ version }: { version: WaitingVersion }) {
     }
   }
 
+  const listing = ahead > 0 ? fill(t.waitingTurn, { n: ahead }) : t.beingListed;
   const actions = rejecting ? (
     <form
       className="grid gap-2"
@@ -140,7 +167,7 @@ function QueueItem({ version }: { version: WaitingVersion }) {
     <div className="flex flex-wrap gap-2">
       <Button disabled={busy || version.approving} onClick={() => void decide("approve")}>
         <Check aria-hidden />
-        {version.approving ? t.beingListed : busy ? t.approving : t.approve}
+        {version.approving ? listing : busy ? t.approving : t.approve}
       </Button>
       <Button variant="outline" disabled={busy || version.approving} onClick={() => setRejecting(true)}>
         {t.rejectMore}
